@@ -1,0 +1,40 @@
+name: CI
+jobs:
+  changes:
+    name: changes — classify this diff
+
+  backend:
+    name: backend — build + unit tests + coverage gate
+    needs: [changes]
+
+  frontend:
+    name: frontend — lint + typecheck + test
+    needs: [changes]
+
+  integration-shards:
+    name: integration tests (Docker) (${{ matrix.shard }}/4)
+    needs: [backend, changes]
+
+  integration-shard-coverage:
+    name: integration shard coverage guard
+    needs: [backend, changes]
+
+  integration:
+    name: integration tests (Docker)
+    needs: [backend, integration-shards, integration-shard-coverage, changes]
+
+  e2e-shards:
+    name: e2e (Playwright, full stack) (${{ matrix.shard }}/4)
+    needs: [backend, frontend, changes]
+
+  e2e-shard-coverage:
+    name: e2e shard coverage guard
+    needs: [changes]
+
+  e2e:
+    name: e2e (Playwright, full stack)
+    needs: [backend, frontend, e2e-shards, e2e-shard-coverage, changes]
+
+  render-leg-gate:
+    name: render leg gate (composite + render, section IV) — report-only
+    needs: [e2e-shards]
