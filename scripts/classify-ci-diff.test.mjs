@@ -1,7 +1,7 @@
 // Guard for #3122 / spec 448.
 //
-// `scripts/classify-ci-diff.sh` sorts a CI diff into one of three buckets:
-// `none` (specs/ only), `backend` (paths only the backend job reads) and
+// `scripts/classify-ci-diff.sh` sorts a CI diff into one of two buckets:
+// `backend` (specs/ and paths only the backend job reads) and
 // `full` (anything else, and every case where the diff cannot be read).
 //
 // The script is run for real, inside a throwaway git repository built per
@@ -142,13 +142,11 @@ for (const file of [
   });
 }
 
-test('a_specs_only_diff_is_none_and_the_summary_names_the_specs_skip', options, () => {
-  const result = classify({ change: touching('specs/999-x/spec.md') });
-  expectBucket(result, 'none');
-  assert.match(result.summaryLines[0], /specs\//);
+test('a_specs_only_diff_is_backend', options, () => {
+  expectBucket(classify({ change: touching('specs/999-x/spec.md') }), 'backend');
 });
 
-test('specs_plus_an_adr_is_backend_not_none', options, () => {
+test('specs_plus_an_adr_is_backend', options, () => {
   expectBucket(classify({ change: touching('specs/999-x/spec.md', 'docs/adr/0160-x.md') }), 'backend');
 });
 
@@ -219,7 +217,7 @@ test('a_git_that_crashes_leaves_bucket_full_written_first', options, () => {
   assert.equal(result.lastBucket, 'full');
 });
 
-test('ci_yml_wires_the_three_buckets_into_the_job_gates', () => {
+test('ci_yml_wires_the_two_buckets_into_the_job_gates', () => {
   const workflow = readFileSync(workflowPath, 'utf8');
   const jobs = {};
   let current;
@@ -245,17 +243,31 @@ test('ci_yml_wires_the_three_buckets_into_the_job_gates', () => {
   assert.ok(jobs.changes.includes('scripts/classify-ci-diff.sh'), 'changes must run scripts/classify-ci-diff.sh');
   assert.ok(!workflow.includes('docs_only'), 'docs_only must be gone from ci.yml');
 
-  const failSafe = "needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'";
-  assert.equal(field('backend', 'if').trim(), "needs.changes.outputs.bucket != 'none'", 'backend must run unless bucket is none');
+  const failSafe = "needs.changes.outputs.bucket != 'backend'";
+  assert.equal(field('backend', 'if').trim(), '', 'backend runs in every bucket, so it has no job-level if');
+  assert.ok(!workflow.includes("bucket != 'none'"), 'no none arm may be left in ci.yml');
   for (const job of ['frontend', 'integration-shards', 'integration-shard-coverage', 'e2e-shards', 'e2e-shard-coverage']) {
-    assert.equal(field(job, 'if').trim(), failSafe, `${job} must skip only on a known none or backend bucket`);
+    assert.equal(field(job, 'if').trim(), failSafe, `${job} must skip only on the backend bucket`);
   }
   for (const job of ['integration', 'e2e']) {
-    assert.equal(field(job, 'if').trim(), `always() && ${failSafe}`, `${job} must be always() and skip only on none or backend`);
+    assert.equal(field(job, 'if').trim(), `always() && ${failSafe}`, `${job} must be always() and skip only on the backend bucket`);
   }
   for (const job of ['integration-shards', 'integration-shard-coverage', 'e2e-shards']) {
     assert.ok(/\bchanges\b/.test(field(job, 'needs')), `${job} must need changes`);
   }
+});
+
+test('the_backend_job_runs_the_node_guards_even_when_an_earlier_step_failed', () => {
+  const workflow = readFileSync(workflowPath, 'utf8');
+  const start = /^ {2}backend:\s*$/m.exec(workflow);
+  assert.ok(start, 'backend job missing');
+  const rest = workflow.slice(start.index + start[0].length);
+  const next = /^ {2}[A-Za-z0-9_-]+:\s*$/m.exec(rest);
+  const backend = next ? rest.slice(0, next.index) : rest;
+  const steps = backend.split(/^ {6}- /m).slice(1);
+  const guards = steps.find((step) => /^ {8}run:.*pnpm test:guards/m.test(step));
+  assert.ok(guards, 'backend must have a step that runs pnpm test:guards');
+  assert.match(guards, /^ {8}if: success\(\) \|\| failure\(\) *$/m, 'the guards step must run if: success() || failure()');
 });
 
 test('ci_yml_maps_the_changes_bucket_output_to_the_classify_step_id', () => {
