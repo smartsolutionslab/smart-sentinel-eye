@@ -28,10 +28,10 @@ PR 4). The orchestrator opens the PRs and performs the one task that changes rep
 
 ## Phase 0: Spikes (before PR 1, no commit reaches `develop`)
 
-Each spike ends in **go** or **no-go**. A no-go takes the named fallback, and the result is quoted in PR 1's body. The three spikes are
-independent.
+Each spike ends in **go** or **no-go**. A no-go takes the named fallback, and the result is quoted in PR 1's body and in
+`verification.md` (T018). The three spikes are independent. S1 and S2 are done; S3 is running.
 
-- [ ] **T001 [P] S1: Playwright `--test-list` keeps dependencies** (`infra-engineer`, local, no stack needed). Get the IDs with
+- [x] **T001 [P] S1: Playwright `--test-list` keeps dependencies** (`infra-engineer`, local, no stack needed). Get the IDs with
   `pnpm test:e2e --list`. Write list A, holding every test of one `kiosk-*.spec.ts`, and list B, holding every test of one console
   spec. List each one with `pnpm test:e2e --test-list <file> --list`.
   - **Go** if all of these hold:
@@ -42,7 +42,17 @@ independent.
   - **No-go, fallback 1:** anchored positional patterns (`e2e/<file>\.spec\.ts$`), checked against the same (a), (b) and (d).
   - **No-go on both, fallback 2:** keep `--shard=N/4`, take FR-027 back to the owner, and run PR 1 without T014 and T015.
   - **Blocks** T008 and T015.
-- [ ] **T002 [P] S2: `.slnf` on Linux** (`infra-engineer`, local Docker, `mcr.microsoft.com/dotnet/sdk` on the `global.json` band).
+  - **Result (Playwright 1.64.1, 2026-12-10): no-go on (d).**
+    - (a) passes: the list adds `[seed]` and `[cleanup]` by itself.
+    - (b) passes.
+    - (c) file-level entries work, e.g. `[kiosk] › kiosk-identity.spec.ts`.
+    - (d) fails: a list naming a test or file that does not exist exits 0, and the entry is dropped silently.
+    - Fallback 1 behaves the same once more than one pattern is given; it fails only when no pattern matches.
+
+    **The owner decided:** keep `--test-list` with file-level entries `[project] › file`, add a required step that compares
+    Playwright's `--list` output with the plan and fails loudly on any missing or unknown entry (plan §9.2), and keep duration balancing.
+    Fallbacks 1 and 2 are not taken.
+- [x] **T002 [P] S2: `.slnf` on Linux** (`infra-engineer`, local Docker, `mcr.microsoft.com/dotnet/sdk` on the `global.json` band).
   Write a filter holding `src/CameraCatalog/Application/SmartSentinelEye.CameraCatalog.Application.csproj` and its test project. Write
   it twice: once in a temporary directory, with an absolute solution path, and once at the repository root. On each, run `restore`,
   `build -c Release`, and `dotnet format <slnf> --verify-no-changes --no-restore --exclude-diagnostics IDE1006`.
@@ -56,6 +66,15 @@ independent.
   - **No-go fallback:** one `dotnet format <csproj>` and one `dotnet build <csproj>` per project, which is the hook's pattern. The
     selector then emits project lists, not filters.
   - **Blocks** T036 and T050.
+  - **Result (`mcr.microsoft.com/dotnet/sdk:10.0.401`, 2026-12-10): go.**
+    - Both locations work: a temporary directory with an absolute solution path, and the repository root.
+    - Referenced projects are built.
+    - A seeded violation inside the filter exits 2; one outside it exits 0.
+    - An Architecture.Tests-only filter takes about 105 s (restore 34.7 s, build 70.1 s), which is the floor of every PR's `backend`.
+
+    **Chosen location: `$RUNNER_TEMP`** (the OS temporary directory when the selector runs locally), with an absolute solution path. It
+    keeps the working tree exactly the commit under test, lets no local run leave a filter behind to be committed, and puts no second
+    solution-shaped file beside the `.slnx` (plan §16).
 - [ ] **T003 [P] S3: the verdict in a cancelled run** (`infra-engineer`, throwaway branch `throwaway/506-verdict-spike`). The branch
   carries a temporary `.github/workflows/spike-verdict.yml` with `on: push` to that branch, and three jobs:
   - `slow`, which sleeps 120 s;
@@ -101,7 +120,7 @@ share `ci.yml`), then T018 to T022.
   **Expected red:** the module is missing.
 - [ ] **T007 [P] [US1] (infra-engineer)** `scripts/ci-verdict.mjs`: a pure `decide()` plus the summary writer. **Pair R2.**
 - [ ] **T008 [P] [US1] (test-writer)** `scripts/e2e-shard-plan.test.mjs` and `scripts/e2e-durations-refresh.test.mjs`. **Depends on
-  T001**, for the entry form.
+  T001**: entries are file-level, `[<project>] › <file>`.
 
   The planner tests:
   - the plan is deterministic, and assigns whole files;
@@ -110,7 +129,16 @@ share `ci.yml`), then T018 to T022.
   - `seed` is charged once to each shard that holds a `kiosk` or `wall` test, and `cleanup` to every shard;
   - a file with no data is charged the median, and data for a deleted file is ignored;
   - with empty data the result is still a partition;
-  - `seed` and `cleanup` are never written to a list.
+  - `seed` and `cleanup` are never written to a list;
+  - every list line has the form `[<project>] › <file>`.
+
+  The `check` subcommand compares one shard's `pnpm test:e2e --test-list <file> --list` output with that shard's plan. This closes S1's
+  silent drop. It must:
+  - fail on a **missing** entry (a planned file Playwright did not list), naming it;
+  - fail on an **unknown** entry (a primary file Playwright listed that the plan does not hold, or a project other than the planned ones
+    plus `seed` and `cleanup`), naming it;
+  - fail on an empty listing;
+  - pass the good case, with `[seed]` and `[cleanup]` present.
 
   The `verify` subcommand reports a gap, an overlap, a shard that is not smaller, and a listing that differs from the plan, each as a
   failure, and passes the good case (plan §9.3, items 2 to 5).
@@ -154,19 +182,29 @@ share `ci.yml`), then T018 to T022.
   **Pair R5.**
 - [ ] **T014 [US1] (test-writer)** Extends `ci-workflow-shape.test.mjs`. This moves plan §9.3 item 1 into the guard suite that always
   runs. It asserts:
-  - the step `Run the Playwright e2e suite` runs `pnpm test:e2e --test-list "…"` (or S1's fallback shape), with no standalone ` -- `;
+  - the step `Run the Playwright e2e suite` runs `pnpm test:e2e --test-list "…"`, with no standalone ` -- `;
   - a step before it runs `node scripts/e2e-shard-plan.mjs` for `matrix.shard`;
+  - a step named `Check the shard list against Playwright` runs `node scripts/e2e-shard-plan.mjs check`, sits after the plan step and
+    **before** `Boot the Aspire stack (run mode) in the background`, and carries no `if:` and no `continue-on-error` (S1, owner's
+    decision);
   - `e2e-shard-coverage` runs `node scripts/e2e-shard-plan.mjs verify`.
 
   **Expected red:** `ci.yml` still has today's `--shard=` shape.
 - [ ] **T015 [US1] (infra-engineer)** `ci.yml`, two jobs:
-  - `e2e-shards`: a plan step that writes `$RUNNER_TEMP/shard.list`, and the new run step;
+  - `e2e-shards`: a plan step that writes `$RUNNER_TEMP/shard.list`; the required `Check the shard list against Playwright` step before
+    the stack boots; and the new run step;
   - `e2e-shard-coverage`: the shell checks are replaced by `verify`.
 
   The artifact names `playwright-report-N-of-4` are kept. **Depends on** T001 and T009.
 
-  **Verify:** `node scripts/e2e-shard-plan.mjs verify` is green against the real suite, locally. Counterfactual: remove one file from
-  shard 2's list, and quote `verify` reporting the gap. **Pair R6.**
+  **Verify:** `node scripts/e2e-shard-plan.mjs verify` and `check` are green against the real suite, locally. Three counterfactuals,
+  each quoted:
+  - remove one file from shard 2's list, and `verify` reports the gap;
+  - add a nonexistent `[chromium] › no-such.spec.ts` to shard 2's list. Playwright exits 0 and drops it, and `check` fails naming it as
+    missing;
+  - drop a planned file from Playwright's view (rename it in a scratch copy), and `check` fails.
+
+  **Pair R6.**
 - [ ] **T016 [US1] (test-writer)** Extends `ci-workflow-shape.test.mjs`. FR-022, FR-024, FR-028 to FR-030, FR-033, P-R7. It asserts:
   - the four integration and e2e jobs have `needs: [changes]` and nothing else;
   - there is no job named `integration` or `e2e`;
@@ -196,8 +234,9 @@ share `ci.yml`), then T018 to T022.
   - (a) Before merging, take the baseline with `ci-run-metrics.mjs` on the latest `develop` push run.
   - (b) The PR's own full run: its metrics, and confirmation that no integration or e2e job starts later than `changes` plus queue time.
   - (c) SC-012 on `throwaway/506-verdict-matrix`. Seed one failure per job class in turn: a unit test, a frontend lint, an integration
-    test, an e2e test, a partition-file gap and a shard-list gap. Add one cancelled run, and one report-only `render-leg-gate` failure,
-    which must leave the verdict green.
+    test, an e2e test, a partition-file gap, a shard-list gap, and an unknown entry in one shard's list, which `check` must turn red
+    before the stack boots. Add one cancelled run, and one report-only `render-leg-gate` failure, which must leave the verdict green.
+  - (e) The spike evidence: T001's and T002's results as recorded above, and T003's.
   - (d) Throwaway PRs C1 and C1′. C1′ must be red. Both must use 3 jobs or fewer, in 8 min or less (SC-003, SC-004).
 - [ ] **T019 [US1] (infra-reviewer, security-reviewer)** Phase 6.
   - Check the §11 rows that PR 1 touches.
@@ -319,7 +358,8 @@ T042 to T048 in sequence.
   - **R-COVERAGE:** plan §6.3's `inScope` and `added`, including the C2 example, and "a changed test project adds no other assembly".
   - The gated-assembly convention, on the real tree.
   - **R-FIXTURE**, and that Architecture.Tests always runs.
-  - The build and format filters, in S2's form.
+  - The build and format filters, as `.slnf` files written under the temporary directory it is given (`$RUNNER_TEMP` in CI), with an
+    absolute path to `SmartSentinelEye.slnx`, and naming only members of the `.slnx` (S2, T002's result).
 
   **Expected red:** the module is missing.
 - [ ] **T037 [P] [US2] (infra-engineer)** `scripts/ci-select-dotnet.mjs`. **Pair R11.**
@@ -381,7 +421,7 @@ T042 to T048 in sequence.
 - [ ] **T049 [US2] (test-writer)** Extends `ci-workflow-shape.test.mjs`:
   - **`changes`:** runs `ci-select.mjs --mode auto`, and `scripts/classify-ci-diff.sh` is gone.
   - **`backend`:**
-    - restore and build use `$BUILD_TARGET`;
+    - restore and build use `$BUILD_TARGET`, and both `$BUILD_TARGET` and `$FORMAT_TARGET` resolve under `$RUNNER_TEMP` (S2);
     - the `- name: Format check` step is directly followed by the one-line
       `run: dotnet format "$FORMAT_TARGET" --verify-no-changes --no-restore --exclude-diagnostics IDE1006`, and `pre-commit.test.mjs`
       is unchanged;
@@ -405,6 +445,8 @@ T042 to T048 in sequence.
   - The briefs: `changes`.
   - `next-issue.md`: the bucket wording goes.
   - CLAUDE.md: ADR-0194's stacked-PR and "passed" sentences.
+
+  The `.slnf` files go under `$RUNNER_TEMP`, never the working tree (T002's result).
 
   **Depends on** T002 and T048. **Verify:** `IntegrationTestSelectionTests` and `pre-commit.test.mjs` are green. **Pair R16.**
 - [ ] **T051 [US2] (infra-engineer)** Phase 5, through throwaway PRs, each closed afterwards:

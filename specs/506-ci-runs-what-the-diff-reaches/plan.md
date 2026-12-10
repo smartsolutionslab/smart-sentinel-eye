@@ -23,8 +23,8 @@ Everything in the spec's §0 (F1–F11) still holds. Planning added these facts.
 | F12 | Four unit-test projects read repository files outside their own reference graph. `ServiceDefaults.Tests` reads `src/AppHost/Resources/rabbitmq/dead-letter-policies.json`. `ScenarioSimulator.Tests` reads `src/AppHost/Resources/clips`. `StreamDistribution.Infrastructure.Tests` reads `src/StreamDistribution/Api` and `src/ServiceDefaults` sources. `OverlayDesigner.Domain.Tests` reads its own vector file. Project references alone would not select them for a change to what they read. | §4.4, rule R-READERS: they run on every run. | grep over `tests/*/` for the slnx marker, `.Parent` and `GetParent` |
 | F13 | The repository's default workflow token is **write** (`default_workflow_permissions: write`), Actions **may approve PRs**, `ci.yml` has no `permissions:` block, and `actions/checkout` persists the token into `.git/config`. So today every CI job hands a write token to every dependency it installs. | §5.4: least privilege lands in PR 1. The approval setting was switched off on 2026-12-10 (gate 2 item 7; read back `can_approve_pull_request_reviews: false`). | `gh api …/actions/permissions/workflow` |
 | F14 | `develop` and `main` are both protected the same way: 1 review, linear history, no required checks, `enforce_admins: false`. `--admin` therefore bypasses everything. | §10.2 | `gh api …/branches/{develop,main}/protection` |
-| F15 | `dotnet restore` and `dotnet format --verify-no-changes` accept a solution filter (`.slnf`) over the `.slnx` on the 10.0.4xx band. A seeded whitespace violation in a filtered project exits 2. | §5.2: format and build are scoped by generated filters. The CI run on Linux, and a project that has references, still need confirming (spike S2). | Local probe, SDK 10.0.405, probe file removed |
-| F16 | Playwright 1.64 has `--test-list <file>`. Its docs say a filter selects primary tests, and that "all tests from those dependencies will also run". They do not name `--test-list` among those filters. | §9.2: the test-list is the balancing mechanism, and spike S1 confirms how it treats dependencies. | playwright.dev `test-cli`, `test-projects` |
+| F15 | `dotnet restore` and `dotnet format --verify-no-changes` accept a solution filter (`.slnf`) over the `.slnx` on the 10.0.4xx band. A seeded whitespace violation in a filtered project exits 2. | §5.2: format and build are scoped by generated filters. **Confirmed on Linux by spike S2 (go)**: see §16. | Local probe, SDK 10.0.405, probe file removed; S2 on `mcr.microsoft.com/dotnet/sdk:10.0.401` |
+| F16 | Playwright 1.64 has `--test-list <file>`. Spike S1 (1.64.1) found that it adds the `[seed]` and `[cleanup]` dependency projects by itself, and accepts file-level entries (`[kiosk] › kiosk-identity.spec.ts`). It also found that **an entry naming a test or file that does not exist is dropped silently, with exit 0**. Anchored positional patterns behave the same once more than one is given. | §9.2: the test-list stays, with file-level entries, and a required step compares Playwright's own `--list` with the plan before the stack boots. | playwright.dev `test-cli`, `test-projects`; spike S1 |
 | F17 | The node guard suite needs `node_modules` (it imports `eslint`, `prettier` and `@smart-sentinel-eye/shared`) and takes 17 s. A cached `pnpm install` took 7 s in F1. | §5.2: the guards move into `backend`, which runs on every run, for about 30 s. | F1 `frontend` job log |
 | F18 | No e2e source imports a workspace package. | §8: a change to an app package triggers e2e but not the e2e lint leg. | grep over `e2e/` and `playwright.config.ts` |
 | F19 | `coverage-check.ps1` throws at the first failing test project, so it reports nothing about the projects that come after that one. | No change. A failure is red either way. | `scripts/coverage-check.ps1:113` |
@@ -233,7 +233,7 @@ That is 16 jobs on a full run, and no e2e shard starts before minute 13 (F9).
 | Job | needs (inline) | Runs when (`if:`) | Matrix | Does | Does not need |
 |---|---|---|---|---|---|
 | `changes` | — | always | — | Full-history checkout, `setup-node` 22, the selector, outputs and summary | The SDK, `pnpm install` |
-| `backend` | `[changes]` | `needs.changes.result == 'success'` | — | Restore and build of the **build filter** (`.slnf`: Architecture.Tests ∪ selected test projects ∪ `Integration.Tests` if R-FIXTURE; full mode uses the `.slnx`). *Format check* over the **format filter** (the projects that own changed `.cs` files; full mode uses the `.slnx`). FixtureLogic if selected. `coverage-check.ps1 -Selection`. `pnpm install` and `pnpm test:guards`. On full runs only, the graph cross-check. | Docker, the stack |
+| `backend` | `[changes]` | `needs.changes.result == 'success'` | — | Restore and build of the **build filter** (`.slnf` in `$RUNNER_TEMP`, absolute solution path, S2: Architecture.Tests ∪ selected test projects ∪ `Integration.Tests` if R-FIXTURE; full mode uses the `.slnx`). *Format check* over the **format filter** (the projects that own changed `.cs` files; full mode uses the `.slnx`). FixtureLogic if selected. `coverage-check.ps1 -Selection`. `pnpm install` and `pnpm test:guards`. On full runs only, the graph cross-check. | Docker, the stack |
 | `frontend` | `[changes]` | `frontend != 'none'` | — | When `all`: the root `format:check`, `lint`, `typecheck` and `test`, unchanged. When `selected`: per-package `lint`, `typecheck` and `test` at concurrency 1; `lint:e2e` and `typecheck:e2e` if e2e files changed; `prettier --check` on the changed in-scope files. | The SDK, `backend` |
 | `integration-shards` | `[changes]` | `integration != 'none'` | Dynamic: 4 shard entries (`all`) or 1 context entry (§7) | As today, plus the slice path | `backend`, `frontend` |
 | `integration-shard-coverage` | `[changes]` | `integration_partition_guard == 'true'` | — | As today | `backend` |
@@ -392,10 +392,20 @@ Context names come from §4.4. A Domain-like folder outside a known context is n
   files** to 4 shards by longest-processing-time first. Whole files are used because `fullyParallel: false` makes the file the unit.
   A shard holding any `kiosk` or `wall` test is charged `seed` once, and every shard is charged `cleanup`. A file missing from the data
   is charged the median, so only the balance degrades (Scenario 1.6). The plan is deterministic for the same list and data. Dependency
-  projects (`seed`, `cleanup`) are never written into a list; Playwright adds them (F16, spike S1).
-- **Run.** `e2e-shards` writes `shard-$N.list` and runs `pnpm test:e2e --test-list "$SHARD_LIST"`. If spike S1 shows that `--test-list`
-  drops dependencies, the fallback is anchored positional patterns (`e2e/x\.spec\.ts$`), which the docs list among the filters that keep
-  dependencies. Either way the guard below proves it.
+  projects (`seed`, `cleanup`) are never written into a list; Playwright adds them (F16, spike S1). Entries are **file-level**,
+  `[<project>] › <file>`, the form S1 confirmed.
+- **Check, then run (owner's decision after S1).** Playwright drops an unknown list entry silently and exits 0 (F16), so a stale or
+  wrong list would quietly run less. Each `e2e-shards` job therefore writes `shard-$N.list`, and then runs a **required step**,
+  *Check the shard list against Playwright*, before the stack boots. The step runs `pnpm test:e2e --test-list "$SHARD_LIST" --list`,
+  which needs no stack, and `node scripts/e2e-shard-plan.mjs check` compares that output with the plan. It fails loudly on either of
+  two things:
+  - a **missing** entry: a planned file that Playwright does not list, which is the silent drop;
+  - an **unknown** entry: a primary file that Playwright lists but the plan does not hold, or any project other than the planned ones
+    plus `seed` and `cleanup`.
+
+  The step carries no `if:` and no `continue-on-error`. Only after it passes does the job boot the stack and run
+  `pnpm test:e2e --test-list "$SHARD_LIST"`. Anchored positional patterns, S1's fallback 1, are not used, because they drop entries the
+  same way.
 
 ### 9.3 The shard-coverage guard, rewritten at least as strongly
 
@@ -403,8 +413,9 @@ Today the guard checks that the run step reads `pnpm test:e2e --shard=` with no 
 `--shard=n/4 --list` equals the full list, and that each shard is strictly smaller. After the change it checks:
 
 1. The run step reads `pnpm test:e2e --test-list "…"` and has no standalone ` -- `. The bug this targets is the same one.
-2. For each N, `pnpm test:e2e --test-list shard-N.list --list` (real Playwright) lists exactly the planned primary tests, plus their
-   dependency tests. This proves that Playwright honours the list, which is today's "did not partition" check, made exact.
+2. For each N, `pnpm test:e2e --test-list shard-N.list --list` (real Playwright) lists exactly the planned files, plus their dependency
+   tests. This is the same `check` the shard job runs before its own boot (§9.2), applied to all four lists, and it fails on a missing or
+   unknown entry. It is today's "did not partition" check, made exact, and it closes S1's silent drop.
 3. The union of the primaries equals the full list's primaries.
 4. **New:** no primary test appears in two shards. Today the guard does not check overlap.
 5. Each shard is strictly smaller than the full set.
@@ -476,7 +487,7 @@ The phase 6 review uses this table as its checklist.
 | `lint-scope.test.mjs` | `ci.yml` contains `run: pnpm lint` and `run: pnpm test`, and does not re-spell `./apps/**` | Assertions 1 and 2 are unchanged. Assertion 3 keeps both regexes, **and** asserts that those steps' `if:` admits `frontend == 'all'`, **and** that the selector sets `all` on every full run, **and** that a selective step neither re-spells the apps filter nor runs any package lint without chaining `lint:e2e` when e2e files changed. Lands in PR 5. | The root scripts still run on every full run. The e2e leg can still not be dropped. |
 | `pre-commit.test.mjs` | The hook's flags equal *Format check*'s | Test **unchanged**. The step stays `- name: Format check` with the single-line run `dotnet format "$FORMAT_TARGET" --verify-no-changes --no-restore --exclude-diagnostics IDE1006` immediately below it. `env:`, `if:` and `continue-on-error` follow `run:`, because the parser reads the next line. | Identical. |
 | `summarise-e2e-retries.test.mjs` | The summariser has `if: always()` | Unchanged. | Identical. |
-| e2e shard-coverage (in `ci.yml`) | The `--shard` shape; the union; strictly smaller | §9.3 | Adds the overlap check, and proves the real Playwright listing per shard. |
+| e2e shard-coverage (in `ci.yml`) | The `--shard` shape; the union; strictly smaller | §9.3, plus the required per-shard `check` step before each boot (§9.2) | Adds the overlap check, and proves the real Playwright listing per shard. The `check` step also closes S1's silent drop of unknown entries. |
 | `integration-shard-coverage` | The partition equals the set; no overlap | Logic unchanged. It no longer waits for `backend`, and runs on full runs plus any `tests/Integration.Tests/**` change (FR-026). | It runs whenever its subject can have changed. |
 | FixtureLogic ×3 | Exactly one AppHost boot line in `ci.yml` | Unchanged. The nightly run is a `schedule:`, and there is no second workflow (§10.1). | Identical. |
 | `node-types-alignment` | Every `setup-node` is Node 22 | Unchanged. The new `setup-node` steps (`changes`, `backend`, `verdict`) use `node-version: 22`. | Identical, over more steps. |
@@ -601,10 +612,26 @@ The `ci.yml` commits are never `[P]`.
 
 ## 16. Risks found while planning, and spikes
 
-- **S1, `--test-list` and dependencies** (F16). On Playwright 1.64, list one shard's test list that holds a `kiosk` test, and check that
-  `seed` and `cleanup` appear in `--list`. The fallback is in §9.2. This is a blocker for 1.5.
-- **S2, `.slnf` on Linux.** Format, restore and build a filter holding `CameraCatalog.Application` (a project with references) on a
-  runner, with one seeded violation. This is a blocker for 4.1.
+- **S1, `--test-list` and dependencies (F16): no-go on (d), resolved by the owner on 2026-12-10.**
+  - (a) passes: the list adds `[seed]` and `[cleanup]` by itself.
+  - (b) passes.
+  - (c) file-level entries work, e.g. `[kiosk] › kiosk-identity.spec.ts`.
+  - (d) fails: a list entry naming a test or file that does not exist exits 0, and the entry is dropped silently.
+  - Fallback 1 (anchored patterns) does the same once more than one pattern is given; it fails only when no pattern matches.
+
+  **Decision:** keep `--test-list` with file-level entries, plus the required check step of §9.2. Duration balancing stays.
+- **S2, `.slnf` on Linux (go, 2026-12-10).** Run on `mcr.microsoft.com/dotnet/sdk:10.0.401`.
+  - A filter works in both locations: a temporary directory with an absolute solution path, and the repository root.
+  - Referenced projects are built.
+  - A seeded whitespace violation inside the filter exits 2; one outside it exits 0.
+  - An Architecture.Tests-only filter takes about 105 s (restore 34.7 s, build 70.1 s). That is the floor of every PR's `backend`
+    build (R9).
+
+  **Location: the temporary directory (`$RUNNER_TEMP`, or the OS temporary directory when the selector runs locally), with an absolute
+  solution path.** Both work, so the choice is about side effects:
+  - the working tree stays exactly the commit under test, so no later `git diff` or `git status` in a job can see a generated file;
+  - a local run of the selector cannot leave a filter behind to be committed by accident;
+  - no second solution-shaped file sits beside the `.slnx` for an argument-less `dotnet` command to trip over.
 - **S3, the verdict in a cancelled run.** Show that an `always()` job runs and posts its check after `cancel-in-progress` and after
   `gh run cancel`. GitHub documents this, but does not test our shape. This is a blocker for 1.6.
 - **P-R4, peak concurrency.** A full run starts about 13 jobs at once, against about 10 today, out of the 20 slots the organisation
