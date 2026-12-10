@@ -254,6 +254,8 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     if (streamReadRefused) {
       // Same single-state-machine reasoning as the offline branch below.
       logResilienceEvent('stream', 'stream-read-refused', { cameraIdentifier });
+      // Otherwise the last decoded frame stays under the scrim.
+      videoEl.srcObject = null;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- see the offline branch
       transitionTo('error', READ_REFUSED_MESSAGE);
       return undefined;
