@@ -299,6 +299,26 @@ public class MediaMtxMissingPathReaddRaceTests
     }
 
     [Fact]
+    public async Task A_pending_take_back_whose_re_read_throws_ends_the_pass_and_stays_pending_for_the_next()
+    {
+        await FailTakeBackForRetiredStream();
+        var outage = new InvalidOperationException("outage");
+        snapshot.CommittedReadOverride = (_, _) => throw outage;
+        calls.Clear();
+
+        var thrown = await Record.ExceptionAsync(Pass);
+
+        thrown.ShouldBeSameAs(outage);
+        calls.ShouldBe([]);
+
+        snapshot.CommittedReadOverride = null;
+        gateway.RemoveFailure = null;
+        await Pass();
+
+        gateway.Present.ShouldNotContain(Path);
+    }
+
+    [Fact]
     public async Task A_pending_take_back_whose_stream_is_live_again_is_dropped_without_a_delete()
     {
         snapshot.Commit(Path, Source);
