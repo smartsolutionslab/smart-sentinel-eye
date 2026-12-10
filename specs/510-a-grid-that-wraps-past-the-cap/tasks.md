@@ -77,7 +77,7 @@ changes, so nothing blocks a fan-out. `[P]` marks disjoint files.
 
 - [x] **T010** [US1] `/verify`: the T008 integration run against the real Aspire stack is the end-to-end observation (HTTP → service →
       Postgres: 400, nothing written). Write the verification note with §IV: N/A. Depends on T009.
-- [ ] **T011** [US1] Orchestrator, at phase 7: open a follow-up issue **without** `agent:ready`, titled *"LayoutComposition:
+- [x] **T011** [US1] Orchestrator, at phase 7: open a follow-up issue **without** `agent:ready`, titled *"LayoutComposition:
       constrain stored grid dimensions (DB CHECK, remediation of rows written before #3311, re-validate on Publish)"*, linking
       spec 510 *Out of scope*. Then reference it in the PR body. Depends on T010.
 
