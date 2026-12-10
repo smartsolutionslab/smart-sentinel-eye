@@ -12,9 +12,9 @@ public class EventPartitionRolloverDdlTests
 
         ddl.ShouldBe(
             [
-                "CREATE TABLE IF NOT EXISTS \"events_munich_202612\" PARTITION OF \"events_munich\" FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');",
-                "CREATE TABLE IF NOT EXISTS \"events_munich_202701\" PARTITION OF \"events_munich\" FOR VALUES FROM ('2027-01-01') TO ('2027-02-01');",
-                "CREATE TABLE IF NOT EXISTS \"events_munich_202702\" PARTITION OF \"events_munich\" FOR VALUES FROM ('2027-02-01') TO ('2027-03-01');",
+                "CREATE TABLE IF NOT EXISTS \"events_munich_202612\" PARTITION OF \"events_munich\" FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00');",
+                "CREATE TABLE IF NOT EXISTS \"events_munich_202701\" PARTITION OF \"events_munich\" FOR VALUES FROM ('2027-01-01 00:00:00+00') TO ('2027-02-01 00:00:00+00');",
+                "CREATE TABLE IF NOT EXISTS \"events_munich_202702\" PARTITION OF \"events_munich\" FOR VALUES FROM ('2027-02-01 00:00:00+00') TO ('2027-03-01 00:00:00+00');",
             ]);
     }
 
@@ -28,7 +28,7 @@ public class EventPartitionRolloverDdlTests
         ddl[0].ShouldContain("\"events_munich_202611\"");
         ddl[1].ShouldContain("\"events_munich_202612\"");
         ddl[2].ShouldContain("\"events_munich_202701\"");
-        ddl[2].ShouldContain("FOR VALUES FROM ('2027-01-01') TO ('2027-02-01')");
+        ddl[2].ShouldContain("FOR VALUES FROM ('2027-01-01 00:00:00+00') TO ('2027-02-01 00:00:00+00')");
     }
 
     [Fact]
@@ -42,6 +42,15 @@ public class EventPartitionRolloverDdlTests
         ddl[0].ShouldContain("\"events_munich_202701\"");
         ddl[1].ShouldContain("\"events_munich_202702\"");
         ddl[2].ShouldContain("\"events_munich_202703\"");
+    }
+
+    [Fact]
+    public void Bounds_are_explicit_utc_instants_so_the_session_time_zone_cannot_move_them()
+    {
+        var ddl = EventPartitionRollover.BuildMonthlyPartitionDdl(
+            "events_munich", new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
+
+        ddl[0].ShouldEndWith("FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00');");
     }
 
     [Fact]
