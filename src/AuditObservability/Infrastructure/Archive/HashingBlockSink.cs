@@ -11,6 +11,7 @@ internal sealed class HashingBlockSink : Stream
     public const int BlockSizeBytes = 4 * 1024 * 1024;
 
     private const int BlockIdentifierBytes = 48;
+    private const int BlockIdentifierPrefixBytes = 16;
 
 #pragma warning disable CA5351, S4790 // Content-MD5 is an integrity check, not a security primitive.
     private readonly IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
@@ -18,12 +19,17 @@ internal sealed class HashingBlockSink : Stream
     private readonly BlockBlobClient? blob;
     private readonly byte[]? block;
     private readonly List<string> blockIdentifiers = [];
+    private readonly byte[] blockIdentifierPrefix = new byte[BlockIdentifierPrefixBytes];
     private int buffered;
+    private bool completed;
+    private bool disposed;
+    private bool faulted;
 
     private HashingBlockSink(BlockBlobClient? blob)
     {
         this.blob = blob;
         block = blob is null ? null : new byte[BlockSizeBytes];
+        RandomNumberGenerator.Fill(blockIdentifierPrefix);
     }
 
     public IReadOnlyList<string> BlockIdentifiers => blockIdentifiers;
@@ -32,7 +38,7 @@ internal sealed class HashingBlockSink : Stream
 
     public override bool CanSeek => false;
 
-    public override bool CanWrite => true;
+    public override bool CanWrite => !disposed && !completed;
 
     public override long Length => throw new NotSupportedException();
 
@@ -58,11 +64,25 @@ internal sealed class HashingBlockSink : Stream
             await StageBufferedAsync(cancellationToken);
         }
 
+        completed = true;
         return hash.GetHashAndReset();
     }
 
-    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    public override async ValueTask WriteAsync(
+        ReadOnlyMemory<byte> buffer,
+        CancellationToken cancellationToken = default)
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (completed)
+        {
+            throw new NotSupportedException("The sink is completed and cannot be written to.");
+        }
+
+        if (faulted)
+        {
+            return;
+        }
+
         hash.AppendData(buffer.Span);
         if (block is null)
         {
@@ -82,7 +102,11 @@ internal sealed class HashingBlockSink : Stream
         }
     }
 
-    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    public override Task WriteAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken cancellationToken)
         => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
@@ -101,6 +125,7 @@ internal sealed class HashingBlockSink : Stream
 
     protected override void Dispose(bool disposing)
     {
+        disposed = true;
         if (disposing)
         {
             hash.Dispose();
@@ -121,15 +146,25 @@ internal sealed class HashingBlockSink : Stream
             },
         };
 
-        await blob!.StageBlockAsync(identifier, content, options, cancellationToken);
+        try
+        {
+            await blob!.StageBlockAsync(identifier, content, options, cancellationToken);
+        }
+        catch
+        {
+            faulted = true;
+            throw;
+        }
+
         blockIdentifiers.Add(identifier);
         buffered = 0;
     }
 
-    private static string BuildBlockIdentifier(int index)
+    private string BuildBlockIdentifier(int index)
     {
         var raw = new byte[BlockIdentifierBytes];
-        BitConverter.TryWriteBytes(raw, (long)index);
+        blockIdentifierPrefix.CopyTo(raw, 0);
+        BitConverter.TryWriteBytes(raw.AsSpan(BlockIdentifierPrefixBytes), (long)index);
         return Convert.ToBase64String(raw);
     }
 }
