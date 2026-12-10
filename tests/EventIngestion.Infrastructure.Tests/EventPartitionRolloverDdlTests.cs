@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
@@ -77,5 +80,25 @@ public class EventPartitionRolloverDdlTests
             statement.ShouldNotContain("DETACH");
             statement.ShouldNotContain("TRUNCATE");
         }
+    }
+
+    [Fact]
+    public void The_lock_wait_is_bounded_well_below_the_event_to_overlay_leg()
+    {
+        // A queued ACCESS EXCLUSIVE request blocks every later insert on the fab,
+        // so the wait must stay far under the 200 ms event-to-overlay leg.
+        var statement = typeof(EventPartitionRollover)
+            .GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.FieldType == typeof(string))
+            .Select(field => field.GetRawConstantValue() as string)
+            .SingleOrDefault(value => value is not null && value.Contains("lock_timeout", StringComparison.OrdinalIgnoreCase));
+
+        statement.ShouldNotBeNull("the rollover no longer sets a lock_timeout");
+        var match = Regex.Match(statement, @"lock_timeout\s*=\s*'?(\d+)\s*(ms|s)?'?", RegexOptions.IgnoreCase);
+        match.Success.ShouldBeTrue($"cannot read a duration from: {statement}");
+        var amount = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        var milliseconds = match.Groups[2].Value.Equals("s", StringComparison.OrdinalIgnoreCase) ? amount * 1000 : amount;
+
+        milliseconds.ShouldBeLessThanOrEqualTo(100, $"lock_timeout is {milliseconds} ms");
     }
 }

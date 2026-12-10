@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -106,6 +107,93 @@ public class EventPartitionRolloverIntegrationTests(AspireFixture aspire)
         {
             await DropFabPartitionAsync(locked);
             await DropFabPartitionAsync(other);
+        }
+    }
+
+    [Fact]
+    public async Task A_failing_fab_is_logged_once_at_error_with_its_exception_and_nothing_claims_the_others_were_rolled()
+    {
+        var failing = NewFab();
+        await CreateFabPartitionAsync(failing);
+        await ExecuteAsync(
+            $"CREATE TABLE \"events_{failing}_wide\" PARTITION OF \"events_{failing}\" " +
+            "FOR VALUES FROM ('2000-01-01 00:00:00+00') TO ('2100-01-01 00:00:00+00')");
+        try
+        {
+            CapturingLogs logs = new();
+            EventPartitionRollover rollover = new(await FactoryAsync(null), logs.For<EventPartitionRollover>());
+            EventPartitionRolloverHostedService service = new(
+                rollover,
+                TimeProvider.System,
+                logs.For<EventPartitionRolloverHostedService>());
+
+            await service.StartAsync(CancellationToken.None);
+            try
+            {
+                await WaitUntilAsync(() => logs.Entries.Any(e => e.Level == LogLevel.Error));
+                await Task.Delay(500);
+            }
+            finally
+            {
+                await service.StopAsync(CancellationToken.None);
+            }
+
+            var errors = logs.Entries.Where(e => e.Level >= LogLevel.Error).ToList();
+            errors.Count.ShouldBe(1, "the failing fab was logged more than once: " + string.Join(" | ", errors.Select(e => e.Message)));
+            errors[0].Exception.ShouldNotBeNull();
+            logs.Entries.ShouldNotContain(e => e.Message.Contains("still rolled", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            await DropFabPartitionAsync(failing);
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTimeOffset.UtcNow < deadline && !condition())
+        {
+            await Task.Delay(50);
+        }
+    }
+
+    private sealed class CapturingLogs
+    {
+        private readonly List<(LogLevel Level, string Message, Exception? Exception)> entries = [];
+
+        public IReadOnlyList<(LogLevel Level, string Message, Exception? Exception)> Entries
+        {
+            get
+            {
+                lock (entries)
+                {
+                    return [.. entries];
+                }
+            }
+        }
+
+        public ILogger<T> For<T>() => new Logger<T>(this);
+
+        private sealed class Logger<T>(CapturingLogs owner) : ILogger<T>
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                lock (owner.entries)
+                {
+                    owner.entries.Add((logLevel, formatter(state, exception), exception));
+                }
+            }
         }
     }
 
