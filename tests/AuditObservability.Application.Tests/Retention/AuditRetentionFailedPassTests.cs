@@ -48,6 +48,8 @@ public class AuditRetentionFailedPassTests
         bus.Published.OfType<AuditChunkArchivedV1>().Count().ShouldBe(1);
         logger.Entries.Where(e => e.Level == LogLevel.Error).Select(e => e.Exception)
             .ShouldBe([failure]);
+        logger.Entries.Single(e => e.Level == LogLevel.Error).Message
+            .ShouldStartWith("Retention sweep failed");
 
         await host.StopAsync();
     }
