@@ -515,6 +515,15 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Holds every event-repository save open until the loop is stopped.</summary>
         public bool BlockSaveUntilStopped { get; init; }
 
+        /// <summary>Holds only this event-repository save (1-based) open until the loop is stopped.</summary>
+        public int BlockSaveAttempt { get; init; }
+
+        /// <summary>Holds every dead-letter save open until the loop is stopped.</summary>
+        public bool BlockDeadLetterSaveUntilStopped { get; init; }
+
+        /// <summary>Initial and maximum backoff, when a test needs the loop to sit in one.</summary>
+        public TimeSpan? Backoff { get; init; }
+
         /// <summary>Where the loop writes, when a test asserts on what it said.</summary>
         public ILogger<PersistenceLoopHostedService>? Logger { get; init; }
 
@@ -559,7 +568,9 @@ public partial class PersistenceLoopHostedServiceTests
             repository.PoisonPayload = PoisonPayload;
             repository.SaveFailures = SaveFailures;
             repository.BlockUntilStopped = BlockSaveUntilStopped;
+            repository.BlockAttempt = BlockSaveAttempt;
             deadLetters.SaveFailures = DeadLetterSaveFailures;
+            deadLetters.BlockUntilStopped = BlockDeadLetterSaveUntilStopped;
 
             ServiceCollection services = new();
             services.AddSingleton<IEventRepository>(repository);
@@ -594,8 +605,8 @@ public partial class PersistenceLoopHostedServiceTests
                     // Short enough that the abandon case is a fast test, rather
                     // than one that sits out the five-minute production window.
                     MaximumRetryWindow = Window ?? RetryWindow,
-                    InitialBackoff = TimeSpan.FromMilliseconds(10),
-                    MaximumBackoff = TimeSpan.FromMilliseconds(50),
+                    InitialBackoff = Backoff ?? TimeSpan.FromMilliseconds(10),
+                    MaximumBackoff = Backoff ?? TimeSpan.FromMilliseconds(50),
                 }),
                 clock,
                 Logger ?? NullLogger<PersistenceLoopHostedService>.Instance);
@@ -658,6 +669,8 @@ public partial class PersistenceLoopHostedServiceTests
 
         public bool BlockUntilStopped { get; set; }
 
+        public int BlockAttempt { get; set; }
+
         private readonly List<EventAggregate> pending = [];
 
         public Task<Option<EventAggregate>> GetByIdentifierAsync(
@@ -690,7 +703,7 @@ public partial class PersistenceLoopHostedServiceTests
         {
             Attempts++;
 
-            if (BlockUntilStopped)
+            if (BlockUntilStopped || Attempts == BlockAttempt)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
@@ -729,15 +742,22 @@ public partial class PersistenceLoopHostedServiceTests
 
         public IReadOnlyList<Exception> SaveFailures { get; set; } = [];
 
+        public bool BlockUntilStopped { get; set; }
+
         public void Add(DeadLetter deadLetter)
         {
             captured.Add(deadLetter);
             pending.Add(deadLetter);
         }
 
-        public Task SaveAsync(CancellationToken cancellationToken)
+        public async Task SaveAsync(CancellationToken cancellationToken)
         {
             saveCalls++;
+            if (BlockUntilStopped)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
             if (saveCalls <= SaveFailures.Count)
             {
                 pending.Clear();
@@ -746,7 +766,6 @@ public partial class PersistenceLoopHostedServiceTests
 
             saved.AddRange(pending);
             pending.Clear();
-            return Task.CompletedTask;
         }
 
         public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken) =>
