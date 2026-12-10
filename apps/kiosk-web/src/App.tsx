@@ -9,7 +9,6 @@ import { router } from './app/router';
 import { hasBeenAuthenticated, useSessionExpiry } from './app/useSessionExpiry';
 import { NotAuthorizedScreen } from './features/auth/NotAuthorizedScreen';
 import { ReconnectingScreen } from './features/auth/ReconnectingScreen';
-import { DevCrashTrigger } from './features/recovery/DevCrashTrigger';
 import { KioskCrashRecovery } from './features/recovery/KioskCrashRecovery';
 
 export function App() {
@@ -104,7 +103,6 @@ function AuthGate() {
       }
       fallback={() => <KioskCrashRecovery />}
     >
-      <DevCrashTrigger />
       <RouterProvider router={router} />
     </ErrorBoundary>
   );

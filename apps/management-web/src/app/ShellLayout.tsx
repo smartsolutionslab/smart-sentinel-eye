@@ -16,9 +16,8 @@ import { useVisibleEntries } from './navigation/useVisibleEntries';
  *
  * <p>
  * A layout route rather than an ErrorBoundary wrapped around the whole
- * RouterProvider, which is what kiosk-web does: the nav has to stay outside
- * crash containment so an operator can leave a crashed surface. See
- * {@link SurfaceCrash}.
+ * RouterProvider: the nav has to stay outside crash containment so an
+ * operator can leave a crashed surface. See {@link SurfaceCrash}.
  * </p>
  */
 export function ShellLayout() {
