@@ -22,7 +22,7 @@ export interface CameraViewerProps {
   cameraIdentifier: string;
   /** Resolves the bearer token for the current operator (Keycloak access token). */
   getToken: () => Promise<string | null>;
-  /** Told once when the stream server terminally refuses this viewer (401 or 403). */
+  /** Told once when the stream server terminally refuses this viewer (a 403; a 401 is retried). */
   onRefused?: (kind: 'unauthorized' | 'forbidden') => void;
   /** Told when the stream reaches live. */
   onLive?: () => void;
