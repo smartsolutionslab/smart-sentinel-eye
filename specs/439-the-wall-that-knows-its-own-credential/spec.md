@@ -1,5 +1,7 @@
 # Spec 439 — The wall that knows its own credential
 
+> **Amended by spec 507 (#3302):** a WHEP 401 is retried on the backoff ladder and never reported as a refusal; only a 403 is terminal. The wall-credential state below is therefore unreachable, and its code is removed by #3331.
+
 **Issue:** #2781 · **ADRs:** ADR-0131 (governing: the kiosk keeps its own grant; amends ADR-0080), ADR-0080,
 ADR-0146 (calm wall surface), ADR-0143 (retry is what needs justifying), ADR-0144 (lane), ADR-0117 (§IV legs)
 **Specs built on:** 051 (identity-failure verdicts), 052 (`kiosk-wall` client), 205 (renewer resolves the token),

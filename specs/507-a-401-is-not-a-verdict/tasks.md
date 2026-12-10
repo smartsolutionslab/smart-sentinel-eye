@@ -59,7 +59,7 @@ Format: `[ID] [P?] [Story] description: files`
 - [ ] T010 [US1] Plan D1: split the rejection branch. `'unauthorized'` → `whep-unauthorized` line + `scheduleRetry(UNAUTHORIZED_MESSAGE)`, and `'forbidden'` unchanged. Narrow the terminal predicate. Correct the `onRefused` doc and the hook docblock. No renewal call (D2). No change to `scheduleRetry`, the ladder constants or `attemptRef` handling.
       File: `apps/shared/src/ui/composites/useWhepSession.ts`. Depends on T004.
 - [ ] T011 [P] [US1] `onRefused` doc comment: "terminally refuses (403)". File: `apps/shared/src/ui/composites/CameraViewer.tsx`
-- [ ] T012 [P] [US1] Add one line under each header: *"Amended by spec 507 (#3302): a WHEP 401 is retried on the ladder; only a 403 is terminal."*
+- [x] T012 [P] [US1] Add one line under each header: *"Amended by spec 507 (#3302): a WHEP 401 is retried on the ladder; only a 403 is terminal."*
       Files: `specs/233-a-refusal-is-not-a-reconnect/spec.md`, `specs/439-the-wall-that-knows-its-own-credential/spec.md`
 - [ ] T013 [US1] Gates: `prettier --check`, eslint and `tsc --noEmit` for `apps/shared`, `apps/kiosk-web` and `apps/management-web`, plus the three vitest suites. Every T001–T003 red case is now green, and every T004 case is still green **unmodified**. Quote the outputs. Depends on T010–T012.
 
