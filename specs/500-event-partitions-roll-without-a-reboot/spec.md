@@ -112,12 +112,15 @@ already issues DDL at startup.
 - **A fab added to the realm while the stack runs.** It still gets its `events_<fab>` partition only from MigrationRunner (spec 019). The
   service rolls months only for fab partitions already in the catalog. This is unchanged and out of scope, and it is recorded here so nobody
   takes it as covered.
-- **Two passes at once (accepted residual).** In dev, services start alongside MigrationRunner (ADR-0067 addendum), so the service's
-  startup pass and the runner's pass can both try to create the same new month at the same moment. `CREATE TABLE IF NOT EXISTS` is not safe
-  against that race: the loser fails with a unique violation in the catalog. That needs a boot on which a month is actually new, plus a
-  millisecond-wide overlap. If the service loses, the failure is logged and retried the next day, and the runner has already done the work.
-  If the runner loses, it exits non-zero in dev, where no service waits on it. Under E2E and the planned production topology, the runner
-  finishes before services start. If the race is ever observed, the follow-up is to serialise passes with an advisory lock.
+- **Two passes at once (accepted residual).** event-ingestion waits for MigrationRunner to finish (`GateOnMigrations`, AppHost), so the
+  runner and a service never overlap. The only concurrent case is several service replicas starting together: `CREATE TABLE IF NOT EXISTS`
+  is not safe against that race, and the loser fails on a unique violation in the catalog. It needs a boot on which a month is actually
+  new plus a millisecond-wide overlap, and the winner has done the work; the loser logs a spurious error and retries the next day. If the
+  race is ever observed, the follow-up is to serialise passes with an advisory lock.
+- **Lock waits.** The DDL runs in one transaction per fab with `SET LOCAL lock_timeout = '2s'`: an open transaction on a fab must not make
+  the DDL queue, because a queued DDL lock blocks every later insert on that fab (event-to-overlay leg, constitution IV). The fab fails
+  fast, the other fabs are still rolled, and the pass reports the failure.
+- **Bounds.** Written as explicit UTC instants (`'yyyy-MM-01 00:00:00+00'`), so the session time zone cannot move a bound.
 - **Clock.** A month is the UTC calendar month of the pass's instant. An instant with a non-zero offset is normalised to UTC first.
 
 ## Requirements

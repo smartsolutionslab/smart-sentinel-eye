@@ -168,7 +168,7 @@ stays, and the migrator's new dependency resolves from the persistence module th
 
 ## Risks
 
-- **Concurrent passes.** The accepted residual in spec "Edge cases".
+- **Concurrent passes.** Only between service replicas, since services wait on MigrationRunner. The accepted residual in spec "Edge cases".
 - **A Postgres outage longer than the horizon.** No scheduler can fix that.
 - **Log volume.** `EnsuredPartition` (Information) now logs three lines per fab per day from the service, as well as at each boot. Accepted:
   it is low volume, and it is the line phase 5 reads.
