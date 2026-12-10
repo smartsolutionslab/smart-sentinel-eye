@@ -233,7 +233,7 @@ function viewerFor(cameraIdentifier: string, getToken: () => Promise<string | nu
 }
 
 /**
- * A real wall-clock wait, for the one scenario that needs the 5 s poll to
+ * A real wall-clock wait, for scenarios that need the 5 s poll to
  * actually elapse. What follows this call is a mix of negative assertions
  * (no further POST to camera A) and one positive one already on screen
  * before this wait even starts — RTK's `writePendingCacheEntry` preserves
@@ -707,7 +707,7 @@ describe('CameraTile — a tile reassigned from camera A to camera B (spec 157)'
     expect(onRefused).not.toHaveBeenCalled();
   });
 
-  describe('A stream read answered 403 stops the tile (spec 507 US2)', () => {
+  describe('A stream read answered 403 stops the tile', () => {
     const REAL_POLLS_TIMEOUT_MS = 40_000;
 
     /** Every WHEP POST to camera A is refused 401, so the tile sits on the ladder. */
@@ -790,9 +790,39 @@ describe('CameraTile — a tile reassigned from camera A to camera B (spec 157)'
         render(viewerFor(CAM_A));
         await waitUntil(() => postsToA() >= 2, 'the ladder to POST a second time after the 401');
 
-        setStreamAnswer(CAM_A, () => errorResponse(503));
+        let failedReads = 0;
+        setStreamAnswer(CAM_A, () => {
+          failedReads += 1;
+          return errorResponse(503);
+        });
+        await waitUntil(() => failedReads >= 1, 'the 503 stream read to be served', 8000);
         const postsAtFailedRead = postsToA();
-        // The ladder's next steps are 2 s and 4 s, so a third and fourth POST arrive within the wait.
+        // The ladder's next steps are 2 s and 4 s, so a further POST arrives within the wait.
+        await realWait(7000);
+
+        expect(postsToA()).toBeGreaterThan(postsAtFailedRead);
+        expect(screen.queryByText('Access refused')).toBeNull();
+        expect(screen.getByText('Reconnecting…')).toBeVisible();
+      },
+      REAL_POLLS_TIMEOUT_MS,
+    );
+
+    it(
+      'Keeps the ladder and the last URL when the stream read is rate limited with 429',
+      async () => {
+        setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+        refuseWhepWith401();
+        render(viewerFor(CAM_A));
+        await waitUntil(() => postsToA() >= 2, 'the ladder to POST a second time after the 401');
+
+        let failedReads = 0;
+        setStreamAnswer(CAM_A, () => {
+          failedReads += 1;
+          return errorResponse(429);
+        });
+        await waitUntil(() => failedReads >= 1, 'the 429 stream read to be served', 8000);
+        const postsAtFailedRead = postsToA();
+        // The ladder's next steps are 2 s and 4 s, so a further POST arrives within the wait.
         await realWait(7000);
 
         expect(postsToA()).toBeGreaterThan(postsAtFailedRead);
