@@ -2,7 +2,7 @@
 
 **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md) · **Issue:** #3302 (feature-level, on Project #13)
 **Colour:** **red**. Every new-behaviour test is observed failing before its implementation (ADR-0139). The cases named *characterisation* are observed green before and after, and stay unmodified.
-**Engineer:** `frontend-engineer` only. Single slice (US1). The change is one branch in one hook, and its consequences are what the tests pin.
+**Engineer:** `frontend-engineer` only. One slice, US1 + US2 (US2 was added by the user on 2026-12-10). The change is one branch in one hook, and its consequences are what the tests pin.
 **Follow-up, not in this slice:** #3331 deletes the wall-credential machinery this change makes unreachable (plan D3).
 
 Format: `[ID] [P?] [Story] description: files`
@@ -54,24 +54,75 @@ Format: `[ID] [P?] [Story] description: files`
 
       Depends on T001–T003.
 
-## Phase 4b: implementation (frontend-engineer; may not edit T001–T004's tests)
+### US2 (scope addition, user decision 2026-12-10 12:12): a policy answer on the stream read stops the tile
+
+- [ ] T005 [P] [US2] **Shared composite, red.** New file `apps/shared/src/ui/composites/CameraViewerReadRefusal.test.tsx`. Copy the harness from `CameraViewerRefusal.test.tsx`, and drive `stream` and `queryError` (`{ status: 403 }`, `{ status: 404 }`, `{ status: 503 }`, `{ status: 'FETCH_ERROR' }`) through `rerender`.
+
+      | Test name | Colour | Expected red today |
+      |---|---|---|
+      | *Closes a live session and reads Access refused when the stream read answers 403* | red | `Unable to find an element with the text: Access refused` (the tile reads *Live*); the peer connection is not closed |
+      | *Does the same when the stream read answers 404* | red | same |
+      | *Makes no further WHEP POST over sixty seconds once the read is refused, though WHEP answers 401* (on the ladder first) | red | the ladder keeps POSTing, so the count after 60 s exceeds the count at refusal (`expected 6 to be 2`) |
+      | *Shows the read-refusal hint, not the server's body or the failed-read hint* | red | hint missing; the tile shows *Live* or the 401 hint |
+      | *Logs one stream-read-refused line on entering the state* | red | 0 lines |
+      | *Reads Access refused, not Stream is offline, when a retained Offline read is refused* | red | reads *Stream is offline* |
+      | *POSTs at once and goes Live when a refused read succeeds again* | red | precondition: *Access refused* never shown |
+      | *Keeps the ladder on the last good whepUrl when the read fails with 503* | characterisation | n/a (green before and after) |
+      | *Keeps the ladder on the last good whepUrl when the read fails at the network level* | characterisation | n/a |
+      | *Keeps Viewer error when the first read answers 404 and nothing was ever loaded* | characterisation | n/a |
+      | *Does not report a read refusal through onRefused* | characterisation | n/a (it is not called today either) |
+      | *Makes exactly one POST for a new camera on a swap away from a read-refused tile* | red | precondition: *Access refused* never shown |
+
+- [ ] T006 [P] [US2] **Kiosk tile, real store and real poll, red.** In `apps/kiosk-web/src/features/cell/CameraTile.test.tsx` (existing `realWait` harness):
+      - *Stops POSTing WHEP once its stream read answers 403, across two later polls*. First read OK, WHEP 401 (ladder), then the read answers 403; wait across ≥ 2 polls (≈ 11 s real). **Expected red**: WHEP POSTs keep arriving and *Access refused* never appears. This is also the proof that RTK keeps `error` through `pending` (plan D5). If it fails *only* after 4b, with a POST per poll, that assumption is wrong: stop and report.
+      - *Reconnects when the stream read succeeds again*. **Expected red**: precondition.
+      - *Keeps the ladder and the last URL when the stream read answers 503*. Characterisation.
+- [ ] T007 [P] [US2] **End to end, red.** In `e2e/kiosk-tile-recovers-from-a-401.spec.ts`, add **E3**, *a live tile whose stream read is refused 403 reads Access refused, makes no WHEP POST, and comes back when the read is allowed again*.
+      1. On the seeded wall, route one camera's stream read (the gateway's `stream-distribution/streams/{id}`) to 403.
+      2. Expect that tile's *Access refused* within 15 s.
+      3. Count WHEP POSTs to its path for 20 s and expect 0.
+      4. Un-route, and expect *Live* within 30 s.
+
+      Assert the interception counts first. **Expected red**: the tile stays *Live*, so *Access refused* times out.
+- [ ] T008 [P] [US2] **Re-homed `invalid_grant`, characterisation.** In `e2e/kiosk-credential-refused.spec.ts`, add *refused: a stream read answered 401 and a renewal answered invalid_grant ends on the not-authorized screen, with no wall notice*.
+      - Route `**/streams/**` to **401** and the token endpoint to 400 `invalid_grant` (installed after sign-in, as the retired test did).
+      - Assert `identity-not-authorized` and `wall-credential-state` count 0.
+      - It must be **401**, not 403 (plan §5). Expected **green before and after**. If it is red, stop and report it as a separate defect.
+
+      This file is T003's too. Run it after T003 if both are open.
+- [ ] T009 [US2] **Characterisation run for US2, green before implementation**: T005–T006's characterisation cases, T008, and the T004 set again. Depends on T005–T008.
+
+## Phase 4b: implementation (frontend-engineer; may not edit T001–T009's tests)
 
 - [ ] T010 [US1] Plan D1: split the rejection branch. `'unauthorized'` → `whep-unauthorized` line + `scheduleRetry(UNAUTHORIZED_MESSAGE)`, and `'forbidden'` unchanged. Narrow the terminal predicate. Correct the `onRefused` doc and the hook docblock. No renewal call (D2). No change to `scheduleRetry`, the ladder constants or `attemptRef` handling.
       File: `apps/shared/src/ui/composites/useWhepSession.ts`. Depends on T004.
 - [ ] T011 [P] [US1] `onRefused` doc comment: "terminally refuses (403)". File: `apps/shared/src/ui/composites/CameraViewer.tsx`
 - [x] T012 [P] [US1] Add one line under each header: *"Amended by spec 507 (#3302): a WHEP 401 is retried on the ladder; only a 403 is terminal."*
       Files: `specs/233-a-refusal-is-not-a-reconnect/spec.md`, `specs/439-the-wall-that-knows-its-own-credential/spec.md`
-- [ ] T013 [US1] Gates: `prettier --check`, eslint and `tsc --noEmit` for `apps/shared`, `apps/kiosk-web` and `apps/management-web`, plus the three vitest suites. Every T001–T003 red case is now green, and every T004 case is still green **unmodified**. Quote the outputs. Depends on T010–T012.
+- [ ] T014 [US2] Plan D5, session machine. Add the optional `streamReadRefused` option (default `false`), the branch after the `!whepUrl` guard and before Offline, `READ_REFUSED_MESSAGE` with spec FR-011's exact text, the `stream-read-refused` line, and the effect dependency. Do not call `onRefused`. **This commit builds alone**: the option is optional.
+      File: `apps/shared/src/ui/composites/useWhepSession.ts`. Depends on T009.
+- [ ] T015 [US2] Plan D5, composite: `streamReadRefused = isForbidden(queryError) || isNotFound(queryError)`, passed to `useWhepSession`. `FrameGrabber` is not touched (FR-015).
+      File: `apps/shared/src/ui/composites/CameraViewer.tsx`. Depends on T014.
+- [ ] T016 [P] [US2] Plan D6 and docs. Add one comment line at `useWhepSession.ts:383-385`: *a refused POST creates no session, so a retry duplicates nothing (ADR-0143)*. Change `problemDetail.ts`'s `isForbidden` / `isNotFound` docs (`:44-46`, `:60-61`) to name `CameraViewer` as the second reader. Comment-only, so it may land with T014 if the engineer prefers one commit to the file.
+      Files: `apps/shared/src/ui/composites/useWhepSession.ts`, `apps/shared/src/api/problemDetail.ts`
+- [ ] T013 [US1+US2] Gates: `prettier --check`, eslint and `tsc --noEmit` for `apps/shared`, `apps/kiosk-web`, `apps/management-web` and `apps/management-cameras`, plus their vitest suites. Every T001–T003 and T005–T007 red case is now green, and every T004 and T009 case is still green **unmodified**. Quote the outputs. Depends on T010–T016.
 
 ## Phase 5: verify
 
 - [ ] T020 [US1] Spec §4 steps 1–6, live. Record the recovery time after `stream-distribution` restarts (expected ≤ 18 s + first frame), the stub calls per tile per minute under a 403, 429 or 500 stub (expected ≤ 5), the browser status for each stub status (expected 401, confirming §1 c live), the single-tile layout, and the console. Run the timings twice.
       File: `specs/507-a-401-is-not-a-verdict/verification.md`
+- [ ] T021 [US2] Spec §4 step 7, live: revoke one fab from the kiosk account in Keycloak. Record the time from the renewed token to *Access refused* (expected ≤ 5 s) and the hook calls and `RefusedWhepFab` Warnings for those tiles afterwards (expected 0). Re-grant, and record the reconnect. Same file.
 
 ## Phase 6: review
 
 - [ ] T030 `frontend-reviewer` on the diff.
-- [ ] T031 `security-reviewer`: a refusal on the credential path now retries. Check the R1 bound against spec 208's ceiling, that no renewal trigger was added (D2), and that no token or server body reaches the hint or the logs. Then run `/security-review` as well.
+- [ ] T031 `security-reviewer`: a refusal on the credential path now retries. Check:
+      - the R1 bound against spec 208's ceiling;
+      - that no renewal trigger was added (D2);
+      - that no token or server body reaches the hint or the logs;
+      - **US2**: that a 403/404 read stops the ladder and closes a live session, and that 5xx and network failures do not.
+
+      Then run `/security-review` as well.
 - [ ] T032 `/code-review`.
 
 ## Dependencies and parallelism
@@ -79,5 +130,7 @@ Format: `[ID] [P?] [Story] description: files`
 **No foundational blocker**: nothing touches Shared.Kernel, Shared.Contracts, AppHost or an Aspire resource.
 
 - **4a**: T001 (shared test file), T002 (kiosk test file) and T003 (the two e2e files) own disjoint files and run `[P]`. T004 runs after all three.
-- **4b**: T010 waits on T004. T011 and T012 are disjoint from T010 and from each other `[P]`. T013 closes.
+- **4a, US2**: T005 (new shared file), T006 (`CameraTile.test.tsx`) and T007 (`kiosk-tile-recovers-from-a-401.spec.ts`) are disjoint `[P]`. T008 shares `kiosk-credential-refused.spec.ts` with T003, which has already landed. T009 runs after T005–T008.
+- **4b**: T010 waits on T004. T011 and T012 are disjoint from T010 and from each other `[P]`. US2: T014 then T015, since the composite needs the option to exist. T016 is comment-only. T013 closes.
+- **Follow-ups, out of scope**: #3354 (throttle `RefusedWhepFab` per subject and path), #3355 (`Location` same-origin check in `WhepClient`).
 - **After merge**: #3331 (deletion of `wallCredential.ts`, `useWallCredential.ts`, `WallCredentialNotice.tsx`, the `credentialGeneration` key and their tests) becomes a behaviour-preserving refactor. Its enrolment is the owner's call.
