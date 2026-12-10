@@ -42,15 +42,35 @@ public sealed class FakeAuditChunkInventory : IAuditChunkInventory
 
     public FakeAuditChunkInventory(IEnumerable<AuditChunk> seed) => chunks = [.. seed];
 
-    public List<AuditChunk> Dropped { get; } = [];
+    private int listingAttempts;
 
-    public Task<IReadOnlyList<AuditChunk>> ListChunksOlderThanAsync(
+    public List<AuditChunk> Dropped { get; } = [];
+    public int ListingAttempts => Volatile.Read(ref listingAttempts);
+    public Exception? FailNextListing { get; set; }
+    public bool BlockListingUntilCancelled { get; set; }
+
+    public async Task<IReadOnlyList<AuditChunk>> ListChunksOlderThanAsync(
         DateTimeOffset boundary, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref listingAttempts);
+
+        if (BlockListingUntilCancelled)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
+        if (FailNextListing is not null)
+        {
+            var toThrow = FailNextListing;
+            FailNextListing = null;
+            await Task.Yield();
+            throw toThrow;
+        }
+
         IReadOnlyList<AuditChunk> stale = chunks
             .Where(c => c.OccurredUntil <= boundary)
             .ToList();
-        return Task.FromResult(stale);
+        return stale;
     }
 
     public Task DropChunkAsync(AuditChunk chunk, CancellationToken cancellationToken)
