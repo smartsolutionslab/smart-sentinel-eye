@@ -1,30 +1,7 @@
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
 
 /// <summary>
-/// A hand-written virtual clock (ADR-0054 — no mocking framework, and
-/// <c>Microsoft.Extensions.TimeProvider.Testing</c>'s <c>FakeTimeProvider</c>
-/// is deliberately not referenced anywhere in this repository).
-///
-/// <para>
-/// Spec 317 (#2170): <c>KioskPrivilegeSweepHostedService</c>'s bound is built
-/// from <c>new CancellationTokenSource(TimeSpan, TimeProvider)</c>, so a test
-/// must be able to drive that provider's timer without sleeping in real time.
-/// Minimal copy of <c>tests/ScenarioSimulator.Tests/Fakes/ManualTimeProvider.cs</c>
-/// — not shared, because test projects do not reference each other here.
-/// </para>
-///
-/// <para>
-/// <see cref="GetUtcNow"/> is a plain field read; <see cref="CreateTimer"/>
-/// records a due time and <see cref="Advance"/> moves the clock forward and
-/// fires, synchronously and in due-time order, every timer whose time has
-/// come — which is what resumes a <see cref="CancellationTokenSource"/> (a
-/// one-shot: <c>period</c> is <see cref="Timeout.InfiniteTimeSpan"/>) and
-/// what <c>PeriodicTimer.WaitForNextTickAsync</c> relies on (a genuine
-/// <c>period</c>: spec 320, #2181 — <c>OrphanedClientSweepHostedService</c>'s
-/// own tick, which the bound never needed). A recurring timer re-arms itself
-/// (<c>DueAt += Period</c>) instead of being marked fired, so it stays
-/// eligible for the next <see cref="Advance"/>.
-/// </para>
+/// A hand-written virtual clock; copied rather than shared because test projects do not reference each other.
 /// </summary>
 internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
 {
