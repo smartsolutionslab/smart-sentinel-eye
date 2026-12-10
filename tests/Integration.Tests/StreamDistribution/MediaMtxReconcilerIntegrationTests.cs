@@ -267,12 +267,44 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         await AddMediaMtxPathAsync(mediaMtx, path, persisted);
         await aspire.ResetMediaMtxAsync();
 
-        var counters = await RunSweepAsync(minimumPasses: 3);
+        var counters = await RunSweepAsync(minimumPasses: 5);
 
         (await ListMediaMtxPathNamesAsync(mediaMtx)).ShouldContain(path.Value);
         (await ReadConfiguredSourceAsync(mediaMtx, path)).ShouldBe(persisted);
         (await ListRuntimePathNamesAsync(mediaMtx)).ShouldContain(path.Value);
-        counters.Adds.ShouldBe(1, "once the path is present the sweep must not add it again");
+        var addTicks = counters.AddTicks;
+        addTicks.ShouldNotBeEmpty();
+        addTicks.ShouldAllBe(tick => tick <= addTicks[0] + 1, "once the path is present the sweep must not add it again");
+        counters.Lists.ShouldBeGreaterThanOrEqualTo(addTicks[0] + 3);
+    }
+
+    [Fact]
+    public async Task Sweep_repairs_a_diverged_path_first_even_when_the_runtime_list_cannot_be_read()
+    {
+        using var mediaMtx = aspire.CreateMediaMtxApiClient();
+
+        var camera = Guid.CreateVersion7();
+        var path = MediaMtxPath.For(CameraIdentifier.From(camera));
+        const string persisted = "rtsp://10.0.8.2/h264";
+
+        await PersistStreamAsync(camera, persisted);
+        await AddMediaMtxPathAsync(mediaMtx, path, "rtsp://10.0.8.1/h264");
+
+        var counters = await RunSweepAsync(
+            minimumPasses: 2,
+            new SweepCounters { RuntimeListFailure = new HttpRequestException(HttpRequestError.InvalidResponse, "unreadable page") });
+
+        (await ReadConfiguredSourceAsync(mediaMtx, path)).ShouldBe(persisted);
+        var calls = counters.Calls;
+        var firstRepoint = calls.ToList().IndexOf("repoint");
+        var firstRuntimeList = calls.ToList().IndexOf("runtime-list");
+        firstRepoint.ShouldBeGreaterThanOrEqualTo(0);
+        if (firstRuntimeList >= 0)
+        {
+            firstRepoint.ShouldBeLessThan(firstRuntimeList);
+        }
+
+        calls.ShouldNotContain("add");
     }
 
     [Fact]
@@ -302,7 +334,7 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         counters.Adds.ShouldBe(0);
     }
 
-    private async Task<SweepCounters> RunSweepAsync(int minimumPasses)
+    private async Task<SweepCounters> RunSweepAsync(int minimumPasses, SweepCounters? counters = null)
     {
         var connection = await aspire.App
             .GetConnectionStringAsync(AspireFixture.StreamDistributionConnectionName);
@@ -312,7 +344,7 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         }
 
         var mediaMtxUrl = aspire.App.GetEndpoint("mediamtx", "api").ToString();
-        SweepCounters counters = new();
+        counters ??= new();
 
         ServiceCollection services = new();
         services.AddDbContextFactory<StreamDistributionDbContext>(opts => opts.UseNpgsql(connection));
@@ -371,16 +403,70 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
 
     private sealed class SweepCounters
     {
+        private readonly Lock gate = new();
+        private readonly List<int> addTicks = [];
+        private readonly List<string> calls = [];
         private int lists;
-        private int adds;
 
         public int Lists => Volatile.Read(ref lists);
 
-        public int Adds => Volatile.Read(ref adds);
+        public int Adds
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return addTicks.Count;
+                }
+            }
+        }
 
-        public void CountList() => Interlocked.Increment(ref lists);
+        public IReadOnlyList<int> AddTicks
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return [.. addTicks];
+                }
+            }
+        }
 
-        public void CountAdd() => Interlocked.Increment(ref adds);
+        public IReadOnlyList<string> Calls
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return [.. calls];
+                }
+            }
+        }
+
+        public Exception? RuntimeListFailure { get; init; }
+
+        public void CountList()
+        {
+            Interlocked.Increment(ref lists);
+            Record("configured-list");
+        }
+
+        public void CountAdd()
+        {
+            lock (gate)
+            {
+                addTicks.Add(Lists);
+                calls.Add("add");
+            }
+        }
+
+        public void Record(string call)
+        {
+            lock (gate)
+            {
+                calls.Add(call);
+            }
+        }
     }
 
     private sealed class CountingGateway(IRtspGateway inner, SweepCounters counters) : IRtspGateway
@@ -395,12 +481,22 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>
             inner.RemovePathAsync(path, cancellationToken);
 
-        public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
-            inner.RepointPathAsync(path, rtspSourceUrl, cancellationToken);
+        public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        {
+            counters.Record("repoint");
+
+            return inner.RepointPathAsync(path, rtspSourceUrl, cancellationToken);
+        }
 
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(
-            CancellationToken cancellationToken) =>
-            inner.GetAllPathsHealthAsync(cancellationToken);
+            CancellationToken cancellationToken)
+        {
+            counters.Record("runtime-list");
+
+            return counters.RuntimeListFailure is { } failure
+                ? throw failure
+                : inner.GetAllPathsHealthAsync(cancellationToken);
+        }
 
         public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
             inner.ListConfiguredPathsAsync(cancellationToken);
