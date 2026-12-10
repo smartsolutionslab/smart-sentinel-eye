@@ -90,14 +90,22 @@ public sealed class AzureBlobAuditChunkArchiver(
             .AsAsyncEnumerable();
 
         var rowCount = 0;
-        await using (GZipStream gz = new(sink, CompressionLevel.Optimal, leaveOpen: true))
+        try
         {
+            await using GZipStream gz = new(sink, CompressionLevel.Optimal, leaveOpen: true);
             await using StreamWriter writer = new(gz, leaveOpen: true);
             await foreach (var row in rows.WithCancellation(cancellationToken))
             {
-                await writer.WriteLineAsync(JsonSerializer.Serialize(BlobAuditRow.From(row)));
+                var json = JsonSerializer.Serialize(BlobAuditRow.From(row));
+                await writer.WriteLineAsync(json.AsMemory(), cancellationToken);
                 rowCount++;
             }
+        }
+        catch
+        {
+            // Disposing the writer and gzip stream flushes into the sink with no token; stop it staging.
+            sink.Abandon();
+            throw;
         }
 
         return (await sink.CompleteAsync(cancellationToken), rowCount);

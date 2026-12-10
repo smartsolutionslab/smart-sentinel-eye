@@ -57,8 +57,21 @@ internal sealed class HashingBlockSink : Stream
         return new(blob);
     }
 
+    public void Abandon() => faulted = true;
+
     public async Task<byte[]> CompleteAsync(CancellationToken cancellationToken)
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (completed)
+        {
+            throw new InvalidOperationException("The sink is already completed.");
+        }
+
+        if (faulted)
+        {
+            throw new InvalidOperationException("The sink faulted or was abandoned; its hash is partial.");
+        }
+
         if (buffered > 0)
         {
             await StageBufferedAsync(cancellationToken);
