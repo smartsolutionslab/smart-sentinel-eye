@@ -64,6 +64,9 @@ public static class CameraCatalogInfrastructureModule
         builder.Services.AddScoped<
             IDomainEventHandler<Domain.Camera.Events.CameraAddressChangedDomainEvent>,
             CameraAddressChangedDomainEventHandler>();
+        builder.Services.AddScoped<
+            IDomainEventHandler<Domain.Camera.Events.CameraRenamedDomainEvent>,
+            CameraRenamedDomainEventHandler>();
         builder.Services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         builder.Services.AddSingleton<IClock, SystemClock>();
         builder.Services.AddSingleton(TimeProvider.System);
