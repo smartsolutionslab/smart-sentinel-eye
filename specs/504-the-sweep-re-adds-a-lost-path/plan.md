@@ -58,6 +58,16 @@ the real sweep. Both are bounded:
 - `refusals` by the number of live streams;
 - `pendingTakeBacks` by the number of failed deletes, which is normally zero.
 
+**Deviation in the code (`154539eb`): `stillRefused` is a field as well.** §3 passes it to
+`ReaddOneAsync` as a parameter. The engineer made it a third instance field, cleared before each
+pass's loop (`MediaMtxMissingPathReadd.cs:14,30`), so that `ReaddOneAsync` stays within four
+parameters (S107, ADR-0084). It carries nothing from tick to tick: only the pass that filled it reads
+it, for its own pruning, and a pass that ends early never prunes. It is still per-pass scratch on a
+long-lived object. That is safe only because the sweep is single-flight: there is one registration
+(`StreamDistributionInfrastructureModule.cs:216`), and the `PeriodicTimer` loop awaits each pass
+before it waits for the next tick (`MediaMtxSourceRepairSweep.cs:39-42`). A second concurrent caller
+of the same instance would break it.
+
 - **`internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider timeProvider)`**
   - Its entry point is
     `Task<int> ReaddAsync(IRtspGateway gateway, IStreamSourceSnapshot snapshot, CancellationToken cancellationToken)`.
@@ -100,7 +110,7 @@ ReaddAsync(gateway, snapshot, cancellationToken) -> readded count
   await RetryPendingTakeBacksAsync(gateway, snapshot)          // 0. D6: first; any failure ends the pass
   present = (await gateway.GetAllPathsHealthAsync()).Keys       // 1. MediaMTX first; throws if incomplete
   live    = await snapshot.ListLiveSourcesAsync()               // 2. then the database
-  stillRefused = {}
+  stillRefused = {}                                             // a cleared field in the code (§2)
   readded = 0
   for (path, source) in live where path not in present:         // one at a time, in the order returned
       if await ReaddOneAsync(gateway, snapshot, path, source, stillRefused): readded++
@@ -183,7 +193,7 @@ The rule needs no `when (!cancelled)` filter on the add, because only a 400 is c
 | Retire commits after step 2, and its delete lands **before** our add | Our add brings back a retired stream's path. The re-read, which comes after the add and so after the retire's commit, sees `None`, and we delete it. **This is the row that needs FR-003.** During a 250-path burst the step 2 snapshot can be seconds old by the last add, so the window is real. |
 | Retire commits after step 2, its delete lands before our add, and **our re-read fails** | Revision 1 kept the add, so a retired stream's path stayed live until restart (adversary risk 6). Now the add is taken back (D3). If that delete also fails, the path is pending and retried first in every pass until it is gone (D6). |
 | Retire commits after our re-read | Its delete is sent after its commit, which is after our add returned, so its delete lands last. |
-| Our add found the path already there (a concurrent provision, or a pagination skip), and the re-read then failed | We delete a path another writer made. Its viewers lose the picture until the next tick re-adds it. This is residue (D7); a port change would close it, and that is the owner's call. |
+| Our add found the path already there (a concurrent provision, or a pagination skip), and the re-read then failed | We delete a path another writer made. Its viewers lose the picture until the next tick re-adds it. This is residue (D7); a port change would close it, and that is the owner's call (#3360). |
 | A retried add (RetryEveryMethod) lands after our delete | Not detectable inside the pass. The result is an orphan until the next boot pass, the same exposure provisioning has (spec 318). Accepted, and #3329 would close it. |
 
 **Why it cannot break a concurrent provision.** A provision saves the row and then adds the path
@@ -394,14 +404,15 @@ at hand, the fact is also run against it and that failure is quoted (tasks, Phas
 | The new read breaks the repair half | Repair runs first, and the re-add runs only after it returns. All spec 378/388/409 tests are unmodified. T042 pins it on the real sweep. |
 | A refused add floods the log every 10 s | D5 and D8: one attempt and one Warning per path per ten minutes. The unit facts T082 and T084 cover it, and T090 checks it on the real sweep. Two refused paths give two Warnings. |
 | **A caller registers refused sources to spend the shared `api` budget (security S1)** | D5: at most 2 calls per refused path per ten minutes. T084 runs 200 refused paths over six passes and expects 200 attempts. |
+| A caller flips a refused camera's source to end its window early | Accepted (spec §6): each flip costs the sweep at most one add and one GET, about twice the caller's own repoint traffic, which the gateway caps at 100 a minute per source IP. |
 | **A failed take-back leaves a retired camera watchable until restart (security S2)** | D6: pending, retried first in every pass. T088a and T088b are red; T088c is a guard against deleting a path whose stream is live again. The root cause, the WHEP hook admitting Retired, is out of scope and needs an ADR. |
-| A take-back removes a path another writer just created (B2) | Accepted residue (D7). A port change is the owner's call. |
-| A delete failing for one path alone holds back the re-add (D6 residue) | Accepted: no such MediaMTX answer is known, and the repair half is unaffected. |
+| A take-back removes a path another writer just created (B2) | Accepted residue (D7). A port change is the owner's call (#3360). |
+| A delete failing for one path alone holds back the re-add (D6 residue) | Accepted: `RetryPendingTakeBacksAsync` has no per-path catch, no per-path trigger is known (a 404 is success; control-API auth checks a password, not the path), and the repair half is unaffected. An optional future fix is a per-path catch that keeps the path pending. |
 | An early end (a systemic failure, a failed re-read or a failed pending delete) shortens or drops a refusal's window | A5. Unit fact T085. |
 | A refusal for one source starves the paths after it | Only a 400 continues, so it cannot. A systemic failure does stop the rest of the tick, which is the point of D1. |
 | The integration lane's outage tests are healed under them | Same interval, same parking. `StreamHealthTransitionTests` and `UnresolvedFabAuditRowIntegrationTests` unmodified and green in CI is the evidence. |
 | An orphan left by a late retried add after the yield delete | Accepted (spec §6). #3329. |
-| One unreadable database row blocks every re-add (adversary risk 5) | Accepted: pre-existing in the repair and the boot pass, and the repair fails first in the same tick. Follow-up in tasks.md. |
+| One unreadable database row blocks every re-add (adversary risk 5) | Accepted: pre-existing in the repair and the boot pass, and the repair fails first in the same tick. Follow-up in tasks.md. It also holds back every pending take-back (D6), whose retry runs only after the repair returns. Moving the retry ahead of the repair would change T042's order, so that is the owner's call (spec §6). |
 | The sweep's first tick overlaps a slow boot pass (adversary risk 7) | Accepted (spec §6): both write the same value idempotently, and any path the boot pass removes is back in one interval. |
 | ADR-0153's evidence row says StreamDistribution has "two one-shot startup mutators". Since spec 378 there is also a periodic one, and this spec gives it a second write | Not corrected here, because the lane does not edit ADRs. Flagged to the orchestrator. One instance is still the rule, and both halves are idempotent at two replicas. |
 | Recovery (≈ 10 s + tile backoff) read against "StreamKeeper failover ≤ 5 s" | Spec §4 states that NFR concerns the unbuilt sharded SFU (#1974). This spec makes no claim against it. |

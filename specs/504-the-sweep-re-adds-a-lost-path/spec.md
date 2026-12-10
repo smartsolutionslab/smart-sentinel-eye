@@ -311,6 +311,7 @@ and observed end to end alone.
   sweep, whatever the cause of the refusal.
 - **Telling a created path from one that already existed.** That needs `AddPathAsync` to change, which
   is a change to the domain port (D4, D7). It is the owner's call, and this spec does not make it.
+  #3360 tracks it.
 - **Detecting a MediaMTX restart as an event** (§5, alternative b).
 - **Shortening the sweep interval.** That is spec 378's value, and it also governs the repair.
 - **SFU failover.** Founding decision 012's "failover under 5 s" (constitution §Availability,
@@ -433,9 +434,14 @@ and observed end to end alone.
     the cause is systemic (FR-011), and the sweep's throttled Warning reports it.
   - **Why first, and why a failure ends the pass.** Removing an exposure comes before restoring a
     picture. A delete that fails would fail the adds after it the same way.
-  - **The residue.** If a delete ever failed for one path alone (no such answer is known), it would
-    hold back the re-add half until it succeeded. The repair half, which runs before it, would be
-    unaffected. This is recorded, not guarded.
+  - **The residue.** `RetryPendingTakeBacksAsync` has no per-path catch
+    (`MediaMtxMissingPathReadd.cs:54-64`). A delete that throws on every pass therefore ends every
+    pass before the re-adds. The repair half, which runs before it, is unaffected. No per-path trigger
+    is known: a 404 counts as success, and the control API's auth checks a password, not the path.
+    This is recorded, not guarded. An optional future fix is a per-path catch that keeps the path
+    pending.
+  - **A second residue (§6, Risk 5).** The retry runs only after the repair returns, so one unreadable
+    row, which fails the repair first, holds every pending take-back back for as long as it stays.
   - **Rejected.** Retrying only at the next restart, which is what revision 2 did. Leaving the retry to
     the boot pass's orphan removal, which is #3329.
 
@@ -449,7 +455,7 @@ and observed end to end alone.
       plus the tile's backoff (≤ 10 s + 15 s).
   - **Rejected.**
     - Changing `AddPathAsync` to report "created" or "already existed": that is a domain-port change
-      and the owner's call (§4).
+      and the owner's call (§4). #3360 tracks it.
     - Deferring the unconfirmed take-back to the pending set (D6): that leaves a retired camera
       watchable for as long as the database keeps failing. ADR-0161 ranks that exposure above a
       viewer's brief gap.
@@ -513,15 +519,16 @@ and observed end to end alone.
 | A path configured but not running (adversary risk 2) | Revision 1 called this transient without evidence. On the pinned image it was **not observed at all** (§1 row 8; D2). The only no-op add left is the pagination row above, or a concurrent provision, and each happens once, not every tick. T043 pins the image's behaviour. |
 | A source MediaMTX keeps refusing, for example `RTSP://` (observed: `400 invalid source`) | Revision 3 (D5): one add, one GET and one Warning per ten minutes for that stream, or at once when its source changes. The pass continues. Such a stream was never live, because provisioning's add failed the same way. |
 | **S1, decided (D5).** Many refused cameras registered on purpose to spend the shared `api` budget | At most 2 calls per refused path per ten minutes. 160 paths cost 32 a minute, not 1,920. |
+| **Source flip, accepted (D5).** A caller changes a refused camera's source again and again, because a source change ends the refusal window | Each flip costs the sweep at most one add and one confirming GET. The flip already costs the caller a repoint PATCH (`RepointStreamCommandHandler.cs:63`), and the caller's requests are capped at 100 a minute per source IP at the gateway (`GatewayHost.cs:78`). So the sweep adds at most about twice the caller's own traffic. Bounded, and accepted. |
 | **B5, accepted (D8).** MediaMTX refuses every source at once (an image bump, a format) | 250 Warnings with their exception per ten minutes, and 50 control calls a minute. |
 | A systemic add failure (401/5xx/transport/timeout/open breaker) during a burst (adversary risk 1) | The pass ends at the first one (D1). The rest wait one tick. The sweep logs one Warning per outcome per ten minutes. |
 | A burst after a restart: N adds, one after another, in one tick | 250 adds plus about 6 list pages at the target, well inside the `api` partition. Past about 1,800 cameras, one tick would exceed it. That is far past the target and recorded, not guarded. |
 | A retried add (RetryEveryMethod) lands after FR-003's compensating delete | The path is an orphan until the next boot pass. This is the same exposure provisioning already has (spec 318). Periodic orphan removal (#3329) would close it. |
-| **Risk 5, accepted.** One database row whose path or source no longer passes its value object makes the whole live-stream read throw (`StreamConfiguration.cs:60,67`) | The tick fails and nothing is re-added. This is not new: the boot pass and the repair do the same read, and the repair throws first because it runs earlier in the same tick. Row-level tolerance for all three readers is a follow-up (tasks.md), not part of this fix. |
+| **Risk 5, accepted.** One database row whose path or source no longer passes its value object makes the whole live-stream read throw (`StreamConfiguration.cs:60,67`) | The tick fails and nothing is re-added. This is not new: the boot pass and the repair do the same read, and the repair throws first because it runs earlier in the same tick. Row-level tolerance for all three readers is a follow-up (tasks.md), not part of this fix. **It also stops the pending take-backs (D6).** Their retry runs only after `repair.RepairAsync` returns (`MediaMtxSourceRepairSweep.cs:71-72`), and the repair's `ListLiveSourcesAsync` throws first. So while the row stays bad, no pending take-back is retried, although the per-path `ReadCommittedSourceAsync` each one needs would have succeeded. A retired camera whose take-back failed then stays WHEP-watchable by holders of `sse.streams.read` in its fab. This needs two faults, a failed take-back and an unreadable row, and no attacker can write such a row, because every write goes through `From`. Moving the retry ahead of the repair would change the order T042 pins, so that is the owner's call. Residue, not a defect. |
 | **Risk 6, decided (D3).** A failed re-read coinciding with a retire | The add is taken back. If that delete also fails, the path is retried at the start of every pass (D6). |
 | **S2, decided (D6).** A take-back delete fails, for a retired stream or an unconfirmed one | The path stays pending. Every pass retries it first: it is deleted if the stream is not live, and dropped from the pending set if the stream is live again. While the delete fails, each pass ends there. |
-| **D6 residue, accepted.** A delete that fails for one path alone | It would hold back the re-add half, though not the repair, until it succeeded. No such answer from MediaMTX is known. |
-| **B2, accepted (D7).** A take-back after an add that found the path already there | Under `None` this is correct. Under a failed re-read, a live stream's viewers lose the picture for up to one interval plus the tile's backoff. It needs a concurrent provision or a pagination skip at the same moment as a database failure. |
+| **D6 residue, accepted.** A pending take-back whose delete throws on every pass, for that path alone | `RetryPendingTakeBacksAsync` has no per-path catch (`MediaMtxMissingPathReadd.cs:54-64`), so every pass ends before the re-adds, though the repair still runs. No per-path trigger is known: a 404 counts as success, and the control API's auth checks a password, not the path. An optional future fix is a per-path catch that keeps the path pending. |
+| **B2, accepted (D7, #3360).** A take-back after an add that found the path already there | Under `None` this is correct. Under a failed re-read, a live stream's viewers lose the picture for up to one interval plus the tile's backoff. It needs a concurrent provision or a pagination skip at the same moment as a database failure. |
 | **Risk 7, accepted.** The first sweep tick, one interval after `ApplicationStarted`, overlaps a slow boot pass | Both write the database's value through an idempotent `add/`. The boot pass's orphan removal reads the database first (N2), so it can remove a path the sweep just added for a stream provisioned after that read, and the next tick re-adds it. This converges within one interval. No test is added, because the outcome is the same as either pass alone. |
 | **Risk 8, decided (D4).** The count and the Information line include an add that found the path already there | Defined as correct: the path was absent from this pass's read and is now present with a live stream. With D2 this happens once per race, never in a loop. |
 | Two replicas | Both re-add, and add/ is idempotent. ADR-0153 forbids replicas anyway. |

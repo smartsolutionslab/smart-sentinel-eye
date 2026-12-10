@@ -604,10 +604,19 @@ Brief: the verbatim Phase 1d output is the target.
   should-fixes (S1, S2) and seven backend findings (B1 to B7) led to revision 3 (spec §9).
 - [ ] **T061** Re-review the revision-3 diff only, with `backend-reviewer` and `security-reviewer`.
   - Every finding is either fixed or refused in writing in the PR body.
-  - The PR body records the residues accepted in writing: D6's single-path delete failure, D7 and D8's
-    log volume.
+  - The PR body records the residues accepted in writing: D6's single-path delete failure, Risk 5
+    holding back the pending take-backs, the source flip, D7 (#3360) and D8's log volume (spec §6).
   - It also records the out-of-scope items the security reviewer files: the WHEP hook admitting
     Retired, and `RTSP://` accepted by two validators.
+- [x] **T062** [US1] **Guard, green: FR-011's re-read branch** (`cca0a0c9`, from T061). race
+  `A_pending_take_back_whose_re_read_throws_ends_the_pass_and_stays_pending_for_the_next`:
+  1. A take-back fails for a retired stream, so its path is pending.
+  2. The next pass's re-read of that path throws. The pass rethrows that same exception, and no
+     gateway call is made.
+  3. With the re-read and the delete healthy again, the pass after that deletes the path.
+  - **Green on `154539eb`.** A mutant that swallows the re-read failure turns it red. T088b pins the
+    delete branch the same way.
+  - **Must stay unmodified.**
 
 ## Dependencies
 
@@ -621,7 +630,7 @@ Revision 3:
 Phase 1d:  T081 ─► T082 ─► T083 ─► T084 ─► T085 ─► T086 ─► T087 ─► T088 ─► T089 ─► T092 ─┐  (unit, race, adversarial: one owner)
            T090 [P] (MediaMtxSourceRepairLogVolumeIntegrationTests, append-only) ───────┤
            T091 [P] (MediaMtxReconcilerIntegrationTests) ────────────────────────────────┘
-                                                                  └─► T100 ─► T101 ─► T102 ─► T050 ─► T051 ─► T052 ─► T061
+                                                                  └─► T100 ─► T101 ─► T102 ─► T050 ─► T051 ─► T052 ─► T061 ─► T062
 ```
 
 Revision 3's Phase 1d has three disjoint file sets:
@@ -645,9 +654,14 @@ sequential, and it waits for both Phase 1c commits.
 
 ## Follow-ups for the orchestrator (not tasks of this spec)
 
-- **Owner's call, not taken here:** `IRtspGateway.AddPathAsync` reporting "created" or "already
-  existed". That would close D7, the take-back of a path the add did not create, and would make D4's
-  count exact. It is a domain-port change.
+- **Owner's call, not taken here (#3360):** `IRtspGateway.AddPathAsync` reporting "created" or
+  "already existed". That would close D7, the take-back of a path the add did not create, and would
+  make D4's count exact. It is a domain-port change.
+- **Owner's call, not taken here:** running the pending take-back retry (D6) before the repair. Today
+  one unreadable row, which fails the repair first, holds every pending take-back back (spec §6,
+  Risk 5). Moving it changes the order T042 pins.
+- **Optional:** a per-path catch in `RetryPendingTakeBacksAsync` that keeps the path pending, if a
+  per-path delete failure is ever found (D6 residue, spec §6).
 - **Security files these separately** (spec §4):
   - the WHEP hook admitting a Retired stream, which needs an ADR;
   - `RTSP://` being accepted by `RtspUrl` and `StreamSourceUrl`.
