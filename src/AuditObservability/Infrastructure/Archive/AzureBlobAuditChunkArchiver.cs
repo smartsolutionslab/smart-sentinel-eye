@@ -27,7 +27,8 @@ public sealed class AzureBlobAuditChunkArchiver(
     ILogger<AzureBlobAuditChunkArchiver> logger) : IAuditChunkArchiver
 {
     public async Task<ChunkArchiveResult> ArchiveChunkAsync(
-        AuditChunk chunk, CancellationToken cancellationToken)
+        AuditChunk chunk,
+        CancellationToken cancellationToken)
     {
         Ensure.That(chunk).IsNotNull();
 
@@ -46,7 +47,11 @@ public sealed class AzureBlobAuditChunkArchiver(
             if (existingMd5.AsSpan().SequenceEqual(storedHash))
             {
                 logger.ChunkAlreadyArchived(chunk.ChunkIdentifier, objectKey);
-                return new ChunkArchiveResult(objectKey, Convert.ToHexStringLower(existingMd5), existingRows, AlreadyArchived: true);
+                return new ChunkArchiveResult(
+                    objectKey,
+                    Convert.ToHexStringLower(existingMd5),
+                    existingRows,
+                    AlreadyArchived: true);
             }
         }
 
@@ -64,34 +69,35 @@ public sealed class AzureBlobAuditChunkArchiver(
 
         logger.ArchivedAuditChunk(chunk.ChunkIdentifier, rowCount, objectKey);
 
-        return new ChunkArchiveResult(objectKey, Convert.ToHexStringLower(md5), rowCount, AlreadyArchived: false);
+        return new ChunkArchiveResult(
+            objectKey,
+            Convert.ToHexStringLower(md5),
+            rowCount,
+            AlreadyArchived: false);
     }
 
     private async Task<(byte[] Md5, int RowCount)> WriteChunkAsync(
-        AuditChunk chunk, HashingBlockSink sink, CancellationToken cancellationToken)
+        AuditChunk chunk,
+        HashingBlockSink sink,
+        CancellationToken cancellationToken)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Retry is disabled for this context; a retrying strategy would make EF buffer the whole query.
+        // PostgresTelemetry disables retry for every context; a retrying strategy would make EF buffer this whole query.
         var rows = context.AuditEvents
             .AsNoTracking()
             .Where(auditEvent => auditEvent.OccurredAt >= chunk.OccurredFrom && auditEvent.OccurredAt < chunk.OccurredUntil)
-            .OrderBy(auditEvent => auditEvent.OccurredAt)
-            .ThenBy(auditEvent => auditEvent.Id)
             .AsAsyncEnumerable();
 
         var rowCount = 0;
         await using (GZipStream gz = new(sink, CompressionLevel.Optimal, leaveOpen: true))
         {
-            // The writer is flushed, not disposed: StreamWriter disposes synchronously, which the sink forbids.
-            StreamWriter writer = new(gz, leaveOpen: true);
+            await using StreamWriter writer = new(gz, leaveOpen: true);
             await foreach (var row in rows.WithCancellation(cancellationToken))
             {
                 await writer.WriteLineAsync(JsonSerializer.Serialize(BlobAuditRow.From(row)));
                 rowCount++;
             }
-
-            await writer.FlushAsync(cancellationToken);
         }
 
         return (await sink.CompleteAsync(cancellationToken), rowCount);
