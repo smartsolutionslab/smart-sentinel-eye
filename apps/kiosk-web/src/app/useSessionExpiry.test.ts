@@ -278,7 +278,7 @@ describe('A refused screen is never redirected (spec 051 US2)', () => {
   });
 });
 
-describe('The gateway reports an expired session straight after a renewal that resolved null (#3302)', () => {
+describe('The gateway reports an expired session straight after a renewal that resolved null', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -296,9 +296,9 @@ describe('The gateway reports an expired session straight after a renewal that r
     act(() => expired.current?.());
   };
 
-  it('a_renewal_the_gateway_asks_for_that_resolves_null_and_then_reports_invalid_grant_ends_refused_without_a_redirect', async () => {
+  it('a renewal that resolves null and then reports invalid_grant ends refused and never redirects', async () => {
     window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
-    const auth = authWith();
+    const auth = authWith({ isAuthenticated: true });
     const { result, rerender } = renderHook(({ current }) => useSessionExpiry(current), {
       initialProps: { current: auth },
     });
@@ -308,16 +308,22 @@ describe('The gateway reports an expired session straight after a renewal that r
     // The library publishes the cause one commit after the null.
     const error = new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' });
     rerender({
-      current: authWith({ error, signinRedirect: auth.signinRedirect } as unknown as Partial<AuthContextProps>),
+      current: authWith({
+        isAuthenticated: true,
+        error,
+        signinRedirect: auth.signinRedirect,
+      } as unknown as Partial<AuthContextProps>),
     });
 
     await waitFor(() => expect(result.current.identityFailure).toBe('refused'));
+    // Past the settling window, so a redirect the verdict failed to suppress would have fired.
+    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(auth.signinRedirect).not.toHaveBeenCalled();
   });
 
-  it('a_renewal_the_gateway_asks_for_that_resolves_null_with_no_cause_ever_arriving_still_redirects_once_settled', async () => {
+  it('a renewal that resolves null with no cause ever arriving still redirects once settled', async () => {
     window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
-    const auth = authWith();
+    const auth = authWith({ isAuthenticated: true });
     renderHook(() => useSessionExpiry(auth));
 
     await gatewayFailsARenewal();
