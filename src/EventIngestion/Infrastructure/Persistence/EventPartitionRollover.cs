@@ -10,6 +10,10 @@ public sealed class EventPartitionRollover(
 {
     private const int MonthsAhead = 2;
 
+    // Gives up rather than queue behind an open transaction: a queued DDL
+    // lock blocks every later insert on the fab (event-to-overlay leg).
+    private const string SetLockTimeout = "SET LOCAL lock_timeout = '2s'";
+
     public async Task RollAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
@@ -21,26 +25,56 @@ public sealed class EventPartitionRollover(
             return;
         }
 
+        List<Exception> failures = [];
         foreach (var fabPartition in fabPartitions)
         {
-            foreach (var month in MonthsToEnsure(now))
+            try
             {
-                var (monthlyTable, fromBound, toBound) = Bounds(fabPartition, month);
-
-                // S2077 flags the interpolated DDL. Suppressed: table and
-                // partition names cannot be parameterised in Postgres, and
-                // nothing here is attacker-reachable. `fabPartition` comes
-                // from `pg_class.relname` via DiscoverFabPartitionsAsync, a
-                // constant catalog query, so it can only name a table that
-                // already exists; both bounds are invariant-formatted dates.
-#pragma warning disable S2077
-                await context.Database.ExecuteSqlRawAsync(
-                    BuildStatement(fabPartition, monthlyTable, fromBound, toBound),
-                    cancellationToken);
-#pragma warning restore S2077
-                logger.EnsuredPartition(monthlyTable, fromBound, toBound);
+                await RollFabAsync(context, fabPartition, now, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.EventPartitionRolloverFabFailed(exception, fabPartition);
+                failures.Add(exception);
             }
         }
+
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Event partition rollover failed for one or more fabs.", failures);
+        }
+    }
+
+    // One transaction per fab so SET LOCAL scopes the lock timeout to this DDL
+    // and never reaches the pooled connection afterwards.
+    private async Task RollFabAsync(
+        EventIngestionDbContext context,
+        string fabPartition,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.Database.ExecuteSqlRawAsync(SetLockTimeout, cancellationToken);
+
+        foreach (var month in MonthsToEnsure(now))
+        {
+            var (monthlyTable, fromBound, toBound) = Bounds(fabPartition, month);
+
+            // S2077 flags the interpolated DDL. Suppressed: table and
+            // partition names cannot be parameterised in Postgres, and
+            // nothing here is attacker-reachable. `fabPartition` comes
+            // from `pg_class.relname` via DiscoverFabPartitionsAsync, a
+            // constant catalog query, so it can only name a table that
+            // already exists; both bounds are invariant-formatted instants.
+#pragma warning disable S2077
+            await context.Database.ExecuteSqlRawAsync(
+                BuildStatement(fabPartition, monthlyTable, fromBound, toBound),
+                cancellationToken);
+#pragma warning restore S2077
+            logger.EnsuredPartition(monthlyTable, fromBound, toBound);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public static IReadOnlyList<string> BuildMonthlyPartitionDdl(string fabPartition, DateTimeOffset now)
@@ -62,8 +96,8 @@ public sealed class EventPartitionRollover(
 
     private static (string Table, string From, string To) Bounds(string fabPartition, DateTime month)
         => ($"{fabPartition}_{month:yyyyMM}",
-            month.ToString("yyyy-MM-01", CultureInfo.InvariantCulture),
-            month.AddMonths(1).ToString("yyyy-MM-01", CultureInfo.InvariantCulture));
+            month.ToString("yyyy-MM-01 00:00:00+00", CultureInfo.InvariantCulture),
+            month.AddMonths(1).ToString("yyyy-MM-01 00:00:00+00", CultureInfo.InvariantCulture));
 
     // Quoted, because a fab name may be kebab-style: events_munich-north
     // unquoted is a syntax error, and one such fab would fail every fab.

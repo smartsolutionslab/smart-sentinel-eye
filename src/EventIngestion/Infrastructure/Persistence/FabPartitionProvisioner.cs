@@ -19,7 +19,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 ///
 /// <para>
 /// The name shape is a contract, not a convention:
-/// <see cref="EventPartitionRolloverMigrator"/> discovers fab partitions from
+/// <see cref="EventPartitionRollover"/> discovers fab partitions from
 /// the catalog and appends <c>_yyyyMM</c> to whatever it finds. Produce a
 /// different shape here and the two halves stop meeting, silently.
 /// </para>
@@ -49,7 +49,7 @@ public sealed class FabPartitionProvisioner(ILogger<FabPartitionProvisioner> log
     /// <para>
     /// S2077 flags the interpolation, and the justification changed with spec
     /// 019 — read this one rather than the older one in
-    /// <see cref="EventPartitionRolloverMigrator"/>. It used to be provenance:
+    /// <see cref="EventPartitionRollover"/>. It used to be provenance:
     /// names came from <c>pg_class</c>, so they could only name a table that
     /// already existed. They now come from a Keycloak group, which is
     /// administrator-controlled rather than database-derived, and that argument

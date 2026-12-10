@@ -23,12 +23,10 @@ public sealed class EventPartitionRolloverMigrator(
         await using var context =
             await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Order is the requirement. Every fab
-        // that exists gets its partition BEFORE discovery runs, so the rollover
-        // below finds a brand-new fab and gives it this month and next in the
-        // same pass. Provisioning after the rollover would leave a new fab with
-        // a partition and no month beneath it — which stores exactly as little
-        // as no partition at all, and would not fix itself until the next run.
+        // Order is the requirement: provisioning runs before the rollover so
+        // a brand-new fab is discovered and gets its three months in the same
+        // pass. Provisioning after it would leave a new fab with a partition
+        // and no month beneath it, which stores nothing until the next run.
         await provisioner.ProvisionAsync(
             context, await fabs.GetFabsAsync(cancellationToken), cancellationToken);
 
