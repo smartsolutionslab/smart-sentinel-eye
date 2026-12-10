@@ -5,9 +5,11 @@
 **Created**: 2026-12-10. **Revision 2**: 2026-12-10, after the adversarial pass (`cb888d12`). That
 pass found that revision 1 let a systemic failure run across every missing path, and that it assumed,
 without evidence, that a path could not stay configured but not running. Both are now decided (§5, D1
-to D4). §8 lists every delta.
+to D4). §8 lists every delta. **Revision 3**: 2026-12-10, after phase 6 reviewed the fix (`9db42115`).
+Two security should-fixes and the backend findings are decided in §5, D5 to D8. §8 lists every
+delta.
 
-**Status**: Ready for phase 4b once the revision-2 tests exist (tasks.md, Phase 1c). No
+**Status**: Ready for another phase 4 round once the revision-3 tests exist (tasks.md, Phase 1d). No
 `[NEEDS CLARIFICATION]` remains. One judgement call the issue itself says belongs to the owner is
 marked **[ASSUMPTION — OWNER DECISION INFERRED]** in §5. It is reversible by deleting one call.
 
@@ -137,9 +139,17 @@ Feature: The sweep re-adds a MediaMTX path that MediaMTX has lost
   Scenario: Bad request. MediaMTX refuses the add
     Given MediaMTX answers 400 to the add for one missing path because it cannot use the source
     When consecutive sweeps run within ten minutes
-    Then the first logs a Warning naming the path, with the exception
-    And the following ones log Debug until ten minutes pass
+    Then the first sends the add and logs a Warning naming the path, with the exception
+    And the following ones send nothing for that path and log nothing for it
     And the other missing paths are still added, and the pass does not end early
+    When ten minutes have passed since the refusal, or the stream's source has changed
+    Then the next sweep sends the add again
+
+  Scenario: Abuse. A caller registers many cameras whose source MediaMTX refuses
+    Given 200 live streams whose sources MediaMTX answers with 400
+    When the sweep runs every 10 s for ten minutes
+    Then each refused path costs one add and one confirming GET in those ten minutes, not one per tick
+    And the shared api budget of the authorize hook stays available to every other caller
 
   Scenario: Failure. An add fails for a reason that is not about the path
     Given three missing paths
@@ -155,6 +165,14 @@ Feature: The sweep re-adds a MediaMTX path that MediaMTX has lost
     When the pass handles the failure
     Then it deletes the path it just added, because the stream cannot be confirmed live
     And the pass ends, and the next tick adds the path again if the stream is live
+
+  Scenario: Failure. Taking an add back fails
+    Given the sweep added a path and then had to take it back (the stream was retired, or could not be confirmed live)
+    And the delete failed
+    When the next sweep runs
+    Then before it reads MediaMTX it re-reads that stream and, if the stream is not live, deletes the path again
+    And it keeps doing so on every tick until the delete succeeds or the stream is live again
+    And while that delete keeps failing the pass ends there, and the sweep logs its throttled pass failure
 
   Scenario: Failure. MediaMTX's path list cannot be read to its end
     Given the runtime path list throws, for example because a page has no items array or the read missed its deadline
@@ -209,21 +227,30 @@ and observed end to end alone.
 - **FR-004** The pass writes only the database's value. It never sends a PATCH and never writes a
   value it read from MediaMTX. A source that changes after the database read is left to the source
   repair on the next tick (spec 378).
-- **FR-005** The only path the pass deletes is one it added in the same pass (FR-003). Orphan removal
-  stays the boot pass's job (see §4 and #3329).
+- **FR-005** The pass deletes a path in two cases only:
+  - straight after its own add, when the re-read says the stream is not live or cannot say (FR-003);
+  - when retrying such a delete that failed (FR-011).
+
+  In the first case the add may have found the path already there: another writer can have created
+  it a moment earlier, and the add cannot tell (D4). §6 records the residue (D7). Orphan removal stays
+  the boot pass's job (see §4 and #3329).
 - **FR-006** **An add can fail in two ways (D1).**
   - A **refusal** is an `HttpRequestException` with `StatusCode` 400 from `AddPathAsync`: MediaMTX
     rejected this path's configuration. The gateway already turns "path already exists" into success
     (`MediaMtxRtspGateway.cs:77-85`), so a 400 that reaches the pass is about this path's source. A
-    refusal is logged with the path, and the pass **continues**. Logging follows spec 388's rule, per
-    path: the first refusal logs a Warning with the exception, and a repeat within ten minutes
-    (monotonic clock) logs Debug.
+    refusal is logged with the path as a Warning with the exception, and the pass **continues**.
+  - **A refused (path, source) is not tried again for ten minutes** (monotonic clock), unless the
+    stream's committed source changes (D5). Within that window the pass sends nothing for the path
+    and logs nothing for it. When the window ends, the next pass tries once; a second refusal logs a
+    Warning again and opens a new window. So each refused path costs at most one add, one confirming
+    GET and one Warning per ten minutes.
   - **Any other exception from `AddPathAsync` ends the pass.** The pass rethrows it, the paths not yet
     attempted wait for the next tick, and nothing is logged per path for it. This covers 401 and 403
     (MediaMTX reports the hook's 429 as a flat 401), 408, 429, 5xx, a transport error with no status,
     a timeout, an open circuit breaker and anything unclassified. Its logging is the sweep's existing
     per-outcome throttle.
-  - A failed compensating delete after a `None` is logged and the pass continues (plan §5, row 5).
+  - A failed compensating delete after a `None` is logged, the path is kept for retry (FR-011), and the
+    pass continues (plan §5, row 5).
 - **FR-007** Every new log line that names a source renders it with `UrlRedaction.ToOrigin` (spec 373).
   A successful re-add reuses the existing `ReconcilerReaddedMissingPath` line. No log line carries a
   full URL, a path segment or a query.
@@ -238,14 +265,28 @@ and observed end to end alone.
   - `MediaMtxSourceRepair` and every test that pins it.
   - `IRtspGateway` and `MediaMtxRtspGateway`.
   - `Shared.Contracts`, any other context, the HTTP client, the credential and the resilience setup.
-- **FR-010** **Throttle state and the count.**
-  - The per-path refusal state is pruned only when a pass **completes**. A pass that ends early
-    (FR-003 or FR-006) leaves it as it was, so an early end neither re-arms nor drops a path's
-    refusal Warning.
-  - On completion, a path that was not refused in that pass leaves the state: it was added, found
-    present, or left the database.
+- **FR-010** **Refusal state and the count.**
+  - The refusal state is one entry per path: the refused source and when it was refused (D8).
+  - It is pruned only when a pass **completes**. A pass that ends early (FR-003, FR-006 or FR-011)
+    leaves it as it was, so an early end neither shortens nor drops a refusal's window.
+  - On completion, a path that was neither refused nor skipped in that pass leaves the state: it was
+    added, found present, or left the database.
   - `ReaddAsync` returns the number of paths that were absent from this pass's runtime read and whose
     add the pass kept under FR-003 (D4).
+  - Both the refusal state and the pending take-backs (FR-011) live in the sweep's one instance of the
+    pass, so they persist from tick to tick. A pass built per tick would lose both.
+- **FR-011** **A failed take-back is retried (D6).**
+  - A path whose take-back delete failed (FR-003, either case) is kept as **pending**.
+  - Each pass starts, before it reads MediaMTX, by working through the pending paths. For each it
+    re-reads the stream once:
+    - **Some**: the stream is live again, so the path is wanted. It leaves the pending set and nothing
+      is deleted.
+    - **None**: the path is deleted. On success it leaves the pending set, with an Information line.
+  - Any exception from that re-read or that delete, except a cancellation of the caller's token,
+    **ends the pass**. The path stays pending. A delete has no failure that is about one path: the
+    gateway treats 404 as success, and every other answer is an auth, rate, server or transport fault
+    that would fail the adds after it too (D1's reasoning).
+  - Pending paths are never pruned by time. They leave only through one of the two outcomes above.
 
 ## 4. Non-goals
 
@@ -260,6 +301,16 @@ and observed end to end alone.
 - **The same stop rule (D1) for the source repair.** The repair continues per path today. It only
   touches *diverged* paths, which are none in steady state. The re-add touches every path after a
   restart, and that is why only the re-add needs the rule.
+- **The WHEP hook admitting a Retired stream** (`AuthorizeWhepCommandHandler.cs:136` refuses only
+  Offline). This is the root cause that makes a leftover path watchable. Changing who may watch is an
+  authorization decision, so it needs an ADR. The security reviewer files it separately, and this spec
+  only shortens how long a leftover path can exist (D6).
+- **Case-insensitive scheme acceptance.** `RtspUrl.From` (CameraCatalog `RtspUrl.cs:96`) and
+  `StreamSourceUrl` (`StreamSourceUrl.cs:103`) accept `RTSP://`, which MediaMTX refuses. This is
+  pre-existing, and the security reviewer files it separately. D5 bounds what such a source costs the
+  sweep, whatever the cause of the refusal.
+- **Telling a created path from one that already existed.** That needs `AddPathAsync` to change, which
+  is a change to the domain port (D4, D7). It is the owner's call, and this spec does not make it.
 - **Detecting a MediaMTX restart as an event** (§5, alternative b).
 - **Shortening the sweep interval.** That is spec 378's value, and it also governs the repair.
 - **SFU failover.** Founding decision 012's "failover under 5 s" (constitution §Availability,
@@ -320,12 +371,16 @@ and observed end to end alone.
   it as a per-path failure and kept the add. A retire racing that failure then left a retired camera's
   path live until the next restart (ADR-0161), and the Warning ("the next sweep retries") was untrue,
   because a retired stream is never looked at again.
-  - **Why it is safe.** Taking the add back costs a live stream nothing it had before this pass: its
-    path was missing a moment ago, and the next tick adds it again once the database answers.
+  - **What it costs.** Usually nothing a live stream had before this pass: its path was missing a
+    moment ago, and the next tick adds it again once the database answers. **Revision 3 correction
+    (B2):** there is one exception. The add may have found the path already there, either because a
+    concurrent provision created it or because a pagination skip hid a present path. Then the
+    take-back deletes a path someone else made, and viewers who were watching lose the picture until
+    the next tick re-adds it. §6 records this residue (D7).
   - **Why the pass ends.** The re-read is a database call. The list read moments earlier succeeded, so
     a failure now is not about one path.
-  - **If the delete also fails,** the Warning says what is true: if the stream was retired, the path
-    stays until the next restart.
+  - **If the delete also fails,** the path is kept pending and retried at the start of every pass
+    (D6, FR-011). The Warning says so.
 
 - **D4 (revision 2). "Re-added" is defined, not changed.** The pass cannot tell an add that created
   the path from one that found it already there: `AddPathAsync` returns nothing either way, by design
@@ -339,6 +394,79 @@ and observed end to end alone.
   - **Rejected.** Making `AddPathAsync` return an outcome would change the domain port and every
     implementation of it (the gateway and more than a dozen test doubles), for a count no caller
     reads: the sweep ignores it. If an owner wants the distinction, that is the change to ask for.
+
+- **D5 (revision 3, security S1). A refused (path, source) waits ten minutes, or until its source
+  changes.**
+  - **Why.** Two validators accept a source that MediaMTX refuses: `RTSP://` in upper case (§4). So a
+    caller with camera-create in one fab can register about 160 such cameras. Under revision 2 each
+    one cost two control calls on every tick (the add's 400 and the gateway's confirming GET). Every
+    control call authorizes through StreamDistribution's hook, and all of them share one `api` budget
+    of 2,000 a minute (`Api/Program.cs:42-44`). 160 × 2 × 6 ticks is 1,920 a minute, on top of about
+    126 a minute of normal traffic. Once that budget is spent, MediaMTX answers **every** control
+    call for **every** fab with 401: provisions, repoints, retires and the health watcher. One fab
+    could take down the control plane of all of them. The re-add is what made that a per-tick cost,
+    so the bound belongs here.
+  - **Bound now.** At most one add and one GET per refused path per ten minutes. 160 such paths cost
+    32 calls a minute, and even 2,000 cost 400.
+  - **Why keyed on the source too.** A repoint or a fix of the camera's address is retried on the very
+    next pass, so an operator who corrects a source does not wait ten minutes.
+  - **What it costs.** A source MediaMTX starts accepting without the source changing (for example
+    after an image bump) is found within ten minutes instead of within one tick. Such a stream was
+    never live, because its provisioning add was refused the same way. A restart of StreamDistribution
+    clears the state.
+  - **Why ten minutes.** It is the repeat interval spec 388 already uses for the same refusal's
+    Warning, so the Warning and the retry now coincide: each retry that is refused again warns once.
+  - **Rejected.** A global cap on refusals per pass: it still lets one fab's refusals use up another
+    fab's share of the pass.
+
+- **D6 (revision 3, security S2). A failed take-back stays pending and is retried first in every
+  pass.**
+  - **Why.** Under revision 2 a take-back whose delete failed was never retried. For a retired stream,
+    nothing else would ever remove that path:
+    - the retire handler had already finished on its own delete's 404;
+    - the sweep reads only live rows;
+    - the boot pass runs only at a restart.
+
+    The WHEP hook admits a Retired stream (§4), so any holder of `sse.streams.read` in that fab could
+    keep watching a retired camera until the next restart (ADR-0161).
+  - **Bound now.** The path is retried every tick until it is gone. While the delete keeps failing,
+    the cause is systemic (FR-011), and the sweep's throttled Warning reports it.
+  - **Why first, and why a failure ends the pass.** Removing an exposure comes before restoring a
+    picture. A delete that fails would fail the adds after it the same way.
+  - **The residue.** If a delete ever failed for one path alone (no such answer is known), it would
+    hold back the re-add half until it succeeded. The repair half, which runs before it, would be
+    unaffected. This is recorded, not guarded.
+  - **Rejected.** Retrying only at the next restart, which is what revision 2 did. Leaving the retry to
+    the boot pass's orphan removal, which is #3329.
+
+- **D7 (revision 3, B2). A take-back can delete a path the add did not create: residue, not a port
+  change.**
+  - **When.** This needs two faults at once: the add found the path already there (a concurrent
+    provision, or a pagination skip), **and** the re-read then failed or answered `None`.
+    - Under `None`, deleting is right whoever created the path, because the stream is retired
+      (spec 318).
+    - Under a failed re-read, a live stream's path can go. The picture is back within one interval
+      plus the tile's backoff (≤ 10 s + 15 s).
+  - **Rejected.**
+    - Changing `AddPathAsync` to report "created" or "already existed": that is a domain-port change
+      and the owner's call (§4).
+    - Deferring the unconfirmed take-back to the pending set (D6): that leaves a retired camera
+      watchable for as long as the database keeps failing. ADR-0161 ranks that exposure above a
+      viewer's brief gap.
+
+- **D8 (revision 3, B4 and B5). Refusal state is a source and a timestamp, and refusal Warnings are
+  per path.**
+  - **The state.** `WarningRepeatGate<ReaddFailure>` is replaced with one
+    `(refused source, refused-at timestamp)` entry per path. Only a 400 ever reached the gate, so its
+    outcome never varied, which is speculative generality (ADR-0036). D5 needs the source in the key
+    anyway.
+  - **The log lines.** Revision 2's Debug repeat line can no longer fire: within the window there is no
+    attempt, so it is removed. The Warning text changes to say when the retry happens.
+  - **Log volume under a wholesale refusal (B5), accepted.** Take an image bump, or a source format
+    every camera uses, that MediaMTX now rejects. 250 refused paths then give 250 Warnings with their
+    exception once every ten minutes, about 25 a minute, and 50 control calls a minute. The lines are
+    kept per path because each one names a camera somebody has to fix, and it is the same per-path
+    rule spec 388 applies to the repair. A summary line would hide which cameras are affected.
 
 - **Presence comes from the runtime list, not the configured-sources list the repair already reads.**
   The configured read **returns a partial list** when it cannot finish: a page cap, an unreadable
@@ -383,12 +511,17 @@ and observed end to end alone.
 |---|---|
 | Offset pagination can skip a present path when another path is removed between page reads (`StreamHealthWatcher.cs:136-138`) | A spurious add. `add/` answers 400, the gateway's GET confirms the path exists, and nothing changes. It costs two calls, never a duplicate and never a changed source (`MediaMtxRtspGateway.cs:71-85`). |
 | A path configured but not running (adversary risk 2) | Revision 1 called this transient without evidence. On the pinned image it was **not observed at all** (§1 row 8; D2). The only no-op add left is the pagination row above, or a concurrent provision, and each happens once, not every tick. T043 pins the image's behaviour. |
-| A source MediaMTX keeps refusing, for example `RTSP://` (observed: `400 invalid source`) | Two calls per tick for that stream. One Warning, then Debug (FR-006). The pass continues. Such a stream was never live, because provisioning's add failed the same way. |
+| A source MediaMTX keeps refusing, for example `RTSP://` (observed: `400 invalid source`) | Revision 3 (D5): one add, one GET and one Warning per ten minutes for that stream, or at once when its source changes. The pass continues. Such a stream was never live, because provisioning's add failed the same way. |
+| **S1, decided (D5).** Many refused cameras registered on purpose to spend the shared `api` budget | At most 2 calls per refused path per ten minutes. 160 paths cost 32 a minute, not 1,920. |
+| **B5, accepted (D8).** MediaMTX refuses every source at once (an image bump, a format) | 250 Warnings with their exception per ten minutes, and 50 control calls a minute. |
 | A systemic add failure (401/5xx/transport/timeout/open breaker) during a burst (adversary risk 1) | The pass ends at the first one (D1). The rest wait one tick. The sweep logs one Warning per outcome per ten minutes. |
 | A burst after a restart: N adds, one after another, in one tick | 250 adds plus about 6 list pages at the target, well inside the `api` partition. Past about 1,800 cameras, one tick would exceed it. That is far past the target and recorded, not guarded. |
 | A retried add (RetryEveryMethod) lands after FR-003's compensating delete | The path is an orphan until the next boot pass. This is the same exposure provisioning already has (spec 318). Periodic orphan removal (#3329) would close it. |
 | **Risk 5, accepted.** One database row whose path or source no longer passes its value object makes the whole live-stream read throw (`StreamConfiguration.cs:60,67`) | The tick fails and nothing is re-added. This is not new: the boot pass and the repair do the same read, and the repair throws first because it runs earlier in the same tick. Row-level tolerance for all three readers is a follow-up (tasks.md), not part of this fix. |
-| **Risk 6, decided (D3).** A failed re-read coinciding with a retire | The add is taken back. Only if that delete also fails does the path stay, and the Warning says so (plan §5, row 7). |
+| **Risk 6, decided (D3).** A failed re-read coinciding with a retire | The add is taken back. If that delete also fails, the path is retried at the start of every pass (D6). |
+| **S2, decided (D6).** A take-back delete fails, for a retired stream or an unconfirmed one | The path stays pending. Every pass retries it first: it is deleted if the stream is not live, and dropped from the pending set if the stream is live again. While the delete fails, each pass ends there. |
+| **D6 residue, accepted.** A delete that fails for one path alone | It would hold back the re-add half, though not the repair, until it succeeded. No such answer from MediaMTX is known. |
+| **B2, accepted (D7).** A take-back after an add that found the path already there | Under `None` this is correct. Under a failed re-read, a live stream's viewers lose the picture for up to one interval plus the tile's backoff. It needs a concurrent provision or a pagination skip at the same moment as a database failure. |
 | **Risk 7, accepted.** The first sweep tick, one interval after `ApplicationStarted`, overlaps a slow boot pass | Both write the database's value through an idempotent `add/`. The boot pass's orphan removal reads the database first (N2), so it can remove a path the sweep just added for a stream provisioned after that read, and the next tick re-adds it. This converges within one interval. No test is added, because the outcome is the same as either pass alone. |
 | **Risk 8, decided (D4).** The count and the Information line include an add that found the path already there | Defined as correct: the path was absent from this pass's read and is now present with a live stream. With D2 this happens once per race, never in a loop. |
 | Two replicas | Both re-add, and add/ is idempotent. ADR-0153 forbids replicas anyway. |
@@ -407,9 +540,14 @@ and observed end to end alone.
 5. The revision-2 guards are green on unchanged code and stay green after the fix: the repair runs
    first, and a runtime-list failure does not stop it (T042); the pinned MediaMTX runs every
    configured path at once (T043).
-6. Phase 5 has restarted a real `mediamtx` under a running StreamDistribution and recorded t0, t1 and
+6. **Revision 3.** Every D5 and D6 fact was observed red against `9db42115` and is green after the
+   revision-3 fix. That includes the real-sweep fact that a refused re-add is tried once and warned
+   once across at least four ticks (B1). Spec 504's own tests that pinned revision 2's refusal
+   behaviour are rewritten only as tasks.md Phase 1d says. Each rewrite is red against `9db42115`,
+   because the behaviour moves on purpose. No other test changes.
+7. Phase 5 has restarted a real `mediamtx` under a running StreamDistribution and recorded t0, t1 and
    t2 (§2) twice, and has observed D1 once with `mediamtx` stopped (plan §8).
-7. `security-reviewer` has reviewed the change, because it touches the path lifecycle and ADR-0161's
+8. `security-reviewer` has reviewed the change, because it touches the path lifecycle and ADR-0161's
    orphan window.
 
 ## 8. Revision 2 deltas
@@ -422,3 +560,19 @@ and observed end to end alone.
 | §1 | Row 1 read only | Row 1 observed; row 8 added (D2). |
 | §6 | Assumed a configured-not-running window was transient | Observed absent (D2). Risks 5 and 7 accepted, 6 decided. |
 | Logging | Four new messages plus the reused success line | Six new (plan §5): an "unconfirmed" take-back pair is added. The refusal pair keeps its text but now fires only for a 400. The retired take-back Warning was already true and is unchanged; a failed re-read no longer claims "the next sweep retries" for a path whose stream may be retired. |
+
+## 9. Revision 3 deltas (phase 6 findings on `9db42115`)
+
+| Finding | Decision | Where |
+|---|---|---|
+| S1: refusals a caller can manufacture spend the shared `api` budget | A refused (path, source) waits ten minutes, or until its source changes | D5, FR-006, §2 "Abuse" |
+| S2: a failed take-back is never retried | Pending take-backs are retried first in every pass; a failure ends the pass | D6, FR-011, §2 |
+| B1: nothing pins that refusal state survives across ticks | A real-sweep fact: one add and one Warning over at least four ticks | FR-010, tasks T090 |
+| B2: a take-back can delete a path the add did not create | Residue; the port change is the owner's call. D3's "costs nothing" is corrected | D3, D7, FR-005, §6 |
+| B3: `ReaddAsync` is over 30 lines | Extract the per-path add and confirm | plan §3 |
+| B4: `ReaddFailure` never varies | One (source, timestamp) entry per path; the Debug repeat line is removed | D8, plan §2, §5 |
+| B5: wholesale refusal log volume | Accepted: per-path Warnings, one per ten minutes each | D8, §6 |
+| B6: fact (a) waits on the wrong condition, and one race fact is misnamed | Wait on the condition; rename | tasks T091, T089 |
+| B7: comments naming specs and issues, and a stale summary | Trim them in the lines already touched | tasks T092, T102 |
+| Root cause: the WHEP hook admits Retired | Out of scope; it needs an ADR, and security files it | §4 |
+| `RTSP://` accepted by two validators | Out of scope; pre-existing, and security files it | §4 |

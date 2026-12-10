@@ -3,7 +3,14 @@
 **Spec**: [spec.md](./spec.md). **Issue**: #3295. **Revision 2** (2026-12-10): the pass ends on a
 systemic add failure (D1); a failed re-read takes the add back and ends the pass (D3); the count is
 defined (D4); and the "configured but not running" state is pinned by a green characterisation
-instead of being detected (D2). **Not here**: #3329 (one converge pass, periodic orphan removal),
+instead of being detected (D2). **Revision 3** (2026-12-10, after phase 6 on `9db42115`):
+- a refused (path, source) waits ten minutes, or until its source changes (D5);
+- a failed take-back stays pending and is retried first in every pass (D6);
+- a take-back that removes another writer's path is recorded as residue (D7);
+- the refusal state becomes a source and a timestamp per path, and the Debug repeat line goes (D8);
+- `ReaddAsync` is split below 30 lines, and stale comments are trimmed.
+
+**Not here**: #3329 (one converge pass, periodic orphan removal),
 #3314 (ordering), and the boot pass's defects N1/N2 (spec §4).
 
 ## 1. Context and layers
@@ -15,9 +22,10 @@ is a background reconcile over an existing port, like `MediaMtxSourceRepair` and
 
 | Layer | File | Change |
 |---|---|---|
-| Infrastructure | `src/StreamDistribution/Infrastructure/Reconciler/MediaMtxMissingPathReadd.cs` (**exists as a skeleton**, `03c86402`) | The re-add pass: the decision and the writes, with no database dependency (§3) |
-| Infrastructure | `src/StreamDistribution/Infrastructure/Reconciler/MediaMtxSourceRepairSweep.cs` | One field and one call after `repair.RepairAsync`, sharing the tick's snapshot. The `<summary>` gains one clause ("and re-adds a live stream's missing path") |
-| Infrastructure | `src/StreamDistribution/Infrastructure/Log.cs` | Six new `[LoggerMessage]`s (§5, rows 2 to 7). Success reuses `ReconcilerReaddedMissingPath` |
+| Infrastructure | `src/StreamDistribution/Infrastructure/Reconciler/MediaMtxMissingPathReadd.cs` (**implemented in `9db42115`**; revision 3 changes it) | The re-add pass: the decision and the writes, with no database dependency (§3) |
+| Infrastructure | `src/StreamDistribution/Infrastructure/Reconciler/MediaMtxSourceRepairSweep.cs` | One field and one call after `repair.RepairAsync`, sharing the tick's snapshot (done). Revision 3 trims "Spec 378 (#2960):" from the `<summary>` (B7) |
+| Infrastructure | `src/StreamDistribution/Infrastructure/Log.cs` | Revision 3: rows 2 to 8 of §5. The Debug repeat line added in `9db42115` is removed; rows 2, 5 and 7 change text; row 8 is new. Success reuses `ReconcilerReaddedMissingPath` |
+| Infrastructure | `src/StreamDistribution/Infrastructure/Reconciler/IStreamSourceSnapshot.cs` | Revision 3, **doc comment only**: its `<summary>` names both passes that use it (B7) |
 
 **Explicitly unchanged**:
 
@@ -25,7 +33,8 @@ is a background reconcile over an existing port, like `MediaMtxSourceRepair` and
 - `MediaMtxSourceRepair.cs` and `SourceRepairFailureLog.cs`, which keep every spec 378/388 test valid.
 - `IRtspGateway.cs` and `MediaMtxRtspGateway*.cs`. D4 deliberately leaves `AddPathAsync` returning
   `Task`.
-- `IStreamSourceSnapshot.cs` and `StreamSourceSnapshot.cs`, reused as they are.
+- `IStreamSourceSnapshot.cs` (apart from its doc comment) and `StreamSourceSnapshot.cs`, reused as they
+  are.
 - `MediaMtxSourceRepairOptions.cs`, `StreamDistributionInfrastructureModule.cs` (no new registration),
   `IntegrationLaneOverrides.cs` and `AppHost.cs`.
 
@@ -35,8 +44,19 @@ concurrent edit, and CLAUDE.md asks for comment trimming only in lines already b
 
 ## 2. Types and invariants
 
-There is no new domain type. The pass holds per-path refusal throttle state between ticks (§5) and no
-other state.
+There is no new domain type. The pass holds two pieces of state between ticks, and no other:
+
+- **`refusals`**: `Dictionary<MediaMtxPath, Refusal>`, where
+  `private readonly record struct Refusal(StreamSourceUrl Source, long RefusedAt)` and `RefusedAt` is
+  `timeProvider.GetTimestamp()`, the monotonic clock (D5, D8). This replaces the revision-2
+  `Dictionary<MediaMtxPath, WarningRepeatGate<ReaddFailure>>` and the `ReaddFailure` struct.
+- **`pendingTakeBacks`**: `HashSet<MediaMtxPath>` (D6).
+
+Both live in the sweep's single `readd` field, so they survive from tick to tick. T090 pins that on
+the real sweep. Both are bounded:
+
+- `refusals` by the number of live streams;
+- `pendingTakeBacks` by the number of failed deletes, which is normally zero.
 
 - **`internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider timeProvider)`**
   - Its entry point is
@@ -52,43 +72,72 @@ other state.
   `GetAllPathsHealthAsync`. That read either returns every canonical path or throws
   (`IRtspGateway.cs:69-74`, `MediaMtxRtspGateway.cs:208-231`). The pass catches nothing around it, and
   it catches nothing around `ListLiveSourcesAsync` either.
-- **A3 (deletes only its own adds).** `RemovePathAsync` is called only for a path this pass added in
-  this pass, and only when the re-read after that add returns `None` or throws (FR-003).
+- **A3 (what is deleted).** `RemovePathAsync` is called in two cases only:
+  - for a path this pass added, when the re-read after that add returns `None` or throws (FR-003);
+  - for a pending path whose fresh re-read returns `None` (FR-011).
+
+  The first case may delete a path another writer created (D7).
 - **A4 (bounded work).**
-  - Each missing path costs at most one add, one re-read and one delete per pass.
+  - Each missing path costs at most one add, one re-read and one delete per pass, and a refused one
+    costs nothing until its window ends (D5).
+  - Each pending path costs at most one re-read and one delete per pass.
   - **At most one add per pass fails with anything other than a refusal**, because that failure ends
     the pass (D1).
   - The pass makes no retry of its own. The client's resilience handler is the only retry
     (ADR-0143).
-- **A5 (an early end changes no throttle state).** The per-path gate dictionary is pruned only after
-  the loop completes. Every throw out of the pass leaves it exactly as the last completed pass left it,
-  apart from gates the aborted pass itself opened or advanced.
+- **A5 (an early end changes no refusal window).** `refusals` is pruned only after the loop completes.
+  Every throw out of the pass leaves it as the last completed pass left it, apart from refusals the
+  aborted pass itself recorded.
+- **A6 (a pending path leaves only by an outcome).** A pending path leaves `pendingTakeBacks` only when
+  its delete succeeds or its fresh re-read answers `Some`. Nothing prunes it by time or by pass.
 
 ## 3. The pass
 
+Revision 3 shape. Every method stays at or under 30 lines (B3).
+
 ```
 ReaddAsync(gateway, snapshot, cancellationToken) -> readded count
+  await RetryPendingTakeBacksAsync(gateway, snapshot)          // 0. D6: first; any failure ends the pass
   present = (await gateway.GetAllPathsHealthAsync()).Keys       // 1. MediaMTX first; throws if incomplete
   live    = await snapshot.ListLiveSourcesAsync()               // 2. then the database
-  refusedThisPass = {}
+  stillRefused = {}
   readded = 0
   for (path, source) in live where path not in present:         // one at a time, in the order returned
-      try
-          await gateway.AddPathAsync(path, source.Value)
-      catch HttpRequestException { StatusCode: 400 } refusal:   // D1: the only per-path failure
-          refusedThisPass += path
-          log throttled refusal for path (§5)
-          continue
-      // any other exception, including a cancellation, propagates: the pass ends here (D1)
-
-      committed = await ConfirmAsync(gateway, snapshot, path)   // FR-003; see below
-      if committed is None:
-          continue                                             // yielded to a retirement
-      log ReconcilerReaddedMissingPath(path, UrlRedaction.ToOrigin(source.Value))
-      readded++
-  drop the gate of every path not in refusedThisPass            // A5: only on a completed loop
+      if await ReaddOneAsync(gateway, snapshot, path, source, stillRefused): readded++
+  remove from refusals every path not in stillRefused           // A5: only on a completed loop
   return readded
+
+ReaddOneAsync(gateway, snapshot, path, source, stillRefused) -> bool
+  if refusals[path] is { Source: source, RefusedAt: t } and elapsed(t) < 10 min:   // D5
+      stillRefused += path
+      return false                                              // no call, no log
+  try
+      await gateway.AddPathAsync(path, source.Value)
+  catch HttpRequestException { StatusCode: 400 } refusal:       // D1: the only per-path failure
+      refusals[path] = new Refusal(source, timeProvider.GetTimestamp())
+      stillRefused += path
+      log row 2 (Warning, with refusal)
+      return false
+  // any other exception, including a cancellation, propagates: the pass ends here (D1)
+  committed = await ConfirmAsync(gateway, snapshot, path)       // FR-003; see below
+  if committed is None: return false                            // yielded to a retirement
+  log row 1 (path, UrlRedaction.ToOrigin(source.Value))
+  return true
+
+RetryPendingTakeBacksAsync(gateway, snapshot)
+  for path in [.. pendingTakeBacks]:
+      committed = await snapshot.ReadCommittedSourceAsync(path) // throws -> the pass ends; path stays pending
+      if committed is Some:
+          pendingTakeBacks.Remove(path)                         // live again: wanted, not deleted
+          continue
+      await gateway.RemovePathAsync(path)                       // throws -> the pass ends; path stays pending
+      pendingTakeBacks.Remove(path)
+      log row 8
 ```
+
+A refusal whose source differs from the recorded one is not skipped: the stream's source changed, so
+the add is sent at once, and a new refusal replaces the entry (D5). `StreamSourceUrl` is a record, so
+`==` compares values.
 
 `ConfirmAsync` re-reads the stream once and acts on the three outcomes:
 
@@ -105,9 +154,11 @@ ConfirmAsync(gateway, snapshot, path) -> Option<StreamSourceUrl>
 ```
 
 `TakeBackAsync` wraps `RemovePathAsync` in `catch (Exception) when (!cancellationToken.IsCancellationRequested)`
-and logs one of the four lines in §5 rows 4 to 7. A failed take-back never ends the pass on its own:
-the pass continues after a `None` (retired), and it was already ending after a failed re-read. A
-cancellation during the take-back propagates.
+and logs one of the four lines in §5 rows 4 to 7. **Revision 3: on failure it also adds the path to
+`pendingTakeBacks`** (D6). A failed take-back never ends the pass on its own: the pass continues after
+a `None` (retired), and it was already ending after a failed re-read. A cancellation during the
+take-back propagates, and the path is not recorded as pending. That is the shutdown case, and the
+next boot pass handles it as an orphan.
 
 **Why the add's failures split on 400 alone (D1).**
 
@@ -130,8 +181,9 @@ The rule needs no `when (!cancelled)` filter on the add, because only a 400 is c
 | Retire commits before step 2 | Step 2 excludes the stream, so nothing is added. |
 | Retire commits after step 2, and its delete lands **after** our add | The retire's own delete removes the path. Our re-read may also see `None` and delete again, which is harmless (a 404 is success, `MediaMtxRtspGateway.cs:113-117`). |
 | Retire commits after step 2, and its delete lands **before** our add | Our add brings back a retired stream's path. The re-read, which comes after the add and so after the retire's commit, sees `None`, and we delete it. **This is the row that needs FR-003.** During a 250-path burst the step 2 snapshot can be seconds old by the last add, so the window is real. |
-| Retire commits after step 2, its delete lands before our add, and **our re-read fails** | Revision 1 kept the add, so a retired stream's path stayed live until restart (adversary risk 6). Now the add is taken back (D3). Only if that delete also fails does the path stay, and the Warning says so. |
+| Retire commits after step 2, its delete lands before our add, and **our re-read fails** | Revision 1 kept the add, so a retired stream's path stayed live until restart (adversary risk 6). Now the add is taken back (D3). If that delete also fails, the path is pending and retried first in every pass until it is gone (D6). |
 | Retire commits after our re-read | Its delete is sent after its commit, which is after our add returned, so its delete lands last. |
+| Our add found the path already there (a concurrent provision, or a pagination skip), and the re-read then failed | We delete a path another writer made. Its viewers lose the picture until the next tick re-adds it. This is residue (D7); a port change would close it, and that is the owner's call. |
 | A retried add (RetryEveryMethod) lands after our delete | Not detectable inside the pass. The result is an orphan until the next boot pass, the same exposure provisioning has (spec 318). Accepted, and #3329 would close it. |
 
 **Why it cannot break a concurrent provision.** A provision saves the row and then adds the path
@@ -190,12 +242,13 @@ failures.Clear();
 | # | Level | Template | When |
 |---|---|---|---|
 | 1 | Information | **existing** `Reconciler re-added missing MediaMTX path {Path} -> {SourceUrl}.` (`ReconcilerReaddedMissingPath`) | an add that is kept (D4); `{SourceUrl}` = `UrlRedaction.ToOrigin(source.Value)` |
-| 2 | Warning | `Reconciler failed to re-add missing MediaMTX path {Path}; the next sweep retries.` (unchanged text) | a 400 refusal, first or changed outcome, with the exception |
-| 3 | Debug | `Reconciler still cannot re-add MediaMTX path {Path} ({ExceptionType} {Status}); the Warning repeats at most every 10 minutes.` (unchanged text) | the same refusal within ten minutes |
+| 2 | Warning | `Reconciler failed to re-add missing MediaMTX path {Path}; it is retried in 10 minutes, or sooner if its source changes.` (**revision 3 text**) | every add that is refused (400), with the exception. With D5 that is at most once per path per ten minutes |
+| 3 | — | **Removed in revision 3** (was the Debug `Reconciler still cannot re-add MediaMTX path …`) | Within the window nothing is sent, so there is no repeat to log (D8) |
 | 4 | Information | `Reconciler removed re-added MediaMTX path {Path}: its stream was retired during the pass.` | FR-003 `None`, delete succeeded |
-| 5 | Warning | `Reconciler failed to remove re-added MediaMTX path {Path} after its stream was retired; the next restart removes it as an orphan.` | FR-003 `None`, delete failed, with the delete's exception |
+| 5 | Warning | `Reconciler failed to remove re-added MediaMTX path {Path} after its stream was retired; the next sweep retries the removal.` (**revision 3 text**) | FR-003 `None`, delete failed, with the delete's exception. The path becomes pending |
 | 6 | Information | `Reconciler removed re-added MediaMTX path {Path}: its stream could not be confirmed live; the next sweep retries.` | FR-003 re-read failed, delete succeeded |
-| 7 | Warning | `Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; if its stream was retired the path stays until the next restart.` | FR-003 re-read failed **and** delete failed, with the delete's exception (the re-read's exception goes to the sweep's own line) |
+| 7 | Warning | `Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; the next sweep removes it unless its stream is live.` (**revision 3 text**) | FR-003 re-read failed **and** delete failed, with the delete's exception (the re-read's exception goes to the sweep's own line). The path becomes pending |
+| 8 | Information | `Reconciler removed MediaMTX path {Path} whose earlier removal failed: its stream is not live.` (**new in revision 3**) | FR-011: a pending path's fresh re-read was `None`, and the delete succeeded |
 
 **Revision 2 text changes.**
 
@@ -207,19 +260,27 @@ failures.Clear();
 - Row 5 is unchanged and true. A retired stream's path that the boot pass sees with no live row is an
   orphan, and the boot pass removes it.
 
-**Throttle.**
+**Revision 3 text changes.**
 
-- Spec 388's rule, implemented by reusing the existing generic `WarningRepeatGate<TOutcome>`
-  (`Infrastructure/WarningRepeatGate.cs`). The pass holds one gate per refused path in a
-  `Dictionary<MediaMtxPath, WarningRepeatGate<ReaddFailure>>`.
-- The outcome is `readonly record struct ReaddFailure(Type ExceptionType, HttpStatusCode? Status, HttpRequestError? Error)`,
-  the same shape as `SourceRepairFailureLog.Outcome`. With only a 400 reaching the gate, `Status` is
-  constant, but the type is kept so that a changed exception type still counts as a changed outcome.
-- Rows 5 and 7 are not throttled: each fires at most once per retire race or per failed re-read, and a
-  failed re-read ends the pass.
+- Row 2 now says when the retry happens. The old "the next sweep retries" became untrue with D5.
+- Row 3 is gone (D8).
+- Rows 5 and 7 now say what D6 does, instead of pointing at the next restart.
+- Row 8 is new.
+- No pending path that stays pending is logged again: its first Warning (row 5 or 7) named it, and while
+  its delete keeps failing the pass ends with the sweep's own throttled Warning.
+
+**Refusal state (D5, D8).**
+
+- One `Refusal(Source, RefusedAt)` per path, read on the monotonic clock with
+  `timeProvider.GetElapsedTime(RefusedAt) < TimeSpan.FromMinutes(10)`. The interval is the same ten
+  minutes as `WarningRepeatGate`'s, and like it the comparison is strict, so exactly ten minutes
+  retries.
+- `WarningRepeatGate<T>` itself is unchanged, and the repair and the sweep still use it. Only the
+  re-add stops using it, and the `ReaddFailure` struct goes.
+- Rows 5 and 7 are not throttled: each fires at most once per failed take-back, and the path then
+  becomes pending.
 - `SourceRepairFailureLog` is **not** generalised. That would mean refactoring a pinned class
   inside a bug fix (ADR-0036).
-- `{Status}` renders as the integer status code or `-`, as in the existing pair.
 - No line carries a full URL. The failure lines carry no URL at all, and the exception messages the
   gateway builds already exclude the peer's reason phrase (spec 409 FR-104).
 
@@ -231,8 +292,9 @@ failures.Clear();
 - The pass references nothing outside StreamDistribution and `Shared.Kernel` (`Ensure`, `Option`,
   `UrlRedaction`). It never writes the aggregate. It adds no HTTP client, credential or resilience
   setting.
-- `System.Runtime.ExceptionServices.ExceptionDispatchInfo` (BCL), used to rethrow the re-read's
-  exception after the take-back, is the only new using.
+- The re-read's exception is rethrown with `throw;` inside its own `catch`, which keeps the instance
+  (as implemented in `9db42115`). Revision 3 removes `System.Globalization`, which only the Debug line
+  used, and needs no new using.
 
 ## 7. Tests (phase 4a: RED; adversarial pass done, revision 2 adds a second round)
 
@@ -269,6 +331,27 @@ or D3. Each new decision fact therefore names the revision-1 behaviour it reject
 assertion that behaviour fails. Where the test-adversary's revision-1 reference implementation is still
 at hand, the fact is also run against it and that failure is quoted (tasks, Phase 1c gate).
 
+**Revision 3 (Phase 1d in tasks.md).**
+
+- `9db42115` is green, so every revision-3 behaviour fact must be **red against it**, failing on an
+  assertion. The S1 and S2 facts are new.
+- The spec 504 facts that pinned revision 2's refusal behaviour encode behaviour that D5 and D8 move on
+  purpose:
+  - a retry and a Debug line on every tick;
+  - the old Warning texts.
+
+  They are rewritten, and each rewrite is red against `9db42115`. That is the behaviour-changing
+  obligation, not an edited safety net: the safety net for everything D5 to D8 does **not** touch is
+  every other spec 504 fact, and those stay unmodified.
+- Two facts are **green guards** on `9db42115`. Each catches a named wrong implementation of
+  revision 3:
+  - a refusal window keyed on the path alone;
+  - a pending retry that deletes without re-reading.
+- B1's real-sweep fact (T090) is red on `9db42115` through its attempt count. After the fix, it also
+  catches a pass constructed per tick.
+- No test outside spec 504's own files changes, except that T090 **appends** a fact and a double to
+  `MediaMtxSourceRepairLogVolumeIntegrationTests`.
+
 ## 8. Verification and the recovery figure (phase 5)
 
 - **§IV: N/A for all six legs.** Nothing is added to the media path or the event-to-overlay path, and
@@ -290,6 +373,13 @@ at hand, the fact is also run against it and that failure is quoted (tasks, Phas
   confirm that stream-distribution logs **one** `SourceRepairSweepFailed` Warning and then Debug lines,
   with no per-path re-add Warning. Then start it and confirm the t1 figure as above. Quote the log
   lines in the verification note.
+- **Revision 3: observe D5 once.** Register one camera whose source MediaMTX refuses (`RTSP://` in
+  upper case passes both validators; spec §4). Confirm:
+  - one row-2 Warning for its path;
+  - no further `POST /v3/config/paths/add/cam-…` for that path in the next minute (Aspire traces for
+    `mediamtx`, or the gateway's resilience logs at Debug).
+
+  Quote both.
 - Before the fix, the same procedure leaves `GET /v3/config/paths/get/cam-…` at 404 indefinitely.
   Verify may show that on `origin/develop` for contrast; it is not required.
 
@@ -302,8 +392,12 @@ at hand, the fact is also run against it and that failure is quoted (tasks, Phas
 | **A systemic add failure storms MediaMTX, the shared breaker and the log (adversary risk 1)** | D1: a pass ends at the first add failure that is not a 400. Unit theory over ten failure kinds. Phase 5 observes it once (§8). |
 | **A path MediaMTX keeps configured but never runs is "re-added" every tick (adversary risk 2)** | D2: not reachable on 1.21.0 (spec §1 row 8). T043 pins the image's behaviour green, so an image bump that changes it fails a test. |
 | The new read breaks the repair half | Repair runs first, and the re-add runs only after it returns. All spec 378/388/409 tests are unmodified. T042 pins it on the real sweep. |
-| A refused add floods the log every 10 s | Per-path throttle (§5). Unit fact: three refusals within ten minutes give one Warning and two Debug lines. Two refused paths give two Warnings. |
-| An early end (a systemic failure, or a failed re-read) re-arms or drops a path's refusal Warning | A5. Unit fact T034. |
+| A refused add floods the log every 10 s | D5 and D8: one attempt and one Warning per path per ten minutes. The unit facts T082 and T084 cover it, and T090 checks it on the real sweep. Two refused paths give two Warnings. |
+| **A caller registers refused sources to spend the shared `api` budget (security S1)** | D5: at most 2 calls per refused path per ten minutes. T084 runs 200 refused paths over six passes and expects 200 attempts. |
+| **A failed take-back leaves a retired camera watchable until restart (security S2)** | D6: pending, retried first in every pass. T088a and T088b are red; T088c is a guard against deleting a path whose stream is live again. The root cause, the WHEP hook admitting Retired, is out of scope and needs an ADR. |
+| A take-back removes a path another writer just created (B2) | Accepted residue (D7). A port change is the owner's call. |
+| A delete failing for one path alone holds back the re-add (D6 residue) | Accepted: no such MediaMTX answer is known, and the repair half is unaffected. |
+| An early end (a systemic failure, a failed re-read or a failed pending delete) shortens or drops a refusal's window | A5. Unit fact T085. |
 | A refusal for one source starves the paths after it | Only a 400 continues, so it cannot. A systemic failure does stop the rest of the tick, which is the point of D1. |
 | The integration lane's outage tests are healed under them | Same interval, same parking. `StreamHealthTransitionTests` and `UnresolvedFabAuditRowIntegrationTests` unmodified and green in CI is the evidence. |
 | An orphan left by a late retried add after the yield delete | Accepted (spec §6). #3329. |
