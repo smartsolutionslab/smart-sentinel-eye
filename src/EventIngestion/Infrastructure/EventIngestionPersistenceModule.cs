@@ -30,9 +30,10 @@ public static class EventIngestionPersistenceModule
 
         builder.Services.AddSingleton<IMigrator, EventIngestionMigrator>();
         builder.Services.AddSingleton<FabPartitionProvisioner>();
+        builder.Services.AddSingleton<EventPartitionRollover>();
 
-        // EventPartitionRolloverMigrator is NOT registered here, and that is a
-        // change from spec 006. Since spec 019 it needs an IProvisionedFabSource
+        // EventPartitionRollover is registered here because both hosts need it.
+        // EventPartitionRolloverMigrator is NOT: it needs an IProvisionedFabSource
         // — the realm's list of fabs — which only MigrationRunner can supply,
         // because the realm belongs to Identity and no context may reference
         // another. Registering it here would leave every Api host holding a

@@ -67,6 +67,7 @@ public static class EventIngestionInfrastructureModule
     {
         builder.AddEventIngestionPersistence();
         builder.EnrichPostgresDbContext<EventIngestionDbContext>();
+        builder.Services.AddHostedService<EventPartitionRolloverHostedService>();
     }
 
     private static void AddRepositoriesAndQuerySources(IServiceCollection services)

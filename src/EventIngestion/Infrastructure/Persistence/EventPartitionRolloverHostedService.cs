@@ -29,9 +29,41 @@ public sealed class EventPartitionRolloverHostedService : BackgroundService
         this.logger = logger;
     }
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _ = (roll, timeProvider, logger, stoppingToken);
-        throw new NotImplementedException();
+        // StartAsync must not wait on the database: the yield lets it return
+        // before the first pass runs.
+        await Task.Yield();
+
+        using PeriodicTimer timer = new(TickInterval, timeProvider);
+        try
+        {
+            await RunOnceSafelyAsync(stoppingToken);
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                await RunOnceSafelyAsync(stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // expected on shutdown
+        }
+    }
+
+    // A failed pass must not stop the host; the next day tries again.
+    private async Task RunOnceSafelyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await roll(timeProvider.GetUtcNow(), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.EventPartitionRolloverFailed(exception);
+        }
     }
 }
