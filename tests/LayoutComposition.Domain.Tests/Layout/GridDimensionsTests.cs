@@ -32,6 +32,7 @@ public class GridDimensionsTests
     [InlineData(2, 2)]
     [InlineData(3, 3)]
     [InlineData(1, 9)]
+    [InlineData(9, 1)]
     [InlineData(3, 2)]
     public void From_accepts_grids_within_the_cell_cap(int rows, int cols)
     {
@@ -62,15 +63,6 @@ public class GridDimensionsTests
     public void From_rejects_a_grid_whose_cell_count_overflows_an_int(int rows, int cols)
     {
         Should.Throw<ArgumentException>(() => GridDimensions.From(rows, cols));
-    }
-
-    [Theory]
-    [InlineData(9, 1)]
-    [InlineData(1, 9)]
-    public void From_accepts_a_single_row_or_column_at_the_cell_cap(int rows, int cols)
-    {
-        var grid = GridDimensions.From(rows, cols);
-        (grid.Rows * grid.Cols).ShouldBe(GridDimensions.MaxCells);
     }
 
     [Fact]
