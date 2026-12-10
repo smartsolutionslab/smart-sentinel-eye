@@ -25,8 +25,8 @@ live in `/next-issue`. Do not restate or reinterpret them here.
 ## Parked PRs — the loop does not wait for CI
 
 `/next-issue` opens its PR, starts a background watcher and returns. CI
-here is the full check set — Docker integration tests and a full-stack
-Playwright e2e — so waiting costs tens of minutes per issue during which
+here is the full check set (Docker integration tests and a full-stack
+Playwright e2e, summed up by the `verdict` check) — so waiting costs tens of minutes per issue during which
 nothing is being delivered.
 
 **You hold the parked list**, and it is the one thing besides the tally
