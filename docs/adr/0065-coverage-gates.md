@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-05-25
+**Amended by:** ADR-0194 (2026-12-10) — on a selective PR run, the gate covers the assemblies the diff reaches, each at its threshold,
+and a missing one still fails; the others read "not measured on this run". Full runs gate all twenty, as before.
 
 ## Context
 
