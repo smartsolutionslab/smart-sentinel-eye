@@ -103,10 +103,8 @@ export function FrameGrabber({ cameraIdentifier, stream, getToken, onCaptured, o
     // on its own. The first `reconnecting` (a refused/failed connect, a
     // stalled ICE transport, or the media watchdog finding no frames) already
     // means this attempt did not work, so this unmounts on it rather than
-    // riding the ladder or waiting out the outer 10 s timeout. `'error'` is
-    // reachable since spec 233 (#2355) — an authorization refusal lands there
-    // directly, without ever visiting `reconnecting` — so it fails fast here
-    // too, for the same reason.
+    // riding the ladder or waiting out the outer 10 s timeout. A 401 lands in
+    // `reconnecting`; only a 403 lands in `'error'`, directly. Both fail fast.
     if (status === 'reconnecting' || status === 'offline' || status === 'error') {
       settledRef.current = true;
       onFailed();
