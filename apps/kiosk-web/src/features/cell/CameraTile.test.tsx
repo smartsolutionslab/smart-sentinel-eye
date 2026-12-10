@@ -707,6 +707,102 @@ describe('CameraTile — a tile reassigned from camera A to camera B (spec 157)'
     expect(onRefused).not.toHaveBeenCalled();
   });
 
+  describe('A stream read answered 403 stops the tile (spec 507 US2)', () => {
+    const REAL_POLLS_TIMEOUT_MS = 40_000;
+
+    /** Every WHEP POST to camera A is refused 401, so the tile sits on the ladder. */
+    function refuseWhepWith401() {
+      fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) =>
+        isPostTo(CAM_A_WHEP_URL)([input, init]) ? errorResponse(401) : fetchStub(input, init),
+      );
+    }
+
+    function postsToA(): number {
+      return fetchMock.mock.calls.filter(isPostTo(CAM_A_WHEP_URL)).length;
+    }
+
+    it(
+      'Stops POSTing WHEP once its stream read answers 403, across two later polls',
+      async () => {
+        setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+        refuseWhepWith401();
+        render(viewerFor(CAM_A));
+        await waitUntil(() => postsToA() >= 2, 'the ladder to POST a second time after the 401');
+
+        setStreamAnswer(CAM_A, () => errorResponse(403));
+        await waitUntil(
+          () => screen.queryByText('Access refused') !== null,
+          'the refused stream read to stop the tile',
+          8000,
+        );
+        const postsAtRefusal = postsToA();
+
+        // Two polls and a bit: RTK keeps `error` through every pending refetch, so the tile stays refused.
+        await realWait(11_000);
+
+        expect(screen.getByText('Access refused')).toBeVisible();
+        expect(postsToA()).toBe(postsAtRefusal);
+      },
+      REAL_POLLS_TIMEOUT_MS,
+    );
+
+    it(
+      'Reconnects when the stream read succeeds again',
+      async () => {
+        setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+        render(viewerFor(CAM_A));
+        await goLive();
+
+        setStreamAnswer(CAM_A, () => errorResponse(403));
+        await waitUntil(
+          () => screen.queryByText('Access refused') !== null,
+          'the refused stream read to stop the tile',
+          8000,
+        );
+        const connectionsWhileRefused = FakePeerConnection.instances.length;
+
+        setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+        await waitUntil(
+          () => FakePeerConnection.instances.length > connectionsWhileRefused,
+          'the tile to reconnect once its stream read succeeds',
+          8000,
+        );
+        const reconnected = FakePeerConnection.instances[FakePeerConnection.instances.length - 1]!;
+        await waitUntil(() => reconnected.remoteDescriptionSet, "the reconnect's WHEP answer to be applied");
+        act(() => {
+          reconnected.ontrack?.({ streams: [new FakeMediaStream()] });
+          reconnected.setConnectionState('connected');
+        });
+
+        await waitUntil(
+          () => screen.queryByText('Access refused') === null && screen.queryByText('Connecting…') === null,
+          'the tile to leave Access refused',
+        );
+      },
+      REAL_POLLS_TIMEOUT_MS,
+    );
+
+    it(
+      'Keeps the ladder and the last URL when the stream read answers 503',
+      async () => {
+        setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+        refuseWhepWith401();
+        render(viewerFor(CAM_A));
+        await waitUntil(() => postsToA() >= 2, 'the ladder to POST a second time after the 401');
+
+        setStreamAnswer(CAM_A, () => errorResponse(503));
+        const postsAtFailedRead = postsToA();
+        // The ladder's next steps are 2 s and 4 s, so a third and fourth POST arrive within the wait.
+        await realWait(7000);
+
+        expect(postsToA()).toBeGreaterThan(postsAtFailedRead);
+        expect(screen.queryByText('Access refused')).toBeNull();
+        expect(screen.getByText('Reconnecting…')).toBeVisible();
+      },
+      REAL_POLLS_TIMEOUT_MS,
+    );
+  });
+
   /**
    * Issue #2740 / ADR-0167. Spec 222 scoped PROBE B — same-commit `whepUrl`
    * and `getToken` change — out of its own slice and filed it as #2544,
