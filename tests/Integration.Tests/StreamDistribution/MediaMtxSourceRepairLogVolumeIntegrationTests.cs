@@ -68,6 +68,29 @@ public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task The_sweep_tries_a_refused_re_add_once_and_warns_once_across_ticks()
+    {
+        await SeedAsync();
+        AddRefusingGateway gateway = new();
+        SynchronizedLogger<MediaMtxSourceRepairSweep> logger = new();
+        using var provider = await BuildProviderAsync(gateway);
+        using MediaMtxSourceRepairSweep sweep = new(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new StartedLifetime(),
+            Options.Create(new MediaMtxSourceRepairOptions { Interval = TimeSpan.FromMilliseconds(50) }),
+            TimeProvider.System,
+            logger);
+
+        await sweep.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => gateway.RuntimeLists >= 4);
+        await sweep.StopAsync(CancellationToken.None);
+
+        gateway.Adds.ShouldBe(1);
+        logger.Snapshot().Where(entry => entry.Level == LogLevel.Warning).Select(entry => entry.Message).ShouldBe(
+            ["Reconciler failed to re-add missing MediaMTX path cam-0197a1b2-0000-7000-8000-000000000b01; it is retried in 10 minutes, or sooner if its source changes."]);
+    }
+
+    [Fact]
     public async Task The_sweep_warns_once_for_a_404_on_a_stream_the_database_still_holds_live()
     {
         await SeedAsync();
@@ -256,6 +279,52 @@ public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire)
 
             return Task.FromResult(present);
         }
+    }
+
+    private sealed class AddRefusingGateway : IRtspGateway
+    {
+        private int runtimeLists;
+        private int adds;
+
+        public int RuntimeLists => Volatile.Read(ref runtimeLists);
+
+        public int Adds => Volatile.Read(ref adds);
+
+        public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyDictionary<MediaMtxPath, string> none = new Dictionary<MediaMtxPath, string>();
+
+            return Task.FromResult(none);
+        }
+
+        public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(
+            CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref runtimeLists);
+            IReadOnlyDictionary<MediaMtxPath, RtspPathHealth> none = new Dictionary<MediaMtxPath, RtspPathHealth>();
+
+            return Task.FromResult(none);
+        }
+
+        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref adds);
+
+            throw new HttpRequestException(
+                "Response status code does not indicate success: 400 (Bad Request).",
+                null,
+                HttpStatusCode.BadRequest);
+        }
+
+        public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("A refused add leaves nothing to remove.");
+
+        public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The repair has nothing to repoint.");
+
+        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The sweep never lists the paths alone.");
     }
 
     private sealed class ListFailingGateway(Exception failure) : IRtspGateway
