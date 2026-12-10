@@ -13,6 +13,8 @@ export interface WhepSessionOptions {
   streamState: StreamState | undefined;
   streamError: string | null;
   getToken: () => Promise<string | null>;
+  /** The stream read answered 403 or 404: stop the session and take no new one until it succeeds. */
+  streamReadRefused?: boolean;
   /** Told when the stream server terminally refuses this viewer (a 403). A 401 is retried and never reported. */
   onRefused?: (kind: 'unauthorized' | 'forbidden') => void;
   /** Told when the session reaches live. */
@@ -62,6 +64,8 @@ const DISCONNECT_GRACE_MS = 5_000;
 // FR-001/FR-005: shown verbatim, so it must never carry the server's raw
 // response body (MediaMTX's is JSON noise).
 const REFUSED_MESSAGE = 'The stream server refused this viewer. This tile will not retry on its own.';
+const READ_REFUSED_MESSAGE =
+  'The streaming service no longer serves this camera to this viewer. The tile reconnects if that changes.';
 const UNAUTHORIZED_MESSAGE = 'The stream server did not admit this viewer. Reconnecting…';
 // Spec 002 FR-013 budgets click → first decoded frame at 3 s p95: a session
 // `connected` this long with no frame has already breached it on its own.
@@ -131,7 +135,17 @@ function framesProduced(videoEl: HTMLVideoElement): number {
  * of re-entering the ladder. A 401 retries on the ladder.
  */
 export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
-  const { cameraIdentifier, whepUrl, streamState, streamError, getToken, onRefused, onLive, onRefusalLifted } = options;
+  const {
+    cameraIdentifier,
+    whepUrl,
+    streamState,
+    streamError,
+    getToken,
+    streamReadRefused = false,
+    onRefused,
+    onLive,
+    onRefusalLifted,
+  } = options;
   const videoRef = useRef<HTMLVideoElement>(null);
   // Spec 040: the live client, so a caller can read receiver statistics.
   // Read-only access to an object this hook already owns.
@@ -237,6 +251,13 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     void cameraIdentifier; // dep only: see above — the body reads whepUrl, not this
     const videoEl = videoRef.current;
     if (!whepUrl || !videoEl) return undefined;
+    if (streamReadRefused) {
+      // Same single-state-machine reasoning as the offline branch below.
+      logResilienceEvent('stream', 'stream-read-refused', { cameraIdentifier });
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- see the offline branch
+      transitionTo('error', READ_REFUSED_MESSAGE);
+      return undefined;
+    }
     if (offlineMessage !== null) {
       // `status` is one state machine driven from two directions: derived props
       // (this branch) and the async connection lifecycle below, which
@@ -244,7 +265,6 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       // offline case during render would leave the machine with two owners and
       // a ref mirror to keep in step. Restructuring it is a change to a §IV-path
       // hook and wants its own spec plus a latency check, not a lint fix.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
       transitionTo('offline', offlineMessage);
       return undefined;
     }
@@ -410,7 +430,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       client.close();
       clientRef.current = null;
     };
-  }, [whepUrl, offlineMessage, retryNonce, transitionTo, cameraIdentifier]);
+  }, [whepUrl, offlineMessage, streamReadRefused, retryNonce, transitionTo, cameraIdentifier]);
 
   useEffect(() => {
     if (status === 'live') onLiveRef.current?.();
