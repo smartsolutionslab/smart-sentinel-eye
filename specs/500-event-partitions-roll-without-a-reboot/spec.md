@@ -117,9 +117,16 @@ already issues DDL at startup.
   is not safe against that race, and the loser fails on a unique violation in the catalog. It needs a boot on which a month is actually
   new plus a millisecond-wide overlap, and the winner has done the work; the loser logs a spurious error and retries the next day. If the
   race is ever observed, the follow-up is to serialise passes with an advisory lock.
-- **Lock waits.** The DDL runs in one transaction per fab with `SET LOCAL lock_timeout = '2s'`: an open transaction on a fab must not make
-  the DDL queue, because a queued DDL lock blocks every later insert on that fab (event-to-overlay leg, constitution IV). The fab fails
+- **Lock waits.** The DDL runs in one transaction per fab with `SET LOCAL lock_timeout = '100ms'`: an open transaction on a fab must not make
+  the DDL queue, because a queued DDL lock blocks every later insert on that fab (event-to-overlay leg, constitution IV). The value stays
+  under the 200 ms event-to-overlay-state leg, because the DDL's wait blocks that fab's inserts. The fab fails
   fast, the other fabs are still rolled, and the pass reports the failure.
+- **Existing partitions and time zone (residual).** Existing partitions were created with zone-less bounds, so they match the new `+00`
+  bounds only where the server's TimeZone is UTC. Every existing event-ingestion database is a UTC container (`SHOW TimeZone` is UTC,
+  source: configuration file) and no production deployment exists. A non-UTC server must be set to UTC before first boot.
+- **Boot pass on a held lock (residual).** The migrator's boot pass now fails rather than waits on a held lock. Harmless while services
+  are gated on MigrationRunner; a future rolling deploy must revisit it.
+- **Replicas racing (accepted).** Replicas racing on `CREATE TABLE IF NOT EXISTS` stay accepted (no `WithReplicas`).
 - **Bounds.** Written as explicit UTC instants (`'yyyy-MM-01 00:00:00+00'`), so the session time zone cannot move a bound.
 - **Clock.** A month is the UTC calendar month of the pass's instant. An instant with a non-zero offset is normalised to UTC first.
 
@@ -128,8 +135,8 @@ already issues DDL at startup.
 - **FR-001** event-ingestion MUST run a rollover pass when it starts and every 24 hours after that, for as long as it runs. A pass covers
   every fab partition the catalog holds under `events` (same discovery as today).
 - **FR-002** Every pass, from the service or from MigrationRunner, MUST ensure the partitions for the UTC month of the pass's instant and
-  for the two months after it. The statement shape stays as it is today:
-  `CREATE TABLE IF NOT EXISTS "<fab partition>_<yyyyMM>" PARTITION OF "<fab partition>" FOR VALUES FROM ('<yyyy-MM-01>') TO ('<next month yyyy-MM-01>');`
+  for the two months after it. The statement is
+  `CREATE TABLE IF NOT EXISTS "<fab partition>_<yyyyMM>" PARTITION OF "<fab partition>" FOR VALUES FROM ('<yyyy-MM-01 00:00:00+00>') TO ('<next month yyyy-MM-01 00:00:00+00>');`
 - **FR-003** A pass MUST NOT issue `DROP`, `DETACH` or `TRUNCATE` (spec 019 FR-006).
 - **FR-004** A failed pass MUST be logged at Error with its exception. It MUST NOT stop the host and MUST NOT stop later passes. Cancellation
   at shutdown is not a failure and logs nothing.
@@ -154,5 +161,5 @@ already issues DDL at startup.
 - Provisioning new fabs from the service. That needs the realm, which belongs to Identity (spec 019).
 - Serialising concurrent passes (the accepted residual above).
 - Alerting, a metric or a dashboard for pass failures or remaining horizon.
-- Retention or archival of old months (spec 007). The session `TimeZone` used to read the date bounds stays as it is today.
+- Retention or archival of old months (spec 007). The bounds carry an explicit `+00` offset, so the session `TimeZone` no longer affects them.
 - A k8s CronJob or Helm chart. There is nothing to deploy one to.

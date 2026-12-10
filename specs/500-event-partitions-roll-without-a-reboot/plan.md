@@ -39,7 +39,7 @@ stays, and the migrator's new dependency resolves from the persistence module th
      executes each statement for each fab partition and logs `EnsuredPartition` with today's message and arguments. The S2077 suppression
      and its provenance comment move with the loop.
    - `public static IReadOnlyList<string> BuildMonthlyPartitionDdl(string fabPartition, DateTimeOffset now)` returns three statements in
-     month order: the UTC month of `now` and the two after it. The text is byte-identical to today's for the first two. Precedent:
+     month order: the UTC month of `now` and the two after it. The bounds are UTC instants with an explicit `+00` offset, so the text differs from the earlier zone-less bounds (spec: residual on time zones). Precedent:
      `FabPartitionProvisioner.BuildPartitionDdl`, "the statement as a value so a test can assert on it".
    - The horizon is a private constant, not a configuration knob.
    - `now` is a parameter and not an injected clock. That way MigrationRunner, which registers no `TimeProvider`, needs no new
