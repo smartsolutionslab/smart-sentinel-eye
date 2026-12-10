@@ -37,11 +37,42 @@ public abstract record RuleAction : IValueObject
         {
             Ensure.That(variableName, nameof(variableName))
                 .IsNotNullOrWhiteSpace()
-                .HasMaxLength(VariableNameMaximumLength);
+                .HasMaxLength(VariableNameMaximumLength)
+                .Satisfies(
+                    IsVariableName,
+                    "must start with a letter and contain only letters, digits, and underscores");
             Ensure.That(valueExpression, nameof(valueExpression))
                 .IsNotNullOrWhiteSpace()
                 .HasMaxLength(ValueExpressionMaximumLength);
             return new SetVariableValue(variableName, valueExpression);
+        }
+
+        // The column splits at the first '|', so rows written before the name grammar decode to a blank name or an
+        // over-long expression; refusing one would make the whole rules query unloadable. A rule is judged when compiled.
+        public static SetVariableValue FromStored(string variableName, string valueExpression)
+        {
+            Ensure.That(variableName, nameof(variableName)).IsNotNull();
+            Ensure.That(valueExpression, nameof(valueExpression)).IsNotNull();
+            return new SetVariableValue(variableName, valueExpression);
+        }
+
+        // Copy of SystemVariables' VariableName.IsValidIdentifier; Automation may not reference that project.
+        private static bool IsVariableName(string name)
+        {
+            if (name.Length == 0 || name.Length > VariableNameMaximumLength || !char.IsLetter(name[0]))
+            {
+                return false;
+            }
+
+            for (var i = 1; i < name.Length; i++)
+            {
+                var c = name[i];
+                if (!char.IsLetterOrDigit(c) && c != '_')
+                {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 
