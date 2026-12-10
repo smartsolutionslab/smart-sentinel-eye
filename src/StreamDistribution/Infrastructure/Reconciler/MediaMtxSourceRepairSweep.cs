@@ -11,7 +11,8 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Persistence;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
 /// <summary>
-/// Spec 378 (#2960): runs <see cref="MediaMtxSourceRepair"/> every
+/// Spec 378 (#2960): runs <see cref="MediaMtxSourceRepair"/> and re-adds a live
+/// stream's missing path (<see cref="MediaMtxMissingPathReadd"/>) every
 /// <see cref="MediaMtxSourceRepairOptions.Interval"/>. The startup pass covers
 /// t=0, so the first sweep is one interval after the application started — and
 /// never before it: since ADR-0171 every gateway call authorizes through this
@@ -26,6 +27,7 @@ public sealed class MediaMtxSourceRepairSweep(
     ILogger<MediaMtxSourceRepairSweep> logger) : BackgroundService
 {
     private readonly MediaMtxSourceRepair repair = new(logger, timeProvider);
+    private readonly MediaMtxMissingPathReadd readd = new(logger, timeProvider);
     private readonly WarningRepeatGate<SweepFailure> failures = new(timeProvider);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -65,7 +67,9 @@ public sealed class MediaMtxSourceRepairSweep(
 
             await using var context = await factory.CreateDbContextAsync(stoppingToken);
 
-            await repair.RepairAsync(gateway, new StreamSourceSnapshot(context), stoppingToken);
+            var snapshot = new StreamSourceSnapshot(context);
+            await repair.RepairAsync(gateway, snapshot, stoppingToken);
+            await readd.ReaddAsync(gateway, snapshot, stoppingToken);
             failures.Clear();
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
