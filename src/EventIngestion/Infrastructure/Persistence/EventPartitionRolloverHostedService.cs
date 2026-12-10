@@ -57,7 +57,7 @@ public sealed class EventPartitionRolloverHostedService : BackgroundService
         {
             await roll(timeProvider.GetUtcNow(), cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
