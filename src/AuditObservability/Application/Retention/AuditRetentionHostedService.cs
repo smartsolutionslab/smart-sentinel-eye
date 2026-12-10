@@ -68,9 +68,9 @@ public sealed class AuditRetentionHostedService(
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            logger.RetentionSweepFailed(ex);
+            logger.RetentionSweepFailed(exception);
         }
     }
 
@@ -180,11 +180,8 @@ public sealed class AuditRetentionHostedService(
         }
         catch (OperationCanceledException cancelled) when (cancellationToken.IsCancellationRequested)
         {
-            // Marked and rethrown rather than filtered out. Shutdown mid-archive
-            // is still an archive that did not happen, and a journey that ends
-            // unmarked is indistinguishable from one that succeeded and caused
-            // nothing (FR-004). The rethrow is the existing behaviour: this is
-            // not the sweep's to handle.
+            // Only our own cancellation leaves the sweep; the journey is marked first
+            // so an interrupted archive is not mistaken for a successful one.
             journey.Failed(cancelled);
             throw;
         }
