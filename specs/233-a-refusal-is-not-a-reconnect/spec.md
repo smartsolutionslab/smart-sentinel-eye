@@ -1,5 +1,7 @@
 # Spec 233: A refusal is not a reconnect
 
+> **Amended by spec 507 (#3302):** a WHEP 401 is retried on the backoff ladder; only a 403 is terminal. FR-001's 401 half and risks R1/R2 below no longer describe the code.
+
 **Issue**: #2355 · **Branch**: `fix/2355-whep-refusal-terminal-state` · **Phase**: 1 (Specify)
 **Date**: 2026-09-24 · **Base**: `396c4fa7` (branch cut from `origin/develop`) · **Re-checked**: 2026-10-07 against `3fd75492` (694 commits later; §1 records what moved)
 **Context**: frontend only, `apps/shared/src/ui/composites` (used by `kiosk-web` and `management-web`). No bounded context, no C#, no contract change.

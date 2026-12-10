@@ -64,7 +64,7 @@ Spec 233 FR-003 still holds for `'forbidden'`: camera change, `whepUrl` change, 
 Spec R1 has the arithmetic. The mechanism:
 
 1. **Policy refusals are stopped one step earlier.** A POST needs a `whepUrl`, and only a `GET /streams/{id}` with `sse.streams.read` and the stream's fab yields one (`StreamEndpoints.cs:43-54`). The hook asks for the same scope and the same fab (`AuthorizeWhepCommandHandler.cs:62-65,130-134`). A viewer refused on policy at mount never reaches the hook.
-2. **The cap paces the residual case** (revocation mid-session): ≤ 5 POSTs/min/tile against a 2000/min partition. The ±20% jitter (spec 011 SC-005) keeps a wall's tiles from moving in lockstep.
+2. **The cap paces the residual case** (revocation mid-session): ≤ 5 POSTs/min/tile, plus health flaps, which R1's frozen read cannot produce. They all draw on **one** 2000/min partition shared by every tile in the deployment, because the partition is keyed on MediaMTX's single source address. About 400 refused tiles fill it, after which admission slows (spec R1, R2). The ±20% jitter (spec 011 SC-005) keeps a wall's tiles from moving in lockstep.
 3. **No Keycloak traffic is added** (D2).
 4. **The rate limiter is untouched.** Spec 208's partition, ceiling and logging stay exactly as they are.
 
@@ -109,7 +109,7 @@ See spec §4. The figure to record is **recovery time after the hook returns**, 
 |---|---|
 | §IV latency | N/A for all six legs (spec §7). Recovery is now bounded, at ≤ 18 s + FR-013 |
 | §Availability 24/7 | Improved: a tile no longer needs a person after a transient 401 |
-| §VII observability | Kept: `whep-unauthorized` replaces the `whep-refused` line a 401 used to produce, one per attempt, the same rate as the existing transition lines |
+| §VII observability | **Browser-only, and no better than before.** `whep-unauthorized` replaces the `whep-refused` console line a 401 used to produce, one per attempt. It reaches no sink (`resilienceLog.ts:14` is `console.info`), so a 401 that never clears reads "Reconnecting…" forever with no alert. The only signal an operator sees is server-side, and for the revoked-fab population it is now *louder*: `RefusedWhepFab` fires a Warning on every ladder step (spec R1) |
 | §VIII trust boundaries | Unchanged: the hook, its scope check, its fab check and its limiter are untouched. No new credential flow (D2) |
 | §Testing | Red for the new behaviour; characterisation for everything named unchanged |
 | ADR-0144 | No ADR written. The decision being implemented is the owner's `agent:ready` on #3302 (spec §8) |
