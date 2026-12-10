@@ -524,7 +524,7 @@ public sealed partial class PersistenceLoopHostedService(
         _ => false,
     };
 
-    // A cancellation raised by a token this loop does not own (HttpClient timeout, resilience pipeline) is a failure, not a shutdown.
+    // The exception's type does not say whose cancellation it is (MQTTnet throws a bare one when a PUBACK's socket dies); only our token being cancelled means shutdown.
     private static bool IsShutdown(Exception exception, CancellationToken cancellationToken) =>
         exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 }
