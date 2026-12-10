@@ -11,8 +11,9 @@ public sealed class EventPartitionRollover(
     private const int MonthsAhead = 2;
 
     // Gives up rather than queue behind an open transaction: a queued DDL
-    // lock blocks every later insert on the fab (event-to-overlay leg).
-    private const string SetLockTimeout = "SET LOCAL lock_timeout = '2s'";
+    // lock blocks every later insert on the fab, and the event-to-overlay-state
+    // leg is 200 ms (constitution IV).
+    private const string SetLockTimeout = "SET LOCAL lock_timeout = '100ms'";
 
     public async Task RollAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -41,7 +42,7 @@ public sealed class EventPartitionRollover(
 
         if (failures.Count > 0)
         {
-            throw new AggregateException("Event partition rollover failed for one or more fabs.", failures);
+            throw new EventPartitionRolloverIncompleteException(failures);
         }
     }
 
@@ -138,3 +139,8 @@ public sealed class EventPartitionRollover(
         }
     }
 }
+
+// Each failure is already logged at Error by the pass; this only says the pass
+// as a whole did not finish, so callers need not log the inner exceptions again.
+public sealed class EventPartitionRolloverIncompleteException(IEnumerable<Exception> failures)
+    : AggregateException("Event partition rollover failed for one or more fabs.", failures);

@@ -61,6 +61,10 @@ public sealed class EventPartitionRolloverHostedService : BackgroundService
         {
             throw;
         }
+        catch (EventPartitionRolloverIncompleteException exception)
+        {
+            logger.EventPartitionRolloverIncomplete(exception.InnerExceptions.Count);
+        }
         catch (Exception exception)
         {
             logger.EventPartitionRolloverFailed(exception);
