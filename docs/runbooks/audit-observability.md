@@ -218,8 +218,8 @@ The worker logs `Failed to archive chunk <id>; leaving it in
 place for the next sweep.` and continues with the next chunk
 (NFR-004 accepts ≤ 5 min of audit lag during outages). Drill
 in via the logs to see whether Azure Blob Storage is unreachable, the
-`drop_chunks` call rolled back, or the upload's content hash didn't
-match the local MD5. Once the underlying issue is resolved,
+`drop_chunks` call rolled back, or a staged block's MD5 was rejected
+(a failed archive leaves uncommitted blocks, which the service discards). Once the underlying issue is resolved,
 the next nightly sweep retries the same chunk; archiver is
 idempotent (existing-blob content-hash match short-circuits).
 
