@@ -356,7 +356,6 @@ The authority is **#3302 itself**. The owner filed it and labelled it `agent:rea
 - Any change to `WhepClient`, the authorize hook, the rate limiter, MediaMTX's version or `mediamtx.yml`.
 - Making the browser able to tell a refusal from an outage, for example a MediaMTX that forwards the hook's status. That is option (d) in #2565 and would be a decision of its own.
 - #2157's restructuring of the state machine.
-- **#3354**: throttle the hook's `RefusedWhepFab` Warning per (subject, path). Filed by security review as a follow-up.
-- **#3355**: `WhepClient` sends the bearer to whatever origin the WHEP `Location` header names; a same-origin check is wanted. Filed by security review as a follow-up.
+- **#3354** and **#3355**: two follow-ups from the security review, tracked in private advisories.
 - US2 for `FrameGrabber`'s one-shot capture (FR-015) and for any stream read that does not poll. Neither retries, so neither has a ladder to stop.
 - A strike threshold on the read refusal (A3).
