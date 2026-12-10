@@ -20,7 +20,9 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
     public async Task A_rename_is_audited_with_the_previous_name_and_the_operator()
     {
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", MunichOperator, OperatorPassword);
+            "camera-catalog",
+            MunichOperator,
+            OperatorPassword);
         var oldName = $"audit-{Guid.CreateVersion7():N}"[..24];
         var newName = $"renamed-{Guid.CreateVersion7():N}"[..24];
         var camera = await RegisterAsync(cameras, oldName);
@@ -32,6 +34,8 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
         audited.PreviousName.ShouldBe(oldName, "the trail records what changed, not merely that it did");
         audited.Name.ShouldBe(newName);
         audited.Actor.ShouldNotBe(Guid.Empty);
+        audited.Actor.ShouldBe(audited.RenamedBy, "the row's actor is the operator who renamed, not the system fallback");
+        audited.Count.ShouldBe(1, "one rename announces once");
     }
 
     private static async Task RenameAsync(HttpClient cameras, Guid camera, string name)
@@ -50,7 +54,7 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
         (await cameras.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
-    private async Task<(Guid Actor, string PreviousName, string Name)> PollForAuditAsync(Guid camera)
+    private async Task<(Guid Actor, string PreviousName, string Name, Guid RenamedBy, int Count)> PollForAuditAsync(Guid camera)
     {
         for (var attempt = 0; attempt < 60; attempt++)
         {
@@ -59,7 +63,7 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
 
             var rows = await context.Database
                 .SqlQuery<string>($"""
-                    SELECT actor_identifier::text || '|' || (payload->>'PreviousName') || '|' || (payload->>'Name') AS "Value"
+                    SELECT actor_identifier::text || '|' || (payload->>'PreviousName') || '|' || (payload->>'Name') || '|' || (payload->>'RenamedBy') AS "Value"
                     FROM audit_events
                     WHERE event_kind = 'CameraRenamedV1'
                       AND payload->>'Camera' = {camera.ToString()}
@@ -68,8 +72,18 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
 
             if (rows.Count > 0)
             {
+                // Settle: a duplicate publish lands after the first row.
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                rows = await context.Database
+                    .SqlQuery<string>($"""
+                        SELECT actor_identifier::text || '|' || (payload->>'PreviousName') || '|' || (payload->>'Name') || '|' || (payload->>'RenamedBy') AS "Value"
+                        FROM audit_events
+                        WHERE event_kind = 'CameraRenamedV1'
+                          AND payload->>'Camera' = {camera.ToString()}
+                        """)
+                    .ToListAsync();
                 var parts = rows[0].Split('|');
-                return (Guid.Parse(parts[0]), parts[1], parts[2]);
+                return (Guid.Parse(parts[0]), parts[1], parts[2], Guid.Parse(parts[3]), rows.Count);
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500));
