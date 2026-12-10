@@ -132,5 +132,5 @@ Format: `[ID] [P?] [Story] description: files`
 - **4a**: T001 (shared test file), T002 (kiosk test file) and T003 (the two e2e files) own disjoint files and run `[P]`. T004 runs after all three.
 - **4a, US2**: T005 (new shared file), T006 (`CameraTile.test.tsx`) and T007 (`kiosk-tile-recovers-from-a-401.spec.ts`) are disjoint `[P]`. T008 shares `kiosk-credential-refused.spec.ts` with T003, which has already landed. T009 runs after T005–T008.
 - **4b**: T010 waits on T004. T011 and T012 are disjoint from T010 and from each other `[P]`. US2: T014 then T015, since the composite needs the option to exist. T016 is comment-only. T013 closes.
-- **Follow-ups, out of scope**: #3354 (throttle `RefusedWhepFab` per subject and path), #3355 (`Location` same-origin check in `WhepClient`).
+- **Follow-ups, out of scope**: #3354 and #3355, the security review's follow-ups, tracked in private advisories.
 - **After merge**: #3331 (deletion of `wallCredential.ts`, `useWallCredential.ts`, `WallCredentialNotice.tsx`, the `credentialGeneration` key and their tests) becomes a behaviour-preserving refactor. Its enrolment is the owner's call.
