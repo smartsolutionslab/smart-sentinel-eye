@@ -4,9 +4,9 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft for the Specify gate (supervised lane, ADR-0037). Two questions are open for the owner, Q1 and Q2. They are marked
-`[NEEDS CLARIFICATION]` where they apply (FR-031, FR-037, Scenario 4.3). Every other open choice is decided here and listed under
-*Decisions* (D1–D13), so the gate can overrule any of them.
+**Status**: Specify gate passed 2026-12-10 (supervised lane, ADR-0037). The owner answered Q1 with option A (a red `develop` stops the
+lane's merges) and Q2 with yes (the verdict becomes the required check on `develop` and `main`). The owner confirmed D2's extended e2e
+list and kept D1–D13 as written. Nothing is left open; the answers are recorded under *Questions answered at the Specify gate*.
 
 **Input**: Owner request, 2026-12-10: "The pipeline must get faster. Build and test only the parts that actually changed, and parallelise as
 much as possible." The owner also decided three things:
@@ -117,6 +117,13 @@ Scenario 1.7 (auth): only a writer can ask for a full run on a branch
   Given a user without write access to the repository
   Then they cannot dispatch a full run
   And no CI job holds a token that can write code, issues or pull requests
+
+Scenario 1.8 (auth): the verdict is the required check
+  Given a human has made the verdict the required status check on develop
+  When a PR's verdict on its head SHA is red, missing or pending
+  Then GitHub blocks a merge without --admin
+  And the autonomous lane does not merge it with --admin either (FR-036)
+  And no step of the lane changes branch protection
 ```
 
 ---
@@ -252,13 +259,15 @@ Scenario 3.6 (conflict): e2e was selected but did not complete
 ### User Story 4: A red full run on develop is seen, and the lane responds (Priority: P2)
 
 The full run on `develop` after a merge goes red, because something outside a PR's selection broke. The owner can see this with one
-command, the run names the range of commits that could have caused it, and the autonomous lane responds as Q1 decides.
+command, the run names the range of commits that could have caused it, and the autonomous lane stops merging until `develop` is green
+again (Q1, option A).
 
 **Why this priority**: Without this story, owner decision 1 ("a red develop is fixed forward") depends on someone happening to look. It is
 P2 rather than P1 because Story 1 already makes the red run exist, and this story makes sure someone acts on it.
 
 **Independent Test**: On a throwaway fork of `develop` (a branch that will never be merged), dispatch a full run with a failure seeded
-outside any selection. Then run the lane's merge step against a parked throwaway PR and check that its behaviour matches Q1's answer.
+outside any selection. Then run the lane's merge step against a parked throwaway PR whose verdict is green, and check that the lane does
+not merge it, keeps it parked, and opens or updates the tracking issue.
 
 **Acceptance Scenarios**:
 
@@ -272,10 +281,19 @@ Scenario 4.2 (conflict): a red that does not repeat on a re-run
   When its failed jobs are re-run once and pass
   Then the run is recorded as a flake: both attempts are kept, and develop is not treated as red
 
-Scenario 4.3: what the lane does
-  Given develop's latest full run is red, and it was not a flake
+Scenario 4.3: the lane stops merging while develop is red
+  Given develop's latest full run is red, and its one re-run did not clear it
   When the lane has a parked PR whose verdict is green
-  Then the lane [NEEDS CLARIFICATION Q1: see below]
+  Then the lane does not merge it, and the PR stays parked
+  And the lane opens the one "ci: develop is red" tracking issue, or comments on it if it is open,
+      with the run, the failing jobs and the commit range since the last green full run
+  And at three parked PRs the lane takes no new issue
+  And the lane merges again only after a full run on develop concludes green
+
+Scenario 4.4 (auth): a human assigns the fix
+  Given the "ci: develop is red" tracking issue is open
+  Then the lane does not enrol a fix itself (it adds no agent:ready label)
+  And if a human enrols the fix with agent:ready, the lane may deliver it as far as a parked PR, and a human merges it
 ```
 
 ---
@@ -434,7 +452,12 @@ Scenario 4.3: what the lane does
 - **FR-030a (token)**: Every job MUST hold the least token permission it needs. Repository contents are read-only, and no job may write
   code, issues or pull requests. If FR-024 cancels jobs from inside the run, the job that does it may hold the one permission needed to
   cancel its own run, and no other.
-- **FR-031**: Whether the verdict becomes a required status check on `develop` is open. [NEEDS CLARIFICATION Q2: see below]
+- **FR-031 (required check)**: The verdict check MUST be the one required status check on `develop` and on `main`, pinned to the GitHub
+  Actions app so that no other source can satisfy it. This restores ADR-0029's "required passing status checks" (F8). The verdict job
+  MUST NOT be skippable by any `if:` outcome, because GitHub reads a skipped required check as passing; it runs on every run, cancelled
+  runs included, and a cancellation concludes red ("no verdict"). The branch-protection change is a one-time repository setting: a
+  human makes it, or an agent the human explicitly tells to in that session. The autonomous lane MUST NOT change branch protection.
+  It is applied only after the verdict job has reported on `develop`, so that no open PR waits on a check that never arrives.
 - **FR-032 (job budget)**: No category of PR may run more jobs than it does today. A full run MUST run at most 16 jobs (F1). Skipped jobs
   do not count.
 - **FR-033 (render leg)**: The report-only render-leg job MUST run on every full run, and on every run in which e2e was selected, even if
@@ -452,9 +475,15 @@ Scenario 4.3: what the lane does
 
 - **FR-036**: The lane's merge condition MUST become: the verdict check concluded success on the PR's current head SHA. The two named
   skip exceptions in `.claude/commands/next-issue.md` are replaced by this condition. "Nothing merges that CI has not passed" stays.
-  "Passed" means the PR run's verdict.
-- **FR-037**: When `develop`'s latest full run is red and the failure repeats on a re-run, the lane MUST respond as Q1 decides.
-  [NEEDS CLARIFICATION Q1: see below]
+  "Passed" means the PR run's verdict. The lane merges with `--admin`, which bypasses required checks, so FR-031 does not gate the
+  lane's merges; this condition does. `--admin` MUST NOT be used to merge a PR whose verdict on the current head SHA is red, missing or
+  still pending.
+- **FR-037 (stop the line)**: When `develop`'s latest full run is red and its one re-run (FR-038) does not clear it, the lane MUST stop
+  merging. It merges no PR, a fix included, until a full run on `develop` concludes green. Green PRs stay parked, and at the cap of
+  three the lane takes no new issue. The lane MUST open one tracking issue titled `ci: develop is red`, or comment on it if it is
+  already open, with the run, the failing jobs and the commit range (FR-039). A human assigns the fix. The lane does not enrol one. If
+  a human enrols the fix with `agent:ready`, the lane may deliver it as far as a parked PR, and a human merges it. No CI job opens or
+  edits the issue (FR-030a); the lane does it with its own credentials.
 - **FR-038**: A failing full run on `develop` MUST get one re-run of its failed jobs before it counts as red, and both attempts MUST be kept.
   This is the same as the lane's one-retry rule, and it addresses the failures that appear only under CI load (ADR-0150).
 - **FR-039**: One command MUST print `develop`'s latest full-run verdict, its failing jobs, and the commit range since the last green full
@@ -540,18 +569,21 @@ baseline.
 4. **Coverage equality.** On C2's head, compare the coverage summary of the selective run with that of the full dispatch (SC-011).
 5. **Verdict matrix.** On a throwaway branch, make each job class fail, cancel one run, and leave one class unselected (SC-012).
 6. **Full runs.** Measure the first `develop` push run after Story 1 merges and the first nightly run (SC-006, SC-007).
-7. **Record** jobs, critical path, wall-clock and runner-minutes for every run above in `specs/506-…/verification.md`.
+7. **Required check.** After the human applies FR-031, open a throwaway PR whose verdict is red and confirm that the merge button is
+   blocked for a non-admin. Read the protection back with `gh api repos/{owner}/{repo}/branches/develop/protection` (Scenario 1.8).
+8. **Record** jobs, critical path, wall-clock and runner-minutes for every run above in `specs/506-…/verification.md`.
 
 ---
 
 ## Decisions taken in this spec (D1–D13)
 
-Each decision can be overruled at the gate. Each one names the alternative it rejects.
+Each decision names the alternative it rejects. The owner kept all thirteen at the Specify gate and confirmed D2's extended list
+explicitly.
 
 | # | Decision | Rejected alternative, and why |
 |---|---|---|
 | D1 | Integration classes are selected by context folder (FR-013). | Running the whole suite on any `src/` change, which is what project references give (F3). In the sample that runs four integration shards on 64% of PRs. With D1 it is 42%, plus 22% that need one job. The extra residual is a cross-context flow tested in the *other* context's folder. The full run on develop catches it (Risks R2). |
-| D2 | E2E runs unless every path is browser-unreachable. That includes Infrastructure, MigrationRunner, ServiceDefaults and `Shared.Kernel`/`CQRS` (FR-015). | The owner's literal five-item list: `apps/**`, Api, `Shared.Contracts`, gateway, AppHost. In the 200-PR sample e2e would run on 49% of PRs with that list, 60% after adding MigrationRunner, ServiceDefaults and `Shared.Kernel`/`CQRS`, 69% after also adding Infrastructure, and 89% today. Infrastructure is kept because it holds the only browser push channel and a §IV leg. |
+| D2 | **Confirmed by the owner.** E2E runs unless every path is browser-unreachable. That includes Infrastructure, MigrationRunner, ServiceDefaults and `Shared.Kernel`/`CQRS` (FR-015). | The owner's literal five-item list: `apps/**`, Api, `Shared.Contracts`, gateway, AppHost. In the 200-PR sample e2e would run on 49% of PRs with that list, 60% after adding MigrationRunner, ServiceDefaults and `Shared.Kernel`/`CQRS`, 69% after also adding Infrastructure, and 89% today. Infrastructure is kept because it holds the only browser push channel and a §IV leg. |
 | D3 | Architecture.Tests and the node guards run on every run, specs-only included (FR-004, FR-005). | Keeping spec 448's `none` bucket for `specs/**`. Its reader inventory has already missed `specs/*/quickstart.md` (F7). The cost is about 5 min on about 1% of PRs. |
 | D4 | Coverage figures on a selective run must equal the figures of a full run. An assembly is in scope when production code reaching it changed, or when its own test project changed (FR-018). | (a) Gating only the assemblies whose own test project ran. That is cheaper, but a partial set of covering projects gives a lower figure and a false red. (b) Bringing into scope every assembly that a changed test project loads. That is complete, but every test project loads `Shared.Kernel`, so every test edit would become a full unit run (R11). (c) Gating nothing on selective runs, which leaves ADR-0065 to `develop` alone. |
 | D5 | The .NET format check is scoped to the owning projects and no longer hides the test results (FR-025). | Keeping "format failure skips build and tests". With the lane's one-retry rule, one round trip should report both. The hook already scopes the same way (`pre-commit.mjs`). |
@@ -566,10 +598,15 @@ Each decision can be overruled at the gate. Each one names the alternative it re
 
 ---
 
-## Open questions for the owner
+## Questions answered at the Specify gate
+
+Both were open at the draft and are answered. The tables stay as the record of what was weighed.
 
 **Q1: What does the autonomous lane do when `develop`'s full run after a merge is red (and the red repeats on a re-run)?**
-FR-037, Scenario 4.3. This is new for ADR-0144. Today a PR's full run catches everything before the merge.
+FR-037, Scenarios 4.3 and 4.4. This is new for ADR-0144. Today a PR's full run catches everything before the merge.
+
+**Answer (owner, 2026-12-10): A.** After a red full run on `develop` that a re-run does not clear, the lane stops merging until
+`develop` is green again, opens one tracking issue, and a human assigns the fix.
 
 | Option | Answer | Implications |
 |---|---|---|
@@ -577,7 +614,11 @@ FR-037, Scenario 4.3. This is new for ADR-0144. Today a PR's full run catches ev
 | B | **The lane fixes forward when the break is its own.** If the range contains only merges the lane made, it reopens the culprit issue and fixes it forward under the original enrolment, with one retry. Otherwise it does as A. | Faster recovery overnight. It needs ADR-0144 to let the lane re-enrol an issue it delivered, and that is the "human gate" ADR-0144 keeps. |
 | C | **Carry on.** The lane keeps merging PRs whose verdict is green, and files the issue. | No stall. But breakages compound, later PRs inherit a red base that their selection may not even reach, and attribution gets harder with every merge. |
 
-**Q2: Does the verdict become a required status check on `develop` (and `main`)?** FR-031.
+**Q2: Does the verdict become a required status check on `develop` (and `main`)?** FR-031, FR-036.
+
+**Answer (owner, 2026-12-10): yes**, on both branches. A human makes the one-time branch-protection change, or an agent with the human's
+go-ahead in that session; the lane never does. The lane's `--admin` merges bypass required checks, so the lane merges only when the
+verdict on the head SHA is green (FR-036).
 
 | Option | Answer | Implications |
 |---|---|---|
@@ -596,7 +637,7 @@ FR-037, Scenario 4.3. This is new for ADR-0144. Today a PR's full run catches ev
 | ADR-0144, Alternatives | "Merge without waiting for green … letting CI report on develop. Rejected outright" | Not reopened. The PR still waits for everything its diff reaches. ADR-0194 §7 says why this differs. |
 | ADR-0033 | "Maximum strictness on every code PR"; "Tiered gates … rejected — bugs … discovered only at release time". Also names `paths-ignore`, gitleaks and container smoke, none of which exists. | Amended. Bugs outside a selection are found on the next full run on develop, not at release. |
 | ADR-0065 | The gate is enforced on every CI run. | Amended by FR-018 to FR-021. |
-| ADR-0029 | "Required passing status checks" | None is configured (F8). Q2. |
+| ADR-0029 | "Required passing status checks" | None is configured (F8). Restored: the verdict becomes the one required check on `develop` and `main` (FR-031), applied by a human. |
 | CLAUDE.md lines 63–65 | "Stacked PRs do get the full check set" | ADR-0194 proposes new text. CLAUDE.md is not edited by this spec. |
 | CLAUDE.md lines 165–167 | "Nothing merges that CI has not passed; … the twenty-plus minutes the Docker integration and full-stack e2e jobs take" | ADR-0194 proposes new text. |
 | Spec 448 / #3122 | The `none`, `backend` and `full` buckets; a specs-only diff runs nothing. | Replaced by the selection rule. The `none` bucket is removed (D3, F7). |
@@ -613,7 +654,7 @@ FR-037, Scenario 4.3. This is new for ADR-0144. Today a PR's full run catches ev
 | `AppHostE2ESwitchTests`, `AppHostStackStatusTests`, `AppHostStackPersistenceTests` | There is exactly one `dotnet run --project src/AppHost` line in `ci.yml`. | Kept. The nightly run is a `schedule:` on `ci.yml`, not a second workflow. |
 | `scripts/node-types-alignment.test.mjs` | Every `.github/workflows/*.yml` aligns its `setup-node` with `@types/node`. | Kept. It holds automatically when no new workflow file is added. |
 | `scripts/render-leg-gate-report.mjs` | Downloads `playwright-report-*-of-4`. | Follows the shard naming. |
-| `.claude/commands/next-issue.md`, `deliver-board.md` | "CI here runs the full check set"; the two named skip exceptions. | Rewritten to FR-036 and Q1, in the same change as the workflow. |
+| `.claude/commands/next-issue.md`, `deliver-board.md` | "CI here runs the full check set"; the two named skip exceptions. | Rewritten to FR-036 and FR-037, in the same change as the workflow. |
 
 ---
 
@@ -634,9 +675,13 @@ FR-037, Scenario 4.3. This is new for ADR-0144. Today a PR's full run catches ev
   jobs have started.
 - **R6: Every merge triggers a full run on develop**, which competes for the 20 shared slots with PR runs. Bursts are absorbed by D8. If
   the queue grows anyway, the first lever is D12, the nightly run.
-- **R7: Under Q1, option A, a red `develop` stops the lane.** A flake that a re-run does not clear (D13 only re-runs once) stops it too.
+- **R7: A red `develop` stops the lane (Q1, option A).** A flake that the one re-run does not clear (D13) stops it too. Throughput is
+  zero until a human acts. Accepted by the owner.
 - **R8: A parked PR rebased onto a red `develop`** may go red for a failure that is not its own when its selection reaches the broken area.
-  Q1 has to cover this.
+  Under FR-037 the lane merges nothing while `develop` is red anyway. Once `develop` is green, the lane rebases its parked PRs and reads
+  each verdict afresh, so a red caused by the broken base clears on that run.
+- **R12: A broken verdict job blocks every human merge** once it is the required check (FR-031). An admin can still merge, and the fix
+  goes forward like any CI fix. The verdict's own guard (unit tests over every job outcome) is what keeps this rare.
 - **R9: Every PR still builds all of `src/`** (FR-004). That sets a floor of about 5 min on any PR. Getting below it would mean reusing
   build outputs across runs, which is out of scope.
 - **R10: Duration data drifts.** Balance degrades over time. Coverage does not (FR-027).
