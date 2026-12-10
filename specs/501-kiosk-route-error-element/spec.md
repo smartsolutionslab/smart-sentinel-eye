@@ -110,8 +110,8 @@ than from a screen nobody is watching. If the reviewer wants a static not-found 
   Every existing address MUST resolve to the same element it does today.
 - **FR-002** The root route's error element MUST render `KioskCrashRecovery`, unchanged: same ladder, same `sessionStorage` keys, same
   `?crash` stripping, same reload.
-- **FR-003** The error element MUST log exactly one `logResilienceEvent('crash', 'render-error', { message })` per caught error, the shape
-  `App.tsx`'s boundary already logs, so log consumers see one shape whichever boundary caught it. `message` is the `Error`'s message; for a
+- **FR-003** The error element MUST log exactly one `logResilienceEvent('crash', 'render-error', { message, path })` per caught error, ordered before `reload-scheduled`, the shape
+  `App.tsx`'s boundary also logs (`path` is `window.location.pathname` in both), so log consumers see one shape whichever boundary caught it. `message` is the `Error`'s message; for a
   route error response it is `"<status> <statusText>"`; otherwise `String(error)`.
 - **FR-004** `DevCrashTrigger` MUST render inside the root route's element, not beside `RouterProvider`. It stays development-only and its
   body is unchanged.
