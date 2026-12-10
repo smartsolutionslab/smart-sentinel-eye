@@ -66,7 +66,7 @@ async function expectEveryTileLive(page: Page, tiles: number, timeout: number = 
     .toBe(true);
 }
 
-test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
+test.describe('A WHEP 401 is not a verdict', () => {
   test('one tile refused 401 once comes back to Live on its own, with no reload and no wall-credential state', async ({
     page,
   }) => {
@@ -159,7 +159,7 @@ test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
     await expect(page.getByText('Access refused')).toHaveCount(0);
   });
 
-  test('a live tile whose stream read is refused 403 reads Access refused, makes no WHEP POST, and comes back when the read is allowed again', async ({
+  test('a live tile whose stream read is refused 403 reads Access refused, releases its WHEP session, makes no WHEP POST, and comes back when the read is allowed again', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -170,6 +170,7 @@ test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
     let refusedReads = 0;
     const whepPathByRead = new Map<string, string>();
     const postsByPath = new Map<string, number>();
+    const deletedPaths: string[] = [];
 
     await signInToKiosk(page);
     await page.route(STREAM_READ, async (route: Route) => {
@@ -194,6 +195,7 @@ test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
         const { pathname } = new URL(route.request().url());
         postsByPath.set(pathname, (postsByPath.get(pathname) ?? 0) + 1);
       }
+      if (route.request().method() === 'DELETE') deletedPaths.push(new URL(route.request().url()).pathname);
       await route.continue();
     });
 
@@ -207,7 +209,14 @@ test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
     const refusedWhepPath = whepPathByRead.get(refusedRead ?? '') ?? null;
     expect(refusedWhepPath, "the refused tile's WHEP path was recorded before the refusal").not.toBeNull();
 
-    await expect(page.getByText('Access refused')).toHaveCount(1, { timeout: 15_000 });
+    await expect(page.getByTestId('camera-viewer-status').filter({ hasText: 'Access refused' })).toHaveCount(1, {
+      timeout: 15_000,
+    });
+    await expect
+      .poll(() => deletedPaths.some((path) => path.startsWith(refusedWhepPath ?? '\0')), {
+        message: "the refused tile's WHEP session was released with a DELETE",
+      })
+      .toBe(true);
     const postsAtRefusal = postsByPath.get(refusedWhepPath ?? '') ?? 0;
 
     await page.waitForTimeout(20_000);
@@ -216,7 +225,9 @@ test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
     await expect(page.getByTestId('wall-credential-state')).toHaveCount(0);
 
     refusing = false;
-    await expect(page.getByText('Access refused')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('camera-viewer-status').filter({ hasText: 'Access refused' })).toHaveCount(0, {
+      timeout: 30_000,
+    });
     await expectEveryTileLive(page, wall.cameras.length, 30_000);
   });
 });
