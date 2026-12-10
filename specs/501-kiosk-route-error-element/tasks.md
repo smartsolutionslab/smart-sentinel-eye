@@ -1,7 +1,7 @@
 # Tasks: A crash inside a kiosk route must reach the kiosk's own recovery
 
 **Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Issue**: #3296. **Not on Project #13** when checked on 2026-12-10
-(`gh issue view 3296 --json projectItems` → `[]`), and it carries no `agent:ready` label. Adding it to the board is the phase-3 gate
+(`gh issue view 3296 --json projectItems` → `[]`), and it now carries the `agent:ready` label. Adding it to the board is the phase-3 gate
 (`gh project item-add 13 --owner smartsolutionslab --url <issue-url>`). No per-task issues.
 
 **Engineer**: frontend (kiosk-web; one comment line in management-web). **No** .NET, contract, AppHost, realm or e2e-spec change.
