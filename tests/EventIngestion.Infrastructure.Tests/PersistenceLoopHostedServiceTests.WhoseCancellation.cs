@@ -207,19 +207,18 @@ public partial class PersistenceLoopHostedServiceTests
 
     private sealed class ScriptedCompletion(Func<CancellationToken, Task> acknowledge) : IIngestCompletion
     {
-        public int Stored { get; private set; }
+        private int stored;
 
-        public int Abandoned { get; private set; }
+        public int Stored => Volatile.Read(ref stored);
 
         public async Task StoredAsync(CancellationToken cancellationToken)
         {
-            Stored++;
+            Interlocked.Increment(ref stored);
             await acknowledge(cancellationToken);
         }
 
         public Task AbandonedAsync(CancellationToken cancellationToken)
         {
-            Abandoned++;
             return Task.CompletedTask;
         }
     }

@@ -659,7 +659,9 @@ public partial class PersistenceLoopHostedServiceTests
     {
         private readonly List<EventAggregate> stored = [];
 
-        public int Attempts { get; private set; }
+        private int attempts;
+
+        public int Attempts => Volatile.Read(ref attempts);
 
         public int FailuresBeforeSuccess { get; set; }
 
@@ -701,24 +703,24 @@ public partial class PersistenceLoopHostedServiceTests
         /// </summary>
         public async Task SaveAsync(CancellationToken cancellationToken)
         {
-            Attempts++;
+            var attempt = Interlocked.Increment(ref attempts);
 
-            if (BlockUntilStopped || Attempts == BlockAttempt)
+            if (BlockUntilStopped || attempt == BlockAttempt)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
-            if (Attempts <= SaveFailures.Count)
+            if (attempt <= SaveFailures.Count)
             {
                 pending.Clear();
-                throw SaveFailures[Attempts - 1];
+                throw SaveFailures[attempt - 1];
             }
 
             var poisoned = PoisonPayload is not null
                 && pending.Exists(@event =>
                     @event.Payload.Value.Contains(PoisonPayload, StringComparison.Ordinal));
 
-            if (poisoned || Attempts <= FailuresBeforeSuccess)
+            if (poisoned || attempt <= FailuresBeforeSuccess)
             {
                 pending.Clear();
                 throw new InvalidOperationException("scripted persistence failure");
@@ -797,9 +799,12 @@ public partial class PersistenceLoopHostedServiceTests
 
     private sealed class RecordingCompletion : IIngestCompletion
     {
-        public int Stored { get; private set; }
+        private int stored;
+        private int abandoned;
 
-        public int Abandoned { get; private set; }
+        public int Stored => Volatile.Read(ref stored);
+
+        public int Abandoned => Volatile.Read(ref abandoned);
 
         /// <summary>Stands in for a broker connection that has dropped.</summary>
         public bool ThrowOnStored { get; init; }
@@ -812,7 +817,7 @@ public partial class PersistenceLoopHostedServiceTests
 
         public async Task StoredAsync(CancellationToken cancellationToken)
         {
-            Stored++;
+            Interlocked.Increment(ref stored);
             if (ThrowOnStored)
             {
                 throw new InvalidOperationException("the delivery is not connected");
@@ -831,7 +836,7 @@ public partial class PersistenceLoopHostedServiceTests
 
         public Task AbandonedAsync(CancellationToken cancellationToken)
         {
-            Abandoned++;
+            Interlocked.Increment(ref abandoned);
             return Task.CompletedTask;
         }
     }
