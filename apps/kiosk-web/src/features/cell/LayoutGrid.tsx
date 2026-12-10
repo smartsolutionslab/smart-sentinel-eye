@@ -121,7 +121,7 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
   if (isLoading) {
     return <FullScreen message="Loading camera…" header={wallHeader} />;
   }
-  if (error !== undefined || data === undefined || published === undefined || tiles.length === 0) {
+  if (data === undefined || published === undefined || tiles.length === 0) {
     return (
       <FullScreen
         message="Layout is no longer available."

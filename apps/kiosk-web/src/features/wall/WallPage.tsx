@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from 'react-oidc-context';
 import { useParams } from 'react-router-dom';
 import { LayoutGrid } from '../cell/LayoutGrid';
+import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
 
 interface Showing {
   layout: string;
@@ -64,9 +65,10 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
   // eslint-disable-next-line react-hooks/refs -- see above
   accessTokenRef.current = auth.user?.access_token;
 
-  const { data, isLoading, refetch } = useGetWallQuery(wallIdentifier, {
+  const { data, isLoading, error, refetch } = useGetWallQuery(wallIdentifier, {
     skip: wallIdentifier === '',
   });
+  useRetryUntilLoaded({ query: 'wall', identifier: wallIdentifier, error, data, refetch });
 
   // Additive no-op for LayoutGrid's onUnavailable (PD-6): a stable identity
   // (empty deps) so the effect below, and LayoutGrid's own, never see it as
