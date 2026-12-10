@@ -781,6 +781,22 @@ jobs:
           dotnet restore SmartSentinelEye.slnx -p:Configuration=Release
           dotnet build SmartSentinelEye.slnx -c Release --no-restore
 
+      - name: Plan this shard
+        run: |
+          pnpm exec playwright test --list --reporter=json > "$RUNNER_TEMP/report.json"
+          node scripts/e2e-shard-plan.mjs plan \
+            --report "$RUNNER_TEMP/report.json" \
+            --durations e2e/ci-shards/durations.json \
+            --out "$RUNNER_TEMP/plan"
+          cp "$RUNNER_TEMP/plan/shard-${{ matrix.shard }}.list" "$RUNNER_TEMP/shard.list"
+
+      # `--test-list` drops an entry it does not recognise and still exits 0, so
+      # the list is read back through Playwright before the stack boots.
+      - name: Check the shard list against Playwright
+        run: |
+          pnpm exec playwright test --test-list "$RUNNER_TEMP/shard.list" --list > "$RUNNER_TEMP/shard.listing"
+          node scripts/e2e-shard-plan.mjs check --plan "$RUNNER_TEMP/shard.list" --listing "$RUNNER_TEMP/shard.listing"
+
       - name: Boot the Aspire stack (run mode) in the background
         run: |
           rm -f "$GITHUB_WORKSPACE/stack-status.tsv"
@@ -792,18 +808,9 @@ jobs:
         run: bash scripts/wait-for-e2e-stack.sh
 
       - name: Run the Playwright e2e suite
-        # Spec 218: real-run finding, caught locally before a second CI
-        # round-trip. `test:e2e` is the plain script `playwright test` (no
-        # args of its own), and pnpm forwards a literal `--` straight into
-        # the invoked command rather than consuming it as its own
-        # passthrough delimiter -- confirmed against this exact form (`pnpm
-        # test:e2e -- --shard=1/4 --list`), which silently dropped
-        # --shard/--list entirely and ran the full 67-test suite instead of
-        # the ~17 this shard owns. `pnpm test:e2e --shard=N/4` (no `--`),
-        # confirmed to shard correctly (19 tests in 9 files for 1/4 of 67),
-        # is the right form because the script itself carries no arguments
-        # of its own for `--` to separate from.
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+        # No standalone `--`: pnpm forwards it into `playwright test`, which then
+        # ignores the flags after it.
+        run: pnpm test:e2e --test-list "$RUNNER_TEMP/shard.list"
 
       # Runs on a red suite too (#2077): a retried pass reports identically to
       # a clean one today, and that's the gap this step closes. `if: always()`
@@ -924,60 +931,20 @@ jobs:
       - name: Install web dependencies
         run: pnpm install --frozen-lockfile
 
-      # Phase 6 review, round 2: the check below (`pnpm test:e2e --shard=$n/4
-      # --list`) proves Playwright *can* shard -- it does not prove this
-      # workflow *asks* it to, because it's a separate invocation from the
-      # one `e2e-shards`' "Run the Playwright e2e suite" step actually runs.
-      # A regression there (e.g. the `pnpm test:e2e -- --shard=N/4` stray-`--`
-      # bug this PR fixed once already) would leave this guard green while
-      # every real shard silently ran the full suite again. Closes that gap
-      # the same way IntegrationTestSelectionTests/AgentBriefClaimTests
-      # already do for their own call sites: read ci.yml as text and assert
-      # the real invocation has the expected shape.
-      - name: Verify the real e2e-shards invocation actually requests a shard
+      - name: Verify the shards partition the e2e suite
         run: |
-          set -euo pipefail
-          line="$(awk '/^      - name: Run the Playwright e2e suite$/{f=1} f && /^        run:/{print; exit}' .github/workflows/ci.yml)"
-          case "$line" in
-            *' -- '*)
-              echo "::error::the real 'Run the Playwright e2e suite' step contains a standalone ' -- ', which silently drops --shard (this exact bug shipped once already): $line"
-              exit 1
-              ;;
-            *'pnpm test:e2e --shard='*) ;;
-            *)
-              echo "::error::the real 'Run the Playwright e2e suite' step no longer matches the expected 'pnpm test:e2e --shard=...' shape: $line"
-              exit 1
-              ;;
-          esac
-
-      - name: Verify the e2e shards cover today's test set
-        run: |
-          set -euo pipefail
-
-          pnpm test:e2e --list 2>&1 | { grep '›' || true; } | sed 's/^ *//' | sort > /tmp/full.txt
-          full_count=$(wc -l < /tmp/full.txt)
-          [ "$full_count" -gt 0 ] || { echo "::error::no e2e tests discovered -- the reader is broken, not the suite."; exit 1; }
-
-          : > /tmp/union.txt
+          pnpm exec playwright test --list --reporter=json > "$RUNNER_TEMP/report.json"
+          pnpm exec playwright test --list > "$RUNNER_TEMP/full.listing"
+          node scripts/e2e-shard-plan.mjs plan \
+            --report "$RUNNER_TEMP/report.json" \
+            --durations e2e/ci-shards/durations.json \
+            --out "$RUNNER_TEMP/plan"
+          shard_args=()
           for n in 1 2 3 4; do
-            shard_list="$(pnpm test:e2e --shard=$n/4 --list 2>&1 | grep '›' | sed 's/^ *//')"
-            shard_count=$(echo "$shard_list" | grep -c . || true)
-            if [ "$shard_count" -ge "$full_count" ]; then
-              echo "::error::shard $n/4 lists $shard_count tests, not fewer than the full $full_count -- --shard did not partition (this is exactly the bug this guard exists to catch)."
-              exit 1
-            fi
-            echo "$shard_list" >> /tmp/union.txt
+            pnpm exec playwright test --test-list "$RUNNER_TEMP/plan/shard-$n.list" --list > "$RUNNER_TEMP/shard-$n.listing"
+            shard_args+=(--shard "$RUNNER_TEMP/plan/shard-$n.list:$RUNNER_TEMP/shard-$n.listing")
           done
-
-          union_unique_count=$(sort -u /tmp/union.txt | wc -l)
-          if [ "$union_unique_count" -ne "$full_count" ]; then
-            echo "::error::the four shards' deduplicated union has $union_unique_count tests; the full set has $full_count."
-            echo "--- in the full set but missing from the shard union ---"
-            comm -23 /tmp/full.txt <(sort -u /tmp/union.txt) || true
-            exit 1
-          fi
-
-          echo "OK: $full_count e2e tests covered across 4 shards, each strictly smaller than the full set."
+          node scripts/e2e-shard-plan.mjs verify --full "$RUNNER_TEMP/full.listing" "${shard_args[@]}"
 
   # Spec 218: one stable, human-legible check name aggregating the 4 shards
   # (which each report as their own separately-named check,
