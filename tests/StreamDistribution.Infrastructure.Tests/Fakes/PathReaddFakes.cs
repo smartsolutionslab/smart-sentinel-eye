@@ -10,10 +10,19 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 /// </summary>
 internal sealed class PathReaddGateway : IRtspGateway
 {
-    private readonly HashSet<MediaMtxPath> present = [];
+    private readonly Dictionary<MediaMtxPath, string> sources = [];
     private readonly Dictionary<MediaMtxPath, Exception> addFailures = [];
 
-    public IReadOnlySet<MediaMtxPath> Present => present;
+    public IReadOnlySet<MediaMtxPath> Present => sources.Keys.ToHashSet();
+
+    /// <summary>Paths an add arrived for while they were already present, as the real gateway's 400, GET, success branch.</summary>
+    public List<MediaMtxPath> AlreadyRegistered { get; } = [];
+
+    /// <summary>When set, every add throws this instance, after its attempt was written to <see cref="Calls"/>.</summary>
+    public Exception? EveryAddFailure { get; private set; }
+
+    /// <summary>When set, every remove throws this, after its attempt was written to <see cref="Calls"/>.</summary>
+    public Exception? RemoveFailure { get; set; }
 
     public List<(MediaMtxPath Path, string Source)> Added { get; } = [];
 
@@ -35,7 +44,13 @@ internal sealed class PathReaddGateway : IRtspGateway
     /// <summary>Runs after MediaMTX applied an add, before the call returns.</summary>
     public Action<PathReaddGateway, MediaMtxPath>? AfterAddApplied { get; set; }
 
-    public void MarkPresent(MediaMtxPath path) => present.Add(path);
+    public void MarkPresent(MediaMtxPath path) => MarkPresent(path, "rtsp://unspecified/present");
+
+    public void MarkPresent(MediaMtxPath path, string source) => sources[path] = source;
+
+    public string SourceOf(MediaMtxPath path) => sources[path];
+
+    public void FailEveryAddWith(Exception failure) => EveryAddFailure = failure;
 
     public void FailAddsFor(MediaMtxPath path, Exception failure) => addFailures[path] = failure;
 
@@ -50,7 +65,7 @@ internal sealed class PathReaddGateway : IRtspGateway
             throw failure;
         }
 
-        IReadOnlyDictionary<MediaMtxPath, RtspPathHealth> captured = present.ToDictionary(
+        IReadOnlyDictionary<MediaMtxPath, RtspPathHealth> captured = sources.Keys.ToDictionary(
             path => path,
             _ => new RtspPathHealth(IsReady: false, LastError: null, LastFrameAt: null, DetectedMode: TranscodeMode.Unknown));
         AfterListCaptured?.Invoke(this);
@@ -63,13 +78,26 @@ internal sealed class PathReaddGateway : IRtspGateway
         Calls?.Add($"add {path}");
         BeforeAddApplied?.Invoke(this, path);
 
+        if (EveryAddFailure is { } everyFailure)
+        {
+            throw everyFailure;
+        }
+
         if (addFailures.TryGetValue(path, out var failure))
         {
             throw failure;
         }
 
-        Added.Add((path, rtspSourceUrl));
-        present.Add(path);
+        if (sources.ContainsKey(path))
+        {
+            AlreadyRegistered.Add(path);
+        }
+        else
+        {
+            Added.Add((path, rtspSourceUrl));
+            sources[path] = rtspSourceUrl;
+        }
+
         AfterAddApplied?.Invoke(this, path);
 
         return Task.CompletedTask;
@@ -78,8 +106,13 @@ internal sealed class PathReaddGateway : IRtspGateway
     public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken)
     {
         Calls?.Add($"remove {path}");
+        if (RemoveFailure is { } failure)
+        {
+            throw failure;
+        }
+
         Removed.Add(path);
-        present.Remove(path);
+        sources.Remove(path);
 
         return Task.CompletedTask;
     }
