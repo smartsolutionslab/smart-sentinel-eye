@@ -1,4 +1,5 @@
 import { useGetLayoutQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { useRetryUntilLoaded } from '../../recovery/useRetryUntilLoaded';
 import { useWallCredential } from '../useWallCredential';
 import { buildGridItems } from '../wallGrid';
 
@@ -6,6 +7,8 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   const { data, isLoading, error, refetch } = useGetLayoutQuery(layoutIdentifier, {
     skip: layoutIdentifier === '',
   });
+
+  useRetryUntilLoaded({ query: 'layout', identifier: layoutIdentifier, error, data, refetch });
 
   const published = data?.revisions.find((revision) => revision.state === 'Published');
   const tiles = published?.tiles ?? [];
