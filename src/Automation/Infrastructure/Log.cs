@@ -1,13 +1,18 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
+using SmartSentinelEye.Automation.Domain.Rule;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Automation.Infrastructure;
 
 [ExcludeFromCodeCoverage]
 internal static partial class Log
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "Seeded rule cache with {Count} Active rule(s).")]
-    public static partial void SeededRuleCache(this ILogger logger, int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Seeded rule cache with {Count} Active rule(s); {LeftOut} left out because they do not compile.")]
+    public static partial void SeededRuleCache(this ILogger logger, int count, int leftOut);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rule {Rule} '{Name}' in fab {Fab} does not compile and was left out of the rule cache; it will not fire until it is archived and recreated.")]
+    public static partial void LeftUncompilableRuleOutOfCache(this ILogger logger, Exception exception, RuleIdentifier rule, RuleName name, FabIdentifier fab);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Rule cache seeding failed; cache will start empty and self-heal on the next Publish.")]
     public static partial void RuleCacheSeedingFailed(this ILogger logger, Exception exception);
