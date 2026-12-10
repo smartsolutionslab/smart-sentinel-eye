@@ -269,6 +269,7 @@ Feature: A policy answer on the stream read stops the tile (US2)
   - The refusal MUST hold across the 5 s poll's in-flight refetches. This depends on RTK keeping `error` through `pending` and clearing it only on `fulfilled`. It is **asserted against the real store** (tasks T006), not assumed.
 - **FR-014 (US2)**: A read refusal MUST NOT call `onRefused`, so FR-006 stands and the wall machinery stays unreachable. It logs `logResilienceEvent('stream', 'stream-read-refused', { cameraIdentifier })` once on entry. Like FR-004's line, that is browser console only.
 - **FR-015 (US2)**: `FrameGrabber` passes no flag. The option defaults to `false`, so the one-shot capture is unchanged.
+- **FR-016**: A stream read answered 401 whose renewal is refused (`invalid_grant`) MUST end on the not-authorized screen, not the provider's login form. The renewer holds its in-flight guard for `CAUSE_SETTLING_MS` when `signinSilent()` resolves null, so the gateway's same-tick `onSessionExpired()` stands down until `auth.error` carries the cause. REST reads on develop had the same race; #3302 moves the stream-read 401 onto it.
 - **NFR-001**: No change to steady-state timing on any §IV leg (§7). Recovery after the cause clears is bounded by one ladder step: ≤ 15 s × 1.2 = **18 s**, plus spec 002 FR-013's first-frame time.
 
 ### Assumptions (marked; the owner may overturn any at review)
