@@ -16,7 +16,7 @@ two existing OCE catches get #3299's filter.
 | §IV latency budget | N/A: the worker is off the event-to-overlay path. |
 | §III bounded contexts | One context, two production files in its Application layer. No `Shared.Contracts` change, no cross-context reference. |
 | ADR-0101 archive-then-drop | Order unchanged. No path added to `DropChunkAsync` (spec, *half-done pass*). |
-| ADR-0088 outbox | Unchanged; the at-least-once duplicate window is pre-existing and recorded. |
+| ADR-0185 outbox durability | Unchanged. `AuditChunkArchivedV1` is not a declared durable type, so it is sent inline and is **not** at-least-once. It can be lost at the commit's send and duplicated when the drop fails. Both are pre-existing, recorded in the spec, and sent to a follow-up issue. |
 | ADR-0050 logging | One new `[LoggerMessage]` in `Application/Log.cs`. |
 | ADR-0105 guards | No new public parameters; nothing to guard. |
 | CLAUDE.md "no swallowed exceptions" | The catch-all logs at Error with the exception. That is the same shape as the per-chunk catch already in this file and the three precedents. |
@@ -115,6 +115,13 @@ R1 also covers the startup pass, because the first pass *is* the startup pass. A
 **Counterfactual (SC-002)**: after green, delete the `when (...)` from the wrapper's OCE catch, which gives the verbatim
 `IdempotencyReservationSweep` shape. R2 must go red again. Revert. Record both outputs for the PR.
 
+**Adversary tests (added after phase 4a, commit `ef9a7ab8`).** The five tests above stay green under three plausible wrong fixes:
+guarding only the startup pass, filtering on the *exception's* token instead of ours, and skipping the log while stopping.
+`AuditRetentionAdversarialTests.cs` pins each of those, with eight tests (19 cases) over the `Fakes/ScriptedRetention.cs` fake. All are
+red on `28ef8d89` and all pass under the fix as planned, so the plan does not change. tasks.md lists them as must-stay-unmodified.
+The 12-row theory asserts the drop happens only after an archive and a released announcement. It does not assert that the announcement
+is delivered (spec, *half-done pass*).
+
 **No integration test, on purpose.** The change is control flow only, with no SQL or I/O shape change. In the Aspire fixture the worker runs
 out of process with no fault-injection seam (`DropChunkIdentityIntegrationTests.cs:17-22` records exactly this), and its Postgres is
 shared by the whole collection. R1 exercises the real `Microsoft.Extensions.Hosting` `StopHost` machinery, which is what the issue's
@@ -123,7 +130,8 @@ unmodified in CI.
 
 ## Verification (phase 5)
 
-- `dotnet test tests/AuditObservability.Application.Tests`: all green; R1-R3 and G1-G2 named in the output.
+- `dotnet test tests/AuditObservability.Application.Tests`: all green. The output names R1-R3, G1-G2 and the adversary's T1-T8
+  (19 cases).
   `dotnet build -c Release` is clean, and `dotnet format --verify-no-changes` passes on the touched projects.
 - **End to end (optional; /verify decides)**: the procedure has a clean before and after.
   1. Locally, and not committed, set `AuditObservability:Retention:TickInterval` to `00:01:00` in the audit API's
@@ -142,3 +150,7 @@ unmodified in CI.
 - **A failed pass every day.** For example, a persistent misconfiguration would now log Error daily instead of stopping the process.
   That is louder per occurrence and quieter overall. The Error line is the signal, and an operator alert on it belongs to the
   production sink that ADR-0118 defers.
+- **Accepted and out of scope** (spec, *Out of scope*): a failed startup pass now waits a full `TickInterval`, and a throwing logger in
+  the catch-all would still reach `StopHost`.
+- **Sent to follow-up issues filed by the lane coordinator**: the announcement's delivery under ADR-0185, unvalidated retention
+  options, and late rows dropped unarchived.

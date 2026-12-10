@@ -10,8 +10,8 @@
 
 **Input**: "AuditObservability: a transient database error in the retention worker stops the audit service" (#3305).
 
-**Governing decisions**: ADR-0101 (archive, then `drop_chunks`, never the reverse), ADR-0088 (Postgres outbox: the announcement is
-at-least-once), ADR-0050 (`[LoggerMessage]` logging), ADR-0054 (hand-written fakes), ADR-0150 (tests wait for a condition), ADR-0139 and
+**Governing decisions**: ADR-0101 (archive, then `drop_chunks`, never the reverse), ADR-0185 (only declared message types are durable;
+`AuditChunkArchivedV1` is not declared, so it is sent inline after the commit and is **not** at-least-once), ADR-0050 (`[LoggerMessage]` logging), ADR-0054 (hand-written fakes), ADR-0150 (tests wait for a condition), ADR-0139 and
 ADR-0144 (red first). The cancellation rule is the one #3299 settled for EventIngestion, already applied in
 `RevokedClientRefresher.cs:103`: **only an `OperationCanceledException` raised while our own stopping token is cancelled is shutdown.**
 No new ADR is needed: three hosted services already guard against `StopHost` this way, and the fix applies an existing rule.
@@ -81,22 +81,28 @@ Scenario: our token is cancelled during one chunk's archive (must not regress)
 
 ### What a half-done pass leaves behind (ADR-0101's ordering)
 
-Per chunk, in one scope: archive (idempotent upload) → publish `AuditChunkArchivedV1` → commit (release from the outbox) →
-`drop_chunks`. The chunk identifier is derived from the Timescale chunk name (`TimescaleAuditChunkInventory.cs:96-110`), so the next pass
-sees the same chunk under the same identifier.
+Per chunk, in one scope: archive (idempotent upload) → publish `AuditChunkArchivedV1` → commit → `drop_chunks`. The commit is **not** a
+durable outbox write for this message. AuditObservability registers Wolverine without `durableOutboxMessageTypes`
+(`AuditObservabilityInfrastructureModule.cs:98-103`), so ADR-0185 applies: the message is released after the commit and sent inline, and
+it is "lost on a crash or a failed send" (`OutboxTransactionalCommit.cs:27-33`). The chunk identifier is derived from the Timescale chunk
+name (`TimescaleAuditChunkInventory.cs:96-110`), so the next pass sees the same chunk under the same identifier.
 
-| A pass fails... | Left behind | Next pass | Lost? | Duplicated? |
+| A pass fails... | Left behind | Next pass | Rows lost? | Announcement |
 |---|---|---|---|---|
-| while listing | nothing done | lists again | No | No |
-| during the archive | chunk in the hot tier, no object (or a complete one) | archiver writes, or short-circuits with `AlreadyArchived` | No | No |
-| after the archive, before or at the commit | chunk in the hot tier, object present, nothing released | `AlreadyArchived`, one announcement | No | No |
-| after the commit, at the drop | chunk in the hot tier, object present, **announcement released** | `AlreadyArchived`, **a second announcement**, then the drop | No | **One extra `AuditChunkArchivedV1`, so one extra audit row** |
+| while listing | nothing done | lists again | No | none yet |
+| during the archive | chunk in the hot tier, no object (or a complete one) | archiver writes, or short-circuits with `AlreadyArchived` | No | none yet |
+| after the archive, before the commit | chunk in the hot tier, object present, nothing released | `AlreadyArchived`, one announcement | No | once, next pass |
+| at the commit's inline send (broker outage) or a crash just after it | the chunk may already be **dropped** | nothing to re-list | No (the object holds them) | **can be lost** (ADR-0185) |
+| after the commit, at the drop | chunk in the hot tier, object present, announcement released | `AlreadyArchived`, **a second announcement**, then the drop | No | **one extra**, so one extra audit row |
 
-The fix adds no path to `DropChunkAsync`: the drop is still reached only after the archive and commit returned in the same `try`, so it
-**cannot lose a chunk**. It changes only what happens *after* an exception has already escaped. The duplicate in the last row already
-happens today for any drop failure, through the per-chunk catch. The fix neither creates that window nor widens it. A token-less OCE at
-the drop now lands there instead of ending the worker. Accepted: ADR-0088's outbox is at-least-once, and the only consumer is this
-context's own audit handler.
+The fix adds no path to `DropChunkAsync`. The drop is still reached only after the archive and commit returned in the same `try`, so the
+fix **cannot lose a chunk's rows**. It changes only what happens *after* an exception has already escaped. The announcement is neither
+at-least-once nor exactly-once: it can be lost in the fourth row and duplicated in the fifth.
+
+Both windows predate this spec, which neither creates them nor widens them. A token-less OCE at the drop now lands in the fifth row
+instead of ending the worker. The lost-announcement window is being filed by the lane coordinator as a **follow-up issue** (a durability
+decision under ADR-0185, not this fix). Earlier drafts of this spec said "ADR-0088's outbox is at-least-once". That is wrong for this
+message type.
 
 ## Requirements
 
@@ -117,7 +123,8 @@ context's own audit handler.
 ## Success criteria
 
 - **SC-001** The three red tests (plan, *Tests*) fail on `develop` for the stated reasons and pass after the fix. The two guards pass
-  both before and after.
+  both before and after. The adversary's eight tests (19 cases, `AuditRetentionAdversarialTests.cs`, commit `ef9a7ab8`) are red on
+  `28ef8d89` and pass after the fix, **unmodified** (tasks.md).
 - **SC-002** Counterfactual: removing the filter from the new pass wrapper, which gives the verbatim `IdempotencyReservationSweep`
   shape, turns the token-less-OCE test red again.
 - **SC-003** `dotnet build -c Release` is clean. The Application project's coverage stays at or above 80 % (ADR-0065).
@@ -131,7 +138,21 @@ context's own audit handler.
 - **AuditObservability siblings**: none. The context registers exactly one hosted service
   (`AuditObservabilityInfrastructureModule.cs:96`). The other hosted service in the audit process, `RevokedClientRefresher`
   (ServiceDefaults), already follows the rule (`:103`). Wolverine's own agents are third-party.
-- **Retrying within the day.** A failed pass waits one `TickInterval` (24 h by default). Spec 009's "exponential backoff" for an archive
-  outage was never built. Chunks waiting a day past 90 days is the storage overhead spec 009's risks section accepts.
-- **The duplicate announcement** in the commit-then-drop window, which is unchanged by this spec.
+- **Retrying within the day (accepted).** A failed pass waits one `TickInterval` (24 h by default), and that includes a failed
+  **startup** pass. Before this fix the crash loop retried within minutes, because each restart re-ran the startup pass; now the first
+  retry is a day away. Accepted: the service keeps capturing audit events in the meantime, and chunks a day past 90 days is the storage
+  overhead spec 009's risks section accepts. Spec 009's "exponential backoff" for an archive outage was never built.
+- **The announcement's delivery** (half-done pass, rows four and five): it can be lost at the commit's inline send (ADR-0185) or
+  duplicated when the drop fails. Unchanged by this spec. **Follow-up issue**, filed by the lane coordinator.
+- **A logger that throws inside the new catch-all (accepted).** It would escape the wrapper, and `StopHost` would stop the service.
+  `ArchiveChunkFailed` in the per-chunk catch already has the same exposure. MEL's logger aggregates provider exceptions, and none of our
+  providers throw.
+- **Unvalidated retention options.** `AuditRetentionOptions` has no validation, and both values are read *before* the try
+  (`AuditRetentionHostedService.cs:40-43`). A `TickInterval` of zero, or above `PeriodicTimer`'s maximum of about 49.7 days, throws at
+  `:43` and `StopHost` stops the host. A negative `RetentionWindow` puts the boundary in the future, so the live chunk is archived and
+  dropped. This is the same class as #3350 (EventIngestion's unvalidated `IngestRetryOptions`). **Follow-up issue**, filed by the lane
+  coordinator; FR-005 keeps the options untouched here.
+- **Late rows can be dropped unarchived.** `AzureBlobAuditChunkArchiver.cs:55-57` reads the chunk's rows with no `ORDER BY`, in its own
+  context, not tied to the later `drop_chunks`. A row with an old `OccurredAt` that arrives between the read and the drop is dropped
+  without being archived. Pre-existing, and in a file #3298 is editing. **Follow-up issue**, filed by the lane coordinator.
 - **Runbook**: `docs/runbooks/audit-observability.md` is being edited by #3298. Not touched here.
