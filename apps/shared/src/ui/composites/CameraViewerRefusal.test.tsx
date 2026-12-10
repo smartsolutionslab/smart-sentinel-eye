@@ -91,8 +91,7 @@ function errorResponse(status: number, body: string) {
   return { ok: false, status, text: async () => body };
 }
 
-const REFUSED_ANNOUNCEMENT =
-  'Access refused. The stream server refused this viewer. This tile will not retry on its own.';
+const UNAUTHORIZED_HINT = 'The stream server did not admit this viewer. Reconnecting…';
 
 let streamHealthByCamera: Record<string, StreamHealth | undefined>;
 
@@ -177,27 +176,99 @@ describe('CameraViewer WHEP refusal (spec 233, issue #2355)', () => {
   }
 
   describe('a refusal is terminal (T001, RED)', () => {
-    it('Reads Access refused on a 401 and makes no further POST after sixty seconds', async () => {
+    it("Reads Reconnecting… on a 401, with the fixed hint and not the server's body", async () => {
+      fetchMock.mockResolvedValue(errorResponse(401, '{"error":"unauthorized body noise"}'));
+      setHealth('cam-42', 'Healthy');
+      renderViewer();
+      await flushMicrotasks();
+
+      expect(screen.getByText('Reconnecting…')).toBeVisible();
+      expect(screen.queryByText('Access refused')).toBeNull();
+      expect(screen.getByTestId('camera-viewer-status').textContent).toContain(UNAUTHORIZED_HINT);
+      expect(screen.getByTestId('camera-viewer-status').textContent).not.toContain('noise');
+    });
+
+    it('Makes a second POST after the first backoff step when the first is answered 401', async () => {
+      fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+      setHealth('cam-42', 'Healthy');
+      renderViewer();
+      await flushMicrotasks();
+      expect(postCount()).toBe(1);
+
+      await advance(1000);
+      await flushMicrotasks();
+
+      expect(postCount()).toBe(2);
+    });
+
+    it('Paces repeated 401s by the capped ladder: seven POSTs before sixty seconds', async () => {
       fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
       setHealth('cam-42', 'Healthy');
       renderViewer();
       await flushMicrotasks();
 
-      expect(screen.getByText('Access refused')).toBeVisible();
-      expect(screen.getByTestId('camera-viewer-status').textContent).toBe(REFUSED_ANNOUNCEMENT);
+      // POSTs at 0, 1, 3, 7, 15, 30 and 45 s with the jitter factor pinned to 1.0.
+      for (const step of [1000, 2000, 4000, 8000, 15_000, 15_000]) {
+        await advance(step);
+        await flushMicrotasks();
+      }
+      await advance(14_999);
+      await flushMicrotasks();
 
-      await advance(60_000);
+      expect(postCount()).toBe(7);
+    });
 
-      expect(postCount()).toBe(1);
-      expect(FakePeerConnection.instances).toHaveLength(1);
+    it('Goes Live on its own when a 401 is followed by an admitted offer, without a remount', async () => {
+      fetchMock
+        .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+        .mockResolvedValue(sdpResponse('http://sfu.test/cam-42/whep/session-1'));
+      setHealth('cam-42', 'Healthy');
+      renderViewer();
+      await flushMicrotasks();
+      expect(screen.getByText('Reconnecting…')).toBeVisible();
 
-      const refused = resilienceLines('whep-refused');
-      expect(refused).toHaveLength(1);
-      expect(refused[0]![1]).toMatchObject({
-        subsystem: 'stream',
-        cameraIdentifier: 'cam-42',
-        kind: 'unauthorized',
-      });
+      await advance(1000);
+      await flushMicrotasks();
+      act(() => FakePeerConnection.lastInstance().setConnectionState('connected'));
+      await flushMicrotasks();
+
+      // There is no "Live" text: the scrim renders only while status is not live.
+      for (const label of ['Connecting…', 'Reconnecting…', 'Access refused', 'Viewer error']) {
+        expect(screen.queryByText(label), `expected the tile to be Live, but it shows "${label}"`).toBeNull();
+      }
+      expect(postCount()).toBe(2);
+    });
+
+    it('Presents the token current at the retry, not the one that was refused', async () => {
+      fetchMock.mockResolvedValueOnce(errorResponse(401, 'unauthorized')).mockResolvedValue(errorResponse(401, 'x'));
+      setHealth('cam-42', 'Healthy');
+      const getToken = vi.fn().mockResolvedValueOnce('stale').mockResolvedValue('renewed');
+      renderViewer('cam-42', getToken);
+      await flushMicrotasks();
+
+      await advance(1000);
+      await flushMicrotasks();
+
+      const posts = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method !== 'DELETE');
+      expect(posts).toHaveLength(2);
+      const header = (init: unknown) => (init as { headers: Record<string, string> }).headers.Authorization;
+      expect(header(posts[0]![1])).toBe('Bearer stale');
+      expect(header(posts[1]![1])).toBe('Bearer renewed');
+    });
+
+    it('Logs whep-unauthorized for each refused attempt and no whep-refused line on a 401', async () => {
+      fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+      setHealth('cam-42', 'Healthy');
+      renderViewer();
+      await flushMicrotasks();
+      await advance(1000);
+      await flushMicrotasks();
+
+      expect(postCount()).toBe(2);
+      const unauthorized = resilienceLines('whep-unauthorized');
+      expect(unauthorized).toHaveLength(2);
+      expect(unauthorized[0]![1]).toMatchObject({ subsystem: 'stream', cameraIdentifier: 'cam-42' });
+      expect(resilienceLines('whep-refused')).toHaveLength(0);
     });
 
     it('Reads Access refused on a 403 "forbidden" with resilience kind forbidden', async () => {
@@ -216,7 +287,7 @@ describe('CameraViewer WHEP refusal (spec 233, issue #2355)', () => {
       expect(refused[0]![1]).toMatchObject({ cameraIdentifier: 'cam-42', kind: 'forbidden' });
     });
 
-    it('Ends the ladder in refusal when a retry is answered with 401, making no third POST', async () => {
+    it('Keeps a retry answered 401 on the ladder and makes a third POST', async () => {
       fetchMock.mockRejectedValueOnce(new Error('gateway down')).mockResolvedValue(errorResponse(401, 'unauthorized'));
       setHealth('cam-42', 'Healthy');
       renderViewer();
@@ -228,28 +299,36 @@ describe('CameraViewer WHEP refusal (spec 233, issue #2355)', () => {
       await advance(1000); // base retry delay; jitter factor pinned to 1.0
       await flushMicrotasks();
 
-      expect(screen.getByText('Access refused')).toBeVisible();
+      expect(screen.getByText('Reconnecting…')).toBeVisible();
       expect(postCount()).toBe(2);
 
-      await advance(60_000);
-      expect(postCount()).toBe(2);
+      await advance(2000);
+      await flushMicrotasks();
+      expect(postCount()).toBe(3);
     });
 
-    it('Refuses a tile with no token at all, rather than retrying', async () => {
+    it('Retries a tile with no token at all, and presents a token once one exists', async () => {
       fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
       setHealth('cam-42', 'Healthy');
-      renderViewer('cam-42', async () => null);
+      const getToken = vi.fn().mockResolvedValueOnce(null).mockResolvedValue('arrived');
+      renderViewer('cam-42', getToken);
       await flushMicrotasks();
 
-      expect(screen.getByText('Access refused')).toBeVisible();
+      expect(screen.getByText('Reconnecting…')).toBeVisible();
       expect(postCount()).toBe(1);
 
-      await advance(60_000);
-      expect(postCount()).toBe(1);
+      await advance(1000);
+      await flushMicrotasks();
+
+      const posts = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method !== 'DELETE');
+      expect(posts).toHaveLength(2);
+      const header = (init: unknown) => (init as { headers?: Record<string, string> }).headers?.Authorization;
+      expect(header(posts[0]![1])).toBeUndefined();
+      expect(header(posts[1]![1])).toBe('Bearer arrived');
     });
 
     it('Makes exactly one fresh attempt on a Degraded-to-Healthy recovery, and refuses again with no more', async () => {
-      fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+      fetchMock.mockResolvedValue(errorResponse(403, 'forbidden'));
       setHealth('cam-42', 'Healthy');
       const view = renderViewer();
       await flushMicrotasks();
@@ -271,7 +350,7 @@ describe('CameraViewer WHEP refusal (spec 233, issue #2355)', () => {
     });
 
     it('Makes no further POST once a refused tile unmounts', async () => {
-      fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+      fetchMock.mockResolvedValue(errorResponse(403, 'forbidden'));
       setHealth('cam-42', 'Healthy');
       const view = renderViewer();
       await flushMicrotasks();
@@ -343,7 +422,7 @@ describe('CameraViewer WHEP refusal (spec 233, issue #2355)', () => {
     // opens exactly one fresh one for the new camera, via the existing
     // camera-swap effect (plan D4) — unaffected by this spec.
     it('Makes exactly one POST for the new camera on a camera swap away from a refused session', async () => {
-      fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+      fetchMock.mockResolvedValue(errorResponse(403, 'forbidden'));
       setHealth('cam-42', 'Healthy');
       const view = renderViewer('cam-42');
       await flushMicrotasks();
@@ -401,14 +480,13 @@ describe('CameraViewer reports a terminal refusal to its owner (spec 439 T001, R
     );
   }
 
-  it('Reports unauthorized once when the WHEP answer is 401', async () => {
+  it('Reports nothing to its owner when the WHEP answer is 401', async () => {
     fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
     const onRefused = vi.fn();
     renderWith(onRefused);
     await flushMicrotasks();
 
-    expect(onRefused).toHaveBeenCalledTimes(1);
-    expect(onRefused).toHaveBeenCalledWith('unauthorized');
+    expect(onRefused).not.toHaveBeenCalled();
   });
 
   it('Reports forbidden once when the WHEP answer is 403 forbidden', async () => {
@@ -489,7 +567,7 @@ describe('CameraViewer tells its owner when it is live or a refusal lifts (revie
   });
 
   it('Lifts a reported refusal when the viewer unmounts', async () => {
-    fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+    fetchMock.mockResolvedValue(errorResponse(403, 'forbidden'));
     setHealth('cam-42', 'Healthy');
     const onLifted = vi.fn();
     const view = render(element({ onRefusalLifted: onLifted }));
@@ -502,7 +580,7 @@ describe('CameraViewer tells its owner when it is live or a refusal lifts (revie
   });
 
   it('Lifts a reported refusal when the stream goes Offline without a remount', async () => {
-    fetchMock.mockResolvedValue(errorResponse(401, 'unauthorized'));
+    fetchMock.mockResolvedValue(errorResponse(403, 'forbidden'));
     setHealth('cam-42', 'Healthy');
     const onLifted = vi.fn();
     const view = render(element({ onRefusalLifted: onLifted }));
