@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -13,12 +14,23 @@ vi.mock('../features/picker/PickerPage', () => ({
   PickerPage: () => <p>picker</p>,
 }));
 
+vi.mock('../features/wall/WallPage', () => ({
+  WallPage: () => <p>wall page</p>,
+}));
+
 const LAYOUT_PATH = '/layouts/0192f3a4-7b6c-7d8e-9f01-23456789abcd';
 
 interface ResilienceEvent {
   subsystem?: string;
   transition?: string;
   message?: string;
+  path?: string;
+}
+
+function resilienceTransitions(infoSpy: MockInstance<typeof console.info>): string[] {
+  return infoSpy.mock.calls
+    .filter(([tag]) => tag === '[resilience]')
+    .map(([, event]) => (event as ResilienceEvent).transition ?? '');
 }
 
 function crashEvents(infoSpy: MockInstance<typeof console.info>): ResilienceEvent[] {
@@ -86,6 +98,57 @@ describe('kiosk router crash containment', () => {
 
   it('A route that renders cleanly shows its page and logs no crash', async () => {
     await router.navigate('/');
+
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByText('picker')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /recovering/i })).toBeNull();
+    expect(crashEvents(infoSpy)).toHaveLength(0);
+  });
+
+  it('A route crash under StrictMode logs one render-error, before reload-scheduled', async () => {
+    await router.navigate(LAYOUT_PATH);
+
+    const { rerender } = render(
+      <StrictMode>
+        <RouterProvider router={router} />
+      </StrictMode>,
+    );
+    await screen.findByRole('heading', { name: /recovering/i });
+    rerender(
+      <StrictMode>
+        <RouterProvider router={router} />
+      </StrictMode>,
+    );
+
+    const transitions = resilienceTransitions(infoSpy);
+    expect(transitions.filter((transition) => transition === 'render-error')).toHaveLength(1);
+    expect(transitions.indexOf('render-error')).toBeLessThan(transitions.indexOf('reload-scheduled'));
+  });
+
+  it('An address no route matches logs the requested path apart from the message', async () => {
+    await router.navigate('/no-such-route');
+
+    render(<RouterProvider router={router} />);
+    await screen.findByRole('heading', { name: /recovering/i });
+
+    const events = crashEvents(infoSpy);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toEqual(expect.objectContaining({ message: '404 Not Found', path: '/no-such-route' }));
+  });
+
+  it('A wall address renders the wall page with no recovery screen and no crash log', async () => {
+    await router.navigate('/walls/0192f3a4-7b6c-7d8e-9f01-23456789abcd');
+
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByText('wall page')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /recovering/i })).toBeNull();
+    expect(crashEvents(infoSpy)).toHaveLength(0);
+  });
+
+  it('The OIDC callback address renders the picker with no recovery screen and no crash log', async () => {
+    await router.navigate('/oidc/callback');
 
     render(<RouterProvider router={router} />);
 
