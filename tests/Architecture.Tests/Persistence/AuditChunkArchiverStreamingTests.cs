@@ -108,6 +108,46 @@ public class AuditChunkArchiverStreamingTests
     }
 
     [Fact]
+    public async Task Every_staged_block_receives_the_callers_cancellation_token()
+    {
+        var harness = AuditChunkArchiverHarness.Build(() => LargeChunk);
+        using CancellationTokenSource source = new();
+
+        await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, source.Token);
+
+        harness.Blob.StageTokens.Count.ShouldBeGreaterThanOrEqualTo(2);
+        harness.Blob.StageTokens.ShouldAllBe(token => token == source.Token);
+    }
+
+    [Fact]
+    public async Task Cancelling_after_the_first_block_stages_no_further_block_and_propagates_the_cancellation()
+    {
+        var harness = AuditChunkArchiverHarness.Build(() => LargeChunk);
+        using CancellationTokenSource source = new();
+        harness.Blob.AfterStageRecorded = count =>
+        {
+            if (count == 1)
+            {
+                source.Cancel();
+            }
+        };
+
+        Exception? thrown = null;
+        try
+        {
+            await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, source.Token);
+        }
+        catch (Exception exception)
+        {
+            thrown = exception;
+        }
+
+        thrown.ShouldBeAssignableTo<OperationCanceledException>();
+        harness.Blob.StageTokens.Count.ShouldBe(1);
+        harness.Calls.Entries.ShouldNotContain("Commit");
+    }
+
+    [Fact]
     public async Task A_failing_probe_propagates_before_any_row_is_read()
     {
         var harness = AuditChunkArchiverHarness.Build();

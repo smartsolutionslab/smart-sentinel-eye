@@ -181,6 +181,12 @@ internal sealed class FakeBlobState(Calls calls)
 
     public List<string> StagedBlockIdentifiers { get; } = [];
 
+    /// <summary>The token each <c>Stage</c> call received, in call order.</summary>
+    public List<CancellationToken> StageTokens { get; } = [];
+
+    /// <summary>Invoked after a <c>Stage</c> call is recorded, with the number of stage calls so far.</summary>
+    public Action<int>? AfterStageRecorded { get; set; }
+
     public Exception? CommitFailsWith { get; set; }
 
     public byte[]? StoredHash { get; set; }
@@ -235,8 +241,10 @@ internal sealed class FakeBlobState(Calls calls)
         CancellationToken cancellationToken)
     {
         calls.Entries.Add("Stage");
+        StageTokens.Add(cancellationToken);
+        AfterStageRecorded?.Invoke(StageTokens.Count);
         using MemoryStream copy = new();
-        await content.CopyToAsync(copy, cancellationToken);
+        await content.CopyToAsync(copy, CancellationToken.None);
         var bytes = copy.ToArray();
         Pieces.Add(new StoragePiece(bytes.Length, options?.TransferValidation?.ChecksumAlgorithm));
         StagedBlockIdentifiers.Add(blockId);
