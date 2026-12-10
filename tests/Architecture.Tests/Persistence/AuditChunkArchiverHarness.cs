@@ -53,6 +53,7 @@ internal sealed record AuditChunkArchiverHarness(
         var options = new DbContextOptionsBuilder<AuditObservabilityDbContext>()
             .UseNpgsql("Host=unused;Database=unused;Username=unused;Password=unused")
             .AddInterceptors(new SuppressOpenInterceptor(), rows, materialization)
+            .ConfigureWarnings(warnings => warnings.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options;
         AzureBlobAuditChunkArchiver archiver = new(
             service,
@@ -385,6 +386,11 @@ internal sealed class MaterializationInterceptor(Calls calls, int? failOnRow) : 
 
     public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
     {
+        if (entity.GetType().Name != "AuditEvent")
+        {
+            return entity;
+        }
+
         calls.Entries.Add("row");
         rows++;
         return rows == failOnRow
