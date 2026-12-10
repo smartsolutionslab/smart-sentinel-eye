@@ -338,10 +338,9 @@ S1 and S2 need `InternalsVisibleTo` to compile; the test-writer adds it in the s
    re-read here*). At ~4,200 blocks per attempt (extrapolated from phase 5's 67 bytes per row), that is ~23 failed attempts in one
    week. The daily sweep alone cannot reach it, but a crash loop restarting the startup sweep can. Past the limit, staging fails with
    409 and the chunk stays put until the leftovers expire. That failure is loud, and it is not data loss.
-4. **One untokened block on a read failure or shutdown.** When the read fails or is cancelled, the sink is not faulted. Gzip's dispose
-   then writes its footer without a token, and if that write crosses a 4 MiB boundary it stages one block that cannot be cancelled.
-   If that stage also fails, its exception replaces the original one. The window is a footer's worth of bytes at a block boundary.
-   Accepted rather than adding an abort signal the review did not ask for.
+4. **Re-announced `AuditChunkArchivedV1` with a different `ContentMd5`.** An unordered re-run after a failed drop may produce different
+   bytes, so the chunk is re-uploaded and the event announced again with a new `ContentMd5`. Latent: no consumer reads `ContentMd5`
+   today. SC-005 records whether re-runs match in practice.
 5. **EF internal buffering** returns if retry is ever re-enabled. `ExecutionStrategyCharacterisationTests` fails first, and the
    why-comment names `PostgresTelemetry`.
 6. **Azurite fidelity** for transactional MD5 and the commit's stored hash. The integration guard covers it, and phase 5 confirmed it.

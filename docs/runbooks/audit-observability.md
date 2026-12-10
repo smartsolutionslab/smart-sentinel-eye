@@ -256,6 +256,18 @@ Diagnose in `pg_stat_activity`: the archiver's
 Remedy: `SELECT pg_cancel_backend(<pid>);`. Nothing commits, and
 the next sweep retries the chunk.
 
+Two things lengthen the hold. When a stored hash differs from the
+chunk's, the chunk is read twice (a hash-only pass, then the upload),
+which roughly doubles the time the snapshot and lock are held. The
+archive also holds one pooled connection (of `MaxPoolSize` 20) for
+the whole read and upload.
+
+Whole-blob integrity rests on the storage service validating each
+block's transactional MD5. The stored blob MD5 is computed by the
+archiver over exactly the staged bytes, in block-list order. The
+service stores `x-ms-blob-content-md5` on Put Block List; it does not
+validate it.
+
 ### `DropChunkAsync` drops more than one chunk
 
 The worker logs `Dropping audit chunk <id> removed <N>
