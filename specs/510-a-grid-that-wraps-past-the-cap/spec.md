@@ -136,8 +136,10 @@ FR-004), so an overflowing grid with a stale version answers 400 like any malfor
   by the new per-dimension bound. Only the `detail` text differs (FR-005).
 - **A dimension above the cap with the other dimension at zero** (65536×0). The lower-bound guards still run first, so it reads
   `cols must be >= 1; got 0.` as today.
-- **Negative dimensions built through the public constructor** reach `ValidateGrid` without `From`. Unchanged: with at least one tile,
-  `Contains` fails and the result is `OutOfBounds`, as today. Not part of this defect.
+- **Negative dimensions built through the public constructor** reach `ValidateGrid` without `From`. With at least one tile, the result
+  is `TooLarge` when the true (64-bit) product exceeds the cap, as for (-4, -3) today and (-65536, -65536) after the fix (it was
+  `OutOfBounds` when the product wrapped to a small number), and `OutOfBounds` otherwise, as for (-1, -1) and (-1, 3). Not part of
+  this defect.
 - **An `Idempotency-Key` sent with an overflowing body** is not recorded. Unchanged: validation runs before
   `IdempotentRequest.ExecuteCreateAsync`.
 

@@ -25,24 +25,24 @@ changes, so nothing blocks a fan-out. `[P]` marks disjoint files.
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] Clean tree on `fix/3311-grid-dimensions-checked`: run
+- [x] **T001** [US1] Clean tree on `fix/3311-grid-dimensions-checked`: run
       `dotnet test tests/LayoutComposition.Domain.Tests --filter "FullyQualifiedName~GridDimensionsTests|FullyQualifiedName~LayoutTests|FullyQualifiedName~LayoutGridInvariantTests"`
       and record the pass counts. If anything is already red, stop and report.
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [P] [US1] `tests/LayoutComposition.Domain.Tests/Layout/GridDimensionsTests.cs`: add
+- [x] **T002** [P] [US1] `tests/LayoutComposition.Domain.Tests/Layout/GridDimensionsTests.cs`: add
       U1 `From_rejects_a_grid_whose_cell_count_overflows_an_int`, a `[Theory]` over (65536, 65536), (46341, 46341), (2, `int.MaxValue`),
       (`int.MaxValue`, 2) and (`int.MaxValue`, `int.MaxValue`), asserting `Should.Throw<ArgumentException>`. Add the guard
       U2 `From_accepts_a_single_row_or_column_at_the_cell_cap`, a `[Theory]` over (9, 1) and (1, 9). Run it.
       **Expected**: U1 red, all 5 rows (*should throw `System.ArgumentException` but did not*). U2 green. Depends on T001.
-- [ ] **T003** [P] [US1] `tests/LayoutComposition.Domain.Tests/Layout/LayoutTests.cs`, beside
+- [x] **T003** [P] [US1] `tests/LayoutComposition.Domain.Tests/Layout/LayoutTests.cs`, beside
       `ValidateGrid_rejects_an_oversized_grid_as_TooLarge`: add U4
       `ValidateGrid_rejects_a_grid_whose_cell_count_overflows_an_int_as_TooLarge`, a `[Theory]` over the same 5 pairs. Build the grid with
       `new GridDimensions(rows, cols)` and use one tile at (0, 0) from the file's existing `TileAt` helper. Assert
       `.ShouldBe(Option<GridViolation>.Some(GridViolation.TooLarge))`. Run it. **Expected**: red, all 5 rows, with an equality failure
       whose actual value is `None`. Depends on T001.
-- [ ] **T004** [P] [US1] New file `tests/Integration.Tests/LayoutComposition/OverflowingGridIsRefusedIntegrationTests.cs`, shaped like
+- [x] **T004** [P] [US1] New file `tests/Integration.Tests/LayoutComposition/OverflowingGridIsRefusedIntegrationTests.cs`, shaped like
       `AbsentLayoutBodyMembersAreRefusedIntegrationTests`:
       - I1 `A_layout_create_whose_grid_overflows_the_cell_count_is_refused_as_invalid_input`: POST 65536×65536 with one tile at (0, 0)
         on a registered Dresden camera; assert 400, `title == LAYOUT_INVALID_INPUT`, and the name absent from the listing.
@@ -54,14 +54,14 @@ changes, so nothing blocks a fan-out. `[P]` marks disjoint files.
       `dotnet test tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj --filter "FullyQualifiedName~OverflowingGridIsRefused"`.
       **Expected**: I1 red (*should be `BadRequest` but was `Created`*), I2 red (*… but was `OK`*). If the local Aspire stack cannot boot,
       report that verbatim and do **not** substitute a mock. A test-project build error is not red. Depends on T001.
-- [ ] **T005** [US1] Hand the orchestrator the **verbatim** runner output of T002–T004. Depends on T002, T003, T004.
+- [x] **T005** [US1] Hand the orchestrator the **verbatim** runner output of T002–T004. Depends on T002, T003, T004.
 
 ## Phase 3: Fix (backend-engineer; receives T005's output as its brief and may not edit, skip or relax any test)
 
-- [ ] **T006** [P] [US1] `src/LayoutComposition/Domain/Layout/GridDimensions.cs`, `From`: after the two existing `AtLeast(1)` lines and
+- [x] **T006** [P] [US1] `src/LayoutComposition/Domain/Layout/GridDimensions.cs`, `From`: after the two existing `AtLeast(1)` lines and
       before the product guard, add `Ensure.That(rows).InRange(1, MaxCells);` and `Ensure.That(cols).InRange(1, MaxCells);` with the
       one-line why-comment from plan §1. Change nothing else in the file. Depends on T005.
-- [ ] **T007** [P] [US1] `src/LayoutComposition/Domain/Layout/Layout.cs:80`: replace `grid.Rows * grid.Cols` with
+- [x] **T007** [P] [US1] `src/LayoutComposition/Domain/Layout/Layout.cs:80`: replace `grid.Rows * grid.Cols` with
       `Math.BigMul(grid.Rows, grid.Cols)`. Change nothing else. Depends on T005.
 - [ ] **T008** [US1] Run the T001 filter, then the T004 command extended with `|FullyQualifiedName~AbsentLayoutBodyMembersAreRefused`.
       Everything should be green, with every pre-existing test unmodified. Run the counterfactual: revert T007 alone, confirm U4 goes
