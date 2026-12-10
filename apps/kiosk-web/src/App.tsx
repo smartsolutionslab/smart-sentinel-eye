@@ -99,6 +99,7 @@ function AuthGate() {
       onError={(error) =>
         logResilienceEvent('crash', 'render-error', {
           message: error instanceof Error ? error.message : String(error),
+          path: window.location.pathname,
         })
       }
       fallback={() => <KioskCrashRecovery />}
