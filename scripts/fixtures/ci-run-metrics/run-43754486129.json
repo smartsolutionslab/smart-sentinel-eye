@@ -1,0 +1,119 @@
+{
+  "createdAt": "2026-11-15T19:48:36Z",
+  "updatedAt": "2026-11-15T20:26:09Z",
+  "headSha": "709915b54993a0b8400463d4815de8282077dfa8",
+  "jobs": [
+    {
+      "name": "changes — classify this diff",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T19:48:38Z",
+      "completedAt": "2026-11-15T19:48:45Z"
+    },
+    {
+      "name": "backend — build + unit tests + coverage gate",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T19:48:47Z",
+      "completedAt": "2026-11-15T20:02:06Z"
+    },
+    {
+      "name": "e2e shard coverage guard",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T19:48:47Z",
+      "completedAt": "2026-11-15T19:49:20Z"
+    },
+    {
+      "name": "frontend — lint + typecheck + test",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T19:48:47Z",
+      "completedAt": "2026-11-15T19:52:15Z"
+    },
+    {
+      "name": "integration shard coverage guard",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:02:08Z",
+      "completedAt": "2026-11-15T20:04:59Z"
+    },
+    {
+      "name": "integration tests (Docker) (3/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:02:08Z",
+      "completedAt": "2026-11-15T20:10:13Z"
+    },
+    {
+      "name": "integration tests (Docker) (2/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:02:08Z",
+      "completedAt": "2026-11-15T20:07:15Z"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (2/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:02:12Z",
+      "completedAt": "2026-11-15T20:13:32Z"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (4/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:03:19Z",
+      "completedAt": "2026-11-15T20:25:46Z"
+    },
+    {
+      "name": "integration tests (Docker) (4/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:05:01Z",
+      "completedAt": "2026-11-15T20:11:29Z"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (1/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:04:04Z",
+      "completedAt": "2026-11-15T20:21:30Z"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (3/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:05:50Z",
+      "completedAt": "2026-11-15T20:22:00Z"
+    },
+    {
+      "name": "integration tests (Docker) (1/4)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:04:48Z",
+      "completedAt": "2026-11-15T20:17:17Z"
+    },
+    {
+      "name": "integration tests (Docker)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:17:20Z",
+      "completedAt": "2026-11-15T20:17:25Z"
+    },
+    {
+      "name": "e2e (Playwright, full stack)",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:25:48Z",
+      "completedAt": "2026-11-15T20:25:51Z"
+    },
+    {
+      "name": "render leg gate (composite + render, section IV) — report-only",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-15T20:25:49Z",
+      "completedAt": "2026-11-15T20:26:08Z"
+    }
+  ]
+}
