@@ -1,12 +1,20 @@
+import { useState } from 'react';
 import { useGetLayoutQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useRetryUntilLoaded } from '../../recovery/useRetryUntilLoaded';
 import { useWallCredential } from '../useWallCredential';
 import { buildGridItems } from '../wallGrid';
 
 export function useLayoutData(layoutIdentifier: string, accessToken: string | undefined) {
-  const { data, isLoading, error, refetch } = useGetLayoutQuery(layoutIdentifier, {
+  const query = useGetLayoutQuery(layoutIdentifier, {
     skip: layoutIdentifier === '',
   });
+  const { error, refetch, currentData } = query;
+  // RTK's `data` is the latest result for any argument, so after an identifier change it is the previous layout;
+  // once the identifier has moved, only the per-argument `currentData` may be shown.
+  const [initialIdentifier] = useState(layoutIdentifier);
+  const data = layoutIdentifier === initialIdentifier ? query.data : currentData;
+  // A failed first load shows the fallback even while a ladder retry is in flight (RTK reports isLoading again then).
+  const isLoading = query.isLoading && error === undefined;
 
   useRetryUntilLoaded({ query: 'layout', identifier: layoutIdentifier, error, data, refetch });
 

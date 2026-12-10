@@ -34,7 +34,7 @@ export function useRetryUntilLoaded({ query, identifier, error, data, refetch }:
 
   useEffect(() => {
     if (loaded) {
-      if (episodeRef.current && attemptsRef.current > 0) {
+      if (episodeRef.current) {
         logResilienceEvent('query', 'retrying→recovered', { query, identifier, attempts: attemptsRef.current });
       }
       episodeRef.current = false;
@@ -59,7 +59,8 @@ export function useRetryUntilLoaded({ query, identifier, error, data, refetch }:
       timer = setTimeout(() => {
         positionRef.current += 1;
         attemptsRef.current += 1;
-        void Promise.resolve(latestRefetchRef.current())
+        void Promise.resolve()
+          .then(() => latestRefetchRef.current())
           .catch(() => undefined)
           .then(() => {
             if (!cancelled) {
