@@ -77,7 +77,7 @@ public sealed class Layout : AggregateRoot<LayoutIdentifier>
         {
             return Option<GridViolation>.Some(GridViolation.Empty);
         }
-        if (grid.Rows * grid.Cols > GridDimensions.MaxCells || tiles.Count > GridDimensions.MaxTiles)
+        if (Math.BigMul(grid.Rows, grid.Cols) > GridDimensions.MaxCells || tiles.Count > GridDimensions.MaxTiles)
         {
             return Option<GridViolation>.Some(GridViolation.TooLarge);
         }
