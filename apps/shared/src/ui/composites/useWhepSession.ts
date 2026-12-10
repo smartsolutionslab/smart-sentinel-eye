@@ -13,7 +13,7 @@ export interface WhepSessionOptions {
   streamState: StreamState | undefined;
   streamError: string | null;
   getToken: () => Promise<string | null>;
-  /** Told when the stream server terminally refuses this viewer (401 or 403). */
+  /** Told when the stream server terminally refuses this viewer (a 403). A 401 is retried and never reported. */
   onRefused?: (kind: 'unauthorized' | 'forbidden') => void;
   /** Told when the session reaches live. */
   onLive?: () => void;
@@ -62,6 +62,7 @@ const DISCONNECT_GRACE_MS = 5_000;
 // FR-001/FR-005: shown verbatim, so it must never carry the server's raw
 // response body (MediaMTX's is JSON noise).
 const REFUSED_MESSAGE = 'The stream server refused this viewer. This tile will not retry on its own.';
+const UNAUTHORIZED_MESSAGE = 'The stream server did not admit this viewer. Reconnecting…';
 // Spec 002 FR-013 budgets click → first decoded frame at 3 s p95: a session
 // `connected` this long with no frame has already breached it on its own.
 const MEDIA_WATCHDOG_MS = 3_000;
@@ -70,13 +71,12 @@ const MEDIA_WATCHDOG_MS = 3_000;
 const MEDIA_POLL_MS = 250;
 
 /**
- * Whether a `connect()` rejection is an authorization refusal rather than a
- * transient failure (FR-001). `'stream-unavailable'` is deliberately excluded
- * here — it describes the path, not the viewer's credential, and stays on
- * the retry ladder.
+ * Whether a `connect()` rejection is a terminal refusal: a 403. A 401 is not
+ * one — the token may be stale or not yet issued — and, like
+ * `'stream-unavailable'`, stays on the retry ladder.
  */
-function isRefusal(cause: unknown): cause is WhepError & { kind: 'unauthorized' | 'forbidden' } {
-  return cause instanceof WhepError && (cause.kind === 'unauthorized' || cause.kind === 'forbidden');
+function isTerminalRefusal(cause: unknown): cause is WhepError & { kind: 'forbidden' } {
+  return cause instanceof WhepError && cause.kind === 'forbidden';
 }
 
 function jitteredRetryDelay(attempt: number): number {
@@ -126,10 +126,9 @@ function framesProduced(videoEl: HTMLVideoElement): number {
  * POST succeeding, and never the transport state alone, which is a fact about a
  * socket that left Live standing over black (spec 094, #2111). Failed sessions,
  * and sessions that never produce a picture, are retried indefinitely with
- * jittered exponential backoff (FR-001…FR-005) — except an authorization
- * refusal (`WhepError` of kind `'unauthorized'`/`'forbidden'`), which ends the
- * session as a terminal `'error'` instead of re-entering the ladder (spec 233,
- * FR-001).
+ * jittered exponential backoff (FR-001…FR-005) — except a 403 (`WhepError` of
+ * kind `'forbidden'`), which ends the session as a terminal `'error'` instead
+ * of re-entering the ladder. A 401 retries on the ladder.
  */
 export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
   const { cameraIdentifier, whepUrl, streamState, streamError, getToken, onRefused, onLive, onRefusalLifted } = options;
@@ -381,10 +380,17 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     transitionTo('connecting');
     client.connect(videoEl, controller.signal).catch((cause: unknown) => {
       if (disposed || controller.signal.aborted) return;
-      if (isRefusal(cause)) {
-        // FR-001/FR-003: terminal, not a retry — only an outside change (camera
-        // swap, whepUrl change, Offline→non-Offline, Degraded→Healthy, remount)
-        // leaves this state. No timer is armed here.
+      if (cause instanceof WhepError && cause.kind === 'unauthorized') {
+        // Not renewed here: the stream read's 401 handling owns renewal, and the
+        // retry reads the token current at POST time (ADR-0133).
+        logResilienceEvent('stream', 'whep-unauthorized', { cameraIdentifier });
+        scheduleRetry(UNAUTHORIZED_MESSAGE);
+        return;
+      }
+      if (isTerminalRefusal(cause)) {
+        // Terminal, not a retry — only an outside change (camera swap, whepUrl
+        // change, Offline→non-Offline, Degraded→Healthy, remount) leaves this
+        // state. No timer is armed here.
         logResilienceEvent('stream', 'whep-refused', { cameraIdentifier, kind: cause.kind });
         transitionTo('error', REFUSED_MESSAGE);
         refusalReported = true;
