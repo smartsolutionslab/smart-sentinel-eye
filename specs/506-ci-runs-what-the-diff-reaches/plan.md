@@ -501,6 +501,7 @@ evidence exist.
 
 | # | Commit | Green because |
 |---|---|---|
+| 1.0 | `feat(ci): measure a run's jobs, critical path, wall-clock and runner-minutes` (`ci-run-metrics.mjs`, needed for the baseline in §13) | New file with its tests; not run by any workflow. |
 | 1.1 | `feat(ci): verdict decision script` (bucket-aware for now: `backend` expects `backend` only, `full` expects everything) | New file with its tests; nothing wired yet. |
 | 1.2 | `feat(ci): duration-balanced e2e shard planner and durations` | New files with their tests. |
 | 1.3 | `ci: a specs-only diff runs the backend bucket; the node guards run in backend` (D3, F7, FR-005) | The classifier test changes in the same commit. More runs, more checks. |
@@ -592,7 +593,7 @@ Everything goes into `verification.md`.
 | Human (the owner) | The go-ahead for H1 when PR 1 is green on `develop` (the orchestrator then applies it); merging while `develop` is red. |
 | `architect` | `tasks.md` at phase 3, after gate 2. |
 
-`[P]` candidates for phase 3, within one PR and on disjoint files only: 1.1 ‖ 1.2; 3.1 ‖ 3.2; the three rule modules after the selector
+`[P]` candidates for phase 3, within one PR and on disjoint files only: 1.0 ‖ 1.1 ‖ 1.2; 3.1 ‖ 3.2; the three rule modules after the selector
 core lands. `tasks.md` marks them.
 The `ci.yml` commits are never `[P]`.
 
