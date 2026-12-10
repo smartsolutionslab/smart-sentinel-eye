@@ -2,7 +2,8 @@
 
 **Issue**: #3302 · **Branch**: `fix/3302-whep-401-retries` · **Phases**: 1–3 (Specify, Plan, Tasks)
 **Date**: 2026-12-10 · **Base**: `397f8ad2` (cut from `origin/develop`)
-**Context**: frontend only. `apps/shared/src/ui/composites/useWhepSession.ts` (used by `kiosk-web` and `management-web`). No bounded context, no C#, no contract change, no AppHost or MediaMTX change.
+**Context**: frontend only. `apps/shared/src/ui/composites/useWhepSession.ts` and `CameraViewer.tsx` (used by `kiosk-web` and `management-cameras`). No bounded context, no C#, no contract change, no AppHost or MediaMTX change.
+**Scope addition** (user, #3302 comment of 2026-12-10 12:12): **US2**. When the stream read answers 403 or 404, the viewer drops its `whepUrl` and stops. Without it, a revoked viewer retries forever (§1 Residual).
 **Engineer**: `frontend-engineer` · **Reviewers**: `frontend-reviewer` + `security-reviewer` (a refusal on the credential path starts retrying; the authorize hook's rate limit is in play)
 **Lane**: autonomous (ADR-0144)
 **Phase 4a colour**: **RED** (§6). A 401 stops being terminal.
@@ -43,7 +44,9 @@ A tile only POSTs WHEP when it has a `whepUrl` (`CameraViewer.tsx`, `whepUrl: st
 
 The read also already **owns renewal**. `gatewayBaseQuery` answers a 401 by calling the single-flight `renewSessionOnce()` and retrying (`apps/shared/src/api/gateway.ts:126-139`). If the bearer is the problem, the 5 s poll renews it.
 
-**Residual**: RTK Query keeps the last `currentData` when a refetch fails, and `failedRead` needs `stream === undefined` (`apps/shared/src/ui/composites/cameraViewer/viewerStatus.ts:53`). So a viewer whose authority is **revoked mid-session** keeps its `whepUrl`. That is the only population for which a retried 401 is a genuine refusal. §5 R1 bounds it.
+**Residual**: RTK Query keeps the last `currentData` when a refetch fails, and `failedRead` needs `stream === undefined` (`apps/shared/src/ui/composites/cameraViewer/viewerStatus.ts:53`). So a viewer whose authority is **revoked mid-session** keeps its `whepUrl`. That is the only population for which a retried 401 is a genuine refusal. Left alone, it retries at ≈ 3–5 POSTs/min until someone reloads. RTK Query's rejected reducer keeps `data`, so `currentData` survives a 403 or 404 on the read, as security review found. **US2 closes this** by letting the read's policy answer stop the tile. §5 R1 records what is left.
+
+**"A 403 stays terminal" is not a security property.** At the WHEP endpoint it cannot be reached in this deployment (§1 e). What protects a viewer who is not allowed is the **read gate** (no `whepUrl` without the read's scope and fab) **plus the hook**, which admits nothing it refuses, whatever status the browser sees. US2 makes the read gate hold mid-session as well as at mount.
 
 ### #2157
 
@@ -64,6 +67,14 @@ An operator watching a wall, or a console user viewing one camera, whose tile wa
 ### US1 also covers: a 403 is unchanged
 
 A 403 that does not mean "unavailable" stays terminal, exactly as spec 233 made it. It is unreachable through MediaMTX 1.21.0 (§1 e). It is kept because the issue asks for it, a future MediaMTX that forwards the hook's status would make it reachable, and keeping it costs nothing.
+
+### US2 (P1, same slice): A tile whose stream read is refused stops asking
+
+When a tile's own stream read (`GET /streams/{id}`, polled every 5 s) answers **403 or 404**, which is a policy answer, the tile stops. It reads **Access refused**, makes no further WHEP POST, and ends a live session within one poll. When the read succeeds again (for example, a fab is re-granted), the tile reconnects by itself. A 5xx or a network failure on the read changes nothing: the last good `whepUrl` stays in use, and the ladder carries on.
+
+**Why the same slice**: without US2, US1 retries a revoked viewer forever, against one budget shared by the whole deployment, and fires a cross-fab Warning on every attempt (R1). The user decided to ship them together.
+
+**Independent test**: render `CameraViewer` live, then re-render it with its retained `stream` and a `queryError` of status 403. The tile reads *Access refused*, its peer connection is closed, and 60 s pass with no further POST. Re-render with no error, and the tile POSTs at once and reads *Live*.
 
 ---
 
@@ -156,6 +167,72 @@ Feature: A WHEP 401 is retried, not final
     Given the overlay editor's frame capture is in flight
     And the WHEP endpoint answers 401
     Then onFailed fires before the 10-second capture timeout
+
+Feature: A policy answer on the stream read stops the tile (US2)
+
+  Background:
+    Given a CameraViewer for camera "cam-42" whose stream read has succeeded and returned a whepUrl
+
+  # Happy path
+  Scenario Outline: A live tile whose read is refused stops
+    Given the tile is live
+    When the stream read answers <status>
+    Then within one poll the tile reads "Access refused"
+    And its hint reads "The streaming service no longer serves this camera to this viewer. The tile reconnects if that changes."
+    And its peer connection is closed
+    And one resilience line "stream-read-refused" naming "cam-42" is logged
+    And onRefused is not called
+    Examples:
+      | status |
+      | 403    |
+      | 404    |
+
+  Scenario: A tile on the 401 ladder stops when its read is refused
+    Given every WHEP POST is answered 401 and the tile is on the ladder
+    When the stream read answers 403
+    Then no further WHEP POST is made over the next 60 seconds
+    And the refusal holds across later polls while the read keeps answering 403
+
+  Scenario: The tile comes back when the read succeeds again
+    Given the tile reads "Access refused" because its read answered 403
+    When the next stream read succeeds
+    Then a WHEP POST is made at once, not after a backoff step
+    And the tile reads "Live" once a frame arrives
+
+  # Conflict: not a policy answer
+  Scenario Outline: A failed read that is not a policy answer keeps the last URL
+    Given every WHEP POST is answered 401 and the tile is on the ladder
+    When the stream read fails with <failure>
+    Then the tile reads "Reconnecting…"
+    And the next ladder POST goes to the last good whepUrl
+    Examples:
+      | failure                    |
+      | 503                        |
+      | a network error            |
+
+  Scenario: A refusal wins over a retained Offline
+    Given the last good read said the stream is Offline
+    When the stream read answers 403
+    Then the tile reads "Access refused", not "Stream is offline"
+
+  # Bad request: nothing was ever loaded
+  Scenario: A first read that is refused keeps today's failed-read presentation
+    Given the tile's first stream read answers 404 and nothing was ever loaded
+    Then the tile reads "Viewer error" exactly as today
+    And no WHEP POST is made
+
+  # Auth: a 401 on the read is the session's business, not a refusal
+  Scenario: A read answered 401 goes through renewal, and a refused renewal ends the wall
+    Given a kiosk wall whose stream reads answer 401
+    And the identity provider answers the renewal with invalid_grant
+    Then the kiosk shows the not-authorized screen
+    And the wall shows no "wall-credential-state" element
+
+  # Camera swap
+  Scenario: A camera swap starts clean
+    Given the tile for "cam-42" reads "Access refused" because its read answered 403
+    When the tile is re-propped to camera "cam-43" whose read succeeds
+    Then exactly one WHEP POST is made for "cam-43"
 ```
 
 ---
@@ -168,6 +245,7 @@ Feature: A WHEP 401 is retried, not final
 4. **Refusal by status** (spec 119 and spec 233's technique): `PATCH /v3/config/global/patch` on MediaMTX's API to point `authHTTPAddress` at a stub answering, in turn, `403`, `429` and `500`. For each, record that the browser sees 401 (confirming §1 c live) and that the tiles retry. **Count stub calls per tile per minute: expect ≤ 5** (§5 R1). Restore the real hook and observe recovery without a reload.
 5. **Single-tile layout**: a published 1×1 layout shows the same recovery. This is the case spec 439 could never cover.
 6. **Management console**: repeat step 2 on `CameraDetailPage`. The tile reads *Reconnecting…* and recovers. Open the overlay editor's frame capture during the outage: it fails fast with its could-not-capture message, without the 10 s wait.
+7. **Revocation mid-session (US2)**: with the wall live, remove the kiosk account from one camera's fab group in Keycloak. Then wait for the next silent renewal, or shorten the dev realm's access-token lifespan first. **Observe**: within one poll of the renewed token, every tile of that fab reads **Access refused**. The hook receives no further call for those tiles: count them on its log, where `RefusedWhepFab` must stop. Re-grant the group, and after the next renewal those tiles reconnect with nothing touched. Record both figures.
 
 ---
 
@@ -180,29 +258,52 @@ Feature: A WHEP 401 is retried, not final
 - **FR-005**: The hint on a 401 MUST be the fixed text **"The stream server did not admit this viewer. Reconnecting…"**. It MUST NOT carry the server's body, because MediaMTX's body is JSON noise (spec 233 FR-005).
 - **FR-006**: A 401 MUST NOT be reported through `onRefused`, and `onRefused`'s contract becomes "terminally refused (403)". **Consequence**: `useWallCredential` never receives `'unauthorized'`, so the spec 439 wall-credential state is unreachable through the product. The code stays in place: its **deletion is #3331**, a behaviour-preserving refactor once this lands (§9). **Accepted at phase 6**: the code is *unreachable*, not half-dead. After the change, `onRefused` only ever emits `'forbidden'`, and the wall predicate needs `'unauthorized'` on every tile, so no input reaches the wall state.
 - **FR-007**: `useWhepSession` MUST NOT trigger a credential renewal of its own on a 401 (assumption A1).
-- **FR-008**: `management-web`'s viewers (`CameraDetailPage`, `TileView`, `OverlayDraftForm`, `LayoutEditorDialog`) get FR-001's behaviour through the same hook, with no change to their source. `FrameGrabber`'s fail-fast arm already covers `'reconnecting'` (`FrameGrabber.tsx:110`), so a capture refused 401 still fails fast.
+- **FR-008**: The console's viewers get FR-001's behaviour (and US2's) through the same hook, with no change to their source. That covers `management-cameras`' `CameraDetailViewer`, which wraps `CameraViewer` with `useCameraStream` exactly as the kiosk's `CameraTile` does, and `management-web`'s `FrameGrabber` sites (`TileView`, `OverlayDraftForm`). `FrameGrabber`'s fail-fast arm already covers `'reconnecting'` (`FrameGrabber.tsx:110`), so a capture refused 401 still fails fast.
+- **FR-009 (US2)**: `CameraViewer` MUST classify its `queryError` as a **read refusal** when it is an HTTP **403 or 404**, using `isForbidden` / `isNotFound` (`apps/shared/src/api/problemDetail.ts:52-72`). It passes the result to `useWhepSession` as `streamReadRefused`. Nothing else is a refusal. A 5xx, `FETCH_ERROR`, `TIMEOUT_ERROR` or `PARSING_ERROR` leaves the retained `currentData`, its `whepUrl` and the ladder exactly as today. A **401** never arrives here as a refusal: `gatewayBaseQuery` renews and retries it (`gateway.ts:126-139`), and a renewal that fails belongs to the app-level flow (ADR-0133).
+- **FR-010 (US2)**: While `streamReadRefused` is true, `useWhepSession` MUST NOT open a session or arm a retry. The session effect transitions to `'error'` and returns, mirroring the Offline branch (`useWhepSession.ts:240-250`). Because the flag is an effect dependency, a **live session is closed** (with its WHEP `DELETE`) and a pending retry timer is cleared within one poll (≤ 5 s) of the refusal.
+- **FR-011 (US2)**: The state reuses **Access refused**: status `'error'`, its fault tone, and FrameGrabber's existing fail-fast on `'error'`. Its hint is the fixed text **"The streaming service no longer serves this camera to this viewer. The tile reconnects if that changes."** The status region announces the same text (spec 228). The failed-read presentation (*Viewer error*, *"Could not reach the streaming service."*) is **not** reused: the service was reached and gave an answer, and failed-read means "nothing was ever loaded".
+- **FR-012 (US2)**: Precedence and scope. The refusal branch sits **after** the `!whepUrl` guard and **before** the Offline branch. With nothing ever loaded, today's failed-read presentation is unchanged (spec 233 FR-007). A retained Offline is stale once the read is refused, so the refusal wins.
+- **FR-013 (US2)**: Exits.
+  - The first successful read clears RTK's `error`. The flag falls, and the effect re-runs and POSTs **at once** (an outside change, as in spec 233 FR-003, not a ladder step).
+  - A camera swap reads the new camera's own cache entry.
+  - The refusal MUST hold across the 5 s poll's in-flight refetches. This depends on RTK keeping `error` through `pending` and clearing it only on `fulfilled`. It is **asserted against the real store** (tasks T006), not assumed.
+- **FR-014 (US2)**: A read refusal MUST NOT call `onRefused`, so FR-006 stands and the wall machinery stays unreachable. It logs `logResilienceEvent('stream', 'stream-read-refused', { cameraIdentifier })` once on entry. Like FR-004's line, that is browser console only.
+- **FR-015 (US2)**: `FrameGrabber` passes no flag. The option defaults to `false`, so the one-shot capture is unchanged.
 - **NFR-001**: No change to steady-state timing on any §IV leg (§7). Recovery after the cause clears is bounded by one ladder step: ≤ 15 s × 1.2 = **18 s**, plus spec 002 FR-013's first-frame time.
 
 ### Assumptions (marked; the owner may overturn any at review)
 
 - **A1: "renew the session" is satisfied by the renewal owner that already exists.** The issue says *"On 401, renew the session and retry"*. The bearer a WHEP POST presents is the same bearer the tile's 5 s stream poll presents to `GET /streams/{id}`, and that poll already answers a 401 with the single-flight renewal (§1). Two cases follow. If the bearer is bad, the poll renews it within ≤ 5 s and the ladder's next attempt reads the new token (FR-003). If the REST API accepts the bearer, the WHEP 401 is not about the bearer (§1 d's transient rows), and renewing cannot help. A renewal call per WHEP 401 would also send a refresh-token grant to Keycloak per tile per ladder step during every hook outage. That is a new retry trigger on a credential path, and ADR-0143 says such a trigger must be justified. Spec 439 needed a security review for adding exactly that kind of trigger. **If the owner wants an explicit renewal anyway**, the smallest form is a single-flight `renewSession()` on the **first** 401 of an episode, and it is a follow-up, not this change.
-- **A2: no attempt ceiling.** Following ADR-0133, "it never gives up. There is nobody at the wall". The ladder's cap paces the retries, and nothing stops them.
+- **A2: no attempt ceiling.** Following ADR-0133, "it never gives up. There is nobody at the wall". The ladder's cap paces the retries. Only an outside answer stops them: a 403, or a read refusal (US2).
+- **A3: one refused read is enough (US2).** The user's decision reads "when the stream read answers 403 or 404", so no strike threshold is applied. Spec 310's existing `useRevocationFallback` (3 consecutive refusals) was considered and not reused, for two reasons. Its threshold guards a record an operator is *reading* from flapping off-screen, whereas here a false positive costs one poll of picture (R4). And it needs a Redux listener middleware the kiosk store does not have (`apps/kiosk-web/src/app/store.ts`). The owner may ask for the threshold at review.
 
 ### Risks
 
-- **R1: a viewer whose authority is revoked mid-session retries until something else stops it.** §1 shows this is the only population for which a retried 401 is a genuine refusal. It is bounded:
+- **R1: a viewer whose authority is revoked mid-session. With US2, it stops within one poll.**
+
+  **Why the read and the hook flip together.** Revocation reaches both through the **same token**: scope and `groups` are claims on it, and both the read's fab filter and the hook (ADR-0161) read them. So the read and the hook refuse from the same token renewal onward. Within ≤ 5 s of that, the read's 403/404 stops the tile (FR-010).
+
+  **What leaves.** The revoked population leaves the shared `whep` budget and the `RefusedWhepFab` Warning volume, after **at most one poll's worth** of attempts (≤ 1–2 POSTs per tile).
+
+  **What is left:**
+  - that one-poll window;
+  - a viewer the read admits but the hook refuses (no such policy difference is known, since both check the same scope and the same fab);
+  - throttling of the Warning itself (#3354).
+
+  The figures below are what R1 cost **before US2**. They still bound every tile on the ladder for a **transient** cause:
 
   - **Per tile.** At the cap each tile makes ≤ 1 POST per 12 s (15 s × the 0.8 jitter floor), so **≤ 5/min/tile**, and ≈ 3/min once MediaMTX's measured 3.4–4.1 s refusal latency is added.
   - **Health flaps add POSTs, but not here.** On top of the ladder, every Degraded→Healthy transition bumps `retryNonce` and POSTs outside the ladder (`useWhepSession.ts:426-429`). So the true per-tile bound is ≤ 5/min **plus flaps**. That term cannot reach R1's population: its stream read is failing, the frozen `currentData` freezes `streamState` with it, and so nothing flaps.
   - **Across the deployment, one budget.** The `whep` partition is keyed on the source address (`Program.cs:94-108`), and every hook call comes from MediaMTX's one address. The ceiling (2000/min, `Program.cs:19-22`) is therefore **one budget for every tile on every wall and every console**, not one per wall or per camera. A revoked 9-tile wall costs ≤ 45/min (≈ 2%). **About 400 refused tiles fill it** (2000 ÷ 5). Past that, healthy opens are answered 429 → 401 and join the ladder too (R2): admission slows, but nothing goes dark for good.
 
-  A disabled kiosk account stops it sooner: at its next renewal it ends on ADR-0133's not-authorized screen, which replaces the wall. A fab removed from a still-valid account does **not** stop it, because the stream read keeps its last `currentData` (§1). Each refused attempt costs the hook one JWT validation, with no Keycloak traffic (A1).
+  A disabled kiosk account ends at its next renewal on ADR-0133's not-authorized screen, which replaces the wall. Before US2, a fab removed from a still-valid account did **not** stop it, because the stream read kept its last `currentData` (§1). **US2 is what stops it now.** Each refused attempt costs the hook one JWT validation, with no Keycloak traffic (A1).
 
-  **Log volume for the revoked-fab case.** Each refused attempt also writes the hook's `RefusedWhepFab` **Warning** (`AuthorizeWhepCommandHandler.cs:132`, `Log.cs:79-80`). Its own message calls it "the only refusal in this handler that signals attempted cross-fab access". It used to fire once per tile per outside trigger. It now fires on every ladder step, ≤ 5/min per tile, indefinitely. **A harmless wall whose fab was removed will read in the server log as sustained cross-fab probing.** This is also the only signal an operator gets for this population (FR-004). The coordinator has sent it to security review, and the outcome is to be recorded here.
+  **Log volume for the revoked-fab case.** Each refused attempt writes the hook's `RefusedWhepFab` **Warning** (`AuthorizeWhepCommandHandler.cs:132`, `Log.cs:79-80`). Its own message calls it "the only refusal in this handler that signals attempted cross-fab access". Without US2 it would have fired on every ladder step, ≤ 5/min per tile, indefinitely, so a harmless wall whose fab was removed would read as sustained cross-fab probing. **Security review's outcome: fix the cause here (US2).** That bounds it to ≤ 1–2 Warnings per tile per revocation. Throttling the Warning per (subject, path) is #3354, out of scope.
 
-  **This is the pre-spec-233 cadence for this one population**, and it is accepted in exchange for every transient population recovering. **ADR-0133's asymmetry**: a wrong recoverable costs one screen a request every few seconds, while a wrong refused costs a whole wall its picture through an outage it would have survived.
+  **The ladder for transient causes is accepted** in exchange for every transient population recovering. **ADR-0133's asymmetry**: a wrong recoverable costs one screen a request every few seconds, while a wrong refused costs a whole wall its picture through an outage it would have survived.
 - **R2: a 429 feedback loop.** If the ceiling is ever reached, a 429 becomes a 401, which the ladder retries. The ladder's cap and ±20% jitter (spec 011 SC-005) bound and spread the retries, and the fixed window resets every minute. Under the terminal design the same episode darkened every tile it touched, permanently.
 - **R3: the spec 439 wall notice disappears from the product** (FR-006). A credential that is really dead is still caught one step earlier: the stream poll's 401 triggers renewal, and the kiosk's renewer classifies the answer (ADR-0133, spec 051's `NotAuthorizedScreen`). The behaviour that is lost is the wall-level *"This display's access was refused"* message, which in practice was also shown for hook outages, where it was wrong. The owner's issue names this removal ("This also lets `wallCredential.ts`, `useWallCredential.ts` and the `credentialGeneration` remount key go").
+- **R4: a transient 403 or 404 on the read now ends a live picture (US2).** Spec 502 (#3297, A-1) names "a route not yet loaded behind the gateway" as a possible transient 4xx during a restart. It has not been observed. A live session that such an answer used to leave untouched is now closed. The picture is gone for one poll (≤ 5 s) plus reconnect and first frame (≤ 3 s, FR-013). The user's decision accepts one answer as enough; A3 records the threshold alternative.
 
 ---
 
@@ -214,6 +315,10 @@ Behaviour-changing. Each new-behaviour test is observed failing before the imple
 - *second POST after the first step*: today `expected 1 to be 2`.
 - *onRefused not called on a 401*: today it is called once with `'unauthorized'`.
 - *e2e, a single tile refused once recovers*: today that tile stays on *Access refused*, so `toHaveCount(0)` on "Access refused" times out.
+- *US2, a read answered 403 or 404 stops a live tile*: today the tile still reads *Live*, because the retained `currentData` keeps the session. The test fails with `Unable to find an element with the text: Access refused`.
+- *US2, no POST while refused*: today the ladder keeps POSTing, so the count grows (`expected N to be 1`).
+
+US2's 503 and network cases, its first-read-404 case, and the re-pointed `invalid_grant` e2e are **characterisation** (tasks T005–T008).
 
 The 403 path, the transient ladder, frame capture's fast fail, the kiosk wall-credential unit suites and the e2e *mixed* case are **characterisation**. They pass today and must pass unmodified afterwards.
 
@@ -224,6 +329,8 @@ The 403 path, the transient ladder, frame capture's fast fail, the kiosk wall-cr
 **N/A for all six legs.** The brief names this "recovery behaviour of the SFU → kiosk decode leg". That leg (≤ 120 ms) measures a live session's receive-to-decoded time and starts only once a session exists. A refused POST never produces one, and once a session is live, nothing about it changes. No new per-frame or per-event work is added. The added code is a type check inside a rejection handler. Per #2157's owner decision, `useWhepSession` sits on spec 002 FR-013's 3 s click-to-first-frame path, not on a §IV leg.
 
 **Recovery time is bounded** where it was unbounded. After the cause clears, a tile is admitted at its next attempt: ≤ 18 s (the 15 s cap + 20% jitter), plus FR-013's first frame. That fits inside ADR-0133's rule that a ceiling above ~60 s breaks the two-minute recovery promise. Phase 5 records the figure (§4 step 3).
+
+**US2 adds no per-frame or per-event work.** The flag is derived once per render from an error the 5 s poll already produces. Closing a live session on a policy answer ends a session; it is not a leg's timing. R4 records the picture gap a *transient* 403/404 would cause.
 
 ---
 
@@ -236,7 +343,9 @@ The 403 path, the transient ladder, frame capture's fast fail, the kiosk wall-cr
 - **#2565** (owner, 2026-10-08): *"never retry a WHEP refusal; it's terminal … The operator must act; no automatic retry attempt."* That decision was taken knowing that MediaMTX flattens every cause to 401 (#2565's own body says so).
 - **Spec 439** constraint (owner decisions 2026-10-21 and 2026-10-22): *"tiles never re-enter a retry ladder on 401"*.
 
-The authority is **#3302 itself**. The owner filed it and labelled it `agent:ready` (2026-12-10 06:46). Its *Suggested fix* says "On 401, renew the session and retry on the existing (capped) backoff ladder", and its *Failure scenario* names the cases those decisions left dark. Under ADR-0144, `agent:ready` is the owner's "what to build" decision. **One gap**: the issue's mechanism, "only 403 terminal", assumes genuine refusals arrive as 403, and they do not (§1 e). The owner's evident intent was that genuine refusals stay terminal and transient ones recover. That intent is met by a different mechanism (the stream read, §1), with one residual case (R1). If the orchestrator or the owner does not accept the enrolment as superseding #2565, **this is a blocked outcome for an owner decision**, not an ADR.
+The authority is **#3302 itself**. The owner filed it and labelled it `agent:ready` (2026-12-10 06:46). Its *Suggested fix* says "On 401, renew the session and retry on the existing (capped) backoff ladder", and its *Failure scenario* names the cases those decisions left dark. Under ADR-0144, `agent:ready` is the owner's "what to build" decision. **One gap**: the issue's mechanism, "only 403 terminal", assumes genuine refusals arrive as 403, and they do not (§1 e). The owner's evident intent was that genuine refusals stay terminal and transient ones recover. That intent is met by a different mechanism (the stream read, §1), with one residual case (R1). ~~If the orchestrator or the owner does not accept the enrolment as superseding #2565, this is a blocked outcome for an owner decision.~~ **Settled.** The user recorded the decision on #3302 (2026-12-10 11:21): a 401 retries on the ladder and a 403 stays terminal, revising #2565 for 401 only. The user then added US2 (12:12).
+
+**US2 needs no ADR either.** It applies spec 310's accepted rule (a refusal on a refresh masks the data a page retained, and the page falls back) to the stream read, without its threshold (A3). It mirrors spec 502's reasoning about RTK's retained `data` and reaches the opposite conclusion for 403/404 only (plan D5). No mechanism is added beyond a prop and a branch.
 
 ---
 
@@ -247,3 +356,7 @@ The authority is **#3302 itself**. The owner filed it and labelled it `agent:rea
 - Any change to `WhepClient`, the authorize hook, the rate limiter, MediaMTX's version or `mediamtx.yml`.
 - Making the browser able to tell a refusal from an outage, for example a MediaMTX that forwards the hook's status. That is option (d) in #2565 and would be a decision of its own.
 - #2157's restructuring of the state machine.
+- **#3354**: throttle the hook's `RefusedWhepFab` Warning per (subject, path). Filed by security review as a follow-up.
+- **#3355**: `WhepClient` sends the bearer to whatever origin the WHEP `Location` header names; a same-origin check is wanted. Filed by security review as a follow-up.
+- US2 for `FrameGrabber`'s one-shot capture (FR-015) and for any stream read that does not poll. Neither retries, so neither has a ladder to stop.
+- A strike threshold on the read refusal (A3).
