@@ -182,8 +182,17 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     return auth
       .signinSilent()
       .then((user) => {
-        renewalInFlight.current = false;
         recordRenewalAnswer(user !== null && !user.access_token);
+        if (user === null) {
+          // Null carries its cause on auth.error one commit later, and the gateway
+          // reports the expiry in this same tick; hold the guard as the restart path does.
+          window.setTimeout(() => {
+            renewalInFlight.current = false;
+            beginReauthentication();
+          }, CAUSE_SETTLING_MS);
+          return undefined;
+        }
+        renewalInFlight.current = false;
         // A user with no access_token counts as a failed renewal (spec 205 A2):
         // a retry with no credential can only 401.
         return user?.access_token;
