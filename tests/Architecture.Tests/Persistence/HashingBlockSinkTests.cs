@@ -1,5 +1,5 @@
-using SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 using Shouldly;
+using SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 
 namespace SmartSentinelEye.Architecture.Tests.Persistence;
 
