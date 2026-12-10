@@ -56,6 +56,22 @@ public class MediaMtxRtspGatewayIntegrationTests(AspireFixture aspire) : IAsyncL
         names.ShouldNotContain(path.Value);
     }
 
+    [Fact]
+    public async Task A_path_added_through_the_control_api_is_in_the_runtime_list_on_the_very_next_read()
+    {
+        var gateway = NewGateway();
+
+        for (var index = 1; index <= 10; index++)
+        {
+            var path = MediaMtxPath.For(CameraIdentifier.From(Guid.CreateVersion7()));
+
+            await gateway.AddPathAsync(path, $"rtsp://10.0.8.{index}/h264", CancellationToken.None);
+            var runtime = await gateway.GetAllPathsHealthAsync(CancellationToken.None);
+
+            runtime.Keys.ShouldContain(path);
+        }
+    }
+
     private MediaMtxRtspGateway NewGateway() =>
         new(aspire.CreateMediaMtxApiClient(), NullLogger<MediaMtxRtspGateway>.Instance);
 
