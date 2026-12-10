@@ -604,3 +604,226 @@ describe('CameraViewer tells its owner when it is live or a refusal lifts (revie
     expect(onLifted).not.toHaveBeenCalled();
   });
 });
+
+/** Each case pins one property of a 401 on the ladder that the cases above leave open. */
+describe('A 401 on the ladder meets the session edges', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+  let infoSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakePeerConnection.instances = [];
+    (globalThis as unknown as { RTCPeerConnection: typeof FakePeerConnection }).RTCPeerConnection = FakePeerConnection;
+    fetchMock = vi.fn().mockResolvedValue(sdpResponse('http://sfu.test/cam-42/whep/session-1'));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    streamHealthByCamera = {};
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    cleanup();
+    delete (window.HTMLVideoElement.prototype as unknown as Record<string, unknown>)['getVideoPlaybackQuality'];
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function resilienceLines(transition: string) {
+    return infoSpy.mock.calls.filter(
+      (call: unknown[]) =>
+        call[0] === '[resilience]' && (call[1] as { transition?: unknown } | undefined)?.transition === transition,
+    );
+  }
+
+  function postsTo(cameraIdentifier: string) {
+    return fetchMock.mock.calls.filter(
+      ([url, init]) =>
+        String(url).includes(`/${cameraIdentifier}/`) && (init as RequestInit | undefined)?.method !== 'DELETE',
+    ).length;
+  }
+
+  function expectLive() {
+    for (const label of ['Connecting…', 'Reconnecting…', 'Access refused', 'Viewer error']) {
+      expect(screen.queryByText(label), `expected the tile to be Live, but it shows "${label}"`).toBeNull();
+    }
+  }
+
+  it('Ends the ladder in refusal when a retry after a 401 is answered 403, and makes no further POST', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValue(errorResponse(403, 'forbidden'));
+    setHealth('cam-42', 'Healthy');
+    const onRefused = vi.fn();
+    render(
+      <CameraViewer
+        cameraIdentifier="cam-42"
+        getToken={async () => 'token'}
+        stream={streamHealthByCamera['cam-42']}
+        onRefused={onRefused}
+      />,
+    );
+    await flushMicrotasks();
+    expect(screen.getByText('Reconnecting…')).toBeVisible();
+
+    await advance(1000);
+    await flushMicrotasks();
+
+    expect(screen.getByText('Access refused')).toBeVisible();
+    expect(onRefused).toHaveBeenCalledTimes(1);
+    expect(onRefused).toHaveBeenCalledWith('forbidden');
+    expect(resilienceLines('whep-unauthorized')).toHaveLength(1);
+    expect(resilienceLines('whep-refused')).toHaveLength(1);
+
+    await advance(60_000);
+    expect(postsTo('cam-42')).toBe(2);
+  });
+
+  it("Does not let a 401 retry armed for the previous camera tear down the next camera's live session", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('/cam-42/')
+        ? errorResponse(401, 'unauthorized')
+        : sdpResponse('http://sfu.test/cam-43/whep/session-1'),
+    );
+    setHealth('cam-42', 'Healthy');
+    setHealth('cam-43', 'Healthy');
+    const view = renderViewer('cam-42');
+    await flushMicrotasks();
+    expect(screen.getByText('Reconnecting…')).toBeVisible();
+
+    view.rerender(viewer('cam-43'));
+    await flushMicrotasks();
+    act(() => FakePeerConnection.lastInstance().setConnectionState('connected'));
+    await flushMicrotasks();
+    expectLive();
+
+    await advance(60_000);
+    await flushMicrotasks();
+
+    expect(postsTo('cam-43'), "cam-42's pending retry must not reopen cam-43's session").toBe(1);
+    expect(postsTo('cam-42')).toBe(1);
+    expectLive();
+  });
+
+  /**
+   * Four refusals climb the ladder (1, 2, 4, 8 s), the fifth offer is admitted and
+   * goes live by `goLive`, the session fails ten minutes later, and every later
+   * offer is refused 401. The two callers differ only in how the browser proves Live.
+   */
+  async function expectFirstStepAfterLive(goLive: () => Promise<void>) {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValueOnce(sdpResponse('http://sfu.test/cam-42/whep/session-1'))
+      .mockResolvedValue(errorResponse(401, 'unauthorized'));
+    setHealth('cam-42', 'Healthy');
+    renderViewer();
+    await flushMicrotasks();
+
+    for (const step of [1000, 2000, 4000, 8000]) {
+      await advance(step);
+      await flushMicrotasks();
+    }
+    expect(postsTo('cam-42')).toBe(5);
+    await goLive();
+    expectLive();
+
+    await advance(10 * 60_000);
+    act(() => FakePeerConnection.lastInstance().setConnectionState('failed'));
+    await flushMicrotasks();
+
+    // First step again: 1 s, not the 15 s cap the four refusals had climbed towards.
+    await advance(999);
+    expect(postsTo('cam-42')).toBe(5);
+    await advance(1);
+    await flushMicrotasks();
+    expect(postsTo('cam-42')).toBe(6);
+
+    // That retry is refused 401, so the next step is 2 s.
+    await advance(1999);
+    expect(postsTo('cam-42')).toBe(6);
+    await advance(1);
+    await flushMicrotasks();
+    expect(postsTo('cam-42')).toBe(7);
+  }
+
+  it('Starts the ladder at its first step again for a 401 that follows a live session, where the browser cannot count frames', async () => {
+    await expectFirstStepAfterLive(async () => {
+      act(() => FakePeerConnection.lastInstance().setConnectionState('connected'));
+      await flushMicrotasks();
+    });
+  });
+
+  it('Starts the ladder at its first step again for a 401 that follows a live session, where the browser counts frames', async () => {
+    let producedFrames = 0;
+    Object.defineProperty(window.HTMLVideoElement.prototype, 'getVideoPlaybackQuality', {
+      configurable: true,
+      value: () => ({ totalVideoFrames: producedFrames }),
+    });
+
+    await expectFirstStepAfterLive(async () => {
+      act(() => FakePeerConnection.lastInstance().setConnectionState('connected'));
+      await flushMicrotasks();
+      producedFrames = 1;
+      await advance(250);
+    });
+  });
+
+  it('Stays on the ladder when the token source throws between two attempts, and presents the token it yields next', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValue(sdpResponse('http://sfu.test/cam-42/whep/session-1'));
+    setHealth('cam-42', 'Healthy');
+    const getToken = vi
+      .fn<() => Promise<string | null>>()
+      .mockResolvedValueOnce('stale')
+      .mockRejectedValueOnce(new Error('token source unavailable'))
+      .mockResolvedValue('renewed');
+    renderViewer('cam-42', getToken);
+    await flushMicrotasks();
+
+    await advance(1000);
+    await flushMicrotasks();
+
+    expect(getToken).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Reconnecting…')).toBeVisible();
+    expect(screen.queryByText('Access refused')).toBeNull();
+    expect(postsTo('cam-42')).toBe(1);
+
+    await advance(2000);
+    await flushMicrotasks();
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method !== 'DELETE');
+    expect(posts).toHaveLength(2);
+    expect((posts[1]![1] as { headers: Record<string, string> }).headers.Authorization).toBe('Bearer renewed');
+    act(() => FakePeerConnection.lastInstance().setConnectionState('connected'));
+    await flushMicrotasks();
+    expectLive();
+  });
+
+  it('Logs nothing and arms no timer when a 401 lands after the tile has unmounted', async () => {
+    let answer: (response: ReturnType<typeof errorResponse>) => void = () => undefined;
+    fetchMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    setHealth('cam-42', 'Healthy');
+    const view = renderViewer();
+    await flushMicrotasks();
+    expect(postsTo('cam-42')).toBe(1);
+
+    view.unmount();
+    // Relative, not zero: jsdom queues its own task for the element's `muted` attribute.
+    const timersAfterUnmount = vi.getTimerCount();
+    answer(errorResponse(401, 'unauthorized'));
+    await flushMicrotasks();
+
+    expect(resilienceLines('whep-unauthorized')).toHaveLength(0);
+    expect(vi.getTimerCount(), 'a late 401 must not arm a retry').toBe(timersAfterUnmount);
+    await advance(60_000);
+    expect(postsTo('cam-42')).toBe(1);
+  });
+});
