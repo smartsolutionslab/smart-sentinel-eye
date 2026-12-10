@@ -45,7 +45,8 @@ function crashEvents(infoSpy: MockInstance<typeof console.info>): ResilienceEven
 describe('kiosk router crash containment', () => {
   let infoSpy: MockInstance<typeof console.info>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await router.navigate('/oidc/callback', { replace: true });
     window.sessionStorage.clear();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
