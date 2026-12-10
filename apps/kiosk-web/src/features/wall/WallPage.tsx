@@ -157,7 +157,7 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
   // review). The fallback is reserved for when there is truly nothing to
   // show yet.
   if (data === undefined) {
-    if (isLoading) {
+    if (isLoading && error === undefined) {
       return <FullScreen message="Loading wall…" />;
     }
     return (
