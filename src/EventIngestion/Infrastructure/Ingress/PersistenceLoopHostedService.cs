@@ -272,7 +272,7 @@ public sealed partial class PersistenceLoopHostedService(
                 failingSince.Remove(identifier);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
             // The sender was not told. It still holds its copy, so the event is
             // safe; what is at risk is a duplicate on redelivery, which the
@@ -317,7 +317,7 @@ public sealed partial class PersistenceLoopHostedService(
             logger.IngestAbandoned(envelope.Identifier, envelope.Fab, reason);
             return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
             // The honest hole, left open on purpose: when the database is away
             // this write fails for the same reason as the event write. The
@@ -368,7 +368,7 @@ public sealed partial class PersistenceLoopHostedService(
                 new IngestEventBatchCommand([.. arrived.Select(delivery => delivery.Envelope)]),
                 cancellationToken));
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
             logger.BatchFellBackToSingles(arrived.Count, ex);
             return Option<IngestEventBatchResult>.None;
@@ -407,7 +407,7 @@ public sealed partial class PersistenceLoopHostedService(
                 ? Ending.Stored
                 : Ending.Rejected(Because(result.Error));
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
             NoteFailure(envelope.Identifier);
             if (IsMissingPartition(ex))
@@ -523,4 +523,8 @@ public sealed partial class PersistenceLoopHostedService(
             inner.SqlState == PostgresErrorCodes.CheckViolation,
         _ => false,
     };
+
+    // A cancellation raised by a token this loop does not own (HttpClient timeout, resilience pipeline) is a failure, not a shutdown.
+    private static bool IsShutdown(Exception exception, CancellationToken cancellationToken) =>
+        exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 }
