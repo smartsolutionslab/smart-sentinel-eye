@@ -256,6 +256,8 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       logResilienceEvent('stream', 'stream-read-refused', { cameraIdentifier });
       // Otherwise the last decoded frame stays under the scrim.
       videoEl.srcObject = null;
+      // Recovery restarts the backoff ladder, as a camera swap does.
+      attemptRef.current = 0;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- see the offline branch
       transitionTo('error', READ_REFUSED_MESSAGE);
       return undefined;
