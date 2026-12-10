@@ -46,7 +46,7 @@ foundational work and nothing to fan out.
 The five tests from T004 stay green under three plausible wrong fixes, so the adversary added eight tests (19 cases) in
 `tests/AuditObservability.Application.Tests/Retention/AuditRetentionAdversarialTests.cs`, over the new fake
 `tests/AuditObservability.Application.Tests/Fakes/ScriptedRetention.cs` (`ScriptedRetention`, `RetentionOperation`, `RetentionCall`).
-All 19 are red on `28ef8d89` and pass under the planned fix. The engineer may not edit, skip or relax any of them, or the fake. T1-T8
+On `28ef8d89`, 14 are red and 5 are green guards (T5 and the theory's four `DatabaseError` rows). All 19 pass under the planned fix. The engineer may not edit, skip or relax any of them, or the fake. T1-T8
 are the adversary's labels, not task IDs.
 
 - **T1** `A_database_error_on_a_tick_pass_after_a_clean_startup_pass_does_not_stop_the_host`: pins a fix that guards only the

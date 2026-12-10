@@ -123,8 +123,9 @@ message type.
 ## Success criteria
 
 - **SC-001** The three red tests (plan, *Tests*) fail on `develop` for the stated reasons and pass after the fix. The two guards pass
-  both before and after. The adversary's eight tests (19 cases, `AuditRetentionAdversarialTests.cs`, commit `ef9a7ab8`) are red on
-  `28ef8d89` and pass after the fix, **unmodified** (tasks.md).
+  both before and after. The adversary's eight tests (19 cases, `AuditRetentionAdversarialTests.cs`, commit `ef9a7ab8`) are 14 red and
+  5 green guards on `28ef8d89`. The 5 guards are T5 and the theory's four `DatabaseError` rows. All 19 pass after the fix,
+  **unmodified** (tasks.md).
 - **SC-002** Counterfactual: removing the filter from the new pass wrapper, which gives the verbatim `IdempotencyReservationSweep`
   shape, turns the token-less-OCE test red again.
 - **SC-003** `dotnet build -c Release` is clean. The Application project's coverage stays at or above 80 % (ADR-0065).
