@@ -173,6 +173,14 @@ internal sealed class FakeBlobState(Calls calls)
 
     public Exception? StageFailsWith { get; set; }
 
+    /// <summary>Thrown by the first <c>Stage</c> only; used with <see cref="LaterStagesFailWith"/>.</summary>
+    public Exception? FirstStageFailsWith { get; set; }
+
+    /// <summary>Thrown by every <c>Stage</c> after the first, when <see cref="FirstStageFailsWith"/> is set.</summary>
+    public Exception? LaterStagesFailWith { get; set; }
+
+    public List<string> StagedBlockIdentifiers { get; } = [];
+
     public Exception? CommitFailsWith { get; set; }
 
     public byte[]? StoredHash { get; set; }
@@ -231,6 +239,12 @@ internal sealed class FakeBlobState(Calls calls)
         await content.CopyToAsync(copy, cancellationToken);
         var bytes = copy.ToArray();
         Pieces.Add(new StoragePiece(bytes.Length, options?.TransferValidation?.ChecksumAlgorithm));
+        StagedBlockIdentifiers.Add(blockId);
+        if (FirstStageFailsWith is not null)
+        {
+            throw StagedBlockIdentifiers.Count == 1 ? FirstStageFailsWith : LaterStagesFailWith ?? FirstStageFailsWith;
+        }
+
         if (StageFailsWith is not null)
         {
             throw StageFailsWith;
