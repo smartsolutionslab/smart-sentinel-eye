@@ -9,6 +9,9 @@ before the lane had delivered anything
 **Amended:** 2026-09-05 — phase 7 no longer waits for CI; PRs are parked
 and merged when their checks conclude (see *The lane does not wait for
 CI*). The green condition is unchanged
+**Amended by:** ADR-0194 (2026-12-10) — "CI has passed" means the PR run's `verdict` check is green on the head SHA; the run covers
+what the diff reaches, and a full run on `develop` covers the rest. A red `develop` stops the lane's merges, and the lane never changes
+branch protection. In force from the spec 506 PRs that change the lane's briefs.
 
 **Supersedes:** —
 **Superseded by:** —
