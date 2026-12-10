@@ -88,4 +88,93 @@ public partial class PersistenceLoopHostedServiceTests
             entry.Level == LogLevel.Warning && entry.Message.StartsWith("Could not acknowledge", StringComparison.Ordinal));
         completion.Stored.ShouldBe(1, "a shutdown is not a failed acknowledgement, so it is not retried");
     }
+
+    [Fact]
+    public async Task Stopping_the_service_mid_batch_store_is_a_shutdown_not_a_store_failure()
+    {
+        RecordingCompletion completion = new();
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        Harness harness = new(Delivery("a", completion)) { Logger = logger, BlockSaveUntilStopped = true };
+
+        await harness.RunUntilAsync(() => harness.Attempts >= 1, TokenlessTimeout);
+
+        harness.ExecuteTask.ShouldNotBeNull().IsCompletedSuccessfully.ShouldBeTrue();
+        logger.Entries.ShouldContain(entry =>
+            entry.Level == LogLevel.Information && entry.Message == "Persistence loop stopping (cancellation).");
+        logger.Entries.ShouldNotContain(entry => entry.Message.Contains("could not be stored together", StringComparison.Ordinal));
+        logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Error);
+        harness.Attempts.ShouldBe(1, "a shutdown does not fall back to storing one at a time");
+    }
+
+    [Fact]
+    public async Task A_cancelled_acknowledgement_no_token_of_ours_raised_is_logged_as_a_failed_acknowledgement()
+    {
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        RecordingCompletion cancelled = new() { ThrowOnStoredWith = new OperationCanceledException() };
+        Harness harness = new(Delivery("a", cancelled)) { Logger = logger };
+
+        await harness.RunUntilAsync(() => logger.Entries.Any(IsAcknowledgementWarning), TokenlessTimeout);
+
+        logger.Entries.ShouldContain(entry => IsAcknowledgementWarning(entry));
+    }
+
+    [Fact]
+    public async Task A_batch_store_cancelled_by_no_token_of_ours_is_logged_as_a_fallback()
+    {
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        RecordingCompletion completion = new();
+        Harness harness = new(Delivery("a", completion))
+        {
+            Logger = logger,
+            SaveFailures = [new OperationCanceledException()],
+        };
+
+        await harness.RunUntilAsync(() => completion.Stored == 1, TokenlessTimeout);
+
+        logger.Entries.ShouldContain(entry =>
+            entry.Message.Contains("could not be stored together", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_single_store_cancelled_by_no_token_of_ours_is_logged_as_a_faulted_dispatch()
+    {
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        RecordingCompletion completion = new();
+        Harness harness = new(Delivery("a", completion))
+        {
+            Logger = logger,
+            SaveFailures = [new InvalidOperationException("scripted persistence failure"), new OperationCanceledException()],
+            Window = TimeSpan.FromMinutes(1),
+        };
+
+        await harness.RunUntilAsync(() => completion.Stored == 1, TokenlessTimeout);
+
+        logger.Entries.Count(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Message.StartsWith("Ingest dispatch faulted", StringComparison.Ordinal))
+            .ShouldBe(1, "the cancelled single store is a failure like any other");
+    }
+
+    [Fact]
+    public async Task A_dead_letter_write_cancelled_by_no_token_of_ours_is_logged_as_a_failed_record()
+    {
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        RecordingCompletion completion = new();
+        Harness harness = new(Delivery("refused", completion))
+        {
+            Logger = logger,
+            DeclareStrictForMunichPlc = true,
+            DeadLetterSaveFailures = [new OperationCanceledException()],
+        };
+
+        await harness.RunUntilAsync(() => completion.Abandoned >= 1, TokenlessTimeout);
+
+        logger.Entries.ShouldContain(entry =>
+            entry.Level == LogLevel.Error
+            && entry.Message.StartsWith("Could not record", StringComparison.Ordinal));
+    }
+
+    private static bool IsAcknowledgementWarning((LogLevel Level, string Message) entry) =>
+        entry.Level == LogLevel.Warning
+        && entry.Message.StartsWith("Could not acknowledge", StringComparison.Ordinal);
 }

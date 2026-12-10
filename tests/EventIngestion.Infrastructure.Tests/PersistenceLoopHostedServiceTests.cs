@@ -512,6 +512,9 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Exceptions thrown by successive dead-letter saves, before one succeeds.</summary>
         public IReadOnlyList<Exception> DeadLetterSaveFailures { get; init; } = [];
 
+        /// <summary>Holds every event-repository save open until the loop is stopped.</summary>
+        public bool BlockSaveUntilStopped { get; init; }
+
         /// <summary>Where the loop writes, when a test asserts on what it said.</summary>
         public ILogger<PersistenceLoopHostedService>? Logger { get; init; }
 
@@ -555,6 +558,7 @@ public partial class PersistenceLoopHostedServiceTests
             repository.FailuresBeforeSuccess = FailuresBeforeSuccess;
             repository.PoisonPayload = PoisonPayload;
             repository.SaveFailures = SaveFailures;
+            repository.BlockUntilStopped = BlockSaveUntilStopped;
             deadLetters.SaveFailures = DeadLetterSaveFailures;
 
             ServiceCollection services = new();
@@ -652,6 +656,8 @@ public partial class PersistenceLoopHostedServiceTests
 
         public IReadOnlyList<Exception> SaveFailures { get; set; } = [];
 
+        public bool BlockUntilStopped { get; set; }
+
         private readonly List<EventAggregate> pending = [];
 
         public Task<Option<EventAggregate>> GetByIdentifierAsync(
@@ -680,9 +686,14 @@ public partial class PersistenceLoopHostedServiceTests
         /// single pending event would let a poisoned delivery be stored simply
         /// because a healthy one was added after it.
         /// </summary>
-        public Task SaveAsync(CancellationToken cancellationToken)
+        public async Task SaveAsync(CancellationToken cancellationToken)
         {
             Attempts++;
+
+            if (BlockUntilStopped)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
 
             if (Attempts <= SaveFailures.Count)
             {
@@ -702,7 +713,6 @@ public partial class PersistenceLoopHostedServiceTests
 
             stored.AddRange(pending);
             pending.Clear();
-            return Task.CompletedTask;
         }
     }
 
