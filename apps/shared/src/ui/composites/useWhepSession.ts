@@ -403,6 +403,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       if (cause instanceof WhepError && cause.kind === 'unauthorized') {
         // Not renewed here: the stream read's 401 handling owns renewal, and the
         // retry reads the token current at POST time (ADR-0133).
+        // A refused POST creates no session, so a retry duplicates nothing (ADR-0143).
         logResilienceEvent('stream', 'whep-unauthorized', { cameraIdentifier });
         scheduleRetry(UNAUTHORIZED_MESSAGE);
         return;
