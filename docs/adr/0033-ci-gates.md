@@ -3,6 +3,9 @@
 **Status:** Accepted
 **Date:** 2026-05-25
 **Amended by:** ADR-0103 — integration tests run on the Aspire fixture only (no Testcontainers).
+**Amended by:** ADR-0194 (2026-12-10) — a pull request runs the checks its diff reaches, plus the guards that always run; every push to
+`develop` and `main`, and a nightly run, run everything. A bug outside a PR's selection is found by the next full run on `develop`, not at
+release.
 
 ## Context
 

@@ -1,8 +1,8 @@
 # ADR-0194: A pull request runs what its diff reaches; develop and a nightly run run everything
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-10, at spec 506's Plan gate)
 **Date:** 2026-12-10
-**Amends (on acceptance):** ADR-0033 (gates on every code PR), ADR-0065 (the coverage gate on a partial run), ADR-0144 (what "CI has passed" means, and the merge read)
+**Amends:** ADR-0033 (gates on every code PR), ADR-0065 (the coverage gate on a partial run), ADR-0144 (what "CI has passed" means, and the merge read)
 **Relates to:** ADR-0028 (the unfiltered `pull_request` trigger stays), ADR-0029 (required checks, restored by §9), ADR-0037 (phase 7's "CI green"), ADR-0087 (each commit stands alone; bisect), ADR-0103 (an integration run boots the whole AppHost), ADR-0109 (`ci.yml` is a contention file)
 **Specified by:** `specs/506-ci-runs-what-the-diff-reaches/spec.md`
 **Supersedes:** —
@@ -134,8 +134,10 @@ way past the review requirement, never past a red, missing or pending verdict.
 
 ### 10. A red full run on `develop` stops the line (answered at the spec 506 gate)
 
-A full run on `develop` that fails gets one automatic re-run of its failed jobs, and both attempts are kept (ADR-0150's CI-load
-failures). If the re-run does not clear it, `develop` is red, and the autonomous lane stops merging: it merges no PR, a fix included,
+A full run on `develop` that fails gets one re-run of its failed jobs before it counts as red, and both attempts are kept (ADR-0150's
+CI-load failures). The re-run is started by the status command that the lane runs before every merge, and that a human can run, not by
+a second workflow. That keeps `ci.yml` the only workflow and keeps `actions: write` out of every job that does not cancel its own run.
+The cost, accepted at the Plan gate, is that a red nightly run waits for its re-run until someone asks for `develop`'s status. If the re-run does not clear it, `develop` is red, and the autonomous lane stops merging: it merges no PR, a fix included,
 until a full run on `develop` concludes green. Green PRs stay parked, and at the cap of three the lane takes no new issue. The lane
 opens one tracking issue, `ci: develop is red`, or comments on it if it is open, with the run, the failing jobs and the commit range
 since the last green full run. A human assigns the fix. The lane does not enrol one; if a human enrols it, the lane may deliver it as
@@ -200,13 +202,15 @@ exactly one AppHost boot line, and a second workflow would need its own.
 
 ## Implementation Notes
 
-- **On acceptance**, add an "Amended by ADR-0194" line to the headers of ADR-0033, ADR-0065 and ADR-0144. In ADR-0144, the sentence that
+- **Done on acceptance (2026-12-10):** an "Amended by: ADR-0194" line in the headers of ADR-0033, ADR-0065 and ADR-0144. In ADR-0144,
+  the sentence that
   says the `pull_request` trigger "fires the full set — build, coverage gate, Docker integration tests, and a full-stack Playwright e2e"
   becomes historical. The merge condition ("a cancelled, skipped-required or failed check is not green") is read through the verdict (§6).
 - **ADR-0033's own text has drifted.** It names `paths-ignore`, a gitleaks job and a container-smoke job, and none of them exists. Its row
   "Tiered gates … rejected — bugs … are discovered only at release time" does not describe this decision: bugs outside a selection are
   found on the next full run on `develop`, not at release.
-- **Proposed CLAUDE.md changes.** These are not applied by this ADR. They are made when it is accepted.
+- **CLAUDE.md changes.** Each is applied in the spec 506 PR that makes it true, not before: the lane paragraph with the
+  red-`develop` stop (plan §12, PR 2), and the stacked-PR and "passed" sentences with selection switching on (PR 4).
   - Lines 63–65. Replace "Stacked PRs do get the full check set — `ci.yml`'s `pull_request` trigger is deliberately unfiltered, because a
     stacked PR's base is itself unreviewed code. Do not narrow it back to `[develop, main]`." with: "Stacked PRs get a CI run on every
     push — `ci.yml`'s `pull_request` trigger is deliberately unfiltered, because a stacked PR's base is itself unreviewed code. Do not
@@ -222,8 +226,13 @@ exactly one AppHost boot line, and a second workflow would need its own.
     `develop` is green. It opens or updates the one `ci: develop is red` issue, and a human assigns the fix. The verdict is the required
     check on `develop` and `main`, but `--admin` bypasses it, so the lane merges only on a green verdict for the head SHA, and never
     changes branch protection."
-- **On acceptance, a human applies §9**: the verdict as the one required check on `develop` and `main`, after the verdict job has
-  reported on `develop`. Spec 506's verification note records the protection as read back from the API.
+- **§9 is applied after spec 506's PR 1 merges** and its verdict has reported green on `develop`. The orchestrator applies it, with the
+  owner's go-ahead given at that point, to `develop` and `main`: the check `verdict`, pinned to GitHub Actions, with `strict: false`.
+  Spec 506's verification note records the protection as read back from the API.
+- **Done at the Plan gate (2026-12-10):** the repository setting "Allow GitHub Actions to create and approve pull requests" is switched
+  off, at the owner's request; read back as `can_approve_pull_request_reviews: false`. Until then a workflow token could approve a PR,
+  and with one required review that was a way around review. The default workflow token is still `write` at repository level; spec
+  506's PR 1 limits every `ci.yml` job to `contents: read`, plus what each job needs.
 - `.claude/agents/infra-engineer.md` and `.claude/agents/infra-reviewer.md` list the CI jobs, and AgentBriefClaimTests holds them to the
   workflow. `.claude/commands/next-issue.md` and `deliver-board.md` describe CI as "the full check set" and spell out the merge read. All
   four change in the same commit as the workflow they describe.
