@@ -267,7 +267,9 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         await AddMediaMtxPathAsync(mediaMtx, path, persisted);
         await aspire.ResetMediaMtxAsync();
 
-        var counters = await RunSweepAsync(minimumPasses: 5);
+        var counters = await RunSweepAsync(
+            sweepCounters => sweepCounters.Lists >= 5
+                && (sweepCounters.AddTicks.Count == 0 || sweepCounters.Lists >= sweepCounters.AddTicks[0] + 3));
 
         (await ListMediaMtxPathNamesAsync(mediaMtx)).ShouldContain(path.Value);
         (await ReadConfiguredSourceAsync(mediaMtx, path)).ShouldBe(persisted);
@@ -334,7 +336,10 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         counters.Adds.ShouldBe(0);
     }
 
-    private async Task<SweepCounters> RunSweepAsync(int minimumPasses, SweepCounters? counters = null)
+    private Task<SweepCounters> RunSweepAsync(int minimumPasses, SweepCounters? counters = null) =>
+        RunSweepAsync(sweepCounters => sweepCounters.Lists >= minimumPasses, counters);
+
+    private async Task<SweepCounters> RunSweepAsync(Func<SweepCounters, bool> done, SweepCounters? counters = null)
     {
         var connection = await aspire.App
             .GetConnectionStringAsync(AspireFixture.StreamDistributionConnectionName);
@@ -370,7 +375,7 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
 
         await sweep.StartAsync(CancellationToken.None);
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (counters.Lists < minimumPasses)
+        while (!done(counters))
         {
             if (DateTime.UtcNow > deadline)
             {
