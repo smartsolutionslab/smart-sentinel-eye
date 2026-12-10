@@ -106,7 +106,7 @@ Format: `[ID] [P?] [Story] description: files`
 - [ ] T016 [P] [US2] Plan D6 and docs. Add one comment line at `useWhepSession.ts:383-385`: *a refused POST creates no session, so a retry duplicates nothing (ADR-0143)*. Change `problemDetail.ts`'s `isForbidden` / `isNotFound` docs (`:44-46`, `:60-61`) to name `CameraViewer` as the second reader. Comment-only, so it may land with T014 if the engineer prefers one commit to the file.
       Files: `apps/shared/src/ui/composites/useWhepSession.ts`, `apps/shared/src/api/problemDetail.ts`
 - [x] T017 [US1] FR-016: kiosk renewer holds `renewalInFlight` for `CAUSE_SETTLING_MS` after a null renewal (`useSessionExpiry.ts`); the two `useSessionExpiry.test.ts` cases are green.
-- [ ] T013 [US1+US2] Gates: `prettier --check`, eslint and `tsc --noEmit` for `apps/shared`, `apps/kiosk-web`, `apps/management-web` and `apps/management-cameras`, plus their vitest suites. Every T001–T003 and T005–T007 red case is now green, and every T004 and T009 case is still green **unmodified**. Quote the outputs. Depends on T010–T016.
+- [x] T013 [US1+US2] Gates: `prettier --check`, eslint and `tsc --noEmit` for `apps/shared`, `apps/kiosk-web`, `apps/management-web` and `apps/management-cameras`, plus their vitest suites. Every T001–T003 and T005–T007 red case is now green, and every T004 and T009 case is still green **unmodified**. Quote the outputs. Depends on T010–T016.
 
 ## Phase 5: verify
 
