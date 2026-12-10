@@ -29,9 +29,12 @@ its children; move `DevCrashTrigger` into that root route's element so the manua
 ```tsx
 export function RouteCrashRecovery() {
   const error = useRouteError();
+  const logged = useRef<unknown>(NOTHING_LOGGED); // module-level Symbol, so a thrown undefined still logs
 
-  useEffect(() => {
-    logResilienceEvent('crash', 'render-error', { message: describeRouteError(error) });
+  useLayoutEffect(() => {
+    if (logged.current === error) return;
+    logged.current = error;
+    logResilienceEvent('crash', 'render-error', { message: describeRouteError(error), path: window.location.pathname });
   }, [error]);
 
   return <KioskCrashRecovery />;
@@ -39,8 +42,9 @@ export function RouteCrashRecovery() {
 ```
 
 `describeRouteError`: `isRouteErrorResponse(error)` → `` `${error.status} ${error.statusText}` ``; `Error` → `.message`; otherwise
-`String(error)` (FR-003). Logged in an effect, as `KioskCrashRecovery` logs `reload-scheduled`, so a production render logs once per
-caught error. management-web's `SurfaceCrash` logs in its render body; the effect is chosen here because FR-003 says *exactly one*.
+`String(error)` (FR-003). Logged in a layout effect, which runs before the child's passive effect that logs `reload-scheduled`, so `render-error` precedes it.
+A ref latch seeded with a unique sentinel (not `undefined`) keeps StrictMode's second run from logging twice and still logs a thrown
+`undefined`. `path` is `window.location.pathname`, the same value `App.tsx`'s boundary logs.
 
 **2. `apps/kiosk-web/src/app/router.tsx`**: wrap the existing four route objects, byte-for-byte unchanged, as children of one pathless
 root route.
@@ -110,6 +114,8 @@ Harness:
 | R4 | An address no route matches shows the recovery screen and logs 404 Not Found | `/no-such-route` | "Recovering…" heading; one `render-error` event with `message: '404 Not Found'` | **Red**: React Router's default 404 screen renders |
 | G1 | A route that renders cleanly shows its page and logs no crash | `/` | `findByText('picker')`; no "Recovering…" heading; zero `render-error` events | **Green** before and after (guard against an over-eager error element or trigger) |
 
+Further tests: `router.test.tsx` also covers `render-error` logged once, before `reload-scheduled`, with `path`; `RouteCrashRecovery.undefined.test.tsx` covers a thrown `undefined`; `App.boundary.test.tsx` covers the app boundary logging `path`.
+
 R3 also depends on `import.meta.env.DEV` being true under Vitest, which it is (mode `test`).
 
 **Must pass unmodified**: `apps/kiosk-web/src/features/recovery/KioskCrashRecovery.test.tsx` (the ladder), `apps/kiosk-web/src/App.test.tsx`
@@ -128,5 +134,4 @@ Spec 011 quickstart §4 step 2, now through the route path: on the dev stack, op
 ## Risks
 
 - **A1 (no-match → reload ladder)**: a mistyped kiosk address reloads once a minute instead of showing a 404. Accepted in spec.md.
-- **StrictMode in development** double-invokes effects, so a dev build may log `render-error` twice. Production does not. R2 runs without
-  StrictMode, as `KioskCrashRecovery.test.tsx` does.
+- **StrictMode in development** double-invokes effects; the sentinel latch keeps `render-error` to one log per error.
