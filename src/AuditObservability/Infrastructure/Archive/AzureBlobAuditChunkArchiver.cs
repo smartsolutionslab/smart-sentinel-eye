@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using Azure.Storage.Blobs.Specialized;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,19 +17,8 @@ using AuditEventEntity = SmartSentinelEye.AuditObservability.Domain.AuditEvent.A
 namespace SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 
 /// <summary>
-/// Production <see cref="IAuditChunkArchiver"/>: streams every
-/// row in the chunk to a gzipped NDJSON blob on Azure Blob Storage
-/// (Azurite emulator in dev/CI, spec 009 ADR-0101, ADR-0155), with
-/// a Content-MD5 checksum the service verifies on upload and the
-/// archiver re-checks against the blob's stored content hash.
-///
-/// <para>
-/// Idempotent: if a blob at the expected key already exists and
-/// its stored content hash matches the freshly-computed MD5, the
-/// archiver short-circuits with
-/// <see cref="ChunkArchiveResult.AlreadyArchived"/> set —
-/// safe to re-run after a mid-flight failure.
-/// </para>
+/// Streams a chunk's rows as gzipped NDJSON into a staged block blob; idempotent on the stored
+/// content hash (ADR-0101, ADR-0155).
 /// </summary>
 public sealed class AzureBlobAuditChunkArchiver(
     BlobServiceClient blobServiceClient,
@@ -38,7 +27,8 @@ public sealed class AzureBlobAuditChunkArchiver(
     ILogger<AzureBlobAuditChunkArchiver> logger) : IAuditChunkArchiver
 {
     public async Task<ChunkArchiveResult> ArchiveChunkAsync(
-        AuditChunk chunk, CancellationToken cancellationToken)
+        AuditChunk chunk,
+        CancellationToken cancellationToken)
     {
         Ensure.That(chunk).IsNotNull();
 
@@ -47,75 +37,81 @@ public sealed class AzureBlobAuditChunkArchiver(
         await container.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
 
         var objectKey = BuildObjectKey(opts.ObjectKeyTemplate, chunk);
-        var blob = container.GetBlobClient(objectKey);
+        var blob = container.GetBlockBlobClient(objectKey);
 
-        await using var context =
-            await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var rows = await context.AuditEvents
-            .Where(auditEvent => auditEvent.OccurredAt >= chunk.OccurredFrom && auditEvent.OccurredAt < chunk.OccurredUntil)
-            .ToListAsync(cancellationToken);
-
-        using MemoryStream payload = new();
-        await WriteNdjsonAsync(payload, rows);
-
-        payload.Position = 0;
-#pragma warning disable CA5351, S4790 // Content-MD5 is an integrity check, not a security primitive.
-        var md5Bytes = MD5.HashData(payload.ToArray());
-#pragma warning restore CA5351, S4790
-        var contentMd5 = Convert.ToHexStringLower(md5Bytes);
-
-        // Idempotency: a previous successful run leaves the blob
-        // in place; only re-upload if it's missing or the
-        // checksum drifted.
-        var existingContentHash = await TryGetContentHashAsync(blob, cancellationToken);
-        if (existingContentHash is not null && existingContentHash.AsSpan().SequenceEqual(md5Bytes))
+        var storedHash = await TryGetContentHashAsync(blob, cancellationToken);
+        if (storedHash is not null)
         {
-            logger.ChunkAlreadyArchived(chunk.ChunkIdentifier, objectKey);
-            return new ChunkArchiveResult(objectKey, contentMd5, rows.Count, AlreadyArchived: true);
-        }
-
-        payload.Position = 0;
-        await UploadPayloadAsync(blob, payload, md5Bytes, cancellationToken);
-
-        logger.ArchivedAuditChunk(chunk.ChunkIdentifier, rows.Count, objectKey);
-
-        return new ChunkArchiveResult(objectKey, contentMd5, rows.Count, AlreadyArchived: false);
-    }
-
-    private static async Task WriteNdjsonAsync(MemoryStream payload, List<AuditEventEntity> rows)
-    {
-        await using (GZipStream gz = new(payload, CompressionLevel.Optimal, leaveOpen: true))
-        await using (StreamWriter writer = new(gz))
-        {
-            foreach (var row in rows)
+            await using var hashOnly = HashingBlockSink.HashOnly();
+            var (existingMd5, existingRows) = await WriteChunkAsync(chunk, hashOnly, cancellationToken);
+            if (existingMd5.AsSpan().SequenceEqual(storedHash))
             {
-                await writer.WriteLineAsync(
-                    JsonSerializer.Serialize(BlobAuditRow.From(row)));
+                logger.ChunkAlreadyArchived(chunk.ChunkIdentifier, objectKey);
+                return new ChunkArchiveResult(
+                    objectKey,
+                    Convert.ToHexStringLower(existingMd5),
+                    existingRows,
+                    AlreadyArchived: true);
             }
         }
+
+        await using var sink = HashingBlockSink.StagingTo(blob);
+        var (md5, rowCount) = await WriteChunkAsync(chunk, sink, cancellationToken);
+        CommitBlockListOptions commitOptions = new()
+        {
+            HttpHeaders = new BlobHttpHeaders
+            {
+                ContentType = "application/x-ndjson",
+                ContentHash = md5,
+            },
+        };
+        await blob.CommitBlockListAsync(sink.BlockIdentifiers, commitOptions, cancellationToken);
+
+        logger.ArchivedAuditChunk(chunk.ChunkIdentifier, rowCount, objectKey);
+
+        return new ChunkArchiveResult(
+            objectKey,
+            Convert.ToHexStringLower(md5),
+            rowCount,
+            AlreadyArchived: false);
     }
 
-    private static Task<Response<BlobContentInfo>> UploadPayloadAsync(
-        BlobClient blob,
-        MemoryStream payload,
-        byte[] md5Bytes,
+    private async Task<(byte[] Md5, int RowCount)> WriteChunkAsync(
+        AuditChunk chunk,
+        HashingBlockSink sink,
         CancellationToken cancellationToken)
     {
-        return blob.UploadAsync(
-            payload,
-            new BlobUploadOptions
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // PostgresTelemetry disables retry for every context; a retrying strategy would make EF buffer this whole query.
+        var rows = context.AuditEvents
+            .AsNoTracking()
+            .Where(auditEvent => auditEvent.OccurredAt >= chunk.OccurredFrom && auditEvent.OccurredAt < chunk.OccurredUntil)
+            .AsAsyncEnumerable();
+
+        var rowCount = 0;
+        try
+        {
+            await using GZipStream gz = new(sink, CompressionLevel.Optimal, leaveOpen: true);
+            await using StreamWriter writer = new(gz, leaveOpen: true);
+            await foreach (var row in rows.WithCancellation(cancellationToken))
             {
-                HttpHeaders = new BlobHttpHeaders
-                {
-                    ContentType = "application/x-ndjson",
-                    ContentHash = md5Bytes,
-                },
-            },
-            cancellationToken);
+                var json = JsonSerializer.Serialize(BlobAuditRow.From(row));
+                await writer.WriteLineAsync(json.AsMemory(), cancellationToken);
+                rowCount++;
+            }
+        }
+        catch
+        {
+            // Disposing the writer and gzip stream flushes into the sink with no token; stop it staging.
+            sink.Abandon();
+            throw;
+        }
+
+        return (await sink.CompleteAsync(cancellationToken), rowCount);
     }
 
-    private static async Task<byte[]?> TryGetContentHashAsync(BlobClient blob, CancellationToken cancellationToken)
+    private static async Task<byte[]?> TryGetContentHashAsync(BlobBaseClient blob, CancellationToken cancellationToken)
     {
         // #1808. GetPropertiesAsync issues a HEAD, and on a first archive the
         // answer is legitimately 404 — that is what this probe is asking. The

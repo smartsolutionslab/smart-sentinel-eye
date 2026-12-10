@@ -218,10 +218,14 @@ The worker logs `Failed to archive chunk <id>; leaving it in
 place for the next sweep.` and continues with the next chunk
 (NFR-004 accepts ≤ 5 min of audit lag during outages). Drill
 in via the logs to see whether Azure Blob Storage is unreachable, the
-`drop_chunks` call rolled back, or the upload's content hash didn't
-match the local MD5. Once the underlying issue is resolved,
-the next nightly sweep retries the same chunk; archiver is
-idempotent (existing-blob content-hash match short-circuits).
+`drop_chunks` call rolled back, or a staged block's MD5 was
+rejected (a failed archive leaves uncommitted blocks behind; Azure
+discards them at the next commit to that blob, or after seven
+days). Once the underlying issue is resolved, the next nightly
+sweep retries the same chunk. The archiver is idempotent in the
+usual case: an existing-blob content-hash match short-circuits.
+The match usually holds; if the scan returned rows in another
+order, the chunk is uploaded once more, which is harmless.
 
 Before #2425 was fixed, this retry was not actually possible:
 `DropChunkAsync` called `drop_chunks` with only an upper bound
@@ -237,6 +241,32 @@ now genuinely what happens. If you are diagnosing an incident from
 before this fix landed, treat "the chunk will retry" as false for
 that incident — check whether an older, un-archived chunk's data
 was lost when a subsequent chunk was dropped.
+
+### Vacuum held back or a migration waiting while an archive runs
+
+One archive statement holds its snapshot and an `AccessShareLock`
+on `audit_events` for the whole read and upload, so autovacuum
+cannot clean past it and a migration needing a stronger lock
+queues behind it.
+
+Diagnose in `pg_stat_activity`: the archiver's
+`SELECT … FROM audit_events` with `state = active`,
+`wait_event = ClientWrite` and an old `xact_start`.
+
+Remedy: `SELECT pg_cancel_backend(<pid>);`. Nothing commits, and
+the next sweep retries the chunk.
+
+Two things lengthen the hold. When a stored hash differs from the
+chunk's, the chunk is read twice (a hash-only pass, then the upload),
+which roughly doubles the time the snapshot and lock are held. The
+archive also holds one pooled connection (of `MaxPoolSize` 20) for
+the whole read and upload.
+
+Whole-blob integrity rests on the storage service validating each
+block's transactional MD5. The stored blob MD5 is computed by the
+archiver over exactly the staged bytes, in block-list order. The
+service stores `x-ms-blob-content-md5` on Put Block List; it does not
+validate it.
 
 ### `DropChunkAsync` drops more than one chunk
 
