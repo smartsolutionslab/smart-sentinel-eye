@@ -220,7 +220,7 @@ internal static class RuleActionColumnConverter
         {
             throw new ArgumentException("SetVariableValue requires `<name>|<expression>`.", nameof(remainder));
         }
-        return RuleAction.SetVariableValue.From(remainder[..sep], remainder[(sep + 1)..]);
+        return RuleAction.SetVariableValue.FromStored(remainder[..sep], remainder[(sep + 1)..]);
     }
 
     private static RuleAction.HighlightOverlay ParseHighlightOverlay(string remainder)
