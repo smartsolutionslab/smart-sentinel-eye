@@ -11,10 +11,17 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   const { error, refetch, currentData } = query;
   // RTK's `data` is the latest result for any argument, so after an identifier change it is the previous layout;
   // once the identifier has moved, only the per-argument `currentData` may be shown.
-  const [initialIdentifier] = useState(layoutIdentifier);
-  const data = layoutIdentifier === initialIdentifier ? query.data : currentData;
-  // A failed first load shows the fallback even while a ladder retry is in flight (RTK reports isLoading again then).
-  const isLoading = query.isLoading && error === undefined;
+  // Adjusted during render (react.dev "you might not need an effect"): a ref cannot be read here.
+  const [seenIdentifier, setSeenIdentifier] = useState(layoutIdentifier);
+  const [identifierMoved, setIdentifierMoved] = useState(false);
+  if (seenIdentifier !== layoutIdentifier) {
+    setSeenIdentifier(layoutIdentifier);
+    setIdentifierMoved(true);
+  }
+  const data = identifierMoved ? currentData : query.data;
+  // A failed load shows the fallback even while a ladder retry is in flight (RTK reports isLoading again then);
+  // a moved identifier still fetching its first result is loading although RTK, holding a last result, says otherwise.
+  const isLoading = (query.isLoading || (data === undefined && query.isFetching === true)) && error === undefined;
 
   useRetryUntilLoaded({ query: 'layout', identifier: layoutIdentifier, error, data, refetch });
 

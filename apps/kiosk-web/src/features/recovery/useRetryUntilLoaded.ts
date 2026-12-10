@@ -28,9 +28,18 @@ export function useRetryUntilLoaded({ query, identifier, error, data, refetch }:
   const positionRef = useRef(0);
   const attemptsRef = useRef(0);
   const episodeRef = useRef(false);
+  // The refetch still awaiting its answer; no attempt may start while it is pending.
+  const inFlightRef = useRef<Promise<void> | undefined>(undefined);
 
   const failing = error !== undefined && data === undefined;
   const loaded = data !== undefined;
+
+  // Declared first so it runs before the effects below when the identifier changes: a new identifier is a new episode.
+  useEffect(() => {
+    episodeRef.current = false;
+    positionRef.current = 0;
+    attemptsRef.current = 0;
+  }, [identifier]);
 
   useEffect(() => {
     if (loaded) {
@@ -59,17 +68,30 @@ export function useRetryUntilLoaded({ query, identifier, error, data, refetch }:
       timer = setTimeout(() => {
         positionRef.current += 1;
         attemptsRef.current += 1;
-        void Promise.resolve()
+        const attempt: Promise<void> = Promise.resolve()
           .then(() => latestRefetchRef.current())
           .catch(() => undefined)
           .then(() => {
+            if (inFlightRef.current === attempt) {
+              inFlightRef.current = undefined;
+            }
             if (!cancelled) {
               schedule();
             }
           });
+        inFlightRef.current = attempt;
       }, jitteredDelayMs(positionRef.current));
     };
-    schedule();
+    const pending = inFlightRef.current;
+    if (pending === undefined) {
+      schedule();
+    } else {
+      void pending.then(() => {
+        if (!cancelled) {
+          schedule();
+        }
+      });
+    }
 
     return () => {
       cancelled = true;
