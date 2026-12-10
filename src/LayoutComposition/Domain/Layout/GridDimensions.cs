@@ -38,6 +38,9 @@ public sealed record GridDimensions(int Rows, int Cols) : IValueObject
     {
         Ensure.That(rows).AtLeast(1);
         Ensure.That(cols).AtLeast(1);
+        // Bounding each side first keeps rows * cols from wrapping past the cap.
+        Ensure.That(rows).InRange(1, MaxCells);
+        Ensure.That(cols).InRange(1, MaxCells);
         Ensure.That(rows * cols).Satisfies(
             cells => cells <= MaxCells,
             $"a grid may not exceed {MaxCells} cells.");
