@@ -57,8 +57,8 @@ two existing OCE catches get #3299's filter.
 4. `RunOnceAsync` stays public and keeps its signature. The integration tests and the existing unit tests drive it.
 
 **`src/AuditObservability/Application/Log.cs`**: add
-`RetentionSweepFailed(this ILogger logger, Exception exception)` at **Error**, with the message *"Audit retention sweep failed; chunks
-past the boundary stay in place until the next tick."*
+`RetentionSweepFailed(this ILogger logger, Exception exception)` at **Error**, with the message *"Retention sweep failed; the worker keeps running and retries
+on the next tick."* This is the text as built in 202bcdec. R1 pins its start (8f9b2fdd).
 
 Error rather than Warning, which is what the two janitorial precedents use: if the same outage hit a single chunk it would log
 `ArchiveChunkFailed` at Error, and a blip at the listing should not read as less severe than a blip at the drop. Retention is a
@@ -117,8 +117,8 @@ R1 also covers the startup pass, because the first pass *is* the startup pass. A
 
 **Adversary tests (added after phase 4a, commit `ef9a7ab8`).** The five tests above stay green under three plausible wrong fixes:
 guarding only the startup pass, filtering on the *exception's* token instead of ours, and skipping the log while stopping.
-`AuditRetentionAdversarialTests.cs` pins each of those, with eight tests (19 cases) over the `Fakes/ScriptedRetention.cs` fake. All are
-red on `28ef8d89` and all pass under the fix as planned, so the plan does not change. tasks.md lists them as must-stay-unmodified.
+`AuditRetentionAdversarialTests.cs` pins each of those, with eight tests (19 cases) over the `Fakes/ScriptedRetention.cs` fake. On
+`28ef8d89`, 14 are red and 5 are green guards (T5 and the theory's four `DatabaseError` rows). All 19 pass under the fix as planned, so the plan does not change. tasks.md lists them as must-stay-unmodified.
 The 12-row theory asserts the drop happens only after an archive and a released announcement. It does not assert that the announcement
 is delivered (spec, *half-done pass*).
 
