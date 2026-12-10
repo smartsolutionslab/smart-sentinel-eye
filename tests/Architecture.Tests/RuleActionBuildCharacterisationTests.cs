@@ -31,10 +31,10 @@ public class RuleActionBuildCharacterisationTests
     [Fact]
     public void A_SetVariableValue_request_builds_a_SetVariableValue_action()
     {
-        var action = Build(Request("SetVariableValue", variableName: "line.state", valueExpression: "event.payload.state"));
+        var action = Build(Request("SetVariableValue", variableName: "lineState", valueExpression: "event.payload.state"));
 
         var built = action.ShouldBeOfType<RuleAction.SetVariableValue>();
-        built.VariableName.ShouldBe("line.state");
+        built.VariableName.ShouldBe("lineState");
         built.ValueExpression.ShouldBe("event.payload.state");
     }
 

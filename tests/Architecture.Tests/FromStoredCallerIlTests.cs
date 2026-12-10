@@ -1,4 +1,5 @@
 using System.Reflection;
+using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using static SmartSentinelEye.CameraCatalog.Domain.Camera.RtspUrl;
@@ -18,19 +19,21 @@ public class FromStoredCallerIlTests
     private const BindingFlags Declared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    private static readonly MethodInfo[] Targets =
+    private static readonly (Type Type, string Name)[] Targets =
     [
-        typeof(RtspUrl).GetMethod(nameof(RtspUrl.FromStored))!,
-        typeof(StreamSourceUrl).GetMethod(nameof(StreamSourceUrl.FromStored))!,
+        (typeof(RtspUrl), "FromStored"),
+        (typeof(StreamSourceUrl), "FromStored"),
+        (typeof(RuleAction.SetVariableValue), "FromStored"),
     ];
 
     [Fact]
-    public void Only_the_two_persistence_configurations_call_FromStored_in_the_compiled_code()
+    public void Only_the_persistence_configurations_call_FromStored_in_the_compiled_code()
     {
         var callers = ProductionAssemblies().SelectMany(Callers).Distinct().Order(StringComparer.Ordinal).ToList();
 
         callers.ShouldBe(
         [
+            "SmartSentinelEye.Automation.Infrastructure.Persistence.Configurations.RuleActionColumnConverter",
             "SmartSentinelEye.CameraCatalog.Infrastructure.Persistence.Configurations.CameraConfiguration",
             "SmartSentinelEye.StreamDistribution.Infrastructure.Persistence.Configurations.StreamConfiguration",
         ]);
@@ -117,7 +120,7 @@ public class FromStoredCallerIlTests
             var resolved = module.ResolveMethod(token);
 
             return resolved is not null
-                && Targets.Any(target => target.Name == resolved.Name && target.DeclaringType!.FullName == resolved.DeclaringType?.FullName);
+                && Targets.Any(target => target.Name == resolved.Name && target.Type.FullName == resolved.DeclaringType?.FullName);
         }
         catch (ArgumentException)
         {

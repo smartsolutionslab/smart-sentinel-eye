@@ -10,7 +10,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// the owning context's persistence configuration, which uses it as the value converter's read lambda.
 ///
 /// <para>
-/// Not vacuous: <see cref="The_two_persistence_configurations_are_the_only_references"/> insists on finding
+/// Not vacuous: <see cref="The_persistence_configurations_are_the_only_references"/> insists on finding
 /// exactly the two allowed references, and <see cref="A_reference_from_a_command_handler_is_a_violation"/> feeds
 /// the same scan a handler that calls it. Written to compile before <c>FromStored</c> exists, by scanning source
 /// text; until then the first of these is red because the two references are not there yet.
@@ -19,15 +19,17 @@ namespace SmartSentinelEye.Architecture.Tests;
 public class FromStoredCallSiteTests
 {
     private static readonly Regex Reference = new(
-        @"\b(?<type>RtspUrl|StreamSourceUrl)\s*\.\s*FromStored\b",
+        @"\b(?<type>RtspUrl|StreamSourceUrl|SetVariableValue)\s*\.\s*FromStored\b",
         RegexOptions.Compiled);
 
     private static readonly string[] AllowedPaths =
     [
         "src/CameraCatalog/Domain/Camera/RtspUrl.cs",
         "src/StreamDistribution/Domain/Stream/StreamSourceUrl.cs",
+        "src/Automation/Domain/Rule/RuleAction.cs",
         "src/CameraCatalog/Infrastructure/Persistence/Configurations/CameraConfiguration.cs",
         "src/StreamDistribution/Infrastructure/Persistence/Configurations/StreamConfiguration.cs",
+        "src/Automation/Infrastructure/Persistence/Configurations/RuleConfiguration.cs",
     ];
 
     [Fact]
@@ -39,7 +41,7 @@ public class FromStoredCallSiteTests
     }
 
     [Fact]
-    public void The_two_persistence_configurations_are_the_only_references()
+    public void The_persistence_configurations_are_the_only_references()
     {
         var references = References(ReadSources());
 
@@ -47,6 +49,7 @@ public class FromStoredCallSiteTests
             [
                 "src/CameraCatalog/Infrastructure/Persistence/Configurations/CameraConfiguration.cs",
                 "src/StreamDistribution/Infrastructure/Persistence/Configurations/StreamConfiguration.cs",
+                "src/Automation/Infrastructure/Persistence/Configurations/RuleConfiguration.cs",
             ],
             ignoreOrder: true);
     }
@@ -78,7 +81,8 @@ public class FromStoredCallSiteTests
 
     private static bool IsDeclaration(string path) =>
         path.EndsWith("/Domain/Camera/RtspUrl.cs", StringComparison.Ordinal)
-        || path.EndsWith("/Domain/Stream/StreamSourceUrl.cs", StringComparison.Ordinal);
+        || path.EndsWith("/Domain/Stream/StreamSourceUrl.cs", StringComparison.Ordinal)
+        || path.EndsWith("/Domain/Rule/RuleAction.cs", StringComparison.Ordinal);
 
     private static IEnumerable<string> CodeLines(string text) =>
         text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal));

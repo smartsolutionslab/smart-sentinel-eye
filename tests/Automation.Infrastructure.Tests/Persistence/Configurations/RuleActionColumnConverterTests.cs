@@ -71,4 +71,34 @@ public class RuleActionColumnConverterTests
         Action act = () => RuleActionColumnConverter.FromColumn($"SwitchWallScene|{wall:D}|Layout");
         act.ShouldThrow<ArgumentException>();
     }
+
+    [Fact]
+    public void A_stored_action_whose_variable_name_predates_the_grammar_still_loads()
+    {
+        var action = RuleActionColumnConverter.FromColumn("SetVariableValue|line.state|1");
+
+        var loaded = action.ShouldBeOfType<RuleAction.SetVariableValue>();
+        loaded.VariableName.ShouldBe("line.state");
+        loaded.ValueExpression.ShouldBe("1");
+    }
+
+    [Fact]
+    public void A_value_expression_containing_the_separator_round_trips()
+    {
+        RuleAction original = RuleAction.SetVariableValue.From("lineAlarm", "$.payload.a > 1 || $.payload.b > 1");
+
+        var roundTripped = RuleActionColumnConverter.FromColumn(RuleActionColumnConverter.ToColumn(original));
+
+        roundTripped.ShouldBe(original);
+    }
+
+    [Fact]
+    public void A_row_written_from_a_name_containing_the_separator_decodes_as_it_always_has()
+    {
+        var action = RuleActionColumnConverter.FromColumn("SetVariableValue|line|1|1");
+
+        var loaded = action.ShouldBeOfType<RuleAction.SetVariableValue>();
+        loaded.VariableName.ShouldBe("line");
+        loaded.ValueExpression.ShouldBe("1|1");
+    }
 }
