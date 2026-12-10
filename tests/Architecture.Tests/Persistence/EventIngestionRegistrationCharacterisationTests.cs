@@ -53,6 +53,8 @@ public class EventIngestionRegistrationCharacterisationTests
         "Scoped EventIngestionDbContext -> factory",
         "Singleton IMigrator -> EventIngestionMigrator",
         "Singleton FabPartitionProvisioner -> FabPartitionProvisioner",
+        "Singleton EventPartitionRollover -> EventPartitionRollover",
+        "Singleton IHostedService -> EventPartitionRolloverHostedService",
         "Scoped IEventRepository -> EventRepository",
         "Scoped IWebhookIntegrationRepository -> WebhookIntegrationRepository",
         "Scoped IDeadLetterRepository -> DeadLetterRepository",
