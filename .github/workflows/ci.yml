@@ -931,6 +931,7 @@ jobs:
             --report "$RUNNER_TEMP/report.json" \
             --durations e2e/ci-shards/durations.json \
             --out "$RUNNER_TEMP/plan"
+          sed -i '$d' "$RUNNER_TEMP/plan/shard-2.list"
           shard_args=()
           for n in 1 2 3 4; do
             pnpm exec playwright test --test-list "$RUNNER_TEMP/plan/shard-$n.list" --list > "$RUNNER_TEMP/shard-$n.listing"
