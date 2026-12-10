@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Logging;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
@@ -17,6 +19,7 @@ public class MediaMtxMissingPathReaddRaceTests
 
     private static readonly MediaMtxPath Path = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
     private static readonly MediaMtxPath Other = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
+    private static readonly MediaMtxPath Third = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
 
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
@@ -59,13 +62,17 @@ public class MediaMtxMissingPathReaddRaceTests
     public async Task A_retire_whose_delete_lands_after_our_add_leaves_the_path_to_that_delete()
     {
         snapshot.Commit(Path, Source);
-        gateway.AfterAddApplied = (_, _) => snapshot.Retire(Path);
+        gateway.AfterAddApplied = (g, added) =>
+        {
+            snapshot.Retire(Path);
+            _ = g.RemovePathAsync(Path, CancellationToken.None);
+        };
 
-        await Pass();
-        await gateway.RemovePathAsync(Path, CancellationToken.None);
+        var readded = await Pass();
 
+        readded.ShouldBe(0);
         gateway.Present.ShouldNotContain(Path);
-        gateway.Added.Count.ShouldBe(1);
+        Warnings().ShouldBe(0, "our own delete of an already absent path is harmless");
     }
 
     [Fact]
@@ -77,20 +84,42 @@ public class MediaMtxMissingPathReaddRaceTests
         var readded = await Pass();
 
         readded.ShouldBe(1);
+        snapshot.CommittedReads.ShouldBe([Path]);
         gateway.Removed.ShouldBeEmpty("the retire's own delete lands last and is not ours to send");
     }
 
-    [Fact]
-    public async Task A_non_http_failure_for_one_path_is_isolated_to_that_path()
+    public static TheoryData<Exception> NonRefusalFailures =>
+    [
+        new HttpRequestException("unauthorized", null, HttpStatusCode.Unauthorized),
+        new HttpRequestException("forbidden", null, HttpStatusCode.Forbidden),
+        new HttpRequestException("throttled", null, HttpStatusCode.TooManyRequests),
+        new HttpRequestException("server error", null, HttpStatusCode.InternalServerError),
+        new HttpRequestException("unavailable", null, HttpStatusCode.ServiceUnavailable),
+        new HttpRequestException(HttpRequestError.ConnectionError, "connection refused"),
+        new TimeoutRejectedException("The operation didn't complete within the allowed timeout."),
+        new BrokenCircuitException("The circuit is now open."),
+        new TaskCanceledException("The request was canceled due to the configured timeout.", new TimeoutException("timed out")),
+        new InvalidOperationException("unexpected"),
+    ];
+
+    [Theory]
+    [MemberData(nameof(NonRefusalFailures))]
+    public async Task An_add_failure_that_is_not_a_refusal_ends_the_pass_at_that_add(Exception failure)
     {
+        List<string> calls = [];
+        gateway.Calls = calls;
         snapshot.Commit(Path, Source);
         snapshot.Commit(Other, Source);
-        gateway.FailAddsFor(Path, new TimeoutException("timed out"));
+        snapshot.Commit(Third, Source);
+        gateway.FailEveryAddWith(failure);
 
-        var readded = await Pass();
+        var thrown = await Record.ExceptionAsync(Pass);
 
-        readded.ShouldBe(1);
-        gateway.Added.Select(added => added.Path).ShouldBe([Other]);
+        thrown.ShouldNotBeNull();
+        thrown.ShouldBeSameAs(failure);
+        calls.Count(call => call.StartsWith("add ", StringComparison.Ordinal)).ShouldBe(1);
+        snapshot.CommittedReads.ShouldBeEmpty();
+        logger.Entries.ShouldNotContain(entry => entry.Level == LogLevel.Warning || entry.Level == LogLevel.Debug);
     }
 
     [Fact]
@@ -147,12 +176,15 @@ public class MediaMtxMissingPathReaddRaceTests
     public async Task A_concurrent_provision_s_add_between_our_list_and_our_add_gives_no_exception_and_one_path()
     {
         snapshot.Commit(Path, Source);
-        gateway.AfterListCaptured = captured => captured.MarkPresent(Path);
+        gateway.AfterListCaptured = captured => captured.MarkPresent(Path, "rtsp://10.0.8.7/provisioned");
 
         var readded = await Pass();
 
-        readded.ShouldBeLessThanOrEqualTo(1);
-        gateway.Present.Count(path => path == Path).ShouldBe(1);
+        readded.ShouldBe(1);
+        gateway.AlreadyRegistered.ShouldBe([Path]);
+        gateway.SourceOf(Path).ShouldBe("rtsp://10.0.8.7/provisioned");
+        gateway.Removed.ShouldBeEmpty();
+        gateway.Patches.ShouldBeEmpty();
     }
 
     [Fact]
@@ -172,31 +204,55 @@ public class MediaMtxMissingPathReaddRaceTests
     public async Task A_path_that_recovers_starts_a_fresh_throttle_when_it_fails_again()
     {
         snapshot.Commit(Path, Source);
-        gateway.FailAddsFor(Path, new HttpRequestException("refused", null, HttpStatusCode.BadRequest));
+        gateway.FailAddsFor(Path, Refusal());
+        await Pass();
         await Pass();
 
         gateway.StopFailingAddsFor(Path);
         await Pass();
         await gateway.RemovePathAsync(Path, CancellationToken.None);
-        gateway.FailAddsFor(Path, new HttpRequestException("refused", null, HttpStatusCode.BadRequest));
+        gateway.FailAddsFor(Path, Refusal());
+        await Pass();
         await Pass();
 
-        logger.Entries.Count(entry => entry.Level == LogLevel.Warning).ShouldBe(2);
+        Warnings().ShouldBe(2);
+        StillFailing().ShouldBe(2);
     }
 
     [Fact]
     public async Task A_path_that_leaves_the_database_forgets_its_throttle_state()
     {
         snapshot.Commit(Path, Source);
-        gateway.FailAddsFor(Path, new HttpRequestException("refused", null, HttpStatusCode.BadRequest));
+        gateway.FailAddsFor(Path, Refusal());
+        await Pass();
         await Pass();
 
         snapshot.Retire(Path);
         await Pass();
         snapshot.Commit(Path, Source);
         await Pass();
+        await Pass();
 
-        logger.Entries.Count(entry => entry.Level == LogLevel.Warning).ShouldBe(2, "a path that left starts a fresh throttle");
+        Warnings().ShouldBe(2);
+        StillFailing().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_take_back_that_fails_after_a_failed_re_read_warns_that_the_path_may_stay_and_rethrows_the_re_read_failure()
+    {
+        snapshot.Commit(Path, Source);
+        var outage = new InvalidOperationException("outage");
+        var deleteFailure = new HttpRequestException("delete refused", null, HttpStatusCode.InternalServerError);
+        snapshot.CommittedReadOverride = (_, _) => throw outage;
+        gateway.RemoveFailure = deleteFailure;
+
+        var thrown = await Record.ExceptionAsync(Pass);
+
+        thrown.ShouldBeSameAs(outage);
+        var warning = logger.Entries.Single(entry => entry.Level == LogLevel.Warning);
+        warning.Message.ShouldBe(
+            $"Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; if its stream was retired the path stays until the next restart.");
+        warning.Exception.ShouldBeSameAs(deleteFailure);
     }
 
     [Fact]
@@ -205,11 +261,21 @@ public class MediaMtxMissingPathReaddRaceTests
         snapshot.Commit(Path, Source);
         snapshot.AfterListCaptured = captured => captured.Commit(Path, "rtsp://10.0.8.9/newer");
 
-        await Pass();
+        var readded = await Pass();
 
         gateway.Added.ShouldBe([(Path, Source)]);
         gateway.Patches.ShouldBeEmpty("divergence is the repair's job on the next tick");
+        gateway.Removed.ShouldBeEmpty();
+        gateway.Present.ShouldContain(Path);
+        readded.ShouldBe(1);
     }
+
+    private static HttpRequestException Refusal() => new("refused", null, HttpStatusCode.BadRequest);
+
+    private int Warnings() => logger.Entries.Count(entry => entry.Level == LogLevel.Warning);
+
+    private int StillFailing() => logger.Entries.Count(entry => entry.Level == LogLevel.Debug
+        && entry.Message.StartsWith("Reconciler still cannot re-add MediaMTX path", StringComparison.Ordinal));
 
     private Task<int> Pass() => readd.ReaddAsync(gateway, snapshot, CancellationToken.None);
 

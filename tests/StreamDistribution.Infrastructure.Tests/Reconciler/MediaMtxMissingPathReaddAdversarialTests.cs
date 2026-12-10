@@ -37,22 +37,23 @@ public class MediaMtxMissingPathReaddAdversarialTests
     }
 
     [Fact]
-    public async Task A_client_timeout_surfacing_as_a_cancellation_nobody_requested_is_isolated_to_its_path()
+    public async Task A_client_timeout_surfacing_as_a_cancellation_nobody_requested_ends_the_pass_without_a_path_warning()
     {
+        List<string> calls = [];
+        gateway.Calls = calls;
         snapshot.Commit(Path, Source);
         snapshot.Commit(Other, Source);
         var timeout = new TaskCanceledException(
             "The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.",
             new TimeoutException("The operation was canceled."));
-        gateway.FailAddsFor(Path, timeout);
+        gateway.FailEveryAddWith(timeout);
 
-        var readded = await Pass();
+        var thrown = await Record.ExceptionAsync(Pass);
 
-        readded.ShouldBe(1);
-        gateway.Added.ShouldBe([(Other, Source)]);
-        var warning = Warnings().ShouldHaveSingleItem();
-        warning.Message.ShouldBe($"Reconciler failed to re-add missing MediaMTX path {Path}; the next sweep retries.");
-        warning.Exception.ShouldBeSameAs(timeout);
+        thrown.ShouldBeSameAs(timeout);
+        calls.Count(call => call.StartsWith("add ", StringComparison.Ordinal)).ShouldBe(1);
+        gateway.Added.ShouldBeEmpty();
+        Warnings().ShouldBeEmpty();
     }
 
     [Fact]
@@ -71,22 +72,29 @@ public class MediaMtxMissingPathReaddAdversarialTests
     }
 
     [Fact]
-    public async Task A_re_read_that_fails_is_logged_for_its_path_and_never_taken_for_a_retirement()
+    public async Task A_re_read_that_fails_takes_the_add_back_and_ends_the_pass()
     {
+        List<string> calls = [];
+        gateway.Calls = calls;
         snapshot.Commit(Path, Source);
         snapshot.Commit(Other, Source);
         var outage = new InvalidOperationException("An exception has been raised that is likely due to a transient failure.");
-        snapshot.CommittedReadOverride = (path, _) => path == Path
-            ? throw outage
-            : Option<StreamSourceUrl>.Some(StreamSourceUrl.FromStored(Source));
+        snapshot.CommittedReadOverride = (_, _) => throw outage;
 
-        await Pass();
+        var thrown = await Record.ExceptionAsync(Pass);
 
-        gateway.Added.Select(added => added.Path).ShouldBe([Path, Other], ignoreOrder: true);
-        gateway.Removed.ShouldBeEmpty("only a re-read that answers none proves a retirement");
-        var warning = Warnings().ShouldHaveSingleItem();
-        warning.Message.ShouldContain(Path.ToString());
-        warning.Exception.ShouldBeSameAs(outage);
+        thrown.ShouldBeSameAs(outage);
+        var writes = calls.Where(call => call.StartsWith("add ", StringComparison.Ordinal)
+            || call.StartsWith("remove ", StringComparison.Ordinal)).ToList();
+        writes.Count.ShouldBe(2);
+        writes[0].ShouldStartWith("add ");
+        writes[1].ShouldBe($"remove {writes[0]["add ".Length..]}");
+        var taken = MediaMtxPath.From(writes[0]["add ".Length..]);
+        gateway.Present.ShouldNotContain(taken);
+        logger.Entries.Where(entry => entry.Level == LogLevel.Information).Select(entry => entry.Message).ShouldBe(
+            [$"Reconciler removed re-added MediaMTX path {taken}: its stream could not be confirmed live; the next sweep retries."]);
+        Warnings().ShouldBeEmpty();
+        logger.Entries.ShouldNotContain(entry => entry.Message.StartsWith("Reconciler re-added missing MediaMTX path", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -126,29 +134,22 @@ public class MediaMtxMissingPathReaddAdversarialTests
     }
 
     [Fact]
-    public async Task Every_change_of_failure_for_the_same_path_warns_again_inside_ten_minutes()
+    public async Task A_systemic_failure_between_two_refusals_neither_warns_for_the_path_nor_re_arms_its_refusal_warning()
     {
         snapshot.Commit(Path, Source);
-        Exception[] changingFailures =
-        [
-            Refusal(),
-            new HttpRequestException("failed", null, HttpStatusCode.InternalServerError),
-            new HttpRequestException(HttpRequestError.ConnectionError, "connection refused"),
-            new HttpRequestException(HttpRequestError.NameResolutionError, "no such host"),
-            new TimeoutException("timed out"),
-        ];
-        foreach (var failure in changingFailures)
-        {
-            gateway.FailAddsFor(Path, failure);
-            await Pass();
-        }
-
-        gateway.FailAddsFor(Path, new TimeoutException("timed out again"));
+        gateway.FailAddsFor(Path, Refusal());
         await Pass();
 
-        Warnings().Count.ShouldBe(changingFailures.Length);
-        StillFailing().ShouldHaveSingleItem().Message.ShouldBe(
-            $"{StillFailingPrefix} {Path} (TimeoutException -); the Warning repeats at most every 10 minutes.");
+        var systemic = new HttpRequestException("unavailable", null, HttpStatusCode.ServiceUnavailable);
+        gateway.FailAddsFor(Path, systemic);
+        var thrown = await Record.ExceptionAsync(Pass);
+        thrown.ShouldBeSameAs(systemic);
+
+        gateway.FailAddsFor(Path, Refusal());
+        await Pass();
+
+        Warnings().Count.ShouldBe(1);
+        StillFailing().ShouldHaveSingleItem().Message.ShouldContain("(HttpRequestException 400)");
     }
 
     [Fact]
