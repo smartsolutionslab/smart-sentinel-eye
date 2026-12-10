@@ -35,6 +35,9 @@ changes, so nothing blocks a fan-out. `[P]` marks disjoint files.
       U1 `From_rejects_a_grid_whose_cell_count_overflows_an_int`, a `[Theory]` over (65536, 65536), (46341, 46341), (2, `int.MaxValue`),
       (`int.MaxValue`, 2) and (`int.MaxValue`, `int.MaxValue`), asserting `Should.Throw<ArgumentException>`. Add the guard
       U2 `From_accepts_a_single_row_or_column_at_the_cell_cap`, a `[Theory]` over (9, 1) and (1, 9). Run it.
+      _As built: U2 as a separate test duplicated `From_accepts_grids_within_the_cell_cap` once it asserted the shape, and
+      S4144 refused it. So (9, 1) became a new row of that theory, which already held (1, 9). That theory is therefore extended
+      by one row, not left unmodified; its existing rows are untouched._
       **Expected**: U1 red, all 5 rows (*should throw `System.ArgumentException` but did not*). U2 green. Depends on T001.
 - [x] **T003** [P] [US1] `tests/LayoutComposition.Domain.Tests/Layout/LayoutTests.cs`, beside
       `ValidateGrid_rejects_an_oversized_grid_as_TooLarge`: add U4
