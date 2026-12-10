@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SmartSentinelEye.Automation.Application.Ael;
 using SmartSentinelEye.Automation.Application.Evaluation;
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Automation.Infrastructure.Persistence;
@@ -38,17 +39,32 @@ public sealed class RuleCacheSeederHostedService(
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
 
-            foreach (var rule in active)
-            {
-                cache.Upsert(rule);
-            }
+            var seeded = SeedCache(active);
 
-            logger.SeededRuleCache(active.Count);
+            logger.SeededRuleCache(seeded, active.Count - seeded);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.RuleCacheSeedingFailed(ex);
         }
+    }
+
+    private int SeedCache(List<Rule> active)
+    {
+        var seeded = 0;
+        foreach (var rule in active)
+        {
+            try
+            {
+                cache.Upsert(rule);
+                seeded++;
+            }
+            catch (AelParseException exception)
+            {
+                logger.LeftUncompilableRuleOutOfCache(exception, rule.Id, rule.Name, rule.Fab);
+            }
+        }
+        return seeded;
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
