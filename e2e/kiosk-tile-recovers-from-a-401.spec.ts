@@ -3,13 +3,13 @@ import { signInToKiosk } from './support/kiosk-session';
 import { readLiveVideoWall } from './support/live-video-wall';
 
 /**
- * Spec 507 (issue #3302): a WHEP 401 retries on the capped ladder and only a
- * 403 is terminal, so a refused tile returns to Live without a reload and the
- * wall never says its own credential failed.
+ * A WHEP 401 retries on the capped ladder and only a 403 is terminal, so a
+ * refused tile returns to Live without a reload and the wall never says its own
+ * credential failed.
  *
  * Every test asserts its own interception counts before anything that depends
- * on them (the spec 051 pattern): a route that never fired would let each
- * assertion below pass for the wrong reason.
+ * on them: a route that never fired would let each assertion below pass for
+ * the wrong reason.
  */
 
 const WALL_NOTICE_TEXT = "This display's access was refused";
@@ -203,6 +203,7 @@ test.describe('A WHEP 401 is not a verdict', () => {
     await expectEveryTileLive(page, wall.cameras.length);
 
     refusing = true;
+    const deletesBeforeRefusal = deletedPaths.length;
     await expect
       .poll(() => refusedReads, { message: 'the 403 interception must actually have fired' })
       .toBeGreaterThan(0);
@@ -213,7 +214,7 @@ test.describe('A WHEP 401 is not a verdict', () => {
       timeout: 15_000,
     });
     await expect
-      .poll(() => deletedPaths.some((path) => path.startsWith(refusedWhepPath ?? '\0')), {
+      .poll(() => deletedPaths.slice(deletesBeforeRefusal).some((path) => path.startsWith(refusedWhepPath ?? '\0')), {
         message: "the refused tile's WHEP session was released with a DELETE",
       })
       .toBe(true);
