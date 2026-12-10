@@ -284,6 +284,28 @@ describe('CameraViewer when its stream read is refused', () => {
       expect(posts().length).toBe(postsWhileRefused + 1);
       expectLive();
     });
+
+    it('Restarts the backoff ladder at its first step when a refused read succeeds again', async () => {
+      const view = await renderOnTheLadder();
+      for (let second = 0; second < 120; second += 1) {
+        await advance(1000);
+        await flushMicrotasks();
+      }
+      const postsOnTheLadder = posts().length;
+      expect(postsOnTheLadder).toBeGreaterThanOrEqual(6);
+
+      view.rerender(element({ queryError: { status: 403 } }));
+      await flushMicrotasks();
+      view.rerender(element());
+      await flushMicrotasks();
+      const postsAfterRecovery = posts().length;
+      expect(postsAfterRecovery).toBe(postsOnTheLadder + 1);
+
+      await advance(1200);
+      await flushMicrotasks();
+
+      expect(posts().length).toBe(postsAfterRecovery + 1);
+    });
   });
 
   describe('a read that failed any other way changes nothing', () => {
