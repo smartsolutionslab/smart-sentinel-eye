@@ -72,9 +72,11 @@ test.describe('The wall knows its own credential (spec 439)', () => {
     let readRefusals = 0;
     await signInToKiosk(page);
     // 401, not 403: only a 401 on the read asks the gateway client for a renewal.
+    // No body, as the gateway answers: a text body fails the client's JSON parse,
+    // which reports a parsing error instead of the 401 and never renews.
     await page.route('**/streams/**', async (route) => {
       readRefusals += 1;
-      await route.fulfill({ status: 401, body: 'unauthorized' });
+      await route.fulfill({ status: 401 });
     });
     await page.route(TOKEN_ENDPOINT, async (route) => {
       tokenCalls += 1;
