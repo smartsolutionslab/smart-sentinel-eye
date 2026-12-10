@@ -237,6 +237,44 @@ describe('LayoutGrid — a failed refetch', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
+  it('Shows the loading screen, not the layout last loaded for another identifier, when returning to an identifier that is reloading, and starts the ladder if that reload fails', async () => {
+    const layoutA = published();
+    const layoutB = layoutOf([tileAt(0, 0), tileAt(0, 1), tileAt(1, 0)], { rows: 2, cols: 2 });
+    serve({ data: layoutA, currentData: layoutA });
+    const view = render(page(undefined, 'cam-a'));
+    serve({ data: layoutB, currentData: layoutB });
+    view.rerender(page(undefined, 'cam-b'));
+    expect(screen.getAllByTestId('camera-tile')).toHaveLength(3);
+
+    // RTK: `data` is the last result for any argument, so it is B's layout while A reloads.
+    serve({ data: layoutB, currentData: undefined, isFetching: true });
+    view.rerender(page(undefined, 'cam-a'));
+
+    expect(screen.queryAllByTestId('camera-tile')).toHaveLength(0);
+    expect(screen.getByText('Loading camera…')).toBeInTheDocument();
+
+    serve({ data: layoutB, currentData: undefined, isFetching: true, error: failed() });
+    view.rerender(page(undefined, 'cam-a'));
+    await advance(0);
+
+    expect(screen.queryAllByTestId('camera-tile')).toHaveLength(0);
+    expect(screen.getByText(fallbackText)).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('Shows the loading screen, not the unavailable fallback, while a new identifier loads over a previous result', () => {
+    const layoutA = published();
+    serve({ data: layoutA, currentData: layoutA });
+    const view = render(page(undefined, 'cam-a'));
+
+    // RTK reports isLoading false here because the hook already holds a last result.
+    serve({ data: layoutA, currentData: undefined, isFetching: true, isLoading: false });
+    view.rerender(page(undefined, 'cam-b'));
+
+    expect(screen.getByText('Loading camera…')).toBeInTheDocument();
+    expect(screen.queryByText(fallbackText)).not.toBeInTheDocument();
+  });
+
   it.each([
     ['at its lowest', 0, 0.8],
     ['at its highest', 0.999999, 1.2],
