@@ -247,8 +247,15 @@ public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire)
             throw new NotSupportedException("The sweep never lists the paths alone.");
 
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException("The source repair never probes a path.");
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyDictionary<MediaMtxPath, RtspPathHealth> present = new Dictionary<MediaMtxPath, RtspPathHealth>
+            {
+                [PathOf()] = new(IsReady: false, LastError: "not ready", LastFrameAt: null, DetectedMode: TranscodeMode.Unknown),
+            };
+
+            return Task.FromResult(present);
+        }
     }
 
     private sealed class ListFailingGateway(Exception failure) : IRtspGateway
@@ -294,8 +301,12 @@ public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire)
             throw new NotSupportedException("Nothing is configured, so nothing is removed.");
 
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException("The reconcile pass never probes a path.");
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyDictionary<MediaMtxPath, RtspPathHealth> none = new Dictionary<MediaMtxPath, RtspPathHealth>();
+
+            return Task.FromResult(none);
+        }
     }
 
     private sealed class SynchronizedLogger<T> : ILogger<T>
