@@ -19,12 +19,12 @@ public class MediaMtxMissingPathReaddAdversarialTests
 {
     private const string Source = "rtsp://10.0.8.1/h264";
     private const string RepointedSource = "rtsp://10.0.8.9/h264";
-    private const string StillFailingPrefix = "Reconciler still cannot re-add MediaMTX path";
 
     private static readonly MediaMtxPath Path = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
     private static readonly MediaMtxPath Other = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
     private static readonly MediaMtxPath Third = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
 
+    private readonly List<string> calls = [];
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
     private readonly CapturingLogger<MediaMtxReconciler> logger = new();
@@ -33,14 +33,13 @@ public class MediaMtxMissingPathReaddAdversarialTests
 
     public MediaMtxMissingPathReaddAdversarialTests()
     {
+        gateway.Calls = calls;
         readd = new MediaMtxMissingPathReadd(logger, time);
     }
 
     [Fact]
     public async Task A_client_timeout_surfacing_as_a_cancellation_nobody_requested_ends_the_pass_without_a_path_warning()
     {
-        List<string> calls = [];
-        gateway.Calls = calls;
         snapshot.Commit(Path, Source);
         snapshot.Commit(Other, Source);
         var timeout = new TaskCanceledException(
@@ -74,8 +73,6 @@ public class MediaMtxMissingPathReaddAdversarialTests
     [Fact]
     public async Task A_re_read_that_fails_takes_the_add_back_and_ends_the_pass()
     {
-        List<string> calls = [];
-        gateway.Calls = calls;
         snapshot.Commit(Path, Source);
         snapshot.Commit(Other, Source);
         var outage = new InvalidOperationException("An exception has been raised that is likely due to a transient failure.");
@@ -134,22 +131,22 @@ public class MediaMtxMissingPathReaddAdversarialTests
     }
 
     [Fact]
-    public async Task A_systemic_failure_between_two_refusals_neither_warns_for_the_path_nor_re_arms_its_refusal_warning()
+    public async Task An_ended_pass_keeps_every_refusal_s_window()
     {
         snapshot.Commit(Path, Source);
         gateway.FailAddsFor(Path, Refusal());
         await Pass();
 
-        var systemic = new HttpRequestException("unavailable", null, HttpStatusCode.ServiceUnavailable);
-        gateway.FailAddsFor(Path, systemic);
+        var unavailable = new HttpRequestException("unavailable", null, HttpStatusCode.ServiceUnavailable);
+        gateway.ListFailure = unavailable;
         var thrown = await Record.ExceptionAsync(Pass);
-        thrown.ShouldBeSameAs(systemic);
+        thrown.ShouldBeSameAs(unavailable);
+        gateway.ListFailure = null;
 
-        gateway.FailAddsFor(Path, Refusal());
         await Pass();
 
+        Attempts().ShouldBe(1);
         Warnings().Count.ShouldBe(1);
-        StillFailing().ShouldHaveSingleItem().Message.ShouldContain("(HttpRequestException 400)");
     }
 
     [Fact]
@@ -169,7 +166,7 @@ public class MediaMtxMissingPathReaddAdversarialTests
     }
 
     [Fact]
-    public async Task A_wall_clock_step_does_not_reopen_the_warning_for_a_path_still_failing()
+    public async Task A_wall_clock_step_does_not_end_a_refusal_s_window()
     {
         snapshot.Commit(Path, Source);
         gateway.FailAddsFor(Path, Refusal());
@@ -178,8 +175,8 @@ public class MediaMtxMissingPathReaddAdversarialTests
         time.StepWallClock(TimeSpan.FromMinutes(11));
         await Pass();
 
-        Warnings().Count.ShouldBe(1, "the repeat interval runs on the monotonic clock");
-        StillFailing().Count.ShouldBe(1);
+        Attempts().ShouldBe(1);
+        Warnings().Count.ShouldBe(1);
     }
 
     [Fact]
@@ -201,8 +198,6 @@ public class MediaMtxMissingPathReaddAdversarialTests
     [Fact]
     public async Task Mediamtx_and_the_database_are_each_listed_once_per_pass_however_many_paths_are_missing()
     {
-        List<string> calls = [];
-        gateway.Calls = calls;
         var databaseLists = 0;
         snapshot.AfterListCaptured = _ => databaseLists++;
         for (var index = 0; index < 250; index++)
@@ -252,9 +247,7 @@ public class MediaMtxMissingPathReaddAdversarialTests
     private List<(LogLevel Level, string Message, Exception? Exception)> Warnings() =>
         [.. logger.Entries.Where(entry => entry.Level == LogLevel.Warning)];
 
-    private List<(LogLevel Level, string Message, Exception? Exception)> StillFailing() =>
-        [.. logger.Entries.Where(entry => entry.Level == LogLevel.Debug
-            && entry.Message.StartsWith(StillFailingPrefix, StringComparison.Ordinal))];
+    private int Attempts() => calls.Count(call => call.StartsWith("add ", StringComparison.Ordinal));
 
     private sealed class ConcurrencyProbeGateway(PathReaddGateway inner) : IRtspGateway
     {
