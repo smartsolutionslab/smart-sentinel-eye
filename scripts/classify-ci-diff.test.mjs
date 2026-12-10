@@ -249,9 +249,6 @@ test('ci_yml_wires_the_two_buckets_into_the_job_gates', () => {
   for (const job of ['frontend', 'integration-shards', 'integration-shard-coverage', 'e2e-shards', 'e2e-shard-coverage']) {
     assert.equal(field(job, 'if').trim(), failSafe, `${job} must skip only on the backend bucket`);
   }
-  for (const job of ['integration', 'e2e']) {
-    assert.equal(field(job, 'if').trim(), `always() && ${failSafe}`, `${job} must be always() and skip only on the backend bucket`);
-  }
   for (const job of ['integration-shards', 'integration-shard-coverage', 'e2e-shards']) {
     assert.ok(/\bchanges\b/.test(field(job, 'needs')), `${job} must need changes`);
   }

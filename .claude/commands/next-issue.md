@@ -249,29 +249,28 @@ gh pr checks <PR> --json name,state,bucket -q '.[] | "\(.bucket)\t\(.state)\t\(.
 gh pr view <PR> --json headRefOid -q .headRefOid    # must equal the branch tip you pushed
 ```
 
-Green means **every** check concluded successfully. Cancelled is not
-green. Skipped-but-required is not green — **with two named exceptions**, both read from the `changes`
-classification, which the `changes` job's step summary and log both state. From a terminal:
+Green means the **`verdict`** check concluded `SUCCESS` on the head SHA,
+read with `gh pr checks <PR>`. `verdict` is the run's single result: it
+reads every test job, treats a job the `changes` bucket did not select as
+a deliberate skip, and fails on anything else that is not `success`,
+including `cancelled`. Never merge past a red, missing or pending
+`verdict`, never use `--admin` to do so, and never change branch
+protection from the lane.
+
+The other checks are evidence for a red `verdict`, not a second gate. The
+`changes` classification is stated in its step summary and log:
 `gh run view <run> --job <changes-job-id> --log | grep 'bucket='`.
 
-- `bucket=none` (specs/ only): `backend`, `frontend`, `integration-shards`,
-  `integration-shard-coverage`, `integration`, `e2e-shards`,
-  `e2e-shard-coverage` and `e2e` all read `skipped`. Intended, not a gap.
-- `bucket=backend` (only paths the backend job reads, with or without
-  specs/; the root list lives in `scripts/classify-ci-diff.sh`): `backend` runs, and `frontend`, `integration-shards`,
-  `integration-shard-coverage`, `integration`, `e2e-shards`,
-  `e2e-shard-coverage` and `e2e` read `skipped`. Green only if `changes`
-  succeeded, its summary names `bucket=backend`, **and** `backend`
-  concluded success.
+- `bucket=backend` (specs/ only, or only paths the backend job reads; the
+  root list lives in `scripts/classify-ci-diff.sh`): only `backend` runs,
+  and `frontend`, `integration-shards`, `integration-shard-coverage`,
+  `e2e-shards` and `e2e-shard-coverage` read `skipped`. Intended, not a gap.
 
-`render-leg-gate` is report-only and runs under `!cancelled()`, so its green on
-`none` or `backend` is not evidence of anything: it is not a skip exception
-and proves nothing about the diff.
+`render-leg-gate` is report-only and runs only on `bucket=full`, so its
+green is not evidence of anything about the diff.
 
-Before trusting a skip, confirm the `changes` classification is
-`bucket=none` or `bucket=backend` with a successful result. A skip alongside
-`bucket=full`, a failure, a cancellation or a diff it couldn't read is a
-real gap exactly as before this job existed.
+A skip alongside `bucket=full`, a failed `changes` or a diff it couldn't
+read is a real gap, and `verdict` reads it as red.
 
 CI classifies a PR against its own base branch. A stacked PR whose base
 branch has no PR of its own never got a full run, so a green `none` or

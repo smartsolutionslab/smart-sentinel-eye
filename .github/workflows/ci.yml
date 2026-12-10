@@ -70,6 +70,9 @@ jobs:
     name: backend — build + unit tests + coverage gate
     runs-on: ubuntu-latest
     needs: [changes]
+    permissions:
+      contents: read
+      actions: write
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -227,10 +230,19 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      - name: Cancel the run on a selective failure
+        if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID"
+
   frontend:
     name: frontend — lint + typecheck + test
     runs-on: ubuntu-latest
     needs: [changes]
+    permissions:
+      contents: read
+      actions: write
     if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 15
     steps:
@@ -277,6 +289,12 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Cancel the run on a selective failure
+        if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID"
+
   # Spec 218: sharded 4 ways. Modeled from fixed-cost math
   # (specs/218-ci-shard-slow-jobs/plan.md §3: ~132s AspireFixture boot,
   # inherent per shard, plus 1/4 of ~501s test execution -> ~362s/shard) --
@@ -303,7 +321,10 @@ jobs:
   integration-shards:
     name: integration tests (Docker) (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    needs: [backend, changes]
+    needs: [changes]
+    permissions:
+      contents: read
+      actions: write
     # `backend` runs on the backend bucket, so it is not enough of a gate.
     if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 30
@@ -538,6 +559,12 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Cancel the run on a selective failure
+        if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID"
+
   # Spec 218: re-verifies, on every push, the invariant the shard files were
   # committed with -- that the four `tests/Integration.Tests/ci-shards/
   # shard-N.filter` files partition *exactly* today's test set (same filter
@@ -550,7 +577,10 @@ jobs:
   integration-shard-coverage:
     name: integration shard coverage guard
     runs-on: ubuntu-latest
-    needs: [backend, changes]
+    needs: [changes]
+    permissions:
+      contents: read
+      actions: write
     # Same as integration-shards: guards that job's shard partition.
     if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 5
@@ -627,61 +657,11 @@ jobs:
 
           echo "OK: $full_count tests, covered exactly once each across 4 shards."
 
-  # Spec 218: one stable, human-legible check name aggregating the 4 shards
-  # (which each report as their own separately-named check,
-  # "integration tests (Docker) (N/4)") plus the coverage guard -- for the
-  # manual four-bucket CI read this repo relies on (`develop` has no required
-  # status checks configured), and as a stable name to point a future
-  # required-status-check at, if `develop` ever gets one, without hunting
-  # down which of four shard-numbered names to require.
-  #
-  # Phase 6 review S5: this job's own *conclusion* is `failure` whenever a
-  # need didn't succeed, regardless of whether that need genuinely failed or
-  # was cancelled/skipped -- the run's log line (below) is what actually
-  # distinguishes them, so read that before reading this check's colour
-  # alone. Also a semantic change from pre-sharding: previously a red
-  # `backend` left the single `integration` job showing `skipped`; now it
-  # leaves this synthesis job showing `failure` on the same `needs` chain.
-  # Arguably clearer (a silent `skipped` used to read as "nothing to see"),
-  # but undocumented until now -- noted here since it changes what the
-  # four-bucket manual read sees on a backend failure. #2521: a cancelled
-  # upstream now carries its own annotation title ("Upstream cancelled
-  # (...)"), so the log line below is no longer the only discriminator.
-  integration:
-    name: integration tests (Docker)
-    runs-on: ubuntu-latest
-    needs: [backend, integration-shards, integration-shard-coverage, changes]
-    # `always()` would otherwise read a legitimately-skipped `backend` (a
-    # skipped bucket) the same as a genuine failure below (`shards != success`
-    # would fire) -- skip only on a known
-    # backend bucket, so such a diff skips this whole job instead of failing it, and
-    # an unreadable `changes` result still runs it (fail safe).
-    if: always() && needs.changes.outputs.bucket != 'backend'
-    steps:
-      # Phase 6 review S5: names the actual needs.*.result values so a reader
-      # can tell "genuinely red" from "superseded" rather than both reading as
-      # an identical, unqualified "did not succeed".
-      #
-      # #2521: `backend` is a direct need only so its result is readable here
-      # (the needs context holds direct needs alone). When it was cancelled --
-      # a #2409 timeout or a superseded run -- the shards were skipped, never
-      # ran, and this check holds no verdict on the PR. It stays red (a
-      # cancellation must never read as a pass, #2247), but says so in the
-      # title, which is what separates it from a regression.
-      - name: Check upstream, shard and coverage-guard results
-        run: |
-          backend="${{ needs.backend.result }}"
-          shards="${{ needs.integration-shards.result }}"
-          guard="${{ needs.integration-shard-coverage.result }}"
-          if [ "$backend" = "cancelled" ]; then
-            echo "::error title=Upstream cancelled (backend)::backend was cancelled, so integration-shards and integration-shard-coverage never ran. This check holds no verdict on this PR: re-run the workflow (or read the newer run, if this one was superseded). Do not read it as a regression."
-            echo "**integration tests (Docker): no verdict.** Upstream \`backend\` was cancelled; the shards never ran. Re-run the workflow." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          if [ "$shards" != "success" ] || [ "$guard" != "success" ]; then
-            echo "::error::backend=$backend integration-shards=$shards integration-shard-coverage=$guard (expected success/success)."
-            exit 1
-          fi
+      - name: Cancel the run on a selective failure
+        if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID"
 
   # Spec 218: sharded 4 ways via Playwright's native `--shard`, not a
   # hand-rolled partition (plan.md §6) -- every spec file is assigned to
@@ -702,7 +682,10 @@ jobs:
   e2e-shards:
     name: e2e (Playwright, full stack) (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    needs: [backend, frontend, changes]
+    needs: [changes]
+    permissions:
+      contents: read
+      actions: write
     # `backend` runs on the backend bucket, so it is not enough of a gate.
     if: needs.changes.outputs.bucket != 'backend'
     # Boots the full Aspire stack in RUN mode (web apps + gateway + Keycloak)
@@ -884,6 +867,12 @@ jobs:
             test-results
           retention-days: 14
 
+      - name: Cancel the run on a selective failure
+        if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID"
+
   # Spec 218, phase-6 review B1: Playwright's `--shard` was trusted as
   # self-verifying (unlike integration's hand-committed partition, no
   # custom filter to drift) -- but a mechanism that's never actually
@@ -908,6 +897,9 @@ jobs:
     name: e2e shard coverage guard
     runs-on: ubuntu-latest
     needs: [changes]
+    permissions:
+      contents: read
+      actions: write
     # --list only, no build (see above) -- gated purely so a backend diff
     # skips this too, not because it has a real dependency on changes.
     if: needs.changes.outputs.bucket != 'backend'
@@ -946,53 +938,40 @@ jobs:
           done
           node scripts/e2e-shard-plan.mjs verify --full "$RUNNER_TEMP/full.listing" "${shard_args[@]}"
 
-  # Spec 218: one stable, human-legible check name aggregating the 4 shards
-  # (which each report as their own separately-named check,
-  # "e2e (Playwright, full stack) (N/4)") -- same reasoning as the
-  # `integration` synthesis job above, including phase 6 review S5's note
-  # on this job's conclusion-vs-log distinction and the skip-to-failure
-  # semantic change from pre-sharding (see `integration`'s comment).
-  e2e:
-    name: e2e (Playwright, full stack)
+      - name: Cancel the run on a selective failure
+        if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID"
+
+  # The run's single result (spec 506): every test job feeds it, and it is never
+  # skipped, because GitHub reads a skipped required check as passing. All
+  # reasoning about outcomes lives in scripts/ci-verdict.mjs.
+  verdict:
+    name: verdict
     runs-on: ubuntu-latest
-    needs: [backend, frontend, e2e-shards, e2e-shard-coverage, changes]
-    # Same reasoning as `integration` above: gate on the same flag so a
-    # backend diff skips this job instead of failing it via `always()`.
-    if: always() && needs.changes.outputs.bucket != 'backend'
+    needs: [changes, backend, frontend, integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage]
+    if: always()
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 5
     steps:
-      # Phase 6 review S5 and #2521: same reasoning as `integration`'s
-      # identical step. e2e-shards needs frontend as well as backend, so
-      # either (or both) can be the cancelled upstream.
-      #
-      # Review finding S1: backend and frontend are two independent jobs, so
-      # one can be cancelled while the other genuinely fails at the same
-      # time. The cancelled branch must not fire in that case -- it would
-      # tell the reader "do not read it as a regression" about an upstream
-      # that regressed. So it only fires when neither upstream is a genuine
-      # `failure`; a genuine failure alongside a cancellation falls through
-      # to the generic annotation below, which names both accurately and
-      # carries no reassurance.
-      - name: Check upstream, shard and coverage-guard results
-        run: |
-          backend="${{ needs.backend.result }}"
-          frontend="${{ needs.frontend.result }}"
-          shards="${{ needs.e2e-shards.result }}"
-          guard="${{ needs.e2e-shard-coverage.result }}"
-          cancelled=""
-          if [ "$backend" = "cancelled" ]; then cancelled="backend"; fi
-          if [ "$frontend" = "cancelled" ]; then cancelled="${cancelled:+$cancelled }frontend"; fi
-          failed=""
-          if [ "$backend" = "failure" ]; then failed="backend"; fi
-          if [ "$frontend" = "failure" ]; then failed="${failed:+$failed }frontend"; fi
-          if [ -n "$cancelled" ] && [ -z "$failed" ]; then
-            echo "::error title=Upstream cancelled ($cancelled)::Upstream job(s) cancelled: $cancelled. e2e-shards never ran. This check holds no verdict on this PR: re-run the workflow (or read the newer run, if this one was superseded). Do not read it as a regression."
-            echo "**e2e (Playwright, full stack): no verdict.** Upstream \`$cancelled\` cancelled; the shards never ran. Re-run the workflow." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          if [ "$shards" != "success" ] || [ "$guard" != "success" ]; then
-            echo "::error::backend=$backend frontend=$frontend e2e-shards=$shards e2e-shard-coverage=$guard (expected success/success)."
-            exit 1
-          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Set up Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Decide the verdict
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          BUCKET: ${{ needs.changes.outputs.bucket }}
+        run: node scripts/ci-verdict.mjs
 
   # Spec 225 §9.4/§9.5, #2770 — the composite-and-render leg's cross-shard
   # report. Plan.md §8.1 designed this as a job, not a step inside
@@ -1023,8 +1002,8 @@ jobs:
   render-leg-gate:
     name: render leg gate (composite + render, section IV) — report-only
     runs-on: ubuntu-latest
-    needs: [e2e-shards]
-    if: "!cancelled()"
+    needs: [e2e-shards, changes]
+    if: always() && needs.changes.outputs.bucket == 'full'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -1059,4 +1038,6 @@ jobs:
       - name: Report the render leg across all 4 shards (report-only — cannot fail the build)
         if: always()
         continue-on-error: true
-        run: node scripts/render-leg-gate-report.mjs shards "${{ needs.e2e-shards.result }}"
+        env:
+          E2E_RESULT: ${{ needs.e2e-shards.result }}
+        run: node scripts/render-leg-gate-report.mjs shards "$E2E_RESULT"
