@@ -362,30 +362,30 @@ refer to plan §5.
 
 **D5: a refused (path, source) waits ten minutes**
 
-- [ ] **T081** [US1] **Red, a rewrite.** unit `A_refused_add_is_logged_with_its_path_and_the_other_missing_paths_are_still_added`:
+- [x] **T081** [US1] **Red, a rewrite.** unit `A_refused_add_is_logged_with_its_path_and_the_other_missing_paths_are_still_added`:
   - the expected Warning text becomes row 2,
     `Reconciler failed to re-add missing MediaMTX path {PathA}; it is retried in 10 minutes, or sooner if its source changes.`;
   - nothing else changes.
   - **Red**: Shouldly `should be "…; it is retried in 10 minutes, or sooner if its source changes." but was "…; the next sweep retries."`.
-- [ ] **T082** [US1] **Red, a rewrite.** unit `A_repeated_refusal_warns_once_then_logs_debug_until_ten_minutes_pass`
+- [x] **T082** [US1] **Red, a rewrite.** unit `A_repeated_refusal_warns_once_then_logs_debug_until_ten_minutes_pass`
   becomes `A_refused_source_is_tried_once_and_warned_once_until_ten_minutes_pass`.
   1. Refuse PathA and run three passes.
   2. Assert, **first**, exactly 1 add attempt. Then Warnings == 1, and no Debug entry names PathA.
   3. `time.Advance(TimeSpan.FromMinutes(10))`, then run one pass.
   4. Assert 2 attempts and Warnings == 2.
   - **Red**: `should be 1 but was 3` (attempts).
-- [ ] **T083** [US1] **Guard, new.** unit `A_refused_path_is_tried_again_at_once_when_its_source_changes`.
+- [x] **T083** [US1] **Guard, new.** unit `A_refused_path_is_tried_again_at_once_when_its_source_changes`.
   1. Refuse PathA with SourceA in pass 1.
   2. `snapshot.Commit(PathA, "rtsp://10.0.8.9/fixed")`, then `StopFailingAddsFor(PathA)`.
   3. Pass 2: `Added == [(PathA, "rtsp://10.0.8.9/fixed")]` and `readded == 1`.
   - **Green on `9db42115`.** It catches a window keyed on the path alone.
-- [ ] **T084** [US1] **Red, new: the S1 bound.** race `Two_hundred_refused_paths_cost_one_attempt_each_per_ten_minutes`.
+- [x] **T084** [US1] **Red, new: the S1 bound.** race `Two_hundred_refused_paths_cost_one_attempt_each_per_ten_minutes`.
   1. Commit 200 paths and `FailEveryAddWith(Refusal())`.
   2. Run six passes, with `time.Advance(TimeSpan.FromSeconds(10))` between them.
   3. Assert, **first**, 200 add attempts, then Warnings == 200.
   4. Advance to ten minutes after the first pass, and run one more pass: 400 attempts.
   - **Red**: `should be 200 but was 1200`.
-- [ ] **T085** [US1] **Red, a rewrite (A5).** adversarial
+- [x] **T085** [US1] **Red, a rewrite (A5).** adversarial
   `A_systemic_failure_between_two_refusals_neither_warns_for_the_path_nor_re_arms_its_refusal_warning`
   becomes `An_ended_pass_keeps_every_refusal_s_window`.
   1. Pass 1: Path is refused.
@@ -394,14 +394,14 @@ refer to plan §5.
   3. Pass 3: assert, **first**, exactly 1 add attempt in total, then Warnings == 1.
   - **Red**: `should be 1 but was 2`.
   - After the fix, it also catches pruning in a `finally`.
-- [ ] **T086** [US1] **Red, a rewrite.** adversarial `A_wall_clock_step_does_not_reopen_the_warning_for_a_path_still_failing`
+- [x] **T086** [US1] **Red, a rewrite.** adversarial `A_wall_clock_step_does_not_reopen_the_warning_for_a_path_still_failing`
   becomes `A_wall_clock_step_does_not_end_a_refusal_s_window`.
   1. Path is refused.
   2. `time.StepWallClock(TimeSpan.FromMinutes(11))`, then one pass.
   3. Assert 1 attempt, then Warnings == 1.
   - **Red**: `should be 1 but was 2`.
   - Delete `StillFailingPrefix` and `StillFailing()` once nothing uses them.
-- [ ] **T087** [US1] **Red, two rewrites in race.**
+- [x] **T087** [US1] **Red, two rewrites in race.**
   - `A_path_that_recovers_starts_a_fresh_throttle_when_it_fails_again` becomes
     `A_path_whose_window_ends_and_whose_add_succeeds_starts_a_fresh_window_when_refused_again`:
     1. Pass 1: refused.
@@ -428,7 +428,7 @@ refer to plan §5.
 
 **D6: a failed take-back is retried**
 
-- [ ] **T088** [US1] **S2, in race.**
+- [x] **T088** [US1] **S2, in race.**
   - **(a) Red, new.** `A_take_back_that_failed_for_a_retired_stream_is_retried_first_on_the_next_pass`.
     1. Pass 1: `AfterAddApplied` retires Path, and `RemoveFailure` is a 500. Assert `readded == 0`.
     2. Clear `RemoveFailure`, `AfterAddApplied` and `Calls`.
@@ -460,18 +460,18 @@ refer to plan §5.
 
 **B6 and B7: names, a wait, comments**
 
-- [ ] **T089** [US1] **Guard, a rename.** race `A_retire_whose_delete_lands_after_our_add_leaves_the_path_to_that_delete`
+- [x] **T089** [US1] **Guard, a rename.** race `A_retire_whose_delete_lands_after_our_add_leaves_the_path_to_that_delete`
   becomes `A_retire_whose_delete_lands_after_our_add_is_followed_by_our_own_harmless_delete`.
   - Add `gateway.Removed.ShouldBe([Path, Path])`, so that the name is what the fact checks.
   - **Green on `9db42115`.**
-- [ ] **T092** [US1] **Comments only.** Trim the history from the two test headers, keeping their
+- [x] **T092** [US1] **Comments only.** Trim the history from the two test headers, keeping their
   why:
   - race: "Spec 504 plan §3." goes;
   - unit: "Spec 504 (#3295):" goes.
 
 **B1: refusal state persists across ticks, on the real sweep**
 
-- [ ] **T090** [P] [US1] **Red, new, append-only.** In
+- [x] **T090** [P] [US1] **Red, new, append-only.** In
   `tests/Integration.Tests/StreamDistribution/MediaMtxSourceRepairLogVolumeIntegrationTests.cs`, add
   `The_sweep_tries_a_refused_re_add_once_and_warns_once_across_ticks`, with a new double
   `AddRefusingGateway`:
@@ -491,7 +491,7 @@ refer to plan §5.
   - **Red**: `should be 1 but was N` (N ≥ 4).
   - After the fix, it is also the B1 guard: a `MediaMtxMissingPathReadd` built per tick makes N ≥ 4
     attempts and N ≥ 4 Warnings.
-- [ ] **T091** [P] [US1] **Guard (B6).** In `MediaMtxReconcilerIntegrationTests`, fact (a)
+- [x] **T091** [P] [US1] **Guard (B6).** In `MediaMtxReconcilerIntegrationTests`, fact (a)
   (`Sweep_re_adds_a_live_stream_s_path_that_mediamtx_lost_with_its_persisted_source`) waits on its own
   condition instead of `minimumPasses: 5`:
   ```
@@ -527,12 +527,12 @@ Return the verbatim output:
 
 Brief: the verbatim Phase 1d output is the target.
 
-- [ ] **T100** [US1] `src/StreamDistribution/Infrastructure/Log.cs`, following plan §5:
+- [x] **T100** [US1] `src/StreamDistribution/Infrastructure/Log.cs`, following plan §5:
   - delete `ReconcilerStillFailingToReaddMissingPath` (row 3);
   - change the templates of rows 2, 5 and 7 to the revision-3 text, exactly;
   - add row 8 as an Information `[LoggerMessage]`, for example
     `ReconcilerRemovedPendingReaddedPath(MediaMtxPath path)`.
-- [ ] **T101** [US1] `src/StreamDistribution/Infrastructure/Reconciler/MediaMtxMissingPathReadd.cs`,
+- [x] **T101** [US1] `src/StreamDistribution/Infrastructure/Reconciler/MediaMtxMissingPathReadd.cs`,
   following plan §2 and §3 as revised:
   - **B4.** Replace the gate dictionary and `ReaddFailure` with
     `Dictionary<MediaMtxPath, Refusal> refusals` and
@@ -552,7 +552,7 @@ Brief: the verbatim Phase 1d output is the target.
 
   House rules as in T011. One comment line is worth adding, the reason for the order in
   `ReaddAsync`: `// ADR-0161: a retired stream's leftover path goes before any path comes back`.
-- [ ] **T102** [US1] Comments only (B7):
+- [x] **T102** [US1] Comments only (B7):
   - `MediaMtxSourceRepairSweep.cs:14`: drop "Spec 378 (#2960): " from the `<summary>`;
   - `IStreamSourceSnapshot.cs:7`: the `<summary>` names both users, for example "The database reads
     the source repair and the missing-path re-add need, behind a seam so both are testable without a
@@ -564,7 +564,7 @@ Brief: the verbatim Phase 1d output is the target.
 
 ## Phase 3: Verify (run again after Phase 2b)
 
-- [ ] **T050** Local: `dotnet build -c Release` is clean, with no new warnings (advisory
+- [x] **T050** Local: `dotnet build -c Release` is clean, with no new warnings (advisory
   IDE1006/S-rules noted). Then run, all green:
   ```sh
   dotnet test tests/StreamDistribution.Infrastructure.Tests -c Release
@@ -585,7 +585,7 @@ Brief: the verbatim Phase 1d output is the target.
   - Revision 3 adds: every Phase 1d fact is green, and T042 and T043 are still green.
 
   Note the per-commit build for every commit on the branch (ADR-0087).
-- [ ] **T052** Phase 5 (`/verify`, plan §8). With at least 1 camera at
+- [x] **T052** Phase 5 (`/verify`, plan §8). With at least 1 camera at
   `rtsp://fixture-video:8554/loop` on a wall:
   - restart a real `mediamtx` under a running stream-distribution, and record t0, t1 and t2
     **twice**;
@@ -602,7 +602,7 @@ Brief: the verbatim Phase 1d output is the target.
 - [x] **T060** Run `backend-reviewer`, then `/code-review`, then `security-reviewer` together with
   `/security-review` (path lifecycle, ADR-0161). Done on `9db42115`: no blockers. Two security
   should-fixes (S1, S2) and seven backend findings (B1 to B7) led to revision 3 (spec §9).
-- [ ] **T061** Re-review the revision-3 diff only, with `backend-reviewer` and `security-reviewer`.
+- [x] **T061** Re-review the revision-3 diff only, with `backend-reviewer` and `security-reviewer`.
   - Every finding is either fixed or refused in writing in the PR body.
   - The PR body records the residues accepted in writing: D6's single-path delete failure, Risk 5
     holding back the pending take-backs, the source flip, D7 (#3360) and D8's log volume (spec §6).
