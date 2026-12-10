@@ -1,6 +1,8 @@
 # Plan 506: A pull request runs what its diff reaches; develop runs everything
 
-Spec: [spec.md](./spec.md). Decision: ADR-0194 (Proposed). Owner: `infra-engineer`, with `test-writer` first on every commit that
+Spec: [spec.md](./spec.md). Tasks: [tasks.md](./tasks.md). Decision: ADR-0194 (Accepted 2026-12-10).
+
+**Plan gate passed 2026-12-10.** The owner accepted every §17 default as written and ADR-0194; §17 records the answers. Owner: `infra-engineer`, with `test-writer` first on every commit that
 adds behaviour. Reviewers: `infra-reviewer` on every PR, and `security-reviewer` on PR 1 and PR 4, because both change token permissions
 or feed diff-derived strings into job steps.
 
@@ -19,7 +21,7 @@ Everything in the spec's §0 (F1–F11) still holds. Planning added these facts.
 | # | Fact | Consequence for the plan | Source |
 |---|---|---|---|
 | F12 | Four unit-test projects read repository files outside their own reference graph. `ServiceDefaults.Tests` reads `src/AppHost/Resources/rabbitmq/dead-letter-policies.json`. `ScenarioSimulator.Tests` reads `src/AppHost/Resources/clips`. `StreamDistribution.Infrastructure.Tests` reads `src/StreamDistribution/Api` and `src/ServiceDefaults` sources. `OverlayDesigner.Domain.Tests` reads its own vector file. Project references alone would not select them for a change to what they read. | §4.4, rule R-READERS: they run on every run. | grep over `tests/*/` for the slnx marker, `.Parent` and `GetParent` |
-| F13 | The repository's default workflow token is **write** (`default_workflow_permissions: write`), Actions **may approve PRs**, `ci.yml` has no `permissions:` block, and `actions/checkout` persists the token into `.git/config`. So today every CI job hands a write token to every dependency it installs. | §5.4: least privilege lands in PR 1. Gate 2 item 7. | `gh api …/actions/permissions/workflow` |
+| F13 | The repository's default workflow token is **write** (`default_workflow_permissions: write`), Actions **may approve PRs**, `ci.yml` has no `permissions:` block, and `actions/checkout` persists the token into `.git/config`. So today every CI job hands a write token to every dependency it installs. | §5.4: least privilege lands in PR 1. The approval setting was switched off on 2026-12-10 (gate 2 item 7; read back `can_approve_pull_request_reviews: false`). | `gh api …/actions/permissions/workflow` |
 | F14 | `develop` and `main` are both protected the same way: 1 review, linear history, no required checks, `enforce_admins: false`. `--admin` therefore bypasses everything. | §10.2 | `gh api …/branches/{develop,main}/protection` |
 | F15 | `dotnet restore` and `dotnet format --verify-no-changes` accept a solution filter (`.slnf`) over the `.slnx` on the 10.0.4xx band. A seeded whitespace violation in a filtered project exits 2. | §5.2: format and build are scoped by generated filters. The CI run on Linux, and a project that has references, still need confirming (spike S2). | Local probe, SDK 10.0.405, probe file removed |
 | F16 | Playwright 1.64 has `--test-list <file>`. Its docs say a filter selects primary tests, and that "all tests from those dependencies will also run". They do not name `--test-list` among those filters. | §9.2: the test-list is the balancing mechanism, and spike S1 confirms how it treats dependencies. | playwright.dev `test-cli`, `test-projects` |
@@ -40,7 +42,7 @@ Everything in the spec's §0 (F1–F11) still holds. Planning added these facts.
 | §V spec-driven; ADR-0037 gates | This plan stops at gate 2. `tasks.md` is not written. |
 | ADR-0028: the `pull_request` trigger stays unfiltered | Kept. Stacked PRs are selected against their merge-base with `develop` (§4.2). |
 | ADR-0029: required status checks | Restored with one check, `verdict`, which a human applies (§10.2). |
-| ADR-0033 / ADR-0065 / ADR-0144 | Amended by ADR-0194. This plan implements the amended text. Acceptance comes before PR 1 (gate 2 item 1). |
+| ADR-0033 / ADR-0065 / ADR-0144 | Amended by ADR-0194, accepted 2026-12-10 with its amend lines. This plan implements the amended text. |
 | ADR-0036: no speculative generality | No configuration knobs and no repository variables. The rollback lever is a one-line `--mode full` edit that goes through review (§14). The one transitional output (`legacy_full`) is removed in the commit after the one that adds it (§12, PR 5). |
 | ADR-0084: advisory code metrics | No C# is planned. The new `.mjs` scripts keep functions under 30 lines, in the style of `pre-commit.mjs`. |
 | ADR-0086: no `Co-Authored-By` | Applies to every commit. |
@@ -65,7 +67,8 @@ New files. Each script uses Node built-ins only unless stated otherwise, and eac
 
 | File | Purpose | Run by |
 |---|---|---|
-| `scripts/ci-select.mjs` (+ `.test.mjs`) | The selector: a library and a CLI. Replaces `classify-ci-diff.sh`. | `changes`, plus anyone locally |
+| `scripts/ci-select.mjs` (+ `.test.mjs`) | The selector: graph, ownership, fail-safe, composition and the CLI. Replaces `classify-ci-diff.sh`. | `changes`, plus anyone locally |
+| `scripts/ci-select-dotnet.mjs`, `ci-select-integration.mjs`, `ci-select-frontend.mjs` (+ tests) | The rule groups of §4.4 as pure modules, so that they can be built in parallel. The selector imports them, which makes them workflow scripts by derivation (R-GLOBAL). | The selector |
 | `scripts/repository-scope.mjs` | The hook's pure helpers (`owningProject`, `inFormatScope`, `FORMAT_CHECK_SCOPE`), moved out so that a job without `node_modules` can use them. `pre-commit.mjs` imports and re-exports them. | Selector, hook |
 | `scripts/ci-verdict.mjs` (+ test) | The pure verdict decision plus the summary. | `verdict` |
 | `scripts/e2e-shard-plan.mjs` (+ test) | Duration-balanced test lists for the 4 e2e shards. | `e2e-shards`, `e2e-shard-coverage` |
@@ -492,7 +495,7 @@ developer tool that is not added to CI, because a PR run only tests the tip. Eac
 aggregates in the same commit that teaches the lane to read it, and selection switches on only after the safety net and the shadow
 evidence exist.
 
-**Before PR 1:** ADR-0194 is accepted, with the amend lines on ADR-0033, ADR-0065 and ADR-0144 (gate 2 item 1).
+**Before PR 1:** done. ADR-0194 was accepted on 2026-12-10, with the amend lines on ADR-0033, ADR-0065 and ADR-0144.
 
 **PR 1, US1: full runs without serialisation, the verdict, the nightly run**
 
@@ -586,10 +589,11 @@ Everything goes into `verification.md`.
 | `infra-engineer` | Spikes S1 to S3, the scripts, `ci.yml`, `coverage-check.ps1`, the briefs and commands, `verification.md`, and the throwaway PRs and measurements. |
 | `infra-reviewer` | Phase 6 on every PR, against §11 and FR-040. |
 | `security-reviewer` | PR 1 (permissions, the cancel step, persisted credentials) and PR 4 (diff-derived outputs into steps). |
-| Human (the owner) | Accepting ADR-0194; H1; merging while `develop` is red; the setting in gate 2 item 7. |
+| Human (the owner) | The go-ahead for H1 when PR 1 is green on `develop` (the orchestrator then applies it); merging while `develop` is red. |
 | `architect` | `tasks.md` at phase 3, after gate 2. |
 
-`[P]` candidates for phase 3, within one PR and on disjoint files only: 1.1 ‖ 1.2; 3.1 ‖ 3.2; the four selector parts after 3.4 lands.
+`[P]` candidates for phase 3, within one PR and on disjoint files only: 1.1 ‖ 1.2; 3.1 ‖ 3.2; the three rule modules after the selector
+core lands. `tasks.md` marks them.
 The `ci.yml` commits are never `[P]`.
 
 ---
@@ -613,17 +617,18 @@ The `ci.yml` commits are never `[P]`.
 
 ---
 
-## 17. For gate 2 (the owner)
+## 17. Decided at gate 2 (owner, 2026-12-10)
 
-1. **Accept ADR-0194 before PR 1.** The lane's merge read changes in commit 1.6.
-2. **R-READERS (F12) is an addition beyond FR-012's list.** Four small unit projects run on every PR, because they read files that
-   references cannot see. Accept, or tell me to amend FR-012 instead.
-3. **Scenario 2.12** is met as "the one slice job runs no test and reports it", not as "no job runs" (§7).
-4. **FR-038's re-run is done by the status command, not a second workflow.** That keeps the single-workflow constraint and least
-   privilege. A red nightly is not re-run until the lane or a human asks.
+Every item was accepted as written.
+
+1. **ADR-0194 is accepted**, with the amend lines on ADR-0033, ADR-0065 and ADR-0144.
+2. **R-READERS (F12) stands.** The four unit projects that read repository files run on every PR, in addition to FR-012's list.
+3. **Scenario 2.12** is met as "the one slice job runs no test and reports it" (§7).
+4. **FR-038's re-run is done by the status command**, not a second workflow (§10.1). A red nightly waits for its re-run until the lane
+   or a human asks.
 5. **Three or more contexts select the whole integration suite** (P1).
-6. **FR-007's script list is derived from `ci.yml`** rather than kept by hand, which is stronger than the spec's guard-over-a-list.
-7. **Recommended, outside the spec:** switch off "Allow GitHub Actions to create and approve pull requests" (F13). With 1 required
-   review, a workflow token that can approve is a way around review. Commit 1.4 removes the permission from `ci.yml`, but the repository
-   setting is what closes it.
+6. **FR-007's script list is derived from `ci.yml`** (R-GLOBAL).
+7. **"Allow GitHub Actions to create and approve pull requests" was switched off on 2026-12-10** by the orchestrator at the owner's
+   request. It was read back as `can_approve_pull_request_reviews: false`. No task carries it.
 8. **The required check uses `strict: false`** (§10.2).
+9. **The shadow window is at least 20 PR runs** (§12).
