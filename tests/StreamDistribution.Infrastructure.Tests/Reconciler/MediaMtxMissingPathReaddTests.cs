@@ -7,7 +7,7 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Reconciler;
 
 /// <summary>
-/// Spec 504 (#3295): the pass adds a live stream's path that MediaMTX does not
+/// The pass adds a live stream's path that MediaMTX does not
 /// report, with the database's source and nothing else.
 /// </summary>
 public class MediaMtxMissingPathReaddTests
@@ -20,6 +20,7 @@ public class MediaMtxMissingPathReaddTests
     private static readonly MediaMtxPath PathB = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
     private static readonly MediaMtxPath PathC = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
 
+    private readonly List<string> calls = [];
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
     private readonly CapturingLogger<MediaMtxReconciler> logger = new();
@@ -28,6 +29,7 @@ public class MediaMtxMissingPathReaddTests
 
     public MediaMtxMissingPathReaddTests()
     {
+        gateway.Calls = calls;
         readd = new MediaMtxMissingPathReadd(logger, time);
     }
 
@@ -125,8 +127,6 @@ public class MediaMtxMissingPathReaddTests
     [Fact]
     public async Task Mediamtx_is_read_before_the_database()
     {
-        List<string> calls = [];
-        gateway.Calls = calls;
         snapshot.AfterListCaptured = _ => calls.Add("database-list");
         snapshot.Commit(PathA, SourceA);
 
@@ -149,12 +149,12 @@ public class MediaMtxMissingPathReaddTests
         gateway.Added.ShouldBe([(PathB, SourceB)]);
         var warnings = logger.Entries.Where(entry => entry.Level == LogLevel.Warning).ToList();
         warnings.Count.ShouldBe(1);
-        warnings[0].Message.ShouldBe($"Reconciler failed to re-add missing MediaMTX path {PathA}; the next sweep retries.");
+        warnings[0].Message.ShouldBe($"Reconciler failed to re-add missing MediaMTX path {PathA}; it is retried in 10 minutes, or sooner if its source changes.");
         warnings[0].Exception.ShouldBeSameAs(refusal);
     }
 
     [Fact]
-    public async Task A_repeated_refusal_warns_once_then_logs_debug_until_ten_minutes_pass()
+    public async Task A_refused_source_is_tried_once_and_warned_once_until_ten_minutes_pass()
     {
         snapshot.Commit(PathA, SourceA);
         gateway.FailAddsFor(PathA, new HttpRequestException("refused", null, HttpStatusCode.BadRequest));
@@ -163,15 +163,31 @@ public class MediaMtxMissingPathReaddTests
         await Pass();
         await Pass();
 
+        Attempts().ShouldBe(1);
         Warnings().Count.ShouldBe(1);
-        logger.Entries.Count(entry => entry.Level == LogLevel.Debug
-            && entry.Message.Contains($"Reconciler still cannot re-add MediaMTX path {PathA} (HttpRequestException 400)", StringComparison.Ordinal))
-            .ShouldBe(2);
+        logger.Entries.ShouldNotContain(entry => entry.Level == LogLevel.Debug
+            && entry.Message.Contains(PathA.ToString(), StringComparison.Ordinal));
 
         time.Advance(TimeSpan.FromMinutes(10));
         await Pass();
 
+        Attempts().ShouldBe(2);
         Warnings().Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_refused_path_is_tried_again_at_once_when_its_source_changes()
+    {
+        snapshot.Commit(PathA, SourceA);
+        gateway.FailAddsFor(PathA, new HttpRequestException("refused", null, HttpStatusCode.BadRequest));
+        await Pass();
+
+        snapshot.Commit(PathA, "rtsp://10.0.8.9/fixed");
+        gateway.StopFailingAddsFor(PathA);
+        var readded = await Pass();
+
+        gateway.Added.ShouldBe([(PathA, "rtsp://10.0.8.9/fixed")]);
+        readded.ShouldBe(1);
     }
 
     [Fact]
@@ -187,6 +203,8 @@ public class MediaMtxMissingPathReaddTests
             entry.Message.Contains("SECRET", StringComparison.Ordinal)
             || (entry.Exception != null && entry.Exception.ToString().Contains("SECRET", StringComparison.Ordinal)));
     }
+
+    private int Attempts() => calls.Count(call => call.StartsWith("add ", StringComparison.Ordinal));
 
     private Task<int> Pass() => readd.ReaddAsync(gateway, snapshot, CancellationToken.None);
 

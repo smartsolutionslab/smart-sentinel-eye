@@ -9,7 +9,7 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Reconciler;
 
 /// <summary>
-/// Spec 504 plan §3. A retire commits and then deletes the path; each fact drives
+/// A retire commits and then deletes the path; each fact drives
 /// one interleaving of that against the pass from a hook at the exact point named,
 /// plus the failure isolation, cancellation and bounded-state guarantees.
 /// </summary>
@@ -21,6 +21,7 @@ public class MediaMtxMissingPathReaddRaceTests
     private static readonly MediaMtxPath Other = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
     private static readonly MediaMtxPath Third = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
 
+    private readonly List<string> calls = [];
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
     private readonly CapturingLogger<MediaMtxReconciler> logger = new();
@@ -29,6 +30,7 @@ public class MediaMtxMissingPathReaddRaceTests
 
     public MediaMtxMissingPathReaddRaceTests()
     {
+        gateway.Calls = calls;
         readd = new MediaMtxMissingPathReadd(logger, time);
     }
 
@@ -59,7 +61,7 @@ public class MediaMtxMissingPathReaddRaceTests
     }
 
     [Fact]
-    public async Task A_retire_whose_delete_lands_after_our_add_leaves_the_path_to_that_delete()
+    public async Task A_retire_whose_delete_lands_after_our_add_is_followed_by_our_own_harmless_delete()
     {
         snapshot.Commit(Path, Source);
         gateway.AfterAddApplied = (g, added) =>
@@ -71,6 +73,7 @@ public class MediaMtxMissingPathReaddRaceTests
         var readded = await Pass();
 
         readded.ShouldBe(0);
+        gateway.Removed.ShouldBe([Path, Path]);
         gateway.Present.ShouldNotContain(Path);
         Warnings().ShouldBe(0, "our own delete of an already absent path is harmless");
     }
@@ -106,8 +109,6 @@ public class MediaMtxMissingPathReaddRaceTests
     [MemberData(nameof(NonRefusalFailures))]
     public async Task An_add_failure_that_is_not_a_refusal_ends_the_pass_at_that_add(Exception failure)
     {
-        List<string> calls = [];
-        gateway.Calls = calls;
         snapshot.Commit(Path, Source);
         snapshot.Commit(Other, Source);
         snapshot.Commit(Third, Source);
@@ -197,11 +198,35 @@ public class MediaMtxMissingPathReaddRaceTests
 
         await Pass();
 
-        logger.Entries.Count(entry => entry.Level == LogLevel.Warning).ShouldBe(2);
+        Warnings().ShouldBe(2);
     }
 
     [Fact]
-    public async Task A_path_that_recovers_starts_a_fresh_throttle_when_it_fails_again()
+    public async Task Two_hundred_refused_paths_cost_one_attempt_each_per_ten_minutes()
+    {
+        for (var index = 0; index < 200; index++)
+        {
+            snapshot.Commit(MediaMtxPath.From($"cam-{Guid.NewGuid()}"), Source);
+        }
+
+        gateway.FailEveryAddWith(Refusal());
+        for (var pass = 0; pass < 6; pass++)
+        {
+            await Pass();
+            time.Advance(TimeSpan.FromSeconds(10));
+        }
+
+        Attempts().ShouldBe(200);
+        Warnings().ShouldBe(200);
+
+        time.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(60));
+        await Pass();
+
+        Attempts().ShouldBe(400);
+    }
+
+    [Fact]
+    public async Task A_path_whose_window_ends_and_whose_add_succeeds_starts_a_fresh_window_when_refused_again()
     {
         snapshot.Commit(Path, Source);
         gateway.FailAddsFor(Path, Refusal());
@@ -209,18 +234,19 @@ public class MediaMtxMissingPathReaddRaceTests
         await Pass();
 
         gateway.StopFailingAddsFor(Path);
+        time.Advance(TimeSpan.FromMinutes(10));
         await Pass();
         await gateway.RemovePathAsync(Path, CancellationToken.None);
         gateway.FailAddsFor(Path, Refusal());
         await Pass();
         await Pass();
 
+        Attempts().ShouldBe(3);
         Warnings().ShouldBe(2);
-        StillFailing().ShouldBe(2);
     }
 
     [Fact]
-    public async Task A_path_that_leaves_the_database_forgets_its_throttle_state()
+    public async Task A_path_that_leaves_the_database_forgets_its_refusal()
     {
         snapshot.Commit(Path, Source);
         gateway.FailAddsFor(Path, Refusal());
@@ -233,12 +259,68 @@ public class MediaMtxMissingPathReaddRaceTests
         await Pass();
         await Pass();
 
+        Attempts().ShouldBe(2);
         Warnings().ShouldBe(2);
-        StillFailing().ShouldBe(2);
     }
 
     [Fact]
-    public async Task A_take_back_that_fails_after_a_failed_re_read_warns_that_the_path_may_stay_and_rethrows_the_re_read_failure()
+    public async Task A_take_back_that_failed_for_a_retired_stream_is_retried_first_on_the_next_pass()
+    {
+        await FailTakeBackForRetiredStream();
+
+        gateway.RemoveFailure = null;
+        calls.Clear();
+        await Pass();
+
+        gateway.Present.ShouldNotContain(Path);
+        calls[0].ShouldBe($"remove {Path}");
+        calls[1].ShouldBe("mediamtx-list");
+        logger.Entries.Where(entry => entry.Level == LogLevel.Information).Select(entry => entry.Message).ShouldBe(
+            [$"Reconciler removed MediaMTX path {Path} whose earlier removal failed: its stream is not live."]);
+        logger.Entries.Single(entry => entry.Level == LogLevel.Warning).Message.ShouldBe(
+            $"Reconciler failed to remove re-added MediaMTX path {Path} after its stream was retired; the next sweep retries the removal.");
+    }
+
+    [Fact]
+    public async Task A_take_back_that_keeps_failing_ends_every_pass_before_mediamtx_is_read()
+    {
+        await FailTakeBackForRetiredStream();
+
+        calls.Clear();
+        var thrown = await Record.ExceptionAsync(Pass);
+
+        thrown.ShouldBeSameAs(gateway.RemoveFailure);
+        calls.ShouldBe([$"remove {Path}"]);
+
+        gateway.RemoveFailure = null;
+        await Pass();
+
+        gateway.Present.ShouldNotContain(Path);
+    }
+
+    [Fact]
+    public async Task A_pending_take_back_whose_stream_is_live_again_is_dropped_without_a_delete()
+    {
+        snapshot.Commit(Path, Source);
+        var outage = new InvalidOperationException("outage");
+        snapshot.CommittedReadOverride = (_, _) => throw outage;
+        gateway.RemoveFailure = new HttpRequestException("delete refused", null, HttpStatusCode.InternalServerError);
+        var thrown = await Record.ExceptionAsync(Pass);
+        thrown.ShouldBeSameAs(outage);
+        gateway.Present.ShouldContain(Path);
+
+        snapshot.CommittedReadOverride = null;
+        gateway.RemoveFailure = null;
+        calls.Clear();
+        await Pass();
+        await Pass();
+
+        calls.ShouldNotContain(call => call.StartsWith("remove ", StringComparison.Ordinal));
+        gateway.Present.ShouldContain(Path);
+    }
+
+    [Fact]
+    public async Task A_take_back_that_fails_after_a_failed_re_read_warns_that_the_next_sweep_retries_and_rethrows_the_re_read_failure()
     {
         snapshot.Commit(Path, Source);
         var outage = new InvalidOperationException("outage");
@@ -251,7 +333,7 @@ public class MediaMtxMissingPathReaddRaceTests
         thrown.ShouldBeSameAs(outage);
         var warning = logger.Entries.Single(entry => entry.Level == LogLevel.Warning);
         warning.Message.ShouldBe(
-            $"Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; if its stream was retired the path stays until the next restart.");
+            $"Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; the next sweep removes it unless its stream is live.");
         warning.Exception.ShouldBeSameAs(deleteFailure);
     }
 
@@ -274,8 +356,19 @@ public class MediaMtxMissingPathReaddRaceTests
 
     private int Warnings() => logger.Entries.Count(entry => entry.Level == LogLevel.Warning);
 
-    private int StillFailing() => logger.Entries.Count(entry => entry.Level == LogLevel.Debug
-        && entry.Message.StartsWith("Reconciler still cannot re-add MediaMTX path", StringComparison.Ordinal));
+    private int Attempts() => calls.Count(call => call.StartsWith("add ", StringComparison.Ordinal));
+
+    private async Task FailTakeBackForRetiredStream()
+    {
+        snapshot.Commit(Path, Source);
+        gateway.AfterAddApplied = (_, _) => snapshot.Retire(Path);
+        gateway.RemoveFailure = new HttpRequestException("delete refused", null, HttpStatusCode.InternalServerError);
+
+        var readded = await Pass();
+
+        readded.ShouldBe(0);
+        gateway.AfterAddApplied = null;
+    }
 
     private Task<int> Pass() => readd.ReaddAsync(gateway, snapshot, CancellationToken.None);
 
