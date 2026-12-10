@@ -390,6 +390,20 @@ public class LayoutTests
             .Value.ShouldBe(GridViolation.TooLarge);
     }
 
+    [Theory]
+    [InlineData(65536, 65536)]
+    [InlineData(46341, 46341)]
+    [InlineData(2, int.MaxValue)]
+    [InlineData(int.MaxValue, 2)]
+    [InlineData(int.MaxValue, int.MaxValue)]
+    public void ValidateGrid_rejects_a_grid_whose_cell_count_overflows_an_int_as_TooLarge(int rows, int cols)
+    {
+        IReadOnlyList<Tile> tiles = [TileAt(CameraIdentifier.From(Guid.CreateVersion7()), 0, 0)];
+
+        Domain.Layout.Layout.ValidateGrid(new GridDimensions(rows, cols), tiles)
+            .ShouldBe(Option<GridViolation>.Some(GridViolation.TooLarge));
+    }
+
     [Fact]
     public void CreateDraft_records_the_fab_the_layout_belongs_to()
     {
