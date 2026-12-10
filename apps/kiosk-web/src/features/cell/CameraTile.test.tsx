@@ -670,6 +670,43 @@ describe('CameraTile — a tile reassigned from camera A to camera B (spec 157)'
     expect(fetchMock.mock.calls.filter(isPostTo(CAM_A_WHEP_URL))).toHaveLength(1);
   });
 
+  it('Reaches Live on its own after a 401 and reports no refusal to the wall', async () => {
+    setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+    let refusals = 0;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (isPostTo(CAM_A_WHEP_URL)([input, init]) && refusals === 0) {
+        refusals += 1;
+        return errorResponse(401);
+      }
+      return fetchStub(input, init);
+    });
+    const onRefused = vi.fn();
+    render(
+      <Provider store={store}>
+        <CameraTile cameraIdentifier={CAM_A} getToken={async () => 'token'} onRefused={onRefused} />
+      </Provider>,
+    );
+
+    // The first POST is refused 401; the ladder's first step (1 s, +/-20%) makes the second.
+    await waitUntil(() => fetchMock.mock.calls.filter(isPostTo(CAM_A_WHEP_URL)).length >= 2, 'the retry after the 401');
+    expect(refusals, 'the 401 interception must actually have fired').toBe(1);
+    // The retry's connection is the newest one; goLive() would wait for yet another.
+    const retried = FakePeerConnection.instances[FakePeerConnection.instances.length - 1]!;
+    await waitUntil(() => retried.remoteDescriptionSet, "the retry's WHEP answer to be applied");
+    act(() => {
+      retried.ontrack?.({ streams: [new FakeMediaStream()] });
+      retried.setConnectionState('connected');
+    });
+
+    // There is no "Live" text: the scrim renders only while status is not live.
+    await waitUntil(
+      () => screen.queryByText('Reconnecting…') === null && screen.queryByText('Connecting…') === null,
+      'the tile to leave Reconnecting…',
+    );
+    expect(screen.queryByText('Access refused')).toBeNull();
+    expect(onRefused).not.toHaveBeenCalled();
+  });
+
   /**
    * Issue #2740 / ADR-0167. Spec 222 scoped PROBE B — same-commit `whepUrl`
    * and `getToken` change — out of its own slice and filed it as #2544,
