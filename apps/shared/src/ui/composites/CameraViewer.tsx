@@ -8,6 +8,7 @@ import { announcementFor, statusInfoFor } from './cameraViewer/viewerStatus';
 import { ViewerOverlay } from './cameraViewer/ViewerOverlay';
 import { OverlayLabel, OverlayShape } from './cameraViewer/overlayElements';
 import type { CameraViewerOverlay } from './cameraViewer/overlayTypes';
+import { isForbidden, isNotFound } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { useWhepSession } from './useWhepSession';
 
 export type { CameraViewerStatus } from './useWhepSession';
@@ -106,6 +107,7 @@ export function CameraViewer({
     streamState: stream?.state,
     streamError: stream?.error ?? null,
     getToken,
+    streamReadRefused: isForbidden(queryError) || isNotFound(queryError),
     onRefused,
     onLive,
     onRefusalLifted,
