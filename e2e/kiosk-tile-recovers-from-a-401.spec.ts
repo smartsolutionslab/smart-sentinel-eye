@@ -17,6 +17,8 @@ const WHEP_POST = (url: URL): boolean => /\/whep(\/|$)/.test(url.pathname);
 const TOKEN_ENDPOINT = '**/protocol/openid-connect/token';
 const RECOVERY_TIMEOUT_MS = 60_000;
 const MINIMUM_FRAMES_PER_SAMPLE = 10;
+const STREAM_READ = (url: URL): boolean =>
+  /\/stream-distribution\/streams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.pathname);
 
 /** Counts the resilience lines the page logs, by transition name. */
 function countResilienceLines(page: Page): (transition: string) => number {
@@ -47,7 +49,7 @@ async function decodedFrames(page: Page): Promise<number[]> {
 }
 
 /** Every tile of the wall has a moving picture: each element's decoded-frame count advances. */
-async function expectEveryTileLive(page: Page, tiles: number): Promise<void> {
+async function expectEveryTileLive(page: Page, tiles: number, timeout: number = RECOVERY_TIMEOUT_MS): Promise<void> {
   await expect
     .poll(
       async () => {
@@ -59,7 +61,7 @@ async function expectEveryTileLive(page: Page, tiles: number): Promise<void> {
           second.every((frames, index) => frames - (first[index] ?? 0) >= MINIMUM_FRAMES_PER_SAMPLE)
         );
       },
-      { timeout: RECOVERY_TIMEOUT_MS, message: 'not every tile came back to a moving picture' },
+      { timeout, message: 'not every tile came back to a moving picture' },
     )
     .toBe(true);
 }
@@ -155,5 +157,66 @@ test.describe('A WHEP 401 is not a verdict (spec 507)', () => {
     refusing = false;
     await expectEveryTileLive(page, wall.cameras.length);
     await expect(page.getByText('Access refused')).toHaveCount(0);
+  });
+
+  test('a live tile whose stream read is refused 403 reads Access refused, makes no WHEP POST, and comes back when the read is allowed again', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+
+    const wall = readLiveVideoWall();
+    let refusing = false;
+    let refusedRead: string | null = null;
+    let refusedReads = 0;
+    const whepPathByRead = new Map<string, string>();
+    const postsByPath = new Map<string, number>();
+
+    await signInToKiosk(page);
+    await page.route(STREAM_READ, async (route: Route) => {
+      const { pathname } = new URL(route.request().url());
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      if (refusing && (refusedRead ?? pathname) === pathname) {
+        refusedRead = pathname;
+        refusedReads += 1;
+        await route.fulfill({ status: 403, contentType: 'application/problem+json', body: '{"title":"FORBIDDEN"}' });
+        return;
+      }
+      const response = await route.fetch();
+      const whepUrl = ((await response.json().catch(() => null)) as { whepUrl?: unknown } | null)?.whepUrl;
+      if (typeof whepUrl === 'string') whepPathByRead.set(pathname, new URL(whepUrl, page.url()).pathname);
+      await route.fulfill({ response });
+    });
+    await page.route(WHEP_POST, async (route: Route) => {
+      if (route.request().method() === 'POST') {
+        const { pathname } = new URL(route.request().url());
+        postsByPath.set(pathname, (postsByPath.get(pathname) ?? 0) + 1);
+      }
+      await route.continue();
+    });
+
+    await openTheLiveWall(page);
+    await expectEveryTileLive(page, wall.cameras.length);
+
+    refusing = true;
+    await expect
+      .poll(() => refusedReads, { message: 'the 403 interception must actually have fired' })
+      .toBeGreaterThan(0);
+    const refusedWhepPath = whepPathByRead.get(refusedRead ?? '') ?? null;
+    expect(refusedWhepPath, "the refused tile's WHEP path was recorded before the refusal").not.toBeNull();
+
+    await expect(page.getByText('Access refused')).toHaveCount(1, { timeout: 15_000 });
+    const postsAtRefusal = postsByPath.get(refusedWhepPath ?? '') ?? 0;
+
+    await page.waitForTimeout(20_000);
+
+    expect(postsByPath.get(refusedWhepPath ?? '') ?? 0, 'the refused tile made no WHEP POST').toBe(postsAtRefusal);
+    await expect(page.getByTestId('wall-credential-state')).toHaveCount(0);
+
+    refusing = false;
+    await expect(page.getByText('Access refused')).toHaveCount(0, { timeout: 30_000 });
+    await expectEveryTileLive(page, wall.cameras.length, 30_000);
   });
 });
