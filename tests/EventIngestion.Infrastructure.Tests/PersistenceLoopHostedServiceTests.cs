@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.EventIngestion.Application.Commands;
@@ -19,7 +20,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 /// Spec 020 T010 and T020. The loop is where the promise is kept or broken, and
 /// none of this can be established by reading it.
 /// </summary>
-public class PersistenceLoopHostedServiceTests
+public partial class PersistenceLoopHostedServiceTests
 {
     private static readonly DateTimeOffset Now =
         DateTimeOffset.Parse("2026-08-19T09:00:00Z", CultureInfo.InvariantCulture);
@@ -505,7 +506,24 @@ public class PersistenceLoopHostedServiceTests
         /// <summary>T009 — declares (munich, plc) strict for this run, instead of admitting all.</summary>
         public bool DeclareStrictForMunichPlc { get; init; }
 
+        /// <summary>Exceptions thrown by successive event-repository saves, before one succeeds.</summary>
+        public IReadOnlyList<Exception> SaveFailures { get; init; } = [];
+
+        /// <summary>Exceptions thrown by successive dead-letter saves, before one succeeds.</summary>
+        public IReadOnlyList<Exception> DeadLetterSaveFailures { get; init; } = [];
+
+        /// <summary>Where the loop writes, when a test asserts on what it said.</summary>
+        public ILogger<PersistenceLoopHostedService>? Logger { get; init; }
+
+        /// <summary>The loop's own task, after the run.</summary>
+        public Task? ExecuteTask { get; private set; }
+
+        /// <summary>Whether the loop had already ended when the awaited condition was met (or timed out).</summary>
+        public bool LoopEndedBeforeConditionMet { get; private set; }
+
         public int Attempts => repository.Attempts;
+
+        public IReadOnlyList<DeadLetter> SavedDeadLetters => deadLetters.SavedLetters;
 
         public IReadOnlyList<DeadLetter> DeadLetters => deadLetters.Captured;
 
@@ -536,6 +554,8 @@ public class PersistenceLoopHostedServiceTests
         {
             repository.FailuresBeforeSuccess = FailuresBeforeSuccess;
             repository.PoisonPayload = PoisonPayload;
+            repository.SaveFailures = SaveFailures;
+            deadLetters.SaveFailures = DeadLetterSaveFailures;
 
             ServiceCollection services = new();
             services.AddSingleton<IEventRepository>(repository);
@@ -574,7 +594,7 @@ public class PersistenceLoopHostedServiceTests
                     MaximumBackoff = TimeSpan.FromMilliseconds(50),
                 }),
                 clock,
-                NullLogger<PersistenceLoopHostedService>.Instance);
+                Logger ?? NullLogger<PersistenceLoopHostedService>.Instance);
 
             using CancellationTokenSource cts = new(timeout ?? TimeSpan.FromSeconds(10));
             await loop.StartAsync(cts.Token);
@@ -587,6 +607,9 @@ public class PersistenceLoopHostedServiceTests
             }
 
             await arrivals;
+
+            ExecuteTask = loop.ExecuteTask;
+            LoopEndedBeforeConditionMet = loop.ExecuteTask?.IsCompleted ?? false;
 
             await loop.StopAsync(CancellationToken.None);
         }
@@ -627,6 +650,8 @@ public class PersistenceLoopHostedServiceTests
 
         public string? PoisonPayload { get; set; }
 
+        public IReadOnlyList<Exception> SaveFailures { get; set; } = [];
+
         private readonly List<EventAggregate> pending = [];
 
         public Task<Option<EventAggregate>> GetByIdentifierAsync(
@@ -659,6 +684,12 @@ public class PersistenceLoopHostedServiceTests
         {
             Attempts++;
 
+            if (Attempts <= SaveFailures.Count)
+            {
+                pending.Clear();
+                throw SaveFailures[Attempts - 1];
+            }
+
             var poisoned = PoisonPayload is not null
                 && pending.Exists(@event =>
                     @event.Payload.Value.Contains(PoisonPayload, StringComparison.Ordinal));
@@ -678,12 +709,35 @@ public class PersistenceLoopHostedServiceTests
     private sealed class RecordingDeadLetterRepository : IDeadLetterRepository
     {
         private readonly List<DeadLetter> captured = [];
+        private readonly List<DeadLetter> pending = [];
+        private readonly List<DeadLetter> saved = [];
+        private int saveCalls;
 
         public IReadOnlyList<DeadLetter> Captured => captured;
 
-        public void Add(DeadLetter deadLetter) => captured.Add(deadLetter);
+        public IReadOnlyList<DeadLetter> SavedLetters => saved;
 
-        public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public IReadOnlyList<Exception> SaveFailures { get; set; } = [];
+
+        public void Add(DeadLetter deadLetter)
+        {
+            captured.Add(deadLetter);
+            pending.Add(deadLetter);
+        }
+
+        public Task SaveAsync(CancellationToken cancellationToken)
+        {
+            saveCalls++;
+            if (saveCalls <= SaveFailures.Count)
+            {
+                pending.Clear();
+                throw SaveFailures[saveCalls - 1];
+            }
+
+            saved.AddRange(pending);
+            pending.Clear();
+            return Task.CompletedTask;
+        }
 
         public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken) =>
             Task.FromResult(0);
@@ -721,7 +775,13 @@ public class PersistenceLoopHostedServiceTests
         /// <summary>Stands in for a broker connection that has dropped.</summary>
         public bool ThrowOnStored { get; init; }
 
-        public Task StoredAsync(CancellationToken cancellationToken)
+        /// <summary>Thrown from the acknowledgement, after it is counted.</summary>
+        public Exception? ThrowOnStoredWith { get; init; }
+
+        /// <summary>Holds the acknowledgement open until the caller's token is cancelled.</summary>
+        public bool WaitUntilStopped { get; init; }
+
+        public async Task StoredAsync(CancellationToken cancellationToken)
         {
             Stored++;
             if (ThrowOnStored)
@@ -729,7 +789,15 @@ public class PersistenceLoopHostedServiceTests
                 throw new InvalidOperationException("the delivery is not connected");
             }
 
-            return Task.CompletedTask;
+            if (ThrowOnStoredWith is not null)
+            {
+                throw ThrowOnStoredWith;
+            }
+
+            if (WaitUntilStopped)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
         }
 
         public Task AbandonedAsync(CancellationToken cancellationToken)
