@@ -14,8 +14,8 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain. **Two questions are open by design for the gate: Q1 (FR-037, Scenario 4.3) and Q2
-      (FR-031).**
+- [x] No [NEEDS CLARIFICATION] markers remain. Q1 (FR-037, Scenarios 4.3 and 4.4) and Q2 (FR-031, Scenario 1.8) were answered by the
+      owner at the Specify gate on 2026-12-10.
 - [x] Requirements are testable and unambiguous.
 - [x] Success criteria are measurable, with the command, the metric definitions and the baseline run named.
 - [x] Success criteria are free of implementation detail, expressed as minutes, job counts and verdict outcomes.
