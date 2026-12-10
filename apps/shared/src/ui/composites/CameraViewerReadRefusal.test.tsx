@@ -3,16 +3,6 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamHealth } from '@smart-sentinel-eye/shared/api/streams.api';
 
-/**
- * Spec 507 US2 (issue #3302): a stream read answered 403 or 404 is a policy
- * answer, so the tile reads Access refused, closes its session and stops
- * POSTing; it reconnects by itself when the read succeeds again. A 5xx or a
- * network failure on the read changes nothing.
- *
- * The harness is copied from `CameraViewerRefusal.test.tsx`, as that file copied
- * it from `CameraViewer.test.tsx`.
- */
-
 const { CameraViewer } = await import('@smart-sentinel-eye/shared/ui/composites/CameraViewer');
 
 class FakePeerConnection {
@@ -123,7 +113,7 @@ async function advance(ms: number) {
   });
 }
 
-describe('CameraViewer when its stream read is refused (spec 507 US2)', () => {
+describe('CameraViewer when its stream read is refused', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let infoSpy: ReturnType<typeof vi.spyOn>;
 
@@ -187,7 +177,7 @@ describe('CameraViewer when its stream read is refused (spec 507 US2)', () => {
     return view;
   }
 
-  describe('a 403 or 404 on the read stops the tile (RED)', () => {
+  describe('a 403 or 404 on the read stops the tile', () => {
     it('Closes a live session and reads Access refused when the stream read answers 403', async () => {
       const view = await renderLive();
       const connection = FakePeerConnection.lastInstance();
@@ -198,6 +188,20 @@ describe('CameraViewer when its stream read is refused (spec 507 US2)', () => {
       expect(screen.getByText('Access refused')).toBeVisible();
       expect(connection.closed).toBe(true);
       expect(deletes()).toHaveLength(1);
+    });
+
+    it('Releases the last decoded frame from the video element when the stream read answers 403', async () => {
+      const view = await renderLive();
+      const video = view.container.querySelector('video')!;
+      const stream = { getTracks: () => [] };
+      act(() => FakePeerConnection.lastInstance().ontrack?.({ streams: [stream] }));
+      expect(video.srcObject).toBe(stream);
+
+      view.rerender(element({ queryError: { status: 403 } }));
+      await flushMicrotasks();
+
+      expect(screen.getByText('Access refused')).toBeVisible();
+      expect(video.srcObject).toBeNull();
     });
 
     it('Does the same when the stream read answers 404', async () => {
@@ -282,7 +286,7 @@ describe('CameraViewer when its stream read is refused (spec 507 US2)', () => {
     });
   });
 
-  describe('a read that failed any other way changes nothing (characterisation)', () => {
+  describe('a read that failed any other way changes nothing', () => {
     it('Keeps the ladder on the last good whepUrl when the read fails with 503', async () => {
       const view = await renderOnTheLadder();
 
@@ -294,6 +298,34 @@ describe('CameraViewer when its stream read is refused (spec 507 US2)', () => {
       expect(posts()).toHaveLength(3);
       expect(posts()[2]![0]).toBe(WHEP_URL);
       expect(screen.getByText('Reconnecting…')).toBeVisible();
+      expect(screen.queryByText('Access refused')).toBeNull();
+      expect(resilienceLines('stream-read-refused')).toHaveLength(0);
+    });
+
+    it('Keeps the ladder on the last good whepUrl when the read is rate limited with 429', async () => {
+      const view = await renderOnTheLadder();
+
+      view.rerender(element({ queryError: { status: 429 } }));
+      await flushMicrotasks();
+      await advance(2000);
+      await flushMicrotasks();
+
+      expect(posts()).toHaveLength(3);
+      expect(posts()[2]![0]).toBe(WHEP_URL);
+      expect(screen.getByText('Reconnecting…')).toBeVisible();
+      expect(screen.queryByText('Access refused')).toBeNull();
+      expect(resilienceLines('stream-read-refused')).toHaveLength(0);
+    });
+
+    it('Keeps the ladder and does not read Access refused when the read answers 401', async () => {
+      const view = await renderOnTheLadder();
+
+      view.rerender(element({ queryError: { status: 401 } }));
+      await flushMicrotasks();
+      await advance(2000);
+      await flushMicrotasks();
+
+      expect(posts()).toHaveLength(3);
       expect(screen.queryByText('Access refused')).toBeNull();
       expect(resilienceLines('stream-read-refused')).toHaveLength(0);
     });
