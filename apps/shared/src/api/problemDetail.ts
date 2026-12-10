@@ -41,10 +41,9 @@ export function isConflict(error: unknown): boolean {
 
 /**
  * True when the server answered 403 — a scope-level refusal, as opposed to a
- * per-resource one (spec 029 FR-006 answers those 404). Read by
+ * per-resource one (those answer 404). Read by
  * `useRevocationFallback` and `CameraViewer` (a stream read refused mid-session);
- * a page must not call it (spec 030 FR-008 /
- * spec 310 FR-005).
+ * a page must not call it.
  *
  * Same shape as {@link isConflict}: a plain `status` check, nothing richer, so
  * RTK's string statuses (`FETCH_ERROR`, `PARSING_ERROR`) are never mistaken
@@ -57,10 +56,9 @@ export function isForbidden(error: unknown): boolean {
 }
 
 /**
- * True when the server answered 404 — a per-resource refusal (spec 029
- * FR-006), as opposed to a scope-level one. A 404 by itself means nothing to
+ * True when the server answered 404 — a per-resource refusal, as opposed to a scope-level one. A 404 by itself means nothing to
  * the revocation fallback; `useRevocationFallback` reads it only once gated by a cached
- * record for the subject (spec 313 FR-001/005); `CameraViewer` reads it for a stream read.
+ * record for the subject; `CameraViewer` reads it for a stream read.
  *
  * Same shape as {@link isForbidden}: a plain `status` check, nothing richer,
  * so RTK's string statuses (`FETCH_ERROR`, `PARSING_ERROR`) are never
