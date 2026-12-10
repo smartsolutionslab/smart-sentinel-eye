@@ -32,6 +32,7 @@ public class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IA
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
         problem.GetProperty("title").GetString().ShouldBe("LAYOUT_INVALID_INPUT");
+        problem.GetProperty("detail").GetString().ShouldBe("rows must be in [1, 9]; got 65536. (Parameter 'rows')");
 
         (await NamesAsync(layouts)).ShouldNotContain(name);
     }
@@ -56,6 +57,7 @@ public class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IA
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
         problem.GetProperty("title").GetString().ShouldBe("LAYOUT_INVALID_INPUT");
+        problem.GetProperty("detail").GetString().ShouldBe("cols must be in [1, 9]; got 2147483647. (Parameter 'cols')");
 
         var fetched = await layouts.GetAsync($"/layouts/{layoutIdentifier}");
         fetched.EnsureSuccessStatusCode();

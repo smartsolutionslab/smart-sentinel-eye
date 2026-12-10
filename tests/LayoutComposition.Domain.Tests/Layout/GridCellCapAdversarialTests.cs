@@ -27,4 +27,13 @@ public class GridCellCapAdversarialTests
         Should.Throw<ArgumentException>(() => GridDimensions.From(rows, cols))
             .Message.ShouldBe(expected);
     }
+
+    [Theory]
+    [InlineData(10, 1, "rows must be in [1, 9]; got 10. (Parameter 'rows')")]
+    [InlineData(1, 10, "cols must be in [1, 9]; got 10. (Parameter 'cols')")]
+    public void From_refuses_a_side_longer_than_the_cell_cap_with_the_per_side_message(int rows, int cols, string expected)
+    {
+        Should.Throw<ArgumentException>(() => GridDimensions.From(rows, cols))
+            .Message.ShouldBe(expected);
+    }
 }
