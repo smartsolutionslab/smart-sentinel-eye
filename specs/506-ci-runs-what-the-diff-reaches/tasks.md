@@ -29,7 +29,7 @@ PR 4). The orchestrator opens the PRs and performs the one task that changes rep
 ## Phase 0: Spikes (before PR 1, no commit reaches `develop`)
 
 Each spike ends in **go** or **no-go**. A no-go takes the named fallback, and the result is quoted in PR 1's body and in
-`verification.md` (T018). The three spikes are independent. S1 and S2 are done; S3 is running.
+`verification.md` (T018). The three spikes are independent. All three are done; each is a go.
 
 - [x] **T001 [P] S1: Playwright `--test-list` keeps dependencies** (`infra-engineer`, local, no stack needed). Get the IDs with
   `pnpm test:e2e --list`. Write list A, holding every test of one `kiosk-*.spec.ts`, and list B, holding every test of one console
@@ -75,7 +75,7 @@ Each spike ends in **go** or **no-go**. A no-go takes the named fallback, and th
     **Chosen location: `$RUNNER_TEMP`** (the OS temporary directory when the selector runs locally), with an absolute solution path. It
     keeps the working tree exactly the commit under test, lets no local run leave a filter behind to be committed, and puts no second
     solution-shaped file beside the `.slnx` (plan §16).
-- [ ] **T003 [P] S3: the verdict in a cancelled run** (`infra-engineer`, throwaway branch `throwaway/506-verdict-spike`). The branch
+- [x] **T003 [P] S3: the verdict in a cancelled run** (`infra-engineer`, throwaway branch `throwaway/506-verdict-spike`). The branch
   carries a temporary `.github/workflows/spike-verdict.yml` with `on: push` to that branch, and three jobs:
   - `slow`, which sleeps 120 s;
   - `fails`, which exits 1 and then runs `gh run cancel "$GITHUB_RUN_ID"` with `actions: write`;
@@ -88,6 +88,17 @@ Each spike ends in **go** or **no-go**. A no-go takes the named fallback, and th
   - **No-go fallback:** a cancelled run posts no verdict. That is still fail-closed under FR-031 and the lane's read. Reword
     Scenario 1.4 from "reads no verdict" to "posts none" at PR 1's gate, and continue.
   - **Blocks** T017. Delete the branch afterwards.
+  - **Result: go.** In both cases the cancelled run's `verdict` job ran and posted check run `verdict` (app 15368) with
+    conclusion failure.
+    - **Case A:** run 48540305700, sha ba5ec407. Jobs: `slow` success, `fails` cancelled, `verdict` failure.
+    - **Case B:** B1 was run 48550872310, sha 75b78999, cancelled by B2's concurrency group. Its `verdict` job still ran and
+      failed.
+    - **Caveat 1, carried into T017:** a job that cancels itself reports `cancelled`, not `failure`. `verdict` must therefore
+      fail on any need that is not `success`, not only on `failure`.
+    - **Caveat 2, recorded for T022 and the lane:** a cancelled run's `verdict` job still needs a runner. With the org's 20 jobs
+      saturated, it sat queued for about 28 min, so the required check can read `queued` for tens of minutes before it reads
+      `failure`.
+    - The branch is deleted, and B2 (run 48550908964) is cancelled.
 
 ---
 
@@ -96,7 +107,7 @@ Each spike ends in **go** or **no-go**. A no-go takes the named fallback, and th
 **Goal:** Story 1. **Independent test:** spec US1. **Order:** T004 to T009 as three `[P]` pairs, then T010 to T017 in sequence (they
 share `ci.yml`), then T018 to T022.
 
-- [ ] **T004 [P] [US1] (test-writer)** `scripts/ci-run-metrics.test.mjs`. Fixtures in `scripts/fixtures/`: run 43754486129's
+- [x] **T004 [P] [US1] (test-writer)** `scripts/ci-run-metrics.test.mjs`. Fixtures in `scripts/fixtures/`: run 43754486129's
   `gh run view --json jobs,createdAt,updatedAt,headSha`, and its `ci.yml` at `headSha`. Assert:
   - 16 jobs, critical path 35.9 min, wall-clock 37.6 min and 120.3 runner-minutes (each ±0.05);
   - skipped jobs are not counted;
@@ -104,9 +115,9 @@ share `ci.yml`), then T018 to T022.
   - a job cancelled before it started contributes 0.
 
   **Expected red:** the module is missing.
-- [ ] **T005 [P] [US1] (infra-engineer)** `scripts/ci-run-metrics.mjs`. The CLI is `node scripts/ci-run-metrics.mjs <run-id>… [--json]`.
+- [x] **T005 [P] [US1] (infra-engineer)** `scripts/ci-run-metrics.mjs`. The CLI is `node scripts/ci-run-metrics.mjs <run-id>… [--json]`.
   It fetches through `gh`, and reads `needs` from `git show <headSha>:.github/workflows/ci.yml`. **Pair R1.**
-- [ ] **T006 [P] [US1] (test-writer)** `scripts/ci-verdict.test.mjs`, the full outcome table (SC-012):
+- [x] **T006 [P] [US1] (test-writer)** `scripts/ci-verdict.test.mjs`, the full outcome table (SC-012):
   - each of `backend`, `frontend`, `integration-shards`, `integration-shard-coverage`, `e2e-shards` and `e2e-shard-coverage`, crossed
     with {success, failure, cancelled, skipped} and with expected or not;
   - `changes` not succeeding is red: "selection not computed";
@@ -118,8 +129,8 @@ share `ci.yml`), then T018 to T022.
   - input comes through the `NEEDS_JSON` and `BUCKET` environment variables.
 
   **Expected red:** the module is missing.
-- [ ] **T007 [P] [US1] (infra-engineer)** `scripts/ci-verdict.mjs`: a pure `decide()` plus the summary writer. **Pair R2.**
-- [ ] **T008 [P] [US1] (test-writer)** `scripts/e2e-shard-plan.test.mjs` and `scripts/e2e-durations-refresh.test.mjs`. **Depends on
+- [x] **T007 [P] [US1] (infra-engineer)** `scripts/ci-verdict.mjs`: a pure `decide()` plus the summary writer. **Pair R2.**
+- [x] **T008 [P] [US1] (test-writer)** `scripts/e2e-shard-plan.test.mjs` and `scripts/e2e-durations-refresh.test.mjs`. **Depends on
   T001**: entries are file-level, `[<project>] › <file>`.
 
   The planner tests:
@@ -147,10 +158,14 @@ share `ci.yml`), then T018 to T022.
   a trailing newline, and `source.run` and `source.date`.
 
   **Expected red:** the modules are missing.
-- [ ] **T009 [P] [US1] (infra-engineer)** `scripts/e2e-shard-plan.mjs`, `scripts/e2e-durations-refresh.mjs`, and
+- [x] **T009 [P] [US1] (infra-engineer)** `scripts/e2e-shard-plan.mjs`, `scripts/e2e-durations-refresh.mjs`, and
   `e2e/ci-shards/durations.json`. The data comes from the latest green `develop` full run whose `playwright-report-*-of-4` artifacts are
   still within retention, and its run ID goes into `source.run`. **Verify:** `pnpm exec prettier --check e2e/ci-shards/durations.json`.
   **Pair R3.**
+  - **Deviation (1c828be1):** no green `develop` push run still had its `playwright-report-*-of-4` artifacts. The latest,
+    43864801931 from 2026-11-16, was past retention. `source.run` is therefore 47693775371, a green PR run from 2026-12-06.
+    Until PR 5, every run executes all four shards, so its durations are a full run's. T021's first `develop` push run
+    replaces it through `e2e-durations-refresh`.
 - [ ] **T010 [US1] (test-writer)** `scripts/classify-ci-diff.test.mjs` changes:
   - specs-only gives `bucket=backend`;
   - the wiring cases expect two buckets, with no `none` arm left;
