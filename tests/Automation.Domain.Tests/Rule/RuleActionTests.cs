@@ -23,6 +23,37 @@ public class RuleActionTests
         act.ShouldThrow<ArgumentException>();
     }
 
+    [Theory]
+    [InlineData("line|1")]
+    [InlineData("a|true|")]
+    [InlineData("|")]
+    [InlineData("line.state")]
+    [InlineData("line-1")]
+    [InlineData("1line")]
+    [InlineData("_line")]
+    [InlineData("line 1")]
+    public void SetVariableValue_refuses_a_variable_name_SystemVariables_would_refuse(string variableName)
+    {
+        Action act = () => RuleAction.SetVariableValue.From(variableName, "1");
+
+        var refusal = act.ShouldThrow<ArgumentException>();
+        refusal.Message.ShouldBe(
+            "variableName: must start with a letter and contain only letters, digits, and underscores (Parameter 'variableName')");
+    }
+
+    [Theory]
+    [InlineData("oeeLine1")]
+    [InlineData("x")]
+    [InlineData("line_1")]
+    [InlineData("Temperatur_Ofen_ä")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public void SetVariableValue_accepts_a_letter_led_name_of_letters_digits_and_underscores(string variableName)
+    {
+        var action = RuleAction.SetVariableValue.From(variableName, "1");
+
+        action.VariableName.ShouldBe(variableName);
+    }
+
     [Fact]
     public void HighlightOverlay_round_trips_overlay_and_duration()
     {
