@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Sorts a CI diff into a bucket for the `changes` job in ci.yml (#3122, spec 448).
 #
-#   bucket=none     every path is under specs/        -> no job runs
-#   bucket=backend  every path is backend-readable    -> only `backend` runs
+#   bucket=backend  every path is under specs/ or backend-readable -> only `backend` runs
 #   bucket=full     anything else, or an unreadable diff -> everything runs
 #
 # Usage: classify-ci-diff.sh <event_name> <base_sha> <head_sha>
@@ -82,7 +81,7 @@ elif [ "$readable" = "true" ]; then
   conclude "bucket=backend: only backend-readable paths changed (with or without specs/) -- running backend only."
   echo "bucket=backend" >> "$GITHUB_OUTPUT"
 else
-  conclude "bucket=none: every changed path is under specs/ -- skipping the pipeline."
-  echo "bucket=none" >> "$GITHUB_OUTPUT"
+  conclude "bucket=backend: every changed path is under specs/ -- running backend only."
+  echo "bucket=backend" >> "$GITHUB_OUTPUT"
 fi
 exit 0

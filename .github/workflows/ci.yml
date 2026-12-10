@@ -24,11 +24,10 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
-  # Sorts the diff into one of three buckets (scripts/classify-ci-diff.sh owns
+  # Sorts the diff into one of two buckets (scripts/classify-ci-diff.sh owns
   # the path list and the reader inventory; read it there, not here):
-  #   none     specs/ only -- nothing else runs.
-  #   backend  paths read only by Architecture.Tests (docs/adr/, CLAUDE.md,
-  #            .claude/, ...) -- only `backend` runs.
+  #   backend  specs/ and paths read only by Architecture.Tests (docs/adr/,
+  #            CLAUDE.md, .claude/, ...) -- only `backend` runs.
   #   full     anything else, or a diff that cannot be read -- everything runs.
   #
   # Five Architecture.Tests guards read those files (AgentBriefClaimTests,
@@ -53,7 +52,7 @@ jobs:
       - name: Classify the diff
         id: classify
         # The step summary names the bucket; the manual four-bucket merge read
-        # treats a skipped bucket as acceptable only alongside it.
+        # treats a skipped job as acceptable only alongside it.
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
@@ -64,10 +63,23 @@ jobs:
     name: backend — build + unit tests + coverage gate
     runs-on: ubuntu-latest
     needs: [changes]
-    if: needs.changes.outputs.bucket != 'none'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.30.3
+
+      - name: Set up Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
       - name: Set up .NET (10.0.401, the global.json pin)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -160,6 +172,12 @@ jobs:
         shell: pwsh
         run: pwsh scripts/coverage-check.ps1 -Configuration Release -NoBuild
 
+      # The node guards run in every bucket, and a red .NET step above must
+      # not hide them.
+      - name: Node guards
+        if: success() || failure()
+        run: pnpm test:guards
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -204,7 +222,7 @@ jobs:
     name: frontend — lint + typecheck + test
     runs-on: ubuntu-latest
     needs: [changes]
-    if: needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -276,7 +294,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, changes]
     # `backend` runs on the backend bucket, so it is not enough of a gate.
-    if: needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -521,7 +539,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, changes]
     # Same as integration-shards: guards that job's shard partition.
-    if: needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -620,10 +638,10 @@ jobs:
     needs: [backend, integration-shards, integration-shard-coverage, changes]
     # `always()` would otherwise read a legitimately-skipped `backend` (a
     # skipped bucket) the same as a genuine failure below (`shards != success`
-    # would fire) -- skip only on a known none or
+    # would fire) -- skip only on a known
     # backend bucket, so such a diff skips this whole job instead of failing it, and
     # an unreadable `changes` result still runs it (fail safe).
-    if: always() && needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    if: always() && needs.changes.outputs.bucket != 'backend'
     steps:
       # Phase 6 review S5: names the actual needs.*.result values so a reader
       # can tell "genuinely red" from "superseded" rather than both reading as
@@ -671,7 +689,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, frontend, changes]
     # `backend` runs on the backend bucket, so it is not enough of a gate.
-    if: needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.bucket != 'backend'
     # Boots the full Aspire stack in RUN mode (web apps + gateway + Keycloak)
     # and drives the browser through it (ADR-0108). Gated on the cheap jobs so a
     # branch that already fails lint/units doesn't burn the boot budget.
@@ -866,9 +884,9 @@ jobs:
     name: e2e shard coverage guard
     runs-on: ubuntu-latest
     needs: [changes]
-    # --list only, no build (see above) -- gated purely so a none or backend diff
+    # --list only, no build (see above) -- gated purely so a backend diff
     # skips this too, not because it has a real dependency on changes.
-    if: needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.bucket != 'backend'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -953,8 +971,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, frontend, e2e-shards, e2e-shard-coverage, changes]
     # Same reasoning as `integration` above: gate on the same flag so a
-    # none or backend diff skips this job instead of failing it via `always()`.
-    if: always() && needs.changes.outputs.bucket != 'none' && needs.changes.outputs.bucket != 'backend'
+    # backend diff skips this job instead of failing it via `always()`.
+    if: always() && needs.changes.outputs.bucket != 'backend'
     steps:
       # Phase 6 review S5 and #2521: same reasoning as `integration`'s
       # identical step. e2e-shards needs frontend as well as backend, so
