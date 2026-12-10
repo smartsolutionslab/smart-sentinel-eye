@@ -50,7 +50,7 @@ pnpm -r --filter "./apps/**" test
 pnpm exec playwright test --list     # parses, without a stack
 ```
 Playwright needs the stack up, and locally it usually is not — so
-`--list` is the offline check and the blocking CI `e2e` job is the real
+`--list` is the offline check and the blocking CI `e2e-shards` job is the real
 one. If you do boot the stack and run e2e, a failure on a **cold** stack
 is a real finding, not flake: CI's retries hide exactly that.
 
