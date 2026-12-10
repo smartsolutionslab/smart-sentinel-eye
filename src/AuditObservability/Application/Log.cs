@@ -24,4 +24,7 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to archive chunk {ChunkIdentifier}; leaving it in place for the next sweep.")]
     public static partial void ArchiveChunkFailed(this ILogger logger, Exception exception, Guid chunkIdentifier);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Retention sweep failed; the worker keeps running and retries on the next tick.")]
+    public static partial void RetentionSweepFailed(this ILogger logger, Exception exception);
 }

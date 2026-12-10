@@ -44,16 +44,33 @@ public sealed class AuditRetentionHostedService(
         try
         {
             // Run once at startup so a restart catches up immediately.
-            await RunOnceAsync(stoppingToken);
+            await RunOnceSafelyAsync(stoppingToken);
 
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                await RunOnceAsync(stoppingToken);
+                await RunOnceSafelyAsync(stoppingToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // expected on shutdown
+        }
+    }
+
+    // An escaping exception would stop the host (BackgroundServiceExceptionBehavior.StopHost).
+    private async Task RunOnceSafelyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RunOnceAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.RetentionSweepFailed(ex);
         }
     }
 
@@ -161,7 +178,7 @@ public sealed class AuditRetentionHostedService(
 
             logger.ArchivedChunk(chunk.ChunkIdentifier, result.RowCount, result.AlreadyArchived, result.ArchiveObjectKey);
         }
-        catch (OperationCanceledException cancelled)
+        catch (OperationCanceledException cancelled) when (cancellationToken.IsCancellationRequested)
         {
             // Marked and rethrown rather than filtered out. Shutdown mid-archive
             // is still an archive that did not happen, and a journey that ends
