@@ -3,7 +3,7 @@
 **Status:** Proposed
 **Date:** 2026-12-10
 **Amends (on acceptance):** ADR-0033 (gates on every code PR), ADR-0065 (the coverage gate on a partial run), ADR-0144 (what "CI has passed" means, and the merge read)
-**Relates to:** ADR-0028 (the unfiltered `pull_request` trigger stays), ADR-0029 (required checks), ADR-0037 (phase 7's "CI green"), ADR-0087 (each commit stands alone; bisect), ADR-0103 (an integration run boots the whole AppHost), ADR-0109 (`ci.yml` is a contention file)
+**Relates to:** ADR-0028 (the unfiltered `pull_request` trigger stays), ADR-0029 (required checks, restored by §9), ADR-0037 (phase 7's "CI green"), ADR-0087 (each commit stands alone; bisect), ADR-0103 (an integration run boots the whole AppHost), ADR-0109 (`ci.yml` is a contention file)
 **Specified by:** `specs/506-ci-runs-what-the-diff-reaches/spec.md`
 **Supersedes:** —
 **Superseded by:** —
@@ -119,13 +119,31 @@ so no commit's change falls outside it. ADR-0087's per-commit build obligation s
 cancels an older full run in progress. The newer run tests a superset, so the verdict names the commit range since the last green full run.
 Finding the culprit within that range may need a bisect, and ADR-0087's red/green-pair caveat applies to it.
 
-### Open at proposal
+### 9. The verdict is the required check (answered at the spec 506 gate)
 
-Two questions are put to the owner at the spec 506 gate. The spec records them as Q1 and Q2:
+The verdict is the one required status check on `develop` and on `main`, pinned to the GitHub Actions app. This restores ADR-0029's
+"required passing status checks", of which none was configured (verified 2026-12-10). Because GitHub reads a skipped required check as
+passing, the verdict job is never skipped: it runs on every run, cancelled runs included, and a cancellation concludes red.
 
-- **Q1.** What the autonomous lane does when the full run on `develop` after a merge goes red.
-- **Q2.** Whether the verdict becomes a required status check on `develop`. ADR-0029 requires checks; none is configured (verified
-  2026-12-10), and the lane merges with `--admin`.
+Branch protection is a repository setting, not a file. A human changes it once, or an agent the human explicitly tells to in that
+session, and only after the verdict job has reported on `develop`. The autonomous lane never changes branch protection.
+
+The lane merges with `--admin`, and `--admin` bypasses required checks. The required check therefore gates human merges, and the lane's
+own read (§7) gates the lane's: it merges only when the verdict on the PR's current head SHA concluded success. `--admin` is the lane's
+way past the review requirement, never past a red, missing or pending verdict.
+
+### 10. A red full run on `develop` stops the line (answered at the spec 506 gate)
+
+A full run on `develop` that fails gets one automatic re-run of its failed jobs, and both attempts are kept (ADR-0150's CI-load
+failures). If the re-run does not clear it, `develop` is red, and the autonomous lane stops merging: it merges no PR, a fix included,
+until a full run on `develop` concludes green. Green PRs stay parked, and at the cap of three the lane takes no new issue. The lane
+opens one tracking issue, `ci: develop is red`, or comments on it if it is open, with the run, the failing jobs and the commit range
+since the last green full run. A human assigns the fix. The lane does not enrol one; if a human enrols it, the lane may deliver it as
+far as a parked PR, and a human merges it. No CI job writes the issue: every job keeps a token that cannot write issues, code or pull
+requests, and the lane files the issue with its own credentials.
+
+This keeps ADR-0144's human gate where it was. What the lane works on is still decided by a human, and so is how a broken `develop` is
+repaired.
 
 ## Consequences
 
@@ -148,6 +166,10 @@ Two questions are put to the owner at the spec 506 gate. The spec records them a
   PR goes from about ten seconds to about five minutes. That costs about 1% of PRs.
 - When a gated assembly's tests change, the coverage gate runs every test project that references that assembly. A change to
   `Shared.Kernel.Tests` therefore runs the whole unit suite.
+- While `develop` is red, the lane merges nothing (§10). Overnight, one regression outside a selection can stop the whole run until a
+  human acts.
+- Once the verdict is the required check (§9), a defect in the verdict job blocks every human merge until it is fixed forward or an admin
+  merges. The verdict logic is covered by its own tests over every job outcome.
 - A full run on `develop` after every merge competes with PR runs for the 20 slots. Bursts of merges are absorbed by cancel-in-progress,
   at the cost of attribution (§8).
 - Guards that read `ci.yml` and the briefs must change with the workflow. They must be changed to check the new shape at least as strongly
@@ -174,7 +196,7 @@ exactly one AppHost boot line, and a second workflow would need its own.
   commit and machinery to keep the map honest. Revisit if project-level selection turns out too coarse.
 - **Larger or self-hosted runners.** Ruled out by the owner: the repository stays on GitHub Free.
 - **A merge queue that runs the full set before each merge.** This would restore full coverage before merge, but it serialises merges
-  behind full runs and depends on required checks (Q2). Revisit if reds after merge become frequent.
+  behind full runs. §9 makes the required check it would need. Revisit if reds after merge become frequent.
 
 ## Implementation Notes
 
@@ -195,7 +217,13 @@ exactly one AppHost boot line, and a second workflow would need its own.
     **Nothing merges that CI has not passed** — on a PR that means the run's verdict check is green on the head SHA, and the run covers
     what the diff reaches (ADR-0194). Everything else is covered by the full run on `develop` after the merge, and a red `develop` is fixed
     forward."
-  - Add, under "The autonomous lane": the lane's response to a red full run on `develop`, as Q1 resolves.
+  - Add, under "The autonomous lane", after the paragraph on parked PRs: "**A red `develop` stops the line** (ADR-0194 §10). After a
+    full run on `develop` fails and its one re-run does not clear it, the lane merges nothing — a fix included — until a full run on
+    `develop` is green. It opens or updates the one `ci: develop is red` issue, and a human assigns the fix. The verdict is the required
+    check on `develop` and `main`, but `--admin` bypasses it, so the lane merges only on a green verdict for the head SHA, and never
+    changes branch protection."
+- **On acceptance, a human applies §9**: the verdict as the one required check on `develop` and `main`, after the verdict job has
+  reported on `develop`. Spec 506's verification note records the protection as read back from the API.
 - `.claude/agents/infra-engineer.md` and `.claude/agents/infra-reviewer.md` list the CI jobs, and AgentBriefClaimTests holds them to the
   workflow. `.claude/commands/next-issue.md` and `deliver-board.md` describe CI as "the full check set" and spell out the merge read. All
   four change in the same commit as the workflow they describe.
