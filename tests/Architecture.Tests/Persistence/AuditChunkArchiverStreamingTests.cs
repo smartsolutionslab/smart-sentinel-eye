@@ -91,8 +91,15 @@ public class AuditChunkArchiverStreamingTests
         harness.Blob.FirstStageFailsWith = first;
         harness.Blob.LaterStagesFailWith = new Azure.RequestFailedException(500, "storage unavailable");
 
-        var thrown = await Should.ThrowAsync<Exception>(
-            () => harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, default));
+        Exception? thrown = null;
+        try
+        {
+            await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, default);
+        }
+        catch (Exception exception)
+        {
+            thrown = exception;
+        }
 
         thrown.ShouldBeSameAs(first);
         harness.Calls.Entries.Count(entry => entry == "Stage").ShouldBe(1);
