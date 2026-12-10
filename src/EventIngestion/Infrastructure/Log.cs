@@ -82,6 +82,15 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Ensured partition {Partition} (FROM {From} TO {To}).")]
     public static partial void EnsuredPartition(this ILogger logger, string partition, string from, string to);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Event partition rollover failed; it is retried in a day. Partitions that already exist keep storing until they run out.")]
+    public static partial void EventPartitionRolloverFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rollover failed for fab partition {FabPartition}.")]
+    public static partial void EventPartitionRolloverFabFailed(this ILogger logger, Exception exception, string fabPartition);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Event partition rollover finished with {FailedFabs} failed fab(s), each logged above; it is retried in a day.")]
+    public static partial void EventPartitionRolloverIncomplete(this ILogger logger, int failedFabs);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Ensured event storage {Partition} for fab {Fab}.")]
     public static partial void EnsuredFabPartition(this ILogger logger, string partition, FabIdentifier fab);
 
