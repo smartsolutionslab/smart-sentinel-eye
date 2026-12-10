@@ -60,6 +60,16 @@ public class FabPartitionProvisioningIntegrationTests(AspireFixture aspire)
         monthly.ShouldContain($"events_berlin_{nextMonth}");
     }
 
+    [Fact]
+    public async Task A_provisioned_fab_has_storage_two_months_ahead()
+    {
+        var twoMonthsAhead = DateTime.UtcNow.AddMonths(2).ToString("yyyyMM", CultureInfo.InvariantCulture);
+
+        var monthly = await MonthlyPartitionsAsync("events_berlin");
+
+        monthly.ShouldContain($"events_berlin_{twoMonthsAhead}");
+    }
+
     /// <summary>
     /// The T001 case, repeated. Same request, same operator, same token — only
     /// the storage caught up.
