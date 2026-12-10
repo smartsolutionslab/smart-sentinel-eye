@@ -145,7 +145,7 @@ Kiosk composes it with a `KioskCrashRecovery` fallback implementing the
 ## 8. Resilience logging (FR-017)
 
 ```ts
-export type ResilienceSubsystem = 'stream' | 'hub' | 'session' | 'crash';
+export type ResilienceSubsystem = 'stream' | 'hub' | 'session' | 'crash' | 'navigation' | 'query';
 export function logResilienceEvent(
   subsystem: ResilienceSubsystem,
   transition: string,          // e.g. 'live→reconnecting', 'degraded→connected'

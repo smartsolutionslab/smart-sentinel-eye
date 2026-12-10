@@ -65,8 +65,9 @@ awaited through `Promise.resolve(...).catch(() => undefined)`):
 - No `try`/`catch` beyond the awaited settlement: a skipped query never has an `error`, so `refetch` on an unstarted query is unreachable.
 - Comments: a short why at the position ref and at the ladder; no spec, task or issue numbers in source.
 
-RTK detail relied on, and what happens if it is wrong: after a failed first load, a refetch keeps `error` and reports `isLoading: false`, so
-the fallback stays up and `failing` stays true. If `error` were cleared while pending, the position-in-a-ref rule still prevents a restart at
+RTK detail relied on, and what happens if it is wrong: after a failed first load, a refetch keeps `error` but reports `isLoading: true` again
+(`isLoading` is `(... || lastResult.isError) && !hasData && isFetching`), so the screen decides on `error` first: the fallback stays up through
+every retry, the loading screen is for a first load with no error, and `failing` stays true. If `error` were cleared while pending, the position-in-a-ref rule still prevents a restart at
 0 ms; test R6 pins that.
 
 ### Rejected alternatives
