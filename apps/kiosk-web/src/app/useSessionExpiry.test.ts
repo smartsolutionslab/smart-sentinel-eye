@@ -4,12 +4,15 @@ import type { AuthContextProps } from 'react-oidc-context';
 import { ErrorResponse } from 'oidc-client-ts';
 
 const renewer = vi.hoisted(() => ({ current: undefined as (() => Promise<string | undefined>) | undefined }));
+const expired = vi.hoisted(() => ({ current: undefined as (() => void) | undefined }));
 
 vi.mock('@smart-sentinel-eye/shared/api/gateway', () => ({
   setSessionRenewer: (fn: () => Promise<string | undefined>) => {
     renewer.current = fn;
   },
-  setOnSessionExpired: () => undefined,
+  setOnSessionExpired: (fn: () => void) => {
+    expired.current = fn;
+  },
   setAccessTokenProvider: () => undefined,
 }));
 
@@ -272,5 +275,53 @@ describe('A refused screen is never redirected (spec 051 US2)', () => {
     await waitFor(() => expect(result.current.identityFailure).toBeUndefined());
     // One replacement attempt, not a second loop running alongside the first.
     expect(silent.mock.calls.length).toBeLessThanOrEqual(before + 2);
+  });
+});
+
+describe('The gateway reports an expired session straight after a renewal that resolved null (#3302)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    renewer.current = undefined;
+    expired.current = undefined;
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The gateway's 401 path: renew, get nothing usable, report expiry in the same tick. */
+  const gatewayFailsARenewal = async () => {
+    const renewed = await renewer.current?.();
+    expect(renewed).toBeUndefined();
+    act(() => expired.current?.());
+  };
+
+  it('a_renewal_the_gateway_asks_for_that_resolves_null_and_then_reports_invalid_grant_ends_refused_without_a_redirect', async () => {
+    window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+    const auth = authWith();
+    const { result, rerender } = renderHook(({ current }) => useSessionExpiry(current), {
+      initialProps: { current: auth },
+    });
+
+    await gatewayFailsARenewal();
+
+    // The library publishes the cause one commit after the null.
+    const error = new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' });
+    rerender({
+      current: authWith({ error, signinRedirect: auth.signinRedirect } as unknown as Partial<AuthContextProps>),
+    });
+
+    await waitFor(() => expect(result.current.identityFailure).toBe('refused'));
+    expect(auth.signinRedirect).not.toHaveBeenCalled();
+  });
+
+  it('a_renewal_the_gateway_asks_for_that_resolves_null_with_no_cause_ever_arriving_still_redirects_once_settled', async () => {
+    window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+    const auth = authWith();
+    renderHook(() => useSessionExpiry(auth));
+
+    await gatewayFailsARenewal();
+
+    await waitFor(() => expect(auth.signinRedirect).toHaveBeenCalledTimes(1), { timeout: 2000 });
   });
 });
