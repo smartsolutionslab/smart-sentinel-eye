@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Shared.Kernel;
@@ -8,7 +7,11 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
 internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider timeProvider)
 {
-    private readonly Dictionary<MediaMtxPath, WarningRepeatGate<ReaddFailure>> gates = [];
+    private static readonly TimeSpan RefusalWindow = TimeSpan.FromMinutes(10);
+
+    private readonly Dictionary<MediaMtxPath, Refusal> refusals = [];
+    private readonly HashSet<MediaMtxPath> pendingTakeBacks = [];
+    private readonly HashSet<MediaMtxPath> stillRefused = [];
 
     public async Task<int> ReaddAsync(
         IRtspGateway gateway,
@@ -18,45 +21,84 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
         Ensure.That(gateway).IsNotNull();
         Ensure.That(snapshot).IsNotNull();
 
+        // ADR-0161: a retired stream's leftover path goes before any path comes back
+        await RetryPendingTakeBacksAsync(gateway, snapshot, cancellationToken);
+
         var present = (await gateway.GetAllPathsHealthAsync(cancellationToken)).Keys.ToHashSet();
         var live = await snapshot.ListLiveSourcesAsync(cancellationToken);
 
-        HashSet<MediaMtxPath> refused = [];
+        stillRefused.Clear();
         var readded = 0;
         foreach (var (path, source) in live)
         {
-            if (present.Contains(path))
+            if (!present.Contains(path)
+                && await ReaddOneAsync(gateway, snapshot, (path, source), cancellationToken))
             {
-                continue;
+                readded++;
             }
-
-            try
-            {
-                await gateway.AddPathAsync(path, source.Value, cancellationToken);
-            }
-            catch (HttpRequestException refusal) when (refusal.StatusCode == HttpStatusCode.BadRequest)
-            {
-                refused.Add(path);
-                LogRefusal(path, refusal);
-                continue;
-            }
-
-            var committed = await ConfirmAsync(gateway, snapshot, path, cancellationToken);
-            if (!committed.HasValue)
-            {
-                continue;
-            }
-
-            logger.ReconcilerReaddedMissingPath(path, UrlRedaction.ToOrigin(source.Value));
-            readded++;
         }
 
-        foreach (var path in gates.Keys.Where(path => !refused.Contains(path)).ToList())
+        foreach (var path in refusals.Keys.Where(path => !stillRefused.Contains(path)).ToList())
         {
-            gates.Remove(path);
+            refusals.Remove(path);
         }
 
         return readded;
+    }
+
+    private async Task RetryPendingTakeBacksAsync(
+        IRtspGateway gateway,
+        IStreamSourceSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        foreach (var path in pendingTakeBacks.ToList())
+        {
+            var committed = await snapshot.ReadCommittedSourceAsync(path, cancellationToken);
+            if (!committed.HasValue)
+            {
+                await gateway.RemovePathAsync(path, cancellationToken);
+                logger.ReconcilerRemovedPendingReaddedPath(path);
+            }
+
+            pendingTakeBacks.Remove(path);
+        }
+    }
+
+    private async Task<bool> ReaddOneAsync(
+        IRtspGateway gateway,
+        IStreamSourceSnapshot snapshot,
+        (MediaMtxPath Path, StreamSourceUrl Source) live,
+        CancellationToken cancellationToken)
+    {
+        var (path, source) = live;
+        if (refusals.TryGetValue(path, out var refusal)
+            && refusal.Source == source
+            && timeProvider.GetElapsedTime(refusal.RefusedAt) < RefusalWindow)
+        {
+            stillRefused.Add(path);
+            return false;
+        }
+
+        try
+        {
+            await gateway.AddPathAsync(path, source.Value, cancellationToken);
+        }
+        catch (HttpRequestException failure) when (failure.StatusCode == HttpStatusCode.BadRequest)
+        {
+            refusals[path] = new Refusal(source, timeProvider.GetTimestamp());
+            stillRefused.Add(path);
+            logger.ReconcilerFailedToReaddMissingPathThisSweep(failure, path);
+            return false;
+        }
+
+        var committed = await ConfirmAsync(gateway, snapshot, path, cancellationToken);
+        if (!committed.HasValue)
+        {
+            return false;
+        }
+
+        logger.ReconcilerReaddedMissingPath(path, UrlRedaction.ToOrigin(source.Value));
+        return true;
     }
 
     private async Task<Option<StreamSourceUrl>> ConfirmAsync(
@@ -96,6 +138,7 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
         }
         catch (Exception failure) when (!cancellationToken.IsCancellationRequested)
         {
+            pendingTakeBacks.Add(path);
             if (unconfirmed)
             {
                 logger.ReconcilerFailedToRemoveUnconfirmedReaddedPath(failure, path);
@@ -118,26 +161,5 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
         }
     }
 
-    private void LogRefusal(MediaMtxPath path, HttpRequestException refusal)
-    {
-        ReaddFailure outcome = new(refusal.GetType(), refusal.StatusCode, refusal.HttpRequestError);
-        if (!gates.TryGetValue(path, out var gate))
-        {
-            gate = new WarningRepeatGate<ReaddFailure>(timeProvider);
-            gates[path] = gate;
-        }
-
-        if (gate.ShouldWarn(outcome))
-        {
-            logger.ReconcilerFailedToReaddMissingPathThisSweep(refusal, path);
-            return;
-        }
-
-        var status = outcome.Status.HasValue
-            ? ((int)outcome.Status.Value).ToString(CultureInfo.InvariantCulture)
-            : "-";
-        logger.ReconcilerStillFailingToReaddMissingPath(path, outcome.ExceptionType.Name, status);
-    }
-
-    private readonly record struct ReaddFailure(Type ExceptionType, HttpStatusCode? Status, HttpRequestError? Error);
+    private readonly record struct Refusal(StreamSourceUrl Source, long RefusedAt);
 }

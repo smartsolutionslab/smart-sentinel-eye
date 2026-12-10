@@ -4,8 +4,8 @@ using SmartSentinelEye.StreamDistribution.Domain.Stream;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
 /// <summary>
-/// The database reads <see cref="MediaMtxSourceRepair"/> needs, behind a seam so
-/// the pass is testable without a database (ADR-0103).
+/// The database reads the source repair and the missing-path re-add need, behind
+/// a seam so both are testable without a database (ADR-0103).
 /// </summary>
 internal interface IStreamSourceSnapshot
 {

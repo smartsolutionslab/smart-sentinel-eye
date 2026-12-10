@@ -11,7 +11,7 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Persistence;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
 /// <summary>
-/// Spec 378 (#2960): runs <see cref="MediaMtxSourceRepair"/> and re-adds a live
+/// Runs <see cref="MediaMtxSourceRepair"/> and re-adds a live
 /// stream's missing path (<see cref="MediaMtxMissingPathReadd"/>) every
 /// <see cref="MediaMtxSourceRepairOptions.Interval"/>. The startup pass covers
 /// t=0, so the first sweep is one interval after the application started — and

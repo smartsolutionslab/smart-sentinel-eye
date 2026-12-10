@@ -25,23 +25,23 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to re-add missing path {Path}; will retry on next restart.")]
     public static partial void ReconcilerFailedToReaddMissingPath(this ILogger logger, Exception exception, MediaMtxPath path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to re-add missing MediaMTX path {Path}; the next sweep retries.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to re-add missing MediaMTX path {Path}; it is retried in 10 minutes, or sooner if its source changes.")]
     public static partial void ReconcilerFailedToReaddMissingPathThisSweep(this ILogger logger, Exception exception, MediaMtxPath path);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Reconciler still cannot re-add MediaMTX path {Path} ({ExceptionType} {Status}); the Warning repeats at most every 10 minutes.")]
-    public static partial void ReconcilerStillFailingToReaddMissingPath(this ILogger logger, MediaMtxPath path, string exceptionType, string status);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler removed re-added MediaMTX path {Path}: its stream was retired during the pass.")]
     public static partial void ReconcilerRemovedRetiredReaddedPath(this ILogger logger, MediaMtxPath path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to remove re-added MediaMTX path {Path} after its stream was retired; the next restart removes it as an orphan.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to remove re-added MediaMTX path {Path} after its stream was retired; the next sweep retries the removal.")]
     public static partial void ReconcilerFailedToRemoveRetiredReaddedPath(this ILogger logger, Exception exception, MediaMtxPath path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler removed re-added MediaMTX path {Path}: its stream could not be confirmed live; the next sweep retries.")]
     public static partial void ReconcilerRemovedUnconfirmedReaddedPath(this ILogger logger, MediaMtxPath path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; if its stream was retired the path stays until the next restart.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to remove unconfirmed re-added MediaMTX path {Path}; the next sweep removes it unless its stream is live.")]
     public static partial void ReconcilerFailedToRemoveUnconfirmedReaddedPath(this ILogger logger, Exception exception, MediaMtxPath path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler removed MediaMTX path {Path} whose earlier removal failed: its stream is not live.")]
+    public static partial void ReconcilerRemovedPendingReaddedPath(this ILogger logger, MediaMtxPath path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "MediaMtxReconciler startup pass complete. Configured={Configured}, expected={Expected}, removed={Removed}, readded={Readded}.")]
     public static partial void ReconcilerStartupPassComplete(this ILogger logger, int configured, int expected, int removed, int readded);
