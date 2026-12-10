@@ -1,6 +1,5 @@
 using System.Data;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Azure.Storage;
 using Shouldly;
 
@@ -58,18 +57,47 @@ public class AuditChunkArchiverStreamingTests
     }
 
     [Fact]
-    public async Task The_rows_are_read_ordered_by_occurred_at_then_audit_identifier()
+    public async Task The_chunk_is_read_with_no_order_by_so_the_first_row_needs_no_sort()
     {
         var harness = AuditChunkArchiverHarness.Build();
 
         await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, default);
 
-        Regex.IsMatch(
-                harness.Rows.CommandText!,
-                @"\nORDER BY a\.occurred_at( DESC)?, a\.audit_id( DESC)?$",
-                RegexOptions.None,
-                TimeSpan.FromSeconds(5))
-            .ShouldBeTrue(harness.Rows.CommandText);
+        harness.Rows.CommandText!.ShouldNotContain("ORDER BY", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task Two_attempts_on_one_object_key_never_stage_the_same_block_identifier()
+    {
+        var harness = AuditChunkArchiverHarness.Build(() => LargeChunk);
+
+        await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, default);
+        var firstAttemptCount = harness.Blob.StagedBlockIdentifiers.Count;
+        await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, default);
+
+        var identifiers = harness.Blob.StagedBlockIdentifiers;
+        identifiers.Count.ShouldBeGreaterThan(firstAttemptCount);
+        var firstAttempt = identifiers.Take(firstAttemptCount).ToList();
+        var secondAttempt = identifiers.Skip(firstAttemptCount).ToList();
+        firstAttempt.Intersect(secondAttempt).ShouldBeEmpty();
+        identifiers.Select(identifier => identifier.Length).Distinct().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_block_that_fails_to_stage_is_not_staged_again_and_its_own_exception_propagates()
+    {
+        var harness = AuditChunkArchiverHarness.Build(() => LargeChunk);
+        OperationCanceledException first = new("the first stage was cancelled");
+        harness.Blob.FirstStageFailsWith = first;
+        harness.Blob.LaterStagesFailWith = new Azure.RequestFailedException(500, "storage unavailable");
+
+        var thrown = await Should.ThrowAsync<Exception>(
+            () => harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, default));
+
+        thrown.ShouldBeSameAs(first);
+        harness.Calls.Entries.Count(entry => entry == "Stage").ShouldBe(1);
+        harness.Calls.Entries.ShouldNotContain("Commit");
+        harness.Calls.Entries.ShouldNotContain(entry => entry.StartsWith("log Information: Archived", StringComparison.Ordinal));
     }
 
     [Fact]

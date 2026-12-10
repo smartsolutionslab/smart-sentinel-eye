@@ -21,6 +21,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>SmartSentinelEye.Architecture.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Application\SmartSentinelEye.AuditObservability.Application.csproj" />
     <ProjectReference Include="..\Domain\SmartSentinelEye.AuditObservability.Domain.csproj" />
     <ProjectReference Include="..\..\ServiceDefaults\SmartSentinelEye.ServiceDefaults.csproj" />
