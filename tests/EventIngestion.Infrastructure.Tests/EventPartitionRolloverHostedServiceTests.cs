@@ -85,6 +85,26 @@ public class EventPartitionRolloverHostedServiceTests
     }
 
     [Fact]
+    public async Task A_cancelled_pass_while_not_stopping_is_logged_and_the_next_day_still_runs()
+    {
+        var recorder = new PassRecorder { CancelFirstPass = true };
+        var timeProvider = new ManualTimeProvider(Start);
+        var logger = new RecordingLogger();
+        var service = Build(recorder.RunAsync, timeProvider, logger);
+
+        await service.StartAsync(CancellationToken.None);
+        var logged = await WaitUntilAsync(() => logger.Entries.Any(e => e.Level >= LogLevel.Warning));
+        var timerPending = await timeProvider.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(2));
+        timeProvider.Advance(TimeSpan.FromHours(24));
+        var ranNextDay = await WaitUntilAsync(() => recorder.Instants.Count == 2);
+        await Record.ExceptionAsync(() => service.StopAsync(CancellationToken.None));
+
+        logged.ShouldBeTrue("the cancelled pass was not logged");
+        timerPending.ShouldBeTrue("the service stopped ticking after the cancelled pass");
+        ranNextDay.ShouldBeTrue("the next day did not run after a cancelled pass");
+    }
+
+    [Fact]
     public async Task StartAsync_returns_while_the_first_pass_is_still_running()
     {
         var recorder = new PassRecorder { HangForever = true };
@@ -146,6 +166,8 @@ public class EventPartitionRolloverHostedServiceTests
 
         public bool HangForever { get; init; }
 
+        public bool CancelFirstPass { get; init; }
+
         public IReadOnlyList<DateTimeOffset> Instants
         {
             get
@@ -169,6 +191,11 @@ public class EventPartitionRolloverHostedServiceTests
             if (HangForever)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (CancelFirstPass && count == 1)
+            {
+                throw new OperationCanceledException("a timeout inside the pass, not a shutdown");
             }
 
             if (FailFirstPass && count == 1)
