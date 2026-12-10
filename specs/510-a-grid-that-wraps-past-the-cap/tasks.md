@@ -63,15 +63,16 @@ changes, so nothing blocks a fan-out. `[P]` marks disjoint files.
       one-line why-comment from plan §1. Change nothing else in the file. Depends on T005.
 - [x] **T007** [P] [US1] `src/LayoutComposition/Domain/Layout/Layout.cs:80`: replace `grid.Rows * grid.Cols` with
       `Math.BigMul(grid.Rows, grid.Cols)`. Change nothing else. Depends on T005.
-- [ ] **T008** [US1] Run the T001 filter, then the T004 command extended with `|FullyQualifiedName~AbsentLayoutBodyMembersAreRefused`.
+- [x] **T008** [US1] Run the T001 filter, then the T004 command extended with `|FullyQualifiedName~AbsentLayoutBodyMembersAreRefused`.
       Everything should be green, with every pre-existing test unmodified. Run the counterfactual: revert T007 alone, confirm U4 goes
       red and U1/I1/I2 stay green, then restore and re-run green. Record both outputs for the PR. Depends on T006, T007.
 - [ ] **T009** [US1] Stop any AppHost, then run `dotnet build -c Release` (Debug hides the warnings CI treats as errors) and
       `pwsh scripts/coverage-check.ps1 -Configuration Release`. Both must be clean, with Domain ≥ 90 %. Depends on T008.
+      _Build clean locally; `pwsh` is not installed here, so CI's coverage gate is the authority for the percentage._
 
 ## Phase 4: Verify and close-out
 
-- [ ] **T010** [US1] `/verify`: the T008 integration run against the real Aspire stack is the end-to-end observation (HTTP → service →
+- [x] **T010** [US1] `/verify`: the T008 integration run against the real Aspire stack is the end-to-end observation (HTTP → service →
       Postgres: 400, nothing written). Write the verification note with §IV: N/A. Depends on T009.
 - [ ] **T011** [US1] Orchestrator, at phase 7: open a follow-up issue **without** `agent:ready`, titled *"LayoutComposition:
       constrain stored grid dimensions (DB CHECK, remediation of rows written before #3311, re-validate on Publish)"*, linking
