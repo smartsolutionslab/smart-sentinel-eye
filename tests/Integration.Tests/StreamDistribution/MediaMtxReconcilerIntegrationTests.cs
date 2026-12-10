@@ -2,8 +2,10 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
@@ -245,6 +247,184 @@ public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLi
         var after = await ReadConfiguredPathAsync(mediaMtx, path);
         after.GetProperty("source").GetString().ShouldBe(persisted);
         after.GetRawText().ShouldBe(before.GetRawText());
+    }
+
+    /// <summary>
+    /// The periodic sweep must do what the startup pass's re-add half does, so a
+    /// path MediaMTX loses while the service keeps running comes back from the
+    /// persisted source rather than staying 404 until the next boot.
+    /// </summary>
+    [Fact]
+    public async Task Sweep_re_adds_a_live_stream_s_path_that_mediamtx_lost_with_its_persisted_source()
+    {
+        using var mediaMtx = aspire.CreateMediaMtxApiClient();
+
+        var camera = Guid.CreateVersion7();
+        var path = MediaMtxPath.For(CameraIdentifier.From(camera));
+        const string persisted = "rtsp://10.0.8.1/h264";
+
+        await PersistStreamAsync(camera, persisted);
+        await AddMediaMtxPathAsync(mediaMtx, path, persisted);
+        await aspire.ResetMediaMtxAsync();
+
+        var counters = await RunSweepAsync(minimumPasses: 3);
+
+        (await ListMediaMtxPathNamesAsync(mediaMtx)).ShouldContain(path.Value);
+        (await ReadConfiguredSourceAsync(mediaMtx, path)).ShouldBe(persisted);
+        (await ListRuntimePathNamesAsync(mediaMtx)).ShouldContain(path.Value);
+        counters.Adds.ShouldBe(1, "once the path is present the sweep must not add it again");
+    }
+
+    [Fact]
+    public async Task Sweep_does_not_re_add_a_retired_stream_s_path()
+    {
+        using var mediaMtx = aspire.CreateMediaMtxApiClient();
+
+        var camera = Guid.CreateVersion7();
+        var path = MediaMtxPath.For(CameraIdentifier.From(camera));
+
+        await using (var context = await aspire.CreateStreamDistributionDbContextAsync())
+        {
+            var retired = Stream.Provision(
+                FabIdentifier.From("munich"),
+                CameraIdentifier.From(camera),
+                StreamSourceUrl.From("rtsp://10.0.8.4/h264"),
+                OperatorIdentifier.From(Guid.CreateVersion7()),
+                new TestClock(DateTimeOffset.UtcNow));
+            retired.Retire(new TestClock(DateTimeOffset.UtcNow));
+            context.Streams.Add(retired);
+            await context.SaveChangesAsync();
+        }
+
+        var counters = await RunSweepAsync(minimumPasses: 3);
+
+        (await ListMediaMtxPathNamesAsync(mediaMtx)).ShouldNotContain(path.Value);
+        counters.Adds.ShouldBe(0);
+    }
+
+    private async Task<SweepCounters> RunSweepAsync(int minimumPasses)
+    {
+        var connection = await aspire.App
+            .GetConnectionStringAsync(AspireFixture.StreamDistributionConnectionName);
+        if (connection is null)
+        {
+            throw new InvalidOperationException("missing connection string");
+        }
+
+        var mediaMtxUrl = aspire.App.GetEndpoint("mediamtx", "api").ToString();
+        SweepCounters counters = new();
+
+        ServiceCollection services = new();
+        services.AddDbContextFactory<StreamDistributionDbContext>(opts => opts.UseNpgsql(connection));
+        services.AddHttpClient<MediaMtxRtspGateway>(client =>
+        {
+            client.BaseAddress = new Uri(mediaMtxUrl);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Basic",
+                Convert.ToBase64String(Encoding.UTF8.GetBytes($"stream-distribution:{aspire.MediaMtxApiSecret}")));
+        });
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<MediaMtxConfiguredSourcesReadWarnings>();
+        services.AddScoped<IRtspGateway>(provider =>
+            new CountingGateway(provider.GetRequiredService<MediaMtxRtspGateway>(), counters));
+
+        using var provider = services.BuildServiceProvider();
+        using MediaMtxSourceRepairSweep sweep = new(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new StartedLifetime(),
+            Options.Create(new MediaMtxSourceRepairOptions { Interval = TimeSpan.FromMilliseconds(50) }),
+            TimeProvider.System,
+            NullLogger<MediaMtxSourceRepairSweep>.Instance);
+
+        await sweep.StartAsync(CancellationToken.None);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (counters.Lists < minimumPasses)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("the sweep did not reach the expected number of passes in time");
+            }
+
+            await Task.Delay(10);
+        }
+
+        await sweep.StopAsync(CancellationToken.None);
+
+        return counters;
+    }
+
+    private static async Task<IReadOnlyList<string>> ListRuntimePathNamesAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/v3/paths/list");
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        if (!payload.TryGetProperty("items", out var items))
+        {
+            return Array.Empty<string>();
+        }
+
+        return items.EnumerateArray()
+            .Select(item => item.TryGetProperty("name", out var name) ? name.GetString() ?? string.Empty : string.Empty)
+            .Where(name => name.Length > 0)
+            .ToArray();
+    }
+
+    private sealed class SweepCounters
+    {
+        private int lists;
+        private int adds;
+
+        public int Lists => Volatile.Read(ref lists);
+
+        public int Adds => Volatile.Read(ref adds);
+
+        public void CountList() => Interlocked.Increment(ref lists);
+
+        public void CountAdd() => Interlocked.Increment(ref adds);
+    }
+
+    private sealed class CountingGateway(IRtspGateway inner, SweepCounters counters) : IRtspGateway
+    {
+        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        {
+            counters.CountAdd();
+
+            return inner.AddPathAsync(path, rtspSourceUrl, cancellationToken);
+        }
+
+        public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>
+            inner.RemovePathAsync(path, cancellationToken);
+
+        public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+            inner.RepointPathAsync(path, rtspSourceUrl, cancellationToken);
+
+        public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(
+            CancellationToken cancellationToken) =>
+            inner.GetAllPathsHealthAsync(cancellationToken);
+
+        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
+            inner.ListConfiguredPathsAsync(cancellationToken);
+
+        public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
+            CancellationToken cancellationToken)
+        {
+            counters.CountList();
+
+            return inner.ListConfiguredPathSourcesAsync(cancellationToken);
+        }
+    }
+
+    private sealed class StartedLifetime : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => new(canceled: true);
+
+        public CancellationToken ApplicationStopping => CancellationToken.None;
+
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+
+        public void StopApplication()
+        {
+        }
     }
 
     private async Task PersistStreamAsync(Guid camera, string source)
