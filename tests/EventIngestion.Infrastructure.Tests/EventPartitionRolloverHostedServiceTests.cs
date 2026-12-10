@@ -1,6 +1,6 @@
+using Microsoft.Extensions.Logging;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
-using Microsoft.Extensions.Logging;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 
