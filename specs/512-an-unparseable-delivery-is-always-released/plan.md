@@ -624,6 +624,9 @@ pin. It states, as requirements, the behaviours they forced:
   4. *(rev 3, optional; `/verify` decides)* Repeat step 2, but restart the `mosquitto` resource while the constraint is still in
      place. Expect the Warning "was not released before its connection ended" for the topic. After the constraint is dropped, expect
      exactly one row for the topic, which comes from the broker's resend. W1 is the deterministic form of this step.
+     The resend needs a broker that keeps its session: freeze it (`docker pause`) rather than restart it. An Aspire restart in the
+     ephemeral lane recreates the container without a `mosquitto-data` volume, answers `CONNACK (0, 0)` and resends nothing, which is
+     *Risks*' "a broker that lost the session" (observed in phase 5).
 
 ## Risks
 

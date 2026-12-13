@@ -264,8 +264,9 @@ steps 1-4 and the *Concurrency contract*.
 - [x] **T015** [US1, US2] `/verify` per plan *Verification*: the unit run (now including V1-V7 and W1-W2), I1-I4 in CI shard 1, and the
       end-to-end steps if `/verify` takes them. Those are a binary delivery listed as base64, a failed write landing after the constraint
       is dropped with "recorded after N attempts", and, optionally, step 4's broker restart. CI must also show
-      `MissingPayloadIsDeadLetteredIntegrationTests`, `PoisonDeliveryEscapeIntegrationTests`, `DeadLetterFabScopingIntegrationTests` and
-      `RestartLosesNothingIntegrationTests` green and unmodified. Depends on **T027** and the PR.
+      `MissingPayloadIsDeadLetteredIntegrationTests`, `PoisonDeliveryEscapeIntegrationTests`, `DeadLetterFabScopingIntegrationTests` green and
+      unmodified. `RestartLosesNothingIntegrationTests` is `Disruptive`, which every CI filter excludes, so it can only be shown
+      unmodified, not green in CI. Depends on **T027** and the PR.
 
 ## Dependencies
 
