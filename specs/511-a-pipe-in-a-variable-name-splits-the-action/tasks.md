@@ -109,7 +109,7 @@ that commit (G2 red), and rebase-merge lands commits individually (ADR-0087).
       goes red otherwise. The outer catch-all is unchanged, and so is the DI registration. Own commit, `fix(automation): …`. Disjoint from
       T010/T011, so it can run alongside them. R6 needs T010/T011 as well as T012 to go green, so check it at T013, not per commit. Depends
       on T019.
-- [ ] **T013** [US1/US2] `dotnet build -c Release` clean (IDE0007, IDE0005, IDE1006, S-rules); `dotnet format --verify-no-changes` on the
+- [x] **T013** [US1/US2] `dotnet build -c Release` clean (IDE0007, IDE0005, IDE1006, S-rules); `dotnet format --verify-no-changes` on the
       touched projects. R1–R7 and A1–A3 green; G1–G6, A4, T007 and every pre-existing test green and unmodified; Domain coverage
       ≥ 90 %. **Each commit builds on its own.** Never `--no-verify`. Depends on T011, T012.
 
