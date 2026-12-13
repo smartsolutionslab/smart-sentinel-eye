@@ -57,6 +57,17 @@ public class LayoutRelayWarmUpTests
         relay.RelayChainsBuilt().ShouldBe(2, "the first frames built a chain on the request path");
     }
 
+    [Fact]
+    public async Task A_warm_up_that_starts_before_wolverine_fails_the_start_naming_the_type()
+    {
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(async () =>
+        {
+            await using var relay = await Relay.StartAsync(warmUpBeforeWolverine: true);
+        });
+
+        thrown.Message.ShouldContain("LayoutRevisionPublishedV2");
+    }
+
     private static EventMetadata MetadataFor(string fab) =>
         new(Guid.CreateVersion7(), Moment, fab, null);
 
@@ -74,7 +85,7 @@ public class LayoutRelayWarmUpTests
 
         public RecordingBroadcaster Broadcaster { get; }
 
-        public static async Task<Relay> StartAsync()
+        public static async Task<Relay> StartAsync(bool warmUpBeforeWolverine = false)
         {
             RecordingBroadcaster broadcaster = new();
             LogSink logs = new();
@@ -84,6 +95,11 @@ public class LayoutRelayWarmUpTests
             builder.Services.AddSingleton<ILayoutLifecycleBroadcaster>(broadcaster);
             var warmUp = typeof(LayoutCompositionInfrastructureModule).Assembly.GetType(WarmUpTypeName);
             warmUp.ShouldNotBeNull("nothing builds the layout relay chains at start-up");
+            if (warmUpBeforeWolverine)
+            {
+                builder.Services.AddSingleton(typeof(IHostedService), warmUp);
+            }
+
             builder.UseWolverine(options =>
             {
                 options.Discovery.IncludeAssembly(typeof(Application.Queries.GetWallQuery).Assembly);
@@ -91,7 +107,10 @@ public class LayoutRelayWarmUpTests
                 options.StubAllExternalTransports();
             });
 
-            builder.Services.AddSingleton(typeof(IHostedService), warmUp);
+            if (!warmUpBeforeWolverine)
+            {
+                builder.Services.AddSingleton(typeof(IHostedService), warmUp);
+            }
 
             var host = builder.Build();
             await host.StartAsync();
