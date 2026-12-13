@@ -183,7 +183,7 @@ reads the code against it.
 
 ## Phase 2d: Revision 3, red first (after phase 6 on `dd443845`, before the fix)
 
-- [ ] **T018** [US2] (backend-engineer) *Declarations only.* In `src/EventIngestion/Infrastructure/Ingress/ParseFailureRecorder.cs`, add
+- [x] **T018** [US2] (backend-engineer) *Declarations only.* In `src/EventIngestion/Infrastructure/Ingress/ParseFailureRecorder.cs`, add
       `public Task BeginConnectionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();`.
   - Nothing else changes. Not the subscriber, not `Log.cs`, and no other member. The running code therefore behaves exactly as
     `dd443845`, which is what makes V5-V7 and W1-W2 red on behaviour.
@@ -191,17 +191,17 @@ reads the code against it.
   - `dotnet build -c Release` must be clean.
   - Commit `chore(event-ingestion): declare the recorder's connection boundary the release tests compile against`. It must build on
     its own.
-- [ ] **T019** [P] [US2] (test-writer) New `tests/EventIngestion.Infrastructure.Tests/ParseFailureRecorderReleaseTests.cs` with
+- [x] **T019** [P] [US2] (test-writer) New `tests/EventIngestion.Infrastructure.Tests/ParseFailureRecorderReleaseTests.cs` with
       **V1-V7**, exactly as plan *Tests* (revision 3) specifies. The fakes are **copied** into the file as nested private classes,
       not shared, and `RecordingCompletion` gains `OnAbandoned`. Literals are used, not constants. Every hold is released in a
       `finally`. Depends on T018.
-- [ ] **T020** [P] [US2] (test-writer) New `tests/EventIngestion.Infrastructure.Tests/MqttSubscriberAcknowledgementTests.cs` with
+- [x] **T020** [P] [US2] (test-writer) New `tests/EventIngestion.Infrastructure.Tests/MqttSubscriberAcknowledgementTests.cs` with
       **W1-W2** and the `LoopbackBroker` harness, exactly as plan *Tests* (revision 3) specifies.
   - Copy `StubHttpClientFactory` and `StubKeycloak` from `MosquittoConnectionFactoryTests`, and a `Ledger` from the adversary's
     file. Use `Fakes/RecordingLogger<T>` as it is.
   - Model the socket handling on `MqttClientWasConnectedContractTests`. These are unit tests: no Aspire stack and no shard filter.
   - Depends on T018. Owns a different file from T019.
-- [ ] **T021** [US2] (test-writer) Run `dotnet test tests/EventIngestion.Infrastructure.Tests` and return the output **verbatim**.
+- [x] **T021** [US2] (test-writer) Run `dotnet test tests/EventIngestion.Infrastructure.Tests` and return the output **verbatim**.
       Depends on T019 and T020.
   - V1-V4 must be red on `NotImplementedException`.
   - V5, V6, V7, W1 and W2 must be red on behaviour, with the messages plan *Tests* gives. W1's failure must show a PUBACK on
@@ -216,7 +216,7 @@ reads the code against it.
 The *Release contract* and the *Connection contract* in plan *Where the change lives* are requirements, as are revision 3's edits to
 steps 1-4 and the *Concurrency contract*.
 
-- [ ] **T022** [P] [US2] Findings A, B, C, E, G and J (logging). Depends on T021.
+- [x] **T022** [P] [US2] Findings A, B, C, E, G and J (logging). Depends on T021.
   - `src/EventIngestion/Infrastructure/Log.cs`: add `ParseFailureConnectionEnded(this ILogger, string topic)` at Warning, with the
     exact text in plan *Log.cs*. Change `ParseFailureRecordedAfterRetry`'s text to "Dead letter for topic '{Topic}' recorded after
     {Attempts} attempts.".
@@ -233,7 +233,7 @@ steps 1-4 and the *Concurrency contract*.
     - `StopAsync`: cancel, then wait until nothing in the set is still running, re-reading the set and filtering on `!IsCompleted`.
     - Correct the class summary: dispatch is held for the first attempt and never for a retry. No spec or issue numbers.
   - V1-V7 go green, and so do U1-U12 and the recorder adversary file, unmodified.
-- [ ] **T023** [P] [US1] Finding J, `RawPayload`. **Behaviour-preserving, characterisation colour.** Depends on T021, and owns a
+- [x] **T023** [P] [US1] Finding J, `RawPayload`. **Behaviour-preserving, characterisation colour.** Depends on T021, and owns a
       different file from T022.
   - `src/EventIngestion/Domain/DeadLetter/RawPayload.cs`: read the marker bytes from `Base64Marker` through a
     `private static readonly byte[]`, and drop the second `"base64:"u8` literal.
@@ -242,19 +242,19 @@ steps 1-4 and the *Concurrency contract*.
   - First run `dotnet test tests/EventIngestion.Domain.Tests` and record it green. Make the change. The same run must be green with
     no test edited.
   - Commit alone as `refactor(event-ingestion): …`. It must build on its own.
-- [ ] **T024** [US2] Finding A wiring, and B's order. `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`, per
+- [x] **T024** [US2] Finding A wiring, and B's order. `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`, per
       plan *Infrastructure* (revision 3 bullets). Depends on T022.
   - In `StartAsync`, attach `ConnectingAsync += OnConnecting` before the loop starts.
   - `OnConnecting` returns `parseFailures.BeginConnectionAsync(CancellationToken.None)`, with a one-line why.
   - In `StopAsync`, detach it after `await loop`. Keep `parseFailures.StopAsync()` before `TryDisconnectAsync`.
   - Leave the field clearing as it is. Do not touch `MqttConnectionLoop` or `MosquittoConnectionFactory`.
   - W1 and W2 go green.
-- [ ] **T025** [US1, US2] Run `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Infrastructure.Tests tests/Architecture.Tests`.
+- [x] **T025** [US1, US2] Run `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Infrastructure.Tests tests/Architecture.Tests`.
       Everything is green, and every test file named in this document is unmodified (`git diff --stat <T021 commit>..HEAD -- tests/`
       is empty). I1-I4 stay green in CI shard 1. Keep the output for the PR. Depends on T023 and T024.
-- [ ] **T026** [US2] Run plan *Counterfactuals* **7-15**, one at a time. Confirm that the named tests go red and that the ones the plan
+- [x] **T026** [US2] Run plan *Counterfactuals* **7-15**, one at a time. Confirm that the named tests go red and that the ones the plan
       says stay green do (7 and 8 keep W1 green). Revert, and re-run green. Keep each output for the PR. Depends on T025.
-- [ ] **T027** [US1, US2] `dotnet build -c Release` must be clean with no new warnings. `dotnet format --verify-no-changes` must pass on
+- [x] **T027** [US1, US2] `dotnet build -c Release` must be clean with no new warnings. `dotnet format --verify-no-changes` must pass on
       `src/EventIngestion/Domain` and `src/EventIngestion/Infrastructure`. Domain coverage must stay at or above 90 %, and Application
       at or above 80 % (ADR-0065). Commit T022 and T024 as `fix(event-ingestion): …`. Each commit must build on its own. No
       `--no-verify` and no `Co-Authored-By`. The PR body quotes T021's red output and T026's counterfactuals. Depends on T026.
