@@ -1,0 +1,178 @@
+using System.Globalization;
+using SmartSentinelEye.EventIngestion.Application.Ingress;
+
+namespace SmartSentinelEye.Architecture.Tests;
+
+/// <summary>
+/// The broker's offline queue must hold what ingest rides out. It reads two
+/// repository files, not the running broker; the live behaviour is
+/// <c>OutageRecoveryIntegrationTests</c>' job.
+/// </summary>
+public class MosquittoQueueLimitTests
+{
+    // Spec 006 sizes the ingest path for 1 000 events/s per fab.
+    private const int RatedEventsPerSecond = 1_000;
+
+    // A typical event body on the wire.
+    private const int AverageBodyBytes = 512;
+
+    // Mosquitto's per-message bookkeeping, excluding the body.
+    private const int PerMessageFloorBytes = 168;
+
+    private const long MebibyteBytes = 1024L * 1024;
+
+    [Fact]
+    public void The_broker_queue_holds_the_ingest_retry_window_at_the_rated_rate()
+    {
+        var window = new IngestRetryOptions().MaximumRetryWindow;
+        var required = (long)(window.TotalSeconds * RatedEventsPerSecond);
+
+        var configured = ReadInteger("max_queued_messages");
+
+        configured.ShouldNotBeNull(
+            $"{ConfPath()} sets no max_queued_messages, so mosquitto 2.0.18's default of 1000 applies: "
+            + $"the broker drops QoS 1 deliveries past 1000 queued, far short of the {window.TotalSeconds:0} s "
+            + $"retry window at {RatedEventsPerSecond}/s = {required} messages.");
+        configured.Value.ShouldBeGreaterThan(
+            0,
+            $"max_queued_messages 0 means unlimited in {ConfPath()}; the queue must stay bounded.");
+        ((long)configured.Value).ShouldBeGreaterThanOrEqualTo(
+            required,
+            $"max_queued_messages in {ConfPath()} must hold the {window.TotalSeconds:0} s retry window at "
+            + $"{RatedEventsPerSecond}/s = {required} messages.");
+    }
+
+    [Fact]
+    public void The_broker_queue_has_a_byte_bound_the_count_reaches_first()
+    {
+        var queuedMessages = ReadInteger("max_queued_messages");
+        var queuedBytes = ReadInteger("max_queued_bytes");
+
+        queuedBytes.ShouldNotBeNull(
+            $"{ConfPath()} sets no max_queued_bytes (or not as a plain integer; mosquitto reads it with "
+            + "atoi, so 256MB would be 256 bytes). Unset means no byte bound at all, so the queue's memory "
+            + "is unbounded.");
+        queuedBytes.Value.ShouldBeGreaterThan(
+            0,
+            $"max_queued_bytes 0 means unlimited in {ConfPath()}; the memory must stay bounded.");
+
+        queuedMessages.ShouldNotBeNull($"{ConfPath()} sets no max_queued_messages to compare the byte bound with.");
+        var needed = queuedMessages.Value * (long)AverageBodyBytes;
+        ((long)queuedBytes.Value).ShouldBeGreaterThanOrEqualTo(
+            needed,
+            $"max_queued_bytes in {ConfPath()} must be at least max_queued_messages {queuedMessages.Value} x "
+            + $"{AverageBodyBytes} B = {needed}, or the byte bound trips before the count does.");
+    }
+
+    [Fact]
+    public void The_deploy_sketch_gives_the_broker_memory_for_its_full_queue()
+    {
+        var queuedMessages = ReadInteger("max_queued_messages");
+        var queuedBytes = ReadInteger("max_queued_bytes");
+
+        queuedBytes.ShouldNotBeNull(
+            $"{ConfPath()} sets no max_queued_bytes, so the broker's queue memory is unbounded and no "
+            + $"limit in {ValuesPath()} can hold it.");
+        queuedMessages.ShouldNotBeNull($"{ConfPath()} sets no max_queued_messages to size the memory limit by.");
+
+        var limitMebibytes = ReadMemoryLimitMebibytes();
+        var needed = queuedBytes.Value + (queuedMessages.Value * (long)PerMessageFloorBytes);
+
+        (limitMebibytes * MebibyteBytes).ShouldBeGreaterThanOrEqualTo(
+            needed,
+            $"resources.limits.memory in {ValuesPath()} is {limitMebibytes} Mi but must hold max_queued_bytes "
+            + $"{queuedBytes.Value} + max_queued_messages {queuedMessages.Value} x {PerMessageFloorBytes} B = {needed} bytes.");
+    }
+
+    // Mosquitto skips blank and comment lines, takes the first two tokens, and the last occurrence wins.
+    // Parsed strictly: atoi would truncate "256MB" to 256 and wrap past int.MaxValue.
+    private static int? ReadInteger(string option)
+    {
+        string? value = null;
+        foreach (var line in File.ReadAllLines(ConfPath()))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var tokens = trimmed.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length >= 2 && tokens[0] == option)
+            {
+                value = tokens[1];
+            }
+        }
+
+        if (value is null)
+        {
+            return null;
+        }
+
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+            .ShouldBeTrue($"{option} in {ConfPath()} is '{value}', which is not a plain non-negative integer that fits int.");
+        return parsed;
+    }
+
+    private static long ReadMemoryLimitMebibytes()
+    {
+        var inResources = false;
+        var inLimits = false;
+        foreach (var line in File.ReadAllLines(ValuesPath()))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var indented = line.StartsWith(' ');
+            if (!indented)
+            {
+                inResources = trimmed.StartsWith("resources:", StringComparison.Ordinal);
+                inLimits = false;
+                continue;
+            }
+
+            if (!inResources)
+            {
+                continue;
+            }
+
+            if (trimmed.EndsWith(':'))
+            {
+                inLimits = trimmed == "limits:";
+                continue;
+            }
+
+            if (inLimits && trimmed.StartsWith("memory:", StringComparison.Ordinal))
+            {
+                var quantity = trimmed["memory:".Length..].Split('#')[0].Trim().Trim('"', '\'');
+                return ToMebibytes(quantity);
+            }
+        }
+
+        throw new InvalidOperationException($"no resources.limits.memory found in {ValuesPath()}");
+    }
+
+    private static long ToMebibytes(string quantity)
+    {
+        if (quantity.EndsWith("Gi", StringComparison.Ordinal))
+        {
+            return long.Parse(quantity[..^2], CultureInfo.InvariantCulture) * 1024;
+        }
+
+        if (quantity.EndsWith("Mi", StringComparison.Ordinal))
+        {
+            return long.Parse(quantity[..^2], CultureInfo.InvariantCulture);
+        }
+
+        throw new InvalidOperationException($"memory quantity '{quantity}' in {ValuesPath()} is neither Mi nor Gi");
+    }
+
+    private static string ConfPath() =>
+        Path.Combine(RepositorySource.Root().FullName, "src", "AppHost", "mosquitto", "mosquitto.conf");
+
+    private static string ValuesPath() =>
+        Path.Combine(RepositorySource.Root().FullName, "deploy", "helm", "mosquitto", "values.yaml");
+}
