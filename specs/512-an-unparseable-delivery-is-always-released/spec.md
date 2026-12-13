@@ -2,10 +2,14 @@
 
 **Feature Branch**: `fix/3300-unparseable-mqtt-message-acked`
 
-**Created**: 2026-12-13
+**Created**: 2026-12-13. **Revision 2**: 2026-12-13, after the adversarial pass (`b9073875`), which ran 42 wrong fixes against a fix
+written as the plan described it and caught 41. The pass found that revision 1 forbade acknowledging a retry write that lands while
+stopping, left the unit of work per attempt and the recorder's lifecycle unstated, claimed a test for FR-004 that cannot tell the two
+topics apart, and did not bound the memory a pending retry holds. FR-003, FR-004, FR-006 and FR-009 are reworded, FR-013 is new, and
+three scenarios are added. Plan *Revision 2* lists every delta.
 
-**Status**: Ready for plan. No `[NEEDS CLARIFICATION]` markers remain. Decisions the lane could not ask about are recorded as
-marked assumptions (A1-A6).
+**Status**: Ready for phase 4b once the revision-2 tests exist (tasks.md, Phase 2c). No `[NEEDS CLARIFICATION]` markers remain.
+Decisions the lane could not ask about are recorded as marked assumptions (A1-A6).
 
 **Issue**: #3300. **Lane**: autonomous (ADR-0144), `agent:ready`.
 
@@ -61,9 +65,9 @@ released, so the gateway cannot wedge ingestion for the other fabs, however long
 
 **Why this priority**: it closes every known *permanent* cause, which is the issue's 33-minute failure. It can ship alone.
 
-**Independent test**: domain unit tests over the three value-object factories, plus three integration facts that publish real deliveries
-through mosquitto and read `dead_letters` (plan, *Tests*: D1-D10, I1-I3). On the unfixed code no row ever appears. After the fix it
-appears within seconds.
+**Independent test**: domain unit tests over the three value-object factories, unit tests over the subscriber's pure
+`ToUnparseableDelivery`, plus three integration facts that publish real deliveries through mosquitto and read `dead_letters` (plan,
+*Tests*: D1-D10, S1-S2, I1-I3). On the unfixed code no row ever appears. After the fix it appears within seconds.
 
 ```gherkin
 Scenario: a binary body containing NUL bytes (the issue)
@@ -91,6 +95,12 @@ Scenario: a topic longer than the column (bad request)
   And its fab is "hamburg", because attribution is read from the full topic and not from the cut one
   And the full topic is still in the rejection log line
 
+Scenario: a cut that removes a level separator does not lose the fab (bad request)
+  Given a delivery on fab/hamburg/<a 300-character source segment>/dev-1
+  When its dead letter is built
+  Then its topic is the first 255 characters followed by "…", which has only three levels
+  And its fab is still "hamburg", because it is read from the full topic
+
 Scenario: a parse error that quotes a NUL (bad request)
   When a gateway publishes {"a\u0000b": x}
   Then a dead letter is recorded whose error contains the six characters \u0000 and no U+0000
@@ -110,7 +120,7 @@ by itself. Once the write lands, the delivery is released. Nobody has to restart
 **Why this priority**: after US1 the only causes left are outages and causes nobody has named yet. Without US2, each of them still
 holds a slot until the next reconnect. The issue needs both stories, and they ship in one PR.
 
-**Independent test**: unit tests over the new recorder with a scripted repository (plan, *Tests*: U1-U10), and one integration fact
+**Independent test**: unit tests over the new recorder with a scripted repository (plan, *Tests*: U1-U12), and one integration fact
 (I4). I4 makes `dead_letters` refuse inserts, publishes an unparseable delivery, waits for the logged failure, then lets the table accept
 writes again. On the unfixed code the row never appears. After the fix it appears within one maximum backoff.
 
@@ -137,6 +147,19 @@ Scenario: shutdown during a retry
   Then no further attempt is made, nothing is acknowledged, and a Warning names the topic
   And the delivery stays with the broker, which resends it on the next connection
 
+Scenario: a retry write that lands while stopping (conflict)
+  Given a retried dead-letter write is in flight and does not stop when asked, as a commit already on the wire does not
+  When event-ingestion stops
+  Then stopping waits for that write
+  And because the dead letter now exists, the delivery is acknowledged exactly once, before stopping completes
+  And no shutdown Warning names it, because it was recorded
+
+Scenario: disposed without a clean stop
+  Given dead-letter writes are failing and a retry is pending
+  When the recorder is disposed without being stopped first
+  Then the pending retry ends without acknowledging, and a Warning names its topic
+  And a delivery that arrives afterwards gets its one inline attempt, and no retry follows it
+
 Scenario: the release fails after the write landed
   Given a retried write succeeds
   When acknowledging the delivery throws
@@ -154,30 +177,57 @@ Scenario: the release fails after the write landed
   first 255 characters followed by `…` (U+2026). The cut MUST NOT split a UTF-16 surrogate pair.
 - **FR-003** A dead letter's rejection reason MUST fit its column and MUST NOT contain U+0000. Each U+0000 becomes the six characters
   `\u0000`, and the result is then cut to 512 characters without splitting a surrogate pair. The reason is cut silently, as `Because()`
-  already does.
+  already does. **The escape is deliberately not reversible.** A reason that already contains the six characters `\u0000` reads the
+  same as one whose NUL was escaped, because a backslash is not escaped. That is acceptable for the reason and not for the payload,
+  which is why FR-001 uses base64 behind a marker instead. The reason is an explanation for people, and no code parses it. The
+  payload is the evidence, and its stored form must decode back to the published bytes. Escaping the backslash as well would rewrite
+  every path and escape that a parser message quotes, for a reader who never decodes it. So a reason without U+0000 is stored
+  character for character.
 - **FR-004** The fab MUST still be read from the full, uncut topic (`TryParseFab`), and the full topic MUST still be logged by
-  `RejectingMqttDelivery`.
+  `RejectingMqttDelivery`. *What tests this*:
+  - **S1 discriminates the fab half.** It drives the subscriber's pure `ToUnparseableDelivery` with a topic whose cut removes a level
+    separator, so a fab read from the cut topic would be null.
+  - **I2 does not discriminate it, and is not claimed to.** The dev ACL lets a publisher write only `fab/<fab>/plc/#` and
+    `fab/<fab>/inference/#`, so the first three levels and their separators take at most 22 characters. A 255-character cut can
+    therefore never remove a separator, and the full and the cut topic name the same fab.
+  - **Two things hold by construction, and no test reads them.** That the subscriber builds the record only through
+    `ToUnparseableDelivery` is held by there being exactly one call site. That the full topic is logged is held because
+    `RejectingMqttDelivery(topic, error)` is unchanged and receives the handler's `topic`, not the record's.
 - **FR-005** A delivery MUST NOT be acknowledged unless its dead letter has been written (spec 020 FR-001).
 - **FR-006** When the first write fails, whatever the exception (a token-less `OperationCanceledException` included), the write MUST be
-  retried in-process. Retries wait `InitialBackoff`, doubling up to `MaximumBackoff` (the existing `IngestRetryOptions`). Each attempt
-  builds a fresh dead letter. On success the delivery is acknowledged.
+  retried in-process. Retries wait `InitialBackoff`, doubling up to `MaximumBackoff` (the existing `IngestRetryOptions`). On success
+  the delivery is acknowledged. **Each attempt, the inline one and every retry, is its own unit of work.** It opens its own DI
+  scope, and with it its own `DbContext`, then builds a fresh dead letter, adds it, saves, and disposes the scope. No scope, context
+  or repository is reused across attempts: EF keeps a failed `SaveChanges`' added entities tracked, so a reused context would insert
+  every earlier attempt's row on the first success. A failure anywhere in the attempt is a failed attempt and is retried. That
+  includes opening the scope, resolving the repository, building or adding the letter, and saving.
 - **FR-007** Recording MUST return to MQTTnet's dispatch after the first attempt, whether or not it succeeded. Retries MUST NOT run on the
   dispatch task (spec 020 FR-009).
 - **FR-008** The stated bound (spec 020 FR-005). The retry has no give-up point. Once a write has been failing for
   `MaximumRetryWindow`, that is logged **once** at Error with the latest exception, and retrying continues at `MaximumBackoff`. Rationale:
   plan, *Why the retry has no give-up point*.
-- **FR-009** On stop, pending retries MUST end without acknowledging, each logged at Warning. A retry write in flight is cancelled by our
-  stopping token. Stopping MUST complete only after every pending retry has ended, and before the MQTT client is disconnected.
+- **FR-009** On stop, a pending retry MUST make no further attempt and MUST end **without acknowledging an unrecorded delivery**,
+  logged at Warning with its topic. A retry write in flight is asked to stop through our stopping token, but the request may not be
+  honoured: a commit already on the wire does not stop. **If that write lands anyway, the dead letter exists, and the delivery MUST be
+  acknowledged exactly once, before stopping completes, with no shutdown Warning.** Holding it back would protect nothing, and it
+  would guarantee a second row when the broker resends the delivery on the next connection. Every pending retry therefore ends in
+  exactly one of two ways. Either it is recorded and released once, or it is unrecorded, unreleased and named at Warning. Never both,
+  and never neither. Stopping MUST complete only after every pending retry has ended, and before the MQTT client is disconnected, so
+  that the acknowledgement of a write that landed can still be sent.
 - **FR-010** An acknowledgement that throws after a retried write MUST be logged at Warning and MUST NOT escape.
 - **FR-011** No change to `DeliveryTopic.From`, `RejectionReason.From`, `RawPayload.From`, `TryParseEnvelope`, the persistence loop,
   `Because()`, the schema, the DTO, the endpoint summary or the DI registrations.
 - **FR-012** Every new-behaviour test MUST be observed failing before the fix, and its failure quoted in the PR (ADR-0139). The guards
   listed in tasks.md pass **unmodified**.
+- **FR-013** Disposing the recorder without stopping it first MUST also end every pending retry under FR-009's rule. That is the
+  subscriber's own safety net, for a host that disposes without a clean stop. Disposing does not wait for the retries to end.
+  Stopping and disposing are each safe to call more than once and in either order. A delivery recorded after either still gets its
+  one inline attempt. If that attempt fails, its retry ends before writing again, without acknowledging, and is named at Warning.
 
 ## Success criteria
 
-- **SC-001** D1-D10, U1-U10 and I1-I4 are red on the declarations-only commit (T001) and green after the fix. The guards are green both
-  before and after.
+- **SC-001** D1-D10, U1-U12, S1-S2 and I1-I4 are red on the declarations-only commits (T001, T016) and green after the fix. The
+  adversary's tests (T008) are green after the fix. The guards are green both before and after.
 - **SC-002** Each counterfactual in plan *Tests* turns its named tests red again.
 - **SC-003** `dotnet build -c Release` is clean, `dotnet format --verify-no-changes` passes on the touched projects, and Domain coverage
   stays at or above 90 % (ADR-0065).
@@ -199,7 +249,8 @@ Scenario: the release fails after the write landed
 - **A5. Duplicates are tolerated, as they already are.** Suppose a reconnect resends a delivery while its retry is pending. The resent
   copy is recorded and acknowledged as a new delivery, and the pending retry records a second row and acknowledges the old handle. This
   is the class of #3349, and the persistence loop's `carried` list has the same property. A stale PUBACK after a reconnect is pre-existing
-  in both paths (plan, *Risks*).
+  in both paths (plan, *Risks*). It follows that pending retries are bounded per connection, not per outage: each reconnect during an
+  outage can add up to another in-flight window's worth (plan, *Risks*).
 - **A6. `IngestRetryOptions` is reused, not extended.** It is the existing knob for "how this ingress retries". It is unvalidated (#3350),
   so a zero `InitialBackoff` would spin this retry as it spins the persistence loop. #3350's validation covers both, and this spec does
   not add a local floor.
@@ -216,5 +267,11 @@ Scenario: the release fails after the write landed
   rewriting it invites removing an `Interlocked` that is harmless. Recorded only.
 - **#3301** (mosquitto drops QoS 1 messages past `max_queued_messages`) and **#3349** (a refused delivery is recorded twice after a failed
   acknowledgement) are related and stay separate.
+- **A broker size limit.** **Follow-up issue**: "mosquitto: no publish size limit, so a pending dead-letter retry can hold an arbitrarily
+  large body in event-ingestion's memory for a whole database outage". `src/AppHost/mosquitto/mosquitto.conf` sets no size limit, so
+  MQTT 3.1.1's 268,435,455-byte maximum is the only cap. Plan *Risks* gives the bound and why it is accepted here. A limit
+  (`message_size_limit`) is a broker configuration decision in #3301's file, and it is not this fix. It also needs weighing against
+  ADR-0175: an oversize publish would be refused at the broker, which sheds at the edge, so it may need that ADR amended rather than
+  only a config line.
 - **The inline first write.** It still blocks dispatch for one round trip per parse failure, and for the connect timeout if the database
   is unreachable. Moving it off dispatch would change the healthy path's timing, which is beyond this bug.
