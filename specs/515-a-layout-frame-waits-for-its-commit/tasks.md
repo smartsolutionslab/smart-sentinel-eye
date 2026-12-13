@@ -110,7 +110,7 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
       Depends on T021.
 - [x] **T024** (ce1b4f6e) [P] [US1] (backend-engineer) Make the comment true: the domain event is no longer translated "to a SignalR broadcast".
       Files: `src/LayoutComposition/Domain/Layout/Events/LayoutRevisionPublishedDomainEvent.cs`. Depends on T020.
-- [ ] **T025** [US1] (backend-engineer) Run the three unit projects, the Architecture project, and on the stack the T007/T009
+- [x] **T025** (ce1b4f6e, 99da3768) [US1] (backend-engineer) Run the three unit projects, the Architecture project, and on the stack the T007/T009
       integration classes plus `SignalRRevocationIntegrationTests`, `LayoutLifecycleIntegrationTests`,
       `AggregateVersionConflictIntegrationTests` and `OverlayFrameFabScopingIntegrationTests`. Everything must be green and unmodified.
       Run the SC-003 counterfactual and confirm R1, R3 and I1 go red, then revert it. Run `dotnet build -c Release` (clean, no new
@@ -118,11 +118,13 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
       (SC-002) and I1's frame counts (FR-007) for the PR. Commit
       `fix(layout-composition): send layout hub frames from the integration-event subscribers, after the commit`; it builds on its
       own, with no `--no-verify` and no `Co-Authored-By`. Depends on T021-T024.
-      **Open, not ticked** (ce1b4f6e): unit 276/202/38 and Architecture 3307 green; format and Release build clean; the seven
+      Closed by T034. Was open on ce1b4f6e: unit 276/202/38 and Architecture 3307 green; format and Release build clean; the seven
       T007 and adversarial integration tests green cold and warm; I1 counts Published=2, Archived=2. But
       `SignalRRevocationIntegrationTests` fails its 1000 ms guard on a fresh stack (1117-5160 ms against 97 ms unfixed), because the
       first archive per process waits on the relay chain's first-use code generation. A second archive on the same stack measured
       23 ms. SC-003 counterfactual not run; the red output of T008 stands for it.
+      T034 evidence (99da3768): guard alone on three fresh stacks 58, 111 and 24 ms; I1 Published=2, Archived=2; 22 of 22 integration
+      green; unit 276/202/40, Architecture 3307; start-up builds 1086 ms (V2) and 19 ms (V1).
       **Diagnosed** (plan, *Revision 1*). The process's first handler-chain build includes the C# compiler's cold start, and the
       archive's relay waits for the publish relay's build behind Wolverine's process-wide lock. **Closed by T034**, which re-runs
       this whole list against the warm-up.
@@ -153,9 +155,9 @@ fail on an assertion against 5a4579f0. A red test arriving green is a phase-4 fa
 **Engineer (backend-engineer).** The brief is T029's output, plus plan *Revision 1* and the lane file `diag_3307.txt`. The engineer
 edits **no test file**. The forbidden-files list above still applies, and `Directory.Packages.props` joins it.
 
-- [ ] **T031** [US1] Add `RelayHandlerBuiltAtStartup` (Information) to `src/LayoutComposition/Infrastructure/Log.cs`, exactly as in
+- [x] **T031** (99da3768) [US1] Add `RelayHandlerBuiltAtStartup` (Information) to `src/LayoutComposition/Infrastructure/Log.cs`, exactly as in
       plan *Decision*. Depends on T029.
-- [ ] **T032** [US1] Create `src/LayoutComposition/Infrastructure/LayoutRelayWarmUpHostedService.cs`, exactly as in plan
+- [x] **T032** (99da3768) [US1] Create `src/LayoutComposition/Infrastructure/LayoutRelayWarmUpHostedService.cs`, exactly as in plan
       *Decision*:
       - `public sealed`, constructor `(HandlerGraph handlers, ILogger<LayoutRelayWarmUpHostedService> logger)`;
       - in `StartAsync`, build `LayoutRevisionPublishedV2` and then `LayoutRevisionArchivedV1` synchronously with
@@ -164,11 +166,11 @@ edits **no test file**. The forbidden-files list above still applies, and `Direc
       - a doc comment of at most two lines of why.
 
       Depends on T031.
-- [ ] **T033** [US1] Register `builder.Services.AddHostedService<LayoutRelayWarmUpHostedService>();` directly after the
+- [x] **T033** (99da3768) [US1] Register `builder.Services.AddHostedService<LayoutRelayWarmUpHostedService>();` directly after the
       `AddWolverineForContext<LayoutCompositionDbContext>(…)` call in `AddLayoutCompositionInfrastructure`. Add one line of why: it
       must start after Wolverine's runtime has built the handler graph. Files:
       `src/LayoutComposition/Infrastructure/LayoutCompositionInfrastructureModule.cs`. Depends on T032.
-- [ ] **T034** [US1] Re-run **T025's whole list** on top of T033: unit, Architecture, the T007/T009 integration classes, the four
+- [x] **T034** (99da3768) [US1] Re-run **T025's whole list** on top of T033: unit, Architecture, the T007/T009 integration classes, the four
       integration guards, the Release build and `dotnet format --verify-no-changes`. Add:
       - R8, R9a and R9b green;
       - SC-002 cold: `SignalRRevocationIntegrationTests` **alone** on at least three fresh stacks, quoting every figure;
@@ -177,7 +179,7 @@ edits **no test file**. The forbidden-files list above still applies, and `Direc
       Commit `fix(layout-composition): build the layout relay chains at start-up, before the first frame`. It builds on its own and
       touches no test file; no `--no-verify`, no `Co-Authored-By`. Then tick T025 and T034 with both fix SHAs. If the cold guard
       still fails, stop and report the figures; do not adjust anything. Depends on T033.
-- [ ] **T035** [P] [US1] Add one sentence to `docs/domain/layout-composition.md:140`: the two layout relays' chains are built at
+- [x] **T035** (79a8058d) [P] [US1] Add one sentence to `docs/domain/layout-composition.md:140`: the two layout relays' chains are built at
       start-up, so the first frame after a restart does not wait on code generation. Commit
       `docs(domain): layout composition builds its layout relay chains at start-up`. Depends on T034.
 
