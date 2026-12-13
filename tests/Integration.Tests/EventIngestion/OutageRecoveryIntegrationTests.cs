@@ -142,7 +142,8 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         await using var database = await aspire.CreateEventIngestionDbContextAsync();
         var stamps = await database.Database
             .SqlQueryRaw<DateTimeOffset>(
-                "SELECT ingested_at AS \"Value\" FROM events WHERE kind = {0} ORDER BY ingested_at", kind)
+                "SELECT ingested_at AS \"Value\" FROM events WHERE kind = {0} ORDER BY ingested_at",
+                kind)
             .ToListAsync();
 
         output.WriteLine($"drain: {DescribeDrain(stamps)}");

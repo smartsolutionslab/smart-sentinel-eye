@@ -10,7 +10,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// </summary>
 public class MosquittoQueueLimitTests
 {
-    // Spec 006 sizes the ingest path for 1 000 events/s per fab.
+    // The rated rate per broker, which is one subscriber client.
     private const int RatedEventsPerSecond = 1_000;
 
     // A typical event body on the wire.
@@ -82,6 +82,29 @@ public class MosquittoQueueLimitTests
             needed,
             $"resources.limits.memory in {ValuesPath()} is {limitMebibytes} Mi but must hold max_queued_bytes "
             + $"{queuedBytes.Value} + max_queued_messages {queuedMessages.Value} x {PerMessageFloorBytes} B = {needed} bytes.");
+    }
+
+    // Mosquitto treats 0 and 65535 as "no in-flight limit": every delivery is sent at once, so nothing is
+    // ever queued and both queue limits go inert.
+    [Fact]
+    public void The_broker_keeps_a_finite_in_flight_window_the_queue_can_stand_behind()
+    {
+        var inFlight = ReadInteger("max_inflight_messages");
+        var queuedMessages = ReadInteger("max_queued_messages");
+
+        inFlight.ShouldNotBeNull(
+            $"{ConfPath()} sets no max_inflight_messages, so mosquitto 2.0.18's default of 20 applies and "
+            + "the deferred acknowledgement caps ingest far below the rated rate.");
+        inFlight.Value.ShouldBeInRange(
+            1,
+            65534,
+            $"max_inflight_messages {inFlight.Value} in {ConfPath()} means unlimited to mosquitto (0 and 65535): "
+            + "nothing would queue, so max_queued_messages and max_queued_bytes would never apply.");
+
+        queuedMessages.ShouldNotBeNull($"{ConfPath()} sets no max_queued_messages to compare the in-flight window with.");
+        queuedMessages.Value.ShouldBeGreaterThanOrEqualTo(
+            inFlight.Value,
+            $"max_queued_messages {queuedMessages.Value} in {ConfPath()} is below max_inflight_messages {inFlight.Value}.");
     }
 
     [Fact]
