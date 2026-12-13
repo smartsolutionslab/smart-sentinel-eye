@@ -72,11 +72,14 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "Dead letter for topic '{Topic}' is still not recorded after {Elapsed}; its delivery stays unacknowledged and holds an in-flight slot while the write is retried.")]
     public static partial void ParseFailureStillUnrecorded(this ILogger logger, Exception exception, string topic, TimeSpan elapsed);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Dead letter for topic '{Topic}' recorded after {Attempts} attempts; its delivery is released.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Dead letter for topic '{Topic}' recorded after {Attempts} attempts.")]
     public static partial void ParseFailureRecordedAfterRetry(this ILogger logger, string topic, int attempts);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' was still not recorded at shutdown; its delivery stays with the broker for the next connection.")]
     public static partial void ParseFailureUnrecordedAtShutdown(this ILogger logger, string topic);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' was not released before its connection ended; the broker resends the delivery on the next connection.")]
+    public static partial void ParseFailureConnectionEnded(this ILogger logger, string topic);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' is recorded but releasing its delivery failed; the broker will redeliver it.")]
     public static partial void ParseFailureReleaseFailed(this ILogger logger, Exception exception, string topic);
