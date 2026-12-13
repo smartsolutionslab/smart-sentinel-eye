@@ -45,7 +45,7 @@ public class LayoutRelayWarmUpTests
     public async Task The_first_layout_frames_after_start_build_nothing()
     {
         await using var relay = await Relay.StartAsync();
-        var builtAtStart = relay.Messages().Count;
+        relay.RelayChainsBuilt().ShouldBe(2, "both relay chains should be built by the time the host has started");
 
         await relay.InvokeAsync(new LayoutRevisionPublishedV2(
             Guid.CreateVersion7(), 1, "Line-1", [], 1, 1, Moment, Guid.CreateVersion7(), MetadataFor("munich")));
@@ -54,9 +54,7 @@ public class LayoutRelayWarmUpTests
 
         relay.Broadcaster.Published.ShouldHaveSingleItem();
         relay.Broadcaster.Archived.ShouldHaveSingleItem();
-        relay.Messages().Skip(builtAtStart).ShouldNotContain(
-            message => message.Contains("Starting to compile chain", StringComparison.Ordinal),
-            "the first frame paid for a chain build on the request path");
+        relay.RelayChainsBuilt().ShouldBe(2, "the first frames built a chain on the request path");
     }
 
     private static EventMetadata MetadataFor(string fab) =>
@@ -84,6 +82,8 @@ public class LayoutRelayWarmUpTests
             builder.Logging.AddProvider(logs);
             builder.Logging.AddFilter(GraphCategory, LogLevel.Debug);
             builder.Services.AddSingleton<ILayoutLifecycleBroadcaster>(broadcaster);
+            var warmUp = typeof(LayoutCompositionInfrastructureModule).Assembly.GetType(WarmUpTypeName);
+            warmUp.ShouldNotBeNull("nothing builds the layout relay chains at start-up");
             builder.UseWolverine(options =>
             {
                 options.Discovery.IncludeAssembly(typeof(Application.Queries.GetWallQuery).Assembly);
@@ -91,8 +91,6 @@ public class LayoutRelayWarmUpTests
                 options.StubAllExternalTransports();
             });
 
-            var warmUp = typeof(LayoutCompositionInfrastructureModule).Assembly.GetType(WarmUpTypeName);
-            warmUp.ShouldNotBeNull("nothing builds the layout relay chains at start-up");
             builder.Services.AddSingleton(typeof(IHostedService), warmUp);
 
             var host = builder.Build();
@@ -102,6 +100,12 @@ public class LayoutRelayWarmUpTests
         }
 
         public List<string> Messages() => [.. logs.Entries];
+
+        public int RelayChainsBuilt() =>
+            Messages().Count(
+                message => message.Contains("Finished building the chain", StringComparison.Ordinal)
+                    && (message.Contains("LayoutRevisionPublishedV2", StringComparison.Ordinal)
+                        || message.Contains("LayoutRevisionArchivedV1", StringComparison.Ordinal)));
 
         public async Task InvokeAsync(object message)
         {
