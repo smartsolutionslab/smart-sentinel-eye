@@ -38,6 +38,7 @@ comments that blame the channel, or credit the queue with slowing the plant, are
 | Memory at both bounds | ≥ 319 MB floor (256 MiB + 300 000 × 168 B); ~390 MB estimated | A4; under the sketch's 512 Mi |
 | `max_inflight_messages` | 2 000, unchanged | spec 020 R1 |
 | Old effective bound | 5 000 connected / 1 000 offline | premise 3 |
+| Sustained drain rate | **unmeasured** above spec 020's 398/s floor | Holding is sized here; draining is not (spec, *What this PR claims*). R4 records one local figure (SC-007). F6. |
 
 ## Where the change lives
 
@@ -58,9 +59,14 @@ Rewrite the block at `:46-59` as three settings, each with a short why and nothi
 
 ### 2. `deploy/helm/mosquitto/values.yaml` and `README.md` (infra-engineer)
 
-Comments only, no value changes. `values.yaml`: one line on `resources.limits.memory` saying it must hold `max_queued_bytes` plus about
-0.4 KB per `max_queued_messages` (see `mosquitto.conf`). `README.md`, *What a real chart would still need*: the ConfigMap must carry
-`src/AppHost/mosquitto/mosquitto.conf` **unchanged**, because the queue limits live there, and the memory limit is coupled to them.
+Comments only, no value changes, and no production conf (FR-005; F5 carries it). The dev `mosquitto.conf` is not a production conf:
+plaintext 1883, the seeded `password_file`, `log_type all`. So the requirement is that the *settings* reach production, not the file.
+
+- **`values.yaml`**: one comment line on `resources.limits.memory`, saying it must hold `max_queued_bytes` plus about 0.4 KB per
+  `max_queued_messages`, and pointing at `src/AppHost/mosquitto/mosquitto.conf` for both.
+- **`README.md`**, under *What a real chart would still need*: one bullet saying that the production conf the ConfigMap wraps, which does
+  not exist yet, must carry the dev conf's `max_inflight_messages`, `max_queued_messages` and `max_queued_bytes` at the same values, and
+  that the memory limit is sized to them. The bullet does not tell anyone to ship the dev file.
 
 ### 3. Comments in EventIngestion (backend-engineer; behaviour-preserving)
 
@@ -92,7 +98,8 @@ lands second rebases. If #3300 has merged by phase 4b, re-locate the two blocks 
 This follows `MqttPublishGrantTests`: it reads repository files via `RepositorySource.Root()`, with no Docker. It parses `mosquitto.conf`
 the way mosquitto does. It skips blank lines and lines starting with `#`, takes the first token as the option and the second as the value,
 and lets the **last occurrence win**. Values are parsed strictly (`int.TryParse` with `NumberStyles.None`, invariant culture), so a suffix,
-a sign or anything above `int.MaxValue` fails rather than truncating as `atoi` would. Constants carry a one-line why:
+a sign or anything above `int.MaxValue` fails. mosquitto, by contrast, would read the suffixed value as its leading digits, and would clamp
+anything `atoi` makes negative to 0, meaning unlimited, with no error (`conf.c:1694`, `:1698`). Constants carry a one-line why:
 `RatedEventsPerSecond = 1_000`, `AverageBodyBytes = 512` and `PerMessageFloorBytes = 168`. The window comes from
 `new IngestRetryOptions().MaximumRetryWindow`, because Architecture.Tests already references EventIngestion.Application.
 
@@ -116,7 +123,17 @@ itself.
 `fab/hamburg/plc/dev-1` while storage is dropped, asserts that none are stored during the stall (after the same 8 s settle), restores,
 waits up to 180 s, and asserts `total == 8 000` and `distinct == total`. **Red on `develop`**: about 5 000 stored (premise 3).
 **Green after**: all 8 000. **No new class, so no `ci-shards` line**: the class is already in `shard-4.filter`. It adds about 45-60 s to
-shard 4. The existing 20-event fact stays unmodified.
+shard 4. The existing 20-event fact stays unmodified. Committed red as `9c1bf80d`.
+
+**R4 reports its drain (SC-007; test-writer, T016).** This adds output, not an assertion. After `WaitForAsync`, and **before** the
+`ShouldBe` lines, so that the red run reports too, R4 reads the kind's `ingested_at` values in order and writes two lines:
+- `drain: N rows in S s = R events/s` (first stored row to last);
+- `backlog drain: rows 2001..N in S s = R events/s` (past the 2 000-delivery window: what the broker held in its queue). It prints `n/a`
+  when N ≤ 2 000.
+
+`ingested_at` is stamped at the store attempt that succeeds (`Event.cs:57,66`), so the span is commit time, not publish time. The red
+reason must not change, so the test-writer re-runs R4 red and quotes it again. The figure is one local observation and gates nothing
+(spec, *What this PR claims*).
 
 ### Adversary (test-adversary)
 
@@ -130,6 +147,14 @@ shard 4. The existing 20-event fact stays unmodified.
 - **A-2** Mutation probes of R1-R3, run and reverted, **not committed** unless one exposes a gap. Each must turn a guard red:
   `max_queued_bytes 256MB`; a second `max_queued_messages 1000` line after the real one; the real line commented out; `max_queued_messages 0`;
   `memory: 256Mi` in the sketch. If a probe stays green, the adversary adds the missing case to R1-R3's file and reports it.
+- **A-3** Two guards the adversary adds to `MosquittoQueueLimitTests.cs`. They are committed, and must then stay unmodified.
+  - **`memory` is stated once in the sketch.** R3's line scan reads one `resources.limits.memory`. A second `memory:` under `limits`, or a
+    YAML duplicate that a real chart would resolve differently, would let R3 read a value Helm never uses.
+  - **`memory_limit` is unset, or at least `max_queued_bytes`.** mosquitto's global heap cap is compiled into this build
+    (`WITH_MEMORY_TRACKING`, `config.mk:49`). Set below the queue's bound, it would refuse allocations first: the receiving client
+    is disconnected and the message dropped (`mosquitto.conf.5`). That is a shed the queue limits never reach.
+
+  Both are green today (neither line exists), so they are guards rather than red tests, and they stay green after T009.
 
 ### Guards that must not move (FR-007)
 
@@ -148,6 +173,9 @@ call `RecentLogs("mosquitto")`: that container is not tailed.
    green run.
 6. The mosquitto resource's console log at boot shows no `Error:` line (an unknown option name would refuse to start).
 7. §IV note for the PR: as the spec header says, no steady-state change, reasoned from `database.c:499-520`, not measured.
+8. **SC-007**: quote R4's two drain lines from step 2's green run, with the machine and OS. In the PR, state what they are: one
+   topic, one fab, a 6 000-event backlog, an observation. Then put them in F6's text. A backlog rate below 1 000/s goes into F6 as the
+   reason to revisit the sizing. Nothing is resized in this PR.
 
 ## Risks
 
@@ -157,6 +185,10 @@ call `RecentLogs("mosquitto")`: that container is not tailed.
   It happens only while a backlog exists (F3).
 - **Stale events after a long stall.** Downstream consumers receive events up to five minutes old during the drain. This already
   happens in kind for the 5 000 held today; overlays age labels (ADR-0129). Not changed here.
+- **A drain slower than arrivals.** If sustained drain *d* ≤ the rated 1 000/s, the deeper queue turns drops after about 5 s into
+  lateness of up to five minutes, and drops only after that. Even with *d* > *a*, recovery from a stall of length *T* takes
+  *T·a/(d−a)*, during which new events sit outside §IV's leg. Unmeasured; R4 records one observation; F6.
+- **Production does not get these limits by itself.** There is no production conf (F5); FR-005 states the requirement only.
 - **Coupled values in two places.** The retry window is configurable per deployment and the broker limit is a file. A2; #3350.
 - **The guard binds a sketch.** R3 reads an unbuilt chart's values (#1015). It is the only stated memory envelope, so it guards the
   relation and not a deployment.
