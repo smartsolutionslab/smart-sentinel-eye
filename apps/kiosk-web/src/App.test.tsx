@@ -24,6 +24,7 @@ function unauthenticatedAuth() {
     error: undefined,
     user: undefined,
     activeNavigator: undefined,
+    settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
     signinRedirect: vi.fn(() => Promise.resolve()),
     signinSilent: vi.fn(() => Promise.resolve(null)),
     events: {
@@ -92,6 +93,7 @@ describe('Kiosk app shell', () => {
       error: undefined,
       user: { access_token: 'a-grant' },
       activeNavigator: undefined,
+      settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
       signinRedirect: vi.fn(() => Promise.resolve()),
       signinSilent: vi.fn(() => Promise.resolve(null)),
       events: {
@@ -164,6 +166,7 @@ describe('Kiosk app shell', () => {
       error: undefined,
       user: { access_token: 'a-grant' },
       activeNavigator: undefined,
+      settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
       signinRedirect,
       signinSilent,
       events,
@@ -179,6 +182,7 @@ describe('Kiosk app shell', () => {
       error: undefined,
       user: undefined,
       activeNavigator: undefined,
+      settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
       signinRedirect,
       signinSilent,
       events,
@@ -389,6 +393,7 @@ describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized s
       error: undefined,
       user: { access_token: 'a-grant' },
       activeNavigator: undefined,
+      settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
       signinRedirect: vi.fn(() => Promise.resolve()),
       signinSilent: vi.fn(() =>
         Promise.reject(new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' })),
@@ -435,6 +440,7 @@ describe('Kiosk app shell: a silent renewal does not take the wall away (spec 43
       error: undefined,
       user: { access_token: 'a-grant' },
       activeNavigator: 'signinSilent',
+      settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
       signinRedirect: vi.fn(() => Promise.resolve()),
       signinSilent: vi.fn(() => new Promise(() => undefined)),
       events: {
