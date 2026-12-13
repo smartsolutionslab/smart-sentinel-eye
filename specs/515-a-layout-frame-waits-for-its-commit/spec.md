@@ -5,6 +5,8 @@
 **Created**: 2026-12-13
 
 **Status**: Ready for plan. No `[NEEDS CLARIFICATION]` markers remain. Assumptions are marked **A1–A4**.
+**Revision 1 (2026-12-13)**: the fix (ce1b4f6e) made SC-002's guard fail on a freshly started stack. Cause diagnosed with
+evidence in `plan.md`, *Revision 1*. FR-009 and SC-005 are added, and SC-002 now names the cold case.
 
 **Issue**: #3307. **Lane**: autonomous (ADR-0144), `agent:ready`.
 
@@ -110,6 +112,10 @@ No endpoint, scope or token handling is touched.
   triggers carrying no state (ADR-0112 §3).
 - **A duplicate frame** (A2): every current consumer acts idempotently on a repeated frame: a second refetch, or a second navigation to
   the page it is already on. Recorded and counted in the PR, not gated (FR-007).
+- **The first frame after a restart** (Revision 1). Wolverine builds a handler chain the first time a message of its type is
+  handled, and the first build in a process pays the C# compiler's cold start. Without FR-009, the first layout frame after a
+  restart arrived 1.1-5.2 s after the archive, against FR-011's 1 s. Decided: the two relay chains are built during start-up
+  (FR-009). Start-up becomes longer by the build's duration (2.1-3.0 s measured), and that duration is logged.
 
 ## Requirements
 
@@ -130,16 +136,24 @@ No endpoint, scope or token handling is touched.
   one per frame type is not a failure of this spec; it becomes a follow-up issue (A2).
 - **FR-008** Every new-behaviour test is observed failing on unfixed code, and the failure is quoted in the PR (ADR-0139). Each fix
   commit builds on its own and touches no test file.
+- **FR-009** (Revision 1) LayoutComposition builds the Wolverine handler chains of `LayoutRevisionPublishedV2` and
+  `LayoutRevisionArchivedV1` while it starts, before it accepts HTTP requests. The first frame after a restart does not wait on
+  code generation. Each build's duration is logged once at Information. Wolverine's `TypeLoadMode`, `WolverineDefaults` and every
+  other context are unchanged (FR-006 still holds).
 
 ## Success criteria
 
 - **SC-001** The red tests in `plan.md`, *Tests* fail on `develop` for the stated reasons and pass after the fix. The guards pass both
   before and after.
 - **SC-002** `SignalRRevocationIntegrationTests` (archive→push ≤ 1000 ms) and `LayoutLifecycleIntegrationTests` (create+publish
-  ≤ 500 ms) pass **unmodified**, and the PR quotes the archive→push figure the former prints.
+  ≤ 500 ms) pass **unmodified**, and the PR quotes the archive→push figure the former prints. **Revision 1**: this includes the
+  cold case, where the guard runs alone on a freshly started stack so that its archive is the process's first relayed message.
+  The PR quotes that figure from at least three fresh stacks.
 - **SC-003** Counterfactual: restoring the broadcaster dependency and its `PublishedAsync` call in the domain-event handler turns R1,
   R3 and I1 red again.
 - **SC-004** `dotnet build -c Release` is clean. LayoutComposition Application coverage stays ≥ 80 % (ADR-0065).
+- **SC-005** (Revision 1) The PR quotes the start-up build durations that FR-009's log line reports. It also shows that
+  layout-composition did not start serving before the build finished.
 
 ## Assumptions
 
@@ -161,7 +175,15 @@ No endpoint, scope or token handling is touched.
 - **ADR-0185 states a now-stale fact.** `:300` says no listed durable type other than `WebhookClientRaceDisableFailed` has a
   same-context handler. After this spec, two more do. The decision itself is unchanged. **Follow-up** (doc-only; the lane may not edit
   ADRs).
-- **Possible double delivery to same-context relays** (A2), walls included. **Follow-up**, only if I1 counts more than one frame.
+- **Double delivery to same-context relays** (A2), walls included. **Established**: I1 counted Published=2 and Archived=2, and the
+  diagnosis probe saw two frames per event on one connection for walls too. **Follow-up is due.**
+- **Every other Wolverine chain is still built on first use** (Revision 1). That covers every context, and in this context the
+  §IV-path relays (`OverlayHighlightRequestedV1`, `ResolvedOverlayTextChangedV3`, the overlay revision relays). FR-009 moves only
+  the compiler's cold start in this process. The alternatives are a warm-up per context, a warm-up of every chain in
+  `WolverineDefaults`, and `TypeLoadMode.Static` with pre-generated code. Choosing among them is a solution-wide decision.
+  **Follow-up for a human, ADR-shaped**; the lane may not make it. It is also the likeliest named mechanism for spec 023's
+  unexplained "about 5 s per new message type on a cold stack". This is a candidate, not verified; `plan.md`, *Revision 1* names
+  the instrument.
 - **A cell kiosk leaves a layout that is still live when a newer revision is published.** `LayoutGrid.tsx:96-100` acts on any
   `Archived` frame for its layout, including the implicit archive of the prior revision, while FR-004 of spec 003 says the layout
   "remains live". Pre-existing and frontend; its intent was not checked here. **Candidate follow-up**.

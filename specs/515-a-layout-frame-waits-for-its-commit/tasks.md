@@ -26,7 +26,8 @@ the unit reds still carry the gate, and CI is authoritative for I1-I3.
   `LayoutLifecycleHub.cs`, `Layout.cs`, every command handler and endpoint, `LayoutRepository.cs` (its comment already states the rule),
   `src/AppHost/**`, `apps/**`, `docs/adr/**` and `.specify/memory/constitution.md`.
 - `durableOutboxMessageTypes` is not edited.
-- The engineer (T020-T026) edits **no test file**. The test files of T002-T009 are fixed once they are committed.
+- The engineer (T020-T026, T031-T035) edits **no test file**. The test files of T002-T009 and T027-T028 are fixed once they are
+  committed.
 
 Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
 
@@ -122,15 +123,75 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
       `SignalRRevocationIntegrationTests` fails its 1000 ms guard on a fresh stack (1117-5160 ms against 97 ms unfixed), because the
       first archive per process waits on the relay chain's first-use code generation. A second archive on the same stack measured
       23 ms. SC-003 counterfactual not run; the red output of T008 stands for it.
+      **Diagnosed** (plan, *Revision 1*). The process's first handler-chain build includes the C# compiler's cold start, and the
+      archive's relay waits for the publish relay's build behind Wolverine's process-wide lock. **Closed by T034**, which re-runs
+      this whole list against the warm-up.
 - [x] **T026** (585b6f8d) [P] [US1] (backend-engineer) Add the two subscribers to *Consumed* and correct the relay count in the sentence
       below the table. Commit `docs(domain): layout composition relays its own layout events to the hub`. Files:
       `docs/domain/layout-composition.md`. Depends on T025.
 
+## Phase 3b: Cold start (Revision 1; plan, *Revision 1*)
+
+**Phase 4a colour: RED.** The guard `SignalRRevocationIntegrationTests` is already observed red cold, and stays unmodified: 1117,
+1224, 1617 and 5160 ms on ce1b4f6e, and 1607 ms in the diagnosis probe (lane file `diag_3307.txt`). R8 and R9 are new. They must
+fail on an assertion against 5a4579f0. A red test arriving green is a phase-4 failure.
+
+- [ ] **T027** [P] [US1] (test-writer) **R8**: append `"Singleton IHostedService -> LayoutRelayWarmUpHostedService"` after the
+      `"Scoped ITransactionalCommit -> OutboxTransactionalCommit<LayoutCompositionDbContext>"` line of `ExpectedRegistrations`. Files:
+      `tests/Architecture.Tests/Persistence/LayoutCompositionRegistrationCharacterisationTests.cs`. Depends on 5a4579f0.
+- [ ] **T028** [P] [US1] (test-writer) **R9a** and **R9b** in `tests/LayoutComposition.Infrastructure.Tests/LayoutRelayWarmUpTests.cs`
+      (new), exactly as in plan *Tests (Revision 1)*. The warm-up type is looked up by its full name, and that lookup is the red. The
+      host copies `LayoutLifecycleRelayTests`' shape, with private nested fakes. The `HandlerGraph` category logs at Debug. Give the
+      class a summary of at most three lines saying why the observable is Wolverine's build log rather than a timing. Files: the new
+      file only. Depends on 5a4579f0.
+- [ ] **T029** [US1] (test-writer) Run `dotnet test tests/LayoutComposition.Infrastructure.Tests` and
+      `dotnet test tests/Architecture.Tests --filter FullyQualifiedName~LayoutCompositionRegistrationCharacterisationTests`. Return
+      the **verbatim output**: R8, R9a and R9b red on their assertions, and every other test green. `dotnet build -c Release` must be
+      clean. Commit `test(layout-composition): the layout relay chains are built before the first frame (red)`. It builds on its own.
+      Depends on T027 and T028.
+
+**Engineer (backend-engineer).** The brief is T029's output, plus plan *Revision 1* and the lane file `diag_3307.txt`. The engineer
+edits **no test file**. The forbidden-files list above still applies, and `Directory.Packages.props` joins it.
+
+- [ ] **T031** [US1] Add `RelayHandlerBuiltAtStartup` (Information) to `src/LayoutComposition/Infrastructure/Log.cs`, exactly as in
+      plan *Decision*. Depends on T029.
+- [ ] **T032** [US1] Create `src/LayoutComposition/Infrastructure/LayoutRelayWarmUpHostedService.cs`, exactly as in plan
+      *Decision*:
+      - `public sealed`, constructor `(HandlerGraph handlers, ILogger<LayoutRelayWarmUpHostedService> logger)`;
+      - in `StartAsync`, build `LayoutRevisionPublishedV2` and then `LayoutRevisionArchivedV1` synchronously with
+        `handlers.HandlerFor(...)`, logging each duration;
+      - no `BackgroundService`, no try/catch, no null check;
+      - a doc comment of at most two lines of why.
+
+      Depends on T031.
+- [ ] **T033** [US1] Register `builder.Services.AddHostedService<LayoutRelayWarmUpHostedService>();` directly after the
+      `AddWolverineForContext<LayoutCompositionDbContext>(…)` call in `AddLayoutCompositionInfrastructure`. Add one line of why: it
+      must start after Wolverine's runtime has built the handler graph. Files:
+      `src/LayoutComposition/Infrastructure/LayoutCompositionInfrastructureModule.cs`. Depends on T032.
+- [ ] **T034** [US1] Re-run **T025's whole list** on top of T033: unit, Architecture, the T007/T009 integration classes, the four
+      integration guards, the Release build and `dotnet format --verify-no-changes`. Add:
+      - R8, R9a and R9b green;
+      - SC-002 cold: `SignalRRevocationIntegrationTests` **alone** on at least three fresh stacks, quoting every figure;
+      - SC-005: layout-composition's two `Built the … relay handler at start-up` lines, followed by its `Now listening on` line.
+
+      Commit `fix(layout-composition): build the layout relay chains at start-up, before the first frame`. It builds on its own and
+      touches no test file; no `--no-verify`, no `Co-Authored-By`. Then tick T025 and T034 with both fix SHAs. If the cold guard
+      still fails, stop and report the figures; do not adjust anything. Depends on T033.
+- [ ] **T035** [P] [US1] Add one sentence to `docs/domain/layout-composition.md:140`: the two layout relays' chains are built at
+      start-up, so the first frame after a restart does not wait on code generation. Commit
+      `docs(domain): layout composition builds its layout relay chains at start-up`. Depends on T034.
+
 ## Phase 4: Verify
 
-- [ ] **T030** [US1] (orchestrator / `/verify`) Phase 5 per plan *Verification*. The PR body quotes T008's red output, T025's green
-      output, the archive→push figure, the frame counts, and the supersession list for the two deleted tests. Depends on T025, T026
-      and the PR.
+- [ ] **T030** [US1] (orchestrator / `/verify`) Phase 5 per plan *Verification* and plan *Verification additions (Revision 1)*.
+      The PR body quotes:
+      - T008's red output, T029's red output, and the guard's cold red figures from T025 and `diag_3307.txt`;
+      - T025/T034's green output, and the cold archive→push figures from at least three fresh stacks;
+      - the start-up build lines;
+      - the frame counts;
+      - the supersession list for the two deleted tests.
+
+      Depends on T034, T035 and the PR.
 
 ## Dependencies
 
@@ -140,6 +201,14 @@ T001 → (T004 ∥ T005 ∥ T006 ∥ T007) ┴→ T008 (red commit) → T009 (ad
      → T020 → (T021 ∥ T022 ∥ T024) → T023 → T025 (fix commit) → T026 (docs commit) → PR → T030
 ```
 
+Revision 1, on top of 5a4579f0:
+
+```
+(T027 ∥ T028) → T029 (red commit) → T031 → T032 → T033 → T034 (fix commit; closes T025) → T035 (docs commit) → PR → T030
+```
+
+T027 and T028 own disjoint files. There is no foundational task: nothing in `Shared.*`, the AppHost or `ServiceDefaults` changes.
+
 T004-T007 own disjoint files and can start beside T002 (ADR-0109). All of them land together in T008's commit, which is the one that
 must show red.
 
@@ -147,9 +216,15 @@ must show red.
 
 1. **ADR-0185 `:300` is stale** after this spec: two more declared types now have a same-context handler. Doc-only, for the owner;
    the lane may not edit ADRs.
-2. **Same-context relays may run twice** (A2): file this only if T025 or I1 counts more than one frame per type. It applies to
-   `WallSceneChangedV1Handler` too.
+2. **Same-context relays run twice** (A2). I1 counted 2 per type, and the diagnosis probe saw the same for walls. **File it.** It
+   applies to `WallSceneChangedV1Handler` too.
 3. **A cell leaves a still-live layout when a newer revision is published** (`LayoutGrid.tsx:96-100` ignores the revision number).
    Candidate; intent unchecked.
 4. **SystemVariables' domain-event handlers take `IOverlayTextVersions`.** Check them against ADR-0088's "publish and nothing else"
    rule. Candidate; unchecked.
+5. **Every other Wolverine chain is still built on first use, in every context** (Revision 1). In each process, the first build
+   carries the C# compiler's cold start: 1.4-2.9 s measured here. That includes the §IV-path consumers. The options are a warm-up
+   per context, a warm-up of all chains in `WolverineDefaults`, or `TypeLoadMode.Static` with pre-generated code. All are
+   solution-wide, so **this is for a human, ADR-shaped**. Link spec 023: its unexplained "about 5 s per new message type" fits
+   each type on its journey being the first build in a different consuming process. That is a candidate, not verified. The
+   instrument is `Wolverine.Runtime.Handlers.HandlerGraph` at Debug.
