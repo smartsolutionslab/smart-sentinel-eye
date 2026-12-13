@@ -195,6 +195,9 @@ public sealed class MqttSubscriberHostedService(
     private static ReadOnlyMemory<byte> Body(MqttApplicationMessage message) =>
         message.Payload.IsSingleSegment ? message.Payload.First : message.Payload.ToArray();
 
+    internal static UnparseableDelivery ToUnparseableDelivery(string topic, ReadOnlyMemory<byte> body, string error) =>
+        throw new NotImplementedException();
+
     internal static ParseResult TryParseEnvelope(string topic, ReadOnlyMemory<byte> body)
     {
         // Topic shape: fab/{fabId}/{source}/{deviceId}
