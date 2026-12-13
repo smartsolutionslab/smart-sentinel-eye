@@ -68,6 +68,10 @@ public static class LayoutCompositionInfrastructureModule
             ],
             configureMore: opts => opts.Policies.Add<WallSceneSwitchFailurePolicy>());
 
+        // Hosted services start in registration order, and the handler graph
+        // exists only once Wolverine's runtime has started.
+        builder.Services.AddHostedService<LayoutRelayWarmUpHostedService>();
+
         return builder;
     }
 
