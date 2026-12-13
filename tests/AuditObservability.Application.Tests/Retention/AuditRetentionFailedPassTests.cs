@@ -139,10 +139,11 @@ public class AuditRetentionFailedPassTests
     private ServiceCollection Collaborators(FakeAuditChunkInventory inventory)
     {
         ServiceCollection services = new();
-        services.AddScoped<IAuditChunkInventory>(_ => inventory);
-        services.AddScoped<IAuditChunkArchiver>(_ => archiver);
-        services.AddScoped<IEventBus>(_ => bus);
-        services.AddScoped<ITransactionalCommit>(_ => new NoopCommit());
+        services
+            .AddScoped<IAuditChunkInventory>(_ => inventory)
+            .AddScoped<IAuditChunkArchiver>(_ => archiver)
+            .AddScoped<IEventBus>(_ => bus)
+            .AddScoped<ITransactionalCommit>(_ => new NoopCommit());
         return services;
     }
 
