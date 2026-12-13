@@ -8,14 +8,14 @@ mosquitto 2.0.18 drops QoS 1 deliveries for event-ingestion once its per-client 
 `max_queued_*` unset, that happens after about 5 s of a storage stall at the rated 1 000 events/s (2 000 in flight plus 3 000 queued),
 or about 1 s into a restart (1 000 queued, because an offline client gets no in-flight allowance). Meanwhile the service says it rides out
 five minutes. The fix states the bound: `max_queued_messages 300000` (5 minutes at 1 000 ev/s) and `max_queued_bytes 268435456` (256 MiB),
-which keeps the bigger queue from becoming an unbounded memory exposure. Past the bound the broker still sheds, as ADR-0175 accepts. Seven
+which bounds the queued payload. It bounds neither per-message overhead nor any client's unwritten-packet queue (spec, (b); F7). Past the bound the broker still sheds, as ADR-0175 accepts. Seven
 comments that blame the channel, or credit the queue with slowing the plant, are corrected. No .NET behaviour changes.
 
 ## Constitution and ADR check
 
 | Rule | Status |
 |---|---|
-| §IV latency budget | Event → overlay state. No steady-state effect: the queue limits are read only once the 2 000-delivery in-flight window is full (`database.c:499-520`). During recovery, loss becomes lateness (spec, header). Reasoned, not measured. |
+| §IV latency budget | Event → overlay state. **No steady-state effect.** 2.0.18 reads `max_queued_messages` in four places (spec, header). In steady state each takes the same branch at 300 000 as at 1 000:<br>• the queue check is reached only once the 2 000-delivery window is full (`database.c:499-520`);<br>• the unwritten-packet checks (`lib/packet_mosq.c:157`, `database.c:59-75`) bite only while a client's socket is not keeping up, and event-ingestion's is;<br>• `QUOTA_EXCEEDED` (`handle_publish.c:387`) is only on the refused-publish path.<br>Off the steady state, spec (a) and (b) apply. During recovery, loss becomes lateness. Reasoned, not measured. |
 | §III bounded contexts | One context's comments, one AppHost config file, the deploy sketch's comments. No `Shared.Contracts`, no cross-context reference. |
 | §VI Aspire composition root | The broker is still an AppHost resource with the bind-mounted `mosquitto.conf` (`AppHost.cs:276-286`). No wiring changes. |
 | §VII observability | No new instrument. A drop stays visible through mosquitto's NOTICE line and `$SYS` counter. A metric is F1; alerting waits on ADR-0118. |
@@ -35,10 +35,10 @@ comments that blame the channel, or credit the queue with slowing the plant, are
 | `max_queued_messages` | **300 000** | 300 s × 1 000/s. An offline subscriber gets the queue only, so the in-flight window is not subtracted. |
 | Covers | SC-001's 60 s 5×; NFR-003's 30-s burst (≤ 180 000 with no drain); a restart of ≤ 5 min (NFR-005) | |
 | `max_queued_bytes` | **268 435 456** (256 MiB) | About 895 B per message at the full count, against a 512 B guard floor (A3); `atoi`-safe (< 2³¹-1) |
-| Memory at both bounds | ≥ 319 MB floor (256 MiB + 300 000 × 168 B); ~390 MB estimated | A4; under the sketch's 512 Mi |
+| Memory at both bounds | ≥ 319 MB **floor** (256 MiB + 300 000 × 168 B, raw LP64 struct sizes); ~390 MB realistic (about 0.4 KB per message, estimated, not measured) | A4. Under the sketch's 512 Mi, excluding FR-002's one-message overshoot and (b). Production sizing is #3390's. |
 | `max_inflight_messages` | 2 000, unchanged | spec 020 R1 |
 | Old effective bound | 5 000 connected / 1 000 offline | premise 3 |
-| Sustained drain rate | **unmeasured** above spec 020's 398/s floor | Holding is sized here; draining is not (spec, *What this PR claims*). R4 records one local figure (SC-007). F6. |
+| Sustained drain rate | **unmeasured** above spec 020's 398/s floor | Holding is sized here; draining is not (spec, *What this PR claims*). R4 records one local figure (SC-007). F6, measured with `IngestThroughputMeasurementTests`. That test now times a queued backlog instead of counting what survived the drop, so its figures are not comparable across this change. |
 
 ## Where the change lives
 
@@ -51,8 +51,16 @@ Rewrite the block at `:46-59` as three settings, each with a short why and nothi
   sentence; it is false (premise 4).
 - **`max_queued_messages 300000`**: what the broker holds for event-ingestion beyond that window, through a stall or a restart. It is five
   minutes at 1 000 events/s, the outage `IngestRetryOptions.MaximumRetryWindow` rides out in-process. Change the two together.
-- **`max_queued_bytes 268435456`**: the same queue's memory bound. The count does not bound memory on its own, because no publish size
-  limit is set. Written as a plain integer, because mosquitto reads this value with `atoi` and a suffix would be silently cut off.
+  - It is global and counted per client.
+  - mosquitto also uses it to cap every client's unwritten packets (`lib/packet_mosq.c:157`). That is spec (a) and (b), and F7.
+- **`max_queued_bytes 268435456`**: **a bound on the queued payload, not on the queue's memory.**
+  - It counts `payloadlen` only (`database.c:165-178`).
+  - It is checked before an insert, so the message that crosses it still goes in.
+  - It does not reach the unwritten-packet queue.
+  - It is needed because the count alone bounds nothing in bytes.
+  - Written as a plain integer, because mosquitto reads this value with `atoi` and a suffix would be silently cut off.
+
+  *Committed in `ecc61d50` as "The same queue's memory bound", which overclaims; T017 corrects the comment.*
 - One closing line: past either limit mosquitto drops further deliveries for the client, **still acknowledges the publisher**, logs once
   per connection and counts the drops in `$SYS/broker/publish/messages/dropped`. Nothing here slows the plant floor. ADR-0175 accepts the
   shed here.
@@ -100,7 +108,8 @@ the way mosquitto does. It skips blank lines and lines starting with `#`, takes 
 and lets the **last occurrence win**. Values are parsed strictly (`int.TryParse` with `NumberStyles.None`, invariant culture), so a suffix,
 a sign or anything above `int.MaxValue` fails. mosquitto, by contrast, would read the suffixed value as its leading digits, and would clamp
 anything `atoi` makes negative to 0, meaning unlimited, with no error (`conf.c:1694`, `:1698`). Constants carry a one-line why:
-`RatedEventsPerSecond = 1_000`, `AverageBodyBytes = 512` and `PerMessageFloorBytes = 168`. The window comes from
+`RatedEventsPerSecond = 1_000`, `AverageBodyBytes = 512` and `PerMessageFloorBytes = 168`. **168 B is a floor**: the raw LP64 struct
+sizes. The realistic figure is about 0.4 KB (A4), so R3 catches gross mis-sizing only. Sizing a production broker is #3390's job. The window comes from
 `new IngestRetryOptions().MaximumRetryWindow`, because Architecture.Tests already references EventIngestion.Application.
 
 - **R1** `The_broker_queue_holds_the_ingest_retry_window_at_the_rated_rate`: `max_queued_messages` is present, non-zero, and at least
@@ -155,14 +164,39 @@ reason must not change, so the test-writer re-runs R4 red and quotes it again. T
     is disconnected and the message dropped (`mosquitto.conf.5`). That is a shed the queue limits never reach.
 
   Both are green today (neither line exists), so they are guards rather than red tests, and they stay green after T009.
+- **A-4** (test-writer, added after phase 6): `The_broker_keeps_a_finite_in_flight_window_the_queue_can_stand_behind`, in the same file.
+  - It requires `max_inflight_messages` to be present and in **1..65534**, and `max_queued_messages` to be no smaller.
+  - The range matters because 2.0.18 reads both 0 and 65535 as unlimited (`conf.c:1669-1677`).
+  - With no in-flight cap and no `max_inflight_bytes`, `db__ready_for_flight` admits every delivery (`database.c:50-52`). So
+    `db__ready_for_queue` is never reached:
+    - neither queue limit governs the QoS 1 backlog;
+    - `max_queued_bytes` never applies;
+    - the only bound left is `packet__queue`'s count, with no byte bound ((b)).
+  - Green before and after, so it is a guard, not a red test.
 
 ### Guards that must not move (FR-007)
 
 `OutageRecoveryIntegrationTests`' existing fact, `BoundedIngestChannelTests` (every assertion), `MqttResubscribeAfterBrokerOutageIntegrationTests`,
-`PoisonDeliveryEscapeIntegrationTests`, `MqttPublishGrantTests` and `LogTailCoverageTests`, which matters because the new fact must not
-call `RecentLogs("mosquitto")`: that container is not tailed.
+`PoisonDeliveryEscapeIntegrationTests`, `MqttPublishGrantTests` and `LogTailCoverageTests`. `LogTailCoverageTests` matters because the new
+fact must not call `RecentLogs("mosquitto")`: that container is not tailed.
+
+**Where each is observed.** They do not all run in the same place, so evidence is claimed where it was taken:
+- `BoundedIngestChannelTests`, `MqttPublishGrantTests` and `LogTailCoverageTests` are unit and architecture tests. They run locally at
+  T012 and in CI.
+- `OutageRecoveryIntegrationTests` runs in CI `shard-4`, and locally at T012.
+- `PoisonDeliveryEscapeIntegrationTests` runs in CI `shard-3`. It is not run at T012, so its evidence is the PR's CI run (T014).
+- `MqttResubscribeAfterBrokerOutageIntegrationTests` is `Disruptive`, so CI excludes it and only a local run at phase 5 (T014) observes it.
 
 ## Verification (phase 5)
+
+**The persistent dev stack keeps the old limits.**
+- With the persistent lane on, the mosquitto container is reused across AppHost runs (`ContainerLifetime.Persistent`,
+  `DeveloperLanePersistence.cs:81-91`).
+- mosquitto reads these three options **only at start**. A `SIGHUP` (`docker kill -s HUP`) does **not** apply them: a reload copies a
+  fixed list of options, and none of the three is on it (`conf.c:529-593`, applied at `:635`).
+- So a developer's running broker keeps 1 000 and no byte bound until the container itself restarts (`docker restart <mosquitto
+  container>`), and a by-hand check on it would show the old behaviour.
+- Before any step below that uses a persistent stack, restart the container and confirm the log shows a fresh start.
 
 1. `dotnet test tests/Architecture.Tests --filter FullyQualifiedName~MosquittoQueueLimitTests`: green.
 2. `dotnet test tests/Integration.Tests --filter FullyQualifiedName~OutageRecoveryIntegrationTests`: both facts green.
@@ -172,15 +206,24 @@ call `RecentLogs("mosquitto")`: that container is not tailed.
    `Outgoing messages are being dropped for client event-ingestion.`, which shows the broker was the dropper. It is absent from step 2's
    green run.
 6. The mosquitto resource's console log at boot shows no `Error:` line (an unknown option name would refuse to start).
-7. §IV note for the PR: as the spec header says, no steady-state change, reasoned from `database.c:499-520`, not measured.
+7. §IV note for the PR: as the spec header says, no steady-state change. It is reasoned from the four reads of `max_queued_messages`
+   (`database.c:59-75`, `:100-135` via `:499-520`, `lib/packet_mosq.c:157`, `handle_publish.c:387`), not measured. The note also quotes
+   spec (a) and (b).
 8. **SC-007**: quote R4's two drain lines from step 2's green run, with the machine and OS. In the PR, state what they are: one
    topic, one fab, a 6 000-event backlog, an observation. Then put them in F6's text. A backlog rate below 1 000/s goes into F6 as the
    reason to revisit the sizing. Nothing is resized in this PR.
+9. **FR-007's integration guards** (see *Where each is observed*): run `MqttResubscribeAfterBrokerOutageIntegrationTests` locally (it
+   is `Disruptive`), and cite the CI run for `PoisonDeliveryEscapeIntegrationTests` (`shard-3`). Each must be green and unmodified.
 
 ## Risks
 
 - **Bigger crash loss.** A broker crash now loses up to five minutes of queue instead of about 5 s. Without a byte bound an OOM kill would
-  make this likely; FR-002 bounds it. Durable queueing is F3.
+  make this likely.
+  - FR-002 bounds the queued payload. Together with the count's overhead and #3387 that bounds the queue, but not (b).
+  - Durable queueing is F3 (#3386).
+- **A new per-client exposure ((b), F7).** Each client's unwritten-packet queue may now reach 300 000 packets, with no byte bound. It is
+  reachable through QoS 0 deliveries to a slow subscriber, or through a publisher that stops reading its PUBACKs. Accepted here and
+  recorded, not fixed.
 - **Autosave stall.** The 30-minute snapshot is written synchronously. At a deep queue (≥ 300 MB) it can pause the broker for seconds.
   It happens only while a backlog exists (F3).
 - **Stale events after a long stall.** Downstream consumers receive events up to five minutes old during the drain. This already
@@ -188,7 +231,7 @@ call `RecentLogs("mosquitto")`: that container is not tailed.
 - **A drain slower than arrivals.** If sustained drain *d* ≤ the rated 1 000/s, the deeper queue turns drops after about 5 s into
   lateness of up to five minutes, and drops only after that. Even with *d* > *a*, recovery from a stall of length *T* takes
   *T·a/(d−a)*, during which new events sit outside §IV's leg. Unmeasured; R4 records one observation; F6.
-- **Production does not get these limits by itself.** There is no production conf (F5); FR-005 states the requirement only.
+- **Production does not get these limits by itself.** There is no production conf (F5, #3390); FR-005 states the requirement only.
 - **Coupled values in two places.** The retry window is configurable per deployment and the broker limit is a file. A2; #3350.
 - **The guard binds a sketch.** R3 reads an unbuilt chart's values (#1015). It is the only stated memory envelope, so it guards the
   relation and not a deployment.
