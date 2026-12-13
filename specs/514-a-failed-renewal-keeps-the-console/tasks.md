@@ -106,7 +106,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
 
 ## Phase 2d: Red first, third pass (revision 3)
 
-- [ ] **T011** [US1] (test-writer) The harness changes and the four new red tests, exactly as plan §Tests, *Revision 3*, specifies.
+- [x] **T011** (c0632a22, 13edb048) [US1] (test-writer) The harness changes and the four new red tests, exactly as plan §Tests, *Revision 3*, specifies.
       1. **Drop `44be23da`** (unpushed; its message is false, per frontend S2): `git rebase --onto 13ca0dc9 44be23da`. This replays
          the revision-3 docs commit onto `13ca0dc9`. Confirm with `git log --oneline -3` that `44be23da` is gone. Nothing is pushed.
       2. **Harness commit**, `test(management-web): …`, with H1 to H6 declared in its body:
@@ -137,7 +137,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
       - `App.test.tsx` and `App.affordance.test.tsx` (H6 only).
 
       Depends on T006.
-- [ ] **T012** [US1] (test-adversary, **optional**) Probes P4 to P6 of plan §Adversarial pass, *Revision 3*, in
+- [x] **T012** (6f56dfaf) [US1] (test-adversary, **optional**) Probes P4 to P6 of plan §Adversarial pass, *Revision 3*, in
       `App.renewalKeepsConsole.adversarial.test.tsx`.
       - Run each probe on revision 2's code and report its colour **verbatim**, with your reading of whether it violates FR-007,
         FR-008 or FR-009.
@@ -149,7 +149,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
 
 ## Phase 3b: Fix, revision 3 (frontend-engineer; receives T011's and T012's output as its brief; may not edit, skip or relax any test)
 
-- [ ] **T013** [US1] (frontend-engineer) `apps/management-web/src/App.tsx`, `AuthGate`, per plan §Design, *Revision 3*:
+- [x] **T013** (cd630c19) [US1] (frontend-engineer) `apps/management-web/src/App.tsx`, `AuthGate`, per plan §Design, *Revision 3*:
       - **FR-008**: the derived value gains `&& auth.activeNavigator !== 'signinSilent'`.
       - **FR-007**: the first render in which it holds sets `sessionExpired`, guarded by `!sessionExpired`, during render. Check 1
         reads `sessionExpired || expiredUnrenewed`. Do not use an effect or a ref for this: `react-hooks/set-state-in-effect` and
@@ -164,7 +164,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
       Change nothing else: not the screens' text, not *Try again*, not the gateway registration. No spec or issue number goes in the
       source. Commit as `fix(management-web): …`. **Touches**: `apps/management-web/src/App.tsx` only. Depends on T011, and on T012
       if it ran.
-- [ ] **T014** [US1] (frontend-engineer) Re-run everything in plan §Runs, plus
+- [x] **T014** (cd630c19 (checks)) [US1] (frontend-engineer) Re-run everything in plan §Runs, plus
       `pnpm --filter @smart-sentinel-eye/shared exec vitest run src/ui/composites/CameraViewer.test.tsx`.
       - R5, R6a, R6b and R7, and any in-slice adversarial reds, are now green.
       - R1 to R4, G1 to G3 and every pre-existing test are green and **unmodified** since T011.
