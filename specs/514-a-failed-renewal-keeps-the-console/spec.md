@@ -228,6 +228,19 @@ and check the same.
   ends on "Session expired" within that bound plus the refused request's round trip. The bound is the provider's configured value,
   not a new constant (A5; spec 516 FR-004 chose the same lever). This slice does not bound the library's automatic renewal: that is
   #3396, a human decision.
+- **FR-009, amended in revision 4.** The bound MUST cover the **whole** renewal, not only the token request. The argument above
+  aborts the token POST. But on a page whose user was restored from storage (a reload, a deep link in the same tab), the first
+  renewal first fetches the discovery document. That fetch uses `requestTimeoutInSeconds`, which `app/auth.ts` does not set, so it
+  carries no abort signal (`oidc-client-ts.js:878`).
+  - Fix: the renewer races `signinSilent` against a timer of the same `silentRequestTimeoutInSeconds`. Whichever settles first
+    wins, and the timer is cleared when the renewal settles first.
+  - A timer that wins resolves the renewal with no token, so the gateway calls `onSessionExpired` and FR-007 latches.
+  - The explicit argument stays, because it still aborts the POST.
+  - Without this, FR-008 waits indefinitely behind a stalled discovery fetch. Both phase-6 re-reviews observed that, and revision 2
+    did not have it.
+  - Setting `requestTimeoutInSeconds` in `oidcConfig` would also bound discovery, but it changes the automatic renewal (a stalled
+    discovery becomes `ErrorTimeout`, retried every 5 s). That is #3396's ground and FR-005 freezes the config, so it is not done
+    here.
 
 ### Key Entities
 
