@@ -149,7 +149,7 @@ after US1 is always valid under the grammar for a newly authored rule.
 | Legacy `\|` rows whose split still compiles (`a\|true\|` + `true`) | load, seed, fire against the wrong variable | unchanged | Cannot be told apart from a valid row. Accepted (spec §Design). |
 | Legacy rows whose decoded name is blank (`\|`, `\|x`, ` \|x`, `\t\|x` + `1`) | **do not load.** Materialisation throws, which fails the seeder query (empty cache), `GET /rules` for the fab (500), `GET /rules/{name}`, archive and dry-run of that rule (500) | load. Listed, read and archivable; dry-run answers 400 with the parse error; **the seeder leaves them out and logs them** | `FromStored` without invariants (FR-003), FR-009, US2. A1 pins the decoding, R6 the seeder, R7a and R7b the API. |
 | Legacy rows whose decoded expression passes 4096 (`a\|` + 62 × `b`, a 4096-character expression) | do not load, as above | as above | As above. A1 pins it. |
-| Legacy rows whose decoded name is blank and whose split still compiles (`\|true\|` + `true`) | do not load, as above | load, seed, and fire. SystemVariables refuses `""` and logs it on every effect | Accepted, the same as `line.state` (spec §Design). G6 pins that compilation ignores the name. |
+| Legacy rows whose decoded name is blank and whose split still compiles (`\|true\|` + `true`) | do not load, as above | load, seed, and fire. SystemVariables refuses `""` and logs it on every effect; the effect's audit message fails as well (spec, "Corrected at review") | Accepted, the same as `line.state` (spec §Design). G6 pins that compilation ignores the name. |
 
 No migration. For a developer who wants to find candidates in a dev volume, an approximate query follows. `[[:alpha:]]` follows the
 database locale, so it is a guide, not the grammar:
@@ -277,7 +277,7 @@ provider exists in this repo.
   `RuleMappings` (DTO), `CompiledRule` (parses), `RuleEvaluator` (copies the name), `DryRunRuleQueryHandler` (compiles in its try). The
   why-comment on `FromStored` is the warning.
 - **A compiling blank-name row fires, and SystemVariables logs a refusal for every effect.** The log volume is one line per matching
-  event, as for `line.state` today. Accepted: these are contrived development rows only, and the row is listed and archivable.
+  event, as for `line.state` today. Its audit message fails too and is dead-lettered (read from the code, not observed). Accepted: these are contrived development rows only, and the row is listed and archivable.
 - **An unexpected exception in `Upsert` still aborts seeding for every later rule.** That is deliberate (FR-006, G5): it is a code
   defect, and it is logged once and loudly. If AEL ever gains a failure that is not an `AelParseException`, that change must route it
   through `AelParseException` or extend this catch with its reasons, not widen it.

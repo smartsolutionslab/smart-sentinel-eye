@@ -131,6 +131,12 @@ blank: `|true|` with `true` decodes to `""` and `true||true`. It is **accepted**
 was never one SystemVariables would have applied, and SystemVariables refuses the decoded name with a log on every effect, as it does
 for `line.state`.
 
+**Corrected at review:** the blank name costs more than that log line. Each effect is also audited, and AuditObservability keys
+`SystemVariableValueRequestedV1` on `Name` through `ResourceIdentifier.From`, which refuses a blank value. Read from the code, not
+observed: every such effect should fail its audit message, lose its audit row and add to the dead-letter queue, whose health check
+degrades at a depth of one. Before this change the row did not load, so it never fired. The acceptance stands on the same ground (no
+production data, contrived development rows, the row is listed and archivable), and the follow-up below closes it.
+
 ## User Scenarios & Testing
 
 ### User Story 1: A variable name SystemVariables would refuse is refused when the rule is authored (Priority: P1)
@@ -330,5 +336,8 @@ scope and fab checks (`sse.rules.read`, `sse.rules.write`) unchanged.
   uses the ASCII regex. This spec follows the code, and the parity test will force Automation to follow whatever SystemVariables decides.
 - **Client-side grammar in the rule dialog** (`apps/shared/src/api/rules.schema.ts:31` checks only the length). This is UX only: the dialog
   already shows the server's problem detail (`RuleDialog.tsx:382`).
+- **A blank-name effect fails its audit message** (see "Corrected at review" above). Either the audit map treats a blank name as
+  unmapped, or Automation drops a blank-name effect with a log.
+- **A deeply nested expression is not refused by the parser.** Tracked privately.
 - **Structured action storage.** Only when a variant needs a second free-text field.
 - **U+0000 in any text column** (premise 10).
