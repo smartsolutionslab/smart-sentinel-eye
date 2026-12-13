@@ -138,15 +138,15 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
 1224, 1617 and 5160 ms on ce1b4f6e, and 1607 ms in the diagnosis probe (lane file `diag_3307.txt`). R8 and R9 are new. They must
 fail on an assertion against 5a4579f0. A red test arriving green is a phase-4 failure.
 
-- [ ] **T027** [P] [US1] (test-writer) **R8**: append `"Singleton IHostedService -> LayoutRelayWarmUpHostedService"` after the
+- [x] **T027** (739777e5) [P] [US1] (test-writer) **R8**: append `"Singleton IHostedService -> LayoutRelayWarmUpHostedService"` after the
       `"Scoped ITransactionalCommit -> OutboxTransactionalCommit<LayoutCompositionDbContext>"` line of `ExpectedRegistrations`. Files:
       `tests/Architecture.Tests/Persistence/LayoutCompositionRegistrationCharacterisationTests.cs`. Depends on 5a4579f0.
-- [ ] **T028** [P] [US1] (test-writer) **R9a** and **R9b** in `tests/LayoutComposition.Infrastructure.Tests/LayoutRelayWarmUpTests.cs`
+- [x] **T028** (739777e5; R9b anchor 1e50b0d7) [P] [US1] (test-writer) **R9a** and **R9b** in `tests/LayoutComposition.Infrastructure.Tests/LayoutRelayWarmUpTests.cs`
       (new), exactly as in plan *Tests (Revision 1)*. The warm-up type is looked up by its full name, and that lookup is the red. The
       host copies `LayoutLifecycleRelayTests`' shape, with private nested fakes. The `HandlerGraph` category logs at Debug. Give the
       class a summary of at most three lines saying why the observable is Wolverine's build log rather than a timing. Files: the new
       file only. Depends on 5a4579f0.
-- [ ] **T029** [US1] (test-writer) Run `dotnet test tests/LayoutComposition.Infrastructure.Tests` and
+- [x] **T029** (739777e5; red output in the PR body) [US1] (test-writer) Run `dotnet test tests/LayoutComposition.Infrastructure.Tests` and
       `dotnet test tests/Architecture.Tests --filter FullyQualifiedName~LayoutCompositionRegistrationCharacterisationTests`. Return
       the **verbatim output**: R8, R9a and R9b red on their assertions, and every other test green. `dotnet build -c Release` must be
       clean. Commit `test(layout-composition): the layout relay chains are built before the first frame (red)`. It builds on its own.
