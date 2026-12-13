@@ -195,7 +195,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T007** [US1] (lead, `/verify`) Run the spec's *Independent end-to-end test procedure* on the dev stack with an ad-hoc
+- [x] **T007** (f0bc62a4 (dev stack)) [US1] (lead, `/verify`) Run the spec's *Independent end-to-end test procedure* on the dev stack with an ad-hoc
       Playwright script (not committed):
       - **SC-005**: typed input survives the refused renewal; a later 401 ends on *Session expired*; *Sign in* lands back on
         `/layouts`.
