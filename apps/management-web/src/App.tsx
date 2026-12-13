@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import { RouterProvider } from 'react-router-dom';
 import { setAccessTokenProvider, setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
@@ -20,6 +20,21 @@ function AuthGate() {
   const auth = useAuth();
   useResetApiCachesOnSubjectChange();
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [tokenExpired, setTokenExpired] = useState(false);
+
+  // An expired token whose automatic renewal was refused has no verdict left to wait for,
+  // so the console ends at expiry rather than on the next request.
+  const { events } = auth;
+  useEffect(() => {
+    const expired = () => setTokenExpired(true);
+    const loaded = () => setTokenExpired(false);
+    events.addAccessTokenExpired(expired);
+    events.addUserLoaded(loaded);
+    return () => {
+      events.removeAccessTokenExpired(expired);
+      events.removeUserLoaded(loaded);
+    };
+  }, [events]);
 
   // Register the bearer getter synchronously, before any child query dispatches,
   // so the first authenticated REST call already carries the token (ADR-0007/
@@ -36,7 +51,7 @@ function AuthGate() {
   );
   setOnSessionExpired(() => setSessionExpired(true));
 
-  if (sessionExpired) {
+  if (sessionExpired || (tokenExpired && auth.error?.source === 'renewSilent')) {
     return (
       <Centered>
         <h1 className="text-2xl font-semibold">Session expired</h1>
@@ -51,11 +66,12 @@ function AuthGate() {
     );
   }
 
-  if (auth.isLoading) {
+  // A failed or running renewal of a live session is not a sign-in: the console stays mounted.
+  if (auth.isLoading && !auth.isAuthenticated) {
     return <Centered>Signing in…</Centered>;
   }
 
-  if (auth.error !== undefined) {
+  if (auth.error !== undefined && !auth.isAuthenticated) {
     return (
       <Centered>
         <h1 className="text-2xl font-semibold">Sign-in failed</h1>
