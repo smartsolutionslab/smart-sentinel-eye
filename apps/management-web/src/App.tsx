@@ -16,6 +16,14 @@ export function App() {
   );
 }
 
+function withTimeout(renewal: Promise<string | undefined>, milliseconds: number): Promise<string | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expiry = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), milliseconds);
+  });
+  return Promise.race([renewal, expiry]).finally(() => clearTimeout(timer));
+}
+
 function AuthGate() {
   const auth = useAuth();
   useResetApiCachesOnSubjectChange();
@@ -43,13 +51,16 @@ function AuthGate() {
   // a module-level getter during render is idempotent. The session renewer and
   // expiry escalation (spec 011 FR-012/014) register the same way.
   setAccessTokenProvider(() => auth.user?.access_token);
-  setSessionRenewer(() =>
-    auth
-      // The library drops its own timeout when none is passed.
-      .signinSilent({ silentRequestTimeoutInSeconds: auth.settings.silentRequestTimeoutInSeconds })
+  setSessionRenewer(() => {
+    const seconds = auth.settings.silentRequestTimeoutInSeconds;
+    // The argument bounds only the refresh-token POST; the discovery fetch before it has no timeout,
+    // so the whole renewal is raced against the same bound.
+    const renewal = auth
+      .signinSilent({ silentRequestTimeoutInSeconds: seconds })
       .then((user) => user?.access_token)
-      .catch(() => undefined),
-  );
+      .catch(() => undefined);
+    return seconds === undefined ? renewal : withTimeout(renewal, seconds * 1000);
+  });
   setOnSessionExpired(() => setSessionExpired(true));
 
   // Waits for the console's own renewal, whose refusal the gateway reports; latched so nothing brings the console back.
