@@ -23,7 +23,7 @@ foundational work and nothing to fan out.
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] On the branch with a clean tree, run `dotnet test tests/AuditObservability.Application.Tests` and record the pass count.
+- [x] **T001** [US1] On the branch with a clean tree, run `dotnet test tests/AuditObservability.Application.Tests` and record the pass count.
       If anything is already red, stop and report it.
 
 ## Phase 2: Red first (test-writer; writes tests and fakes only)
@@ -69,22 +69,22 @@ are the adversary's labels, not task IDs.
 
 ## Phase 3: Fix (backend-engineer; receives T004's and Phase 2b's output as its brief and may edit none of their files)
 
-- [ ] **T006** [US1] In `src/AuditObservability/Application/Log.cs`, add `RetentionSweepFailed(this ILogger logger, Exception exception)`
+- [x] **T006** [US1] In `src/AuditObservability/Application/Log.cs`, add `RetentionSweepFailed(this ILogger logger, Exception exception)`
       at Error, using the message from plan *Where the change lives*. Depends on T005.
-- [ ] **T007** [US1] In `src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs`, add the private `RunOnceSafelyAsync`
+- [x] **T007** [US1] In `src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs`, add the private `RunOnceSafelyAsync`
       (two-catch form, plan item 2) and call it from both passes in `ExecuteAsync`. Add `when (stoppingToken.IsCancellationRequested)`
       to the outer catch and `when (cancellationToken.IsCancellationRequested)` to `ArchiveAndDropAsync`'s OCE catch, and trim that
       catch's comment to the why that still holds. Comments are a short why only, with no spec, task or issue numbers. Depends on T006.
-- [ ] **T008** [US1] Run `dotnet test tests/AuditObservability.Application.Tests`: R1-R3 green, G1-G2 green, adversary T1-T8 (19 cases)
+- [x] **T008** [US1] Run `dotnet test tests/AuditObservability.Application.Tests`: R1-R3 green, G1-G2 green, adversary T1-T8 (19 cases)
       green, and every pre-existing test green and unmodified. Then the counterfactual (SC-002): delete the wrapper's `when (...)`,
       confirm R2 goes red, revert, and re-run green.
       Keep both outputs for the PR. Depends on T007.
-- [ ] **T009** [US1] `dotnet build -c Release`, clean with no new warnings, and `dotnet format --verify-no-changes` on the two touched
+- [x] **T009** [US1] `dotnet build -c Release`, clean with no new warnings, and `dotnet format --verify-no-changes` on the two touched
       projects. Commit the fix (`fix(audit): …`), building on its own. No `--no-verify`, no `Co-Authored-By`. Depends on T008.
 
 ## Phase 4: Verify
 
-- [ ] **T010** [US1] Phase 5 per plan *Verification*: the unit run, plus the optional end-to-end Postgres-pause procedure if /verify takes
+- [x] **T010** [US1] Phase 5 per plan *Verification*: the unit run, plus the optional end-to-end Postgres-pause procedure if /verify takes
       it. CI's integration job must show `NeutralFabRetentionRowIntegrationTests` and `DropChunkIdentityIntegrationTests` green and
       unmodified. Depends on T009 and the PR.
 
