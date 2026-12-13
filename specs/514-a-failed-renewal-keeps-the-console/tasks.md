@@ -28,18 +28,18 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] (test-writer) On the branch with a clean tree: run `pnpm install --frozen-lockfile` at the root (the worktree
+- [x] **T001** (8dbff61b (baseline)) [US1] (test-writer) On the branch with a clean tree: run `pnpm install --frozen-lockfile` at the root (the worktree
       has no `node_modules`), then `pnpm --filter @smart-sentinel-eye/management-web test`, `… lint` and `… typecheck`. Record the
       pass counts. If anything is already red, stop and report it. **Touches**: nothing tracked.
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [US1] (test-writer) **New** `apps/management-web/src/App.renewalKeepsConsole.test.tsx` with **R1**, **R2**, **G1**
+- [x] **T002** (8dbff61b) [US1] (test-writer) **New** `apps/management-web/src/App.renewalKeepsConsole.test.tsx` with **R1**, **R2**, **G1**
       and **G2**, exactly as plan §Tests specifies: the real `react-oidc-context` and `oidc-client-ts`, a real `UserManager` injected
       by mocking `./app/auth`, `App.test.tsx`'s remote and API-hook mocks copied rather than imported, `fetch` routed by URL, timers
       cleaned up, and settling on conditions (ADR-0150). Sentence-style names (ADR-0053). **Touches**: that one new file. Depends on
       T001.
-- [ ] **T003** [US1] (test-writer) Run the new file, then the whole app suite, lint and typecheck. Capture the output **verbatim**.
+- [x] **T003** (8dbff61b, 12cfdd5c) [US1] (test-writer) Run the new file, then the whole app suite, lint and typecheck. Capture the output **verbatim**.
       Expected: R1 red because "Sign-in failed" (with "Token is not active") replaces the console; R2 red because "Signing in…"
       replaces it while the renewal is pending; G1, G2 and every pre-existing test green. Lint and typecheck must be clean. A red for
       any other reason (a harness error, a missing link because the scopes are absent, a timeout) is not the red asked for: fix the
@@ -49,7 +49,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 ## Phase 2b: Adversarial pass (test-adversary)
 
-- [ ] **T004** [US1] (test-adversary) **New** `apps/management-web/src/App.renewalKeepsConsole.adversarial.test.tsx`, with the same
+- [x] **T004** (83994764) [US1] (test-adversary) **New** `apps/management-web/src/App.renewalKeepsConsole.adversarial.test.tsx`, with the same
       harness in its own file: probes 1 to 3 of plan §Adversarial pass (unsaved editor input survives both renewal paths; a burst of
       five 401s gives one token request and one *Session expired*; recovery, then failure, still escalates). Run it on unfixed code
       and report each probe's colour **verbatim**, with its reading of whether it exposes this slice's rule or something outside it.
@@ -64,7 +64,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 T009 and T010 own disjoint files and can run in parallel. For each, the second red is taken against revision 1's two conditions,
 applied in a scratch worktree (the adversary's `verify-3303` pattern) and never committed.
 
-- [ ] **T009** [P] [US1] (test-writer) `apps/management-web/src/App.renewalKeepsConsole.test.tsx`: add **R3**, **R4** and **G3**
+- [x] **T009** (ccc98c13, de7c97b4 (useAuth mocks)) [P] [US1] (test-writer) `apps/management-web/src/App.renewalKeepsConsole.test.tsx`: add **R3**, **R4** and **G3**
       exactly as plan §Tests specifies, on the harness as it stands at `12cfdd5c`. R3 needs a stream stand-in: the mocked cameras
       remote's component records `mounted`/`unmounted` from an effect. R3 also needs a test-owned `addAccessTokenExpired` listener
       and a spied `manager.signinRedirect`. Run: (a) on unfixed code, where R3 and R4 should be red ("Sign-in failed") and G3 green;
@@ -72,7 +72,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
       *Session expired*) and G3 green. Capture both **verbatim**. A red for another reason (a harness error, a timeout before expiry
       could fire) is not the red asked for. R1, R2, G1 and G2 stay unmodified. Commit as `test(management-web): …`. The commit must
       build. **Touches**: that one file. Depends on T004.
-- [ ] **T010** [P] [US1] (test-adversary) `apps/management-web/src/App.renewalKeepsConsole.adversarial.test.tsx`: rewrite **only**
+- [x] **T010** (a9c3167d) [P] [US1] (test-adversary) `apps/management-web/src/App.renewalKeepsConsole.adversarial.test.tsx`: rewrite **only**
       `An idle console past its token expiry keeps what it loaded, and its return refetches into Session expired` into
       `An idle console whose automatic renewal was refused ends on Session expired at its token's expiry, without waiting for a
       request`, as plan §Adversarial pass (revision 2) specifies. No focus event and no new gateway request; it asserts *Session
@@ -83,7 +83,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
 
 ## Phase 3: Fix (frontend-engineer; receives T003's, T004's, T009's and T010's output as its brief; may not edit, skip or relax any test above)
 
-- [ ] **T005** [US1] (frontend-engineer) `apps/management-web/src/App.tsx`, `AuthGate`, per plan §Design:
+- [x] **T005** (c68e5f18) [US1] (frontend-engineer) `apps/management-web/src/App.tsx`, `AuthGate`, per plan §Design:
       - checks 2 and 3 gain `&& !auth.isAuthenticated` (revision 1);
       - a `tokenExpired` state, set by `auth.events.addAccessTokenExpired` and cleared by `auth.events.addUserLoaded`, subscribed in
         one `useEffect` that removes both handlers on cleanup;
@@ -92,7 +92,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
       At most two short *why* comments, with no spec or issue number. Change nothing else: not the screens' text, not *Try again*,
       not the renewer, not the gateway registration. There is no renewal call in the expiry path. Commit as `fix(management-web): …`.
       **Touches**: `apps/management-web/src/App.tsx` only. Depends on T009 and T010.
-- [ ] **T006** [US1] (frontend-engineer) Re-run everything in plan §Runs, plus
+- [x] **T006** (c68e5f18 (checks)) [US1] (frontend-engineer) Re-run everything in plan §Runs, plus
       `pnpm --filter @smart-sentinel-eye/shared exec vitest run src/ui/composites/CameraViewer.test.tsx` (the WHEP-close guard). R1 to
       R4, the rewritten adversarial test and any in-slice adversarial reds are now green. G1 to G3 and every pre-existing test are
       green and **unmodified**. Lint, typecheck and `pnpm format:check` are clean. Run the two new test files five times and report
