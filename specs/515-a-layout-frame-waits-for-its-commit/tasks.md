@@ -95,19 +95,19 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
 
 ## Phase 3: Fix (backend-engineer; receives T008's and T009's output as its brief; edits no test file)
 
-- [ ] **T020** [US1] (backend-engineer) Add the four `[LoggerMessage]` entries (plan, *Where the change lives*). Files:
+- [x] **T020** (ce1b4f6e) [US1] (backend-engineer) Add the four `[LoggerMessage]` entries (plan, *Where the change lives*). Files:
       `src/LayoutComposition/Application/Log.cs`. Depends on T009.
-- [ ] **T021** [P] [US1] (backend-engineer) Create `LayoutRevisionPublishedV2Handler.cs` and `LayoutRevisionArchivedV1Handler.cs`
+- [x] **T021** (ce1b4f6e) [P] [US1] (backend-engineer) Create `LayoutRevisionPublishedV2Handler.cs` and `LayoutRevisionArchivedV1Handler.cs`
       exactly in the plan's shape: guard, destructure, no-fab drop with Warning, broadcast, Debug log. The doc comment is one or two
       lines of why. Files: `src/LayoutComposition/Application/EventHandlers/LayoutRevisionPublishedV2Handler.cs` and
       `.../LayoutRevisionArchivedV1Handler.cs` (new). Depends on T020.
-- [ ] **T022** [P] [US1] (backend-engineer) Remove the broadcaster dependency and call from both domain-event handlers and trim their
+- [x] **T022** (ce1b4f6e) [P] [US1] (backend-engineer) Remove the broadcaster dependency and call from both domain-event handlers and trim their
       summaries. Files: `src/LayoutComposition/Application/EventHandlers/LayoutRevisionPublishedDomainEventHandler.cs` and
       `.../LayoutRevisionArchivedDomainEventHandler.cs`. Depends on T020.
-- [ ] **T023** [US1] (backend-engineer) Register both subscribers after `WallSceneChangedV1Handler` and widen the comment to the
+- [x] **T023** (ce1b4f6e) [US1] (backend-engineer) Register both subscribers after `WallSceneChangedV1Handler` and widen the comment to the
       three same-context relays. Files: `src/LayoutComposition/Infrastructure/LayoutCompositionInfrastructureModule.cs`.
       Depends on T021.
-- [ ] **T024** [P] [US1] (backend-engineer) Make the comment true: the domain event is no longer translated "to a SignalR broadcast".
+- [x] **T024** (ce1b4f6e) [P] [US1] (backend-engineer) Make the comment true: the domain event is no longer translated "to a SignalR broadcast".
       Files: `src/LayoutComposition/Domain/Layout/Events/LayoutRevisionPublishedDomainEvent.cs`. Depends on T020.
 - [ ] **T025** [US1] (backend-engineer) Run the three unit projects, the Architecture project, and on the stack the T007/T009
       integration classes plus `SignalRRevocationIntegrationTests`, `LayoutLifecycleIntegrationTests`,
@@ -117,7 +117,12 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
       (SC-002) and I1's frame counts (FR-007) for the PR. Commit
       `fix(layout-composition): send layout hub frames from the integration-event subscribers, after the commit`; it builds on its
       own, with no `--no-verify` and no `Co-Authored-By`. Depends on T021-T024.
-- [ ] **T026** [P] [US1] (backend-engineer) Add the two subscribers to *Consumed* and correct the relay count in the sentence
+      **Open, not ticked** (ce1b4f6e): unit 276/202/38 and Architecture 3307 green; format and Release build clean; the seven
+      T007 and adversarial integration tests green cold and warm; I1 counts Published=2, Archived=2. But
+      `SignalRRevocationIntegrationTests` fails its 1000 ms guard on a fresh stack (1117-5160 ms against 97 ms unfixed), because the
+      first archive per process waits on the relay chain's first-use code generation. A second archive on the same stack measured
+      23 ms. SC-003 counterfactual not run; the red output of T008 stands for it.
+- [x] **T026** (585b6f8d) [P] [US1] (backend-engineer) Add the two subscribers to *Consumed* and correct the relay count in the sentence
       below the table. Commit `docs(domain): layout composition relays its own layout events to the hub`. Files:
       `docs/domain/layout-composition.md`. Depends on T025.
 
