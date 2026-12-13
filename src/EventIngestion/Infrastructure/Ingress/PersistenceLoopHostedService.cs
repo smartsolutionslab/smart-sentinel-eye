@@ -59,10 +59,11 @@ public sealed partial class PersistenceLoopHostedService(
     public const int BatchSize = 200;
 
     /// <summary>
-    /// How many failing deliveries may be held. Half the broker's in-flight
-    /// window, so the other half keeps healthy arrivals flowing past what is
-    /// failing. Past it the window fills and the broker queues the rest; the
-    /// plant is not slowed.
+    /// How many failing deliveries may be held before arrivals stop being
+    /// taken. Half the broker's in-flight window, so below it healthy arrivals
+    /// still flow past what is failing. At the cap no arrivals are taken, healthy
+    /// ones included, so one fab's stall pauses every fab until the retry window
+    /// ends; the broker queues the rest and the plant is not slowed.
     /// </summary>
     public const int MaximumCarried = 1_000;
 

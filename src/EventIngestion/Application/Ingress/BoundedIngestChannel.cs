@@ -10,8 +10,9 @@ namespace SmartSentinelEye.EventIngestion.Application.Ingress;
 /// <c>FullMode = Wait</c> (ADR-0175) — <see cref="WriteAsync"/> blocks the
 /// caller rather than dropping. It is a backstop, not the brake: the MQTT
 /// handler is the only writer and the channel holds only unacknowledged
-/// deliveries, so the broker's 2 000-delivery in-flight window stops deliveries
-/// long before 5 000 slots fill. A blocked write's wait is reported through
+/// deliveries, so the broker's 2 000-delivery in-flight window normally stops
+/// deliveries before 5 000 slots fill; reconnects that stack redeliveries can
+/// still fill it. A blocked write's wait is reported through
 /// <see cref="IngestChannelSaturation"/>.
 ///
 /// <para>
