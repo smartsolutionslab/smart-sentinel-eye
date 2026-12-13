@@ -60,6 +60,7 @@ vi.mock('react-oidc-context', () => ({
       addAccessTokenExpired: vi.fn(),
       removeAccessTokenExpired: vi.fn(),
     },
+    settings: { silentRequestTimeoutInSeconds: 10 },
     signinRedirect: oidcMocks.signinRedirect,
     signinSilent: oidcMocks.signinSilent,
   }),

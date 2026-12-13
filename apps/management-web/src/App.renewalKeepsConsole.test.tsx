@@ -193,10 +193,12 @@ const navManifest = () =>
 
 const refusedRenewal = () => json(400, { error: 'invalid_grant', error_description: 'Token is not active' });
 
+type FetchInit = Parameters<typeof fetch>[1];
+
 // Answers per test; fetch is routed by URL so one stub serves the manifest,
 // the token endpoint and the gateway.
 const answers = {
-  token: (): Promise<Response> => Promise.resolve(refusedRenewal()),
+  token: (_init?: FetchInit): Promise<Response> => Promise.resolve(refusedRenewal()),
   gateway: (): Response => json(200, { items: [], count: 0, offset: 0, limit: 50 }),
 };
 const tokenRequests = vi.hoisted(() => ({ count: 0 }));
@@ -205,11 +207,11 @@ const gatewayRequestCount = vi.hoisted(() => ({ count: 0 }));
 const urlOf = (input: unknown): string =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
 
-const routedFetch = (input: unknown): Promise<Response> => {
+const routedFetch = (input: unknown, init?: FetchInit): Promise<Response> => {
   const url = urlOf(input);
   if (url.startsWith(TOKEN_ENDPOINT)) {
     tokenRequests.count += 1;
-    return answers.token();
+    return answers.token(init);
   }
   if (url.startsWith('http://gateway.test')) {
     gatewayRequestCount.count += 1;
@@ -220,7 +222,11 @@ const routedFetch = (input: unknown): Promise<Response> => {
 
 let manager: UserManager;
 
-const startManager = async (options: { automaticSilentRenew: boolean; expiresInSeconds: number }) => {
+const startManager = async (options: {
+  automaticSilentRenew: boolean;
+  expiresInSeconds: number;
+  silentRequestTimeoutInSeconds?: number;
+}) => {
   manager = new UserManager({
     authority: AUTHORITY,
     client_id: 'management-web',
@@ -232,6 +238,9 @@ const startManager = async (options: { automaticSilentRenew: boolean; expiresInS
       token_endpoint: TOKEN_ENDPOINT,
     },
     automaticSilentRenew: options.automaticSilentRenew,
+    ...(options.silentRequestTimeoutInSeconds === undefined
+      ? {}
+      : { silentRequestTimeoutInSeconds: options.silentRequestTimeoutInSeconds }),
   });
   await manager.storeUser(
     new User({
@@ -261,15 +270,12 @@ const renderApp = () =>
 
 const layoutsLink = () => screen.findByRole('link', { name: /^layouts$/i });
 
-// Subscribed after the provider's own listener, so it runs after the
-// provider's dispatch for the same event.
+// Subscribed after the provider's own listener, so it runs after the provider's
+// dispatch for the same event. Probes never remove themselves: the library
+// iterates its handler array while raising, so a self-removal skips the next one.
 const nextSilentRenewError = () =>
   new Promise<void>((resolve) => {
-    const handler = () => {
-      manager.events.removeSilentRenewError(handler);
-      resolve();
-    };
-    manager.events.addSilentRenewError(handler);
+    manager.events.addSilentRenewError(() => resolve());
   });
 
 // Subscribes straight after render and holds the refusal until the console is
@@ -299,20 +305,12 @@ const startRefusedAutomaticRenewal = async () => {
 
 const nextAccessTokenExpired = () =>
   new Promise<void>((resolve) => {
-    const handler = () => {
-      manager.events.removeAccessTokenExpired(handler);
-      resolve();
-    };
-    manager.events.addAccessTokenExpired(handler);
+    manager.events.addAccessTokenExpired(() => resolve());
   });
 
 const nextUserLoaded = () =>
   new Promise<void>((resolve) => {
-    const handler = () => {
-      manager.events.removeUserLoaded(handler);
-      resolve();
-    };
-    manager.events.addUserLoaded(handler);
+    manager.events.addUserLoaded(() => resolve());
   });
 
 // Holds the first token answer until released; later requests are refused.
@@ -330,10 +328,6 @@ const holdFirstTokenAnswer = () => {
 
 const grantedRenewal = () =>
   json(200, { access_token: 'NEW-TOKEN', token_type: 'Bearer', expires_in: 3600, refresh_token: 'REFRESH-2' });
-
-// Real library timers: the renewal fires about 1 s after load and the expiry
-// about 1 s after the token's expiry, so settle on the events, never a sleep.
-const EXPIRY_WAIT_MS = 15_000;
 
 describe('A failed renewal keeps the console', () => {
   beforeEach(() => {
@@ -423,77 +417,68 @@ describe('A failed renewal keeps the console', () => {
     expect(await layoutsLink()).toBeInTheDocument();
   });
 
-  it(
-    'A console whose automatic renewal was refused ends on Session expired when its token expires, and what it streamed is unmounted',
-    async () => {
-      window.history.pushState({}, '', '/cameras');
-      await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
-      renderApp();
-      const expired = nextAccessTokenExpired();
-      await screen.findByRole('link', { name: /^layouts$/i });
-      await waitFor(() => expect(streamStandIn.mounted).toBeGreaterThan(0));
-      const signinRedirect = vi.spyOn(manager, 'signinRedirect').mockResolvedValue();
+  it('A console whose automatic renewal was refused ends on Session expired when its token expires, and what it streamed is unmounted', async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+    renderApp();
+    const expired = nextAccessTokenExpired();
+    await screen.findByRole('link', { name: /^layouts$/i });
+    await waitFor(() => expect(streamStandIn.mounted).toBeGreaterThan(0));
+    const signinRedirect = vi.spyOn(manager, 'signinRedirect').mockResolvedValue();
 
+    await expired;
+    await act(async () => undefined);
+
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(streamStandIn.unmounted).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
+    expect(gatewayRequestCount.count).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/cameras' } });
+  });
+
+  it('A token that expires while its automatic renewal is in flight ends on Session expired once that renewal is refused', async () => {
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 5 });
+    const release = holdFirstTokenAnswer();
+    renderApp();
+    const expired = nextAccessTokenExpired();
+    const link = await layoutsLink();
+    try {
+      await waitFor(() => expect(tokenRequests.count).toBe(1));
       await expired;
-      await act(async () => undefined);
-
-      expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
-      expect(streamStandIn.unmounted).toBeGreaterThan(0);
-      expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
-      expect(gatewayRequestCount.count).toBe(0);
-      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
-      expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/cameras' } });
-    },
-    EXPIRY_WAIT_MS,
-  );
-
-  it(
-    'A token that expires while its automatic renewal is in flight ends on Session expired once that renewal is refused',
-    async () => {
-      await startManager({ automaticSilentRenew: true, expiresInSeconds: 2 });
-      const release = holdFirstTokenAnswer();
-      renderApp();
-      const expired = nextAccessTokenExpired();
-      const link = await layoutsLink();
-      try {
-        await waitFor(() => expect(tokenRequests.count).toBe(1));
-        await expired;
-        await act(async () => undefined);
-
-        expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
-        expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
-      } finally {
-        release(refusedRenewal());
-      }
-
-      expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
-    },
-    EXPIRY_WAIT_MS,
-  );
-
-  it(
-    'A token that expires while its automatic renewal is in flight keeps the console when that renewal is granted',
-    async () => {
-      await startManager({ automaticSilentRenew: true, expiresInSeconds: 2 });
-      const release = holdFirstTokenAnswer();
-      renderApp();
-      const expired = nextAccessTokenExpired();
-      const loaded = nextUserLoaded();
-      const link = await layoutsLink();
-      try {
-        await waitFor(() => expect(tokenRequests.count).toBe(1));
-        await expired;
-      } finally {
-        release(grantedRenewal());
-      }
-      await loaded;
       await act(async () => undefined);
 
       expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
       expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
-      expect(streamStandIn.unmounted).toBe(0);
-    },
-    EXPIRY_WAIT_MS,
-  );
+    } finally {
+      release(refusedRenewal());
+    }
+
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
+  });
+
+  it('A token that expires while its automatic renewal is in flight keeps the console when that renewal is granted', async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 5 });
+    const release = holdFirstTokenAnswer();
+    renderApp();
+    const expired = nextAccessTokenExpired();
+    const loaded = nextUserLoaded();
+    const link = await layoutsLink();
+    try {
+      await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+      await waitFor(() => expect(tokenRequests.count).toBe(1));
+      await expired;
+    } finally {
+      release(grantedRenewal());
+    }
+    await loaded;
+    await act(async () => undefined);
+
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(streamStandIn.mounted).toBe(1);
+    expect(streamStandIn.unmounted).toBe(0);
+  });
 });

@@ -324,11 +324,7 @@ const layoutsLink = () => screen.findByRole('link', { name: /^layouts$/i });
 // provider's dispatch for the same event.
 const nextSilentRenewError = () =>
   new Promise<void>((resolve) => {
-    const handler = () => {
-      manager.events.removeSilentRenewError(handler);
-      resolve();
-    };
-    manager.events.addSilentRenewError(handler);
+    manager.events.addSilentRenewError(() => resolve());
   });
 
 // Never removed while the event is raised: oidc-client-ts iterates its handler
@@ -344,9 +340,8 @@ const consoleUpWithRenewalRequested = async () => {
   return link;
 };
 
-// Unlike the red file's helper, this one subscribes straight after render and
-// holds the refusal until the console is up: a first render slower than the
-// one-second renewal timer must not leave the listener subscribed too late.
+// Subscribes straight after render and holds the refusal until the console is up:
+// a first render slower than the renewal timer must not leave the listener late.
 const startRefusedAutomaticRenewal = async () => {
   await startManager({ automaticSilentRenew: true, expiresInSeconds: 61 });
   const releaseToken = holdNextTokenAnswer();
