@@ -5,15 +5,15 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// <summary>
 /// Spec 389 / issue #2999, FR-008. <c>RtspUrl.FromStored</c> and <c>StreamSourceUrl.FromStored</c> read an address
 /// back without the rule that refuses a raw '@' after the authority, so that a row stored before the rule stays
-/// readable. That is only safe while nothing writes through them. The type system cannot say so (both are public
-/// static members of a public type), so this test does: outside the declaring file, the only reference allowed is
+/// readable. That is only safe while nothing writes through them. The type system cannot say so (each is a public
+/// static member of a public type), so this test does: outside the declaring file, the only reference allowed is
 /// the owning context's persistence configuration, which uses it as the value converter's read lambda.
 ///
 /// <para>
 /// Not vacuous: <see cref="The_persistence_configurations_are_the_only_references"/> insists on finding
-/// exactly the two allowed references, and <see cref="A_reference_from_a_command_handler_is_a_violation"/> feeds
+/// exactly the allowed references, and <see cref="A_reference_from_a_command_handler_is_a_violation"/> feeds
 /// the same scan a handler that calls it. Written to compile before <c>FromStored</c> exists, by scanning source
-/// text; until then the first of these is red because the two references are not there yet.
+/// text; until then the first of these is red because the allowed references are not there yet.
 /// </para>
 /// </summary>
 public class FromStoredCallSiteTests

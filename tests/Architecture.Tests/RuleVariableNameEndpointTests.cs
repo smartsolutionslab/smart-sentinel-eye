@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Json;
-using SmartSentinelEye.Automation.Domain.Rule;
 
 namespace SmartSentinelEye.Architecture.Tests;
 

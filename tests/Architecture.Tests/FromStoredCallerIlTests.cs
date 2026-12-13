@@ -11,8 +11,8 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// line for <c>RtspUrl.FromStored</c>, so a call written as <c>using static</c> plus a bare <c>FromStored(...)</c>,
 /// or with the type and the member on separate lines, passes it (both observed by counterfactual). This guard reads
 /// the compiled IL instead, where every spelling is the same call instruction: across every
-/// <c>SmartSentinelEye.*</c> production assembly, the only methods that call or take the address of either
-/// <c>FromStored</c> belong to the two persistence configurations.
+/// <c>SmartSentinelEye.*</c> production assembly, the only methods that call or take the address of any
+/// <c>FromStored</c> belong to the owning contexts' persistence configurations.
 /// </summary>
 public class FromStoredCallerIlTests
 {
@@ -70,7 +70,7 @@ public class FromStoredCallerIlTests
 
     // A call, callvirt, ldtoken (an expression tree, which is what the converters' read lambdas compile to), ldftn
     // or ldvirtftn operand is a four-byte method token right after the opcode. Every offset is tried rather than
-    // decoding the instruction stream: a token that resolves to exactly one of the two targets by coincidence of
+    // decoding the instruction stream: a token that resolves to exactly one of the targets by coincidence of
     // operand bytes is not a realistic false positive, and a missed call would be.
     private static bool CallsATarget(MethodBase method)
     {
