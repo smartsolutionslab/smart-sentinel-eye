@@ -32,7 +32,34 @@ public sealed record DeliveryTopic : StringValueObject
         return new DeliveryTopic(value);
     }
 
-    public static DeliveryTopic Truncating(string value) => throw new NotImplementedException();
+    /// <summary>
+    /// Builds a topic from an address this system did not author, cutting it to
+    /// <see cref="MaximumLength"/> rather than refusing it, so the rejected
+    /// delivery is still recorded.
+    ///
+    /// <para>
+    /// Separate from <see cref="From"/> because shortening a caller's value is
+    /// right only for foreign input. The cut ends in <see cref="TruncationMarker"/>:
+    /// a silently cut topic would read as a different, real one.
+    /// </para>
+    /// </summary>
+    public static DeliveryTopic Truncating(string value)
+    {
+        Ensure.That(value, nameof(value)).IsNotNullOrWhiteSpace();
+
+        if (value.Length <= MaximumLength)
+        {
+            return new DeliveryTopic(value);
+        }
+
+        var cut = MaximumLength - TruncationMarker.Length;
+        if (char.IsHighSurrogate(value[cut - 1]))
+        {
+            cut--;
+        }
+
+        return new DeliveryTopic(value[..cut] + TruncationMarker);
+    }
 
     /// <summary>
     /// Composes the envelope-level topic grammar (<c>event/{fab}/{source}/{device}</c>),

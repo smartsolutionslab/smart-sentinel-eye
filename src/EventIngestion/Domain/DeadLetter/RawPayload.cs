@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Unicode;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Shared.Kernel.Primitives;
 
@@ -28,14 +30,15 @@ namespace SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 /// </para>
 ///
 /// <para>
-/// It is also reachable. <c>MqttSubscriberHostedService</c> builds this from
-/// <c>Encoding.UTF8.GetString(body.Span)</c>, so a zero-length MQTT delivery
-/// produces <c>""</c> — and a zero-length delivery is exactly the sort of
-/// malformed message that gets rejected. Refusing it here would throw inside
-/// the capture path, be swallowed by the surrounding handler as though the
-/// database were down, and silently lose the dead letter for one of the most
-/// likely rejection causes. The invariant would have suppressed the evidence it
-/// was meant to protect.
+/// It is also reachable: a zero-length MQTT delivery is exactly the sort of
+/// malformed message that gets rejected, so <see cref="FromBody"/> must accept
+/// it. The invariant would have suppressed the evidence it was meant to protect.
+/// </para>
+///
+/// <para>
+/// <see cref="FromBody"/> keeps text verbatim but encodes any other body as
+/// base64 behind <see cref="Base64Marker"/>: PostgreSQL <c>text</c> holds neither
+/// U+0000 nor invalid UTF-8, and the marker keeps the stored value unambiguous.
 /// </para>
 ///
 /// <para>
@@ -60,5 +63,14 @@ public sealed record RawPayload : StringValueObject
         return new RawPayload(value);
     }
 
-    public static RawPayload FromBody(ReadOnlySpan<byte> body) => throw new NotImplementedException();
+    public static RawPayload FromBody(ReadOnlySpan<byte> body)
+    {
+        var isText = Utf8.IsValid(body)
+            && body.IndexOf((byte)0) < 0
+            && !body.StartsWith("base64:"u8);
+
+        return new RawPayload(isText
+            ? Encoding.UTF8.GetString(body)
+            : Base64Marker + Convert.ToBase64String(body));
+    }
 }
