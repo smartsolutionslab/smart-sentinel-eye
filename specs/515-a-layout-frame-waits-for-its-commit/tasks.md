@@ -230,3 +230,10 @@ must show red.
    solution-wide, so **this is for a human, ADR-shaped**. Link spec 023: its unexplained "about 5 s per new message type" fits
    each type on its journey being the first build in a different consuming process. That is a candidate, not verified. The
    instrument is `Wolverine.Runtime.Handlers.HandlerGraph` at Debug.
+
+## Phase 6 closures
+
+- [x] S1/CR4: the warm-up checks `ChainFor` first and throws `InvalidOperationException` naming the type; R9c green (705a3b01).
+- [x] CR5: the relay logs say "Relayed ... to the broadcaster" (705a3b01).
+- [x] CR2: the Archived relay summary states frames carry no ordering guarantee (705a3b01).
+
