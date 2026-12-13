@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -8,6 +9,10 @@ import type { BaseQueryApi } from '@reduxjs/toolkit/query';
 // on what the real provider does with a refused renewal. A real UserManager is
 // injected into the real App by mocking `./app/auth`.
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
+
+// What the cameras remote's stream stand-in saw: the lifecycle in which the
+// real viewer closes its WHEP session.
+const streamStandIn = vi.hoisted(() => ({ mounted: 0, unmounted: 0 }));
 
 const authConfig = vi.hoisted(() => ({ oidcConfig: {} as Record<string, unknown> }));
 vi.mock('./app/auth', () => authConfig);
@@ -41,14 +46,22 @@ const ALL_21_SCOPES = [
 vi.mock('@module-federation/runtime', () => ({
   registerRemotes: () => undefined,
   loadRemote: async () => ({
-    default: () => (
-      <section className="p-6">
-        <header className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-semibold">Cameras</h1>
-          <button>Register camera</button>
-        </header>
-      </section>
-    ),
+    default: function StreamStandIn() {
+      useEffect(() => {
+        streamStandIn.mounted += 1;
+        return () => {
+          streamStandIn.unmounted += 1;
+        };
+      }, []);
+      return (
+        <section className="p-6">
+          <header className="flex items-center justify-between mb-6">
+            <h1 className="text-2xl font-semibold">Cameras</h1>
+            <button>Register camera</button>
+          </header>
+        </section>
+      );
+    },
   }),
   getInstance: () => null,
 }));
@@ -187,6 +200,7 @@ const answers = {
   gateway: (): Response => json(200, { items: [], count: 0, offset: 0, limit: 50 }),
 };
 const tokenRequests = vi.hoisted(() => ({ count: 0 }));
+const gatewayRequestCount = vi.hoisted(() => ({ count: 0 }));
 
 const urlOf = (input: unknown): string =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
@@ -198,6 +212,7 @@ const routedFetch = (input: unknown): Promise<Response> => {
     return answers.token();
   }
   if (url.startsWith('http://gateway.test')) {
+    gatewayRequestCount.count += 1;
     return Promise.resolve(answers.gateway());
   }
   return Promise.resolve(navManifest());
@@ -282,10 +297,51 @@ const startRefusedAutomaticRenewal = async () => {
   await act(async () => undefined);
 };
 
+const nextAccessTokenExpired = () =>
+  new Promise<void>((resolve) => {
+    const handler = () => {
+      manager.events.removeAccessTokenExpired(handler);
+      resolve();
+    };
+    manager.events.addAccessTokenExpired(handler);
+  });
+
+const nextUserLoaded = () =>
+  new Promise<void>((resolve) => {
+    const handler = () => {
+      manager.events.removeUserLoaded(handler);
+      resolve();
+    };
+    manager.events.addUserLoaded(handler);
+  });
+
+// Holds the first token answer until released; later requests are refused.
+const holdFirstTokenAnswer = () => {
+  let release: (response: Response) => void = () => undefined;
+  const held = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  answers.token = () => {
+    answers.token = () => Promise.resolve(refusedRenewal());
+    return held;
+  };
+  return (response: Response) => release(response);
+};
+
+const grantedRenewal = () =>
+  json(200, { access_token: 'NEW-TOKEN', token_type: 'Bearer', expires_in: 3600, refresh_token: 'REFRESH-2' });
+
+// Real library timers: the renewal fires about 1 s after load and the expiry
+// about 1 s after the token's expiry, so settle on the events, never a sleep.
+const EXPIRY_WAIT_MS = 15_000;
+
 describe('A failed renewal keeps the console', () => {
   beforeEach(() => {
     window.history.pushState({}, '', '/layouts');
     tokenRequests.count = 0;
+    gatewayRequestCount.count = 0;
+    streamStandIn.mounted = 0;
+    streamStandIn.unmounted = 0;
     answers.token = () => Promise.resolve(refusedRenewal());
     answers.gateway = () => json(200, { items: [], count: 0, offset: 0, limit: 50 });
     vi.stubGlobal('fetch', vi.fn(routedFetch));
@@ -366,4 +422,78 @@ describe('A failed renewal keeps the console', () => {
     expect(screen.getByText(/signing in/i)).toBeInTheDocument();
     expect(await layoutsLink()).toBeInTheDocument();
   });
+
+  it(
+    'A console whose automatic renewal was refused ends on Session expired when its token expires, and what it streamed is unmounted',
+    async () => {
+      window.history.pushState({}, '', '/cameras');
+      await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+      renderApp();
+      const expired = nextAccessTokenExpired();
+      await screen.findByRole('link', { name: /^layouts$/i });
+      await waitFor(() => expect(streamStandIn.mounted).toBeGreaterThan(0));
+      const signinRedirect = vi.spyOn(manager, 'signinRedirect').mockResolvedValue();
+
+      await expired;
+      await act(async () => undefined);
+
+      expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+      expect(streamStandIn.unmounted).toBeGreaterThan(0);
+      expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
+      expect(gatewayRequestCount.count).toBe(0);
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+      expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/cameras' } });
+    },
+    EXPIRY_WAIT_MS,
+  );
+
+  it(
+    'A token that expires while its automatic renewal is in flight ends on Session expired once that renewal is refused',
+    async () => {
+      await startManager({ automaticSilentRenew: true, expiresInSeconds: 2 });
+      const release = holdFirstTokenAnswer();
+      renderApp();
+      const expired = nextAccessTokenExpired();
+      const link = await layoutsLink();
+      try {
+        await waitFor(() => expect(tokenRequests.count).toBe(1));
+        await expired;
+        await act(async () => undefined);
+
+        expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+        expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      } finally {
+        release(refusedRenewal());
+      }
+
+      expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
+    },
+    EXPIRY_WAIT_MS,
+  );
+
+  it(
+    'A token that expires while its automatic renewal is in flight keeps the console when that renewal is granted',
+    async () => {
+      await startManager({ automaticSilentRenew: true, expiresInSeconds: 2 });
+      const release = holdFirstTokenAnswer();
+      renderApp();
+      const expired = nextAccessTokenExpired();
+      const loaded = nextUserLoaded();
+      const link = await layoutsLink();
+      try {
+        await waitFor(() => expect(tokenRequests.count).toBe(1));
+        await expired;
+      } finally {
+        release(grantedRenewal());
+      }
+      await loaded;
+      await act(async () => undefined);
+
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+      expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      expect(streamStandIn.unmounted).toBe(0);
+    },
+    EXPIRY_WAIT_MS,
+  );
 });
