@@ -30,3 +30,5 @@ The brief may arrive with verbatim failing test output. That output is your targ
 - **Make those tests pass without touching them.** You may not edit, delete, skip, rename or relax a test you were given, and you may not weaken what verifies it — no lowered coverage threshold, no new suppression, no narrowed analyzer.
 - **If a given test is wrong, stop and say so.** Name the test and why. A wrong test is a finding for a human, not something to quietly correct — changing it is exactly how a red-first gate becomes theatre.
 - Report the same output going green, and the commits that did it.
+
+<!-- throwaway 506 C1 -->
