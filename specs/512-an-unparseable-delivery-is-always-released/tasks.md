@@ -110,7 +110,7 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 2c: Revision 2 (after T008, before the fix)
 
-- [ ] **T016** [US1] (backend-engineer) *Declarations only.* In `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`,
+- [x] **T016** [US1] (backend-engineer) *Declarations only.* In `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`,
       add `internal static UnparseableDelivery ToUnparseableDelivery(string topic, ReadOnlyMemory<byte> body, string error) => throw new
       NotImplementedException();` beside `TryParseEnvelope`. Depends on T008.
   - Nothing calls it, so the running subscriber still behaves exactly as `develop` does, and I1-I4 stay red.
@@ -118,7 +118,7 @@ Format: `[ID] [P?] [Story] Description`.
   - `dotnet build -c Release` must be clean.
   - Commit `chore(event-ingestion): declare the unparseable-delivery factory the attribution test compiles against`. It must build on
     its own.
-- [ ] **T017** [US1, US2] (test-writer) Write the revision-2 tests exactly as plan *Tests* specifies, and nothing else. Depends on
+- [x] **T017** [US1, US2] (test-writer) Write the revision-2 tests exactly as plan *Tests* specifies, and nothing else. Depends on
       T016.
   - New `tests/EventIngestion.Infrastructure.Tests/UnparseableDeliveryTests.cs` with **S1-S2**. S1 asserts its precondition (three
     levels after the cut) **before** the fab.
@@ -135,12 +135,12 @@ Format: `[ID] [P?] [Story] Description`.
 lifecycle and concurrency. The concurrency contract has no test that reliably fails when it is broken (survivor R21), so phase 6
 reads the code against it.
 
-- [ ] **T009** [P] [US1] Domain, per plan *Where the change lives*. Depends on T017.
+- [x] **T009** [P] [US1] Domain, per plan *Where the change lives*. Depends on T017.
   - `RawPayload.FromBody`, `DeliveryTopic.Truncating` and `RejectionReason.Truncating` in their three files.
   - Rewrite `RawPayload`'s summary paragraph about `Encoding.UTF8.GetString`, and give the two `Truncating` factories a short why each
     (model them on `StreamError.Truncating`). No spec or issue numbers.
   - D1-D10 and the domain adversary tests go green. `DeadLetterValueObjectTests` stays green and unmodified.
-- [ ] **T010** [P] [US2] Depends on T017.
+- [x] **T010** [P] [US2] Depends on T017.
   - `src/EventIngestion/Infrastructure/Log.cs`: add the four `[LoggerMessage]` methods with the exact levels and texts in plan
     *Where the change lives*.
   - Implement `ParseFailureRecorder.cs` per plan steps 0-4, the *Lifecycle contract* and the *Concurrency contract*:
@@ -151,7 +151,7 @@ reads the code against it.
     - the token copied once in the constructor;
     - `ConcurrentDictionary<Task, byte>` for the pending set, with the removal attached after the add.
   - U1-U12 and the recorder adversary tests go green.
-- [ ] **T011** [US1, US2] `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`, per plan. Depends on T009 and T010.
+- [x] **T011** [US1, US2] `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`, per plan. Depends on T009 and T010.
   - Add the `IOptions<IngestRetryOptions>` constructor parameter and the `parseFailures` field.
   - Implement `ToUnparseableDelivery` (T016's stub), with the fab read from the **full** topic. S1-S2 go green.
   - Rewrite the parse-failure branch and `CaptureDeadLetterAsync` so that it builds the record only through `ToUnparseableDelivery`.
@@ -159,12 +159,12 @@ reads the code against it.
   - Call `parseFailures.StopAsync()` after `await loop` and before disconnecting. In `Dispose`, call `parseFailures.Dispose()` first.
   - Rewrite the two comments to the true why.
   - Leave the comment and field at `:48-50` as they are.
-- [ ] **T012** [US1, US2] Run `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Infrastructure.Tests tests/Architecture.Tests`.
+- [x] **T012** [US1, US2] Run `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Infrastructure.Tests tests/Architecture.Tests`.
       Everything must be green, with every guard and every T002/T003/T008/T017 test unmodified. Then run the integration class from T006: I1-I4
       green (or green in CI). Keep the output for the PR. Depends on T011.
-- [ ] **T013** [US1, US2] Run the six counterfactuals from plan *Tests* one at a time. Confirm the named tests go red, revert, and re-run
+- [x] **T013** [US1, US2] Run the six counterfactuals from plan *Tests* one at a time. Confirm the named tests go red, revert, and re-run
       green. Keep each output for the PR. Depends on T012.
-- [ ] **T014** [US1, US2] `dotnet build -c Release` must be clean with no new warnings. `dotnet format --verify-no-changes` must pass on
+- [x] **T014** [US1, US2] `dotnet build -c Release` must be clean with no new warnings. `dotnet format --verify-no-changes` must pass on
       `src/EventIngestion/Domain` and `src/EventIngestion/Infrastructure`. Domain coverage must stay at or above 90 %. Commit the fix
       (`fix(event-ingestion): …`); it must build on its own. No `--no-verify`, no `Co-Authored-By`. Depends on T013.
 
