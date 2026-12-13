@@ -14,7 +14,7 @@ public class LayoutRevisionArchivedDomainEventHandlerTests
         DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture);
 
     [Fact]
-    public async Task Handle_publishes_integration_event_and_broadcasts_notification()
+    public async Task Handle_publishes_the_integration_event_and_sends_no_frame()
     {
         FakeEventBus bus = new();
         FakeLayoutLifecycleBroadcaster broadcaster = new();
@@ -34,8 +34,8 @@ public class LayoutRevisionArchivedDomainEventHandlerTests
         v1.ArchivedAt.ShouldBe(FixedMoment);
         v1.ArchivedBy.ShouldBe(by.Value);
 
-        broadcaster.Archived.ShouldHaveSingleItem();
-        broadcaster.Archived.Single().Layout.ShouldBe(layout);
+        broadcaster.Archived.ShouldBeEmpty(
+            "the domain-event handler runs before the commit; the frame belongs to the V1 subscriber");
     }
 
     // #2071. The fab the revision belongs to reaches the audit row only if the

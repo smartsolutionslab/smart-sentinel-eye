@@ -82,6 +82,8 @@ public class LayoutCompositionRegistrationCharacterisationTests
         "Scoped ResolvedOverlayTextChangedV3Handler -> ResolvedOverlayTextChangedV3Handler",
         "Scoped WallSceneSwitchRequestedV1Handler -> WallSceneSwitchRequestedV1Handler",
         "Scoped WallSceneChangedV1Handler -> WallSceneChangedV1Handler",
+        "Scoped LayoutRevisionPublishedV2Handler -> LayoutRevisionPublishedV2Handler",
+        "Scoped LayoutRevisionArchivedV1Handler -> LayoutRevisionArchivedV1Handler",
         "Scoped IEventBus -> OutboxEventBus<LayoutCompositionDbContext>",
         "Scoped ITransactionalCommit -> OutboxTransactionalCommit<LayoutCompositionDbContext>",
     ];

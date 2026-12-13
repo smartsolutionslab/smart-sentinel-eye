@@ -3,7 +3,6 @@ using SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 using SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
 using SmartSentinelEye.LayoutComposition.Domain.Layout.Events;
 using SmartSentinelEye.Shared.Contracts.LayoutComposition;
-using SmartSentinelEye.Shared.CQRS;
 
 namespace SmartSentinelEye.LayoutComposition.Application.Tests.EventHandlers;
 
@@ -12,8 +11,8 @@ namespace SmartSentinelEye.LayoutComposition.Application.Tests.EventHandlers;
 /// <see cref="LayoutTileV2"/> at the points the existing handler tests leave
 /// unchecked. They assert row and column only for a tile at (0,0), and a span
 /// only for a square one, so a swapped row/column or rows/cols pair in an
-/// extracted projection passes them. Also pins tile order, the published
-/// timestamp, the lean notification and publish-before-broadcast.
+/// extracted projection passes them. Also pins tile order and the published
+/// timestamp.
 /// </summary>
 public class LayoutRevisionPublishedTileMappingCharacterisationTests
 {
@@ -21,21 +20,6 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
 
     private static readonly DateTimeOffset FixedMoment =
         DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture);
-
-    private sealed class BroadcastCountingBus(FakeLayoutLifecycleBroadcaster broadcaster) : IEventBus
-    {
-        public List<object> Published { get; } = [];
-
-        public int BroadcastsBeforeFirstPublish { get; private set; } = -1;
-
-        public Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default)
-            where TEvent : notnull
-        {
-            BroadcastsBeforeFirstPublish = broadcaster.Published.Count;
-            Published.Add(integrationEvent);
-            return Task.CompletedTask;
-        }
-    }
 
     private static LayoutRevisionPublishedDomainEvent EventWith(
         LayoutIdentifier layout,
@@ -121,47 +105,5 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
         v2.PublishedAt.ShouldBe(FixedMoment);
         v2.PublishedBy.ShouldBe(by.Value);
         v2.Metadata.Fab.ShouldBe("munich");
-    }
-
-    [Fact]
-    public async Task The_lean_notification_names_the_fab_layout_revision_name_and_timestamp()
-    {
-        FakeLayoutLifecycleBroadcaster broadcaster = new();
-        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(new FakeEventBus(), broadcaster);
-        var layout = LayoutIdentifier.New();
-        IReadOnlyList<Tile> tiles =
-        [
-            new Tile(CameraIdentifier.From(Guid.CreateVersion7()), Option<OverlayIdentifier>.None, GridPosition.From(0, 0)),
-        ];
-
-        await handler.Handle(
-            EventWith(layout, tiles, OperatorIdentifier.From(Guid.CreateVersion7())),
-            CancellationToken.None);
-
-        var notification = broadcaster.Published.ShouldHaveSingleItem();
-        notification.Fab.ShouldBe(Munich);
-        notification.Layout.ShouldBe(layout);
-        notification.RevisionNumber.ShouldBe(LayoutRevisionNumber.From(3));
-        notification.Name.ShouldBe(LayoutName.From("Hero-Wall"));
-        notification.PublishedAt.ShouldBe(FixedMoment);
-    }
-
-    [Fact]
-    public async Task The_integration_event_is_published_before_the_broadcast()
-    {
-        FakeLayoutLifecycleBroadcaster broadcaster = new();
-        BroadcastCountingBus bus = new(broadcaster);
-        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, broadcaster);
-        IReadOnlyList<Tile> tiles =
-        [
-            new Tile(CameraIdentifier.From(Guid.CreateVersion7()), Option<OverlayIdentifier>.None, GridPosition.From(0, 0)),
-        ];
-
-        await handler.Handle(
-            EventWith(LayoutIdentifier.New(), tiles, OperatorIdentifier.From(Guid.CreateVersion7())),
-            CancellationToken.None);
-
-        bus.BroadcastsBeforeFirstPublish.ShouldBe(0);
-        broadcaster.Published.ShouldHaveSingleItem();
     }
 }
