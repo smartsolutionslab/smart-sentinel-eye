@@ -68,6 +68,18 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "WallSceneChanged for wall {Wall} v{SceneVersion} carries no fab; not broadcast.")]
     public static partial void WallSceneChangedWithoutFab(this ILogger logger, Guid wall, long sceneVersion);
 
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Broadcast LayoutRevisionPublished for layout {Layout} revision {Revision}.")]
+    public static partial void BroadcastLayoutRevisionPublished(this ILogger logger, Guid layout, int revision);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LayoutRevisionPublished for layout {Layout} revision {Revision} carries no fab; not broadcast.")]
+    public static partial void LayoutRevisionPublishedWithoutFab(this ILogger logger, Guid layout, int revision);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Broadcast LayoutRevisionArchived for layout {Layout} revision {Revision}.")]
+    public static partial void BroadcastLayoutRevisionArchived(this ILogger logger, Guid layout, int revision);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LayoutRevisionArchived for layout {Layout} revision {Revision} carries no fab; not broadcast.")]
+    public static partial void LayoutRevisionArchivedWithoutFab(this ILogger logger, Guid layout, int revision);
+
     // ---- Spec 296 FR-010/FR-012: WallSceneSwitchRequestedV1Handler. Each
     // carries wall, rule and causing event, since the log is the only
     // observable trace of a drop on this path (no caller to answer). ----

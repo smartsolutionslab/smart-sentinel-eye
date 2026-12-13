@@ -8,14 +8,10 @@ using SmartSentinelEye.Shared.Kernel;
 namespace SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 
 /// <summary>
-/// Twin of <see cref="LayoutRevisionPublishedDomainEventHandler"/>:
-/// publishes <see cref="LayoutRevisionArchivedV1"/> + broadcasts the
-/// Archived notification to connected kiosks so they can force-
-/// disconnect (FR-011).
+/// Translates the domain event into <see cref="LayoutRevisionArchivedV1"/>; the hub
+/// frame is sent by <see cref="LayoutRevisionArchivedV1Handler"/>, after the commit.
 /// </summary>
-public sealed class LayoutRevisionArchivedDomainEventHandler(
-    IEventBus events,
-    ILayoutLifecycleBroadcaster broadcaster)
+public sealed class LayoutRevisionArchivedDomainEventHandler(IEventBus events)
     : IDomainEventHandler<LayoutRevisionArchivedDomainEvent>
 {
     public async Task Handle(LayoutRevisionArchivedDomainEvent domainEvent, CancellationToken cancellationToken)
@@ -31,14 +27,6 @@ public sealed class LayoutRevisionArchivedDomainEventHandler(
                 ArchivedAt: archivedAt,
                 ArchivedBy: archivedBy.Value,
                 Metadata: new EventMetadata(Guid.CreateVersion7(), archivedAt, fab.Value, archivedBy.Value)),
-            cancellationToken);
-
-        await broadcaster.ArchivedAsync(
-            new LayoutRevisionArchivedNotification(
-                fab,
-                layout,
-                revisionNumber,
-                archivedAt),
             cancellationToken);
     }
 }

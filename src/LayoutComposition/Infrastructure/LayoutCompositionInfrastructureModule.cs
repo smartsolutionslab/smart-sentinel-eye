@@ -167,11 +167,10 @@ public static class LayoutCompositionInfrastructureModule
     //   - Spec 005: SystemVariables' resolved-overlay-text change.
     //   - Spec 296: Automation's rule-driven wall-switch request.
     //
-    // WallSceneChangedV1Handler is the same-context relay (spec 258 US1,
-    // phase-6 remediation): this context both publishes WallSceneChangedV1
-    // and subscribes to it, so the broadcast only happens once Wolverine's
-    // outbox has actually released the message — after the commit that
-    // raised it, never before.
+    // WallSceneChangedV1Handler, LayoutRevisionPublishedV2Handler and
+    // LayoutRevisionArchivedV1Handler are same-context relays: this context both
+    // publishes the event and subscribes to it, so the broadcast only happens once
+    // Wolverine's outbox has released the message — after the commit, never before.
     private static void AddIntegrationEventHandlers(IServiceCollection services) =>
         services
             .AddScoped<OverlayHighlightRequestedV1Handler>()
@@ -179,5 +178,7 @@ public static class LayoutCompositionInfrastructureModule
             .AddScoped<OverlayRevisionArchivedV1Handler>()
             .AddScoped<ResolvedOverlayTextChangedV3Handler>()
             .AddScoped<WallSceneSwitchRequestedV1Handler>()
-            .AddScoped<WallSceneChangedV1Handler>();
+            .AddScoped<WallSceneChangedV1Handler>()
+            .AddScoped<LayoutRevisionPublishedV2Handler>()
+            .AddScoped<LayoutRevisionArchivedV1Handler>();
 }
