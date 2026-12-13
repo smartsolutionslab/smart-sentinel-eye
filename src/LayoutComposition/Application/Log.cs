@@ -68,13 +68,13 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "WallSceneChanged for wall {Wall} v{SceneVersion} carries no fab; not broadcast.")]
     public static partial void WallSceneChangedWithoutFab(this ILogger logger, Guid wall, long sceneVersion);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Broadcast LayoutRevisionPublished for layout {Layout} revision {Revision}.")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Relayed LayoutRevisionPublished for layout {Layout} revision {Revision} to the broadcaster.")]
     public static partial void BroadcastLayoutRevisionPublished(this ILogger logger, Guid layout, int revision);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "LayoutRevisionPublished for layout {Layout} revision {Revision} carries no fab; not broadcast.")]
     public static partial void LayoutRevisionPublishedWithoutFab(this ILogger logger, Guid layout, int revision);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Broadcast LayoutRevisionArchived for layout {Layout} revision {Revision}.")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Relayed LayoutRevisionArchived for layout {Layout} revision {Revision} to the broadcaster.")]
     public static partial void BroadcastLayoutRevisionArchived(this ILogger logger, Guid layout, int revision);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "LayoutRevisionArchived for layout {Layout} revision {Revision} carries no fab; not broadcast.")]

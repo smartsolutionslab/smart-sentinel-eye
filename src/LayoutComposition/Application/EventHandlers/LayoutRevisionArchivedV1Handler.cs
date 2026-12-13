@@ -8,6 +8,7 @@ namespace SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 /// <summary>
 /// Sends the hub frame for an archived revision. It runs only after the outbox
 /// releases the message, so a frame never announces a write that did not commit.
+/// Frames carry no ordering guarantee, within a type or between Archived and Published.
 /// </summary>
 public sealed class LayoutRevisionArchivedV1Handler(
     ILayoutLifecycleBroadcaster broadcaster,

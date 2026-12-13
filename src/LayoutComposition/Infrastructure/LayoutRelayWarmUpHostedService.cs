@@ -27,6 +27,13 @@ public sealed class LayoutRelayWarmUpHostedService(
 
     private void Build(Type messageType)
     {
+        // HandlerFor caches a miss, so asking it before Wolverine has compiled would disable the relay for the process.
+        if (handlers.ChainFor(messageType) is null)
+        {
+            throw new InvalidOperationException(
+                $"No handler chain exists for {messageType.Name}; the relay warm-up must start after Wolverine.");
+        }
+
         var started = Stopwatch.GetTimestamp();
 
         handlers.HandlerFor(messageType);
