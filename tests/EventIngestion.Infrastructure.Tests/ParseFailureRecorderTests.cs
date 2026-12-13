@@ -170,6 +170,42 @@ public class ParseFailureRecorderTests
         harness.Repository.Saved.Count.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Disposing_without_stopping_ends_every_pending_retry_and_releases_nothing()
+    {
+        using var harness = new Harness();
+        harness.Repository.FailAlways = true;
+        await harness.Recorder.RecordAsync(Delivery(), harness.Completion);
+        await WaitForAsync(() => harness.Repository.Attempts >= 2);
+
+        harness.Recorder.Dispose();
+
+        await WaitForAsync(() => harness.Logger.Entries.Any(IsShutdownWarning));
+        var snapshot = harness.Repository.Attempts;
+        await Task.Delay(TimeSpan.FromMilliseconds(10 * 20));
+        harness.Repository.Attempts.ShouldBe(snapshot);
+        harness.Completion.Abandoned.ShouldBe(0);
+        harness.Logger.Entries.Count(IsShutdownWarning).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_delivery_recorded_after_disposal_gets_its_inline_attempt_and_no_retry()
+    {
+        using var harness = new Harness();
+        harness.Repository.FailAlways = true;
+        harness.Recorder.Dispose();
+
+        await harness.Recorder.RecordAsync(Delivery(), harness.Completion).WaitAsync(TimeSpan.FromSeconds(1));
+
+        await WaitForAsync(() => harness.Logger.Entries.Any(IsShutdownWarning));
+        await Task.Delay(TimeSpan.FromMilliseconds(10 * 20));
+        harness.Repository.Attempts.ShouldBe(1);
+        harness.Completion.Abandoned.ShouldBe(0);
+    }
+
+    private static bool IsShutdownWarning((LogLevel Level, string Message) entry) =>
+        entry.Level == LogLevel.Warning && entry.Message.Contains("still not recorded at shutdown");
+
     private static bool IsEscalation((LogLevel Level, string Message) entry) =>
         entry.Level == LogLevel.Error && entry.Message.Contains("is still not recorded after");
 
