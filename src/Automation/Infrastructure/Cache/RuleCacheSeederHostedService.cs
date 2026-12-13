@@ -17,9 +17,10 @@ namespace SmartSentinelEye.Automation.Infrastructure.Cache;
 ///
 /// <para>
 /// Best-effort: a DB outage at startup is logged but does NOT
-/// crash the host. The cache stays empty until the next process
-/// restart; live <see cref="IRuleCache.Upsert"/> calls from the
-/// Publish handler still work once the DB recovers.
+/// crash the host. Rules not seeded stay out of the cache until they
+/// are published again or the process restarts; live
+/// <see cref="IRuleCache.Upsert"/> calls from the Publish handler
+/// still work once the DB recovers.
 /// </para>
 /// </summary>
 public sealed class RuleCacheSeederHostedService(
