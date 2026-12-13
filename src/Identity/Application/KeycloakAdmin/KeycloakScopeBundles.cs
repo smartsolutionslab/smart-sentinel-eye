@@ -56,6 +56,9 @@ public static class KeycloakScopeBundles
     /// </remarks>
     public const string GroupsScope = "sse-groups";
 
+    // No identity scope is appended: a client_credentials token takes `sub` from the client's service-account user, mapper or not.
+    // RuntimeClientSubjectIntegrationTests holds that.
+
     public static IReadOnlyList<string> Kiosk { get; } =
     [
         "sse.cameras.read",
