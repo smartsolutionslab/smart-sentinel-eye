@@ -199,6 +199,7 @@ type FetchInit = Parameters<typeof fetch>[1];
 // the token endpoint and the gateway.
 const answers = {
   token: (_init?: FetchInit): Promise<Response> => Promise.resolve(refusedRenewal()),
+  discovery: (_init?: FetchInit): Promise<Response> => Promise.reject(new TypeError('Failed to fetch')),
   gateway: (): Response => json(200, { items: [], count: 0, offset: 0, limit: 50 }),
 };
 const tokenRequests = vi.hoisted(() => ({ count: 0 }));
@@ -209,6 +210,9 @@ const urlOf = (input: unknown): string =>
 
 const routedFetch = (input: unknown, init?: FetchInit): Promise<Response> => {
   const url = urlOf(input);
+  if (url.includes('/.well-known/openid-configuration')) {
+    return answers.discovery(init);
+  }
   if (url.startsWith(TOKEN_ENDPOINT)) {
     tokenRequests.count += 1;
     return answers.token(init);
@@ -226,17 +230,22 @@ const startManager = async (options: {
   automaticSilentRenew: boolean;
   expiresInSeconds: number;
   silentRequestTimeoutInSeconds?: number;
+  seedMetadata?: boolean;
 }) => {
   manager = new UserManager({
     authority: AUTHORITY,
     client_id: 'management-web',
     redirect_uri: 'http://localhost/',
     userStore: new WebStorageStateStore({ store: window.sessionStorage }),
-    metadata: {
-      issuer: AUTHORITY,
-      authorization_endpoint: `${AUTHORITY}/protocol/openid-connect/auth`,
-      token_endpoint: TOKEN_ENDPOINT,
-    },
+    ...(options.seedMetadata === false
+      ? {}
+      : {
+          metadata: {
+            issuer: AUTHORITY,
+            authorization_endpoint: `${AUTHORITY}/protocol/openid-connect/auth`,
+            token_endpoint: TOKEN_ENDPOINT,
+          },
+        }),
     automaticSilentRenew: options.automaticSilentRenew,
     ...(options.silentRequestTimeoutInSeconds === undefined
       ? {}
@@ -337,6 +346,7 @@ describe('A failed renewal keeps the console', () => {
     streamStandIn.mounted = 0;
     streamStandIn.unmounted = 0;
     answers.token = () => Promise.resolve(refusedRenewal());
+    answers.discovery = () => Promise.reject(new TypeError('Failed to fetch'));
     answers.gateway = () => json(200, { items: [], count: 0, offset: 0, limit: 50 });
     vi.stubGlobal('fetch', vi.fn(routedFetch));
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -438,7 +448,7 @@ describe('A failed renewal keeps the console', () => {
   });
 
   it('A token that expires while its automatic renewal is in flight ends on Session expired once that renewal is refused', async () => {
-    await startManager({ automaticSilentRenew: true, expiresInSeconds: 5 });
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 4 });
     const release = holdFirstTokenAnswer();
     renderApp();
     const expired = nextAccessTokenExpired();
@@ -460,7 +470,7 @@ describe('A failed renewal keeps the console', () => {
 
   it('A token that expires while its automatic renewal is in flight keeps the console when that renewal is granted', async () => {
     window.history.pushState({}, '', '/cameras');
-    await startManager({ automaticSilentRenew: true, expiresInSeconds: 5 });
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 4 });
     const release = holdFirstTokenAnswer();
     renderApp();
     const expired = nextAccessTokenExpired();
@@ -470,6 +480,8 @@ describe('A failed renewal keeps the console', () => {
       await waitFor(() => expect(streamStandIn.mounted).toBe(1));
       await waitFor(() => expect(tokenRequests.count).toBe(1));
       await expired;
+      await act(async () => undefined);
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
     } finally {
       release(grantedRenewal());
     }
@@ -510,7 +522,7 @@ describe('A failed renewal keeps the console', () => {
   // renewal was refused, is held across the token's expiry.
   const startOwnRenewalHeldAcrossExpiry = async (gateway: () => Response) => {
     window.history.pushState({}, '', '/cameras');
-    await startManager({ automaticSilentRenew: true, expiresInSeconds: 5 });
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 4 });
     renderApp();
     const automaticRenewalRefused = nextSilentRenewError();
     const expired = nextAccessTokenExpired();
@@ -594,6 +606,45 @@ describe('A failed renewal keeps the console', () => {
 
       expect(await screen.findByRole('heading', { name: /session expired/i }, { timeout: 6_000 })).toBeInTheDocument();
       expect(signals[0]?.aborted).toBe(true);
+    } finally {
+      hung.forEach((reject) => reject(abortError()));
+      await act(async () => {
+        await request;
+      });
+    }
+  });
+
+  it("A console restored from storage ends on Session expired within the provider's timeout when its own renewal stalls on discovery", async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({
+      automaticSilentRenew: true,
+      expiresInSeconds: 4,
+      silentRequestTimeoutInSeconds: 2,
+      seedMetadata: false,
+    });
+    const hung: Array<(reason: unknown) => void> = [];
+    let discoveryRequests = 0;
+    const abortError = () => new globalThis.DOMException('The operation was aborted.', 'AbortError');
+    renderApp();
+    const automaticRenewalRefused = nextSilentRenewError();
+    await layoutsLink();
+    await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+    await automaticRenewalRefused;
+    await act(async () => undefined);
+
+    answers.discovery = (init) =>
+      new Promise<Response>((_resolve, reject) => {
+        discoveryRequests += 1;
+        hung.push(reject);
+        init?.signal?.addEventListener('abort', () => reject(abortError()));
+      });
+    answers.gateway = () => new Response(null, { status: 401 });
+    const request = gatewayBaseQuery('cameras')('items', queryApi, {});
+    try {
+      await waitFor(() => expect(discoveryRequests).toBe(1));
+
+      expect(await screen.findByRole('heading', { name: /session expired/i }, { timeout: 4_000 })).toBeInTheDocument();
+      expect(streamStandIn.unmounted).toBe(1);
     } finally {
       hung.forEach((reject) => reject(abortError()));
       await act(async () => {
