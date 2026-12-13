@@ -20,7 +20,7 @@ Stories: US1 enrolled kiosk (sub, WHEP, attributed write); US2 device and webhoo
 
 ## Phase 1 — Setup
 
-- [ ] **T001** [Setup] (test-writer) Baseline, green, on the unchanged tree: `dotnet test tests/Identity.Application.Tests --filter
+- [x] **T001** [Setup] (test-writer) Baseline, green, on the unchanged tree: `dotnet test tests/Identity.Application.Tests --filter
       "FullyQualifiedName~RuntimeClientAudienceTests|FullyQualifiedName~ClientRegistrationOrderCharacterisationTests|FullyQualifiedName~RotateWebhookClientOrderCharacterisationTests|FullyQualifiedName~EnrollKioskCommandHandlerTests"`,
       `dotnet test tests/Architecture.Tests --filter "FullyQualifiedName~KioskScopeParityTests|FullyQualifiedName~RealmIdentityTests"`, and
       `dotnet test tests/Integration.Tests --filter "FullyQualifiedName~RevokedTokenRefusedIntegrationTests|FullyQualifiedName~TokenAttributionIntegrationTests"`.
@@ -35,7 +35,7 @@ split further: T002 and T003 write the same file.
 
 **Independent test**: spec US1.
 
-- [ ] **T002** [US1] (test-writer, **characterisation, observed green**) Create
+- [x] **T002** [US1] (test-writer, **characterisation, observed green**) Create
       `tests/Integration.Tests/Identity/RuntimeClientSubjectIntegrationTests.cs` with plan D4's helpers and its three kiosk facts:
       `An_enrolled_kiosks_token_names_its_own_service_account_as_its_subject`,
       `An_enrolled_kiosks_token_is_admitted_by_the_whep_gate_and_a_tampered_one_is_not`,
@@ -49,7 +49,7 @@ split further: T002 and T003 write the same file.
 
 **Independent test**: spec US2.
 
-- [ ] **T003** [US2] (test-writer, **characterisation, observed green**) Add to the same class
+- [x] **T003** [US2] (test-writer, **characterisation, observed green**) Add to the same class
       `A_registered_devices_token_names_its_own_service_account_as_its_subject`,
       `A_rotated_webhook_clients_token_names_its_own_service_account_as_its_subject`,
       `A_rotated_webhook_clients_keyed_event_write_is_attributed_rather_than_refused`.
@@ -57,14 +57,14 @@ split further: T002 and T003 write the same file.
 
 ## Phase 5 — The reason, where it was misread
 
-- [ ] **T004** [US1] (backend-engineer, comment only) Add plan D5's two-line *why* after `GroupsScope` in
+- [x] **T004** [US1] (backend-engineer, comment only) Add plan D5's two-line *why* after `GroupsScope` in
       `src/Identity/Application/KeycloakAdmin/KeycloakScopeBundles.cs`. At most two lines; names `RuntimeClientSubjectIntegrationTests`;
       no spec, task or issue number (FR-005). No member, signature or value changes. Commit as `docs(identity): …`.
       Depends on T003 (the test it names must exist).
 
 ## Phase 6 — Verify and close
 
-- [ ] **T005** (backend-engineer) `dotnet build -c Release` clean (analyzers are errors). Re-run T001's commands plus
+- [x] **T005** (backend-engineer) `dotnet build -c Release` clean (analyzers are errors). Re-run T001's commands plus
       `RuntimeClientSubjectIntegrationTests`: all green, and `git diff origin/develop -- tests/Identity.Application.Tests
       tests/Architecture.Tests tests/Integration.Tests/Identity/RevokedTokenRefusedIntegrationTests.cs
       tests/Integration.Tests/Identity/TokenAttributionIntegrationTests.cs` is empty (FR-006). Check that `git diff --stat origin/develop`
