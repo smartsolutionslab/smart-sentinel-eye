@@ -176,7 +176,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
 
 ## Phase 2e/3c: Revision 4 (the whole renewal is bounded, discovery included)
 
-- [ ] **T015** [US1] (test-writer) A red test, **R8**, in `App.renewalKeepsConsole.test.tsx`.
+- [x] **T015** (8a88853e) [US1] (test-writer) A red test, **R8**, in `App.renewalKeepsConsole.test.tsx`.
       - Setup: no `metadata` is seeded. Discovery hangs while honouring its abort signal; if it is never aborted, that is the defect.
         `silentRequestTimeoutInSeconds: 2`.
       - Sequence: the automatic refusal (at the token endpoint or at discovery), then a 401 before expiry starts the console's own
@@ -186,7 +186,7 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
       - In the same commit, as harness changes, declared:
         - **D2:** `expiresInSeconds: 4` for R4, G3, R6a and R6b.
         - **D3:** in G3, flush after `await expired` and assert the same Layouts link.
-- [ ] **T016** [US1] (frontend-engineer) `App.tsx` renewer only.
+- [x] **T016** (ece46d25) [US1] (frontend-engineer) `App.tsx` renewer only.
       - Race `auth.signinSilent({ silentRequestTimeoutInSeconds })` against a timer of the same value that resolves `undefined`.
       - Clear the timer when the renewal settles first.
       - No new constant. Lint must be clean with no suppression.
