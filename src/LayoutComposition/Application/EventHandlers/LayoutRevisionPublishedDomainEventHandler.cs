@@ -8,23 +8,10 @@ using SmartSentinelEye.Shared.Kernel;
 namespace SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 
 /// <summary>
-/// Translates the in-process <see cref="LayoutRevisionPublishedDomainEvent"/>
-/// into:
-/// <list type="number">
-/// <item>the cross-context <see cref="LayoutRevisionPublishedV2"/>
-/// integration event carrying the full tile set + grid (via the
-/// Wolverine outbox, ADR-0088), and</item>
-/// <item>a best-effort, <em>lean</em> SignalR broadcast via
-/// <see cref="ILayoutLifecycleBroadcaster"/> (no tile set — the picker
-/// re-queries on receipt, ADR-0112 §3 / plan T010).</item>
-/// </list>
-/// Broadcast failures are swallowed by the broadcaster impl; the
-/// kiosk's reconnect-and-reconcile path is the safety net (spec 003
-/// FR-012).
+/// Translates the domain event into <see cref="LayoutRevisionPublishedV2"/>; the hub
+/// frame is sent by <see cref="LayoutRevisionPublishedV2Handler"/>, after the commit.
 /// </summary>
-public sealed class LayoutRevisionPublishedDomainEventHandler(
-    IEventBus events,
-    ILayoutLifecycleBroadcaster broadcaster)
+public sealed class LayoutRevisionPublishedDomainEventHandler(IEventBus events)
     : IDomainEventHandler<LayoutRevisionPublishedDomainEvent>
 {
     public async Task Handle(LayoutRevisionPublishedDomainEvent domainEvent, CancellationToken cancellationToken)
@@ -46,15 +33,6 @@ public sealed class LayoutRevisionPublishedDomainEventHandler(
                 PublishedAt: publishedAt,
                 PublishedBy: publishedBy.Value,
                 Metadata: new EventMetadata(Guid.CreateVersion7(), publishedAt, fab.Value, publishedBy.Value)),
-            cancellationToken);
-
-        await broadcaster.PublishedAsync(
-            new LayoutRevisionPublishedNotification(
-                fab,
-                layout,
-                revisionNumber,
-                name,
-                publishedAt),
             cancellationToken);
     }
 
