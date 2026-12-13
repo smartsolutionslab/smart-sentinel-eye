@@ -105,7 +105,7 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
 - [x] **T013** [US1] Commit, each commit building on its own: `fix(apphost): …` (T009 and T010) and `docs(event-ingestion): …` (T011).
       No `--no-verify`, no `Co-Authored-By`. Depends on T012.
 
-- [ ] **T017** [US1] **infra-engineer**, added after phase 6. In `src/AppHost/mosquitto/mosquitto.conf`, change the comment on
+- [x] **T017** [US1] **infra-engineer**, added after phase 6. In `src/AppHost/mosquitto/mosquitto.conf`, change the comment on
       `max_queued_bytes` and no other line.
       - Today it reads "The same queue's memory bound. The count alone does not bound memory", which overclaims.
       - The corrected sense: a bound on the queued payload, checked before each insert, so the message that crosses it still goes in.
