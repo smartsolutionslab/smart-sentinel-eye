@@ -6,9 +6,8 @@ namespace SmartSentinelEye.EventIngestion.Application.Ingress;
 /// <c>System.Threading.Channels.Channel&lt;T&gt;</c> with 5 000 slots.
 ///
 /// <para>
-/// <see cref="WriteAsync"/> blocks when the channel is full; that delays the
-/// MQTT handler from returning, the broker stops receiving acknowledgements,
-/// and queue depth absorbs the burst (FR-022).
+/// <see cref="WriteAsync"/> blocks when the channel is full (ADR-0175). The
+/// broker's in-flight window normally stops deliveries first.
 /// </para>
 ///
 /// <para>

@@ -26,7 +26,9 @@ public sealed class IngestRetryOptions
     /// How long a delivery may keep failing before it is recorded as a dead
     /// letter and released. Comfortably longer than the sixty seconds SC-001
     /// names, because a deploy or a failover can take minutes and losing the
-    /// plant's events to it would defeat the feature.
+    /// plant's events to it would defeat the feature. <c>mosquitto.conf</c>'s
+    /// <c>max_queued_messages</c> holds this window at the rated rate, so
+    /// change both together.
     /// </summary>
     public TimeSpan MaximumRetryWindow { get; set; } = TimeSpan.FromMinutes(5);
 

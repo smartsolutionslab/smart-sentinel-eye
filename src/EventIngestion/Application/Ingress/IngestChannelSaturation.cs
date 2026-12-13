@@ -28,11 +28,12 @@ namespace SmartSentinelEye.EventIngestion.Application.Ingress;
 /// <para>
 /// Neither gauge answers "stuck" by itself. A quiet feed with nothing to
 /// deliver (an idle night shift) produces the exact same climbing
-/// time-since-last-write as a genuinely dead persistence loop — the two look
-/// identical on that series alone. Tell them apart by reading it together
-/// with the depth gauge: climbing time-since-last-write <em>and</em> depth at
-/// or near capacity together mean stuck; climbing time-since-last-write with
-/// low depth just means quiet.
+/// time-since-last-write as a genuinely dead persistence loop. Tell them apart
+/// by reading it together with the depth gauge. A stall does not fill the
+/// channel: depth stays flat at roughly the broker's in-flight window less what
+/// the loop carries (about 800-1 000, up to 2 000 if the loop is dead), never
+/// near 5 000. Stuck is time-since-last-write climbing <em>with</em> deliveries
+/// still in the channel; quiet is the same climb with an empty channel.
 /// </para>
 /// </summary>
 public static class IngestChannelSaturation

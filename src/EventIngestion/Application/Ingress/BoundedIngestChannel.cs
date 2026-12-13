@@ -7,11 +7,12 @@ namespace SmartSentinelEye.EventIngestion.Application.Ingress;
 /// <summary>
 /// Bounded channel buffering deliveries between the broker ingress and the
 /// persistence loop (spec 006 FR-021). 5 000 slots per instance.
-/// <c>FullMode = Wait</c> — <see cref="WriteAsync"/> blocks the caller, which
-/// is what makes the MQTT subscriber stop taking deliveries when the channel
-/// saturates and lets the broker hold queue depth (FR-022). ADR-0175 records
-/// this as a decision, not an inferred default; a blocked write's wait is
-/// reported through <see cref="IngestChannelSaturation"/>.
+/// <c>FullMode = Wait</c> (ADR-0175) — <see cref="WriteAsync"/> blocks the
+/// caller rather than dropping. It is a backstop, not the brake: the MQTT
+/// handler is the only writer and the channel holds only unacknowledged
+/// deliveries, so the broker's 2 000-delivery in-flight window stops deliveries
+/// long before 5 000 slots fill. A blocked write's wait is reported through
+/// <see cref="IngestChannelSaturation"/>.
 ///
 /// <para>
 /// Single reader, so per-source order is preserved end to end: the broker
