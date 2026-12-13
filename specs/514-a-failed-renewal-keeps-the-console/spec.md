@@ -4,8 +4,17 @@
 
 **Created**: 2026-12-13
 
-**Status**: Draft, ready for plan. No `[NEEDS CLARIFICATION]` markers remain; three marked assumptions (A1 to A3) stand in for
-them.
+**Status**: Revision 2 (2026-12-13), ready for plan. No `[NEEDS CLARIFICATION]` markers remain; three marked assumptions (A1 to A3)
+stand in for them.
+
+**Revision 2, and why.** Revision 1 kept the console mounted past a refused renewal and left expiry to the next refused request. The
+adversarial pass (`83994764`) found what that costs. MediaMTX authorises a WHEP reader only when its session starts
+(`src/AppHost/Resources/mediamtx.yml:54-55`, `authMethod: http`), nothing in the console polls, and so after revision 1 an unattended
+camera page would stream live video **indefinitely past the token's expiry**. Today the refused renewal at 59 minutes unmounts the
+console, and the stream with it. That is accidental, but it is a bound, and this slice must not remove it. Revision 2 adds FR-006: once
+the token expires after its automatic renewal was refused, the console ends on "Session expired" without waiting for a request. That
+unmounts every page, and every WHEP session closes with it. Premise row 12, US1 scenarios 7 and 8, the first edge case, A2, SC-006 and
+SC-007 and the phase-5 procedure change with it, and three pre-existing gaps are recorded as follow-ups.
 
 **Issue**: #3303. **Lane**: autonomous (ADR-0144), `agent:ready`. **Phase-4a colour**: red (behaviour-changing).
 
@@ -44,9 +53,11 @@ Library behaviour was read in the published packages at the exact pinned version
 | 10 | *(found here)* A renewal **started by a 401** also unmounts the console, even when it succeeds | **True, read in source** | `AuthGate`'s renewer calls `auth.signinSilent()` (`App.tsx:31-36`), the provider's wrapped navigator method, which dispatches `NAVIGATOR_INIT` (`isLoading: true`) for its whole duration. `App.tsx:54` then returns "Signing in…" in place of the console. This is the path a failed automatic renewal hands the session to (row 3), so a failed renewal followed by a recoverable one still loses the operator's unsaved work. |
 | 11 | *(precedent)* The kiosk already has both guards | **True** | `apps/kiosk-web/src/App.tsx:54` (`auth.isLoading && !auth.isAuthenticated`, spec 439, commit `29968a0d`: "keep the wall mounted while a signed-in display renews silently") and `:73` (`auth.error !== undefined && !auth.isAuthenticated`, spec 051). The console never received either. |
 
+| 12 | *(revision 2)* An established stream outlives the token that admitted it | **True, read in source and config** | MediaMTX calls the authorisation hook when a WHEP session opens (`mediamtx.yml:54-55`); an established peer connection is not re-checked. The console's streams are `useWhepSession` sessions: `CameraViewer` on the cameras remote's detail page (`apps/management-cameras/src/features/cameras/CameraDetailViewer.tsx`) and `FrameGrabber` in the layout tile view and the overlay editor (`apps/management-web/src/features/layouts/tileView/TileView.tsx`, `features/overlays/OverlayDraftForm.tsx`). All three are mounted inside `RoutedApp`. Unmounting one closes its peer connection and sends the WHEP `DELETE` (`useWhepSession.ts` cleanup → `WhepClient.close()`; guarded by `CameraViewer.test.tsx`, "Aborts the session and releases it on unmount"). Nothing in the console polls, so nothing else ends a stream on an unattended page. |
+
 **What the realm values mean for this slice.** With today's realm a console renewal at 59 minutes **cannot** succeed, so this slice
 alone changes *how* the hour ends, not *when*: today it ends at 59 minutes on "Sign-in failed" with no way back to the page; after
-this slice it ends at the first refused request after 60 minutes on "Session expired", whose *Sign in* returns to the same page.
+this slice it ends at 60 minutes, when the token expires, on "Session expired", whose *Sign in* returns to the same page.
 Making the session outlast the hour is a realm decision, split out below.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -81,17 +92,30 @@ and check the same.
 5. *(bad request: no session)* **Given** no operator has signed in yet and the sign-in callback fails, **When** the console renders,
    **Then** it shows "Sign-in failed" with *Try again*, as today.
 6. **Given** a first load, **When** the stored session has not been read yet, **Then** the console shows "Signing in…", as today.
+7. *(auth, revision 2)* **Given** the automatic renewal was refused and the operator is idle on a page that streams a camera,
+   **When** the access token expires, **Then** the console shows "Session expired" without waiting for any request, every page and
+   every stream it held is gone, and *Sign in* returns to that page.
+8. *(conflict, revision 2)* **Given** the access token expires while its automatic renewal is still in flight (a laptop waking up
+   fires both timers at once), **When** that renewal is granted, **Then** the console stays as it was; **when** it is refused, **then**
+   the console shows "Session expired". Expiry and the renewal's verdict may arrive in either order.
 
 ### Edge Cases
 
-- **The token expires with no request in flight** (an idle page). The console keeps showing its last screen; the operator's next
-  action is refused and reaches "Session expired" through scenario 4. See assumption A2 for why expiry is not escalated on a timer.
-  **This is a visible change, and phase 6 reviews it for security.** Today the failed renewal at 59 minutes replaces the console with
-  "Sign-in failed", so data already on screen is hidden about a minute *before* the token expires. That is an accident of the defect,
-  not a designed control. After this slice, an unattended console keeps showing what it already loaded until its next request. The
-  data is what this operator was authorised to read, nothing new can be fetched, and the layouts, overlays, audit and variables list
-  pages refetch on focus (spec 317), so the operator's return is a request that ends on "Session expired". Locking an unattended
-  workstation is the operating system's job, not an OIDC session's.
+- **The token expires on an unattended console** (no request in flight). **Phase 6 reviews this for security.**
+  - *Before this slice*, the refused renewal at T − 60 s replaces the console with "Sign-in failed". As an accident of the defect, that
+    also hides what was on screen and closes every stream about a minute before the token expires.
+  - *After revision 1*, the console would have stayed mounted past T. The REST data on screen is what this operator was authorised to
+    read, and nothing new can be fetched. But **an established WHEP stream keeps playing indefinitely** (premise 12), so revision 1
+    removed the bound.
+  - *After revision 2*, the console stays mounted until T and ends on "Session expired" at T (FR-006). That hides the data and closes
+    every stream. Media and data are bounded by the token's own expiry, which is the instant MediaMTX would stop admitting a new
+    session on it. In practice that is T plus the library's timer granularity. Its expired timer is armed for T + 1 s and polled every
+    5 s, so the screen changes at most about 6 s after T. A browser that throttles timers in a hidden tab delays this, but it delays
+    the renewal timer that bounded the stream before by just as much.
+- **The token expires while the renewal never answers.** An identity provider that times out, rather than refusing, raises no
+  renewal error: `oidc-client-ts` retries a timed-out automatic renewal every 5 s without limit (`maxSilentRenewTimeoutRetries` is
+  unset). FR-006 then has no refusal to act on, and streams play until the operator's next request. **This is the same as before
+  this slice**, where the same loop raised no error and no screen either. It is recorded as follow-up O4, not closed here.
 - **A burst of refused requests during one renewal.** The gateway's single in-flight renewal (`renewSessionOnce`) already makes them
   share one attempt; the console must end on one "Session expired", never "Sign-in failed".
 - **A refused automatic renewal followed by a successful 401 renewal.** `USER_LOADED` clears `error`; the console carries on.
@@ -110,8 +134,14 @@ and check the same.
   current path as `returnTo` (spec 011 FR-012 and FR-014; unchanged, guarded here).
 - **FR-004 (US1)**: The first-load screens, "Signing in…" before the session is read and "Sign-in failed" for a failed sign-in with
   no session, MUST behave as today.
-- **FR-005**: This slice MUST NOT change the realm file, any client's token or session lifetime, `oidcConfig`, or the gateway
-  client. The gate's conditions in `App.tsx` are the whole production change.
+- **FR-005**: This slice MUST NOT change the realm file, any client's token or session lifetime, `oidcConfig`, the gateway client,
+  anything under `apps/shared`, the cameras remote (`apps/management-cameras`) or `apps/kiosk-web`. `AuthGate` in
+  `apps/management-web/src/App.tsx` is the whole production change.
+- **FR-006 (US1, revision 2)**: When the access token's expiry is reached and the provider's **automatic** renewal of that token was
+  refused, the console MUST show "Session expired" without waiting for a request. Its *Sign in* carries the current path as
+  `returnTo`, as in FR-003. Showing that screen unmounts every page, and every WHEP session closes with it (premise 12). The two
+  facts may arrive in either order: an expiry while the renewal is still in flight waits for its verdict. A granted renewal (the
+  provider's `userLoaded`) clears the expiry. The rule does not end the OIDC session, sign out, or attempt another renewal.
 
 ### Key Entities
 
@@ -131,6 +161,15 @@ None. No data, contract or persisted state changes.
 - **SC-005** (phase 5, on the dev stack): with the console's stored token made to need renewal and the token endpoint answering
   `invalid_grant`, an operator's typed but unsaved input in an open editor is still there after the renewal is refused; a refused
   request afterwards ends on "Session expired", and signing in returns to the same page.
+- **SC-006** (revision 2): Against the real provider and `UserManager`, a console whose automatic renewal was refused ends on
+  "Session expired" when its token expires, with no request made, and a stand-in for a stream mounted in the routed tree has been
+  unmounted. Observed **red** on unfixed code ("Sign-in failed") **and** on revision 1's fix alone (the console and the stand-in are
+  still mounted past expiry). The second red is the evidence that this test guards the adversary's finding.
+- **SC-007** (revision 2): An expiry that arrives while the automatic renewal is in flight ends on "Session expired" if that renewal
+  is refused (red before) and leaves the console untouched if it is granted (green before and after).
+- **SC-008** (phase 5, revision 2): on the dev stack, a camera detail page streaming live, with its renewal refused, ends on
+  "Session expired" within about 6 s of the stored token's expiry. The browser's network log shows the WHEP `DELETE`, and the video
+  stops.
 
 ## Independent end-to-end test procedure (phase 5)
 
@@ -150,16 +189,31 @@ On the running dev stack, in Playwright (an ad-hoc script; no committed spec, se
 
 The token stays valid at the API until step 7 (its real `exp` is an hour away), which is exactly the issue's window.
 
+Revision 2 adds a second run, for FR-006 and SC-008:
+
+8. Sign in again, keep the token route refusing, and rewrite `expires_at` to now + 90 s as in step 3. Reload, then open a camera's
+   detail page and wait until its viewer reads *Live*.
+9. Make no request. Wait on a condition: the *Session expired* heading appears. It should do so about 30 s after the refused
+   renewal, and within about 6 s of the stored `expires_at`.
+10. Observe: the network log holds a `DELETE` to that viewer's WHEP session URL, and no video element remains. *Sign in* lands on the
+    same camera page. (Before revision 2, the page and its video would still be playing.)
+
+The rewritten `expires_at` drives the console's own expiry handling. MediaMTX still holds a valid token, so this observes the
+console closing the stream itself, which is the property FR-006 adds.
+
 ## Assumptions
 
 - **A1 (marked guess)**: A refused automatic renewal is **not announced** to the operator: no banner and no toast. While the token is
   valid there is nothing for them to do, and the moment action is needed the expiry path says so. Announcing it would be new UX that
   no requirement asks for.
-- **A2 (marked guess, with a reason)**: Expiry is detected by the next refused request, not by a timer at the token's `exp`. Spec 011's
-  plan (US3) said `addAccessTokenExpired` would route to the expiry path; it was never built for the console, and this slice does not
-  build it. After a sleep or a suspended tab, `oidc-client-ts`'s expiring and expired timers both fire on their next tick, so
-  escalating on "expired" would end a session that the renewal started at the same instant is about to save. The 401 path renews
-  first and escalates only on a real refusal.
+- **A2 (revised in revision 2)**: Expiry escalates on the library's `accessTokenExpired` event only once the automatic renewal has been
+  **refused** (FR-006). Otherwise it is left to the next refused request. Spec 011's plan (US3) routed `accessTokenExpired` to the
+  expiry path unconditionally, and that was never built for the console. Unconditional is wrong: after a sleep or a suspended tab,
+  `oidc-client-ts`'s expiring and expired timers both fire on their next tick, and escalating on "expired" alone would end a session
+  that the renewal started at that same instant is about to save. Waiting for the renewal's verdict keeps that case safe and still
+  bounds every stream at expiry. Making one more renewal attempt at T was also rejected: it would only help after a transient failure,
+  and only once the realm lets renewals succeed at all (F1), and it would stream past expiry for a renewal round trip, up to the
+  10 s request timeout.
 - **A3**: The realm stays as it is in this slice, so the console session still ends at about one hour (see the note under the
   premise table). The improvement is that it ends on "Session expired" with the page remembered.
 
@@ -186,3 +240,21 @@ The token stays valid at the API until step 7 (its real `exp` is an hour away), 
 - **"Try again" carrying `returnTo`.** After FR-001, "Sign-in failed" is reached only with no authenticated operator. In this console
   that means a failed first sign-in, landing on `/?code=…`, where the path is `/` anyway. Unchanged.
 - **SignalR hubs escalating an expired token to "Session expired".** Pre-existing; not affected by this slice.
+- **Closing media without ending the console** (the adversary's first option): stop every WHEP session at expiry but keep the console
+  mounted. Rejected for this slice. It would need a stop signal reaching three stream sites in two separately built apps, one of
+  them the federated cameras remote, and so a new hook in `apps/shared`. It would need a resume path for a later granted renewal. It
+  would still leave the REST data on screen past expiry, under a console that cannot do anything. FR-006 bounds media at the same
+  instant, adds the data bound, and changes one file.
+
+### Pre-existing gaps found on the way (follow-ups; not changed here)
+
+- **O2**: a WHEP `POST` answered 401 goes back on the jittered backoff ladder forever and never reaches "Session expired"
+  (`apps/shared/src/ui/composites/useWhepSession.ts:407-413`). This is by design today: renewal is owned by the stream read's 401
+  handling (ADR-0133). But a viewer whose token cannot be renewed retries every 15 s until it is unmounted. It is shared code that
+  the kiosk also runs, so it falls under #3304's territory as well as the console's.
+- **O3**: `LayoutLifecycleHub` is mapped with no `CloseOnAuthenticationExpiration`
+  (`src/LayoutComposition/Api/Program.cs:54`; no occurrence anywhere in `src`). An established SignalR connection therefore outlives
+  its token on the server side, whatever the client does.
+- **O4**: a timed-out automatic renewal is retried every 5 s without limit and raises no error (`maxSilentRenewTimeoutRetries` is
+  unset in `oidcConfig`). An identity provider that times out, rather than refusing, therefore never triggers FR-006, and an
+  unattended console streams past expiry until its next request. Same as before this slice.
