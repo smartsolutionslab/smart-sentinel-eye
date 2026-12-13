@@ -329,8 +329,15 @@ public class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture aspire, I
             {
                 _ = Task.Run(async () =>
                 {
-                    var refetched = await Admin.GetFromJsonAsync<JsonElement>($"/layouts/{Layout}");
-                    Refetch.TrySetResult(refetched);
+                    try
+                    {
+                        var refetched = await Admin.GetFromJsonAsync<JsonElement>($"/layouts/{Layout}");
+                        Refetch.TrySetResult(refetched);
+                    }
+                    catch (Exception exception)
+                    {
+                        Refetch.TrySetException(exception);
+                    }
                 });
             }
         }
