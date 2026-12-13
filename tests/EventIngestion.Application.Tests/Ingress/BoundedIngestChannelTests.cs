@@ -105,9 +105,9 @@ public class BoundedIngestChannelTests
         BoundedIngestChannel channel = new(capacity: 1);
         await channel.WriteAsync(Delivery("1"), CancellationToken.None);
 
-        // Blocks because the channel is full. This is the backpressure the
-        // broker feels: the handler stops returning, the in-flight window
-        // fills, and queue depth absorbs the burst (FR-022, ADR-0175).
+        // Blocks because the channel is full: a backstop, not the brake. The
+        // broker's in-flight window normally stops deliveries long before the
+        // channel fills; past it the broker queues for us, then drops.
         var pending = channel.WriteAsync(Delivery("2"), CancellationToken.None);
         pending.IsCompleted.ShouldBeFalse();
 

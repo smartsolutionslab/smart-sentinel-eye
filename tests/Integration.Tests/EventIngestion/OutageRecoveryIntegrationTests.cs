@@ -73,6 +73,38 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         distinct.ShouldBe(total, "a redelivered event was stored twice");
     }
 
+    [Fact]
+    public async Task An_outage_that_outlasts_the_brokers_default_queue_still_loses_no_event()
+    {
+        const int burst = 8_000;
+        var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
+
+        await DropStorageAsync();
+        output.WriteLine($"dropped events_{Fab} — writes for this fab now fail");
+
+        try
+        {
+            await PublishAsync($"fab/{Fab}/plc/dev-1", kind, burst);
+            output.WriteLine($"published {burst} events while storage was away");
+
+            await Task.Delay(TimeSpan.FromSeconds(8));
+            var duringOutage = await CountAsync(kind);
+            output.WriteLine($"stored during the outage: {duringOutage}");
+            duringOutage.ShouldBe(0, "the outage has to be real for the rest to mean anything");
+        }
+        finally
+        {
+            await RestoreStorageAsync();
+            output.WriteLine($"restored events_{Fab} — storage is possible again");
+        }
+
+        (var total, var distinct) = await WaitForAsync(kind, burst, TimeSpan.FromSeconds(180));
+        output.WriteLine($"after recovery: count={total} distinct={distinct}");
+
+        total.ShouldBe(burst, "the broker dropped events it should have queued through the outage");
+        distinct.ShouldBe(total, "a redelivered event was stored twice");
+    }
+
     /// <summary>
     /// Polls rather than sleeping a fixed time, so a slow recovery reads as a
     /// slow pass instead of a mysterious failure — and so the failure message
