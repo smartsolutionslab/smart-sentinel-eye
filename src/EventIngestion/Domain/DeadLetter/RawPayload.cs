@@ -25,12 +25,9 @@ namespace SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 ///
 /// <para>
 /// <b>Empty is allowed</b>, matching <c>Capture</c>'s existing <c>IsNotNull()</c>
-/// guard. An earlier draft of this type refused emptiness on the reasoning that
-/// an empty payload discards the evidence. That is backwards: the topic and the
-/// rejection reason are the evidence, and an empty body is itself a finding.
-/// It is also reachable: a zero-length MQTT delivery is exactly the sort of
-/// malformed message that gets rejected, so <see cref="FromBody"/> must accept
-/// it. The invariant would have suppressed the evidence it was meant to protect.
+/// guard. The topic and the rejection reason are the evidence, an empty body is
+/// itself a finding, and a zero-length MQTT delivery is a reachable malformed
+/// message, so <see cref="FromBody"/> must accept it.
 /// </para>
 ///
 /// <para>
