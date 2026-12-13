@@ -134,8 +134,10 @@ Each domain event above is translated to an integration event by an Application-
 | `OverlayHighlightRequestedV1` (published by Automation, `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:180`) | `src/Shared.Contracts/LayoutComposition/OverlayHighlightRequestedV1.cs` | `src/LayoutComposition/Application/EventHandlers/OverlayHighlightRequestedV1Handler.cs:21` |
 | `WallSceneSwitchRequestedV1` (published by Automation, `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:196`) | `src/Shared.Contracts/LayoutComposition/WallSceneSwitchRequestedV1.cs` | `src/LayoutComposition/Application/EventHandlers/WallSceneSwitchRequestedV1Handler.cs:37` |
 | `WallSceneChangedV1` (published by this context too) | `src/Shared.Contracts/LayoutComposition/WallSceneChangedV1.cs` | `src/LayoutComposition/Application/EventHandlers/WallSceneChangedV1Handler.cs:26` |
+| `LayoutRevisionPublishedV2` (published by this context too) | `src/Shared.Contracts/LayoutComposition/LayoutRevisionPublishedV2.cs` | `src/LayoutComposition/Application/EventHandlers/LayoutRevisionPublishedV2Handler.cs` |
+| `LayoutRevisionArchivedV1` (published by this context too) | `src/Shared.Contracts/LayoutComposition/LayoutRevisionArchivedV1.cs` | `src/LayoutComposition/Application/EventHandlers/LayoutRevisionArchivedV1Handler.cs` |
 
-The first four consumed handlers relay onto the SignalR hub through `ILayoutLifecycleBroadcaster`; `WallSceneSwitchRequestedV1Handler` applies a switch to the `Wall`. Their roles are taken from the handlers' own doc comments (for example `src/LayoutComposition/Application/EventHandlers/WallSceneChangedV1Handler.cs:10`).
+The first four consumed handlers, and the three same-context relays (`WallSceneChangedV1`, `LayoutRevisionPublishedV2`, `LayoutRevisionArchivedV1`), relay onto the SignalR hub through `ILayoutLifecycleBroadcaster`; `WallSceneSwitchRequestedV1Handler` applies a switch to the `Wall`. The same-context relays send their frame only after the outbox releases the event, so a frame never announces an uncommitted write. Their roles are taken from the handlers' own doc comments (for example `src/LayoutComposition/Application/EventHandlers/WallSceneChangedV1Handler.cs:10`).
 
 ## Repositories and services
 
