@@ -131,7 +131,7 @@ internal sealed class ParseFailureRecorder : IDisposable
         {
             logger.DeadLetterCaptureFailed(ex, delivery.Topic.Value, ex.Message);
 
-            _ = Track(RetryAsync(delivery, completion, captured));
+            _ = Track(RetryOffDispatchAsync(delivery, completion, captured));
             return;
         }
 
@@ -164,14 +164,31 @@ internal sealed class ParseFailureRecorder : IDisposable
         await deadLetters.SaveAsync(cancellationToken);
     }
 
+    // A zero backoff would otherwise run the retry on the dispatch task, which the first attempt holds.
+    private async Task RetryOffDispatchAsync(
+        UnparseableDelivery delivery,
+        IIngestCompletion completion,
+        long captured)
+    {
+        await Task.Yield();
+        await RetryAsync(delivery, completion, captured);
+    }
+
+    private async Task ReleaseRecordedAsync(
+        IIngestCompletion completion,
+        string topic,
+        int attempts,
+        long captured)
+    {
+        logger.ParseFailureRecordedAfterRetry(topic, attempts);
+        await ReleaseAsync(completion, topic, captured);
+    }
+
     private async Task RetryAsync(
         UnparseableDelivery delivery,
         IIngestCompletion completion,
         long captured)
     {
-        // Keeps the retry off the dispatch task even when its first delay completes synchronously.
-        await Task.Yield();
-
         var topic = delivery.Topic.Value;
         var backoff = retry.InitialBackoff;
         var since = clock.UtcNow;
@@ -182,8 +199,7 @@ internal sealed class ParseFailureRecorder : IDisposable
         {
             try
             {
-                await Task.Delay(backoff, stoppingToken);
-                if (ConnectionEnded(captured, topic))
+                if (!await WakeOnOwnConnectionAsync(backoff, captured, topic))
                 {
                     return;
                 }
@@ -203,8 +219,7 @@ internal sealed class ParseFailureRecorder : IDisposable
                 continue;
             }
 
-            logger.ParseFailureRecordedAfterRetry(topic, attempts);
-            await ReleaseAsync(completion, topic, captured);
+            await ReleaseRecordedAsync(completion, topic, attempts, captured);
             return;
         }
     }
@@ -219,6 +234,12 @@ internal sealed class ParseFailureRecorder : IDisposable
 
         logger.ParseFailureStillUnrecorded(exception, topic, elapsed);
         return true;
+    }
+
+    private async Task<bool> WakeOnOwnConnectionAsync(TimeSpan backoff, long captured, string topic)
+    {
+        await Task.Delay(backoff, stoppingToken);
+        return !ConnectionEnded(captured, topic);
     }
 
     private bool ConnectionEnded(long captured, string topic)
