@@ -18,7 +18,7 @@ public class LayoutRevisionArchivedDomainEventHandlerTests
     {
         FakeEventBus bus = new();
         FakeLayoutLifecycleBroadcaster broadcaster = new();
-        LayoutRevisionArchivedDomainEventHandler handler = new(bus, broadcaster);
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionArchivedDomainEventHandler>(bus, broadcaster);
 
         var layout = LayoutIdentifier.New();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
@@ -46,7 +46,7 @@ public class LayoutRevisionArchivedDomainEventHandlerTests
     public async Task Stamps_the_archiving_fab_on_the_published_V1()
     {
         FakeEventBus bus = new();
-        LayoutRevisionArchivedDomainEventHandler handler = new(bus, new FakeLayoutLifecycleBroadcaster());
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionArchivedDomainEventHandler>(bus, new FakeLayoutLifecycleBroadcaster());
 
         LayoutRevisionArchivedDomainEvent domainEvent = new(
             Munich, LayoutIdentifier.New(), LayoutRevisionNumber.One, FixedMoment,
