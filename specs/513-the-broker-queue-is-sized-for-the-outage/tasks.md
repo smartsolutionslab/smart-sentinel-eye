@@ -42,7 +42,7 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
 - [ ] **T005** [US1] Commit the tests, separately from any fix: `test(event-ingestion): …`. The commit builds, and its red is the
       evidence. No `--no-verify`, no `Co-Authored-By`. Depends on T002-T004. *Committed as `9c1bf80d` (R1-R4 and the T002 comment). The
       checkbox is left for whoever quotes its red output.*
-- [ ] **T016** [P] [US1] **test-writer**, added in revision 2: R4 reports its drain (plan *R4 reports its drain*, SC-007). In
+- [x] **T016** [P] [US1] **test-writer**, added in revision 2: R4 reports its drain (plan *R4 reports its drain*, SC-007). In
       `OutageRecoveryIntegrationTests.cs`, after `WaitForAsync` and before the `ShouldBe` lines, read the kind's `ingested_at` in order and
       write two lines:
       - `drain: …` (first row to last);
@@ -70,22 +70,22 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
 
 ## Phase 3: Fix (engineers; brief = T003/T004/T006/T016 output; may edit no test file)
 
-- [ ] **T009** [P] [US1] **infra-engineer**: `src/AppHost/mosquitto/mosquitto.conf`. Rewrite `:46-59` into the three settings and the
+- [x] **T009** [P] [US1] **infra-engineer**: `src/AppHost/mosquitto/mosquitto.conf`. Rewrite `:46-59` into the three settings and the
       closing line described in plan §1: `max_inflight_messages 2000` unchanged, `max_queued_messages 300000` and
       `max_queued_bytes 268435456` as plain integers. Do not add `memory_limit` (A-3). Short whys only, with no spec or issue numbers.
       Depends on T008 and T016.
-- [ ] **T010** [P] [US1] **infra-engineer**: comments only, per plan §2 and FR-005.
+- [x] **T010** [P] [US1] **infra-engineer**: comments only, per plan §2 and FR-005.
       - `deploy/helm/mosquitto/values.yaml`: one comment on `resources.limits.memory`. Keep a single `memory:` under `limits` (A-3).
       - `deploy/helm/mosquitto/README.md`: one bullet under *What a real chart would still need*. The production conf the ConfigMap wraps
         must carry the three queue settings at the dev conf's values. Do **not** say "ship the dev `mosquitto.conf`": it listens in
         plaintext and seeds dev passwords.
 
       No value changes and no new conf file. Depends on T008 and T016.
-- [ ] **T011** [P] [US1] **backend-engineer**: the comment corrections in plan §3's table, in `BoundedIngestChannel.cs`,
+- [x] **T011** [P] [US1] **backend-engineer**: the comment corrections in plan §3's table, in `BoundedIngestChannel.cs`,
       `IIngestChannel.cs`, `MqttSubscriberHostedService.cs` (two blocks), `PersistenceLoopHostedService.cs`, `IngestChannelSaturation.cs`
       and `IngestRetryOptions.cs`. Comments only: `git diff` shows no line outside a comment. If #3300 has merged, rebase first and find the
       blocks by text. Depends on T008 and T016.
-- [ ] **T012** [US1] Run:
+- [x] **T012** [US1] Run:
       - R1-R3 and A-3's guards: green;
       - R4: green;
       - A-1 locally: green;
@@ -94,7 +94,7 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
       - `dotnet format --verify-no-changes` on the touched projects.
 
       **Record R4's two drain lines from the green run, with machine and OS** (SC-007). Keep all outputs for the PR. Depends on T009-T011.
-- [ ] **T013** [US1] Commit, each commit building on its own: `fix(apphost): …` (T009 and T010) and `docs(event-ingestion): …` (T011).
+- [x] **T013** [US1] Commit, each commit building on its own: `fix(apphost): …` (T009 and T010) and `docs(event-ingestion): …` (T011).
       No `--no-verify`, no `Co-Authored-By`. Depends on T012.
 
 ## Phase 4: Verify
