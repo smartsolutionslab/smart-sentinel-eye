@@ -70,7 +70,8 @@ public class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IA
         await SaveAsync(third);
         InvalidOperationException planted = new("planted failure for the second rule");
         RecordingLogger logger = new();
-        FailingCache cache = new(new InMemoryRuleCache(), second.Id, planted);
+        InMemoryRuleCache inner = new();
+        FailingCache cache = new(inner, second.Id, planted);
         RuleCacheSeederHostedService seeder = new(new Factory(aspire), cache, logger);
 
         await seeder.StartAsync(CancellationToken.None);
@@ -81,6 +82,14 @@ public class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IA
         errors[0].Exception.ShouldBeSameAs(planted);
         errors.ShouldNotContain(
             entry => entry.Message.Contains(second.Id.ToString(), StringComparison.OrdinalIgnoreCase));
+        // The seeder reads the rows without an ORDER BY, so which rules precede the failing one is the database's
+        // choice; the attempts the cache saw say what "before" and "after" mean for this run.
+        cache.Attempted.ShouldContain(second.Id);
+        cache.Attempted[^1].ShouldBe(second.Id, "the rules after the failing one are never reached");
+        var seededBefore = cache.Attempted.Where(identifier => identifier != second.Id).ToList();
+        inner.Count.ShouldBe(seededBefore.Count);
+        inner.LookupActive(Fab, Source, Kind).Select(rule => rule.Identifier)
+            .ShouldBe(seededBefore, ignoreOrder: true);
     }
 
     private static RuleAggregate ActiveRule(string name, RuleAction action)
@@ -113,6 +122,8 @@ public class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IA
 
     private sealed class FailingCache(IRuleCache inner, RuleIdentifier failing, Exception failure) : IRuleCache
     {
+        public List<RuleIdentifier> Attempted { get; } = [];
+
         public int Count => inner.Count;
 
         public IReadOnlyList<CompiledRule> LookupActive(FabIdentifier fab, string triggerSource, string triggerKind) =>
@@ -120,6 +131,7 @@ public class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IA
 
         public void Upsert(RuleAggregate rule)
         {
+            Attempted.Add(rule.Id);
             if (rule.Id == failing)
             {
                 throw failure;

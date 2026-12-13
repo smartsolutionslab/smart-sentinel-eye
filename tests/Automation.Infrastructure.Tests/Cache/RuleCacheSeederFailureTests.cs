@@ -28,8 +28,8 @@ public class RuleCacheSeederFailureTests
     public async Task Cancellation_during_seeding_propagates_and_is_not_logged_as_a_failure()
     {
         RecordingLogger logger = new();
-        RuleCacheSeederHostedService seeder = new(
-            new ThrowingFactory(new OperationCanceledException()), new InMemoryRuleCache(), logger);
+        ThrowingFactory cancelled = new(new OperationCanceledException());
+        RuleCacheSeederHostedService seeder = new(cancelled, new InMemoryRuleCache(), logger);
 
         await Should.ThrowAsync<OperationCanceledException>(() => seeder.StartAsync(CancellationToken.None));
 
