@@ -16,9 +16,10 @@ internal sealed record UnparseableDelivery(
 
 /// <summary>
 /// Records an unparseable delivery as a dead letter, then releases it. The
-/// first attempt is inline; a failure is retried in the background so the
-/// MQTT dispatch task is never held, because the broker resends an
-/// unacknowledged delivery only on reconnect.
+/// first attempt is inline, so dispatch is held for it and never for a retry;
+/// a failure is retried in the background because the broker resends an
+/// unacknowledged delivery only on reconnect. A delivery is released only on
+/// the connection that delivered it.
 /// </summary>
 internal sealed class ParseFailureRecorder : IDisposable
 {
@@ -33,6 +34,11 @@ internal sealed class ParseFailureRecorder : IDisposable
 
     private readonly ConcurrentDictionary<Task, byte> pending = new();
 
+    // Never disposed: a retry whose write lands after Dispose still takes it.
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    private long generation;
+
     public ParseFailureRecorder(
         IServiceScopeFactory scopeFactory,
         IngestRetryOptions retry,
@@ -46,40 +52,49 @@ internal sealed class ParseFailureRecorder : IDisposable
         stoppingToken = stopping.Token;
     }
 
-    public async Task RecordAsync(UnparseableDelivery delivery, IIngestCompletion completion)
+    public Task RecordAsync(UnparseableDelivery delivery, IIngestCompletion completion)
     {
         Ensure.That(delivery).IsNotNull();
         Ensure.That(completion).IsNotNull();
 
-        try
-        {
-            await AttemptAsync(delivery, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.DeadLetterCaptureFailed(ex, delivery.Topic.Value, ex.Message);
+        var captured = Volatile.Read(ref generation);
 
-            var task = RetryAsync(delivery, completion);
-            pending.TryAdd(task, 0);
-            _ = task.ContinueWith(
-                ended => pending.TryRemove(ended, out _),
-                TaskScheduler.Default);
-            return;
-        }
+        // Tracked before the write can begin: StopAsync may run the moment the write signals that it started.
+        TaskCompletionSource tracked = new();
+        var work = FirstAttemptAsync(delivery, completion, captured, tracked.Task);
+        Track(work);
+        tracked.SetResult();
 
-        await completion.AbandonedAsync(CancellationToken.None);
+        return work;
     }
 
-    public Task BeginConnectionAsync(CancellationToken cancellationToken)
+    public async Task BeginConnectionAsync(CancellationToken cancellationToken)
     {
-        _ = (pending, cancellationToken);
-        throw new NotImplementedException();
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            Interlocked.Increment(ref generation);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     public async Task StopAsync()
     {
         await CancelOnceAsync();
-        await Task.WhenAll(pending.Keys);
+
+        while (true)
+        {
+            var running = pending.Keys.Where(task => !task.IsCompleted).ToArray();
+            if (running.Length == 0)
+            {
+                return;
+            }
+
+            await Task.WhenAll(running);
+        }
     }
 
     public void Dispose()
@@ -100,6 +115,38 @@ internal sealed class ParseFailureRecorder : IDisposable
         }
     }
 
+    private async Task FirstAttemptAsync(
+        UnparseableDelivery delivery,
+        IIngestCompletion completion,
+        long captured,
+        Task tracked)
+    {
+        await tracked;
+
+        try
+        {
+            await AttemptAsync(delivery, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.DeadLetterCaptureFailed(ex, delivery.Topic.Value, ex.Message);
+
+            _ = Track(RetryAsync(delivery, completion, captured));
+            return;
+        }
+
+        await ReleaseAsync(completion, delivery.Topic.Value, captured);
+    }
+
+    private Task Track(Task task)
+    {
+        pending.TryAdd(task, 0);
+        _ = task.ContinueWith(
+            ended => pending.TryRemove(ended, out _),
+            TaskScheduler.Default);
+        return task;
+    }
+
     private async Task AttemptAsync(UnparseableDelivery delivery, CancellationToken cancellationToken)
     {
         var (topic, fab, payload, reason) = delivery;
@@ -117,8 +164,14 @@ internal sealed class ParseFailureRecorder : IDisposable
         await deadLetters.SaveAsync(cancellationToken);
     }
 
-    private async Task RetryAsync(UnparseableDelivery delivery, IIngestCompletion completion)
+    private async Task RetryAsync(
+        UnparseableDelivery delivery,
+        IIngestCompletion completion,
+        long captured)
     {
+        // Keeps the retry off the dispatch task even when its first delay completes synchronously.
+        await Task.Yield();
+
         var topic = delivery.Topic.Value;
         var backoff = retry.InitialBackoff;
         var since = clock.UtcNow;
@@ -130,6 +183,11 @@ internal sealed class ParseFailureRecorder : IDisposable
             try
             {
                 await Task.Delay(backoff, stoppingToken);
+                if (ConnectionEnded(captured, topic))
+                {
+                    return;
+                }
+
                 attempts++;
                 await AttemptAsync(delivery, stoppingToken);
             }
@@ -145,7 +203,8 @@ internal sealed class ParseFailureRecorder : IDisposable
                 continue;
             }
 
-            await ReleaseAsync(completion, topic, attempts);
+            logger.ParseFailureRecordedAfterRetry(topic, attempts);
+            await ReleaseAsync(completion, topic, captured);
             return;
         }
     }
@@ -162,17 +221,40 @@ internal sealed class ParseFailureRecorder : IDisposable
         return true;
     }
 
-    private async Task ReleaseAsync(IIngestCompletion completion, string topic, int attempts)
+    private bool ConnectionEnded(long captured, string topic)
     {
-        logger.ParseFailureRecordedAfterRetry(topic, attempts);
+        if (Volatile.Read(ref generation) == captured)
+        {
+            return false;
+        }
 
+        logger.ParseFailureConnectionEnded(topic);
+        return true;
+    }
+
+    // Held across the acknowledgement so it is sent, or fails, before the next connection exists.
+    private async Task ReleaseAsync(IIngestCompletion completion, string topic, long captured)
+    {
+        await gate.WaitAsync(CancellationToken.None);
         try
         {
-            await completion.AbandonedAsync(CancellationToken.None);
+            if (ConnectionEnded(captured, topic))
+            {
+                return;
+            }
+
+            try
+            {
+                await completion.AbandonedAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.ParseFailureReleaseFailed(ex, topic);
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            logger.ParseFailureReleaseFailed(ex, topic);
+            gate.Release();
         }
     }
 }
