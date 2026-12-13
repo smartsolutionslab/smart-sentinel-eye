@@ -86,6 +86,7 @@ public class LayoutCompositionRegistrationCharacterisationTests
         "Scoped LayoutRevisionArchivedV1Handler -> LayoutRevisionArchivedV1Handler",
         "Scoped IEventBus -> OutboxEventBus<LayoutCompositionDbContext>",
         "Scoped ITransactionalCommit -> OutboxTransactionalCommit<LayoutCompositionDbContext>",
+        "Singleton IHostedService -> LayoutRelayWarmUpHostedService",
     ];
 
     private static ServiceDescriptor[] CaptureComposedRegistrations()
