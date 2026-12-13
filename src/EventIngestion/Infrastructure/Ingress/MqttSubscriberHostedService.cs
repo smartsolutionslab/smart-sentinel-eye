@@ -20,10 +20,9 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
 /// the channel and runs the dedup + persist + publish.
 ///
 /// <para>
-/// When the channel is full the call to
-/// <see cref="IIngestChannel.WriteAsync"/> blocks; that delays the
-/// MQTTnet handler from returning, the broker stops getting ACKs,
-/// queue depth absorbs the burst per spec FR-022.
+/// Nothing is acknowledged until it is stored, so the broker's in-flight
+/// window bounds what this process holds. Beyond it the broker queues for us up
+/// to the limits in <c>mosquitto.conf</c>, then drops.
 /// </para>
 ///
 /// <para>
@@ -155,10 +154,8 @@ public sealed class MqttSubscriberHostedService(
             return;
         }
 
-        // WriteAsync blocks when the bounded channel is full — the handler stops
-        // returning, the broker's in-flight window fills, and queue depth
-        // absorbs the burst (FR-022). That backpressure now matters more, not
-        // less: the window is what the acknowledgement is holding open.
+        // May block only on a full channel, which the broker's in-flight window
+        // normally prevents.
         await channel.WriteAsync(
             new IngestDelivery(result.Envelope, new MqttDeliveryCompletion(args)),
             CancellationToken.None);

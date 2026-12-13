@@ -59,12 +59,10 @@ public sealed partial class PersistenceLoopHostedService(
     public const int BatchSize = 200;
 
     /// <summary>
-    /// How many failing deliveries may be held before arrivals stop being
-    /// taken. Real backpressure rather than a limit nobody reaches: past this
-    /// the channel fills, the broker's in-flight window fills, and the plant is
-    /// slowed — which is the answer FR-013 asks for when the system cannot keep
-    /// up. A fifth of the channel, so the channel still has room to absorb the
-    /// burst the retry is failing on.
+    /// How many failing deliveries may be held. Half the broker's in-flight
+    /// window, so the other half keeps healthy arrivals flowing past what is
+    /// failing. Past it the window fills and the broker queues the rest; the
+    /// plant is not slowed.
     /// </summary>
     public const int MaximumCarried = 1_000;
 
