@@ -9,11 +9,15 @@ token lacks `read:project`. The orchestrator confirms it, and adds it if missing
 **Revision 2** (2026-12-13, after `b9073875`): T001-T008 are done. Phase 2c (T016, T017) is new and runs before the fix, and
 T009-T014 now carry the plan's four contracts. See plan *Revision 2*.
 
+**Revision 3** (2026-12-13, after phase 6 on `dd443845`): T001-T014 and T016-T017 are done. Phase 2d (T018-T021) and Phase 3b
+(T022-T027) are new, and T015 now depends on T027. Phase 6 runs again after T027. See plan *Revision 3* for the decision on each
+finding A-J.
+
 **Roles**:
 
-- **backend-engineer** owns the declarations (T001, T016) and the fix (T009-T014).
-- **test-writer** owns T002-T007 and T017.
-- **test-adversary** owns T008.
+- **backend-engineer** owns the declarations (T001, T016, T018) and the fix (T009-T014, T022-T027).
+- **test-writer** owns T002-T007, T017 and T019-T021.
+- **test-adversary** owns T008. Revision 3 adds no adversary task.
 - **Phase 5** is the orchestrator's `/verify` (T015).
 
 The change touches EventIngestion Domain and Infrastructure only. There is no contract, migration, AppHost, realm, frontend or e2e change.
@@ -24,10 +28,17 @@ the T016 commit. Nothing else may be applied when they are. Their output is quot
 - A compile error is not the red.
 - A test that arrives green is a phase-4 failure: stop and report it, and do not adjust the test.
 - This is not a refactor plus a fix. The code that moves serves only the fix.
+- **Revision 3 has both colours, in separate commits.**
+  - **Red**: V1-V7 and W1-W2 must each be observed failing on the T018 commit, for the cause plan *Tests* states per test.
+  - **Characterisation**: T023's `RawPayload` tidy-up is behaviour-preserving. D1-D10 and
+    `StorableDeadLetterValueObjectAdversarialTests` are its covering tests. They are green before it and must pass **unmodified**
+    after it. An assertion that would need editing means the behaviour moved: stop and report.
 
 **Never touched by the engineer**:
 
-- Every test file listed below, the new fakes, and `tests/Integration.Tests/ci-shards/*.filter`.
+- Every test file listed below, the new fakes, and `tests/Integration.Tests/ci-shards/*.filter`. That includes revision 3's
+  `ParseFailureRecorderReleaseTests.cs` and `MqttSubscriberAcknowledgementTests.cs`.
+- `MqttConnectionLoop.cs` and `MosquittoConnectionFactory.cs`. Revision 3's wiring lives in the subscriber alone.
 - `PersistenceLoopHostedService*.cs` (including `Because()`), `IngestRetryOptions.cs`, `IIngestCompletion.cs`, `DeadLetter.cs`,
   `DeadLetterConfiguration.cs`, `DeadLetterDto.cs`, `EventsEndpoints*.cs` and `EventIngestionInfrastructureModule.cs`.
 - `src/AppHost/mosquitto/*` (that is #3301).
@@ -42,6 +53,8 @@ Format: `[ID] [P?] [Story] Description`.
 - After T001, the test-writer tasks T002, T003 and T004 own disjoint files and run as `[P]`. T005 is `[P]` with them, but it needs the
   one local stack to *run*.
 - The engineer's domain task T009 and infrastructure task T010 own disjoint files and run as `[P]`. T011-T014 run in order.
+- *(Revision 3)* **T018 blocks T019-T020**, which own disjoint files and run as `[P]`. After T021, T022 (recorder and log) and
+  T023 (`RawPayload`) own disjoint files and run as `[P]`. T024 needs T022's `BeginConnectionAsync`.
 
 ## Phase 1: Foundational declarations (backend-engineer)
 
@@ -168,17 +181,98 @@ reads the code against it.
       `src/EventIngestion/Domain` and `src/EventIngestion/Infrastructure`. Domain coverage must stay at or above 90 %. Commit the fix
       (`fix(event-ingestion): …`); it must build on its own. No `--no-verify`, no `Co-Authored-By`. Depends on T013.
 
+## Phase 2d: Revision 3, red first (after phase 6 on `dd443845`, before the fix)
+
+- [ ] **T018** [US2] (backend-engineer) *Declarations only.* In `src/EventIngestion/Infrastructure/Ingress/ParseFailureRecorder.cs`, add
+      `public Task BeginConnectionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();`.
+  - Nothing else changes. Not the subscriber, not `Log.cs`, and no other member. The running code therefore behaves exactly as
+    `dd443845`, which is what makes V5-V7 and W1-W2 red on behaviour.
+  - If the analyzer flags the unused parameter, discard it as T001's stubs did.
+  - `dotnet build -c Release` must be clean.
+  - Commit `chore(event-ingestion): declare the recorder's connection boundary the release tests compile against`. It must build on
+    its own.
+- [ ] **T019** [P] [US2] (test-writer) New `tests/EventIngestion.Infrastructure.Tests/ParseFailureRecorderReleaseTests.cs` with
+      **V1-V7**, exactly as plan *Tests* (revision 3) specifies. The fakes are **copied** into the file as nested private classes,
+      not shared, and `RecordingCompletion` gains `OnAbandoned`. Literals are used, not constants. Every hold is released in a
+      `finally`. Depends on T018.
+- [ ] **T020** [P] [US2] (test-writer) New `tests/EventIngestion.Infrastructure.Tests/MqttSubscriberAcknowledgementTests.cs` with
+      **W1-W2** and the `LoopbackBroker` harness, exactly as plan *Tests* (revision 3) specifies.
+  - Copy `StubHttpClientFactory` and `StubKeycloak` from `MosquittoConnectionFactoryTests`, and a `Ledger` from the adversary's
+    file. Use `Fakes/RecordingLogger<T>` as it is.
+  - Model the socket handling on `MqttClientWasConnectedContractTests`. These are unit tests: no Aspire stack and no shard filter.
+  - Depends on T018. Owns a different file from T019.
+- [ ] **T021** [US2] (test-writer) Run `dotnet test tests/EventIngestion.Infrastructure.Tests` and return the output **verbatim**.
+      Depends on T019 and T020.
+  - V1-V4 must be red on `NotImplementedException`.
+  - V5, V6, V7, W1 and W2 must be red on behaviour, with the messages plan *Tests* gives. W1's failure must show a PUBACK on
+    **connection 2**. W2's must show DISCONNECT with no PUBACK before it.
+  - Every other test must be as it was on T018: green.
+  - A revision-3 test that arrives green, or is red for a reason other than the one stated (a harness that never reads the CONNECT,
+    a timeout in setup), is a stop: report it, and do not adjust the test to pass.
+  - Commit T019-T020 alone (`test(event-ingestion): …`). The commit builds, and its red is the evidence for the PR.
+
+## Phase 3b: Revision 3 fix (backend-engineer; receives T021's output as its brief; may edit none of the test files)
+
+The *Release contract* and the *Connection contract* in plan *Where the change lives* are requirements, as are revision 3's edits to
+steps 1-4 and the *Concurrency contract*.
+
+- [ ] **T022** [P] [US2] Findings A, B, C, E, G and J (logging). Depends on T021.
+  - `src/EventIngestion/Infrastructure/Log.cs`: add `ParseFailureConnectionEnded(this ILogger, string topic)` at Warning, with the
+    exact text in plan *Log.cs*. Change `ParseFailureRecordedAfterRetry`'s text to "Dead letter for topic '{Topic}' recorded after
+    {Attempts} attempts.".
+  - `src/EventIngestion/Infrastructure/Ingress/ParseFailureRecorder.cs`:
+    - `long generation`, captured on entry to `RecordAsync` after the guards.
+    - `SemaphoreSlim gate = new(1, 1)`, **never disposed** (plan step 4). If the Release build objects, stop and report.
+    - `BeginConnectionAsync`: take the gate, increment the generation, release the gate. Nothing else.
+    - One guarded `ReleaseAsync(completion, topic, captured)` under the gate, used by both attempt kinds. If the generation has
+      moved, log `ParseFailureConnectionEnded` and do not acknowledge. Otherwise acknowledge, and if that throws, log
+      `ParseFailureReleaseFailed`. The write is never repeated.
+    - `RecordAsync`'s work tracked in the pending set through the same add-then-remove helper the retries use.
+    - The retry: `await Task.Yield()` first. After each delay, end with `ParseFailureConnectionEnded` if the generation moved. On
+      success, log `ParseFailureRecordedAfterRetry`, then call `ReleaseAsync`.
+    - `StopAsync`: cancel, then wait until nothing in the set is still running, re-reading the set and filtering on `!IsCompleted`.
+    - Correct the class summary: dispatch is held for the first attempt and never for a retry. No spec or issue numbers.
+  - V1-V7 go green, and so do U1-U12 and the recorder adversary file, unmodified.
+- [ ] **T023** [P] [US1] Finding J, `RawPayload`. **Behaviour-preserving, characterisation colour.** Depends on T021, and owns a
+      different file from T022.
+  - `src/EventIngestion/Domain/DeadLetter/RawPayload.cs`: read the marker bytes from `Base64Marker` through a
+    `private static readonly byte[]`, and drop the second `"base64:"u8` literal.
+  - Move `Base64Marker` above the constructor.
+  - Fix the summary's first sentence (verbatim only for text), and merge the two empty-body paragraphs (plan *Domain*).
+  - First run `dotnet test tests/EventIngestion.Domain.Tests` and record it green. Make the change. The same run must be green with
+    no test edited.
+  - Commit alone as `refactor(event-ingestion): …`. It must build on its own.
+- [ ] **T024** [US2] Finding A wiring, and B's order. `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs`, per
+      plan *Infrastructure* (revision 3 bullets). Depends on T022.
+  - In `StartAsync`, attach `ConnectingAsync += OnConnecting` before the loop starts.
+  - `OnConnecting` returns `parseFailures.BeginConnectionAsync(CancellationToken.None)`, with a one-line why.
+  - In `StopAsync`, detach it after `await loop`. Keep `parseFailures.StopAsync()` before `TryDisconnectAsync`.
+  - Leave the field clearing as it is. Do not touch `MqttConnectionLoop` or `MosquittoConnectionFactory`.
+  - W1 and W2 go green.
+- [ ] **T025** [US1, US2] Run `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Infrastructure.Tests tests/Architecture.Tests`.
+      Everything is green, and every test file named in this document is unmodified (`git diff --stat <T021 commit>..HEAD -- tests/`
+      is empty). I1-I4 stay green in CI shard 1. Keep the output for the PR. Depends on T023 and T024.
+- [ ] **T026** [US2] Run plan *Counterfactuals* **7-15**, one at a time. Confirm that the named tests go red and that the ones the plan
+      says stay green do (7 and 8 keep W1 green). Revert, and re-run green. Keep each output for the PR. Depends on T025.
+- [ ] **T027** [US1, US2] `dotnet build -c Release` must be clean with no new warnings. `dotnet format --verify-no-changes` must pass on
+      `src/EventIngestion/Domain` and `src/EventIngestion/Infrastructure`. Domain coverage must stay at or above 90 %, and Application
+      at or above 80 % (ADR-0065). Commit T022 and T024 as `fix(event-ingestion): …`. Each commit must build on its own. No
+      `--no-verify` and no `Co-Authored-By`. The PR body quotes T021's red output and T026's counterfactuals. Depends on T026.
+
 ## Phase 4: Verify (orchestrator, phase 5)
 
-- [ ] **T015** [US1, US2] `/verify` per plan *Verification*: the unit run, I1-I4 in CI shard 1, and the end-to-end steps if `/verify` takes
-      them (a binary delivery listed as base64; a failed write landing after the constraint is dropped, with "recorded after N attempts").
-      CI must also show `MissingPayloadIsDeadLetteredIntegrationTests`, `PoisonDeliveryEscapeIntegrationTests`,
-      `DeadLetterFabScopingIntegrationTests` and `RestartLosesNothingIntegrationTests` green and unmodified. Depends on T014 and the PR.
+- [ ] **T015** [US1, US2] `/verify` per plan *Verification*: the unit run (now including V1-V7 and W1-W2), I1-I4 in CI shard 1, and the
+      end-to-end steps if `/verify` takes them. Those are a binary delivery listed as base64, a failed write landing after the constraint
+      is dropped with "recorded after N attempts", and, optionally, step 4's broker restart. CI must also show
+      `MissingPayloadIsDeadLetteredIntegrationTests`, `PoisonDeliveryEscapeIntegrationTests`, `DeadLetterFabScopingIntegrationTests` and
+      `RestartLosesNothingIntegrationTests` green and unmodified. Depends on **T027** and the PR.
 
 ## Dependencies
 
 ```text
-T001 → (T002 ∥ T003 ∥ T004 ∥ T005) → T006 → T007 → T008 → T016 → T017 → (T009 ∥ T010) → T011 → T012 → T013 → T014 → (PR) → T015
+T001 → (T002 ∥ T003 ∥ T004 ∥ T005) → T006 → T007 → T008 → T016 → T017 → (T009 ∥ T010) → T011 → T012 → T013 → T014
+     → [phase 6 on dd443845 → revision 3]
+     → T018 → (T019 ∥ T020) → T021 → (T022 → T024 ∥ T023) → T025 → T026 → T027 → [phase 6 again] → (PR) → T015
 ```
 
 | Task | Role | Files |
@@ -194,3 +288,9 @@ T001 → (T002 ∥ T003 ∥ T004 ∥ T005) → T006 → T007 → T008 → T016 �
 | T009 | backend-engineer | `Domain/DeadLetter/{RawPayload,DeliveryTopic,RejectionReason}.cs` |
 | T010 | backend-engineer | `Infrastructure/Log.cs`, `Infrastructure/Ingress/ParseFailureRecorder.cs` |
 | T011 | backend-engineer | `Infrastructure/Ingress/MqttSubscriberHostedService.cs` |
+| T018 | backend-engineer | `Infrastructure/Ingress/ParseFailureRecorder.cs` (one stub member) |
+| T019 | test-writer | new `tests/EventIngestion.Infrastructure.Tests/ParseFailureRecorderReleaseTests.cs` |
+| T020 | test-writer | new `tests/EventIngestion.Infrastructure.Tests/MqttSubscriberAcknowledgementTests.cs` |
+| T022 | backend-engineer | `Infrastructure/Log.cs`, `Infrastructure/Ingress/ParseFailureRecorder.cs` |
+| T023 | backend-engineer | `Domain/DeadLetter/RawPayload.cs` |
+| T024 | backend-engineer | `Infrastructure/Ingress/MqttSubscriberHostedService.cs` |
