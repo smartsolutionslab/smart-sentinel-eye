@@ -460,5 +460,8 @@ T007 harness keeps its own warm-up, which is now redundant but harmless. Test fi
   (ADR-0154), no Kubernetes probe exists yet, and the fixture's start-up budget is 8 minutes.
 - **R9 reads Wolverine's own Debug log text.** A Wolverine bump that changes the text fails R9a's positive assertion loudly; it
   cannot make the test pass silently.
-- **A cold-red commit range.** The range from ce1b4f6e up to the warm-up's fix commit leaves the guard failing cold. That is the
-  known red/green-range case (CLAUDE.md, ADR-0087 *Consequences*): a bisect landing inside it should re-run from one commit over.
+- **A cold-red commit range, accepted in writing.** On ce1b4f6e, 585b6f8d, 5a4579f0, 4bd8e644 and 739777e5, the existing
+  guard `SignalRRevocationIntegrationTests` fails when run cold, until 99da3768 lands the warm-up. This is **not** ADR-0087's
+  red/green-pair exception: that covers a new red test and its next-commit fix. Here a production commit broke a guard that was
+  already green. Folding the warm-up into the relay switch was considered and not done, because it would reorder the recorded
+  red evidence for no gain. A bisect for a cold-latency regression that lands in this range should skip it.

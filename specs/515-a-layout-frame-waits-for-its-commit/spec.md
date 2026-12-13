@@ -102,9 +102,10 @@ No endpoint, scope or token handling is touched.
 
 ### Edge cases (decided)
 
-- **Crash between the commit and the local dispatch.** The local copy is in memory (ADR-0185), so that frame is lost. Accepted: frames
-  are best-effort, and the kiosk's reconnect-and-reconcile path is the safety net (spec 003 FR-012). Before this fix a frame could
-  announce a write that never happened, which is worse than missing one that did.
+- **Crash between the commit and the local dispatch.** The local copy is in memory (ADR-0185) and is lost. The frame still
+  arrives: this context's own listener relays the durable broker copy from the outbox once the process is back, and that copy is
+  the second delivery #3401 records. Frames are best-effort either way; the kiosk's reconnect-and-reconcile path is the safety net
+  (spec 003 FR-012). Before this fix a frame could announce a write that never happened, which is worse than missing one that did.
 - **Revert.** `Layout.Revert` raises `LayoutRevisionArchivedDomainEvent`, so a revert is fixed by the same change, with no extra code.
   The adversary covers it (tasks T009a).
 - **Archiving an already-Archived revision or a Draft** raises no event (`Layout.cs:261-280`), so no frame is sent, as today.
