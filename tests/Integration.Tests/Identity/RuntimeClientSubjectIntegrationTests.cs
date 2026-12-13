@@ -149,7 +149,8 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
         var name = $"t508-hook-{Guid.CreateVersion7():N}";
 
         var registered = await events.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations",
+            new { name, defaultKind = "WebhookAlarm" });
         registered.StatusCode.ShouldBe(HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 
         using HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
@@ -176,7 +177,8 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
         });
 
         var response = await keycloak.PostAsync(
-            $"/realms/{RealmProbe.Realm}/protocol/openid-connect/token", form);
+            $"/realms/{RealmProbe.Realm}/protocol/openid-connect/token",
+            form);
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
