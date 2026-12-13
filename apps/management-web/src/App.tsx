@@ -22,8 +22,8 @@ function AuthGate() {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [tokenExpired, setTokenExpired] = useState(false);
 
-  // An expired token whose automatic renewal was refused has no verdict left to wait for,
-  // so the console ends at expiry rather than on the next request.
+  // An established stream is never re-authorised and the server accepts an expired token for minutes,
+  // so a token that expired after its automatic renewal was refused must take the pages down itself.
   const { events } = auth;
   useEffect(() => {
     const expired = () => setTokenExpired(true);
@@ -45,13 +45,21 @@ function AuthGate() {
   setAccessTokenProvider(() => auth.user?.access_token);
   setSessionRenewer(() =>
     auth
-      .signinSilent()
+      // The library drops its own timeout when none is passed.
+      .signinSilent({ silentRequestTimeoutInSeconds: auth.settings.silentRequestTimeoutInSeconds })
       .then((user) => user?.access_token)
       .catch(() => undefined),
   );
   setOnSessionExpired(() => setSessionExpired(true));
 
-  if (sessionExpired || (tokenExpired && auth.error?.source === 'renewSilent')) {
+  // Waits for the console's own renewal, whose refusal the gateway reports; latched so nothing brings the console back.
+  const expiredUnrenewed =
+    tokenExpired && auth.error?.source === 'renewSilent' && auth.activeNavigator !== 'signinSilent';
+  if (expiredUnrenewed && !sessionExpired) {
+    setSessionExpired(true);
+  }
+
+  if (sessionExpired || expiredUnrenewed) {
     return (
       <Centered>
         <h1 className="text-2xl font-semibold">Session expired</h1>
