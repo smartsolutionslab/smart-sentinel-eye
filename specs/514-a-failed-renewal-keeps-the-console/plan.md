@@ -160,6 +160,8 @@ so that the harness exists once for this spec's red tests.
 which must still show "Sign-in failed"), `app/staleBearerRetry.test.tsx` and `app/subjectChangeResetsCache.test.tsx`, plus the whole
 `apps/management-web` suite.
 
+**Harness completion, no assertion changed:** the `useAuth` mocks in `App.test.tsx` and `App.affordance.test.tsx` were extended with `addAccessTokenExpired` and `removeAccessTokenExpired`, the two `UserManagerEvents` methods the revision 2 gate subscribes to. They were incomplete stand-ins; this is declared so it is not read as adjusting tests to pass.
+
 ### Adversarial pass (test-adversary), new file `apps/management-web/src/App.renewalKeepsConsole.adversarial.test.tsx`
 
 Same harness, own file. Three probes, each written to expose a problem rather than confirm the happy path:

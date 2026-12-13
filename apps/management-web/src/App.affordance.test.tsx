@@ -54,7 +54,12 @@ vi.mock('react-oidc-context', () => ({
     isAuthenticated: authState.isAuthenticated,
     error: authState.error,
     user: authState.user,
-    events: { addUserLoaded: vi.fn(), removeUserLoaded: vi.fn() },
+    events: {
+      addUserLoaded: vi.fn(),
+      removeUserLoaded: vi.fn(),
+      addAccessTokenExpired: vi.fn(),
+      removeAccessTokenExpired: vi.fn(),
+    },
     signinRedirect: oidcMocks.signinRedirect,
     signinSilent: oidcMocks.signinSilent,
   }),
