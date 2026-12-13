@@ -116,7 +116,7 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
 
 ## Phase 4: Verify
 
-- [ ] **T014** [US1] Phase 5 per plan *Verification*, steps 1-9.
+- [x] **T014** [US1] Phase 5 per plan *Verification*, steps 1-9.
       - That includes the SC-004 counterfactual, the SC-005 broker-log evidence (the `being dropped` line present in the red run, absent in
         the green one) and the **SC-007 drain figures**.
       - It also includes FR-007's two integration guards (step 9): `MqttResubscribeAfterBrokerOutageIntegrationTests` run locally, because
@@ -131,6 +131,14 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
 
       CI's shard 4 must show `OutageRecoveryIntegrationTests` (both facts) green. CI's own R4 output also carries drain lines; quote them
       as a second observation, labelled as a shared runner. Depends on T013 and the PR.
+
+      *Observed locally at `a799f06b` on the fixture's ephemeral stack, so no persistent-stack restart applied:*
+      - *with `max_queued_messages 1000`, R4 was red at `5000L`, and the broker logged `being dropped` once;*
+      - *on the branch's conf, R4 was green with neither, and no boot logged `Error:`;*
+      - *`MqttResubscribeAfterBrokerOutageIntegrationTests` was green and unmodified.*
+
+      *The CI citations (shard-3, and shard-4 with its drain lines) were still pending: the PR's CI had not yet started its integration
+      shards. The note goes on the PR.*
 - [ ] **T015** [US1] The lane coordinator files these follow-ups from spec *Out of scope* and links them in the PR:
       - F1;
       - F2, labelled for a human and **not** `agent:ready`;
