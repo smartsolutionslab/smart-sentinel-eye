@@ -41,7 +41,7 @@ split further: T002 and T003 write the same file.
       `An_enrolled_kiosks_token_is_admitted_by_the_whep_gate_and_a_tampered_one_is_not`,
       `An_enrolled_kiosks_keyed_event_write_is_attributed_rather_than_refused`.
       **In the same commit**, append `|FullyQualifiedName~SmartSentinelEye.Integration.Tests.Identity.RuntimeClientSubjectIntegrationTests.`
-      to `tests/Integration.Tests/ci-shards/shard-3.filter` (one line; the coverage guard fails otherwise).
+      to `tests/Integration.Tests/ci-shards/shard-3.filter` (one line; the coverage guard fails otherwise). As built: shard 1, then the least-filled shard.
       Run on the Aspire stack and return the **verbatim passing output**. **If any fact is red, stop**: return the red output verbatim
       and do not continue to T003. Plan D6 applies. Depends on T001.
 
