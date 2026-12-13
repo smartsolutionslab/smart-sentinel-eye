@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
 import { cleanup, render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore } from 'oidc-client-ts';
@@ -36,20 +37,31 @@ const ALL_21_SCOPES = [
   'sse.layouts.read',
 ].join(' ');
 
+const streamStandIn = vi.hoisted(() => ({ mounted: 0, unmounted: 0 }));
+
 // The remote and the shared API hooks are stand-ins: the property under test is
 // the auth gate, not the pages. Copied from App.test.tsx, not imported. The
-// walls and audit clients stay real, so a page can make a real request.
+// walls and audit clients stay real, so a page can make a real request. The
+// remote counts its mounts: unmounting is what closes a page's WHEP sessions.
 vi.mock('@module-federation/runtime', () => ({
   registerRemotes: () => undefined,
   loadRemote: async () => ({
-    default: () => (
-      <section className="p-6">
-        <header className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-semibold">Cameras</h1>
-          <button>Register camera</button>
-        </header>
-      </section>
-    ),
+    default: function StreamStandIn() {
+      useEffect(() => {
+        streamStandIn.mounted += 1;
+        return () => {
+          streamStandIn.unmounted += 1;
+        };
+      }, []);
+      return (
+        <section className="p-6">
+          <header className="flex items-center justify-between mb-6">
+            <h1 className="text-2xl font-semibold">Cameras</h1>
+            <button>Register camera</button>
+          </header>
+        </section>
+      );
+    },
   }),
   getInstance: () => null,
 }));
@@ -182,11 +194,11 @@ const navManifest = () =>
 
 const refusedRenewal = () => json(400, { error: 'invalid_grant', error_description: 'Token is not active' });
 
-const grantedRenewal = (accessToken: string) =>
+const grantedRenewal = (accessToken: string, expiresInSeconds = 3600) =>
   json(200, {
     access_token: accessToken,
     token_type: 'Bearer',
-    expires_in: 3600,
+    expires_in: expiresInSeconds,
     refresh_token: `${accessToken}-REFRESH`,
   });
 
@@ -217,10 +229,12 @@ const answerGatewayByRoute = (url: string): Response => {
   return json(200, { items: [], count: 0, offset: 0, limit: 50 });
 };
 
+type FetchInit = Parameters<typeof fetch>[1];
+
 // Answers per test; fetch is routed by URL so one stub serves the manifest,
 // the token endpoint and the gateway.
 const answers = {
-  token: (): Promise<Response> => Promise.resolve(refusedRenewal()),
+  token: (_init?: FetchInit): Promise<Response> => Promise.resolve(refusedRenewal()),
   gateway: (url: string): Response => answerGatewayByRoute(url),
 };
 const tokenRequests = vi.hoisted(() => ({ count: 0 }));
@@ -243,11 +257,11 @@ const authorizationOf = (input: unknown): string | null =>
     ? (input as Request).headers.get('Authorization')
     : null;
 
-const routedFetch = (input: unknown): Promise<Response> => {
+const routedFetch = (input: unknown, init?: FetchInit): Promise<Response> => {
   const url = urlOf(input);
   if (url.startsWith(TOKEN_ENDPOINT)) {
     tokenRequests.count += 1;
-    return answers.token();
+    return answers.token(init);
   }
   if (url.startsWith(GATEWAY)) {
     gatewayRequests.push({ url, authorization: authorizationOf(input) });
@@ -277,9 +291,37 @@ const holdNextTokenAnswer = () => {
   return (response: Response) => release(response);
 };
 
+// Every token request from now on hangs, as a provider that never answers, and
+// rejects only when its signal aborts, as a real fetch does.
+const hangTokenAnswers = () => {
+  const requests: Array<{ startedAt: number; pending: boolean; reject: (reason: unknown) => void }> = [];
+  const abortError = () => new globalThis.DOMException('The operation was aborted.', 'AbortError');
+  answers.token = (init) =>
+    new Promise<Response>((_resolve, reject) => {
+      const request = {
+        startedAt: Date.now(),
+        pending: true,
+        reject: (reason: unknown) => {
+          request.pending = false;
+          reject(reason);
+        },
+      };
+      requests.push(request);
+      init?.signal?.addEventListener('abort', () => request.reject(abortError()));
+    });
+  return {
+    requests,
+    rejectAll: () => requests.filter((request) => request.pending).forEach((request) => request.reject(abortError())),
+  };
+};
+
 let manager: UserManager;
 
-const startManager = async (options: { automaticSilentRenew: boolean; expiresInSeconds: number }) => {
+const startManager = async (options: {
+  automaticSilentRenew: boolean;
+  expiresInSeconds: number;
+  silentRequestTimeoutInSeconds?: number;
+}) => {
   manager = new UserManager({
     authority: AUTHORITY,
     client_id: 'management-web',
@@ -291,6 +333,9 @@ const startManager = async (options: { automaticSilentRenew: boolean; expiresInS
       token_endpoint: TOKEN_ENDPOINT,
     },
     automaticSilentRenew: options.automaticSilentRenew,
+    ...(options.silentRequestTimeoutInSeconds === undefined
+      ? {}
+      : { silentRequestTimeoutInSeconds: options.silentRequestTimeoutInSeconds }),
   });
   await manager.storeUser(
     new User({
@@ -332,6 +377,11 @@ const nextSilentRenewError = () =>
 const nextAccessTokenExpired = () =>
   new Promise<void>((resolve) => {
     manager.events.addAccessTokenExpired(() => resolve());
+  });
+
+const nextUserLoaded = () =>
+  new Promise<void>((resolve) => {
+    manager.events.addUserLoaded(() => resolve());
   });
 
 const consoleUpWithRenewalRequested = async () => {
@@ -381,6 +431,8 @@ describe('A failed renewal keeps the console, adversarially', () => {
     window.history.pushState({}, '', '/layouts');
     tokenRequests.count = 0;
     gatewayRequests.length = 0;
+    streamStandIn.mounted = 0;
+    streamStandIn.unmounted = 0;
     answers.token = () => Promise.resolve(refusedRenewal());
     answers.gateway = answerGatewayByRoute;
     vi.stubGlobal('fetch', vi.fn(routedFetch));
@@ -584,5 +636,133 @@ describe('A failed renewal keeps the console, adversarially', () => {
     expect(await screen.findByRole('heading', { name: /sign-in failed/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^try again$/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^layouts$/i })).not.toBeInTheDocument();
+  });
+
+  it('A renewal granted after the console has ended brings back neither the console nor what it streamed', async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+    renderApp();
+    const automaticRenewalRefused = nextSilentRenewError();
+    const expired = nextAccessTokenExpired();
+    await layoutsLink();
+    await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+    await automaticRenewalRefused;
+    await expired;
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(streamStandIn.unmounted).toBe(1);
+
+    const loaded = nextUserLoaded();
+    const releaseToken = holdNextTokenAnswer();
+    const renewal = renewSession();
+    try {
+      await waitFor(() => expect(tokenRequests.count).toBe(2));
+
+      expect(screen.getByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    } finally {
+      releaseToken(grantedRenewal('NEW'));
+      await act(async () => {
+        await renewal;
+      });
+    }
+    await loaded;
+    // Let the dispatches for the grant reach the DOM.
+    await act(async () => undefined);
+
+    expect(screen.getByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^layouts$/i })).not.toBeInTheDocument();
+    expect(streamStandIn.mounted).toBe(1);
+  });
+
+  it("The console's own renewal hanging across its token's expiry keeps the console until the provider's timeout, then ends it", async () => {
+    const providerTimeoutSeconds = 6;
+    window.history.pushState({}, '', '/cameras');
+    await startManager({
+      automaticSilentRenew: true,
+      expiresInSeconds: 3,
+      silentRequestTimeoutInSeconds: providerTimeoutSeconds,
+    });
+    renderApp();
+    const automaticRenewalRefused = nextSilentRenewError();
+    const expired = nextAccessTokenExpired();
+    const link = await layoutsLink();
+    await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+    await automaticRenewalRefused;
+    await act(async () => undefined);
+
+    const provider = hangTokenAnswers();
+    answers.gateway = refuseOnly('/cameras/items');
+    const request = gatewayBaseQuery('cameras')('items', queryApi, {});
+    try {
+      await waitFor(() => expect(provider.requests).toHaveLength(1));
+      await expired;
+      await act(async () => undefined);
+
+      // The renewal is still in flight at expiry, so the wait is what is tested.
+      expect(provider.requests[0]?.pending).toBe(true);
+      expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+      expect(streamStandIn.unmounted).toBe(0);
+
+      // Bounded from that renewal's start: its own timeout, plus slack for the
+      // refused request's round trip.
+      const deadline = (provider.requests[0]?.startedAt ?? 0) + (providerTimeoutSeconds + 2) * 1000;
+      const ended = await screen.findByRole(
+        'heading',
+        { name: /session expired/i },
+        { timeout: Math.max(0, deadline - Date.now()) },
+      );
+      expect(ended).toBeInTheDocument();
+      expect(provider.requests[0]?.pending).toBe(false);
+    } finally {
+      provider.rejectAll();
+      await act(async () => {
+        await request;
+      });
+    }
+    expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
+  });
+
+  it("An automatic refusal that lands during the console's own renewal does not end the console at expiry, and a grant keeps it", async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+    const releaseAutomaticRenewal = holdNextTokenAnswer();
+    renderApp();
+    const automaticRenewalRefused = nextSilentRenewError();
+    const expired = nextAccessTokenExpired();
+    const loaded = nextUserLoaded();
+    const link = await layoutsLink();
+    await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+    await waitFor(() => expect(tokenRequests.count).toBe(1));
+
+    const releaseOwnRenewal = holdNextTokenAnswer();
+    const refusals = [unauthorized];
+    answers.gateway = (url) =>
+      url.includes('/cameras/items') ? (refusals.shift() ?? answerGatewayByRoute)(url) : answerGatewayByRoute(url);
+    const request = gatewayBaseQuery('cameras')('items', queryApi, {});
+    try {
+      await waitFor(() => expect(tokenRequests.count).toBe(2));
+      releaseAutomaticRenewal(refusedRenewal());
+      await automaticRenewalRefused;
+      await expired;
+      await act(async () => undefined);
+
+      expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+      expect(streamStandIn.unmounted).toBe(0);
+    } finally {
+      releaseAutomaticRenewal(refusedRenewal());
+      releaseOwnRenewal(grantedRenewal('NEW'));
+      await act(async () => {
+        await request;
+      });
+    }
+    await loaded;
+    // Let the dispatches for the grant reach the DOM.
+    await act(async () => undefined);
+
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(streamStandIn.mounted).toBe(1);
+    expect(streamStandIn.unmounted).toBe(0);
   });
 });
