@@ -40,7 +40,17 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
       Aspire stack (Docker) and capture the **verbatim output**: red with about 5 000 stored. Do not call `RecentLogs("mosquitto")`
       (`LogTailCoverageTests`). Depends on T001.
 - [ ] **T005** [US1] Commit the tests, separately from any fix: `test(event-ingestion): …`. The commit builds, and its red is the
-      evidence. No `--no-verify`, no `Co-Authored-By`. Depends on T002-T004.
+      evidence. No `--no-verify`, no `Co-Authored-By`. Depends on T002-T004. *Committed as `9c1bf80d` (R1-R4 and the T002 comment). The
+      checkbox is left for whoever quotes its red output.*
+- [ ] **T016** [P] [US1] **test-writer**, added in revision 2: R4 reports its drain (plan *R4 reports its drain*, SC-007). In
+      `OutageRecoveryIntegrationTests.cs`, after `WaitForAsync` and before the `ShouldBe` lines, read the kind's `ingested_at` in order and
+      write two lines:
+      - `drain: …` (first row to last);
+      - `backlog drain: …` (rows 2001..N, or `n/a`).
+
+      This adds output only. No assertion changes, and the existing 20-event fact stays byte-identical. Re-run R4 on the unchanged config:
+      still red for the same reason, and now with drain lines. Quote it. Commit as
+      `test(event-ingestion): R4 reports how fast the backlog drains`. Depends on T005.
 
 ## Phase 2b: Adversary (test-adversary; its committed tests must then stay unmodified)
 
@@ -50,39 +60,72 @@ Format: `[ID] [P?] [Story] Description`. One story. No foundational work. Each `
       Depends on T005.
 - [ ] **T007** [P] [US1] A-2: run the five mutation probes against R1-R3 (plan *Adversary*), reverting each one. Every probe must turn a
       guard red. If one stays green, add the missing case to `MosquittoQueueLimitTests.cs`, show it red under that probe, and report it.
-      Leave no mutation behind: `git diff -- src deploy` is empty afterwards. Depends on T005.
+      Leave no mutation behind: `git diff -- src deploy` is empty afterwards. Then A-3: add the two guards to
+      `MosquittoQueueLimitTests.cs` (plan *Adversary* A-3):
+      - `memory` is stated once under the sketch's `resources.limits`;
+      - `memory_limit` in `mosquitto.conf` is unset, or at least `max_queued_bytes`.
+
+      Both are green today and after T009. For each one, show it red under a matching mutation, then revert. Depends on T005.
 - [ ] **T008** [US1] Commit the adversary's tests (`test(event-ingestion): …`). Depends on T006 and T007.
 
-## Phase 3: Fix (engineers; brief = T003/T004/T006 output; may edit no test file)
+## Phase 3: Fix (engineers; brief = T003/T004/T006/T016 output; may edit no test file)
 
 - [ ] **T009** [P] [US1] **infra-engineer**: `src/AppHost/mosquitto/mosquitto.conf`. Rewrite `:46-59` into the three settings and the
       closing line described in plan §1: `max_inflight_messages 2000` unchanged, `max_queued_messages 300000` and
-      `max_queued_bytes 268435456` as plain integers. Short whys only, with no spec or issue numbers. Depends on T008.
-- [ ] **T010** [P] [US1] **infra-engineer**: `deploy/helm/mosquitto/values.yaml` (a comment on `resources.limits.memory`) and
-      `deploy/helm/mosquitto/README.md` (one bullet under *What a real chart would still need*), per plan §2. No value changes.
-      Depends on T008.
+      `max_queued_bytes 268435456` as plain integers. Do not add `memory_limit` (A-3). Short whys only, with no spec or issue numbers.
+      Depends on T008 and T016.
+- [ ] **T010** [P] [US1] **infra-engineer**: comments only, per plan §2 and FR-005.
+      - `deploy/helm/mosquitto/values.yaml`: one comment on `resources.limits.memory`. Keep a single `memory:` under `limits` (A-3).
+      - `deploy/helm/mosquitto/README.md`: one bullet under *What a real chart would still need*. The production conf the ConfigMap wraps
+        must carry the three queue settings at the dev conf's values. Do **not** say "ship the dev `mosquitto.conf`": it listens in
+        plaintext and seeds dev passwords.
+
+      No value changes and no new conf file. Depends on T008 and T016.
 - [ ] **T011** [P] [US1] **backend-engineer**: the comment corrections in plan §3's table, in `BoundedIngestChannel.cs`,
       `IIngestChannel.cs`, `MqttSubscriberHostedService.cs` (two blocks), `PersistenceLoopHostedService.cs`, `IngestChannelSaturation.cs`
       and `IngestRetryOptions.cs`. Comments only: `git diff` shows no line outside a comment. If #3300 has merged, rebase first and find the
-      blocks by text. Depends on T008.
-- [ ] **T012** [US1] Run R1-R3 (green), R4 (green), A-1 locally (green), FR-007's tests (green and unmodified), `dotnet build -c Release`
-      (clean, no new warnings) and `dotnet format --verify-no-changes` on the touched projects. Keep the outputs for the PR.
-      Depends on T009-T011.
+      blocks by text. Depends on T008 and T016.
+- [ ] **T012** [US1] Run:
+      - R1-R3 and A-3's guards: green;
+      - R4: green;
+      - A-1 locally: green;
+      - FR-007's tests: green and unmodified;
+      - `dotnet build -c Release`: clean, no new warnings;
+      - `dotnet format --verify-no-changes` on the touched projects.
+
+      **Record R4's two drain lines from the green run, with machine and OS** (SC-007). Keep all outputs for the PR. Depends on T009-T011.
 - [ ] **T013** [US1] Commit, each commit building on its own: `fix(apphost): …` (T009 and T010) and `docs(event-ingestion): …` (T011).
       No `--no-verify`, no `Co-Authored-By`. Depends on T012.
 
 ## Phase 4: Verify
 
-- [ ] **T014** [US1] Phase 5 per plan *Verification* steps 1-7, including the SC-004 counterfactual and the SC-005 broker-log evidence
-      (the `being dropped` line present in the red run, absent in the green one). Write the verification note with the §IV statement.
-      CI's shard 4 must show `OutageRecoveryIntegrationTests` (both facts) green. Depends on T013 and the PR.
-- [ ] **T015** [US1] The lane coordinator files follow-ups F1, F2 (labelled for a human, **not** `agent:ready`) and F3 from spec
-      *Out of scope*, and links them in the PR. F4 is spec 512's; do not file it twice. Depends on T014.
+- [ ] **T014** [US1] Phase 5 per plan *Verification* steps 1-8. That includes the SC-004 counterfactual, the SC-005 broker-log evidence
+      (the `being dropped` line present in the red run, absent in the green one) and the **SC-007 drain figures**. Write the verification
+      note with:
+      - the §IV statement;
+      - the spec's *What this PR claims, and what it does not*, verbatim in substance, so that the drain figure is reported as an
+        observation and nothing is claimed about recovery time.
+
+      CI's shard 4 must show `OutageRecoveryIntegrationTests` (both facts) green. CI's own R4 output also carries drain lines; quote them
+      as a second observation, labelled as a shared runner. Depends on T013 and the PR.
+- [ ] **T015** [US1] The lane coordinator files these follow-ups from spec *Out of scope* and links them in the PR:
+      - F1;
+      - F2, labelled for a human and **not** `agent:ready`;
+      - F3;
+      - F5;
+      - F6, with T012's and T014's drain figures in the text. A backlog rate below 1 000/s is stated as the reason to revisit the sizing.
+
+      F4 is spec 512's; do not file it twice. Depends on T014.
 
 ## Dependencies
 
-T001 → (T002 ∥ T003 ∥ T004) → T005 → (T006 ∥ T007) → T008 → (T009 ∥ T010 ∥ T011) → T012 → T013 → (PR) → T014 → T015.
+T001 → (T002 ∥ T003 ∥ T004) → T005 → (T006 ∥ T007 ∥ T016) → T008 → (T009 ∥ T010 ∥ T011) → T012 → T013 → (PR) → T014 → T015.
 
-Parallel groups own disjoint files. T002, T003 and T004 touch three different test files. T006 and T007 touch
-`RestartLosesNothingIntegrationTests.cs`, and only `MosquittoQueueLimitTests.cs` if a probe finds a gap. T009, T010 and T011 touch the
-conf, the deploy sketch, and EventIngestion's sources respectively.
+Parallel groups own disjoint files:
+- T002, T003 and T004 touch three different test files.
+- T006 touches `RestartLosesNothingIntegrationTests.cs`.
+- T007 touches `MosquittoQueueLimitTests.cs` (A-3, plus any gap a probe finds).
+- T016 touches `OutageRecoveryIntegrationTests.cs`.
+- T009, T010 and T011 touch the conf, the deploy sketch, and EventIngestion's sources respectively.
+
+T016 is the test-writer's and lands before any fix, so the engineers' brief includes it and they never touch R4.
