@@ -51,10 +51,14 @@ public sealed record RawPayload : StringValueObject
     {
     }
 
+    public const string Base64Marker = "base64:";
+
     public static RawPayload From(string value)
     {
         Ensure.That(value, nameof(value)).IsNotNull();
 
         return new RawPayload(value);
     }
+
+    public static RawPayload FromBody(ReadOnlySpan<byte> body) => throw new NotImplementedException();
 }
