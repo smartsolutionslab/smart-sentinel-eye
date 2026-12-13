@@ -69,6 +69,18 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to capture dead letter for topic '{Topic}': {Message}.")]
     public static partial void DeadLetterCaptureFailed(this ILogger logger, Exception exception, string topic, string message);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Dead letter for topic '{Topic}' is still not recorded after {Elapsed}; its delivery stays unacknowledged and holds an in-flight slot while the write is retried.")]
+    public static partial void ParseFailureStillUnrecorded(this ILogger logger, Exception exception, string topic, TimeSpan elapsed);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Dead letter for topic '{Topic}' recorded after {Attempts} attempts; its delivery is released.")]
+    public static partial void ParseFailureRecordedAfterRetry(this ILogger logger, string topic, int attempts);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' was still not recorded at shutdown; its delivery stays with the broker for the next connection.")]
+    public static partial void ParseFailureUnrecordedAtShutdown(this ILogger logger, string topic);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' is recorded but releasing its delivery failed; the broker will redeliver it.")]
+    public static partial void ParseFailureReleaseFailed(this ILogger logger, Exception exception, string topic);
+
     // Spec 018 FR-012. Such a delivery is visible to nobody (FR-011), so this
     // line is the only trace an operator gets: invisible is acceptable,
     // invisible and unnoticed is not. The topic and the count, never the

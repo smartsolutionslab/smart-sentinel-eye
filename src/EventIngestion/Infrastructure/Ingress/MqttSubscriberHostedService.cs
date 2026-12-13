@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -39,11 +38,13 @@ public sealed class MqttSubscriberHostedService(
     IServiceScopeFactory scopeFactory,
     IClock clock,
     IOptions<MosquittoOptions> options,
+    IOptions<IngestRetryOptions> retry,
     ILogger<MqttSubscriberHostedService> logger) : IHostedService, IDisposable
 {
     private MqttConnection? connection;
     private CancellationTokenSource? loopCancellation;
     private Task? loop;
+    private readonly ParseFailureRecorder parseFailures = new(scopeFactory, retry.Value, clock, logger);
 
     // Deliveries this process rejected without being able to name their plant
     // (FR-012). Interlocked because MQTTnet dispatches handlers concurrently.
@@ -96,6 +97,8 @@ public sealed class MqttSubscriberHostedService(
             await loop;
         }
 
+        await parseFailures.StopAsync();
+
         await stopping.TryDisconnectAsync(
             MqttClientDisconnectOptionsReason.NormalDisconnection, "shutting down");
         stopping.Dispose();
@@ -113,6 +116,7 @@ public sealed class MqttSubscriberHostedService(
     /// </summary>
     public void Dispose()
     {
+        parseFailures.Dispose();
         loopCancellation?.Dispose();
         connection?.Client.Dispose();
     }
@@ -132,20 +136,14 @@ public sealed class MqttSubscriberHostedService(
         var result = TryParseEnvelope(topic, body);
         if (result.Envelope is null)
         {
-            // A delivery that cannot be parsed will not parse on redelivery
-            // either, so it is recorded and released here rather than left to
-            // come back forever.
-            //
-            // Released only if the record was actually written. The capture
-            // fails for the same reason an event write fails - the database is
-            // away - and acknowledging anyway would discard the payload with
-            // one log line, which is the defect this feature exists to close,
-            // on the one path that has no second chance at it. Unacknowledged,
-            // the broker brings it back and the capture is retried.
-            if (await CaptureDeadLetterAsync(topic, body, result.Error ?? "unknown parse failure"))
-            {
-                await args.AcknowledgeAsync(CancellationToken.None);
-            }
+            // Recorded, then released, and never released unrecorded. The
+            // recorder retries the write itself because the broker resends an
+            // unacknowledged delivery only on reconnect.
+            await CaptureDeadLetterAsync(
+                topic,
+                body,
+                result.Error ?? "unknown parse failure",
+                new MqttDeliveryCompletion(args));
 
             return;
         }
@@ -195,8 +193,14 @@ public sealed class MqttSubscriberHostedService(
     private static ReadOnlyMemory<byte> Body(MqttApplicationMessage message) =>
         message.Payload.IsSingleSegment ? message.Payload.First : message.Payload.ToArray();
 
+    // The only place the stored values are derived. The fab comes from the full
+    // topic: a cut topic may have lost the separator that names it.
     internal static UnparseableDelivery ToUnparseableDelivery(string topic, ReadOnlyMemory<byte> body, string error) =>
-        throw new NotImplementedException();
+        new(
+            DeliveryTopic.Truncating(topic),
+            TryParseFab(topic),
+            RawPayload.FromBody(body.Span),
+            RejectionReason.Truncating(error));
 
     internal static ParseResult TryParseEnvelope(string topic, ReadOnlyMemory<byte> body)
     {
@@ -311,42 +315,24 @@ public sealed class MqttSubscriberHostedService(
         }
     }
 
-    private async Task<bool> CaptureDeadLetterAsync(string topic, ReadOnlyMemory<byte> body, string error)
+    private Task CaptureDeadLetterAsync(
+        string topic,
+        ReadOnlyMemory<byte> body,
+        string error,
+        IIngestCompletion completion)
     {
         logger.RejectingMqttDelivery(topic, error);
 
-        var fab = TryParseFab(topic);
-        if (fab is null)
+        var delivery = ToUnparseableDelivery(topic, body, error);
+        if (delivery.Fab is null)
         {
-            // FR-012. The row is about to become visible to nobody (FR-011),
-            // which is the fail-closed answer but also a real diagnostic gap.
-            // The topic and the running count only — never the payload, which is
-            // production data of unknown origin and the reason the row is
-            // hidden in the first place.
+            // The row is about to become visible to nobody, which is the
+            // fail-closed answer but also a real diagnostic gap. The topic and
+            // the running count only, never the payload.
             logger.UnattributableDeadLetter(topic, Interlocked.Increment(ref unattributableDeadLetters));
         }
 
-        var raw = Encoding.UTF8.GetString(body.Span);
-        try
-        {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var deadLetters =
-                scope.ServiceProvider.GetRequiredService<IDeadLetterRepository>();
-            deadLetters.Add(DeadLetter.Capture(
-                DeliveryTopic.From(topic), fab, RawPayload.From(raw), RejectionReason.From(error),
-                DeadLetterReason.ParseFailure, null, clock));
-            await deadLetters.SaveAsync(CancellationToken.None);
-            return true;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A database outage must not bring the subscriber down, so this is
-            // caught - but it is no longer "best effort and move on". The
-            // caller leaves the delivery unacknowledged, so the broker keeps it
-            // and the capture is retried rather than the payload being lost.
-            logger.DeadLetterCaptureFailed(ex, topic, ex.Message);
-            return false;
-        }
+        return parseFailures.RecordAsync(delivery, completion);
     }
 
     internal sealed record ParseResult(EventEnvelope? Envelope, string? Error);
