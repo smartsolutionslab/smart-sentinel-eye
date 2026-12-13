@@ -28,4 +28,6 @@ public sealed record RejectionReason : StringValueObject
 
         return new RejectionReason(value);
     }
+
+    public static RejectionReason Truncating(string value) => throw new NotImplementedException();
 }

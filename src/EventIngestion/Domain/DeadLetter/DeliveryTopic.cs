@@ -16,6 +16,8 @@ public sealed record DeliveryTopic : StringValueObject
     /// </summary>
     public const int MaximumLength = 256;
 
+    public const string TruncationMarker = "…";
+
     private DeliveryTopic(string value)
         : base(value)
     {
@@ -29,6 +31,8 @@ public sealed record DeliveryTopic : StringValueObject
 
         return new DeliveryTopic(value);
     }
+
+    public static DeliveryTopic Truncating(string value) => throw new NotImplementedException();
 
     /// <summary>
     /// Composes the envelope-level topic grammar (<c>event/{fab}/{source}/{device}</c>),
