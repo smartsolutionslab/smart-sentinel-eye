@@ -67,6 +67,7 @@ public sealed class MqttSubscriberHostedService(
     {
         connection = await connectionFactory.CreateAsync(cancellationToken);
         connection.Client.ApplicationMessageReceivedAsync += OnMessageReceived;
+        connection.Client.ConnectingAsync += OnConnecting;
 
         loopCancellation = new CancellationTokenSource();
         loop = new MqttConnectionLoop(connection, new MqttBackoff(), options.Value, logger)
@@ -97,6 +98,8 @@ public sealed class MqttSubscriberHostedService(
             await loop;
         }
 
+        stopping.ConnectingAsync -= OnConnecting;
+
         await parseFailures.StopAsync();
 
         await stopping.TryDisconnectAsync(
@@ -120,6 +123,10 @@ public sealed class MqttSubscriberHostedService(
         loopCancellation?.Dispose();
         connection?.Client.Dispose();
     }
+
+    // MQTTnet's event args carry no token, and a boundary must not be skipped.
+    private Task OnConnecting(MqttClientConnectingEventArgs args) =>
+        parseFailures.BeginConnectionAsync(CancellationToken.None);
 
     private async Task OnMessageReceived(MqttApplicationMessageReceivedEventArgs args)
     {
