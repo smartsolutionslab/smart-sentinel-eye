@@ -6,8 +6,9 @@ using SmartSentinelEye.Shared.Kernel.Primitives;
 namespace SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 
 /// <summary>
-/// The body of a rejected delivery, captured verbatim so an operator can
-/// post-mortem it without a redeploy (spec 006 FR-015).
+/// The body of a rejected delivery, captured so an operator can post-mortem it
+/// without a redeploy: verbatim when it is text, and base64 behind a marker
+/// otherwise.
 ///
 /// <para>
 /// <b>Deliberately unbounded and unparsed.</b> ADR-0139 exempts captured
@@ -27,9 +28,6 @@ namespace SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 /// guard. An earlier draft of this type refused emptiness on the reasoning that
 /// an empty payload discards the evidence. That is backwards: the topic and the
 /// rejection reason are the evidence, and an empty body is itself a finding.
-/// </para>
-///
-/// <para>
 /// It is also reachable: a zero-length MQTT delivery is exactly the sort of
 /// malformed message that gets rejected, so <see cref="FromBody"/> must accept
 /// it. The invariant would have suppressed the evidence it was meant to protect.
@@ -49,12 +47,14 @@ namespace SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 /// </summary>
 public sealed record RawPayload : StringValueObject
 {
+    public const string Base64Marker = "base64:";
+
+    private static readonly byte[] Base64MarkerBytes = Encoding.UTF8.GetBytes(Base64Marker);
+
     private RawPayload(string value)
         : base(value)
     {
     }
-
-    public const string Base64Marker = "base64:";
 
     public static RawPayload From(string value)
     {
@@ -67,7 +67,7 @@ public sealed record RawPayload : StringValueObject
     {
         var isText = Utf8.IsValid(body)
             && body.IndexOf((byte)0) < 0
-            && !body.StartsWith("base64:"u8);
+            && !body.StartsWith(Base64MarkerBytes);
 
         return new RawPayload(isText
             ? Encoding.UTF8.GetString(body)
