@@ -481,4 +481,124 @@ describe('A failed renewal keeps the console', () => {
     expect(streamStandIn.mounted).toBe(1);
     expect(streamStandIn.unmounted).toBe(0);
   });
+
+  it('A Sign in that fails on Session expired leaves the console ended, and what it streamed is not mounted again', async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+    renderApp();
+    const expired = nextAccessTokenExpired();
+    await layoutsLink();
+    await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+    await expired;
+    await act(async () => undefined);
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    const signinRedirect = vi.spyOn(manager, 'signinRedirect').mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+      await (signinRedirect.mock.results[0]?.value as Promise<unknown>).catch(() => undefined);
+    });
+    await act(async () => undefined);
+
+    expect(screen.getByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^layouts$/i })).not.toBeInTheDocument();
+    expect(streamStandIn.mounted).toBe(1);
+    expect(streamStandIn.unmounted).toBe(1);
+  });
+
+  // The console's own renewal, started by a refused request after the automatic
+  // renewal was refused, is held across the token's expiry.
+  const startOwnRenewalHeldAcrossExpiry = async (gateway: () => Response) => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 5 });
+    renderApp();
+    const automaticRenewalRefused = nextSilentRenewError();
+    const expired = nextAccessTokenExpired();
+    const loaded = nextUserLoaded();
+    const link = await layoutsLink();
+    await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+    await automaticRenewalRefused;
+    await act(async () => undefined);
+
+    const release = holdFirstTokenAnswer();
+    answers.gateway = gateway;
+    const request = gatewayBaseQuery('cameras')('items', queryApi, {});
+    await waitFor(() => expect(tokenRequests.count).toBe(2));
+    await expired;
+    await act(async () => undefined);
+    return { link, release, request, loaded };
+  };
+
+  it("A token that expires while the console's own renewal is in flight waits for that renewal, and ends on Session expired when it is refused", async () => {
+    const { link, release, request } = await startOwnRenewalHeldAcrossExpiry(() => new Response(null, { status: 401 }));
+    try {
+      expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+      expect(streamStandIn.unmounted).toBe(0);
+    } finally {
+      release(refusedRenewal());
+      await act(async () => {
+        await request;
+      });
+    }
+
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
+  });
+
+  it("A token that expires while the console's own renewal is in flight keeps the same console when that renewal is granted", async () => {
+    let refused = false;
+    const { link, release, request, loaded } = await startOwnRenewalHeldAcrossExpiry(() => {
+      if (refused) {
+        return json(200, { items: [], count: 0, offset: 0, limit: 50 });
+      }
+      refused = true;
+      return new Response(null, { status: 401 });
+    });
+    try {
+      expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+    } finally {
+      release(grantedRenewal());
+      await act(async () => {
+        await request;
+      });
+    }
+    await loaded;
+    await act(async () => undefined);
+
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(streamStandIn.mounted).toBe(1);
+    expect(streamStandIn.unmounted).toBe(0);
+  });
+
+  it("A renewal started by a refused request ends on Session expired within the provider's timeout when the identity provider never answers", async () => {
+    await startManager({ automaticSilentRenew: false, expiresInSeconds: 3600, silentRequestTimeoutInSeconds: 2 });
+    const hung: Array<(reason: unknown) => void> = [];
+    const signals: Array<NonNullable<FetchInit>['signal']> = [];
+    const abortError = () => new globalThis.DOMException('The operation was aborted.', 'AbortError');
+    answers.token = (init) =>
+      new Promise<Response>((_resolve, reject) => {
+        hung.push(reject);
+        signals.push(init?.signal);
+        init?.signal?.addEventListener('abort', () => reject(abortError()));
+      });
+    answers.gateway = () => new Response(null, { status: 401 });
+    renderApp();
+    await layoutsLink();
+
+    const request = gatewayBaseQuery('cameras')('items', queryApi, {});
+    try {
+      await waitFor(() => expect(tokenRequests.count).toBe(1));
+
+      expect(await screen.findByRole('heading', { name: /session expired/i }, { timeout: 6_000 })).toBeInTheDocument();
+      expect(signals[0]?.aborted).toBe(true);
+    } finally {
+      hung.forEach((reject) => reject(abortError()));
+      await act(async () => {
+        await request;
+      });
+    }
+  });
 });
