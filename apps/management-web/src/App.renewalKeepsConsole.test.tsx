@@ -257,11 +257,26 @@ const nextSilentRenewError = () =>
     manager.events.addSilentRenewError(handler);
   });
 
+// Subscribes straight after render and holds the refusal until the console is
+// up: a first render slower than the one-second renewal timer must not leave
+// the probe subscribed after the event has fired.
 const startRefusedAutomaticRenewal = async () => {
   await startManager({ automaticSilentRenew: true, expiresInSeconds: 61 });
+  let release: (response: Response) => void = () => undefined;
+  answers.token = () => {
+    answers.token = () => Promise.resolve(refusedRenewal());
+    return new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  };
   renderApp();
-  await layoutsLink();
   const renewalFailed = nextSilentRenewError();
+  try {
+    await layoutsLink();
+    await waitFor(() => expect(tokenRequests.count).toBe(1));
+  } finally {
+    release(refusedRenewal());
+  }
   await renewalFailed;
   // Let the provider's own dispatch for that event reach the DOM.
   await act(async () => undefined);
