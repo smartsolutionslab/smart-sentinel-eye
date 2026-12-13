@@ -87,7 +87,7 @@ Helpers mirror existing shapes and are not shared refactors:
 | Test (sentence-style, ADR-0053) | Asserts | Expected today | Fails when |
 | ------------------------------- | ------- | -------------- | ---------- |
 | `An_enrolled_kiosks_token_names_its_own_service_account_as_its_subject` | `sub` is a non-empty GUID **and** equals the service-account user's `id`. `azp` equals the clientId | green | Keycloak stops writing `sub` for service accounts, or writes another holder's |
-| `An_enrolled_kiosks_token_is_admitted_by_the_whep_gate_and_a_tampered_one_is_not` | `/streams/authorize` `{token, path: cam-<guid>, action: read}` gives 200, and the same token with its last signature character changed gives 401 | green | `sub` missing (`TokenRejected`), or the gate stops validating |
+| `An_enrolled_kiosks_token_is_admitted_by_the_whep_gate_and_a_tampered_one_is_not` | `/streams/authorize` `{token, path: cam-<guid>, action: read}` gives 200, and the same token with one signature character changed gives 401 (not the last one, whose low bits are base64url padding and may decode to the same bytes) | green | `sub` missing (`TokenRejected`), or the gate stops validating |
 | `An_enrolled_kiosks_keyed_event_write_is_attributed_rather_than_refused` | `POST /events/manual?fabId=munich` with `Idempotency-Key: <guid>` and a valid body gives 201 | green | `sub` missing or not a GUID (`UnattributableOperatorException` gives 401) |
 | `A_registered_devices_token_names_its_own_service_account_as_its_subject` | as the first row | green | as the first row |
 | `A_rotated_webhook_clients_token_names_its_own_service_account_as_its_subject` | as the first row | green | as the first row |
@@ -133,11 +133,11 @@ The orchestrator is told at once, because the colour changes.
 ```
 specs/508-runtime-clients-name-their-holder/   spec.md, plan.md, tasks.md
 tests/Integration.Tests/Identity/RuntimeClientSubjectIntegrationTests.cs   new
-tests/Integration.Tests/ci-shards/shard-3.filter                           one clause appended
+tests/Integration.Tests/ci-shards/shard-1.filter                           one clause appended
 src/Identity/Application/KeycloakAdmin/KeycloakScopeBundles.cs             two comment lines
 ```
 
-Shard 3 is chosen because it ran the fewest tests in run 43733380335 (263; the shards are balanced by count, per `ci-shards/README.md`),
+**As built, shard 1**: by the time the test was written, shard 1 held the fewest classes (52, against shard 3's 53). The original reasoning: shard 3 was chosen because it ran the fewest tests in run 43733380335 (263; the shards are balanced by count, per `ci-shards/README.md`),
 and because it already holds `RevokedTokenRefusedIntegrationTests`. `integration-shard-coverage` fails CI if the class is in no shard, so
 the filter line ships in the same commit as the class.
 
