@@ -185,7 +185,7 @@ edits **no test file**. The forbidden-files list above still applies, and `Direc
 
 ## Phase 4: Verify
 
-- [ ] **T030** [US1] (orchestrator / `/verify`) Phase 5 per plan *Verification* and plan *Verification additions (Revision 1)*.
+- [x] **T030** (891fd9ff) [US1] (orchestrator / `/verify`) Phase 5 per plan *Verification* and plan *Verification additions (Revision 1)*.
       The PR body quotes:
       - T008's red output, T029's red output, and the guard's cold red figures from T025 and `diag_3307.txt`;
       - T025/T034's green output, and the cold archive→push figures from at least three fresh stacks;
@@ -194,6 +194,10 @@ edits **no test file**. The forbidden-files list above still applies, and `Direc
       - the supersession list for the two deleted tests.
 
       Depends on T034, T035 and the PR.
+      Observed on a dev stack at 891fd9ff (lane file `verify_3307.md`). Under a 100 ms commit, each relay span started after
+      the request's own `COMMIT` duration had elapsed: 89.3/105.1/103.6 ms after `RELEASE SAVEPOINT` against 87.4/104.1/102.7 ms.
+      The two start-up lines preceded `Now listening on`. On develop (71118f14), the frame reached the client before the commit
+      ended, in 4 of 6 requests before the `UPDATE` began.
 
 ## Dependencies
 
