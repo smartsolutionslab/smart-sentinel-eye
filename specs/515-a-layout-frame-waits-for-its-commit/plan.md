@@ -12,6 +12,10 @@ outbox releases the message, and the outbox releases it only after the commit. T
 uses for walls (spec 258's phase-6 remediation, which found and fixed this same defect there). The domain-event handlers keep their
 publish and lose their broadcast.
 
+**Revision 1 (2026-12-13).** The fix made the first relayed frame in a fresh process wait 1.1-5.2 s on Wolverine building the
+relay's handler chain, and that breaks spec 003 FR-011's 1 s guard. LayoutComposition now builds the two relay chains while it
+starts. See *Revision 1* at the end of this file.
+
 ## Constitution and ADR check
 
 | Rule | Status |
@@ -29,7 +33,8 @@ publish and lose their broadcast.
 | House rule: destructure | Each subscriber reads ≥ 2 fields, so it deconstructs first, with locals named after the fields (`HandlerDeconstructionTests`). |
 | ADR-0139 / §Testing | Behaviour-changing: **red**. |
 | ADR-0141 `Option<T>` | No new Domain/Application signature takes a nullable. |
-| New ADR needed? | **No.** |
+| Revision 1: start-up work | Spec 023 FR-006/FR-007 set the rule for work moved into start-up: a service must not serve before that work is done, and the added time is stated. The build runs in `StartAsync`, before the server starts, and logs its duration. ADR-0154: no health check is added. `TypeLoadMode` and `WolverineDefaults` are unchanged. |
+| New ADR needed? | **No.** Re-checked for Revision 1; see its *Escalation check*. |
 
 ## Design
 
@@ -252,7 +257,8 @@ in-process local-queue handoff.
 - (a) is one batched `UPDATE` plus `COMMIT` on a request that already did them. The whole create-plus-publish round trip, commit
   included, is held under 500 ms by `LayoutLifecycleIntegrationTests`.
 - (b) is an in-memory channel write and a worker pickup, with no broker and no I/O. It is **estimated** at low single-digit
-  milliseconds, not measured.
+  milliseconds, not measured. **Revision 1 corrects this.** Warm, the whole archive→frame took 12 ms. The first relayed message in
+  a process, however, also waits for its handler chain to be built: 1.1-5.2 s. The estimate missed that cost.
 
 The HTTP response gets marginally faster, because the SignalR send no longer runs inline. **Guard**: `SignalRRevocationIntegrationTests`
 measures archive→push through exactly the new path, unmodified, against its 1000 ms threshold. The PR quotes the figure it prints
@@ -277,3 +283,182 @@ measures archive→push through exactly the new path, unmodified, against its 10
   reports it rather than switching to direct construction.
 - **The lock-hold integration pattern is new to this repository.** It is kept to one class, documented in its own summary, and uses
   only `pg_blocking_pids`, available since Postgres 9.6.
+
+## Revision 1 (2026-12-13): the first frame after a restart waits on code generation
+
+### The failure
+
+`SignalRRevocationIntegrationTests` fails its 1000 ms guard when it runs alone on a freshly started stack. On ce1b4f6e it measured
+1117, 1224, 1617 and 5160 ms (T025), against 97 ms on unfixed code. A second archive on the same stack took 23 ms.
+
+### Cause, with evidence
+
+Wolverine 6.60.0 runs on `TypeLoadMode.Dynamic` (`Directory.Packages.props:67-72`), so it builds a handler chain the first time a
+message of that type is handled. The build happens in `HandlerGraph.resolveHandlerFromChain`, under **one process-wide lock**
+(`_compilingLock`). It logs `Starting to compile chain {MessageType}` and `Finished building the chain {MessageType}` at Debug. The
+source is the package's own commit, 3542c6aa: `src/Wolverine/Runtime/Handlers/HandlerGraph.cs:34` and `:326-368`. The first build
+in a process includes the C# compiler's cold start. Later builds reuse the loaded compiler and JasperFx's static metadata-reference
+cache (`JasperFx.RuntimeCompiler/AssemblyGenerator.cs:39`), so they are cheap.
+
+Unfixed code built nothing in layout-composition during the guard: neither type had a local handler. After the fix, the guard's own
+setup publish starts the process's first build. The archive's relay then waits on the lock behind that build, and afterwards builds
+its own chain.
+
+**Run 1** used a fresh stack, with `Wolverine.Runtime.Handlers.HandlerGraph` logging at Debug. A scratch probe repeated the guard's
+sequence. The verbatim output is in the lane's `diag_3307.txt`, for the PR.
+
+| UTC (20:47:…) | Observed |
+|---|---|
+| 13.074 | `Starting to compile chain LayoutRevisionPublishedV2`. This is the setup publish's post-commit flush. |
+| 13.117 | The publish answered (client side). |
+| 13.158 / 13.204 | The archive was sent, and answered in 47 ms. |
+| 14.490 | `Finished building the chain LayoutRevisionPublishedV2`: **1416 ms**, the first build in the process. |
+| 14.496 | `Starting to compile chain LayoutRevisionArchivedV1`. The archive's flush had been waiting on the lock for **1.29 s**. |
+| 14.760 | `Finished building the chain LayoutRevisionArchivedV1`: **264 ms**. |
+| 14.764 / 14.765 | `Broadcast LayoutRevisionArchived` twice: the local copy and the broker copy, released by the same build. |
+| | archive→frame: **1607 ms**. |
+
+Later in the same process, the first `WallSceneChangedV1` build took **17 ms**, and switch→frame was 35 ms. Warm, archive→frame was
+12 ms and switch→frame was 7 ms.
+
+**Run 2** was an intervention on two fresh stacks. A scratch hosted service, registered after `AddLayoutCompositionInfrastructure`,
+called `HandlerGraph.HandlerFor` for the relay types in `StartAsync`. The **unmodified** guard then ran alone and passed at **41 ms**
+and **50 ms**. The start-up builds took:
+
+- `LayoutRevisionPublishedV2`: 2048 and 2881 ms (the first build in the process);
+- `LayoutRevisionArchivedV1`: 21 and 45 ms;
+- `WallSceneChangedV1`: 26 and 25 ms.
+
+The server's address list was empty when the warm-up began. `ApplicationStarted` fired 178 and 221 ms after it ended.
+
+| Candidate | Verdict | Evidence |
+|---|---|---|
+| First-use code generation of the relay chains (the engineer's guess) | **Confirmed, and refined** | Run 1's build lines bracket the whole wait, and Run 2 removes it. The archive first waits for the *publish* relay's build, through the shared lock, and then builds its own chain. |
+| The C# compiler loading on the process's first compile | **Confirmed as the dominant part** | The first build took 1416, 2048 and 2881 ms. Every later build took 17-264 ms. |
+| A durable local queue, or the outbox polled by the durability agent | **Ruled out** | The publish relay's build began at 13.074, inside the publish request, which answered at 13.117. The local copy was therefore dispatched at the post-commit flush, not on a poll. The local route is `BufferedInMemory` (`DurableOutboxRoutingTests.cs:137-160`). Warm archive→frame is 12 ms. |
+| The RabbitMQ listener starting lazily | **Ruled out** | `Started message listening at rabbitmq://queue/layout-composition.…LayoutRevisionArchivedV1` was logged at 08.503, 4.7 s before the archive. Both copies were broadcast within 5 ms of `Finished building the chain`, because both waited on the same build. That is the "same millisecond" the engineer observed. |
+| SignalR, the broadcaster or the hub | **Ruled out** | On a cold stack, unfixed code sends through the same broadcaster and hub in 97 ms. |
+
+### Decision: build the two relay chains at start-up
+
+**New: `src/LayoutComposition/Infrastructure/LayoutRelayWarmUpHostedService.cs`.** A `public sealed` `IHostedService` with the
+constructor `(HandlerGraph handlers, ILogger<LayoutRelayWarmUpHostedService> logger)`. `StartAsync` calls
+`handlers.HandlerFor(messageType)` synchronously for `typeof(LayoutRevisionPublishedV2)` and then `typeof(LayoutRevisionArchivedV1)`.
+It logs each build's duration, measured with `Stopwatch.GetTimestamp` and `Stopwatch.GetElapsedTime`, and returns
+`Task.CompletedTask`. `StopAsync` returns `Task.CompletedTask`. The doc comment is one or two lines of why and names no spec or
+issue.
+
+- *The build runs in `StartAsync`, not in a `BackgroundService`.* `WebApplication` starts hosted services in registration order,
+  before its server. Nothing is answered, `/health` included, until both chains are built. Spec 023 FR-006 set this rule for work
+  moved into start-up.
+- *No try/catch.* A chain that cannot be built now stops the host at start-up, instead of failing every frame afterwards. This is
+  accepted, because the alternative today is a silent loss.
+- *No null check.* A missing chain is caught by R4, R5 and R9, not at start-up. Adding the check would be drive-by validation.
+- *Two types, not three.* Once the compiler is warm, `WallSceneChangedV1`'s first build measured 17-26 ms, inside spec 263's "≤ 1 s"
+  without being named. This spec put only the two layout chains on FR-011's path.
+
+**Edited: `src/LayoutComposition/Infrastructure/Log.cs`.** Add:
+
+```csharp
+[LoggerMessage(Level = LogLevel.Information, Message = "Built the {MessageType} relay handler at start-up in {ElapsedMilliseconds} ms.")]
+public static partial void RelayHandlerBuiltAtStartup(this ILogger logger, string messageType, long elapsedMilliseconds);
+```
+
+**Edited: `LayoutCompositionInfrastructureModule.cs`.** Add `builder.Services.AddHostedService<LayoutRelayWarmUpHostedService>();`
+directly after the `AddWolverineForContext<…>(…)` call, with one line of why: hosted services start in registration order, and the
+handler graph exists only once Wolverine's runtime has started.
+
+**Edited (docs): `docs/domain/layout-composition.md:140`.** Add one sentence: the two layout relays' chains are built at start-up,
+so the first frame after a restart does not wait on code generation.
+
+**Not touched**: everything FR-006 lists, plus `Directory.Packages.props` and Wolverine's `TypeLoadMode`. `durableOutboxMessageTypes`
+is still not edited.
+
+### Rejected alternatives
+
+- *`TypeLoadMode.Static` with pre-generated code, or a warm-up of every chain in `WolverineDefaults`.* Either is solution-wide,
+  touches `ServiceDefaults` (FR-006), and decides something for every context. It is escalated as a follow-up (spec, *Out of
+  scope*), not taken here.
+- *Warm any one chain, which only pays the compiler's cold start.* Run 1 shows that a second build can still take 264 ms under load,
+  and the archive's chain would still be built on the request path. Naming the two chains removes both costs.
+- *A post-commit mechanism with no Wolverine chain*, such as a callback on `ITransactionalCommit` or a hand-written
+  `IMessageHandler` registered with `AddMessageHandler`. The callback changes `Shared.CQRS`, `ServiceDefaults` and ADR-0088's dispatch
+  model, which needs an ADR. The hand-written handler introduces a pattern nothing in this repository uses, next to a conventional
+  relay that works. Either would also re-open the adversary's (a)-(e).
+- *Raise the guard's budget, or warm up inside the test.* Either weakens a gate. The guard is not touched.
+
+### Escalation check
+
+Neither condition holds:
+
+1. There is no solution-wide code-generation change. `TypeLoadMode` stays `Dynamic`, and `WolverineDefaults` and the other contexts
+   are not touched.
+2. No ADR is contradicted. ADR-0088's dispatch is unchanged, ADR-0154 gains no health check, and ADR-0185's routes are unchanged. A
+   start-up-once hosted service already has a precedent: `KioskPrivilegeSweepHostedService.cs:31`, listed in ADR-0153's table.
+
+**No new ADR and no human decision are needed for this fix.** The solution-wide question it exposes is a follow-up.
+
+### Tests (Revision 1)
+
+Phase-4a colour: **red**. This is behaviour-changing: start-up now builds the chains, and the first frame no longer waits.
+
+- **The guard, already observed red cold.** `SignalRRevocationIntegrationTests` is unmodified. It failed cold on ce1b4f6e at
+  1117/1224/1617/5160 ms (T025), and at 1607 ms in Run 1's guard-shaped probe. Those figures are its red, so it is not run red again.
+- **R8 (red)**: `LayoutCompositionRegistrationCharacterisationTests.ExpectedRegistrations` gains
+  `"Singleton IHostedService -> LayoutRelayWarmUpHostedService"`, after the `ITransactionalCommit` line. This pins the registration
+  and its position after Wolverine's. Like `KioskPrivilegeSweepRegistrationTests`, it is declaration only.
+- **R9 (red)**: `tests/LayoutComposition.Infrastructure.Tests/LayoutRelayWarmUpTests.cs` (new). The host has the shape of
+  `LayoutLifecycleRelayTests`' `Relay.StartAsync`, copied into the new file with private nested fakes:
+  - `Host.CreateApplicationBuilder()`;
+  - a capturing `ILoggerProvider`, with `Wolverine.Runtime.Handlers.HandlerGraph` at Debug;
+  - a recording `ILayoutLifecycleBroadcaster`;
+  - `UseWolverine` with the Application assembly, `AllowedButWarn` and `StubAllExternalTransports()`.
+
+  After `UseWolverine`, the test looks the warm-up up by name:
+  `typeof(LayoutCompositionInfrastructureModule).Assembly.GetType("SmartSentinelEye.LayoutComposition.Infrastructure.LayoutRelayWarmUpHostedService")`.
+  It asserts `ShouldNotBeNull("nothing builds the layout relay chains at start-up")`, then registers the type with
+  `AddSingleton(typeof(IHostedService), type)`. The name lookup makes today's red an assertion failure. A direct reference would be
+  a compile error, which spec 509's rule does not accept as a red.
+  - **R9a** `Both_layout_relay_chains_are_built_while_the_host_starts`. Once `StartAsync` has returned, and before any message is
+    sent, the capture holds `Finished building the chain LayoutRevisionPublishedV2` and
+    `Finished building the chain LayoutRevisionArchivedV1`.
+  - **R9b** `The_first_layout_frames_after_start_build_nothing`. Note the capture's length after start. Then `InvokeAsync` one
+    `LayoutRevisionPublishedV2` and one `LayoutRevisionArchivedV1` for fab munich. One frame of each is recorded, and no
+    `Starting to compile chain` entry follows the noted position.
+
+  Both are red today, at the lookup. R9a would also catch a warm-up whose `StartAsync` returns before the builds finish.
+
+**Why no cold timing test.** The cold figure depends on the machine: 1.1-5.2 s on one box. CI's test order also decides whether the
+guard runs cold at all. A timed start-up test would therefore be either flaky or vacuous. The cold figure belongs to phase 5,
+measured on fresh stacks (SC-002). R8 and R9 are deterministic.
+
+**Must still pass unmodified**: every guard in *Must pass unmodified (guards)*, R1-R7, I1-I3, G1, and the adversary's classes. The
+T007 harness keeps its own warm-up, which is now redundant but harmless. Test files are not edited outside T027-T028.
+
+### Latency (Revision 1)
+
+- **§IV: still N/A** for these frames (spec, header).
+- **FR-011's path.** Cold, without the warm-up: 1117-5160 ms. Cold, with it: 41 and 50 ms (Run 2, scratch, n=2). Warm: 12 ms.
+- **Start-up** takes 2.1 s and 3.0 s longer (Run 2), almost all of it the compiler's cold start. That cost was already paid on the
+  first layout write; it now moves out of a request.
+- **Side effect on a §IV leg: Event → overlay state (≤ 200 ms).** This applies only to the first event after a layout-composition
+  restart, and in the improving direction. The compiler's cold start (1.4-2.9 s) is paid at start-up, not by whichever §IV relay
+  chain (`OverlayHighlightRequestedV1`, `ResolvedOverlayTextChangedV3`, …) happens to be built first. Their own first build remains;
+  for other chains it measured 17-264 ms. Steady state is unchanged, because nothing on the per-message path changes. **This is
+  inferred from Runs 1-2. It is not measured for the §IV chains.**
+
+### Verification additions (phase 5, T030)
+
+1. SC-002 cold: run the guard alone on at least three fresh stacks, and quote every figure.
+2. SC-005: from one of those runs, quote layout-composition's two `Built the … relay handler at start-up` lines and the
+   `Now listening on` line that follows them.
+3. FR-007: quote I1's count, which is still 2 per type (A2).
+
+### Risks (Revision 1)
+
+- **Start-up is 2-3 s longer.** It may be about 5 s under contention, judging by the 5160 ms sample. Readiness is liveness
+  (ADR-0154), no Kubernetes probe exists yet, and the fixture's start-up budget is 8 minutes.
+- **R9 reads Wolverine's own Debug log text.** A Wolverine bump that changes the text fails R9a's positive assertion loudly; it
+  cannot make the test pass silently.
+- **A cold-red commit range.** The range from ce1b4f6e up to the warm-up's fix commit leaves the guard failing cold. That is the
+  known red/green-range case (CLAUDE.md, ADR-0087 *Consequences*): a bisect landing inside it should re-run from one commit over.
