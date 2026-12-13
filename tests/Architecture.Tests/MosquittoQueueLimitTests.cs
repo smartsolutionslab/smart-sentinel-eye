@@ -84,6 +84,49 @@ public class MosquittoQueueLimitTests
             + $"{queuedBytes.Value} + max_queued_messages {queuedMessages.Value} x {PerMessageFloorBytes} B = {needed} bytes.");
     }
 
+    [Fact]
+    public void The_deploy_sketch_states_the_brokers_memory_limit_exactly_once()
+    {
+        // A YAML load keeps the last duplicate key and the memory guard reads the first,
+        // so with two lines they would size the broker from different values.
+        var memoryLines = MemoryLimitQuantities();
+
+        memoryLines.Count.ShouldBe(
+            1,
+            $"resources.limits in {ValuesPath()} states memory {memoryLines.Count} times "
+            + $"({string.Join(", ", memoryLines)}); state it once.");
+    }
+
+    [Fact]
+    public void The_brokers_own_memory_limit_leaves_room_for_its_full_queue()
+    {
+        var configured = ReadOptionValue("memory_limit");
+        if (configured is null)
+        {
+            return;
+        }
+
+        // Mosquitto reads memory_limit with atol, which would truncate "512MB" to 512.
+        long.TryParse(configured, NumberStyles.None, CultureInfo.InvariantCulture, out var memoryLimit)
+            .ShouldBeTrue($"memory_limit in {ConfPath()} is '{configured}', which is not a plain non-negative integer.");
+        if (memoryLimit == 0)
+        {
+            return;
+        }
+
+        var queuedMessages = ReadInteger("max_queued_messages");
+        var queuedBytes = ReadInteger("max_queued_bytes");
+        queuedMessages.ShouldNotBeNull($"{ConfPath()} sets memory_limit but no max_queued_messages to check it against.");
+        queuedBytes.ShouldNotBeNull($"{ConfPath()} sets memory_limit but no max_queued_bytes to check it against.");
+
+        var needed = queuedBytes.Value + (queuedMessages.Value * (long)PerMessageFloorBytes);
+        memoryLimit.ShouldBeGreaterThanOrEqualTo(
+            needed,
+            $"memory_limit {memoryLimit} in {ConfPath()} denies allocations before the queue is full: it must hold "
+            + $"max_queued_bytes {queuedBytes.Value} + max_queued_messages {queuedMessages.Value} x "
+            + $"{PerMessageFloorBytes} B = {needed} bytes, or mosquitto drops the message and disconnects the client.");
+    }
+
     // Mosquitto skips blank and comment lines, takes the first two tokens, and the last occurrence wins.
     // Parsed strictly: atoi would truncate "256MB" to 256 and wrap past int.MaxValue.
     private static int? ReadInteger(string option)
@@ -153,6 +196,58 @@ public class MosquittoQueueLimitTests
         }
 
         throw new InvalidOperationException($"no resources.limits.memory found in {ValuesPath()}");
+    }
+
+    private static string? ReadOptionValue(string option)
+    {
+        string? value = null;
+        foreach (var line in File.ReadAllLines(ConfPath()))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var tokens = trimmed.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length >= 2 && tokens[0] == option)
+            {
+                value = tokens[1];
+            }
+        }
+
+        return value;
+    }
+
+    private static List<string> MemoryLimitQuantities()
+    {
+        List<string> quantities = [];
+        var inResources = false;
+        var inLimits = false;
+        foreach (var line in File.ReadAllLines(ValuesPath()))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            if (!line.StartsWith(' '))
+            {
+                inResources = trimmed.StartsWith("resources:", StringComparison.Ordinal);
+                inLimits = false;
+            }
+            else if (inResources && trimmed.EndsWith(':'))
+            {
+                inLimits = trimmed == "limits:";
+            }
+            else if (inResources && inLimits && trimmed.StartsWith("memory:", StringComparison.Ordinal))
+            {
+                quantities.Add(trimmed["memory:".Length..].Split('#')[0].Trim());
+            }
+        }
+
+        return quantities;
     }
 
     private static long ToMebibytes(string quantity)

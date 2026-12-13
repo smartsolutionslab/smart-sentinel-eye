@@ -46,6 +46,14 @@ public class RestartLosesNothingIntegrationTests(AspireFixture aspire, ITestOutp
     private const string SimulatorClientSecret = "dev-only-scenario-simulator-secret";
     private const int Published = 500;
 
+    // "Terminated" has no KnownResourceStates constant.
+    private static readonly string[] StoppedStates =
+    [
+        KnownResourceStates.Finished,
+        KnownResourceStates.Exited,
+        "Terminated",
+    ];
+
     [Fact]
     public async Task A_restart_mid_drain_stores_every_event_exactly_once()
     {
@@ -64,6 +72,75 @@ public class RestartLosesNothingIntegrationTests(AspireFixture aspire, ITestOutp
 
         total.ShouldBe(Published, "an event still in the buffer at restart was lost");
         distinct.ShouldBe(total, "a redelivered event was stored twice");
+    }
+
+    [Fact]
+    public async Task An_ingest_restart_longer_than_the_brokers_default_offline_queue_loses_no_event()
+    {
+        const int publishedWhileOffline = 3_000;
+        var kind = $"Offline{Guid.CreateVersion7():N}"[..20];
+
+        try
+        {
+            await StopAsync("event-ingestion");
+
+            // Only after the process has ended: a delivery handed to a subscriber
+            // on its way out can be acknowledged unstored, a different loss that
+            // would hide the broker's offline bound.
+            await PublishAsync("fab/munich/plc/station-4", kind, publishedWhileOffline);
+            output.WriteLine($"published {publishedWhileOffline} events while event-ingestion was offline");
+        }
+        finally
+        {
+            await StartAsync("event-ingestion");
+            output.WriteLine("started event-ingestion again");
+        }
+
+        (var total, var distinct) = await WaitForAsync(kind, publishedWhileOffline, TimeSpan.FromMinutes(3));
+        output.WriteLine($"after the restart: count={total} distinct={distinct}");
+
+        total.ShouldBe(
+            publishedWhileOffline,
+            "the broker dropped events it should have queued for the offline subscriber");
+        distinct.ShouldBe(total, "a redelivered event was stored twice");
+    }
+
+    private async Task StopAsync(string resourceName)
+    {
+        var commands =
+            aspire.App.Services.GetRequiredService<ResourceCommandService>();
+
+        var result = await commands.ExecuteCommandAsync(
+            resourceName,
+            KnownResourceCommands.StopCommand,
+            CancellationToken.None);
+        output.WriteLine($"stop {resourceName}: success={result.Success} message={result.Message}");
+
+        // The broker queues for the session only once the process has ended and
+        // taken its connection with it. The command's verdict is logged, not
+        // asserted: it has reported failure intermittently, and this wait fails
+        // anyway if the process never ends.
+        var stopped = await aspire.App.ResourceNotifications
+            .WaitForResourceAsync(
+                resourceName,
+                resourceEvent => resourceEvent.Snapshot.State?.Text is { } state
+                    && StoppedStates.Contains(state, StringComparer.OrdinalIgnoreCase),
+                CancellationToken.None)
+            .WaitAsync(TimeSpan.FromMinutes(1));
+        output.WriteLine($"stopped {resourceName}: state={stopped.Snapshot.State?.Text}");
+    }
+
+    private async Task StartAsync(string resourceName)
+    {
+        var commands =
+            aspire.App.Services.GetRequiredService<ResourceCommandService>();
+
+        await commands.ExecuteCommandAsync(
+            resourceName,
+            KnownResourceCommands.StartCommand,
+            CancellationToken.None);
+
+        await WaitForHealthyAsync(resourceName);
     }
 
     /// <summary>
