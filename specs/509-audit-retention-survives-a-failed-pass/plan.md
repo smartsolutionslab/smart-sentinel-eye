@@ -137,8 +137,7 @@ unmodified in CI.
   1. Locally, and not committed, set `AuditObservability:Retention:TickInterval` to `00:01:00` in the audit API's
      `appsettings.Development.json`.
   2. Run the AppHost and wait for the startup pass.
-  3. `docker pause` the Postgres container across one tick. The audit resource must stay **Running** and log *"Audit retention sweep
-     failed"*. On `develop` the same steps stop it, with the host's *"BackgroundService failed"* and `StopHost` lines.
+  3. `docker pause` the Postgres container across one tick. The audit resource must stay **Running** and log *"Retention sweep failed; the worker keeps running and retries on the next tick."*. On `develop` the same steps stop it, with the host's *"BackgroundService failed"* and `StopHost` lines.
   4. `docker unpause`. The next tick logs *"Retention sweep at …"*.
 
   Caveat: Wolverine's own agents see the same outage and will log about it. The evidence is the resource state and our two lines.
