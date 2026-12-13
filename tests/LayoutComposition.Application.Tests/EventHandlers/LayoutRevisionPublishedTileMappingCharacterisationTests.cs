@@ -55,7 +55,7 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
     public async Task A_tile_off_the_origin_with_a_non_square_span_keeps_row_col_and_spans_in_their_own_slots()
     {
         FakeEventBus bus = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, new FakeLayoutLifecycleBroadcaster());
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, new FakeLayoutLifecycleBroadcaster());
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         IReadOnlyList<Tile> tiles =
         [
@@ -79,7 +79,7 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
     public async Task Tiles_keep_the_order_of_the_domain_event_with_and_without_an_overlay()
     {
         FakeEventBus bus = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, new FakeLayoutLifecycleBroadcaster());
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, new FakeLayoutLifecycleBroadcaster());
         var first = CameraIdentifier.From(Guid.CreateVersion7());
         var second = CameraIdentifier.From(Guid.CreateVersion7());
         var overlay = OverlayIdentifier.From(Guid.CreateVersion7());
@@ -102,7 +102,7 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
     public async Task The_published_event_carries_the_revision_name_grid_timestamp_and_publisher()
     {
         FakeEventBus bus = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, new FakeLayoutLifecycleBroadcaster());
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, new FakeLayoutLifecycleBroadcaster());
         var layout = LayoutIdentifier.New();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         IReadOnlyList<Tile> tiles =
@@ -127,7 +127,7 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
     public async Task The_lean_notification_names_the_fab_layout_revision_name_and_timestamp()
     {
         FakeLayoutLifecycleBroadcaster broadcaster = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(new FakeEventBus(), broadcaster);
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(new FakeEventBus(), broadcaster);
         var layout = LayoutIdentifier.New();
         IReadOnlyList<Tile> tiles =
         [
@@ -151,7 +151,7 @@ public class LayoutRevisionPublishedTileMappingCharacterisationTests
     {
         FakeLayoutLifecycleBroadcaster broadcaster = new();
         BroadcastCountingBus bus = new(broadcaster);
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, broadcaster);
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, broadcaster);
         IReadOnlyList<Tile> tiles =
         [
             new Tile(CameraIdentifier.From(Guid.CreateVersion7()), Option<OverlayIdentifier>.None, GridPosition.From(0, 0)),

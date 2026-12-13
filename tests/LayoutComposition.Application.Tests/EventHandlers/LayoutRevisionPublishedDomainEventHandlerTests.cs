@@ -18,7 +18,7 @@ public class LayoutRevisionPublishedDomainEventHandlerTests
     {
         FakeEventBus bus = new();
         FakeLayoutLifecycleBroadcaster broadcaster = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, broadcaster);
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, broadcaster);
 
         var layout = LayoutIdentifier.New();
         var cameraA = CameraIdentifier.From(Guid.CreateVersion7());
@@ -60,7 +60,7 @@ public class LayoutRevisionPublishedDomainEventHandlerTests
     public async Task Handle_carries_each_tiles_span_onto_V2()
     {
         FakeEventBus bus = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, new FakeLayoutLifecycleBroadcaster());
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, new FakeLayoutLifecycleBroadcaster());
 
         var layout = LayoutIdentifier.New();
         var hero = CameraIdentifier.From(Guid.CreateVersion7());
@@ -94,7 +94,7 @@ public class LayoutRevisionPublishedDomainEventHandlerTests
     public async Task Stamps_the_publishing_fab_on_the_published_V2()
     {
         FakeEventBus bus = new();
-        LayoutRevisionPublishedDomainEventHandler handler = new(bus, new FakeLayoutLifecycleBroadcaster());
+        var handler = DomainEventHandlerFactory.Create<LayoutRevisionPublishedDomainEventHandler>(bus, new FakeLayoutLifecycleBroadcaster());
 
         IReadOnlyList<Tile> tiles =
         [
