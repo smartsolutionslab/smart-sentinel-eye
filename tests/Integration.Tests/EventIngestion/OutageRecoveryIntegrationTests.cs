@@ -100,6 +100,7 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
 
         (var total, var distinct) = await WaitForAsync(kind, burst, TimeSpan.FromSeconds(180));
         output.WriteLine($"after recovery: count={total} distinct={distinct}");
+        await ReportDrainAsync(kind);
 
         total.ShouldBe(burst, "the broker dropped events it should have queued through the outage");
         distinct.ShouldBe(total, "a redelivered event was stored twice");
@@ -131,6 +132,36 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         }
 
         return (total, distinct);
+    }
+
+    // Output only: the in-flight window's deliveries are stored first, so rows past it are the queued backlog.
+    private async Task ReportDrainAsync(string kind)
+    {
+        const int InFlightWindow = 2_000;
+
+        await using var database = await aspire.CreateEventIngestionDbContextAsync();
+        var stamps = await database.Database
+            .SqlQueryRaw<DateTimeOffset>(
+                "SELECT ingested_at AS \"Value\" FROM events WHERE kind = {0} ORDER BY ingested_at", kind)
+            .ToListAsync();
+
+        output.WriteLine($"drain: {DescribeDrain(stamps)}");
+        output.WriteLine(
+            $"backlog drain: {(stamps.Count > InFlightWindow ? DescribeDrain(stamps[InFlightWindow..]) : "n/a")}");
+    }
+
+    private static string DescribeDrain(List<DateTimeOffset> stamps)
+    {
+        if (stamps.Count < 2)
+        {
+            return "n/a";
+        }
+
+        var span = stamps[^1] - stamps[0];
+        var rate = span > TimeSpan.Zero ? stamps.Count / span.TotalSeconds : double.PositiveInfinity;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{stamps.Count} rows in {span.TotalSeconds:F1} s = {rate:F0} events/s");
     }
 
     private async Task<long> CountAsync(string kind) => (await CountBothAsync(kind)).Total;
