@@ -14,7 +14,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "Rule {Rule} '{Name}' in fab {Fab} does not compile and was left out of the rule cache; it will not fire until it is archived and recreated.")]
     public static partial void LeftUncompilableRuleOutOfCache(this ILogger logger, Exception exception, RuleIdentifier rule, RuleName name, FabIdentifier fab);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Rule cache seeding failed; cache will start empty and self-heal on the next Publish.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rule cache seeding failed; the cache may be incomplete, and rules not seeded stay out until they are published again or the service restarts.")]
     public static partial void RuleCacheSeedingFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying Automation EF Core migrations.")]

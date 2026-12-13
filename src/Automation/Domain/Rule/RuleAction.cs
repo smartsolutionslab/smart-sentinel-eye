@@ -15,8 +15,8 @@ namespace SmartSentinelEye.Automation.Domain.Rule;
 /// about the types an action stores: an overlay reference is a context-local
 /// <see cref="OverlayIdentifier"/> and a highlight window a
 /// <see cref="HighlightDuration"/>, both declared here. The variable name and
-/// AEL expression stay strings — SystemVariables validates the first when it
-/// consumes the effect, and the second is source text this context compiles.
+/// AEL expression stay strings — <c>SetVariableValue.From</c> checks the first's
+/// grammar when the rule is authored, and the second is source text this context compiles.
 /// </para>
 /// </summary>
 public abstract record RuleAction : IValueObject
