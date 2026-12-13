@@ -30,6 +30,7 @@ const authWith = (overrides: Partial<AuthContextProps> = {}) =>
     error: undefined,
     user: undefined,
     activeNavigator: undefined,
+    settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
     signinRedirect: vi.fn(() => Promise.resolve()),
     signinSilent: vi.fn(() => Promise.resolve(null)),
     events: {

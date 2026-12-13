@@ -13,6 +13,7 @@ vi.mock('react-oidc-context', () => ({
     error: undefined,
     user: { access_token: 'a-grant' },
     activeNavigator: undefined,
+    settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
     signinRedirect: vi.fn(() => Promise.resolve()),
     signinSilent: vi.fn(() => Promise.resolve(null)),
     events: {
