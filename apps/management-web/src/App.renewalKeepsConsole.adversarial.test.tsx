@@ -3,7 +3,6 @@ import { cleanup, render, screen, waitFor, fireEvent, act } from '@testing-libra
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore } from 'oidc-client-ts';
 import type { BaseQueryApi } from '@reduxjs/toolkit/query';
-import { fireWindowFocus, installFocusListeners } from '@smart-sentinel-eye/shared/test/focusRefetch';
 
 // The real react-oidc-context and oidc-client-ts, not doubles: the defect rests
 // on what the real provider does with a refused renewal. A real UserManager is
@@ -332,13 +331,11 @@ const nextSilentRenewError = () =>
     manager.events.addSilentRenewError(handler);
   });
 
+// Never removed while the event is raised: oidc-client-ts iterates its handler
+// array as it calls them, so a self-removal skips whichever handler follows.
 const nextAccessTokenExpired = () =>
   new Promise<void>((resolve) => {
-    const handler = () => {
-      manager.events.removeAccessTokenExpired(handler);
-      resolve();
-    };
-    manager.events.addAccessTokenExpired(handler);
+    manager.events.addAccessTokenExpired(() => resolve());
   });
 
 const consoleUpWithRenewalRequested = async () => {
@@ -554,9 +551,8 @@ describe('A failed renewal keeps the console, adversarially', () => {
     expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/system-variables' } });
   });
 
-  it('An idle console past its token expiry keeps what it loaded, and its return refetches into Session expired', async () => {
+  it("An idle console whose automatic renewal was refused ends on Session expired at its token's expiry, without waiting for a request", async () => {
     window.history.pushState({}, '', '/audit');
-    installFocusListeners(store);
     await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
     const releaseToken = holdNextTokenAnswer();
     renderApp();
@@ -568,23 +564,20 @@ describe('A failed renewal keeps the console, adversarially', () => {
     } finally {
       releaseToken(refusedRenewal());
     }
-
     await renewalFailed;
+    const gatewayRequestsBeforeExpiry = gatewayRequests.length;
+
     await tokenExpired;
-    // Let the provider's own dispatch for the renewal error reach the DOM.
+    // Let the dispatches for both events reach the DOM.
     await act(async () => undefined);
 
-    // The library now holds an expired token and the provider still reports
-    // the operator signed in: nothing re-reads expiry until a request is made.
     expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
-    expect(screen.getByText('CameraRegisteredV1')).toBeInTheDocument();
-
-    answers.gateway = unauthorized;
-    fireWindowFocus();
-
     expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
     expect(screen.queryByText('CameraRegisteredV1')).not.toBeInTheDocument();
-    expect(requestsTo('/audit-observability/audit').at(-1)?.authorization).toBe('Bearer OLD-TOKEN');
+    // Nothing was asked of the gateway or the identity provider: expiry alone
+    // took the console down.
+    expect(gatewayRequests).toHaveLength(gatewayRequestsBeforeExpiry);
+    expect(tokenRequests.count).toBe(1);
   });
 
   it('A failed sign-in callback still shows Sign-in failed, even with a session left in storage', async () => {
