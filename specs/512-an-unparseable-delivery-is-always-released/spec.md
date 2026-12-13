@@ -47,7 +47,7 @@ dead-letter write removed one broker in-flight slot for good, and once the windo
 After the fix, the handler returns after the one failed attempt, as it does today, and the retries run off MQTTnet's single dispatch task.
 No head-of-line time is added on any path. This is reasoned, not measured, and no §IV figure is re-measured. Unchanged and pre-existing:
 the first dead-letter write still runs inline, so each parse failure holds the sequential dispatch for one database round trip.
-Revision 3 adds one gate acquisition per MQTT *connect*, not per delivery, and nothing on a well-formed delivery's path.
+Revision 3 adds one gate acquisition per parse-failure release and one per MQTT connect, and one `TaskCompletionSource` plus one `ContinueWith` per parse failure to track its first attempt. A well-formed delivery's path is untouched.
 
 ## The issue's premises, checked (`develop` at `29287670`, by reading, with two local probes; nothing in the stack was run)
 
