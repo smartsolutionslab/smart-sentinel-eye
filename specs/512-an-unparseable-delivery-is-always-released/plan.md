@@ -2,6 +2,9 @@
 
 **Spec**: [spec.md](./spec.md) | **Tasks**: [tasks.md](./tasks.md) | **Issue**: #3300 | **Lane**: autonomous (ADR-0144)
 
+**Revision 2** (2026-12-13), after the adversarial pass (`b9073875`). *Revision 2* at the end lists every delta. The recorder's
+behaviour is now stated as four contracts: attempt, retry, lifecycle and concurrency. The engineer implements them as written.
+
 ## Summary
 
 `MqttSubscriberHostedService` acknowledges an unparseable delivery only after writing its dead letter, and that rule is right. But the
@@ -108,26 +111,73 @@ internal sealed class ParseFailureRecorder(
 
 How it behaves:
 
-1. **Inline attempt.** Open a fresh scope, then `deadLetters.Add(Capture(delivery))` and `await deadLetters.SaveAsync(CancellationToken.None)`.
-   `Capture` is `DeadLetter.Capture(topic, fab, payload, reason, DeadLetterReason.ParseFailure, null, clock)`.
-   - **On success**, `await completion.AbandonedAsync(CancellationToken.None)` and return. It is unguarded, exactly as today's
-     `args.AcknowledgeAsync` is: if it throws, MQTTnet logs it and the broker keeps the delivery.
+0. **One attempt (FR-006).** A single private method performs an attempt, and both the inline path and the retry call it, so the
+   two cannot drift. It does three things:
+   - `await using` a **new** `AsyncServiceScope` from `scopeFactory`, resolve `IDeadLetterRepository` from it, and
+     `Add(DeadLetter.Capture(topic, fab, payload, reason, DeadLetterReason.ParseFailure, null, clock))`.
+   - `await SaveAsync(token)`.
+   - Dispose the scope when the attempt ends, whether it succeeded or failed.
+
+   Nothing from an attempt outlives it: no scope, `DbContext`, repository or `DeadLetter` is kept for the next one. EF keeps a failed
+   `SaveChanges`' added entities tracked, so a reused context inserts every earlier attempt's row on the first success. The adversary's
+   `Every_attempt_has_its_own_unit_of_work_so_a_landed_retry_never_carries_an_earlier_attempts_row` pins this, through `Opened ==
+   Disposed` and one saved row. The caller's `try` covers the **whole** attempt, not only `SaveAsync`: opening the scope, resolving and
+   adding can throw too (`A_failure_while_building_the_write_rather_than_saving_it_is_retried_and_never_escapes`).
+1. **Inline attempt.** One attempt with `CancellationToken.None`.
+   - **On success**, `await completion.AbandonedAsync(CancellationToken.None)` and return. This sits outside the attempt's `try`, and
+     it is unguarded, exactly as today's `args.AcknowledgeAsync` is. If it throws, MQTTnet logs it, the broker keeps the delivery,
+     and the write is **not** repeated (`A_release_that_throws_never_causes_the_dead_letter_to_be_written_again`).
    - **On any exception**, including a token-less OCE, log the existing `DeadLetterCaptureFailed(ex, topic, ex.Message)`, start the
      tracked retry, and return without awaiting it (FR-007).
-2. **Tracked retry.** The task is held in a concurrent set until it ends, and it runs on the recorder's `stopping` token. Set
-   `backoff = InitialBackoff`, `since = clock.UtcNow`, `attempts = 1`. Then loop:
-   - `await Task.Delay(backoff, stopping)`, then attempt again with a **fresh** `Capture` and `SaveAsync(stopping)`.
-   - **Success**: log `ParseFailureRecordedAfterRetry(topic, attempts)`, then
-     `try { await completion.AbandonedAsync(CancellationToken.None); }`. If that throws, log `ParseFailureReleaseFailed(ex, topic)`.
-     The task ends.
-   - **`OperationCanceledException` while `stopping` is cancelled** (#3299's rule, from either the delay or the write): log
+2. **Tracked retry.** It runs on the recorder's stopping token (see *Lifecycle contract* for which copy). Its state is held in
+   **locals of that retry**: `backoff = InitialBackoff`, `since = clock.UtcNow`, `attempts = 1` and `escalated = false`. Never hold
+   them in recorder fields: escalation is once per delivery, not once per recorder. Then loop:
+   - `await Task.Delay(backoff, token)`, then make one attempt with `token`. The delay comes first, so a retry that begins after
+     stopping has started ends before it writes.
+   - **Success**: the write has landed, **whatever the token says by now**. Do not consult it. Log
+     `ParseFailureRecordedAfterRetry(topic, attempts)`, then `try { await completion.AbandonedAsync(CancellationToken.None); }`. If
+     that throws, log `ParseFailureReleaseFailed(ex, topic)`. The task ends. This is FR-009's landed case, pinned by
+     `A_retry_write_that_lands_while_stopping_is_released_once_and_before_stopping_returns`. A write that ignored cancellation and
+     landed during stop is acknowledged before `StopAsync` returns, because `StopAsync` waits for this task.
+   - **`OperationCanceledException` while the token is cancelled** (#3299's rule, from either the delay or the write): log
      `ParseFailureUnrecordedAtShutdown(topic)`. The task ends with no acknowledgement.
-   - **Any other exception**: if not yet escalated and `clock.UtcNow - since >= MaximumRetryWindow`, log
-     `ParseFailureStillUnrecorded(ex, topic, elapsed)` once. Then `backoff = min(backoff × 2, MaximumBackoff)`, the same doubling as
-     `PersistenceLoopHostedService.NoteProgress`.
-3. **`StopAsync`**: cancel `stopping`, then `await Task.WhenAll(snapshot of the set)`. It never throws, because every exit inside the
-   retry is caught. A `RecordAsync` that arrives after stop still makes its inline attempt. A retry started then ends at its first delay.
-4. **`Dispose`**: disposes `stopping`.
+   - **Any other exception**, including an OCE raised while the token is not cancelled: if not yet escalated and
+     `clock.UtcNow - since >= MaximumRetryWindow`, log `ParseFailureStillUnrecorded(ex, topic, elapsed)` once, with this latest
+     exception. Then `backoff = min(backoff × 2, MaximumBackoff)`, the same doubling as `PersistenceLoopHostedService.NoteProgress`.
+3. **`StopAsync`**: cancel the source with `CancelAsync` if it is not already cancelled, then
+   `await Task.WhenAll(snapshot of the pending set)`. It never throws, because every exit inside the retry is caught. A `RecordAsync`
+   that arrives after stop still makes its inline attempt, and a retry it starts ends at its first delay.
+4. **`Dispose`**: cancel the source if it is not already cancelled, then dispose it. It does **not** wait (FR-013).
+
+**Lifecycle contract (FR-013).** `StopAsync` and `Dispose` are lifecycle calls. The host makes them one after the other and never
+concurrently with each other, but either may run while `RecordAsync` runs on MQTTnet's dispatch task.
+
+- **Both cancel before anything is disposed.** Each cancels the source only if `IsCancellationRequested` is still false, and that
+  property stays readable after `Dispose`. `Dispose` always cancels before disposing, so a disposed source is always a cancelled one.
+  Calling either one twice, or `StopAsync` after `Dispose`, is therefore safe. `CancelAsync` and `Cancel` on a disposed source would
+  throw `ObjectDisposedException`, and the check avoids that.
+- **Nothing reads `CancellationTokenSource.Token` after construction.** It throws `ObjectDisposedException` once the source is
+  disposed. Copy the token into a readonly field in the constructor, and have every retry use that copy. An explicit constructor
+  replacing the primary one is fine, because the parameter list does not change. A copied `CancellationToken` stays readable after
+  its source is disposed, and because `Dispose` cancels first, it reports cancelled. So a delivery recorded after `Dispose` makes
+  its inline attempt, and its retry ends at the first delay, logged at Warning, without an `ObjectDisposedException` faulting a task
+  nobody awaits.
+- **Without the cancel in `Dispose`, a pending retry never ends.** A retry holding a token from a source that was disposed without
+  being cancelled keeps retrying for the life of the process. The subscriber's `Dispose` is documented as the safety net for a host
+  that disposes without a clean `StopAsync`, so this path is real.
+
+**Concurrency contract.** Three sides touch the pending set at once. `RecordAsync` adds a retry on MQTTnet's dispatch task, each
+retry removes itself on a thread-pool continuation, and `StopAsync` takes a snapshot on the host's thread. So the set **MUST** be a
+`ConcurrentDictionary<Task, byte>`, keyed by the retry's task. A `List<Task>` or `HashSet<Task>` is not acceptable, and neither is any
+collection without a lock.
+
+- **Add, then attach the removal.** Add the task first, then attach the removal as
+  `task.ContinueWith(ended => pending.TryRemove(ended, out _), TaskScheduler.Default)`. That order means a retry that has already
+  finished is still removed, and is never removed before it was added.
+- **`StopAsync` awaits a copy.** It awaits `pending.Keys`, which is a copy, so a retry that ends while it waits does not mutate what
+  it is iterating.
+- **This is a requirement because no test enforces it.** The adversary's mutant R21, a plain `List`, survives every test: the race
+  is real but rare, and no test reaches it reliably. Phase 6 checks this paragraph by reading.
 
 Logging uses the **subscriber's** logger, which is passed in, so the log category of the moved lines does not change. The topic logged is
 the stored, possibly cut, one: it is what an operator will find in the table.
@@ -140,13 +190,26 @@ the stored, possibly cut, one: it is what an operator will find in the table.
 - `OnMessageReceived`'s parse-failure branch becomes one call,
   `await CaptureDeadLetterAsync(topic, body, result.Error ?? "unknown parse failure", new MqttDeliveryCompletion(args));`
   followed by `return;`. The conditional `AcknowledgeAsync` goes; the recorder acknowledges.
-- `CaptureDeadLetterAsync(topic, body, error, completion)` keeps `RejectingMqttDelivery`, `TryParseFab` and the unattributable counter
-  and log exactly as they are. It then returns
-  `parseFailures.RecordAsync(new UnparseableDelivery(DeliveryTopic.Truncating(topic), fab, RawPayload.FromBody(body.Span), RejectionReason.Truncating(error)), completion)`.
-  Hoist the record into a named local first. Every value is built before the handler returns, so no retry ever touches
-  `args.ApplicationMessage`.
-- `StopAsync`: `await parseFailures.StopAsync()` goes after `await loop` and before `TryDisconnectAsync`, so no acknowledgement races a
-  disposed client. `Dispose` also calls `parseFailures.Dispose()`.
+- New, beside `TryParseEnvelope` and for the same reason (a pure seam a unit test can drive):
+
+  ```csharp
+  internal static UnparseableDelivery ToUnparseableDelivery(string topic, ReadOnlyMemory<byte> body, string error)
+  ```
+
+  It returns `new UnparseableDelivery(DeliveryTopic.Truncating(topic), TryParseFab(topic), RawPayload.FromBody(body.Span),
+  RejectionReason.Truncating(error))`. It is pure, with no logging and no counter. It is the **only** place the four stored values
+  are derived, so FR-004's fab-from-the-full-topic rule has exactly one site, and S1 tests that site.
+- `CaptureDeadLetterAsync(topic, body, error, completion)` does four things, in this order:
+  - logs `RejectingMqttDelivery(topic, error)` with the handler's full topic, as today;
+  - builds `var delivery = ToUnparseableDelivery(topic, body, error);`;
+  - if `delivery.Fab is null`, logs `UnattributableDeadLetter(topic, Interlocked.Increment(ref unattributableDeadLetters))`, which
+    is the same full topic and the same counter as today, and does not parse the fab a second time;
+  - returns `parseFailures.RecordAsync(delivery, completion)`.
+
+  Every value is built before the handler returns, so no retry ever touches `args.ApplicationMessage`.
+- `StopAsync`: `await parseFailures.StopAsync()` goes after `await loop` and before `TryDisconnectAsync`. That way no acknowledgement
+  races a disposed client, and a retry write that lands during stop can still send its acknowledgement (FR-009). `Dispose` calls
+  `parseFailures.Dispose()` **first**, so pending retries are told to end before the client they would acknowledge on is disposed.
 - Comments: rewrite `:135-144` and the removed catch's comment (`:340-343`) to the true why, in one or two lines. A delivery that cannot
   be parsed is recorded, then released, and never released unrecorded. The recorder retries the write itself because mosquitto resends
   an unacknowledged delivery only on reconnect. No spec or issue numbers go in the source.
@@ -176,8 +239,11 @@ A time bound needs an exit, and every available exit is worse than continuing:
 The persistence loop already makes this choice for its own dead letters: `RecordRejectionAsync` failing puts the delivery back on
 `carried` indefinitely (`PersistenceLoopHostedService.cs:252-260, 322-326`). `MaximumRetryWindow` keeps its meaning, "how long before we
 stop hoping", but here what is reached is an Error line, because there is nowhere further to send the delivery. Retries are bounded in
-**rate** by `MaximumBackoff`. They are bounded in **number** by the broker's in-flight window: a pending retry holds its delivery's slot,
-so there can never be more pending retries than slots.
+**rate** by `MaximumBackoff`. They are bounded in **number per connection** by the broker's in-flight window: a pending retry holds
+its delivery's slot, so one connection can never have more pending retries than slots. Revision 1 said this bound held outright, and
+it does not hold across reconnects. A reconnect during an outage makes mosquitto resend every unacknowledged delivery, and each
+resent copy fails its inline attempt and starts its own retry beside the old one (spec A5). So across *k* reconnects in one outage
+the bound is (*k* + 1) × 2000. *Risks* carries the consequence.
 
 ### Rejected alternatives
 
@@ -187,14 +253,21 @@ so there can never be more pending retries than slots.
   `EventIdentifier`. Carrying an unparsed delivery would mean reshaping the channel contract for a side path.
 - **Escape NUL instead of base64.** That is ambiguous against a payload that already contains the text `\u0000`, and it still mangles
   invalid UTF-8.
+- **A reversible escape for the reason (escape `\` as well).** Rejected deliberately (spec FR-003). The reason is read by people and
+  never decoded, so reversibility buys nothing. Escaping every backslash would rewrite each path and escape a parser message quotes.
+  The adversary pins the chosen form with `A_reason_without_a_nul_is_kept_character_for_character`, whose rows include a reason
+  that already contains the text `\u0000`.
+- **Release the retained body early, to bound memory.** Not possible here. The acknowledgement needs MQTTnet's event args, and they
+  keep the application message alive (*Risks*).
 - **Register the recorder in DI.** It would change `EventIngestionRegistrationCharacterisationTests` and the log category, and the
   subscriber is its only user. The subscriber already constructs its collaborators with `new` (`MqttConnectionLoop`, `MqttBackoff`).
 
 ## Tests
 
-All new-behaviour tests are red against **T001**, a declarations-only commit: the three factories and the recorder exist and throw
-`NotImplementedException`, and the subscriber is untouched. A compile error is not the red. Expected values are written into the tests
-as literals, not read from the new constants.
+All new-behaviour tests are red against a declarations-only commit, where the declared members exist and throw
+`NotImplementedException`. For D, U and I that commit is **T001**, where the three factories and the recorder are declared and the
+subscriber is untouched. For S it is **T016**, which adds only the stub `ToUnparseableDelivery` that nothing calls. A compile error
+is not the red. Expected values are written into the tests as literals, not read from the new constants.
 
 ### Domain: new `tests/EventIngestion.Domain.Tests/DeadLetter/StorableDeadLetterValueObjectTests.cs`
 
@@ -218,13 +291,16 @@ The fakes are hand-written and nested private, mirroring `PersistenceLoopHostedS
 - `ScriptedDeadLetterRepository : IDeadLetterRepository`, a singleton across scopes. It has a `Script` of per-attempt outcomes
   (an exception to throw, or success; after the script ends, `FailAlways` decides). It records `Added`, `Saved`, and an `Attempts` count
   read with `Interlocked`/`Volatile`. It honours its cancellation token.
-- `RecordingCompletion : IIngestCompletion`, which counts `Abandoned` and `Stored` (Interlocked) and has an optional `ThrowOnAbandoned`.
+- `RecordingCompletion : IIngestCompletion`, which counts `Abandoned` (Interlocked) and has an optional `ThrowOnAbandoned`. Its
+  `StoredAsync` is a no-op with no counter: nothing on this path stores, and S1144 flags a private member nobody reads. That is the
+  test-writer's rename, and it is right.
 - An `AdvancingClock` copy.
-- The existing `Fakes/RecordingLogger<T>`.
+- A logger that records entries.
 
 Options are `InitialBackoff` 5 ms, `MaximumBackoff` 20 ms and `MaximumRetryWindow` 100 ms unless a test says otherwise. Waits poll every
-10 ms against a 5 s deadline (ADR-0150). A failing write throws a test-local `TransientDatabaseFailure : DbException`, unless a test says
-otherwise.
+10 ms against a 5 s deadline (ADR-0150). A failing write throws a test-local `TransientDatabaseException : DbException`, unless a test
+says otherwise. Revision 1 called it `TransientDatabaseFailure`, but S3376 wants an exception's name to end in `Exception`. The
+test-writer's rename is right, and nothing in this plan depends on the old name.
 
 | # | Test | Setup → assertion |
 |---|---|---|
@@ -238,6 +314,24 @@ otherwise.
 | U8 | `Every_attempt_writes_a_fresh_dead_letter` | Script: fail, success. Wait for `Abandoned == 1`. `Added.Count == 2` with distinct `Id`s, and `Saved[0].Id == Added[1].Id`. |
 | U9 | `A_release_that_fails_after_a_retried_write_is_logged_and_does_not_fault_stopping` | Script: fail, success. `ThrowOnAbandoned`. Wait for the release to be attempted. `StopAsync` does not throw, and there is one Warning containing "releasing its delivery failed". |
 | U10 | `A_cancellation_that_is_not_ours_is_retried_like_any_other_failure` | Script: `new OperationCanceledException()` (token-less), then success. Wait for `Abandoned == 1`. |
+| U11 | `Disposing_without_stopping_ends_every_pending_retry_and_releases_nothing` (revision 2, T017) | `FailAlways`. Wait for `Attempts >= 2`. Call `Recorder.Dispose()` and **not** `StopAsync`. Wait for one Warning containing "still not recorded at shutdown", then take a snapshot of `Attempts`. After 10 × `MaximumBackoff`: `Attempts` equals the snapshot, `Abandoned == 0`, and exactly one such Warning. The harness's own `Dispose` then calls `StopAsync` after `Dispose`, which must not throw (FR-013). |
+| U12 | `A_delivery_recorded_after_disposal_gets_its_inline_attempt_and_no_retry` (revision 2, T017) | `FailAlways`. `Recorder.Dispose()`. `RecordAsync(...).WaitAsync(1 s)` completes without throwing. Wait for one Warning containing "still not recorded at shutdown". After 10 × `MaximumBackoff`: `Attempts == 1` and `Abandoned == 0`. |
+
+U11 is red under a `Dispose` that only disposes. The retries keep their live token, keep writing, and never log the Warning. U12 is
+red under a retry that reads `stopping.Token`: the `ObjectDisposedException` faults a task nobody awaits, and no Warning ever appears.
+
+### Infrastructure: new `tests/EventIngestion.Infrastructure.Tests/UnparseableDeliveryTests.cs` (revision 2, T017)
+
+These drive `MqttSubscriberHostedService.ToUnparseableDelivery` directly, as `MqttEnvelopeParsingTests` drives `TryParseEnvelope`. The
+file is new because `MqttEnvelopeParsingTests` is a guard that stays unmodified.
+
+| # | Test | Input → expected |
+|---|---|---|
+| S1 | `A_delivery_whose_topic_is_cut_before_its_device_segment_is_still_attributed_to_the_fab_its_full_topic_names` | Topic `"fab/hamburg/" + 300 × 's' + "/dev-1"`, body `{not json`, error `envelope parse failed: x`. **First** assert that `Topic.Value.Split('/').Length` is 3, with the message "the cut must remove a separator, or this test cannot tell the full topic from the cut one". Then `Topic.Value` is `topic[..255] + "…"` and `Fab` is `FabIdentifier.From("hamburg")`. |
+| S2 | `An_unparseable_delivery_carries_the_storable_forms_of_its_body_and_reason` | Topic `fab/hamburg/plc/dev-1`, body `08 00 12 05`, error `"envelope parse failed: a\0b"`. Expect `Topic.Value` to be the topic, `Fab` to be hamburg, `Payload.Value` to be `"base64:CAASBQ=="` and `Reason.Value` to be `"envelope parse failed: a\\u0000b"`. |
+
+S1 is the only test that discriminates FR-004 (spec FR-004 says why I2 cannot). S2 pins at unit level the wiring that I1 and I3 pin
+only when a stack runs.
 
 ### Integration: new `tests/Integration.Tests/EventIngestion/EveryUnparseableDeliveryIsDeadLetteredIntegrationTests.cs`
 
@@ -252,6 +346,11 @@ device segment. Each wait is a condition with a deadline of about 45 s (ADR-0150
 | I2 | `A_delivery_on_a_topic_longer_than_the_column_is_dead_lettered_under_the_cut_topic` | `DeliveryTopic.From` throws, so no row | A row `WHERE topic = <first 255 characters> + '…'`, with `fab = 'hamburg'` and `raw_payload` verbatim |
 | I3 | `A_parse_error_that_quotes_a_nul_is_dead_lettered_with_the_nul_escaped` | 22021 on `error`, so no row | `error` contains `$.a\u0000b` as literal text, and `raw_payload` is the published text verbatim |
 | I4 | `A_dead_letter_write_that_fails_is_retried_without_a_reconnect` | No retry happens, so no row after the table recovers | See the steps below |
+
+**I2 does not discriminate FR-004, and revision 1 implied it did.** Its device segment is cut, but the fab segment is not. The dev
+ACL (`src/AppHost/mosquitto/acl.txt`) lets a publisher write only `fab/<fab>/plc/#` and `fab/<fab>/inference/#`, so the first three
+levels and their separators take at most 22 characters, and no 255-character cut can remove a separator. I2 still pins FR-002 end to end, and that the
+cut topic is the one stored. S1 carries FR-004.
 
 I4's steps:
 
@@ -283,11 +382,28 @@ runs its classes one after another, and the `finally` restores the table. It doe
 1. In `RawPayload.FromBody`, return `Encoding.UTF8.GetString(body)` unconditionally. D2-D5 go red, and so does I1 if the stack is up.
 2. In `ParseFailureRecorder`, log the inline failure and return without starting the retry. U2, U4, U6-U10 and I4 go red.
 3. Await the retry inside `RecordAsync`. U3 goes red: it times out at 1 s.
+4. *(revision 2)* In `ToUnparseableDelivery`, read the fab from the cut topic (`TryParseFab(truncated.Value)`). S1 goes red with a
+   null fab, and I2 stays green, which shows why S1 exists.
+5. *(revision 2)* Make `ParseFailureRecorder.Dispose` dispose the source without cancelling it. U11 goes red.
+6. *(revision 2)* Open one scope for the retry loop and reuse it across attempts. The adversary's
+   `Every_attempt_has_its_own_unit_of_work_so_a_landed_retry_never_carries_an_earlier_attempts_row` goes red.
+
+### Adversary (T008, `b9073875`)
+
+There are two files, `StorableDeadLetterValueObjectAdversarialTests.cs` and `ParseFailureRecorderAdversarialTests.cs`, and they stay
+unmodified. Against a fix written as revision 1 describes, every test was green, and 41 of 42 wrong fixes were caught. The full
+mutation matrix is in the adversary's report. The one survivor, R21 (the pending set in a plain `List`), is a data race no test
+reaches reliably, so this plan's *Concurrency contract* makes it a stated requirement. Revision 2 changes no behaviour those tests
+pin. It states, as requirements, the behaviours they forced:
+- release on a landing during stop;
+- a unit of work per attempt;
+- the `try` around the whole attempt;
+- escalation state per retry.
 
 ## Verification (phase 5)
 
 - `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Infrastructure.Tests tests/Architecture.Tests` passes, and the output
-  names D1-D10 and U1-U10. `dotnet build -c Release` is clean, and `dotnet format --verify-no-changes` passes on the touched projects.
+  names D1-D10, U1-U12, S1-S2 and both adversary files. `dotnet build -c Release` is clean, and `dotnet format --verify-no-changes` passes on the touched projects.
 - `dotnet test tests/Integration.Tests --filter "FullyQualifiedName~EveryUnparseableDeliveryIsDeadLetteredIntegrationTests"` passes I1-I4
   locally if a stack boots. Otherwise CI shard 1 shows them.
 - **End to end** (`/verify` decides). Run the AppHost, then:
@@ -305,9 +421,53 @@ runs its classes one after another, and the `finally` restores the table. It doe
   delivery under its original identifier, so this normally releases the resent copy. The copy may already have been acknowledged and
   its identifier reused for a newer message, in which case the newer message is released early. The persistence loop's `carried` list has
   the same exposure today. It is not widened in kind, only in which path can reach it. It belongs with #3349's class.
-- **Many pending retries in a long outage.** Each one polls the database every `MaximumBackoff`, so the count is bounded by the in-flight
-  window. With a 2000-slot window and only parse failures pending, that is at most about 200 attempts a second against a database that is
-  down. Accepted, because parse failures are rare and such an attempt fails fast with a refused connection. A single shared retry loop
-  would be gentler, at the price of more code. Revisit only if it is observed.
+- **Many pending retries in a long outage.** Each one polls the database every `MaximumBackoff`. The count is bounded per connection
+  by the in-flight window, and by (*k* + 1) × 2000 across *k* reconnects in one outage (*Why the retry has no give-up point*). With
+  one full window of parse failures pending, that is about 200 attempts a second against a database that is down. Accepted, because
+  parse failures are rare and such an attempt fails fast with a refused connection. A single shared retry loop would be gentler, at
+  the price of more code. Revisit only if it is observed.
+- **Memory held by pending retries (new with this fix; accepted, with a follow-up).** Before the fix, an unrecorded delivery cost a
+  slot and nothing else, because nothing kept its event args. Now a pending retry holds two things for the length of the outage:
+  - The `UnparseableDelivery`. Its `RawPayload` is a UTF-16 string. For text that is at most 2 × *N* bytes for an *N*-byte body. For
+    base64 it is 2 × (4/3) × *N* ≈ 2.7 × *N*.
+  - The `MqttDeliveryCompletion`. It holds MQTTnet's event args, which keep the application message alive, and with it up to *N*
+    more bytes.
+
+  That is about 3.7 × *N* bytes per pending retry. Nothing on our side caps *N*: `Payload`'s 64 KB limit applies to the `payload`
+  field of a well-formed envelope, not to the MQTT body, and `src/AppHost/mosquitto/mosquitto.conf` sets no size limit. So *N* is
+  bounded only by MQTT 3.1.1's 268,435,455 bytes.
+
+  | Body size *N* | Per pending retry | One full window (2000 pending) |
+  |---|---|---|
+  | 64 KiB | ≈ 235 KiB | ≈ 460 MiB |
+  | 1 MiB | ≈ 3.7 MiB | ≈ 7.2 GiB |
+
+  Each reconnect during the outage can add another window's worth.
+
+  **Accepted for this slice**, for three reasons:
+  - It needs a database outage to coincide with a stream of large, unparseable bodies from publishers the ACL already trusts.
+  - Its worst outcome loses nothing. That outcome is event-ingestion being killed for memory, and an unacknowledged delivery stays
+    with the broker's persistent session and is resent after the restart, which is ADR-0175's "block, don't shed".
+  - The alternative to holding the body is releasing it unrecorded, which FR-005 forbids. The body cannot be re-fetched, because
+    mosquitto resends only on reconnect.
+
+  **Follow-up issue** (spec, *Out of scope*): a broker size limit. That is a mosquitto configuration decision in #3301's file, and it
+  must be weighed against ADR-0175 before it is made. It is **not** made here.
 - **`IngestRetryOptions` unvalidated (#3350).** A zero backoff spins this retry like the persistence loop. U5 pins the rate with the
   configured options, and #3350 owns validation.
+
+## Revision 2
+
+After the adversarial pass (`b9073875`). No ADR is needed. Every delta below either refines spec 020 FR-001 within its own words
+(release only what is recorded) or states an implementation contract.
+
+| # | Finding | Resolution |
+|---|---|---|
+| R2-1 | FR-009 forbade acknowledging a retry write that lands while stopping. That guarantees a duplicate row on reconnect and contradicts the adversary's `A_retry_write_that_lands_while_stopping_is_released_once_and_before_stopping_returns`. | FR-009 now says "without acknowledging an **unrecorded** delivery". A landed write is released exactly once, before `StopAsync` returns. Step 2's success branch does not consult the token. |
+| R2-2 | Revision 1 asked for a fresh `Capture` per attempt but not for a fresh scope. A reused `DbContext` keeps a failed save's rows and inserts them all on the first success. | FR-006 and step 0 now require one scope per attempt, disposed when the attempt ends, and a `try` around the whole attempt. |
+| R2-3 | Revision 1 implied that I2 tested FR-004. It cannot: under the dev ACL no cut removes a separator. | New pure `ToUnparseableDelivery` on the subscriber, the single site that derives the fab. **S1** discriminates FR-004, and **S2** pins the wiring at unit level (T016 stub, T017 tests). Counterfactual 4. The full-topic log line is recorded as holding by construction, with no test. |
+| R2-4 | `Dispose` before `StopAsync` left retries holding a token that never cancels, and `stopping.Token` threw after `Dispose`. | *Lifecycle contract*: both calls cancel if not already cancelled, `Dispose` cancels before disposing and does not wait, and the token is copied once at construction. New FR-013, **U11-U12** (T017) and counterfactual 5. |
+| R2-5 | The memory held by pending retries was unbounded and unstated, and the "never more retries than slots" bound was wrong across reconnects. | *Risks*: about 3.7 × *N* per retry, (*k* + 1) × 2000 retries, worked figures. Accepted with reasons. The broker size limit is a follow-up issue, not made here. |
+| R2-6 | Escaping NUL in the reason is ambiguous against a literal `\u0000`. | Deliberate, stated in FR-003, and added under *Rejected alternatives*: the reason is read by people, and the payload is the evidence, encoded reversibly. |
+| R2-7 | The R21 survivor: a pending set in an unlocked `List` races, and no test reaches it reliably. | *Concurrency contract*: a `ConcurrentDictionary<Task, byte>`, add then attach the removal, and await a copy. Phase 6 checks it by reading. |
+| — | The test-writer's renames: `TransientDatabaseException` (S3376) and no `Stored` counter (S1144). | Right. The plan's vocabulary now uses them, and nothing depended on the old names. |
