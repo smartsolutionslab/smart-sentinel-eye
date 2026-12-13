@@ -70,6 +70,12 @@ internal sealed class ParseFailureRecorder : IDisposable
         await completion.AbandonedAsync(CancellationToken.None);
     }
 
+    public Task BeginConnectionAsync(CancellationToken cancellationToken)
+    {
+        _ = (pending, cancellationToken);
+        throw new NotImplementedException();
+    }
+
     public async Task StopAsync()
     {
         await CancelOnceAsync();
