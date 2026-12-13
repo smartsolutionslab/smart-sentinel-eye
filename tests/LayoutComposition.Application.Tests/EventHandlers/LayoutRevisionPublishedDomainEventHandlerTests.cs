@@ -14,7 +14,7 @@ public class LayoutRevisionPublishedDomainEventHandlerTests
         DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture);
 
     [Fact]
-    public async Task Handle_publishes_V2_with_the_tile_set_and_broadcasts_a_lean_notification()
+    public async Task Handle_publishes_V2_with_the_tile_set_and_sends_no_frame()
     {
         FakeEventBus bus = new();
         FakeLayoutLifecycleBroadcaster broadcaster = new();
@@ -51,8 +51,8 @@ public class LayoutRevisionPublishedDomainEventHandlerTests
         first.Col.ShouldBe(0);
         v2.Tiles.Single(tile => tile.Camera == cameraB.Value).Overlay.ShouldBeNull();
 
-        broadcaster.Published.ShouldHaveSingleItem();
-        broadcaster.Published.Single().Layout.ShouldBe(layout);
+        broadcaster.Published.ShouldBeEmpty(
+            "the domain-event handler runs before the commit; the frame belongs to the V2 subscriber");
     }
 
     /// <summary>Spec 262: the published V2 carries each tile's span.</summary>
