@@ -12,11 +12,16 @@ the AppHost, any backend or any contract. **No infra-engineer task**: the realm 
 token's expiry indefinitely (spec premise 12, FR-006). T009 and T010 are the second red pass. T005, T006, T007 and T008 change their
 briefs. IDs stay stable for resumption, so the new tasks are not in numeric order.
 
+**Revision 3 (2026-12-13).** Phase 6 of `44be23da` found three defects in revision 2's fix (`_lane/review_3303.md`): CR1/B1, CR2
+and security S1. They become spec FR-007 to FR-009. T011 to T014 are phase 4a and phase 4 again. T007 and T008 get revision-3
+briefs and run once T014 is done.
+
 **Phase 4a colour: red (behaviour-changing).** R1 to R4, plus the rewritten adversarial expiry test, must be observed failing on
 unfixed code and quoted verbatim in the PR. R3, R4 and the rewritten adversarial test must **also** be observed failing against
-revision 1's two conditions alone (a scratch worktree, never committed). An R-test that arrives green is a phase-4 failure: stop
-and report, and do not adjust it. G1 to G3 and every existing test are guards, green before and after, and the engineer leaves them
-unmodified.
+revision 1's two conditions alone (a scratch worktree, never committed). **Revision 3**: R5, R6a, R6b and R7 must be observed failing
+on revision 2's code (`13ca0dc9`, after T011 drops `44be23da`), and quoted verbatim. The revision-3 harness changes (H1 to H6) are
+characterisation: every test keeps its colour. An R-test that arrives green is a phase-4 failure: stop and report, and do not
+adjust it. G1 to G3 and every existing test are guards, green before and after, and the engineer leaves them unmodified.
 
 **Never touched by the engineer**: `App.renewalKeepsConsole.test.tsx`, `App.renewalKeepsConsole.adversarial.test.tsx`,
 `App.test.tsx`, `App.affordance.test.tsx`, `app/staleBearerRetry.test.tsx`, `app/subjectChangeResetsCache.test.tsx`, and
@@ -99,35 +104,118 @@ applied in a scratch worktree (the adversary's `verify-3303` pattern) and never 
       any flake verbatim: R3 and R4 depend on real library timers. Each commit builds on its own. Never `--no-verify`. Depends on
       T005.
 
+## Phase 2d: Red first, third pass (revision 3)
+
+- [ ] **T011** [US1] (test-writer) The harness changes and the four new red tests, exactly as plan §Tests, *Revision 3*, specifies.
+      1. **Drop `44be23da`** (unpushed; its message is false, per frontend S2): `git rebase --onto 13ca0dc9 44be23da`. This replays
+         the revision-3 docs commit onto `13ca0dc9`. Confirm with `git log --oneline -3` that `44be23da` is gone. Nothing is pushed.
+      2. **Harness commit**, `test(management-web): …`, with H1 to H6 declared in its body:
+         - H1: no `SETTLE` or `EXPIRY_WAIT_MS`; R4 and G3 at `expiresInSeconds: 5`.
+         - H2: G3 on `/cameras`, with the stand-in mounted before the expiry.
+         - H3: non-removing event probes in the main file, and in the adversarial file's `nextSilentRenewError`.
+         - H4: the stale "Unlike the red file's helper" comment trimmed.
+         - H5: `startManager`'s optional `silentRequestTimeoutInSeconds`, and `routedFetch` passing `init` to `answers.token`.
+         - H6: `settings: { silentRequestTimeoutInSeconds: 10 }` on the `useAuth` doubles in `App.test.tsx` and
+           `App.affordance.test.tsx`.
+
+         Run both renewal files, and the whole app suite, before and after this commit. Every test keeps its colour (all green on
+         `13ca0dc9`). No assertion changes, except G3's optional `mounted` check (H2). Quote both runs.
+      3. **Red commit**, `test(management-web): …`, adding **R5**, **R6a**, **R6b** and **R7** to `App.renewalKeepsConsole.test.tsx`.
+         Run on the branch, which carries revision 2's `App.tsx`. Expected:
+         - **R5** red: the *Session expired* heading is gone after the failed *Sign in*, and the stand-in mounted twice.
+         - **R6a** and **R6b** red: *Session expired* while the console's own renewal is still held.
+         - **R7** red: no *Session expired* within the 6 s bound, and no aborted token request.
+         - Everything else green. Lint and typecheck clean.
+
+         Capture the output **verbatim**. A red for another reason is not the red asked for (plan §Tests, the paragraph under the
+         table).
+
+      Each commit must build. Never `--no-verify`.
+      **Touches**:
+      - `App.renewalKeepsConsole.test.tsx`;
+      - `App.renewalKeepsConsole.adversarial.test.tsx` (H3's second half and H4 only);
+      - `App.test.tsx` and `App.affordance.test.tsx` (H6 only).
+
+      Depends on T006.
+- [ ] **T012** [US1] (test-adversary, **optional**) Probes P4 to P6 of plan §Adversarial pass, *Revision 3*, in
+      `App.renewalKeepsConsole.adversarial.test.tsx`.
+      - Run each probe on revision 2's code and report its colour **verbatim**, with your reading of whether it violates FR-007,
+        FR-008 or FR-009.
+      - An in-slice red is committed as `test(management-web): …` and joins T013's brief.
+      - P6 is open: commit it only if the console ends while it holds a valid token.
+
+      If the lead skips this task, T013 depends on T011 alone. **Touches**: that one file. Depends on T011, which edits the same
+      file, so the two do not run in parallel.
+
+## Phase 3b: Fix, revision 3 (frontend-engineer; receives T011's and T012's output as its brief; may not edit, skip or relax any test)
+
+- [ ] **T013** [US1] (frontend-engineer) `apps/management-web/src/App.tsx`, `AuthGate`, per plan §Design, *Revision 3*:
+      - **FR-008**: the derived value gains `&& auth.activeNavigator !== 'signinSilent'`.
+      - **FR-007**: the first render in which it holds sets `sessionExpired`, guarded by `!sessionExpired`, during render. Check 1
+        reads `sessionExpired || expiredUnrenewed`. Do not use an effect or a ref for this: `react-hooks/set-state-in-effect` and
+        `react-hooks/refs` are errors in this app, and a suppression is a weakened gate (ADR-0144).
+      - **FR-009**: the renewer calls
+        `auth.signinSilent({ silentRequestTimeoutInSeconds: auth.settings.silentRequestTimeoutInSeconds })`, with at most one line
+        of *why*: the library drops its own timeout when none is passed.
+      - **N4**: give the existing expiry comment the wording that the review's N4 gives. The orchestrator passes it with this brief;
+        `review_3303.md` records only that the finding exists. Without the wording, the comment must at least stop saying "has no
+        verdict left to wait for", which revision 3 makes untrue.
+
+      Change nothing else: not the screens' text, not *Try again*, not the gateway registration. No spec or issue number goes in the
+      source. Commit as `fix(management-web): …`. **Touches**: `apps/management-web/src/App.tsx` only. Depends on T011, and on T012
+      if it ran.
+- [ ] **T014** [US1] (frontend-engineer) Re-run everything in plan §Runs, plus
+      `pnpm --filter @smart-sentinel-eye/shared exec vitest run src/ui/composites/CameraViewer.test.tsx`.
+      - R5, R6a, R6b and R7, and any in-slice adversarial reds, are now green.
+      - R1 to R4, G1 to G3 and every pre-existing test are green and **unmodified** since T011.
+      - Lint, typecheck and `pnpm format:check` are clean.
+      - Run the two renewal files five times and report any flake verbatim. R4, R6a, R6b and G3 ride real library timers of up to
+        about 10 s.
+
+      Each commit builds on its own. Never `--no-verify`. Depends on T013.
+
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T007** [US1] (lead, `/verify`) Run the spec's *Independent end-to-end test procedure*, both runs, on the dev stack with an
-      ad-hoc Playwright script (not committed):
-      - SC-005: typed input survives the refused renewal; a later 401 ends on *Session expired*; *Sign in* lands back on `/layouts`.
-      - SC-008: a live camera detail page ends on *Session expired* within about 6 s of the stored expiry, the network log shows its
-        WHEP `DELETE`, and *Sign in* lands back on that camera.
+- [ ] **T007** [US1] (lead, `/verify`) Run the spec's *Independent end-to-end test procedure* on the dev stack with an ad-hoc
+      Playwright script (not committed):
+      - **SC-005**: typed input survives the refused renewal; a later 401 ends on *Session expired*; *Sign in* lands back on
+        `/layouts`.
+      - **SC-008**: a live camera detail page ends on *Session expired* within about 6 s of the stored expiry, the network log
+        shows its WHEP `DELETE`, and *Sign in* lands back on that camera.
+      - **SC-012, run 3 (FR-007)**: on that *Session expired* screen, with `localStorage` writes made to throw, *Sign in* fails,
+        the screen stays, and no WHEP `POST` or gateway request follows.
+      - **SC-012, run 4 (FR-009)**: with the token endpoint unanswered, a 401 ends on *Session expired* about 10 s after its token
+        request, and the network log shows that request cancelled.
+      - **SC-012, run 5 (FR-008)**, if practical: the console's own renewal is held across the rewritten expiry; a grant keeps the
+        editor and its input, and a refusal ends on *Session expired*.
 
-      If practical, observe the unfixed build too, so the before and after are both on record. Write the verification note on the PR.
-      No latency figure (§IV N/A). Depends on T006.
+      If practical, observe revision 2 too, so that the before and after are both on record. Write the verification note on the PR.
+      No latency figure (§IV N/A). Depends on T014.
 
 ## Phase 5: QA (phase 6)
 
 - [ ] **T008** [US1] (frontend-reviewer, security-reviewer)
-      - `frontend-reviewer` reviews the diff, the expiry subscription's cleanup, and the test files.
+      - `frontend-reviewer` reviews the diff, the expiry subscription's cleanup, and the test files. For revision 3 it also reviews
+        the latch and its lint-clean form, the in-flight term, the renewer's timeout, the N4 comment, and harness changes H1 to H6
+        (each declared, no colour changed).
       - `security-reviewer` reviews the stream and data bound at expiry (FR-006, spec §Edge Cases) against the behaviour before this
-        slice, and the unchanged timeout case (O4). It confirms that no lifetime, scope, client or `oidcConfig` changed and that
-        nothing under `apps/shared`, `apps/management-cameras` or `apps/kiosk-web` changed.
+        slice, and the unchanged stalled-renewal case (O4, #3396). It confirms that no lifetime, scope, client or `oidcConfig`
+        changed and that nothing under `apps/shared`, `apps/management-cameras` or `apps/kiosk-web` changed. For revision 3 it also
+        checks that FR-009 bounds every 401-started renewal, that FR-008's wait cannot outlive that bound, and that the
+        [T, T + 300 s] text in spec §Edge Cases is accurate.
 
-      Resolve every finding, or accept it in writing. Depends on T006.
+      Resolve every finding, or accept it in writing. Depends on T014.
 
 ## Dependencies and parallelism
 
 ```
-T001 → T002 → T003 → T004 → {T009 ∥ T010} → T005 → T006 → {T007 ∥ T008}
+T001 → T002 → T003 → T004 → {T009 ∥ T010} → T005 → T006
+     → T011 → [T012, optional] → T013 → T014 → {T007 ∥ T008}
 ```
 
 There is no foundational task beyond the T001 baseline. T009 and T010 own disjoint files and run in parallel. T005 waits for both,
-because their reds are its brief. T007 and T008 can run in parallel.
+because their reds are its brief. Revision 3 is sequential up to T014: T011 and T012 both edit the adversarial file, and T013's brief
+is their output. T007 and T008 can run in parallel.
 
 ## Follow-ups (for the orchestrator to file; not tasks of this slice)
 
@@ -142,8 +230,20 @@ because their reds are its brief. T007 and T008 can run in parallel.
 - **O3 (pre-existing)**: `LayoutLifecycleHub` is mapped without `CloseOnAuthenticationExpiration`
   (`src/LayoutComposition/Api/Program.cs:54`; no occurrence in `src`). An established SignalR connection outlives its token on the
   server.
-- **O4 (pre-existing)**: `oidcConfig` leaves `maxSilentRenewTimeoutRetries` unset, so a timed-out automatic renewal is retried every
-  5 s without limit and raises no error. An identity provider that times out, rather than refusing, never triggers FR-006, and an
-  unattended console streams past expiry until its next request, exactly as before this slice. Choosing a retry limit trades
-  availability during an identity-provider outage against that bound, so it is a decision for whoever takes the issue, not for
-  this lane.
+- **O4 (pre-existing; filed as #3396; corrected in revision 3)**: on the refresh-token path the automatic renewal has no timeout
+  (spec premise 13). A stalled identity provider therefore leaves one renewal that never settles and raises no error, so FR-006
+  never fires, and an unattended console streams past expiry until its next request, exactly as before this slice.
+  - Revision 2's wording ("retried every 5 s"; `maxSilentRenewTimeoutRetries`) was wrong. The correction is on #3396, comment
+    7679727482.
+  - The lever is a timeout on that call, or a watchdog, not a retry count. Choosing it trades availability during an
+    identity-provider outage against the bound, so it remains a human decision.
+  - FR-009 bounds only the renewal the console starts after a 401.
+- **CR3 (new, revision 3)**: a transient network error on the single automatic renewal counts as a refusal, and `oidc-client-ts` does
+  not retry it, so FR-006 ends the console at T although a later attempt might have succeeded. Not a regression: develop ended at
+  T − 60 s on the same error. The options are to tell `invalid_grant` from a transport failure, or to make one bounded retry at T.
+  Decide which on the follow-up.
+- **N5 (new, revision 3)**: accessibility. *Session expired* now also appears on a timer, with no focus move to the heading and no
+  announcement (no live region), so a screen-reader user is not told the console ended. The gateway's path shares the gap.
+- **O5 (new, revision 3)**: the `AuthGate` mirrors in `app/staleBearerRetry.test.tsx` and `app/subjectChangeResetsCache.test.tsx`
+  claim "the same expressions the real AuthGate uses today", but lack FR-009's timeout argument. Neither property depends on it, so
+  they stay unmodified guards here. Bring the mirrors and their comments back in line.
