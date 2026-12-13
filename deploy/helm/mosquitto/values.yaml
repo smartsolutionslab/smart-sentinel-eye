@@ -48,6 +48,8 @@ resources:
     memory: 128Mi
   limits:
     cpu: 500m
+    # Must hold max_queued_bytes plus about 0.4 KB per max_queued_messages; both are in
+    # src/AppHost/mosquitto/mosquitto.conf.
     memory: 512Mi
 
 readinessProbe:

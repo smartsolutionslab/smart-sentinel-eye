@@ -34,6 +34,10 @@ this fragment as unverified.
 - Wiring into a real Ingress/TLS story — see #1015, which also tracks
   the API gateway's edge TLS and is the natural place for this to land
   alongside it.
+- **The production `mosquitto.conf`** the ConfigMap wraps does not exist yet (#3390). It must carry the
+  dev conf's `max_inflight_messages`, `max_queued_messages` and `max_queued_bytes` at the same values, and
+  `resources.limits.memory` is sized to them. The dev file is not that conf: it has plaintext 1883 and a
+  seeded `password_file`.
 
 ## The image
 
