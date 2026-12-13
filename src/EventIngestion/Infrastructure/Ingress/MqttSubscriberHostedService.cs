@@ -20,7 +20,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
 /// the channel and runs the dedup + persist + publish.
 ///
 /// <para>
-/// Nothing is acknowledged until it is stored, so the broker's in-flight
+/// Nothing is acknowledged until it is stored or dead-lettered, so the broker's in-flight
 /// window bounds what this process holds. Beyond it the broker queues for us up
 /// to the limits in <c>mosquitto.conf</c>, then drops.
 /// </para>

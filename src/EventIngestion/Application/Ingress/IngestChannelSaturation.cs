@@ -7,7 +7,7 @@ namespace SmartSentinelEye.EventIngestion.Application.Ingress;
 /// How long a <see cref="BoundedIngestChannel.WriteAsync"/> call spent
 /// blocked waiting for channel capacity (ADR-0175). <c>CurrentDepth</c>
 /// alone cannot tell an operator "saturated and recovering" apart from
-/// "saturated and stuck" — both read as a full channel. This instrument is
+/// "saturated and stuck" — both read as a channel that has filled. This instrument is
 /// what tells them apart: a channel that is full but draining quickly
 /// records short waits. A channel that is stuck does not record growing
 /// waits — a measurement only happens once a blocked write completes, so a
@@ -31,8 +31,9 @@ namespace SmartSentinelEye.EventIngestion.Application.Ingress;
 /// time-since-last-write as a genuinely dead persistence loop. Tell them apart
 /// by reading it together with the depth gauge. A stall does not fill the
 /// channel: depth stays flat at roughly the broker's in-flight window less what
-/// the loop carries (about 800-1 000, up to 2 000 if the loop is dead), never
-/// near 5 000. Stuck is time-since-last-write climbing <em>with</em> deliveries
+/// the loop carries (about 800-1 000, up to 2 000 if the loop is dead), and
+/// normally stays well below 5 000; reconnects during a stall stack
+/// redeliveries and can still fill it. Stuck is time-since-last-write climbing <em>with</em> deliveries
 /// still in the channel; quiet is the same climb with an empty channel.
 /// </para>
 /// </summary>
