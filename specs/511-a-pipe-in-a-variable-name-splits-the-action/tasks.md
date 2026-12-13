@@ -115,7 +115,7 @@ that commit (G2 red), and rebase-merge lands commits individually (ADR-0087).
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T014** [US1/US2] `/verify` on the dev stack, as in plan §Verification: SC-002 (400 with the FR-001 detail; `oeeLine1` → 201),
+- [x] **T014** [US1/US2] `/verify` on the dev stack, as in plan §Verification: SC-002 (400 with the FR-001 detail; `oeeLine1` → 201),
       then SC-003 (planted row → one `Error` with its identifier after an `automation` restart; another rule still fires; archive clears
       it), then SC-004 (a planted `SetVariableValue|||1` row → one `Error` with its identifier and no `Rule cache seeding failed`;
       `GET /rules` for its fab 200 and listing it; archive 200). Record in the PR the latency section *Event → overlay state: not touched*.
