@@ -78,7 +78,7 @@ public class VariableValueRequestDedupSweepFailureTests
         return count;
     }
 
-    // Indexed, not enumerated: the logger's list is appended to from the sweep's thread.
+    // Indexed, not enumerated, because the sweep's thread appends meanwhile: a read can miss an entry, and the next poll sees it.
     private static bool HasWarningWithException(CapturingLogger<VariableValueRequestDedupSweepHostedService> logger)
     {
         for (var index = 0; index < logger.Entries.Count; index++)

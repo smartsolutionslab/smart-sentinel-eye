@@ -5,11 +5,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// Spec 007 bridge: dedup table for
-    /// <c>SystemVariableValueRequestedV1Handler</c>. The unique key is
-    /// <c>(variable_name, causing_event_identifier)</c>; the
-    /// <c>seen_at</c> column will drive a future 7-day-TTL cleanup
-    /// worker.
+    /// Dedup table for <c>SystemVariableValueRequestedV1Handler</c>, keyed on
+    /// <c>(variable_name, causing_event_identifier)</c>; <c>VariableValueRequestDedupSweepHostedService</c>
+    /// expires rows by <c>seen_at</c>.
     /// </summary>
     public partial class AddVariableValueRequestDedup : Migration
     {
