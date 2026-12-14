@@ -49,7 +49,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch with a clean tree, run:
+- [x] **T001** [US1] On the branch with a clean tree, run:
   ```sh
   dotnet build -c Release
   dotnet test tests/StreamDistribution.Domain.Tests -c Release
@@ -61,7 +61,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 2: Tests first (test-writer)
 
-- [ ] **T002** [US1] Create `tests/StreamDistribution.Infrastructure.Tests/HealthWatcher/StreamHealthWatcherRestartTests.cs` with the
+- [x] **T002** [US1] Create `tests/StreamDistribution.Infrastructure.Tests/HealthWatcher/StreamHealthWatcherRestartTests.cs` with the
   harness from plan §Tests "Harness":
   - `MutableClock`, `StoredStreams`, `RecordingHandler` (a decorator over the real `ReportStreamHealthCommandHandler`), the stub
     gateway, `SweepAsync`, `Restart` and the three seeds.
@@ -77,7 +77,7 @@ No `Co-Authored-By`. Never `--no-verify`.
   on the **unfixed** code and capture the verbatim output.
   - **Gate**: all five green on the unfixed code, and T001's Infrastructure count plus five, all green.
   - Commit 1. Depends on T001.
-- [ ] **T003** [US1] In the same file, add the two red tests R1 and R2 from plan §Tests:
+- [x] **T003** [US1] In the same file, add the two red tests R1 and R2 from plan §Tests:
   - `A_restarted_watcher_declares_a_stream_that_is_still_offline_offline_on_its_first_sweep`
   - `A_stream_offline_across_a_restart_is_never_announced_degraded_and_offline_again`. Put both of its assertions in one
     `ShouldSatisfyAllConditions`, so the red output shows the state sequence and the two announcements together.
