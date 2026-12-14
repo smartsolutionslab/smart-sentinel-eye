@@ -219,10 +219,14 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // eslint-disable-next-line react-hooks/refs -- see above
   setOnSessionExpired(beginReauthentication);
 
+  const silentAttempted = useRef(false);
+
   const renewOnExpiry = useCallback(() => {
     if (redirectStarted.current || verdict.current !== undefined || renewalInFlight.current) return;
 
     renewalInFlight.current = true;
+    // On a restart this renewal is the stored grant's one attempt; the restart effect must not send it again.
+    silentAttempted.current = true;
     void renew()
       .then((user) => {
         if (user !== null) {
@@ -308,6 +312,11 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     }
   }, [auth.isAuthenticated]);
 
+  // Whether this page has held a session since it loaded. It distinguishes a
+  // *restart* — signed in before, never in this page's life — from a session
+  // expiring mid-run, which already had a path and keeps it (spec 011 FR-013).
+  const authenticatedThisLife = useRef(false);
+
   // **Spend the stored grant before asking a person** (spec 049).
   //
   // A kiosk that restarts holds a grant on disk whose access token has usually
@@ -320,12 +329,6 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   //
   // Attempted once, and only for a screen that has signed in before, so a
   // first-boot kiosk still asks for credentials rather than silently failing.
-  const silentAttempted = useRef(false);
-  // Whether this page has held a session since it loaded. It distinguishes a
-  // *restart* — signed in before, never in this page's life — from a session
-  // expiring mid-run, which already had a path and keeps it (spec 011 FR-013).
-  const authenticatedThisLife = useRef(false);
-
   useEffect(() => {
     if (auth.isAuthenticated || auth.isLoading || auth.activeNavigator !== undefined) return;
     if (!hasBeenAuthenticated() || silentAttempted.current || authenticatedThisLife.current) return;
