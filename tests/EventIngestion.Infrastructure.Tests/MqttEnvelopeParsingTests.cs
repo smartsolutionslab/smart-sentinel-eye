@@ -1,4 +1,5 @@
 using System.Text;
+using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
@@ -131,6 +132,35 @@ public class MqttEnvelopeParsingTests
         result.Envelope.ShouldBeNull();
         result.Error.ShouldNotBeNull();
         result.Error.ShouldStartWith("payload rejected: ");
+    }
+
+    [Fact]
+    public void A_delivery_whose_occurredAt_is_json_null_is_rejected_with_the_exact_reason()
+    {
+        var body = Encode("""
+            {"eventId":"01977f5a-6e3d-7c3a-8f1a-000000000009","kind":"Alarm","occurredAt":null,"payload":{"note":"ok"}}
+            """);
+
+        var result =
+            MqttSubscriberHostedService.TryParseEnvelope(Topic, body);
+
+        result.Envelope.ShouldBeNull();
+        result.Error.ShouldBe("envelope rejected: occurredAt is required and was absent or null.");
+    }
+
+    [Fact]
+    public void A_delivery_with_an_illegal_kind_and_no_occurredAt_is_rejected_for_the_kind()
+    {
+        var body = Encode("""
+            {"eventId":"01977f5a-6e3d-7c3a-8f1a-00000000000a","kind":"lowercase","payload":{"note":"ok"}}
+            """);
+        var kindMessage = Should.Throw<ArgumentException>(() => Kind.From("lowercase")).Message;
+
+        var result =
+            MqttSubscriberHostedService.TryParseEnvelope(Topic, body);
+
+        result.Envelope.ShouldBeNull();
+        result.Error.ShouldBe($"envelope rejected: {kindMessage}");
     }
 
     private static ReadOnlyMemory<byte> Encode(string json) => Encoding.UTF8.GetBytes(json);
