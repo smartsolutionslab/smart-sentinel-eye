@@ -45,7 +45,8 @@ const describeCause = (cause: unknown): string => {
   const code = codeOf(cause);
   if (code !== undefined) return code;
 
-  return (cause as Error).name || 'unknown';
+  const { name } = cause as { name?: unknown };
+  return typeof name === 'string' && name !== '' ? name : 'unknown';
 };
 
 export interface SessionExpiryResult {
