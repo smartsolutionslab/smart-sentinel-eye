@@ -32,7 +32,10 @@ public class IngestEventBatchFabScopedIdentityTests
             Payload.From("{\"cycleId\":\"abc\"}"));
 
     private static IngestEventBatchCommandHandler Handler(InMemoryEventRepository repository) =>
-        new(repository, new InMemoryDeadLetterRepository(), new FakeClock(Now),
+        new(
+            repository,
+            new InMemoryDeadLetterRepository(),
+            new FakeClock(Now),
             new EventTypeAdmission(new AdmitAllEventTypeAdmissionSource()),
             NullLogger<IngestEventBatchCommandHandler>.Instance);
 
@@ -42,10 +45,10 @@ public class IngestEventBatchFabScopedIdentityTests
         var identifier = EventIdentifier.New();
         InMemoryEventRepository repository = new();
 
-        var result = await Handler(repository).HandleAsync(
-            new IngestEventBatchCommand(
-                [BuildEnvelope(Munich, identifier), BuildEnvelope(Dresden, identifier)]),
-            CancellationToken.None);
+        var ingestEventBatchCommand = new IngestEventBatchCommand(
+            [BuildEnvelope(Munich, identifier), BuildEnvelope(Dresden, identifier)]);
+
+        var result = await Handler(repository).HandleAsync(ingestEventBatchCommand, CancellationToken.None);
 
         result.Refused.ShouldBeEmpty();
         repository.Events.Count.ShouldBe(2);
@@ -60,12 +63,13 @@ public class IngestEventBatchFabScopedIdentityTests
         InMemoryEventRepository repository = new();
 
         await Handler(repository).HandleAsync(
-            new IngestEventBatchCommand([BuildEnvelope(Munich, identifier)]), CancellationToken.None);
-
-        await Handler(repository).HandleAsync(
-            new IngestEventBatchCommand(
-                [BuildEnvelope(Munich, identifier), BuildEnvelope(Dresden, identifier)]),
+            new IngestEventBatchCommand([BuildEnvelope(Munich, identifier)]),
             CancellationToken.None);
+
+        var laterBatchCommand = new IngestEventBatchCommand(
+            [BuildEnvelope(Munich, identifier), BuildEnvelope(Dresden, identifier)]);
+
+        await Handler(repository).HandleAsync(laterBatchCommand, CancellationToken.None);
 
         repository.Events.Count.ShouldBe(2);
         repository.Events.Count(stored => stored.Fab == Munich && stored.Id == identifier).ShouldBe(1);
@@ -78,14 +82,14 @@ public class IngestEventBatchFabScopedIdentityTests
         var identifier = EventIdentifier.New();
         InMemoryEventRepository repository = new();
 
-        await Handler(repository).HandleAsync(
-            new IngestEventBatchCommand(
-            [
-                BuildEnvelope(Munich, identifier),
-                BuildEnvelope(Dresden, identifier),
-                BuildEnvelope(Munich, identifier),
-            ]),
-            CancellationToken.None);
+        var ingestEventBatchCommand = new IngestEventBatchCommand(
+        [
+            BuildEnvelope(Munich, identifier),
+            BuildEnvelope(Dresden, identifier),
+            BuildEnvelope(Munich, identifier),
+        ]);
+
+        await Handler(repository).HandleAsync(ingestEventBatchCommand, CancellationToken.None);
 
         repository.Events.Count(stored => stored.Fab == Munich && stored.Id == identifier).ShouldBe(1);
         repository.Events.Count(stored => stored.Fab == Dresden && stored.Id == identifier).ShouldBe(1);
@@ -97,13 +101,13 @@ public class IngestEventBatchFabScopedIdentityTests
         var identifier = EventIdentifier.New();
         InMemoryEventRepository repository = new();
 
-        var result = await Handler(repository).HandleAsync(
-            new IngestEventBatchCommand(
-            [
-                BuildEnvelope(Munich, identifier, Now.AddDays(30)),
-                BuildEnvelope(Dresden, identifier),
-            ]),
-            CancellationToken.None);
+        var ingestEventBatchCommand = new IngestEventBatchCommand(
+        [
+            BuildEnvelope(Munich, identifier, Now.AddDays(30)),
+            BuildEnvelope(Dresden, identifier),
+        ]);
+
+        var result = await Handler(repository).HandleAsync(ingestEventBatchCommand, CancellationToken.None);
 
         var stored = repository.Events.ShouldHaveSingleItem();
         stored.Fab.ShouldBe(Dresden);
