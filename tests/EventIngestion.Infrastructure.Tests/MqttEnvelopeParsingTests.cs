@@ -89,5 +89,49 @@ public class MqttEnvelopeParsingTests
         result.Error.ShouldContain("payload", Case.Insensitive);
     }
 
+    [Fact]
+    public void A_delivery_whose_occurredAt_property_is_absent_is_rejected_naming_occurredAt()
+    {
+        var body = Encode("""
+            {"eventId":"01977f5a-6e3d-7c3a-8f1a-000000000006","kind":"Alarm","payload":{"note":"ok"}}
+            """);
+
+        var result =
+            MqttSubscriberHostedService.TryParseEnvelope(Topic, body);
+
+        result.Envelope.ShouldBeNull();
+        result.Error.ShouldBe("envelope rejected: occurredAt is required and was absent or null.");
+    }
+
+    [Fact]
+    public void A_delivery_whose_occurredAt_is_json_null_is_rejected_naming_occurredAt()
+    {
+        var body = Encode("""
+            {"eventId":"01977f5a-6e3d-7c3a-8f1a-000000000007","kind":"Alarm","occurredAt":null,"payload":{"note":"ok"}}
+            """);
+
+        var result =
+            MqttSubscriberHostedService.TryParseEnvelope(Topic, body);
+
+        result.Envelope.ShouldBeNull();
+        result.Error.ShouldNotBeNull();
+        result.Error.ShouldContain("occurredAt");
+    }
+
+    [Fact]
+    public void A_delivery_missing_both_payload_and_occurredAt_is_rejected_for_the_payload()
+    {
+        var body = Encode("""
+            {"eventId":"01977f5a-6e3d-7c3a-8f1a-000000000008","kind":"Alarm"}
+            """);
+
+        var result =
+            MqttSubscriberHostedService.TryParseEnvelope(Topic, body);
+
+        result.Envelope.ShouldBeNull();
+        result.Error.ShouldNotBeNull();
+        result.Error.ShouldStartWith("payload rejected: ");
+    }
+
     private static ReadOnlyMemory<byte> Encode(string json) => Encoding.UTF8.GetBytes(json);
 }

@@ -34,12 +34,12 @@ states per test, and the output is quoted verbatim in the PR.
 
 ## Phase 2: Red first (test-writer; writes tests only)
 
-- [ ] **T002 [P] [US1]** Extend `tests/EventIngestion.Infrastructure.Tests/MqttEnvelopeParsingTests.cs` with R1, G1 and G2 exactly as
+- [x] **T002 [P] [US1]** Extend `tests/EventIngestion.Infrastructure.Tests/MqttEnvelopeParsingTests.cs` with R1, G1 and G2 exactly as
   plan *Tests* specifies (names, bodies, assertions). Reuse the file's `Topic` and `Encode`. No other file.
-- [ ] **T003 [P] [US2]** Create `tests/Architecture.Tests/ManualIngestRequiresOccurredAtTests.cs` with R2, R3 and R4 exactly as plan
+- [x] **T003 [P] [US2]** Create `tests/Architecture.Tests/ManualIngestRequiresOccurredAtTests.cs` with R2, R3 and R4 exactly as plan
   *Tests* specifies, on `EventIngestionEndpointHost`. Copy the `Caller`/`Header` helpers; do not edit
   `EventIngestEndpointCharacterisationTests.cs` or `EventIngestionEndpointHost.cs`. No other file.
-- [ ] **T004** *(after T002, T003)* Commit T002 and T003 together as one red commit
+- [x] **T004** *(after T002, T003)* Commit T002 and T003 together as one red commit
   (`test(event-ingestion): a missing occurredAt must be refused (red)`). Run, on that commit:
   `dotnet test tests/EventIngestion.Infrastructure.Tests --filter "FullyQualifiedName~MqttEnvelope"` and
   `dotnet test tests/Architecture.Tests --filter "FullyQualifiedName~ManualIngestRequiresOccurredAt|FullyQualifiedName~EventIngestEndpointCharacterisation|FullyQualifiedName~EventIngestionRouteTableCharacterisation"`.
