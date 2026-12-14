@@ -23,9 +23,9 @@ public class VariableValueRequestDedupSweepFailureTests
     {
         ServiceCollection services = new();
         services.AddDbContext<SystemVariablesDbContext>(options => options.UseNpgsql(UnreachableDatabase));
-        var provider = services.BuildServiceProvider();
+        using var provider = services.BuildServiceProvider();
         CapturingLogger<VariableValueRequestDedupSweepHostedService> logger = new();
-        var sweep = new VariableValueRequestDedupSweepHostedService(
+        using var sweep = new VariableValueRequestDedupSweepHostedService(
             provider.GetRequiredService<IServiceScopeFactory>(),
             TimeProvider.System,
             logger);
@@ -38,6 +38,44 @@ public class VariableValueRequestDedupSweepFailureTests
         warned.ShouldBeTrue("a failed pass must be logged at Warning with its exception");
         stillRunning.ShouldBeTrue("a failed pass must not end the background loop");
         logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task A_sweep_that_failed_tries_again_an_hour_later_and_still_ends_cleanly()
+    {
+        ServiceCollection services = new();
+        services.AddDbContext<SystemVariablesDbContext>(options => options.UseNpgsql(UnreachableDatabase));
+        using var provider = services.BuildServiceProvider();
+        CapturingLogger<VariableValueRequestDedupSweepHostedService> logger = new();
+        ManualTimeProvider clock = new(DateTimeOffset.UtcNow);
+        using var sweep = new VariableValueRequestDedupSweepHostedService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            clock,
+            logger);
+
+        await sweep.StartAsync(CancellationToken.None);
+        var firstWarning = await WaitForAsync(() => WarningCount(logger) >= 1);
+        clock.Advance(TimeSpan.FromHours(1));
+        var secondWarning = await WaitForAsync(() => WarningCount(logger) >= 2);
+        await sweep.StopAsync(CancellationToken.None);
+
+        firstWarning.ShouldBeTrue("the first pass must be logged at Warning");
+        secondWarning.ShouldBeTrue("an hour after a failed pass the sweep must try again");
+        sweep.ExecuteTask!.IsCompletedSuccessfully.ShouldBeTrue();
+    }
+
+    private static int WarningCount(CapturingLogger<VariableValueRequestDedupSweepHostedService> logger)
+    {
+        var count = 0;
+        for (var index = 0; index < logger.Entries.Count; index++)
+        {
+            if (logger.Entries[index].Level == LogLevel.Warning)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     // Indexed, not enumerated: the logger's list is appended to from the sweep's thread.
