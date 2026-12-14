@@ -322,7 +322,10 @@ T018-T020 own disjoint files and are `[P]`. Each appends to a file its A1 task a
 
 ### Phase R2-6: Verify, the fix half (phase 5, `/verify`)
 
-- [ ] **T009** [P] [US1] **The fix half, re-specified for revision 2.**
+- [x] **T009** [P] [US1] (E1 green on B and on C, each on its second run, both stacks' first runs failing at sign-in on a cold
+  console; whole `layouts.spec.ts` 7 passed on C; steps 1-9 as written; step 8 one `PATCH …/revisions/1` 200 and no
+  `POST …/draft`; conflict `_STALE` + Reload, reapply 200; probe on B loses B's edit with no 409, on C keeps it; left-draft notice
+  blocks Save; see verification.md) **The fix half, re-specified for revision 2.**
   - **Role**: verify. **Files**: `specs/524-a-layout-draft-you-can-edit/verification.md` (appended below the T008 record; the T008
     record is not edited). **Colour**: n/a.
   - **Two stacks, one at a time, under the lane's stack lock.**
