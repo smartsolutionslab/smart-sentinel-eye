@@ -10,14 +10,29 @@ import { delayForAttemptMs, FIRST_DELAY_MS, JITTER_FRACTION } from './app/retryS
 // router replaced by a stand-in wall that counts its mounts.
 
 const wall = vi.hoisted(() => ({ mounted: 0, unmounted: 0 }));
+// A long task in the render of the commit that carries a failure; inert unless a block sets `ms`.
+const stall = vi.hoisted(() => ({ ms: 0, fired: false }));
+const busy = vi.hoisted(() => (milliseconds: number) => {
+  const until = Date.now() + milliseconds;
+  while (Date.now() < until) {
+    // a long task: nothing else runs, as on a weak kiosk device
+  }
+});
 
 const authConfig = vi.hoisted(() => ({ oidcConfig: {} as Record<string, unknown> }));
 vi.mock('./app/auth', () => authConfig);
 
 vi.mock('./app/router', async () => {
   const { createMemoryRouter } = await import('react-router-dom');
+  const { useAuth } = await import('react-oidc-context');
 
   function WallStandIn() {
+    // Production's wall pages read useAuth, so they render on the commit that carries auth.error.
+    const auth = useAuth();
+    if (stall.ms > 0 && !stall.fired && auth.error !== undefined) {
+      stall.fired = true;
+      busy(stall.ms);
+    }
     useEffect(() => {
       wall.mounted += 1;
       return () => {
@@ -28,6 +43,20 @@ vi.mock('./app/router', async () => {
   }
 
   return { router: createMemoryRouter([{ path: '*', element: <WallStandIn /> }]) };
+});
+
+// Wraps the real screen, which the Try now cases need, so a restart can stall on its first render.
+vi.mock('./features/auth/ReconnectingScreen', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./features/auth/ReconnectingScreen')>();
+  return {
+    ReconnectingScreen: (props: Parameters<typeof original.ReconnectingScreen>[0]) => {
+      if (stall.ms > 0 && !stall.fired) {
+        stall.fired = true;
+        busy(stall.ms);
+      }
+      return <original.ReconnectingScreen {...props} />;
+    },
+  };
 });
 
 const { App } = await import('./App');
