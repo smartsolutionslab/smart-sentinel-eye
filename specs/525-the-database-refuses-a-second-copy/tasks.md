@@ -38,7 +38,7 @@ migration only make sense together, and each commit must build on its own (CLAUD
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch, with a clean tree, run `dotnet build -c Release` and then
+- [x] **T001** [US1] On the branch, with a clean tree, run `dotnet build -c Release` and then
       `dotnet test tests/EventIngestion.Domain.Tests tests/EventIngestion.Application.Tests tests/EventIngestion.Infrastructure.Tests
       tests/Architecture.Tests -c Release`. Then, holding the stack lock, run Integration.Tests filtered to the nine classes in plan
       §Characterisation and `ExistingEventsPerFabIntegrationTests`. Record the pass counts. If anything is already red, stop and report it.
@@ -46,19 +46,19 @@ migration only make sense together, and each commit must build on its own (CLAUD
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [P] [US1] Create `tests/Integration.Tests/EventIngestion/RacingIngestsStoreOneEventIntegrationTests.cs` with the harness and
+- [x] **T002** [P] [US1] Create `tests/Integration.Tests/EventIngestion/RacingIngestsStoreOneEventIntegrationTests.cs` with the harness and
       **I1, I2, I3** (red) and **I4** (guard) exactly as plan §Tests describes: fab `dresden`, real `EventRepository`, real
       `EventIngestedDomainEventHandler` with a recording bus, a commit that releases only after `SaveChangesAsync` returns, an admit-all
       admission source, and a throwing dead-letter repository. Count `events` rows by SQL. **Do not reference `event_keys` by name.**
       Append the class's clause to `tests/Integration.Tests/ci-shards/shard-1.filter` (plan §Shard).
       Gate: builds; I1, I2 and I3 fail **by assertion** with the values plan §Tests predicts; I4 passes. Depends on T001.
-- [ ] **T003** [P] [US1] Create `tests/EventIngestion.Infrastructure.Tests/PersistenceLoopHostedServiceTests.RacedEventKey.cs` with **L1**
+- [x] **T003** [P] [US1] Create `tests/EventIngestion.Infrastructure.Tests/PersistenceLoopHostedServiceTests.RacedEventKey.cs` with **L1**
       (red) and **L2** (guard) on the existing harness: `ScriptedEventRepository.SaveFailures`, `RecordingCompletion`, and a
       `DuplicateKey(string constraintName)` helper built as plan §Tests shows. L1 passes the **literal** `"pk_event_keys"`. Change no
       existing test.
       Gate: builds; L1 fails by assertion (carried and retried: `Attempts` 3); L2 passes; every other test in the project is unchanged and
       green. Depends on T001.
-- [ ] **T004** [P] [US1] Add the `EventKey` block (**M1**) to `ExpectedModel` in
+- [x] **T004** [P] [US1] Add the `EventKey` block (**M1**) to `ExpectedModel` in
       `tests/EventIngestion.Infrastructure.Tests/EventIngestionModelCharacterisationTests.cs`, in the file's existing format and order:
       table `event_keys`, key `(fab_id, event_id)`, and the columns `event_id` (uuid, `EventIdentifier`), `fab_id` (character varying(32),
       `FabIdentifier`) and `ingested_at` (timestamp with time zone, `IngestedAt`), all not null and converted. Only add lines.
