@@ -289,4 +289,88 @@ describe('LayoutsPage — Edit draft', () => {
 
     expect(labels).toEqual(['Publish', 'Edit draft', 'Edit (new draft)', 'More actions for Line-1']);
   });
+
+  it('Opens the designer on the draft as the dialog reads it, and saves those tiles, when the list is behind', async () => {
+    const user = userEvent.setup();
+    showing(liveWithDraft());
+    act(() => {
+      readNow(
+        [
+          revision(1, 'Published', { rows: 1, cols: 1 }, [LIVE]),
+          revision(2, 'Draft', { rows: 1, cols: 2 }, [CAMERA_B, CAMERA_A]),
+        ],
+        READ_VERSION,
+      );
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /^edit draft$/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('combobox', { name: /camera/i })[0]).toHaveValue(CAMERA_B);
+    });
+    expect(screen.getAllByRole('combobox', { name: /camera/i })[1]).toHaveValue(CAMERA_A);
+    await user.click(screen.getByRole('button', { name: /^save draft$/i }));
+    await waitFor(() => {
+      expect(editDraftMock).toHaveBeenCalledTimes(1);
+    });
+    expect(editDraftMock).toHaveBeenCalledWith({
+      layoutIdentifier: LAYOUT,
+      revisionNumber: 2,
+      version: READ_VERSION,
+      grid: { rows: 1, cols: 2 },
+      tiles: [
+        { cameraIdentifier: CAMERA_B, overlayIdentifier: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 },
+        { cameraIdentifier: CAMERA_A, overlayIdentifier: null, row: 0, col: 1, rowSpan: 1, colSpan: 1 },
+      ],
+    });
+  });
+
+  it("Blocks Save and says so when the dialog's read shows the draft has already left draft", async () => {
+    const user = userEvent.setup();
+    showing(liveWithDraft());
+    act(() => {
+      readNow(
+        [
+          revision(1, 'Published', { rows: 1, cols: 1 }, [LIVE]),
+          revision(2, 'Archived', { rows: 1, cols: 2 }, [CAMERA_A, CAMERA_B]),
+        ],
+        READ_VERSION,
+      );
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /^edit draft$/i }));
+
+    expect(await screen.findByText('This revision is no longer a draft.')).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: /^save draft$/i });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(save);
+    expect(editDraftMock).not.toHaveBeenCalled();
+  });
+
+  it("Blocks Save and says so when a later read shows the draft left draft while the designer was open, keeping the operator's edits", async () => {
+    const user = userEvent.setup();
+    showing(liveWithDraft());
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /^edit draft$/i }));
+    await user.selectOptions(screen.getAllByRole('combobox', { name: /camera/i })[1]!, CAMERA_A);
+    act(() => {
+      readNow(
+        [
+          revision(1, 'Archived', { rows: 1, cols: 1 }, [LIVE]),
+          revision(2, 'Published', { rows: 1, cols: 2 }, [CAMERA_A, CAMERA_B]),
+        ],
+        READ_VERSION + 1,
+      );
+    });
+
+    expect(await screen.findByText('This revision is no longer a draft.')).toBeInTheDocument();
+    expect(screen.getAllByRole('combobox', { name: /camera/i })[1]).toHaveValue(CAMERA_A);
+    const save = screen.getByRole('button', { name: /^save draft$/i });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(save);
+    expect(editDraftMock).not.toHaveBeenCalled();
+  });
 });

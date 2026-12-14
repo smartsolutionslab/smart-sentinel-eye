@@ -514,4 +514,187 @@ describe('LayoutEditorDialog — the chain is re-read for the layout actually be
     );
     expect(patchedWithFreshVersion).toBe(true);
   });
+
+  describe("the designer is seeded from the dialog's own read of the draft", () => {
+    const TWO_TILES: DraftShape = {
+      grid: { rows: 1, cols: 2 },
+      tiles: [
+        { cameraIdentifier: CAMERA_ID, overlayIdentifier: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 },
+        { cameraIdentifier: CAMERA_ID, overlayIdentifier: null, row: 0, col: 1, rowSpan: 1, colSpan: 1 },
+      ],
+    };
+
+    const patchesOf = (fetchMock: { mock: { calls: Array<[Request]> } }) =>
+      fetchMock.mock.calls.map(([request]) => request).filter((request) => request.method === 'PATCH');
+
+    const save = () => screen.getByRole('button', { name: /^save draft$/i });
+    const pickers = () => screen.getAllByRole('combobox', { name: /camera/i });
+
+    it('Seeds from the re-read, not the cached chain, when the designer is reopened while its own save is still being read back', async () => {
+      let layoutACalls = 0;
+      let resolveSecondRead: ((response: Response) => void) | undefined;
+      const fetchMock = vi.fn((request: Request) => {
+        if (request.method === 'GET' && request.url.includes(LAYOUT_A)) {
+          layoutACalls += 1;
+          if (layoutACalls === 1) {
+            return Promise.resolve(jsonResponse(chainOf(LAYOUT_A, 7)));
+          }
+          return new Promise<Response>((resolve) => {
+            resolveSecondRead = resolve;
+          });
+        }
+        if (request.method === 'PATCH') {
+          return Promise.resolve(jsonResponse(1));
+        }
+        throw new Error(`unexpected fetch: ${request.method} ${request.url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const store = createStore();
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <Provider store={store}>
+          <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetFor(LAYOUT_A)} />
+        </Provider>,
+      );
+      await waitFor(() => {
+        expect(save()).toHaveAttribute('aria-disabled', 'false');
+      });
+
+      await user.click(screen.getByRole('radio', { name: '1×2' }));
+      await user.selectOptions(pickers()[1]!, CAMERA_ID);
+      await user.click(save());
+      await waitFor(() => {
+        expect(patchesOf(fetchMock)).toHaveLength(1);
+      });
+      await waitFor(() => {
+        expect(layoutACalls).toBe(2);
+      });
+
+      rerender(
+        <Provider store={store}>
+          <LayoutEditorDialog open={false} onOpenChange={() => {}} editTarget={undefined} />
+        </Provider>,
+      );
+      rerender(
+        <Provider store={store}>
+          <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetFor(LAYOUT_A)} />
+        </Provider>,
+      );
+      expect(save()).toHaveAttribute('aria-disabled', 'true');
+
+      resolveSecondRead?.(jsonResponse(chainOf(LAYOUT_A, 8, TWO_TILES)));
+
+      await waitFor(() => {
+        expect(pickers()).toHaveLength(2);
+      });
+      await waitFor(() => {
+        expect(save()).toHaveAttribute('aria-disabled', 'false');
+      });
+      await user.click(save());
+      await waitFor(() => {
+        expect(patchesOf(fetchMock)).toHaveLength(2);
+      });
+      const second = patchesOf(fetchMock)[1]!;
+      expect(second.headers.get('If-Match')).toBe('"8"');
+      expect(await second.clone().json()).toMatchObject({ grid: { rows: 1, cols: 2 } });
+    });
+
+    it('Seeds from the re-read, not the chain cached at the last open, when the designer is reopened on the same draft', async () => {
+      let layoutACalls = 0;
+      let resolveSecondRead: ((response: Response) => void) | undefined;
+      const fetchMock = vi.fn((request: Request) => {
+        if (request.method === 'GET' && request.url.includes(LAYOUT_A)) {
+          layoutACalls += 1;
+          if (layoutACalls === 1) {
+            return Promise.resolve(jsonResponse(chainOf(LAYOUT_A, 7)));
+          }
+          return new Promise<Response>((resolve) => {
+            resolveSecondRead = resolve;
+          });
+        }
+        if (request.method === 'PATCH') {
+          return Promise.resolve(jsonResponse(1));
+        }
+        throw new Error(`unexpected fetch: ${request.method} ${request.url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const store = createStore();
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <Provider store={store}>
+          <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetFor(LAYOUT_A)} />
+        </Provider>,
+      );
+      await waitFor(() => {
+        expect(save()).toHaveAttribute('aria-disabled', 'false');
+      });
+
+      rerender(
+        <Provider store={store}>
+          <LayoutEditorDialog open={false} onOpenChange={() => {}} editTarget={undefined} />
+        </Provider>,
+      );
+      rerender(
+        <Provider store={store}>
+          <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetFor(LAYOUT_A)} />
+        </Provider>,
+      );
+      await waitFor(() => {
+        expect(layoutACalls).toBe(2);
+      });
+
+      resolveSecondRead?.(jsonResponse(chainOf(LAYOUT_A, 8, TWO_TILES)));
+
+      await waitFor(() => {
+        expect(pickers()).toHaveLength(2);
+      });
+      await waitFor(() => {
+        expect(save()).toHaveAttribute('aria-disabled', 'false');
+      });
+      await user.click(save());
+      await waitFor(() => {
+        expect(patchesOf(fetchMock)).toHaveLength(1);
+      });
+      const [patch] = patchesOf(fetchMock);
+      expect(patch!.headers.get('If-Match')).toBe('"8"');
+      expect(await patch!.clone().json()).toMatchObject({ grid: { rows: 1, cols: 2 } });
+    });
+
+    it("Keeps the designer unchangeable until the dialog's own read of the draft has answered", async () => {
+      let resolveRead: ((response: Response) => void) | undefined;
+      const fetchMock = vi.fn((request: Request) => {
+        if (request.method === 'GET' && request.url.includes(LAYOUT_A)) {
+          return new Promise<Response>((resolve) => {
+            resolveRead = resolve;
+          });
+        }
+        throw new Error(`unexpected fetch: ${request.method} ${request.url}`);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      render(
+        <Provider store={createStore()}>
+          <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetFor(LAYOUT_A)} />
+        </Provider>,
+      );
+      await waitFor(() => {
+        expect(resolveRead).toBeDefined();
+      });
+
+      for (const picker of pickers()) {
+        expect(picker).toBeDisabled();
+      }
+      expect(screen.getByRole('radio', { name: '1×2' })).toBeDisabled();
+
+      resolveRead?.(jsonResponse(chainOf(LAYOUT_A, 7)));
+
+      await waitFor(() => {
+        expect(screen.getByRole('radio', { name: '1×2' })).toBeEnabled();
+      });
+      expect(pickers()[0]).toBeEnabled();
+      expect(pickers()[0]).toHaveValue(CAMERA_ID);
+    });
+  });
 });
