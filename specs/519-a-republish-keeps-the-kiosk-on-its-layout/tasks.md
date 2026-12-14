@@ -82,26 +82,26 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
 
 ## Phase 3: Fix (frontend-engineer; receives T002-T006's output as its brief, may not edit any test or test-support file)
 
-- [ ] **T007** [US2] (frontend-engineer) In `apps/kiosk-web/src/features/recovery/useRetryUntilLoaded.ts`, add the optional `owed` option
+- [x] **T007** [US2] (frontend-engineer) In `apps/kiosk-web/src/features/recovery/useRetryUntilLoaded.ts`, add the optional `owed` option
       (default `false`) and change `failing` and `loaded` exactly as plan *Where the change lives* §1 shows. Write one short why-comment on
       the option. `useRetryUntilLoaded.test.ts`, `WallPageRetry.test.tsx` and `LayoutGridRefetchFailure.test.tsx` stay green. Files: that
       one file. Depends on T006.
-- [ ] **T008** [US1] [US2] (frontend-engineer) In `apps/kiosk-web/src/features/cell/layoutGrid/useLayoutData.ts`, per plan §2:
+- [x] **T008** [US1] [US2] (frontend-engineer) In `apps/kiosk-web/src/features/cell/layoutGrid/useLayoutData.ts`, per plan §2:
       - read `fulfilledTimeStamp`, keep the re-read mark, derive `owed` and pass it to `useRetryUntilLoaded`;
       - add the `mounted` ref and its effect;
       - return `rereadLayout`, which checks for a fold by `requestId` identity, re-arms the mark from the resolved state, and re-issues one
         plain `refetch()` while mounted.
 
       One why-comment at the fold check. Files: that one file. Depends on T007.
-- [ ] **T009** [US1] (frontend-engineer) In `apps/kiosk-web/src/features/cell/LayoutGrid.tsx`, take `rereadLayout` from `useLayoutData`,
+- [x] **T009** [US1] (frontend-engineer) In `apps/kiosk-web/src/features/cell/LayoutGrid.tsx`, take `rereadLayout` from `useLayoutData`,
       replace the `onArchived` body at `:96-100`, and add `onPublished`, both calling `rereadLayout()` for this layout only (plan §3).
       Correct the `onUnavailable` prop doc at `:20-27` and drop the spec references in the lines being rewritten. `onReconnected` and the
       effect at `:108-112` stay as they are. R1-R13 and M1-M4 go green. Files: that one file. Depends on T008.
-- [ ] **T010** [US1] [US2] (frontend-engineer) Run T001's command. Every new and rewritten test must be green, and every guard green and
+- [x] **T010** [US1] [US2] (frontend-engineer) Run T001's command. Every new and rewritten test must be green, and every guard green and
       unmodified, with pass counts matching T001's plus the new tests. Then run counterfactuals (a)-(g) from plan *Counterfactuals*: each
       must turn its named test red. Revert each and re-run green. Record every output for the PR. Files: none, and every counterfactual is
       reverted. Depends on T009.
-- [ ] **T011** [US1] [US2] (frontend-engineer) For `@smart-sentinel-eye/kiosk-web`, run `eslint src --max-warnings 0`, `tsc --noEmit`, and
+- [x] **T011** [US1] [US2] (frontend-engineer) For `@smart-sentinel-eye/kiosk-web`, run `eslint src --max-warnings 0`, `tsc --noEmit`, and
       `prettier --check` on the three production files, the fixture module and the four test files. All must be clean. Commit each fix as
       its own `fix(kiosk-web): …` commit that builds on its own and touches no test file. Files: none beyond T007-T009. Depends on T010.
 
