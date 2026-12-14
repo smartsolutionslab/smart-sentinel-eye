@@ -3,7 +3,7 @@ import type { AuthContextProps } from 'react-oidc-context';
 import { setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { recordRenewalAnswer } from './renewalAnswer';
-import { classifyIdentityFailure, type IdentityFailureVerdict } from './identityFailure';
+import { classifyIdentityFailure, classifyRenewalFailure, type IdentityFailureVerdict } from './identityFailure';
 import { delayForAttemptMs } from './retrySchedule';
 
 export const REDIRECT_GUARD_STORAGE_KEY = 'sse.auth.redirectGuard';
@@ -104,7 +104,15 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // a quarter-second later by a closure that had never heard of the verdict, and
   // the wall went to the provider's login form after all. The screen was correct
   // throughout; only the redirect gave it away.
-  const verdict = useRef<Exclude<IdentityFailureVerdict, 'interactive'> | undefined>(undefined);
+  const verdict = useRef<IdentityFailureVerdict | undefined>(undefined);
+
+  // The library drops its own timeout when none is passed.
+  const signinSilent = auth.signinSilent;
+  const settings = auth.settings;
+  const renew = useCallback(
+    () => signinSilent({ silentRequestTimeoutInSeconds: settings.silentRequestTimeoutInSeconds }),
+    [signinSilent, settings],
+  );
 
   /**
    * Decide what a failed renewal means, and act on it.
@@ -124,41 +132,48 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
         return;
       }
 
+      const askForSignIn = () => {
+        if (redirectGuardIsFresh()) {
+          logResilienceEvent('session', 'expired→final');
+          setSessionExpired(true);
+          return;
+        }
+
+        redirectStarted.current = true;
+        window.sessionStorage.setItem(REDIRECT_GUARD_STORAGE_KEY, String(Date.now()));
+        logResilienceEvent('session', 'expired→redirecting', { returnTo: window.location.pathname });
+        void auth.signinRedirect({ state: { returnTo: window.location.pathname } });
+      };
+
       if (cause !== undefined) {
-        const classified = classifyIdentityFailure(cause);
+        const grant = (auth.settings.scope ?? '').split(' ').includes('offline_access')
+          ? 'outlives-session'
+          : 'session-bound';
+        const classified = classifyRenewalFailure(cause, grant);
         logResilienceEvent('session', 'renewal→' + classified, { cause: describeCause(cause) });
+        if (classified === 'interactive' && verdict.current === 'refused') {
+          return;
+        }
+        if (classified === 'interactive') {
+          verdict.current = 'interactive';
+          setIdentityFailure(undefined);
+          askForSignIn();
+          return;
+        }
+        const wasRecoverable = verdict.current === 'recoverable';
         verdict.current = classified;
         setIdentityFailure(classified);
-        // **A refused screen is never redirected.** Sending it to the provider
-        // is what puts a username and password prompt on a factory wall for
-        // anyone walking past, which is what happens today (FR-007).
-        if (classified === 'recoverable') {
+        if (classified === 'recoverable' && !wasRecoverable) {
           setAttempt(1);
         }
         return;
       }
 
-      // **A third source speaks with no cause, and it must not pre-empt the
-      // other two.** The library's token-expired event carries nothing to
-      // classify and fires on load for a grant that is already stale — so on a
-      // restart it raced the renewal and redirected a screen the classifier was
-      // about to call refused. That redirect is the whole defect US2 removes:
-      // it hands the wall to the provider's login form. Found by running the
-      // end-to-end test, which is the only place the race is visible.
       if (renewalInFlight.current || verdict.current !== undefined) {
         return;
       }
 
-      if (redirectGuardIsFresh()) {
-        logResilienceEvent('session', 'expired→final');
-        setSessionExpired(true);
-        return;
-      }
-
-      redirectStarted.current = true;
-      window.sessionStorage.setItem(REDIRECT_GUARD_STORAGE_KEY, String(Date.now()));
-      logResilienceEvent('session', 'expired→redirecting', { returnTo: window.location.pathname });
-      void auth.signinRedirect({ state: { returnTo: window.location.pathname } });
+      askForSignIn();
     },
     [auth],
   );
@@ -179,8 +194,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   setSessionRenewer(() => {
     renewalInFlight.current = true;
     recordRenewalAnswer(false);
-    return auth
-      .signinSilent()
+    return renew()
       .then((user) => {
         recordRenewalAnswer(user !== null && !user.access_token);
         if (user === null) {
@@ -208,17 +222,38 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // eslint-disable-next-line react-hooks/refs -- see above
   setOnSessionExpired(beginReauthentication);
 
+  const renewOnExpiry = useCallback(() => {
+    if (redirectStarted.current || verdict.current !== undefined || renewalInFlight.current) return;
+
+    renewalInFlight.current = true;
+    void renew()
+      .then((user) => {
+        if (user !== null) {
+          renewalInFlight.current = false;
+          return;
+        }
+        window.setTimeout(() => {
+          renewalInFlight.current = false;
+          beginReauthentication();
+        }, CAUSE_SETTLING_MS);
+      })
+      .catch((cause: unknown) => {
+        renewalInFlight.current = false;
+        beginReauthentication(cause);
+      });
+  }, [renew, beginReauthentication]);
+
   useEffect(() => {
     // The renew-error event hands over the error; the expiry event has none to
     // give. That asymmetry is precisely the two sources described above, and it
     // is why the second passes nothing rather than passing something empty.
     const removeRenewError = auth.events.addSilentRenewError((cause: unknown) => beginReauthentication(cause));
-    const removeExpired = auth.events.addAccessTokenExpired(() => beginReauthentication());
+    const removeExpired = auth.events.addAccessTokenExpired(() => renewOnExpiry());
     return () => {
       removeRenewError();
       removeExpired();
     };
-  }, [auth.events, beginReauthentication]);
+  }, [auth.events, beginReauthentication, renewOnExpiry]);
 
   /**
    * **Where the cause actually arrives.**
@@ -292,8 +327,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     silentAttempted.current = true;
     renewalInFlight.current = true;
     logResilienceEvent('session', 'restart→silent');
-    void auth
-      .signinSilent()
+    void renew()
       .then((user) => {
         if (user !== null) {
           renewalInFlight.current = false;
@@ -321,7 +355,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
         // login form on an unattended wall.
         beginReauthentication(cause);
       });
-  }, [auth, beginReauthentication]);
+  }, [auth, beginReauthentication, renew]);
 
   // The interactive fallback, once the stored grant has been tried and failed.
   useEffect(() => {
@@ -366,8 +400,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
 
     const timer = window.setTimeout(
       () => {
-        void auth
-          .signinSilent()
+        void renew()
           .then((user) => {
             if (user === null) {
               setAttempt((previous) => previous + 1);
@@ -395,7 +428,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     );
 
     return () => window.clearTimeout(timer);
-  }, [identityFailure, attempt, auth]);
+  }, [identityFailure, attempt, renew]);
 
   /**
    * **A refused screen stops asking altogether**, not merely stops its own loop.

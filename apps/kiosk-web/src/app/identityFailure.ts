@@ -19,8 +19,9 @@ export type IdentityFailureVerdict =
    * this is the ten-hour ceiling arriving, and announcing it as a revoked screen
    * would send someone to re-commission hardware that needed a sign-in.
    *
-   * Never produced by {@link classifyIdentityFailure}: it is reached only where
-   * there is no error to classify.
+   * Produced by {@link classifyRenewalFailure} for a spent session on a
+   * session-bound grant, and where there is no error to classify; never by
+   * {@link classifyIdentityFailure}.
    */
   | 'interactive';
 
@@ -113,3 +114,26 @@ export const classifyIdentityFailure = (cause: unknown): Exclude<IdentityFailure
 
   return code !== undefined && REFUSED_CODES.includes(code) ? 'refused' : 'recoverable';
 };
+
+const descriptionOf = (cause: unknown): string | undefined => {
+  for (let level: unknown = cause, depth = 0; depth < MAXIMUM_WRAPPING; depth += 1) {
+    if (typeof level !== 'object' || level === null) return undefined;
+
+    const description = (level as { error_description?: unknown }).error_description;
+    if (typeof description === 'string' && description.length > 0) return description;
+
+    level = (level as { innerError?: unknown }).innerError;
+  }
+
+  return undefined;
+};
+
+// A spent session is answered this way; the code alone is also what a disabled account gets.
+const SESSION_ENDED_DESCRIPTION = 'Token is not active';
+
+export type GrantKind = 'session-bound' | 'outlives-session';
+
+export const classifyRenewalFailure = (cause: unknown, grant: GrantKind): IdentityFailureVerdict =>
+  grant === 'session-bound' && codeOf(cause) === 'invalid_grant' && descriptionOf(cause) === SESSION_ENDED_DESCRIPTION
+    ? 'interactive'
+    : classifyIdentityFailure(cause);
