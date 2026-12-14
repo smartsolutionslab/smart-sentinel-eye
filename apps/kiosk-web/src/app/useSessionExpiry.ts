@@ -273,6 +273,8 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
    * absence of one.
    * </p>
    */
+  // A stale error is re-read on every change of the provider's state; classifying it again could ask for sign-in again.
+  const lastClassifiedError = useRef<unknown>(undefined);
   useEffect(() => {
     if (auth.error === undefined) return undefined;
 
@@ -281,7 +283,9 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     // effect below queues its microtask after this one, so the cause is ruled first.
     let classified = true;
     window.queueMicrotask(() => {
-      if (classified) beginReauthentication(auth.error);
+      if (!classified || lastClassifiedError.current === auth.error) return;
+      lastClassifiedError.current = auth.error;
+      beginReauthentication(auth.error);
     });
 
     return () => {
