@@ -1,0 +1,220 @@
+# Spec 506 PR 1, verification (T018)
+
+Phase 5 of PR 1 (draft #3361, branch `ci/selective-pipeline`, tip 62c31a4d). Measured with `node scripts/ci-run-metrics.mjs`.
+Wall-clock includes queueing: the organisation's 20 shared concurrent jobs were saturated for most of 2026-12-10 and 2026-12-13/14, so
+wall-clock figures are not comparable between runs. Critical path and runner-minutes are.
+
+## (a) Baseline
+
+Run **48549834323**, the `develop` push run of 2026-12-10 12:50Z (head 5a8ce77e), the latest completed full `develop` push run.
+Run 43864801931, the last green one named in the brief, is a docs-only run (2 jobs), so it is not a full-run baseline.
+
+| Run | Jobs | Critical path | Wall-clock | Runner-minutes |
+|---|---|---|---|---|
+| 48549834323 (`develop` push, baseline) | 16 | 32.3 min | 119.7 min (queue) | 119.4 |
+| 48569244327 (PR 1, #3361, success) | 15 | **19.9 min** | 127.1 min (queue) | 130.1 |
+
+## (b) PR 1's own full run
+
+Run 48569244327 concluded success; its `verdict` check (app 15368) is success.
+The job count drops from 16 to 15 because the `integration` and `e2e` aggregates are gone; `verdict` replaces them.
+The critical path fell from 32.3 to 19.9 min (-38%). Runner-minutes rose 9% (130.1 against 119.4), within the noise of runner speed
+and queueing; the change is not claimed to save runner-minutes, only wall-clock critical path.
+
+Nothing waited on `backend` or `frontend`. `changes` finished at 14:43:04Z, after which the other jobs started as runners freed up
+(that is queue time, not a dependency):
+
+- `e2e` shard 4/4 started 15:06:46, before `backend` finished (15:18:36);
+- `integration` shard 1/4 started 14:59:36;
+- `e2e` shard 1/4 started 15:13:42, before `backend` finished.
+
+The `render leg gate` and `verdict` jobs started at 16:40Z, 70 minutes after the shards finished (15:32Z): a needs-only job still takes a
+runner, so it queued behind other work (the S3 caveat 2 below).
+
+## (c) SC-012 verdict matrix
+
+Every case is a `workflow_dispatch` run on a throwaway branch `throwaway/506-vm-<class>`, cut from `ci/selective-pipeline` with one seeded
+commit. Dispatch runs are `full` mode and do not run the PR-only "cancel the run on a failure" step, so every job runs to its own end.
+The `verdict` conclusion is read from `commits/<sha>/check-runs`, app 15368; the summary line is the
+`::notice title=verdict::` annotation. The step-summary lines (`- <job>: failure`) are not exposed by the API.
+
+Each seeded commit also cherry-picks 5a8ce77e, the `Microsoft.Bcl.Cryptography` pin (see Findings 1), so that the seeded failure is
+the only one.
+
+| Class | Seed | Run | Failed jobs (observed) | Expected verdict | Observed `verdict` |
+|---|---|---|---|---|---|
+| unit test | failing `[Fact]` in `Shared.Kernel.Tests` | 49095407274 | `backend` only | red | failure; `mode=full not-selected=none` |
+| frontend lint | `debugger;` and an unused constant in `management-web/src` | 49152638128 | `frontend` (plus an unrelated e2e flake, Finding 2) | red | failure |
+| integration test | `Assert.Fail` in `SystemVariableLifecycleIntegrationTests` | 49133102665 | `integration (1/4)` only | red | failure |
+| e2e test | failing spec `e2e/seeded-failure.spec.ts` | 49132745038 | `e2e (4/4)` only | red | failure |
+| partition-file gap | first entry removed from `shard-1.filter` | 49095414861 | `integration shard coverage guard` only | red | failure |
+| shard-list gap | last line of `shard-2.list` removed in the coverage guard | 49115593891 | `e2e shard coverage guard` (plus an unrelated e2e flake, Finding 2) | red | failure |
+| unknown entry in one shard's list | bogus `[chromium] › no-such-seeded.spec.ts` appended to shard 2's list | 49117125869 | `e2e (2/4)` at step `Check the shard list against Playwright`; `Boot the Aspire stack` skipped | red, before the stack boots | failure; the check failed before the boot |
+| cancelled | clean branch; run cancelled through the API while e2e and integration jobs ran | 49212424277 | all selected jobs `cancelled` | red | failure (`verdict` ran in the cancelled run, as S3 found) |
+| report-only `render-leg-gate` failure | `exit 1` step added to `render-leg-gate` | 49152651602 (failed jobs re-run once) | `render leg gate` failure only | **green** | **success** (check run 151270535951); the run reads failure, the verdict does not |
+
+The unknown-entry row is the one the owner asked for: `check` turned the job red before the stack booted, on the same SHA where the other
+three shards ran their lists and passed.
+
+### Runs that did not isolate a class, recorded so they are not read as passes
+
+- 48595949961, 48595975061 and 48595992188 (first attempts at unit, partition and shard-gap) failed on **every** .NET job. The branch lacked
+  `develop`'s pin of `Microsoft.Bcl.Cryptography` to 10.0.16, so NuGet audit (`NU1903`, warnings as errors) failed each restore. The
+  `verdict` was correctly red in all three, but they prove nothing about isolation. They were replaced by the rows above.
+- 49152651602's first attempt: `verdict` was red, because `e2e (1/4)` failed in `playwright install --with-deps` (apt exit 100) and
+  `e2e (2/4)` failed on a flaky spec. The failed jobs were re-run (`gh run rerun --failed`), after which `verdict` was success with
+  `render leg gate` failure, the row above.
+- 49169121149 and 49201555287 were meant to be cancelled runs. The cancel never took effect (the second: `gh run cancel` died on a
+  connection reset), so both ran to success. Their `verdict` was success because nothing was cancelled. 49212424277, cancelled through
+  `POST .../actions/runs/<id>/cancel`, is the valid case.
+
+### Which seeds went through local hooks
+
+All seeded commits were created locally with the pre-commit hook (SDK from `~/.dotnet`, 10.0.405). The Contents-API route allowed for a
+seed that a hook would refuse was **not needed**: the lint seed passed the hook. No seeded commit bypassed a hook, and none used `--no-verify`.
+
+## (d) Throwaway PRs C1 and C1'
+
+A PR against `develop` cannot measure these while PR 1 is unmerged and `develop` has moved: the base is `develop`'s tip, so the diff is
+PR 1's 32 changed files and `changes` correctly says `full` (runs 49217145184 and 49217149648 ran 15 jobs, each cancelled after a
+failure, and are discarded). C1 and C1' were therefore stacked on a throwaway base `throwaway/506-base` (`ci/selective-pipeline` plus the
+5a8ce77e pin), where the diff is the seeded files alone.
+
+| PR | Diff | Run | Jobs | Critical path | Runner-min | Verdict | Target |
+|---|---|---|---|---|---|---|---|
+| C1 #3416 | `docs/adr/` and `.claude/agents/` (2 files) | 49229285695 | 3 (`changes`, `backend`, `verdict`) | **12.4 min** | 12.4 | success (green) | <= 3 jobs: met. <= 8 min: **not met** |
+| C1' #3417 | quickstart with a retired seeded password (1 file) | 49229284457 | 3 | 7.5 min | 7.5 | failure (red) | <= 3 jobs and <= 8 min: met; red: met |
+
+C1' failed at the step `Unit + architecture tests + coverage gate`, the step that holds `RetiredSeededPasswordTests`; the run stopped
+there and the PR-only cancel step fired. The job log could not be fetched (connection reset), so the failing test is inferred from the
+step and the seed, not read.
+
+**SC-003 and SC-004 belong to PR 1's checkpoint only for the job count.** The 8-minute bound cannot hold in PR 1: the `backend` job
+builds and tests the whole solution, 12.2 min on C1. The plan (§ verification table) expects 5-6 min only after the `.slnf` selection of
+PR 3 to 5 (spike S2: an Architecture.Tests-only filter takes about 105 s), and says "PR 1 (3 jobs already), re-measured after PR 4".
+C1' met 8 min only because it failed early. The SC-003 time bound is therefore recorded as **not yet met, due at PR 4**, not as passed.
+
+## Findings (did not behave as the spec says, or needs a decision)
+
+1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the
+   branch itself fails every .NET restore with `NU1903`. PR runs pass because they build the merge ref with current `develop`. The branch
+   needs a rebase onto `develop` before merging (61 commits behind); I did not rebase it.
+2. **A flaky e2e spec**: `rule-switches-a-wall.spec.ts` (shard 2) failed with a strict-mode violation (`getByRole('button', { name: /new wall/i })`
+   resolved to 2 elements) in 3 of 8 dispatch runs (49115593891, 49152638128, 49152651602) and passed in the others, including PR run
+   48569244327. One shard also failed in `playwright install --with-deps` (apt exit 100). Neither relates to this change, but the first is a
+   flake on the new duration-balanced shards that a later reader will meet.
+3. **`verdict` posts late, not wrongly.** In a saturated org the `verdict` job queued for up to 70 minutes after the last shard.
+   This is spike S3's caveat 2, observed again: until it runs, the required check reads `queued`.
+4. **The classifier's diff base is the PR base.** A stacked or long-lived PR whose base has moved is classified over everything between its
+   base and head, not over its own change.
+
+## Not proven here
+
+- SC-001, SC-002, SC-005, SC-008 to SC-011, SC-013 and SC-014 need the selection stories (PR 3 to 5) and the first 14 `develop` days.
+- SC-006 and SC-007 (first `develop` push and nightly run after merge) are T021.
+- The seeded fault classes were run in `full` mode only. "A job the bucket did not select is green" is covered by the golden tests of
+  `ci-verdict.mjs`, not by a live run in PR 1, because PR 1 has no selection.
+- The `verdict` step summary text was not read from GitHub; the notice annotation was.
+- Branch protection is unchanged (T022 is the user's).
+
+## (e) Spike evidence (T001 to T003)
+
+- [x] **T001 [P] S1: Playwright `--test-list` keeps dependencies** (`infra-engineer`, local, no stack needed). Get the IDs with
+  `pnpm test:e2e --list`. Write list A, holding every test of one `kiosk-*.spec.ts`, and list B, holding every test of one console
+  spec. List each one with `pnpm test:e2e --test-list <file> --list`.
+  - **Go** if all of these hold:
+    - (a) A lists exactly A's tests, plus the `[seed]` setup tests and the `[cleanup]` teardown tests;
+    - (b) B lists B's tests plus `[cleanup]`, and no `[seed]`;
+    - (c) it is recorded whether a file-level entry (no test title) is accepted, which fixes the entry form T008 must write;
+    - (d) a list naming a test that does not exist exits non-zero.
+  - **No-go, fallback 1:** anchored positional patterns (`e2e/<file>\.spec\.ts$`), checked against the same (a), (b) and (d).
+  - **No-go on both, fallback 2:** keep `--shard=N/4`, take FR-027 back to the owner, and run PR 1 without T014 and T015.
+  - **Blocks** T008 and T015.
+  - **Result (Playwright 1.64.1, 2026-12-10): no-go on (d).**
+    - (a) passes: the list adds `[seed]` and `[cleanup]` by itself.
+    - (b) passes.
+    - (c) file-level entries work, e.g. `[kiosk] › kiosk-identity.spec.ts`.
+    - (d) fails: a list naming a test or file that does not exist exits 0, and the entry is dropped silently.
+    - Fallback 1 behaves the same once more than one pattern is given; it fails only when no pattern matches.
+
+    **The owner decided:** keep `--test-list` with file-level entries `[project] › file`, add a required step that compares
+    Playwright's `--list` output with the plan and fails loudly on any missing or unknown entry (plan §9.2), and keep duration balancing.
+    Fallbacks 1 and 2 are not taken.
+- [x] **T002 [P] S2: `.slnf` on Linux** (`infra-engineer`, local Docker, `mcr.microsoft.com/dotnet/sdk` on the `global.json` band).
+  Write a filter holding `src/CameraCatalog/Application/SmartSentinelEye.CameraCatalog.Application.csproj` and its test project. Write
+  it twice: once in a temporary directory, with an absolute solution path, and once at the repository root. On each, run `restore`,
+  `build -c Release`, and `dotnet format <slnf> --verify-no-changes --no-restore --exclude-diagnostics IDE1006`.
+  - **Go** if all of these hold:
+    - the build also builds the referenced projects (`CameraCatalog.Domain`, `Shared.Kernel`);
+    - a whitespace violation seeded in `CameraCatalog.Application` exits 2 and names the file;
+    - one seeded in `Automation.Domain`, which is outside the filter, exits 0;
+    - the restore-and-build time of an Architecture.Tests-only filter is recorded.
+
+    Record which location works, because T036 emits it.
+  - **No-go fallback:** one `dotnet format <csproj>` and one `dotnet build <csproj>` per project, which is the hook's pattern. The
+    selector then emits project lists, not filters.
+  - **Blocks** T036 and T050.
+  - **Result (`mcr.microsoft.com/dotnet/sdk:10.0.401`, 2026-12-10): go.**
+    - Both locations work: a temporary directory with an absolute solution path, and the repository root.
+    - Referenced projects are built.
+    - A seeded violation inside the filter exits 2; one outside it exits 0.
+    - An Architecture.Tests-only filter takes about 105 s (restore 34.7 s, build 70.1 s), which is the floor of every PR's `backend`.
+
+    **Chosen location: `$RUNNER_TEMP`** (the OS temporary directory when the selector runs locally), with an absolute solution path. It
+    keeps the working tree exactly the commit under test, lets no local run leave a filter behind to be committed, and puts no second
+    solution-shaped file beside the `.slnx` (plan §16).
+- [x] **T003 [P] S3: the verdict in a cancelled run** (`infra-engineer`, throwaway branch `throwaway/506-verdict-spike`). The branch
+  carries a temporary `.github/workflows/spike-verdict.yml` with `on: push` to that branch, and three jobs:
+  - `slow`, which sleeps 120 s;
+  - `fails`, which exits 1 and then runs `gh run cancel "$GITHUB_RUN_ID"` with `actions: write`;
+  - `verdict`, with `name: verdict`, `needs: [slow, fails]`, `if: always()`, which exits 1 when any need is not success.
+
+  - **Case A:** one push.
+  - **Case B:** two pushes 10 s apart, under `concurrency` with `cancel-in-progress`.
+  - **Go** if, in both cases, the cancelled run's `verdict` job runs and posts a check run named `verdict`, from app 15368, with
+    conclusion failure. Read it with `gh api repos/{owner}/{repo}/commits/<sha>/check-runs`.
+  - **No-go fallback:** a cancelled run posts no verdict. That is still fail-closed under FR-031 and the lane's read. Reword
+    Scenario 1.4 from "reads no verdict" to "posts none" at PR 1's gate, and continue.
+  - **Blocks** T017. Delete the branch afterwards.
+  - **Result: go.** In both cases the cancelled run's `verdict` job ran and posted check run `verdict` (app 15368) with
+    conclusion failure.
+    - **Case A:** run 48540305700, sha ba5ec407. Jobs: `slow` success, `fails` cancelled, `verdict` failure.
+    - **Case B:** B1 was run 48550872310, sha 75b78999, cancelled by B2's concurrency group. Its `verdict` job still ran and
+      failed.
+    - **Caveat 1, carried into T017:** a job that cancels itself reports `cancelled`, not `failure`. `verdict` must therefore
+      fail on any need that is not `success`, not only on `failure`.
+    - **Caveat 2, recorded for T022 and the lane:** a cancelled run's `verdict` job still needs a runner. With the org's 20 jobs
+      saturated, it sat queued for about 28 min, so the required check can read `queued` for tens of minutes before it reads
+      `failure`.
+    - The branch is deleted, and B2 (run 48550908964) is cancelled.
+
+
+### T015 counterfactuals (plan from the real suite)
+
+```
+# T015 counterfactuals (plan from the real suite; plan files in /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/plan; scripts from worktree 79400b6e)
+
+## 1. shard 2 loses one file -> verify must report the gap
+removed line: [chromium] › audit.spec.ts
+$ node scripts/e2e-shard-plan.mjs verify --full /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/full.listing --shard /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/plan/shard-1.list:/private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/shard-1.listing --shard /var/folders/47/wljbhvs910nfdqpqrl5p4d340000gp/T/tmp.uvI0ypply5/shard-2.cf1.list:/private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/shard-2.listing --shard /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/plan/shard-3.list:/private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/shard-3.listing --shard /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/plan/shard-4.list:/private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/shard-4.listing
+shard 2: unknown to the plan: [chromium] › audit.spec.ts
+gap: [chromium] › audit.spec.ts is in no shard
+exit=1
+
+## 2. nonexistent entry in shard 2 -> Playwright exits 0, check fails
+$ pnpm exec playwright test --test-list shard-2.cf2.list --list > shard-2.cf2.listing
+playwright exit=0
+  [cleanup] › support/retire-e2e-cameras.teardown.ts:61:8 › retire the cameras this run registered
+Total: 58 tests in 15 files
+$ node scripts/e2e-shard-plan.mjs check --plan /var/folders/47/wljbhvs910nfdqpqrl5p4d340000gp/T/tmp.uvI0ypply5/shard-2.cf2.list --listing /var/folders/47/wljbhvs910nfdqpqrl5p4d340000gp/T/tmp.uvI0ypply5/shard-2.cf2.listing
+missing from the listing: [chromium] › no-such.spec.ts
+exit=1
+
+## 3. a planned file renamed in a scratch copy of the suite -> check fails
+renamed e2e/audit.spec.ts -> e2e/renamed-audit.spec.ts (scratch copy /var/folders/47/wljbhvs910nfdqpqrl5p4d340000gp/T/tmp.uvI0ypply5)
+$ (cd scratch && pnpm exec playwright test --test-list /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/plan/shard-2.list --list > shard-2.cf3.listing)
+playwright exit=0
+$ node scripts/e2e-shard-plan.mjs check --plan /private/tmp/claude-502/s/913320375710/scratchpad/e2e/rt/plan/shard-2.list --listing /var/folders/47/wljbhvs910nfdqpqrl5p4d340000gp/T/tmp.uvI0ypply5/shard-2.cf3.listing
+missing from the listing: [chromium] › audit.spec.ts
+exit=1
+```
