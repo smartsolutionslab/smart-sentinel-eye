@@ -840,7 +840,7 @@ arrives green is still a finding: stop and report.
 
         A G7 that arrives red is a finding: stop and report.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file. Depends on T051 (same file).
-- [ ] **T053** [US3] (test-writer) **Red: *Try now* during an attempt advances the ladder once** (plan §Tests, R23; FR-018).
+- [x] **T053** [US3] (test-writer) **Red: *Try now* during an attempt advances the ladder once** (plan §Tests, R23; FR-018).
       **Colour: red.** In the same file, a new `describe`, *Try now while an attempt is out*, with R23 ×2 as plan §Tests
       specifies.
       - It uses the hand-built double, a **declared exception**. The screen hides *Try now* during an attempt, so `retryNow()`

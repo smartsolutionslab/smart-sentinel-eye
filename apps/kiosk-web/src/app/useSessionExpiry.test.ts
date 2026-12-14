@@ -416,3 +416,72 @@ describe("A ladder attempt's rejection is classified like any other answer", () 
     LADDER_TEST_TIMEOUT,
   );
 });
+
+describe('Try now while an attempt is out', () => {
+  const LADDER_TEST_TIMEOUT = 20_000;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  // Hand-built double: the screen hides "Try now" during an attempt, so the hook's retryNow is the only way in.
+  it.each([
+    { outcome: 'resolves null', settle: (held: Held[]) => held[0]?.resolve(null) },
+    {
+      outcome: 'rejects for an absent provider',
+      settle: (held: Held[]) => held[0]?.reject(new TypeError('Failed to fetch')),
+    },
+  ])(
+    'Try now while an attempt is out advances the attempt once when that attempt $outcome',
+    async ({ settle }) => {
+      window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+      const held: Held[] = [];
+      const signinSilent = vi
+        .fn()
+        .mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
+        .mockImplementation(() => {
+          const attemptHeld = {} as Held;
+          const promise = new Promise((resolve, reject) => {
+            attemptHeld.resolve = resolve;
+            attemptHeld.reject = reject;
+          });
+          held.push(attemptHeld);
+          return promise;
+        });
+      const auth = authWith({
+        settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
+        signinSilent,
+      } as unknown as Partial<AuthContextProps>);
+
+      const { result } = renderHook(() => useSessionExpiry(auth));
+      await waitFor(() => expect(result.current.attempt).toBe(1));
+      await waitFor(() => expect(signinSilent).toHaveBeenCalledTimes(2));
+
+      act(() => result.current.retryNow());
+      // Queued after the ladder's own 0 ms timer, so it runs after it: the new attempt has started.
+      await act(async () => {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      });
+      expect(signinSilent).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        settle(held);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(result.current.attempt).not.toBe(0));
+
+      expect(result.current.attempt).toBe(1);
+    },
+    LADDER_TEST_TIMEOUT,
+  );
+});
+
+interface Held {
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
+}
