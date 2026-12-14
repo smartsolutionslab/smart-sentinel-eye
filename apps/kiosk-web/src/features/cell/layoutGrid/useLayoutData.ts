@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGetLayoutQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useRetryUntilLoaded } from '../../recovery/useRetryUntilLoaded';
 import { useWallCredential } from '../useWallCredential';
@@ -8,7 +8,7 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   const query = useGetLayoutQuery(layoutIdentifier, {
     skip: layoutIdentifier === '',
   });
-  const { error, refetch, currentData } = query;
+  const { error, refetch, currentData, fulfilledTimeStamp } = query;
   // RTK's `data` is the latest result for any argument, so after an identifier change it is the previous layout;
   // once the identifier has moved, only the per-argument `currentData` may be shown.
   // Adjusted during render (react.dev "you might not need an effect"): a ref cannot be read here.
@@ -23,7 +23,38 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   // a moved identifier still fetching its first result is loading although RTK, holding a last result, says otherwise.
   const isLoading = (query.isLoading || (data === undefined && query.isFetching === true)) && error === undefined;
 
-  useRetryUntilLoaded({ query: 'layout', identifier: layoutIdentifier, error, data, refetch });
+  // The fulfilment a frame's re-read has to move past; null until a frame asks for one.
+  const [rereadMark, setRereadMark] = useState<{ past: number | undefined } | null>(null);
+  const rereadOwed = rereadMark !== null && rereadMark.past === fulfilledTimeStamp;
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const rereadLayout = () => {
+    setRereadMark({ past: fulfilledTimeStamp });
+    const request = refetch();
+    void request.then((answer) => {
+      // RTK answers a refetch with the read already in flight, which may predate the frame's commit.
+      if (!mounted.current || answer.requestId === request.requestId) {
+        return;
+      }
+      setRereadMark({ past: answer.fulfilledTimeStamp });
+      void refetch();
+    });
+  };
+
+  useRetryUntilLoaded({
+    query: 'layout',
+    identifier: layoutIdentifier,
+    error,
+    data,
+    refetch,
+    owed: rereadOwed,
+  });
 
   const published = data?.revisions.find((revision) => revision.state === 'Published');
   const tiles = published?.tiles ?? [];
@@ -55,5 +86,5 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   // has to keep that unmatchability on both halves.
   const wallFab = data?.fab;
 
-  return { data, isLoading, error, refetch, published, tiles, items, wallCredential, wallFab };
+  return { data, isLoading, error, refetch, rereadLayout, published, tiles, items, wallCredential, wallFab };
 }
