@@ -61,7 +61,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch with a clean tree, run:
+- [x] **T001** [US1] (baseline = the 4a full run on unfixed code: 771 passed + the 11 declared reds) On the branch with a clean tree, run:
   ```sh
   pnpm install --frozen-lockfile
   pnpm --filter management-web typecheck
@@ -123,7 +123,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 3: Fix (frontend-engineer)
 
-- [ ] **T006** [US1] Implement plan §Code change, items 1, 3 and 4, and nothing else:
+- [x] **T006** [US1] Implement plan §Code change, items 1, 3 and 4, and nothing else:
   - `LayoutsPage.tsx`:
     - add `onEditDraft` beside `onEdit` (`onEdit` itself is **not** refactored);
     - add the inline **Edit draft** button between Publish and Edit (new draft), with `disabled={disabled}` and at most one
@@ -139,7 +139,7 @@ No `Co-Authored-By`. Never `--no-verify`.
     - `pnpm exec prettier --check` passes on the touched files.
     - The diff outside the three named files is empty.
   - Commit 3. Depends on T002, T003 and T004 (red observed), and on T005 (written).
-- [ ] **T007** [US1] **Counterfactuals** M1-M5 and M7 from plan §Tests (M6 was done in T002). Apply each mutant to the fixed
+- [x] **T007** [US1] **Counterfactuals** M1-M5 and M7 from plan §Tests (M6 was done in T002). Apply each mutant to the fixed
   `LayoutsPage.tsx`, run `LayoutsPageEditDraft.test.tsx` and `LayoutsPageArchive.test.tsx`, quote the red, and revert with `git
   checkout -- apps/management-web/src/features/layouts/LayoutsPage.tsx`.
   - **Gate**: each mutant turns exactly its named tests red, and `git status` is clean afterwards. A mutant that turns nothing red
