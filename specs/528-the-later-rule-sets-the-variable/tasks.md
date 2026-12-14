@@ -123,7 +123,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
 ## Phase 4: Verify (orchestrator)
 
-- [ ] **T011** [US1] Phase 5 per plan, *Verification*, steps 1-7, into
+- [ ] **T011** [US1] *(stack half done: steps 1-6 and the §IV line recorded; CI shard-1/shard-3 run ids pending)* Phase 5 per plan, *Verification*, steps 1-7, into
       `specs/528-the-later-rule-sets-the-variable/verification.md`:
       - the value, `75` at `v0 + 2`;
       - the two dedup rows naming both rules and one event;
