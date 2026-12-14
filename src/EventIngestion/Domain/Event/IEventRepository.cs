@@ -21,14 +21,12 @@ public interface IEventRepository
     /// rather than one per event.
     ///
     /// <para>
-    /// Spec 020 FR-010: ingest must not become a round trip per event, and the
-    /// idempotency check was one of the two that made it so. Takes the fab as
-    /// well as the identifier even though a Guid v7 identifier is unique on its
-    /// own, because the fab is the partition key — without it the lookup reads
-    /// every plant's partition to answer a question about one.
+    /// An identifier is unique per fab, not globally, so the answer names the
+    /// fab as well. The fab is also the partition key — without it the lookup
+    /// reads every plant's partition to answer a question about one.
     /// </para>
     /// </summary>
-    Task<IReadOnlySet<EventIdentifier>> ExistingAsync(
+    Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
         IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
         CancellationToken cancellationToken);
 

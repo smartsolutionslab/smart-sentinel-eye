@@ -24,7 +24,7 @@ public sealed class EventRepository(
         FabIdentifier fab, EventIdentifier identifier, CancellationToken cancellationToken) =>
         dbContext.Events.AnyAsync(eventEntity => eventEntity.Fab == fab && eventEntity.Id == identifier, cancellationToken);
 
-    public async Task<IReadOnlySet<EventIdentifier>> ExistingAsync(
+    public async Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
         IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
         CancellationToken cancellationToken)
     {
@@ -32,24 +32,25 @@ public sealed class EventRepository(
 
         if (candidates.Count == 0)
         {
-            return new HashSet<EventIdentifier>();
+            return new HashSet<(FabIdentifier Fab, EventIdentifier Identifier)>();
         }
 
-        // Both lists are passed so the fab predicate can prune partitions. It
-        // is a superset test — a fab from one pair could in principle match an
-        // identifier from another — but the identifiers are Guid v7, so a
-        // false positive would need a collision, and the unique constraint is
-        // still the durable backstop underneath (spec 006 FR-002).
+        // The two lists let the fab predicate prune partitions, but they test a
+        // superset of the pairs; the exact pairs are narrowed in memory below.
         FabIdentifier[] fabs = [.. candidates.Select(candidate => candidate.Fab).Distinct()];
         EventIdentifier[] identifiers = [.. candidates.Select(candidate => candidate.Identifier)];
 
         var found = await dbContext.Events
             .Where(eventEntity =>
                 fabs.Contains(eventEntity.Fab) && identifiers.Contains(eventEntity.Id))
-            .Select(eventEntity => eventEntity.Id)
+            .Select(eventEntity => new { eventEntity.Fab, eventEntity.Id })
             .ToArrayAsync(cancellationToken);
 
-        return found.ToHashSet();
+        var wanted = candidates.ToHashSet();
+        return found
+            .Select(row => (row.Fab, Identifier: row.Id))
+            .Where(wanted.Contains)
+            .ToHashSet();
     }
 
     public void Add(EventAggregate @event)

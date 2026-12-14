@@ -687,13 +687,12 @@ public partial class PersistenceLoopHostedServiceTests
             FabIdentifier fab, EventIdentifier identifier, CancellationToken cancellationToken) =>
             Task.FromResult(stored.Any(e => e.Fab == fab && e.Id == identifier));
 
-        public Task<IReadOnlySet<EventIdentifier>> ExistingAsync(
+        public Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
             IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlySet<EventIdentifier>>(
+            Task.FromResult<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>>(
                 candidates
                     .Where(candidate => stored.Any(e => e.Fab == candidate.Fab && e.Id == candidate.Identifier))
-                    .Select(candidate => candidate.Identifier)
                     .ToHashSet());
 
         public void Add(EventAggregate @event) => pending.Add(@event);

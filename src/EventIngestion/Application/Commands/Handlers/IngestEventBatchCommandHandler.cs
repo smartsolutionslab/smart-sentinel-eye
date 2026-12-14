@@ -78,11 +78,10 @@ public sealed class IngestEventBatchCommandHandler(
 
         // Seeded with what is already stored, then grown as the batch is built,
         // so the same check answers both "already here" and "already in this
-        // batch". Without the second, a delivery that arrived twice before
-        // either copy was stored would violate the unique constraint and fail
-        // the whole batch — sending 199 healthy events down the slow path for a
-        // duplicate the idempotency rule was supposed to absorb.
-        HashSet<EventIdentifier> seen = [.. already];
+        // batch". Keyed on the fab too: an identifier is unique per fab, and
+        // without the second check a duplicate would violate the unique index
+        // and fail the whole batch.
+        HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> seen = [.. already];
         Dictionary<Source, long> storedBySource = [];
         var refused = StoreOrRefuse(envelopes, verdicts, seen, storedBySource);
 
@@ -105,14 +104,14 @@ public sealed class IngestEventBatchCommandHandler(
     private List<RefusedEnvelope> StoreOrRefuse(
         IReadOnlyList<EventEnvelope> envelopes,
         EventTypeVerdicts verdicts,
-        HashSet<EventIdentifier> seen,
+        HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> seen,
         Dictionary<Source, long> storedBySource)
     {
         List<RefusedEnvelope> refused = [];
 
         foreach (var envelope in envelopes)
         {
-            if (!seen.Add(envelope.Identifier))
+            if (!seen.Add((envelope.Fab, envelope.Identifier)))
             {
                 logger.IdempotentReDelivery(envelope.Identifier, envelope.Fab);
                 continue;

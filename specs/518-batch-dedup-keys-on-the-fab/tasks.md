@@ -93,7 +93,7 @@ every implementer until all of them change, and each commit must build on its ow
 
 ## Phase 3: Fix (backend-engineer; may not edit T002-T005 beyond the two permitted fake members)
 
-- [ ] **T007** [US1] Make one commit (`fix(event-ingestion): …`) as plan §"Where the change lives" describes:
+- [x] **T007** [US1] Make one commit (`fix(event-ingestion): …`) as plan §"Where the change lives" describes:
       - `IEventRepository.cs`: `ExistingAsync` returns `IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>`. Rewrite its
         `<summary>` to a short why, with no false "unique on its own" premise and no spec numbers.
       - `EventRepository.cs`: keep the `WHERE` predicate as it is. Project `Fab` and `Id`, and narrow the result to the candidate pairs in
@@ -107,7 +107,7 @@ every implementer until all of them change, and each commit must build on its ow
         `PersistenceLoopHostedServiceTests.cs:686-692`. Change the return type and drop the `.Select(candidate => candidate.Identifier)`.
 
       Add no type, log line, setting or comment beyond those named. Depends on T006.
-- [ ] **T008** [US1] Run `EventIngestion.Application.Tests` and `EventIngestion.Infrastructure.Tests` in Release, and the T005 integration
+- [x] **T008** [US1] Run `EventIngestion.Application.Tests` and `EventIngestion.Infrastructure.Tests` in Release, and the T005 integration
       filter. A1-A4, L1-L2 and I1-I3 must be green, and every pre-existing test green and unmodified. Then run the counterfactuals in plan
       §Verification, record each output, and revert each:
       - **C1**: drop the narrowing. I1 goes red.
