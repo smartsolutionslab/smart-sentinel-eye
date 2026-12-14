@@ -306,7 +306,7 @@ describe('The gateway reports an expired session straight after a renewal that r
 
     await gatewayFailsARenewal();
 
-    // The library publishes the cause one commit after the null.
+    // The binding commits the cause with the null; rerender delivers it in the same commit as the pending bump.
     const error = new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' });
     rerender({
       current: authWith({
@@ -317,7 +317,7 @@ describe('The gateway reports an expired session straight after a renewal that r
     });
 
     await waitFor(() => expect(result.current.identityFailure).toBe('refused'));
-    // Past the settling window, so a redirect the verdict failed to suppress would have fired.
+    // Outlasts the fallback's commit and microtask, so a redirect the verdict failed to suppress would have fired.
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(auth.signinRedirect).not.toHaveBeenCalled();
   });
