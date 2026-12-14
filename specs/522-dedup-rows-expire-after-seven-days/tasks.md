@@ -126,7 +126,7 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
 
 ## Phase 5: Verify
 
-- [ ] **T013** [US1] Run plan *Verification* steps 1–8 against the booted AppHost, under the lane's stack lock. Write
+- [x] **T013** [US1] Run plan *Verification* steps 1–8 against the booted AppHost, under the lane's stack lock. Write
   `specs/522-dedup-rows-expire-after-seven-days/verification.md` containing:
   - the seeded counts before and after;
   - the logged N;
