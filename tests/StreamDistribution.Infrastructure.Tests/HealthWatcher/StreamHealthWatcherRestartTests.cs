@@ -66,6 +66,28 @@ public class StreamHealthWatcherRestartTests
     }
 
     [Fact]
+    public async Task A_stream_offline_across_a_restart_stays_offline_when_its_path_is_missing_from_the_gateway()
+    {
+        using var harness = new Harness();
+        await harness.SeedOfflineAsync();
+        var restartedAt = Start + TimeSpan.FromMinutes(10);
+        harness.Clock.Now = restartedAt;
+        harness.Restart();
+
+        List<StreamState> states = [];
+        foreach (var offset in new[] { TimeSpan.Zero, Tick, Window - Tick, Window, Window + Tick })
+        {
+            harness.Clock.Now = restartedAt + offset;
+            states.Add(await harness.SweepPathAbsentAsync());
+        }
+
+        states.ShouldSatisfyAllConditions(
+            () => states.ShouldBe(
+                [StreamState.Offline, StreamState.Offline, StreamState.Offline, StreamState.Offline, StreamState.Offline]),
+            () => harness.Announced.ShouldBeEmpty());
+    }
+
+    [Fact]
     public async Task An_offline_stream_whose_path_is_ready_after_a_restart_recovers_to_healthy()
     {
         using var harness = new Harness();
@@ -195,12 +217,11 @@ public class StreamHealthWatcherRestartTests
             Clock = new MutableClock { Now = Start };
 
             ServiceCollection services = new();
-            services.AddScoped<HealthCommandHandler>(_ => new RecordingHandler(
-                Commands,
-                new ReportStreamHealthCommandHandler(
-                    streams,
-                    Clock,
-                    NullLogger<ReportStreamHealthCommandHandler>.Instance)));
+            ReportStreamHealthCommandHandler inner = new(
+                streams,
+                Clock,
+                NullLogger<ReportStreamHealthCommandHandler>.Instance);
+            services.AddScoped<HealthCommandHandler>(_ => new RecordingHandler(Commands, inner));
             provider = services.BuildServiceProvider();
 
             watcher = NewWatcher();
@@ -224,7 +245,7 @@ public class StreamHealthWatcherRestartTests
             watcher = NewWatcher();
         }
 
-        public async Task<StreamState> SweepAsync(bool ready)
+        public Task<StreamState> SweepAsync(bool ready)
         {
             var stream = stored ?? throw new InvalidOperationException("No stream stored.");
             gateway.Answer = new Dictionary<MediaMtxPath, RtspPathHealth>
@@ -236,6 +257,19 @@ public class StreamHealthWatcherRestartTests
                     DetectedMode: TranscodeMode.Unknown),
             };
 
+            return DispatchAsync(stream);
+        }
+
+        public Task<StreamState> SweepPathAbsentAsync()
+        {
+            var stream = stored ?? throw new InvalidOperationException("No stream stored.");
+            gateway.Answer = [];
+
+            return DispatchAsync(stream);
+        }
+
+        private async Task<StreamState> DispatchAsync(StreamAggregate stream)
+        {
             await watcher.DispatchAsync(
                 [(stream.Camera.Value, stream.Path, stream.State)],
                 gateway,
