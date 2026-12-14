@@ -56,7 +56,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 ## Phase 2c: Revision 2 tests (test-writer)
 
-- [ ] **T013** [P] [US1] (test-writer) **Harness corrections to the frozen red file** (plan §Revision 2; spec premise 4c). In
+- [x] **T013** [P] [US1] (test-writer) **Harness corrections to the frozen red file** (plan §Revision 2; spec premise 4c). In
       `apps/kiosk-web/src/App.sessionExpiry.test.tsx`:
       1. The settle helper (`:183-184`) also settles on the *Session expired* heading, by role and name. Rename it to say so.
       2. The `signinRedirect` spy (`:162`) returns a promise that never settles, in place of `mockResolvedValue()`.
@@ -64,7 +64,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
       **Change no assertion, test name or other setup.** Commit as `test(kiosk-web): …`. The body declares both edits as harness
       corrections, and gives each reason: R3's correct outcome is neither of the two conditions; a real redirect never returns.
       **Touches**: that one file. Depends on T005.
-- [ ] **T014** [P] [US2, US3] (test-writer) **R10, and the production pass-through** (plan §Revision 2). In
+- [x] **T014** [P] [US2, US3] (test-writer) **R10, and the production pass-through** (plan §Revision 2). In
       `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`:
       - `asConfiguredForProduction` also reads `maxSilentRenewTimeoutRetries` from production's `oidcConfig`. This is a declared
         harness change.
@@ -72,7 +72,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
         five seconds*, to the block *A renewal that has to ask for discovery first*. Use the setup, settle and assertions in the plan.
 
       Change no other case. Commit as `test(kiosk-web): …`. **Touches**: that one file. Depends on T005.
-- [ ] **T015** [US1, US2, US3] (test-writer) Run both files on unfixed production code. Capture the output **verbatim**, three runs
+- [x] **T015** [US1, US2, US3] (test-writer) Run both files on unfixed production code. Capture the output **verbatim**, three runs
       each, so a timing red is not mistaken for a reason. Expected:
 
       | File / test | Expected on unfixed code |
