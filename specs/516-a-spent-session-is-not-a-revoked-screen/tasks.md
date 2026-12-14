@@ -548,7 +548,7 @@ premise, task or issue number (CLAUDE.md comments rule).
 
 ### Tests (test-writer)
 
-- [ ] **T034** [P] (test-writer) **The harness names what its margin bounds** (plan §Tests, Revision 6; reviews N-1, CR-f).
+- [x] **T034** [P] (test-writer) **The harness names what its margin bounds** (plan §Tests, Revision 6; reviews N-1, CR-f).
       **Colour: characterisation (rename and comments only).** In `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
       only:
       - **The rename.** Rename `CAUSE_SETTLING_MS` to `COMMIT_MARGIN_MS`, and `outlastTheSettlingFallback` to
@@ -567,7 +567,7 @@ premise, task or issue number (CLAUDE.md comments rule).
         - Apply the reverse rename with `sed` to the new file, and diff it against the file at the parent commit. Every
           differing line is a comment line.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file.
-- [ ] **T035** [P] (test-writer) **The unit test says when the cause arrives** (plan §Tests, Revision 6; review I-1).
+- [x] **T035** [P] (test-writer) **The unit test says when the cause arrives** (plan §Tests, Revision 6; review I-1).
       **Colour: characterisation (comments only).** In `apps/kiosk-web/src/app/useSessionExpiry.test.ts` only, in *a renewal
       that resolves null and then reports invalid_grant ends refused and never redirects*:
       - `:309`: the binding commits the cause with the `null`, and `rerender` delivers it in the same commit as the pending
