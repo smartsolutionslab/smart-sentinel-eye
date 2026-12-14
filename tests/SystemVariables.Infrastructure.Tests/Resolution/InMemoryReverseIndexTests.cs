@@ -405,4 +405,15 @@ public class InMemoryReverseIndexTests
         removed.ShouldBeTrue();
         index.LookupOverlays("oeeLine1").ShouldBe([present]);
     }
+
+    [Fact]
+    public void A_removal_forgets_the_recorded_revision()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 1, [Label("oee")]);
+        index.TryRemoveOverlay(overlay, 1).ShouldBeTrue();
+
+        index.TryRemoveOverlay(overlay, 2).ShouldBeTrue();
+    }
 }
