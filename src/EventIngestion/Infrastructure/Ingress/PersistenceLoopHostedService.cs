@@ -179,15 +179,15 @@ public sealed partial class PersistenceLoopHostedService(
         // whole host down (spec 018), not just drop a row. IngestEventBatchCommandHandler
         // is the only producer today and it already de-duplicates, so this is
         // a tolerance kept rather than a bug being fixed.
-        Dictionary<EventIdentifier, IngestEventError> refused = [];
+        Dictionary<(FabIdentifier Fab, EventIdentifier Identifier), IngestEventError> refused = [];
         foreach (var refusal in result.Value.Refused)
         {
-            refused[refusal.Envelope.Identifier] = refusal.Reason;
+            refused[(refusal.Envelope.Fab, refusal.Envelope.Identifier)] = refusal.Reason;
         }
 
         foreach (var delivery in arrived)
         {
-            var ending = refused.TryGetValue(delivery.Envelope.Identifier, out var reason)
+            var ending = refused.TryGetValue((delivery.Envelope.Fab, delivery.Envelope.Identifier), out var reason)
                 ? Ending.Rejected(Because(reason))
                 : Ending.Stored;
 
