@@ -4,8 +4,9 @@
 
 **Created**: 2026-12-13
 
-**Status**: Revision 2 (2026-12-14), after the adversarial pass (T005). No `[NEEDS CLARIFICATION]` markers remain; eight marked
-assumptions (A1 to A8) stand in for them. Revision 1 (2026-12-13) is `ddade046`.
+**Status**: Revision 3 (2026-12-14), after the fix (`d29a1fcd`, `ac9fd6fb`) met one adversarial case it could not pass. No
+`[NEEDS CLARIFICATION]` markers remain; eight marked assumptions (A1 to A8) stand in for them. Revision 1 (2026-12-13) is
+`ddade046`; revision 2 is `5fd65650`.
 
 **Issue**: #3304. **Lane**: autonomous (ADR-0144), `agent:ready`. **Phase-4a colour**: red (behaviour-changing).
 
@@ -29,6 +30,63 @@ reaches "Session expired"), #3395 (the layout hub has no `CloseOnAuthenticationE
 presentation buffer, overlay-state or composite legs. The hook decides whether the wall stays mounted at all. Today a mid-renewal
 expiry can redirect a wall, which unmounts every tile's media and the overlay composite with it. After this slice that path keeps the
 wall mounted. That is an availability gain, not a latency change.
+
+## Revision 3: two of the screen's own renewals overlapped
+
+**The finding.** Under revision 2's design (`ac9fd6fb`), one adversarial case failed deterministically: *A wall whose token expires
+while discovery hangs ends the renewal its expiry starts within the bound*. It failed with `requests the expiry started still out
+after the bound: expected 1 to be +0`. The engineer's instrumented copy gave this timeline, relative to expiry:
+
+1. The library's automatic renewal starts discovery at −3.0 s.
+2. The hook's expiry renewal (FR-005) starts at +0.001 s.
+3. At about +7 s, the library's request is aborted. Under FR-011 that raises `silentRenewError`, and the hook classifies it
+   *recoverable*, as it should.
+4. The ladder's first wait (2 s ±30 %) then fires an attempt at about +9.1 s, **while the expiry renewal is still out**. That attempt
+   hangs, and is still out at the +12 s bound.
+
+Two of the screen's own renewals are in flight at once. That breaks US3 scenario 2 ("at most one attempt from this screen is ever
+in flight"), the property the adversarial StrictMode probe asserts in another setting.
+
+**Revision 2 created it.** Before FR-011, the library retried its timeout 5 s later rather than raising it. That left the ladder
+idle, and a 2 s gap after the expiry renewal's abort, which is how the reference fix passed. The case's expectation is right.
+The design was wrong.
+
+**The decision: the hook's renewals are single-flight (FR-012).** A renewal asked for while another of the hook's own is in flight
+sends nothing, and receives that renewal's answer. A ladder attempt that receives another renewal's answer takes it as its own:
+- `null` advances the attempt number, exactly as its own failure would;
+- a user ends the ladder.
+
+This is option (a) of the coordinator's brief, in its second form: the in-flight renewal's answer *is* the ladder's answer. The
+schedule is unchanged, and no answer is waited for twice.
+
+**How FR-012 meets FR-010 and R10.**
+- **FR-010: no interaction.** Single flight changes how many requests are sent, not how an answer is classified. A joined renewal is
+  one call to the provider's wrapper, so it produces one `auth.error` and one classification. A refusal is classified once, and
+  FR-010's guard applies as before.
+- **R10 is unchanged.** Its ladder starts with nothing of the hook's in flight, so it sends its own request. What R10 asserts, the
+  hand-off of the library's timeout, does not move.
+
+**The library's own automatic renewal is not joined.** It is not the hook's: its token request has no timeout (premise 3c), and
+joining it would import that. The expiry renewal runs beside it by design (§Edge Cases).
+
+**Rejected alternatives.**
+- **Ignore `silentRenewError` while one of the hook's renewals is out** (the engineer tried this). It cannot work:
+  `react-oidc-context` also turns the library's renew error into `auth.error` (`handleSilentRenewError`, source `renewSilent`), so
+  the verdict arrived anyway. It also drops a cause, contrary to spec 051 FR-012, and it broke the `f01` guard.
+- **Skip the ladder's attempt while a renewal is out, and re-arm.** The ladder advances only on its own attempt's answer, so a
+  skipped attempt needs a second way to advance. Without one it stalls; with one it double-counts. Joining reuses the one answer
+  there is.
+- **Revert FR-011.** The case would pass only through the 2 s gap before the library's 5 s retry, which is timing, not a property.
+  The flat 5 s retry beside the ladder would come back with it.
+
+**Probed, not built.** A scratch single-flight wrapper ran on `ac9fd6fb`, applied in place and reverted afterwards. It wraps the
+bounded renewal of plan §2a: while the promise it handed out is unsettled, it returns that promise, and it clears it on settling.
+Under it both files passed: `Test Files  2 passed (2)`, `Tests  72 passed (72)`. That includes the failing case (14.8 s), the
+`f01` guard, R10 and the StrictMode probe. This was one run under load, as a design check. The red-then-green evidence is phase
+4's (T017, T018).
+
+**Not blocked, and nothing for a human.** The fix is inside the hook, under rules already decided (US3, ADR-0133). No test
+expectation changes.
 
 ## Revision 2: what the adversarial pass changed, and why
 
@@ -239,6 +297,9 @@ renewal's abort, then check that `signinRedirect` was never called and the wall 
 6. *(conflict: the library's own retry)* **Given** a screen whose automatic renewal times out, **When** the timeout passes, **Then**
    the library raises the failure once, the hook classifies it *recoverable*, and the hook's ladder is the only thing that retries
    (FR-011).
+7. *(conflict: a hand-off during the expiry renewal; revision 3)* **Given** a wall whose expiry renewal is still out, **When** the
+   library's own renewal times out and the ladder's first wait passes, **Then** no second request is sent. The ladder takes the
+   expiry renewal's answer as its first attempt's (FR-012).
 
 ---
 
@@ -259,7 +320,8 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 1. *(happy)* **Given** a screen on "Reconnecting", **When** each attempt fails, **Then** the attempt number climbs 1, 2, 3, … and the
    wait doubles to the 30 s ceiling.
 2. *(conflict: slow provider)* **Given** a provider that takes longer to fail than the next scheduled wait, **When** the ladder runs,
-   **Then** at most one attempt from this screen is ever in flight.
+   **Then** at most one attempt from this screen is ever in flight. That counts every renewal of the hook's own, not only the
+   ladder's (FR-012).
 3. *(bad request: a hung attempt)* **Given** an attempt the provider never answers, **When** its request timeout passes, **Then** the
    attempt ends and the ladder carries on, rather than stalling on it.
 4. *(happy: unchanged)* **Given** a person presses *Try now*, **Then** the next attempt is immediate and the schedule restarts from the
@@ -287,6 +349,9 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 - **A disabled operator's non-wall screen, past its refresh token, reaches the sign-in form** (premise 1i, A7). The provider refuses
   the account there with "Account is disabled, contact your administrator." With today's realm, this is what the hourly renewal
   meets. Within 30 minutes of the screen's last refresh, the same account is still answered `User disabled` and shut out.
+- **A ladder attempt can be answered by a renewal that started before it** (FR-012). Its answer then arrives sooner than a request
+  of its own would bring it, and the next wait is computed as usual. No request is added and none is skipped, so the herd behaviour of
+  US3 is unchanged.
 - **Recovery after the outage**: at the ceiling the worst wait is 39 s (30 s plus 30 % jitter). That is inside spec 051 SC-001's
   two-minute budget, which `retrySchedule.test.ts` already guards. Today's flat 2 s ladder recovers sooner, by spending about 15 times
   as many requests to do it.
@@ -320,8 +385,9 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
   expiry event itself.
 - **FR-006 (US3)**: The attempt number MUST be reset to 1 only when the verdict **becomes** recoverable. A further recoverable failure
   advances it.
-- **FR-007 (US3)**: At most one ladder attempt per screen MUST be in flight. The ladder's schedule MUST be keyed on the verdict and the
-  attempt number only, not on the identity of the provider's state object.
+- **FR-007 (US3)**: At most one ladder attempt per screen MUST be in flight, and FR-012 widens this to every renewal of the hook's
+  own. The ladder's schedule MUST be keyed on the verdict and the attempt number only, not on the identity of the provider's state
+  object.
 - **FR-008**: This slice MUST NOT change `apps/shared`, `apps/management-web`, `apps/management-cameras`, the realm file, the retry
   schedule's constants, the screens' text, or `App.tsx`. In `oidcConfig` it adds exactly the two settings of FR-004 and FR-011, and
   changes no client, scope, lifetime or storage. The production change is `apps/kiosk-web/src/app/useSessionExpiry.ts`,
@@ -333,6 +399,13 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 - **FR-011 (US2, US3)**: A library renewal that times out MUST be handed to the hook on its first timeout, not retried by the
   library: `maxSilentRenewTimeoutRetries: 0` in `oidcConfig`. The library then raises `silentRenewError` with the `ErrorTimeout`
   (premise 3f). The hook classifies it *recoverable*, and the ladder of ADR-0133 is the only retry.
+- **FR-012 (US2, US3; revision 3)**: The hook MUST have at most one renewal of its own in flight. Its own renewals are the gateway
+  renewer, the restart attempt, each ladder attempt, and the expiry renewal.
+  - A renewal asked for while one is in flight MUST NOT send a request. It MUST receive the in-flight renewal's answer.
+  - A ladder attempt answered this way MUST act on the answer as its own: `null` advances the attempt number, and a user ends the
+    ladder.
+  - The library's own automatic renewal is not one of the hook's, and MUST NOT be joined (premise 3c).
+  - FR-005's guard is unchanged: expiry starts nothing while one of the hook's renewals is out.
 
 ### Key Entities
 
@@ -376,6 +449,11 @@ comment ("never produced by `classifyIdentityFailure`, reached only where there 
   mounted once. Observed **red** before the change: no `silentRenewError` is ever raised.
 - **SC-013 (US1)**: a non-wall screen already refused (`User disabled`) is not redirected by a later `Token is not active` answer.
   Green before the change, and red under revision 1's design. It guards FR-010.
+- **SC-014 (US2, US3; revision 3)**: the adversarial case *A wall whose token expires while discovery hangs ends the renewal its
+  expiry starts within the bound* passes. Observed **red** under revision 2's design (`ac9fd6fb`): `requests the expiry started
+  still out after the bound: expected 1 to be +0`.
+- **SC-015 (US3; revision 3)**: a refused request whose renewal is asked for while a ladder attempt is out sends no second token
+  request, and resolves with that attempt's token (R11). Observed **red** under revision 2's design (two requests in flight).
 
 ## Independent end-to-end test procedure (phase 5)
 

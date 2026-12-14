@@ -5,6 +5,10 @@
 **Revision 2** settles the adversarial pass's findings (spec §Revision 2). §3 is new: the timeout and retry settings in `auth.ts`.
 §2c gains FR-010. §Tests gains the harness corrections, R10 and the R8 note. The follow-ups gain F8 to F12.
 
+**Revision 3** (spec §Revision 3). The fix at `ac9fd6fb` let a ladder attempt overlap the expiry renewal. §2g is new: the hook's
+renewals are single-flight (FR-012). §Tests gains R11 and names the failing adversarial case as revision 3's red. §Runs corrects the
+formatting command.
+
 ## Summary
 
 All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its classifier, and all three hid behind unit tests whose
@@ -127,6 +131,23 @@ re-classification in the `auth.error` effect is what still moves the verdict. Wi
 
 **f. The renewer and the restart attempt** change only to use (a).
 
+**g. One renewal of the hook's own at a time (revision 3; FR-012).** The bounded renewal (a) becomes single-flight:
+- It keeps the promise of the request it started. While that promise is unsettled, a further call returns the same promise
+  instead of calling `signinSilent` again.
+- It clears the promise when it settles. The clearing is chained onto the promise **before** the promise is handed out, so every
+  caller's continuation runs after it, and a follow-up renewal (the ladder's next attempt) starts fresh.
+- It stays a stable `useCallback` on the two stable members. The promise lives in a ref.
+- The call sites do not change. Each keeps its own continuation, which already does the right thing with a shared answer:
+  - the ladder advances on `null`, and recovers on a user;
+  - the expiry renewal and the restart attempt settle and stand down, because a verdict now exists;
+  - the gateway renewer returns the token.
+- `renewalInFlight` keeps its own meaning, which is narrower: one of the hook's renewals is out **or** settling its cause, the
+  250 ms window. FR-005's guard on it stays.
+- The *why* comment, one line: a second request while one is out was the overlap that a timed-out library renewal's hand-off made
+  possible.
+
+It is about ten lines, in the function every call site already uses.
+
 ### 3. `auth.ts`: the provider's timeout, once, and one retry ladder (revision 2; FR-004, FR-011)
 
 Two settings join `oidcConfig`. Nothing else in it changes.
@@ -166,6 +187,8 @@ keys must leave them green and unmodified.
 | *(rev. 2)* The library's automatic renewal times out (discovery) | Unreachable today (nothing times out) | One `silentRenewError`, *recoverable*, the ladder; no 5 s loop |
 | *(rev. 2)* Non-wall already refused, then a late `Token is not active` | "No longer authorized" (every `invalid_grant` is refused) | **unchanged**: still refused, no redirect (FR-010) |
 | *(rev. 2)* Non-wall, disabled account, refresh token already expired | "No longer authorized" (as for every account) | Sign-in form; Keycloak refuses the account (A7) |
+| *(rev. 3)* The ladder's wait ends while the expiry, restart or gateway renewal is out | (rev. 2) a second request; two in flight | No request; the attempt takes the in-flight renewal's answer |
+| *(rev. 3)* A refused request needs a renewal while a ladder attempt is out | A second request beside the attempt | No request; the gateway gets the attempt's token, or none |
 
 ### Alternatives rejected
 
@@ -197,6 +220,16 @@ keys must leave them green and unmodified.
   hand-off by 15 s per extra retry, and buys nothing the ladder does not already do.
 - *(rev. 2)* **A further discriminator for a disabled account past its refresh token.** None exists on the client (spec 1i, A7).
   Parsing the refresh token cannot help either: the account's state is not in it.
+- *(rev. 3)* **Ignore `silentRenewError` while one of the hook's renewals is out.** The same failure reaches the hook through
+  `auth.error` (`react-oidc-context`'s `handleSilentRenewError`), so the verdict arrives anyway. The engineer tried it: the case
+  stayed red and the `f01` guard broke. It also drops a cause (spec 051 FR-012).
+- *(rev. 3)* **Have the ladder skip an attempt while a renewal is out, and re-arm.** The ladder advances only on its own attempt's
+  answer. A skipped attempt needs a second way to advance, and without one the ladder stalls.
+- *(rev. 3)* **Make single flight a ladder-only rule.** The gateway renewer can overlap a ladder attempt in the same way (R11). One
+  rule in the one function all four call sites use is smaller than a guard at each site.
+- *(rev. 3)* **Join the library's own automatic renewal too.** Its token request has no timeout (premise 3c), so joining it would
+  hang the hook's renewals with it.
+- *(rev. 3)* **Revert FR-011.** The case passed under it only through the 2 s gap before the library's 5 s retry.
 
 ## Tests
 
@@ -325,6 +358,44 @@ not weakened. **The guard for FR-007's dependency rule is the adversarial Strict
 but inside the bound never has two attempts in flight under StrictMode*. Its bound is 5 s and its provider answers at 3 s, and it
 failed under `m23` with `expected 2 to be 1`. Phase 6 should check that this probe is present and green, not only R8.
 
+### Revision 3: the overlap's red, and R11
+
+**Phase-4a colour for revision 3: red.** FR-012 is new behaviour. Its first red already exists and needs no edit: the adversarial
+case *A wall whose token expires while discovery hangs ends the renewal its expiry starts within the bound*. It is red at
+`ac9fd6fb`, run 2 of `.claude/worktrees/_lane/green_3304.txt`:
+
+```
+ FAIL  src/App.sessionExpiry.adversarial.test.tsx > … > A renewal that has to ask for discovery first > A wall whose token expires while discovery hangs ends the renewal its expiry sta
+AssertionError: requests the expiry started still out after the bound: expected 1 to be +0 // Object.is equality
+```
+
+That run was clean. Run 3 carried a trial guard and does not count. T017 re-observes this red on `ac9fd6fb` before T018 lands.
+
+That case covers the ladder overlapping the **expiry** renewal. FR-012 also covers the **gateway** renewer overlapping a ladder
+attempt, which nothing tests today. So:
+
+**R11** (US3; in `apps/kiosk-web/src/App.sessionExpiry.test.tsx`, test-writer): `A refused request during a ladder attempt sends no
+second request and is answered with the attempt's token`.
+- **Setup**: a non-wall restart, the token endpoint answering `TypeError`, jitter pinned. Spy on `manager.signinSilent`, passing
+  through to the real method. The provider's wrapper looks the method up on each call. Settle on `identity-reconnecting`, then switch
+  the token answer to `hold`.
+- **Action**:
+  1. Settle on a held token request existing: the ladder's attempt.
+  2. Note the spy's call count and the token request count.
+  3. Call `renewSession()` (`@smart-sentinel-eye/shared/api/gateway`), keep its promise, and read the spy's count again at once.
+     This needs no waiting: `renewSession()` calls the renewer synchronously (`gateway.ts:85-99`), the renewer calls the bounded
+     renewal, and the provider's wrapper calls `manager.signinSilent` before its first `await`.
+  4. Switch the token answer to a grant, release every held request, await the kept promise, and settle on `userLoaded`.
+- **Assert**:
+  - the spy's count did not move across the `renewSession()` call;
+  - the kept promise resolved to the grant's access token;
+  - exactly one token request was made after the noted count;
+  - `tokens.maxInFlight` is 1.
+- **Expected red at `ac9fd6fb`**: the spy's count moved by one (a second `signinSilent`), and two token requests. Expected green after
+  T018.
+
+R11 adds a test. It edits no existing assertion, so it is not a harness change. The frozen file's 14 cases stay as T013 left them.
+
 ### Adversarial pass (test-adversary), new file `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
 
 Same harness, own file. Each probe is written to expose a problem:
@@ -365,7 +436,9 @@ The worktree has `node_modules` (`pnpm install --frozen-lockfile` was run at the
 - Adversarial file: `pnpm --filter @smart-sentinel-eye/kiosk-web exec vitest run src/App.sessionExpiry.adversarial.test.tsx`; its
   discovery block alone with `-t 'ask for discovery first'`
 - Whole app: `pnpm --filter @smart-sentinel-eye/kiosk-web test`
-- Static: `pnpm --filter @smart-sentinel-eye/kiosk-web lint`, then `… typecheck`, then `pnpm format:check`.
+- Static: `pnpm --filter @smart-sentinel-eye/kiosk-web lint`, then `… typecheck`. Then formatting:
+  `pnpm exec prettier --check <the changed files>`, or `pnpm format:check` **from the repository root**, which checks
+  `{apps,e2e}/**`. `apps/kiosk-web` has no `format:check` script of its own (revision 3).
 
 ## Verification (phase 5)
 
@@ -379,7 +452,9 @@ the PR with before and after observations where practical. No latency figure: no
     transition-only reset, the ladder's dependencies, and the expiry renewal;
   - the two `auth.ts` settings, and that `silentRequestTimeoutInSeconds` is left unset;
   - the harness, the harness completion, and T013's two corrections (harness only, no assertion);
-  - that the StrictMode probe guards FR-007 where R8 cannot.
+  - that the StrictMode probe guards FR-007 where R8 cannot;
+  - §2g's single flight: the promise is cleared before any caller's continuation runs, a joined `null` advances the ladder exactly
+    once, and the library's automatic renewal is not joined.
 - `security-reviewer`:
   - no credential prompt can now reach a wall, or a disabled account's screen;
   - the description match fails toward today's behaviour (A1);
