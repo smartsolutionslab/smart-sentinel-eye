@@ -181,8 +181,7 @@ export function LayoutsPage() {
           const disabled = publishing || archiving || branching || reverting;
 
           // Discard draft, Revert and Archive move behind one "More actions"
-          // trigger per row (spec 266 Q4 default) — same condition and same
-          // handler body each has always had. Publish, Edit draft and Edit
+          // trigger per row. Publish, Edit draft and Edit
           // (new draft) stay inline, below.
           const moreActions: MenuEntry[] = [];
           if (draft !== undefined) {
