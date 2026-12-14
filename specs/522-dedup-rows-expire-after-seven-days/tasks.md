@@ -93,10 +93,10 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
 
 ## Phase 4: Green (backend-engineer; tests are read-only from here)
 
-- [ ] **T008** [US1] `src/SystemVariables/Infrastructure/Log.cs`: add `SweptExpiredValueRequestDedupRows(int count)` at Information and
+- [x] **T008** [US1] `src/SystemVariables/Infrastructure/Log.cs`: add `SweptExpiredValueRequestDedupRows(int count)` at Information and
   `ValueRequestDedupSweepFailed(Exception exception)` at Warning, with the messages in plan §2.
   Role: backend-engineer. Depends on: T007.
-- [ ] **T009** [US1] Fill in `VariableValueRequestDedupSweepHostedService.cs` per plan §1:
+- [x] **T009** [US1] Fill in `VariableValueRequestDedupSweepHostedService.cs` per plan §1:
   - the private `Retention` (7 days) and `TickInterval` (1 hour);
   - `DeleteExpiredBatchSql` exactly as the plan gives it;
   - `ExecuteAsync`: a startup pass, then a `PeriodicTimer` on the injected `TimeProvider`, and an outer catch filtered on
@@ -107,13 +107,13 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
   - three comments of one line each (plan §1), with no spec or issue numbers in the source.
 
   Role: backend-engineer. Depends on: T008.
-- [ ] **T010** [US1] `SystemVariablesInfrastructureModule.AddValueRequestBridge` (`:131-134`): append
+- [x] **T010** [US1] `SystemVariablesInfrastructureModule.AddValueRequestBridge` (`:131-134`): append
   `.AddHostedService<VariableValueRequestDedupSweepHostedService>()` as the last link of the chain.
   Role: backend-engineer. Depends on: T009.
-- [ ] **T011** [P] [US1] `VariableValueRequestDedupStore.cs:14-15`: replace the "future 7-day-TTL cleanup worker" sentence with
+- [x] **T011** [P] [US1] `VariableValueRequestDedupStore.cs:14-15`: replace the "future 7-day-TTL cleanup worker" sentence with
   `<see cref="VariableValueRequestDedupSweepHostedService"/> ages rows out by <c>seen_at</c>.` Change no other line.
   Role: backend-engineer. Depends on: T009.
-- [ ] **T012** [US1] Run green and the mutants.
+- [x] **T012** [US1] Run green and the mutants.
   - Run T007's three commands: everything green, with every pre-existing test unmodified.
   - Then apply each mutant **locally**, run its test, record the output and revert:
     - **M1**: drop `WHERE seen_at < NOW() - {0}` from the subquery → G1 red;
