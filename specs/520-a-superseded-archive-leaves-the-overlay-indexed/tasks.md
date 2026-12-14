@@ -108,7 +108,7 @@ may run in parallel. T004-T006 are sequential.
 
 ## Phase 4: Verify (verifier; phase 5, via `/verify`)
 
-- [ ] **T006** [US1] Run plan *Verification (phase 5)* steps 1-11 on the branch head, including the `develop` counterfactual (step 8),
+- [x] **T006** [US1] Run plan *Verification (phase 5)* steps 1-11 on the branch head, including the `develop` counterfactual (step 8),
       the genuine archive (step 9) and `NFR_VariableResolutionLatencyTests` (step 10). Depends on T005.
   - The verification note quotes, for the branch and for `develop`:
     - the snapshot status and body;
