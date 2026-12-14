@@ -416,4 +416,74 @@ describe('LayoutEditorDialog — the chain is re-read for the layout actually be
     );
     expect(patchedWithAsVersion).toBe(false);
   });
+
+  // Edit draft opens the dialog with no write first, so nothing invalidates the chain: only
+  // `refetchOnMountOrArgChange` makes a reopen on the same layout ask the server again.
+  it('Re-reads the version when reopened on the same layout with nothing invalidated, and keeps Save unavailable until it answers', async () => {
+    let layoutACalls = 0;
+    let resolveSecondRead: ((response: Response) => void) | undefined;
+    const fetchMock = vi.fn((request: Request) => {
+      if (request.method === 'GET' && request.url.includes(LAYOUT_A)) {
+        layoutACalls += 1;
+        if (layoutACalls === 1) {
+          return Promise.resolve(jsonResponse(chainOf(LAYOUT_A, 7)));
+        }
+        return new Promise<Response>((resolve) => {
+          resolveSecondRead = resolve;
+        });
+      }
+      if (request.method === 'PATCH') {
+        return Promise.resolve(jsonResponse(1));
+      }
+      throw new Error(`unexpected fetch: ${request.method} ${request.url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const store = createStore();
+    const targetA = targetFor(LAYOUT_A);
+
+    const { rerender } = render(
+      <Provider store={store}>
+        <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetA} />
+      </Provider>,
+    );
+    await waitFor(() => {
+      const state = layoutsApi.endpoints.getLayout.select(LAYOUT_A)(store.getState());
+      expect(state.data?.version).toBe(7);
+    });
+
+    rerender(
+      <Provider store={store}>
+        <LayoutEditorDialog open={false} onOpenChange={() => {}} editTarget={undefined} />
+      </Provider>,
+    );
+    rerender(
+      <Provider store={store}>
+        <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetA} />
+      </Provider>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(layoutACalls).toBe(2);
+    expect(screen.getByRole('button', { name: /^save draft$/i })).toHaveAttribute('aria-disabled', 'true');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^save draft$/i }));
+    const patchedWithStaleVersion = fetchMock.mock.calls.some(
+      ([request]) => request.method === 'PATCH' && request.headers.get('If-Match') === '"7"',
+    );
+    expect(patchedWithStaleVersion).toBe(false);
+
+    resolveSecondRead?.(jsonResponse(chainOf(LAYOUT_A, 8)));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^save draft$/i })).toHaveAttribute('aria-disabled', 'false');
+    });
+    await user.click(screen.getByRole('button', { name: /^save draft$/i }));
+    const patchedWithFreshVersion = fetchMock.mock.calls.some(
+      ([request]) => request.method === 'PATCH' && request.headers.get('If-Match') === '"8"',
+    );
+    expect(patchedWithFreshVersion).toBe(true);
+  });
 });
