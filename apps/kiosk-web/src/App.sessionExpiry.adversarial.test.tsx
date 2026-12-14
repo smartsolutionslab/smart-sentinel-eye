@@ -79,6 +79,8 @@ const REDIRECT_GUARD = 'sse.auth.redirectGuard';
 const WAS_AUTHENTICATED = 'sse.auth.wasAuthenticated';
 const LAYOUT_PATH = '/layouts/7';
 const SESSION_ENDED = 'Token is not active';
+// Older than the hook's 60 s redirect-guard window, which it does not export.
+const STALE_GUARD_AGE_MS = 61_000;
 const TIMEOUT_SECONDS = 2;
 // What a case that rules out a redirect waits past: the commit that carries the last
 // change, and the effects it runs, on a loaded machine. Not a wait of the hook's.
@@ -1477,6 +1479,44 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         await outlastTheCommitAndItsEffects();
 
         expectStillRefused();
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
+  describe('An answer is acted on once', () => {
+    it.each([
+      { source: "its own renewal's answer", automaticSilentRenew: false, expiresInSeconds: 3600, verdicts: 1 },
+      {
+        source: "the library's renewal, reported twice",
+        automaticSilentRenew: true,
+        expiresInSeconds: 61,
+        verdicts: 2,
+      },
+    ])(
+      'A screen that showed Session expired is not sent to sign in by a later change that carries no new answer ($source)',
+      async ({ automaticSilentRenew, expiresInSeconds, verdicts }) => {
+        await startManager({ wall: false, automaticSilentRenew, expiresInSeconds });
+        answers.token = refusal(SESSION_ENDED);
+        window.sessionStorage.setItem(REDIRECT_GUARD, String(Date.now()));
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        if (!automaticSilentRenew) await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(() => expect(sessionExpiredHeading()).toBeInTheDocument(), SETTLE);
+        await waitFor(() => expect(verdictsLogged().length).toBeGreaterThanOrEqual(verdicts), SETTLE);
+        await outlastTheCommitAndItsEffects();
+        expect(signinRedirect).not.toHaveBeenCalled();
+        const verdictsBefore = verdictsLogged().length;
+
+        window.sessionStorage.setItem(REDIRECT_GUARD, String(Date.now() - STALE_GUARD_AGE_MS));
+        answers.token = hold;
+        void renewSession();
+        await waitFor(() => expect(stillOut()).toBe(1), SETTLE);
+        await outlastTheCommitAndItsEffects();
+
+        expect(signinRedirect).not.toHaveBeenCalled();
+        expect(verdictsLogged().length).toBe(verdictsBefore);
+        expect(sessionExpiredHeading()).toBeInTheDocument();
       },
       TEST_TIMEOUT,
     );
