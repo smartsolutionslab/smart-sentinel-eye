@@ -43,32 +43,32 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [Setup] (test-writer) On the branch with a clean tree, run `pnpm install --frozen-lockfile` if `node_modules` is absent (it
+- [x] **T001** [Setup] (test-writer) On the branch with a clean tree, run `pnpm install --frozen-lockfile` if `node_modules` is absent (it
       was absent at `332d22ff`), then run
       `pnpm --filter @smart-sentinel-eye/kiosk-web exec vitest run src/features/cell src/features/wall src/features/recovery src/features/revocation src/features/picker`
       and record the pass counts per file. If anything is already red, stop and report it. Files: none. Depends on nothing.
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [US1] [US2] (test-writer) Create `apps/kiosk-web/src/features/cell/layoutFrameFixtures.ts` with `archivedFrame`,
+- [x] **T002** [US1] [US2] (test-writer) Create `apps/kiosk-web/src/features/cell/layoutFrameFixtures.ts` with `archivedFrame`,
       `publishedFrame`, `refetchResult` and `deferredRefetchResult`, exactly as plan *Tests* specifies. Use typed messages from
       `@smart-sentinel-eye/shared/realtime/layoutHub`, plain builders only, no `vi.mock`, and a hand-rolled deferred. Commit as
       `test(kiosk-web): …`. Files: that one file. Depends on T001. Blocks T003, T004 and T005.
-- [ ] **T003** [P] [US1] (test-writer) Create `apps/kiosk-web/src/features/cell/LayoutGridRepublish.test.tsx` with the harness, the inline
+- [x] **T003** [P] [US1] (test-writer) Create `apps/kiosk-web/src/features/cell/LayoutGridRepublish.test.tsx` with the harness, the inline
       layout fixtures and the default never-folding `refetchResult` from plan *Tests*. Add tests **R1-R7**, **R12**, **R13** and **G1**.
       Run the file and capture the verbatim output. R1-R7, R12 and R13 must be red on an assertion for the stated reasons, and G1 green.
       Commit as `test(kiosk-web): … (red)`. Files: that one file. Depends on T002.
-- [ ] **T004** [P] [US2] (test-writer) Create `apps/kiosk-web/src/features/cell/LayoutGridRereadRetry.test.tsx` with the fake-timer
+- [x] **T004** [P] [US2] (test-writer) Create `apps/kiosk-web/src/features/cell/LayoutGridRereadRetry.test.tsx` with the fake-timer
       harness, the never-folding `refetchResult` and the `fulfilledTimeStamp`-aware `serve()` from plan *Tests*. Add tests **R8-R11**. Run
       the file and capture the verbatim output. All four must be red on an assertion. Commit as `test(kiosk-web): … (red)`. Files: that
       one file. Depends on T002.
-- [ ] **T005** [P] [US1] (test-writer) Rewrite **M1-M3** in `apps/kiosk-web/src/features/cell/LayoutGridUnavailable.test.tsx` and **M4**
+- [x] **T005** [P] [US1] (test-writer) Rewrite **M1-M3** in `apps/kiosk-web/src/features/cell/LayoutGridUnavailable.test.tsx` and **M4**
       in `apps/kiosk-web/src/features/cell/LayoutGridLive.test.tsx`, exactly as plan *Rewritten tests* specifies. Use typed frames from
       `layoutFrameFixtures.ts`, no `as never`, and `refetch.mockReturnValueOnce(refetchResult('q1'))` in each block. M4 keeps its name and
       ends with the leave. Change no other test in either file: `git diff` must show only those four `it` blocks and the fixture import.
       Run both files and capture the output: M1-M4 red on an assertion, every other test in the two files green. Commit as
       `test(kiosk-web): … (red)`, with a body that names spec A6. Files: those two files. Depends on T002.
-- [ ] **T006** [US1] [US2] (test-writer) On unfixed code, run every guard in plan *Must pass unmodified* and record them green, in
+- [x] **T006** [US1] [US2] (test-writer) On unfixed code, run every guard in plan *Must pass unmodified* and record them green, in
       particular G2 (`LayoutGridRefetchFailure.test.tsx:205`), `useRetryUntilLoaded.test.ts`, `WallPage.test.tsx` and
       `WallPageRetry.test.tsx`. Then run two `grep`s:
       - the consumer check from plan *Risks*:
