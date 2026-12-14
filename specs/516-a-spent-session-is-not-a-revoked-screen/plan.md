@@ -38,6 +38,20 @@ formatting command.
 - §Alternatives rejected, §Phase 6 reviewers and §Follow-ups gain the revision-6 items: F6 narrowed, F15 extended, and F16 and
   F17 new.
 
+**Revision 7** (spec §Revision 7) follows the three phase-6 reviews of `fb41877a`: the `/code-review high`, T047 and T048.
+- §2n is new: the renewal the expiry starts is the restart's one attempt (FR-017).
+- §2o is new: only the newest ladder attempt acts on an answer (FR-018).
+- §2p is new: a refused screen logs no recovery (FR-010, amended).
+- §2q is new: comment-only corrections in the hook. §3 gains one in `auth.ts`.
+- §Design facts gains what the restart race rests on, and the order of a joined promise's handlers.
+- §Tests gains revision 7:
+  - R22, R23 and G7;
+  - R15's declared amendment;
+  - T047-6's declared edit;
+  - the probes that verified CR7-1 and chose §2o's design.
+- §Alternatives rejected, §Phase 6 reviewers and §Follow-ups gain the revision-7 items. F4 is extended, F10 narrowed and F16
+  withdrawn; F18 and F19 are new.
+
 ## Summary
 
 All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its classifier, and all three hid behind unit tests whose
@@ -68,6 +82,11 @@ All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its c
      provider's state, and so can no longer redirect a screen after its loop guard has gone stale.
    - A refused screen still runs one renewal on a late 401, logged and ignored, as revision 4 decided (option (b); F17).
    - The rest is comments, names and wording.
+8. **Revision 7, one attempt per stored grant, one handler per answer.**
+   - A restart whose expiry fires first presents its stored grant once. The expiry's renewal counts as the restart attempt.
+   - *Try now* during an attempt advances the ladder one rung, not two. Only the newest attempt acts on an answer.
+   - A grant that a refused screen ignores is no longer logged as a recovery.
+   - The rest is comments and one spec line.
 
 Production change: three files in `apps/kiosk-web/src/app/`: `useSessionExpiry.ts`, `identityFailure.ts`, and two settings in
 `auth.ts`. No change to `App.tsx`, the screens, `apps/shared`, the console or the realm, and no client, scope, lifetime or storage
@@ -88,9 +107,9 @@ by ADR-0131). **Testing**: Vitest 5.1.0 with jsdom, `@testing-library/react` 16.
 | §IV latency budget | No leg changes. Availability gains: a wall is no longer unmounted by a mid-renewal expiry redirect. |
 | §Availability (a wall comes up and stays up unattended) | Moves it forward: US2 removes a path that took a wall out of the application. **The record is wrong for non-wall screens** (spec premise 1e). §Availability says a session-bound screen "drops out about twice a day". With today's realm it drops out hourly, and today it does not come back. The lane may not amend the constitution, so this goes to a human (follow-up F7). |
 | §Security ("token-bound, short-lived credentials") | No lifetime, scope, client or grant changes. `oidcConfig` gains a request timeout and a retry hand-off (§3), nothing else. No new credential prompt on a wall: a wall's classification is unchanged (FR-002), and US2 removes an automatic redirect. A non-wall screen whose session ended now reaches the sign-in form it was always meant to reach (ADR-0133, spec 011 FR-013). A **disabled** account is shut out while Keycloak still reads the account (G1). Past its refresh token, it is answered like any spent session and reaches the form, where Keycloak refuses it (spec A7, measured). No kiosk-side discriminator exists, and the remedy is the realm's (F8, human). A revoked client is unaffected (spec premise 1j). `security-reviewer` reviews this at phase 6. |
-| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. *(Revision 6)* R20 and R21 ×2 are red three times each against `c46db92a`'s production code. G6, N-7 and every rename-only and comment-only commit are characterisation, each with a stated proof (§Tests, Revision 6). |
-| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. *(Revision 6)* No ADR: FR-014 and FR-015 make two paths do what ADR-0133 and spec 011 FR-014 already decided. N-8 was held rather than built, because building it changes three committed cases (R12, R13 ×2) and reverses a revision-4 decision. A committed test changes only once someone has decided that the behaviour it encodes moves. The coordinator chose option (b): revision 4's decision stands, R12 and R13 are untouched, and N-8 is follow-up F17 (spec §Revision 6 item 3). |
-| CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. *(Revision 5)* The comments that describe the 250 ms wait are corrected or removed where they stand (§2i). The new effect carries one line of *why*. None of the reviewer's `REVIEW-FIX` markers is kept. *(Revision 6)* The review found comments in lines revisions 4 and 5 touched that still retell history or describe the removed timer (N-1, N-2, I-1), and test comments that cite spec numbers (CR-f). They are corrected in commits that change nothing else (§2m, §Tests). |
+| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. *(Revision 6)* R20 and R21 ×2 are red three times each against `c46db92a`'s production code. G6, N-7 and every rename-only and comment-only commit are characterisation, each with a stated proof (§Tests, Revision 6). *(Revision 7)* R22 ×2, R23 ×2 and R15 ×2 as amended are red three times each against `54c9639c`'s production code. Throwaway probes observed R22's and R23's shapes red there before this plan was written. G7, T047-6's edit and the comment-only commit are characterisation, each with a stated proof (§Tests, Revision 7). |
+| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. *(Revision 6)* No ADR: FR-014 and FR-015 make two paths do what ADR-0133 and spec 011 FR-014 already decided. N-8 was held rather than built, because building it changes three committed cases (R12, R13 ×2) and reverses a revision-4 decision. A committed test changes only once someone has decided that the behaviour it encodes moves. The coordinator chose option (b): revision 4's decision stands, R12 and R13 are untouched, and N-8 is follow-up F17 (spec §Revision 6 item 3). *(Revision 7)* No ADR: FR-017 and FR-018 make the restart and the ladder keep promises already made (R11's one request, spec 051 FR-013's one loop). FR-010's amended logging is the coordinator's disposition of CR7-4. R15's amendment is a declared, behaviour-changing amendment of a committed case, made because that disposition decided the behaviour it encodes moves. Every assertion R15 had is kept, and one is added, so no gate is weakened. CR7-2 is accepted in writing on the realm's evidence, not on a policy choice. |
+| CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. *(Revision 5)* The comments that describe the 250 ms wait are corrected or removed where they stand (§2i). The new effect carries one line of *why*. None of the reviewer's `REVIEW-FIX` markers is kept. *(Revision 6)* The review found comments in lines revisions 4 and 5 touched that still retell history or describe the removed timer (N-1, N-2, I-1), and test comments that cite spec numbers (CR-f). They are corrected in commits that change nothing else (§2m, §Tests). *(Revision 7)* The three fixes each carry at most one line of *why*. The review found one comment too wide, one docblock attached to the wrong declaration, and two claims wider than the code (T047-2, T047-3, T047-9b, CR7-6). They are corrected in one comment-only commit (§2q). |
 | ADR-0141 `Option<T>` | Frontend; not applicable. |
 
 ## Bounded context and layers
@@ -143,6 +162,16 @@ contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSe
   rests on this (spec A9, N-4).
 - *(revision 6)* On `undefined` from the renewer, the gateway logs `session expired` and calls `onSessionExpired`, which is
   `beginReauthentication()` with no cause (`gateway.ts:130-139`).
+- *(revision 7)* `NAVIGATOR_INIT` sets `isLoading` and `activeNavigator`. `INITIALISED` sets `isLoading: false` and leaves
+  `activeNavigator` alone. `NAVIGATOR_CLOSE` clears both (`react-oidc-context.js:19-46`).
+- *(revision 7)* `silentAttempted` is set only by the restart effect, after its guards (`useSessionExpiry.ts:330-333`). The
+  restart effect checks neither the in-flight mark nor the verdict. It is declared after the error effect and the null
+  fallback, so in one passive flush it runs after both have queued their microtasks, and before either microtask runs.
+- *(revision 7)* The harness's `startRestartWhoseExpiryFiresFirst` (`App.sessionExpiry.adversarial.test.tsx:341-353`) holds the
+  provider's first read of the stored grant until the expired event has fired. So the expiry's renewal always starts before
+  the provider reports its first state. That is premise 3d(2)'s order, without depending on how slow anything is.
+- *(revision 7)* Handlers on one promise run in the order they were attached. When a ladder attempt joins a renewal in
+  flight, every caller's continuation runs on the same answer, the replaced attempt's first.
 
 ### 1. `identityFailure.ts`: one new, separate step (US1)
 
@@ -395,6 +424,82 @@ are at `c46db92a`; the comments are found by their text.
 - No spec, task or issue number in any of them.
 - **The proof.** The built bundle is byte-identical before and after, because the minifier drops comments (§Tests, Revision 6).
 
+**n. The renewal the expiry starts is the restart's one attempt (revision 7; FR-017).** In `renewOnExpiry` only
+(`:222-238` at `54c9639c`).
+- **The change.** After its guard, alongside the in-flight mark, it sets `silentAttempted.current = true`. One line of *why*:
+  on a restart, this renewal is the stored grant's one attempt.
+- **The forward reference.** `silentAttempted` is declared further down (`:323`). A callback reads it only when it runs, after
+  render. `authenticatedThisLife` is already read this way, at `:306`, before its declaration at `:327`. The probe's `tsc` was
+  clean, and the kiosk's ESLint configuration does not enable `no-use-before-define`. If lint objects all the same, move the
+  ref's declaration, with its comment, above `renewOnExpiry`. The hook order then changes the same way on every render, which
+  is harmless.
+- **What it changes:**
+  - **A restart, expiry first** (the race). The restart effect returns at `silentAttempted`. It sends nothing, and logs no
+    `restart→silent`. The expiry's renewal decides, through the error effect and the null fallback the restart attempt uses.
+  - **A restart, restart attempt first.** Unchanged. `renewOnExpiry` returns on the in-flight mark or the verdict before it
+    reaches the new line.
+  - **An expiry between the `INITIALISED` commit and its passive flush.** The restart effect's closure still sees no
+    navigator. Today it joins the expiry's request, through the single flight. After the change it returns at
+    `silentAttempted`. One request either way.
+  - **A mid-run expiry.** Unchanged. The restart effect never runs on a page that has held a session (`authenticatedThisLife`).
+- **Why not the other candidate.** That was to make the restart effect stand down while a renewal is in flight or a verdict
+  stands.
+  - It is re-evaluated on every change of `auth`, so it holds only while one of those holds. After a `null` with no cause
+    (FR-013's specified path), the fallback clears the mark and asks for sign-in without recording a verdict (SEC-1). The
+    restart effect's next run would then renew again.
+  - It needs two conditions, where §2n needs one write.
+- **A residual, recorded and not filed.** The in-flight mark is a boolean, not a count, so any `null`'s fallback clears it.
+  After §2n the restart path no longer sends a renewal behind another one. A gateway renewal started between a `null` and its
+  fallback could still be out when the mark clears. That matters only for a `null` with no cause (A9), because any cause sets
+  a verdict first, and every cause-less caller stands down on a verdict.
+
+**o. Only the newest ladder attempt acts on an answer (revision 7; FR-018).** In the ladder effect only (`:395-426`).
+- **The change.** A ref counts the attempts the ladder has scheduled.
+  - The effect body moves it, after its `recoverable` check and before it arms the timer, and keeps the value it moved to.
+  - The `.then` and the `.catch` each return first if the ref has moved on since.
+  - The engineer names the ref. It sits with the other refs.
+- **What moves it.** Only a run of the effect that goes on to schedule an attempt:
+  - the attempt number changing, whether an answer advanced it or *Try now* reset it;
+  - the verdict becoming *recoverable* again.
+
+  A run that returns early, because the verdict is no longer *recoverable*, does not move it. So an attempt out when a refusal
+  lands stays current, and its answer still meets FR-010's guard (R15). The same holds for an unmount.
+- ***Try now* while an attempt is out.** The new attempt's 0 ms timer fires and joins the request in flight (FR-012). Only its
+  handlers act, so the attempt number moves 0 → 1.
+  - If the held request is answered before that timer fires, the replaced attempt's answer is dropped, and the new attempt
+    sends its own request.
+  - No answer is lost either way. With the real binding the cause also reaches the error effect, which the ladder does not
+    gate. A rejection, which only the doubles produce, is asked again by the new attempt.
+- **Unchanged:**
+  - the ladder's dependencies, `[identityFailure, attempt, renew, settings]`. The ref is written in the effect, never during
+    render;
+  - the schedule and the 0 ms first attempt;
+  - the `.catch`'s classification (FR-014);
+  - the success branch, apart from §2p.
+- One line of *why*: an attempt that *Try now* replaced can share its answer with its replacement, which acts on it.
+- **Evidence** (throwaway probes in the working tree, deleted). With this design alone, before §2p, R15 unmodified, *Try now at
+  the ceiling* and the StrictMode two-in-flight case were green, 4/4. R15 passing there shows that its attempt's handler still
+  ran. A unit probe of R23's shape gave `attempt=1 calls=2` on both rows. The
+  same probe at `54c9639c` gave `attempt=2 calls=2`, three runs each.
+
+**p. A refused screen logs no recovery (revision 7; FR-010 as amended).** In the ladder's success branch only. The
+`renewal→recovered` line (`:406`) moves below the refused guard (`:408`). The guard's comment stays on the guard. Nothing else
+in the branch moves. With §2o in place, R15's attempt is still current when its grant lands, so R15 as amended reaches this
+line's new position. Reverting §2p alone turns it red.
+
+**q. Comments that say what holds now (revision 7; comment-only).** In `useSessionExpiry.ts`. Find each by its text.
+- **T047-2.** The renewer's `null` comment (`:202`): wrap it to the file's width (two lines), and say "the in-flight mark", not
+  "the guard".
+- **T047-3.** Move `lastClassifiedError`'s one-line comment and its `useRef` (`:270-271`) above the error effect's docblock
+  (`:252-269`). The ref still comes after the subscription effect and before the error effect, so no hook changes its order.
+- **CR7-6.** The docblock's last paragraph (`:264-268`), and the effect body's comment (`:275-277`), name the null fallback.
+  Its microtask is queued after this effect's, so a cause committed with a `null` is ruled first. The paragraph must not
+  promise that nothing can redirect before the cause is ruled: the mid-run fallback calls synchronously (F4).
+- **T047-9b** is in `auth.ts` (§3).
+- No spec, task or issue number in any of them.
+- **The proof.** The built bundle is byte-identical before and after (§Tests, Revision 6, *T043 to T045*). If it differs, the
+  move in T047-3 changed code order: stop and report.
+
 ### 3. `auth.ts`: the provider's timeout, once, and one retry ladder (revision 2; FR-004, FR-011)
 
 Two settings join `oidcConfig`. Nothing else in it changes.
@@ -422,6 +527,10 @@ renewal passes nothing, so its token request stays unbounded (premise 3c, F2).
 - It is still one or two lines, and it carries no spec number.
 - The guards are `auth.test.ts`, `authBase.test.ts`, `wallMode.test.ts` and `App.test.tsx`, unmodified, and the built bundle is
   byte-identical.
+
+*(Revision 7, review T047-9b; comment only.)* The landed comment says "The library's automatic renewal stays unbounded"
+(`auth.ts:121`). That is wider than the truth: this very setting bounds that renewal's discovery. It now says that the
+automatic renewal's **token request** stays unbounded, as revision 6's text asked. Same guards, same proof.
 
 The value 10 equals the library's default silent timeout, so the bound the hook passes is unchanged. Only discovery and the code
 exchange gain a bound they did not have. The tests that read `oidcConfig` (`auth.test.ts`, `authBase.test.ts`, `wallMode.test.ts` and
@@ -453,7 +562,7 @@ keys must leave them green and unmodified.
 | *(rev. 4)* Non-wall refused (`User disabled`), then an outage, then `Token is not active` (PROBE-1) | At `2d86eb9f`: a sign-in redirect | Not authorized; both answers logged and ignored |
 | *(rev. 4)* Wall refused (`invalid_client`), then an outage or a timeout (PROBE-2) | Wall mounted again; the ladder asks the revoked client once more and is refused again | Not authorized; no ladder, no request |
 | *(rev. 4)* Wall refused while the library's renewal is out, which then fails | Wall mounted again (recoverable overwrote refused) | Not authorized |
-| *(rev. 4)* A ladder attempt, its own or a joined one, granted after a refusal | Wall mounted again; the verdict cleared | Not authorized; `renewal→recovered` logged and ignored |
+| *(rev. 4)* A ladder attempt, its own or a joined one, granted after a refusal | Wall mounted again; the verdict cleared | Not authorized; `renewal→recovered` logged and ignored. *(Rev. 7: not logged.)* |
 | *(rev. 4)* The cause logged for an answer reported through `auth.error` | `ErrorResponse` | The code: `invalid_grant`, `invalid_client`. A cause with no code keeps its name. |
 | *(rev. 5)* Wall refused or offline on the gateway renewal, the restart attempt or the expiry renewal, and the commit carrying the cause is slower than 250 ms | At `ba8835b5`: `signinRedirect` (the settling wait ran first). The same at the merge base, except that expiry had no renewal of its own there | Refused: not authorized. Offline: *recoverable*. Never a redirect, however slow the commit |
 | *(rev. 5)* Non-wall restart refused `User disabled`, slow commit | `signinRedirect` | Not authorized |
@@ -463,6 +572,9 @@ keys must leave them green and unmodified.
 | *(rev. 6)* Non-wall on "Session expired" (spent session, fresh guard); the guard goes stale; the provider's state changes with no new answer | At `c46db92a`: `signinRedirect`, with nobody pressing *Sign in again* | Stays on "Session expired" |
 | *(rev. 6)* One error on `auth.error`, then N unrelated state changes | Classified, and logged, 1 + N times | Classified once |
 | *(rev. 6)* A refused screen, then a late 401 | One `refresh_token` request; its answer logged and ignored | **unchanged** (option (b); F17) |
+| *(rev. 7)* A restart whose expiry fires first; the expiry's renewal is refused or answered that the session ended | At `54c9639c`: two token requests with the same grant; a refused wall logs `renewal→refused` twice | One request, one verdict line; the same outcome |
+| *(rev. 7)* *Try now* while an attempt is out; that attempt then fails | Attempt 0 → 2; the next wait is the second rung | Attempt 0 → 1; the next wait is the first |
+| *(rev. 7)* A refused wall's ladder attempt, its own or a joined one, is granted | `renewal→recovered` logged, then ignored | Nothing logged; still not authorized |
 
 ### Alternatives rejected
 
@@ -559,6 +671,20 @@ keys must leave them green and unmodified.
   FR-016 removes, and their waits for its answer would time out (spec §Revision 6 item 3).
 - *(rev. 6)* **Build N-8 by rewriting R12 and R13 as its reds** (option (a)). It was fully specified, and not chosen. The
   traffic it removes is one request, joined by the gateway's single flight and ignored. It is follow-up F17.
+- *(rev. 7)* **For CR7-1, stand the restart effect down while a renewal is out or a verdict stands.** It holds only while
+  one of those holds, so a `null` with no cause would renew again on the next change of `auth` (§2n).
+- *(rev. 7)* **For CR7-3, a flag set in the ladder effect's cleanup** (the disposition's example). The cleanup also runs when
+  the verdict leaves *recoverable*, so the flag drops a refused screen's late grant before FR-010's guard.
+  - Probe: R15 unmodified failed both rows under it, `expected [ 'renewal→recoverable', …(2) ] to include 'renewal→recovered'`.
+  - R15 would then cover the flag instead of the guard. §2p's line would be reached by no committed case, and SC-030's
+    counterfactual could not discriminate.
+- *(rev. 7)* **For CR7-3, a compare-and-set on the attempt number** (`previous === attempt ? previous + 1 : previous`). It
+  fixes the double advance, but both handlers still run their success and rejection branches. That means two
+  `renewal→recovered` lines, and two classifications of one rejection.
+- *(rev. 7)* **For CR7-4, keep the line and add the screen's state to it** (F16). The coordinator ruled that a refused
+  screen's ignored grant is not a recovery, so the line goes.
+- *(rev. 7)* **Leave R15's settle as it is, and add CR7-4's red as a new case.** R15 would then wait for a line that is never
+  written, and time out under the fix. The same trap held N-8 in revision 6.
 
 ## Tests
 
@@ -1001,6 +1127,106 @@ option (a) would have made is described in spec §Revision 6 item 3, for follow-
 
 These are the counts under option (b), which is the decision. No case is amended, and R12 and R13 stay green throughout.
 
+### Revision 7: R22, R23, G7, R15's amendment and T047-6's edit
+
+**Colours.**
+- **Red** (new behaviour). Each is observed failing three times against `54c9639c`'s production code, on an assertion, not a
+  timeout:
+  - R22 ×2 (FR-017);
+  - R23 ×2 (FR-018);
+  - R15 ×2 as amended (FR-010 as amended).
+- **Characterisation** (green before and after, unmodified):
+  - G7, across T055;
+  - the three cases of *A ladder attempt's rejection is classified like any other answer*, across T051's edit;
+  - the whole suite, across T057, whose built bundle is also byte-identical;
+  - across T054 to T056:
+    - R12 to R14 and R16 to R21;
+    - SC-022's five cases;
+    - the *Expiry* block, Probe 2's three rows included;
+    - the ladder block.
+- An R-test that arrives green is a phase-4 failure. A characterisation case that arrives red is a finding, not a test to
+  adjust. Either way, stop and report.
+
+**How CR7-1 was verified, and what R22 reuses.** A throwaway copy of the adversarial file carried one extra case. It was
+deleted, and never committed.
+- **The case.** `startRestartWhoseExpiryFiresFirst({ wall })`; token → `refusal(SESSION_ENDED)`; `renderApp()`;
+  `settleOnAnOutcome()`; `outlastTheCommitAndItsEffects()`. Then it asserted `requests()` and `verdictsLogged()`.
+- **At `54c9639c`**, three runs, both rows red: `AssertionError: expected 2 to be 1`. The log read:
+  - non-wall: `["restart→silent","renewal→interactive","expired→redirecting"]`, one redirect;
+  - wall: `["restart→silent","renewal→refused","renewal→refused"]`, no redirect.
+- **With §2n applied in the working tree only**, three runs, both rows green. The non-wall log read
+  `["renewal→interactive","expired→redirecting"]`, and the wall log read `["renewal→refused"]`.
+- **Under §2n, these stayed green:**
+  - the adversarial blocks *Expiry* and *A spent session reaches sign-in through every renewal the hook starts* (16/16);
+  - `App.sessionExpiry.test.tsx`, `App.test.tsx` and `app/useSessionExpiry.test.ts` (48/48).
+
+  A whole-suite run under §2n was started and lost to a machine reboot. T058's full run covers it.
+- **How the race is forced.** The gated store (§Facts) holds the provider's first read until the expired event has fired. So
+  the expiry's renewal always starts before the restart effect can run, and no stall is needed. It is deterministic.
+
+**R22**, in `App.sessionExpiry.adversarial.test.tsx`, a new `it.each` in the existing `describe('Expiry')`, placed after
+Probe 2 (`:813-835`), whose setup it reuses. Real binding and library.
+
+| ID | Story | Test name | Setup → action → assertion | Colour at `54c9639c` |
+|---|---|---|---|---|
+| **R22** | US2 (FR-017) | `A restart whose expiry fires first presents its stored grant once, for $name` (`it.each`: *a non-wall screen whose session ended*, `wall: false`, `renewal→interactive`; *a wall display whose grant ended*, `wall: true`, `renewal→refused`) | `startRestartWhoseExpiryFiresFirst({ wall })`. Token → `refusal(SESSION_ENDED)`. `renderApp()`. `settleOnAnOutcome()`, then `outlastTheCommitAndItsEffects()`. Assert, in this order: `requests()` is 1; `verdictsLogged()` equals `[<the row's line>]`. | **Red**: `expected 2 to be 1` on `requests()`, both rows. The restart effect sent the stored grant again. |
+
+- **No outage row.** After an outage the ladder's first attempt is a legitimate second request, 1.4 s to 2.6 s later. Counting
+  before it would be a margin against the clock, F19's class of test. §2n covers that path with the same line.
+- Each row's outcome (the redirect count) is Probe 2's, which stays as it is.
+
+**R15, amended (declared; behaviour-changing; decided by the CR7-4 disposition).** These are the two rows at
+`App.sessionExpiry.adversarial.test.tsx:1249-1293`. Only this changes:
+- **The settle.** Before the grants are released (`:1283`), count the library's `userLoaded` events, as the file already does at
+  `:846`. Replace `await waitFor(() => expect(verdictsLogged()).toContain('renewal→recovered'), SETTLE);` (`:1285`) with a
+  settle on that count passing 0. The library raises `userLoaded` when it stores the grant, before the renewal resolves.
+  - The joined row still awaits `ladderJoined`.
+  - Both rows still outlast the margin before asserting (ADR-0150's asserted absence).
+- **One assertion added, after the existing three:** `expect(transitions()).not.toContain('renewal→recovered')`.
+- **The name** gains what it now asserts, for example
+  `A ladder attempt granted after the screen was refused neither brings the wall back nor logs a recovery ($attempt)`.
+- **Nothing else moves.** The setup, the holds, the releases and the three existing assertions stay byte-for-byte.
+- **Colour at `54c9639c`: red**, both rows, on the added assertion. The ladder's handler logs the line before its guard.
+- **Why it discriminates at head.** Under §2o the attempt is still current when its grant lands. So reverting §2p alone turns
+  it red again. Under the cleanup flag that was rejected, it would not (§Alternatives rejected).
+
+**G7 and R23**, in `apps/kiosk-web/src/app/useSessionExpiry.test.ts`, on the file's hand-built `authWith`. **This is a declared
+exception to the real-binding rule** (spec premise 4b).
+- G7 drives the ladder's `.catch`, which only a rejecting `signinSilent` reaches.
+- R23 calls `retryNow()` during an attempt. Through the screen, "Signing in…" hides *Try now* during an attempt (F10), so the
+  hook's API is the only way in.
+- The commit body says so.
+
+| ID | Story | Test name | Setup → action → assertion | Colour at `54c9639c` |
+|---|---|---|---|---|
+| **G7** | US3 (FR-006, FR-014) | `A ladder attempt rejected because the provider is away advances the attempt and sends nobody to sign in` | In the existing `describe` *A ladder attempt's rejection is classified like any other answer*, whose `beforeEach` pins `Math.random` to 0.5. `WAS_AUTHENTICATED_STORAGE_KEY` set; `authWith` with `scope: 'openid'` and a `signinSilent` that always rejects `TypeError('Failed to fetch')`. Render the hook. Settle on `attempt` 1 (the restart attempt's outage), then on `attempt` 2 (the first ladder attempt's rejection, 2 s later). Assert: `identityFailure` is `'recoverable'`; `signinRedirect` never called. The next wait is 4 s, so nothing moves the number under the assertion. | Green before and after. |
+| **R23** | US3 (FR-018) | `Try now while an attempt is out advances the attempt once when that attempt $outcome` (`it.each`: *resolves null*, the binding's failure shape; *rejects for an absent provider*, `TypeError`, the double's) | A new `describe`, *Try now while an attempt is out*, with R20's `beforeEach` and `afterEach` (storage cleared, `console.info` silenced, `Math.random` pinned to 0.5; `vi.restoreAllMocks()`). `WAS_AUTHENTICATED_STORAGE_KEY` set. `signinSilent`: the first call rejects `TypeError` (the restart attempt); every later call returns a promise the test holds, and settles only when told. Render. Settle on `attempt` 1, then on `signinSilent` having been called twice (the first ladder attempt, held). `act(() => result.current.retryNow())`. Then, inside `act`, await a `window.setTimeout(…, 0)` queued after it. It cannot run before the ladder's own 0 ms timer, queued earlier, so the new attempt has started. Assert `signinSilent` is still called twice (it joined, FR-012). Settle the held promise inside `act`, as the row says. Settle on `attempt` not being 0. Assert `attempt` is 1. | **Red**: `expected 2 to be 1`, both rows. Both handlers advanced the number. |
+
+- **Why R23 cannot pass by load.** Every later attempt is held forever, so nothing else can move the number. The new attempt is
+  known to have joined before the held promise settles: the order is fixed by a timer, not by a duration.
+- **What the probe used.** The throwaway unit probe was close to this. It waited 100 ms of real time where R23 awaits the
+  queued 0 ms timer. Under heavy load that wait could let the held promise settle before the new attempt joined, which makes
+  the case pass at head. The queued timer removes that.
+
+**T047-6, declared edit, `app/useSessionExpiry.test.ts:370`.** Drop `{ timeout: 8_000 }` from `ladderRejecting`'s settle.
+- The workspace default is 10 s (`src/test/setup.ts:37`), and `LADDER_TEST_TIMEOUT` (20 s) still covers both settles.
+- Not an assertion edit.
+- **Proof**: the three cases of that `describe` are green before and after, and `git diff` shows that one argument removed,
+  with whatever line joins prettier makes.
+
+**Expected counts.**
+
+| File | After T049 to T053, against `54c9639c`'s production code | After T054 to T057 |
+|---|---|---|
+| Adversarial file | 79 cases: 4 red (R22 ×2, R15 ×2 as amended), 75 green | 79 green |
+| `useSessionExpiry.test.ts` | 21 cases: 2 red (R23 ×2), 19 green (G7 among them) | 21 green |
+| Frozen file | 15 green | 15 green |
+| `identityFailure.test.ts` | 34 green | 34 green |
+| Whole app | 592: 6 red, 586 green | 592 green |
+
+The baseline at `54c9639c` is 587, with 77 in the adversarial file and 18 in the unit file (T046, attempt 2). Revision 7 adds
+R22 ×2 and R23 ×2 + G7. R15's amendment changes no count.
+
 ### Adversarial pass (test-adversary), new file `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
 
 Same harness, own file. Each probe is written to expose a problem:
@@ -1061,6 +1287,14 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
   binding and the real library, and discharges FR-015.
 - If the lead re-runs T011's step 3 as a smoke check of the changed effects, it goes on the PR as an addition to T011's note.
 
+*(Revision 7.)* No new step (spec, *Independent end-to-end test procedure*).
+- R22's order needs a main thread blocked for about a second at load. The gated store produces that order through the real
+  binding and library.
+- R23 is unreachable through the screen (F10).
+- R15 as amended drives the late grant through the real binding and library.
+- If the lead re-runs T011's step 2 (US3, the ladder) as a smoke check of §2o, it goes on the PR as an addition to T011's
+  note.
+
 ## Phase 6 reviewers
 
 - `frontend-reviewer`:
@@ -1095,6 +1329,17 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
   - *(revision 6)* R20 and G6 are the only cases on a rejecting double, and say so in their commit. R21 settles on conditions
     and outlasts the margin before asserting an absence (ADR-0150).
   - *(revision 6)* R12 and R13 are unchanged, and nothing from §2l was built (option (b)).
+  - *(revision 7)* §2n: `silentAttempted` is set only after `renewOnExpiry`'s guard, so an expiry that renews nothing does not
+    stop the restart attempt. A mid-run expiry is unaffected.
+  - *(revision 7)* §2o: the counter moves only in a run that schedules an attempt, so a refusal that lands while an attempt is
+    out leaves that attempt current. Both handlers check it first. The ladder's dependencies are unchanged, and the ref is
+    written in the effect, not during render.
+  - *(revision 7)* §2p: `renewal→recovered` is below the refused guard, and nothing else in the success branch moved.
+  - *(revision 7)* §2q and §3: comment-only, as the bundle proof shows. The docblock now sits on the error effect, and claims
+    ordering only against the null fallback.
+  - *(revision 7)* R22 asserts a count only where no legitimate second request can follow. R23 orders its settle by a queued
+    timer, not a duration. R15's amendment changes only its settle, its name and one added assertion. T047-6's edit removes one
+    argument. G7 and R23 are the only new cases on the hand-built double, and say so in their commits.
 - `security-reviewer`:
   - no credential prompt can now reach a wall, or a disabled account's screen;
   - the description match fails toward today's behaviour (A1);
@@ -1120,6 +1365,16 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
     is logged and ignored, and nothing it says moves the screen (R12, R13). Stopping that request is follow-up F17.
   - *(revisions 5 and 6 together)* The revision-5 delta (T029 to T032) has had no security pass, so the items above for
     revisions 5 and 6 are reviewed in one pass, at T048.
+  - *(revision 7; does a fix touch a classification or redirect path?)*
+    - **§2o does**, narrowly. It gates the ladder's `.catch` hand-off to `beginReauthentication`, which classifies and, for
+      *interactive*, can call `signinRedirect`. It also gates the success branch's verdict clear. Check three things:
+      - a dropped answer is one the newer attempt also receives, through the joined promise, or asks for again;
+      - a refusal still reaches FR-010's guard;
+      - no route to `signinRedirect`, and no verdict clear, is added.
+    - **§2n does not.** It changes no classification and no redirect condition. It removes a second presentation of the
+      stored grant, and the one answer left takes the same path. Include it as context.
+    - **§2p and §2q do not**: a log line below an existing guard, and comments.
+    - So the security pass for revision 7 is one narrow item, T060, on §2o.
 
 ## Follow-ups (for the orchestrator to file; not part of this slice)
 
@@ -1197,6 +1452,56 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
   refusal runs the gateway renewer. The renewer sends one `refresh_token` request, whose answer is logged and ignored. A
   refused client need not be asked again. The design withdrawn here is the starting point: §2l, with R12 and R13 rewritten as
   its reds, as spec §Revision 6 item 3 (a) describes.
+
+*Revision 7 changes these:*
+- **F4** *(extended; reviews SEC-1 and CR7-6, both pre-existing, both the same at the merge base `83590b35`)*. Two cause-less
+  fallbacks can redirect later with no verdict recorded.
+  - **SEC-1: a cause-less "Session expired" is not a resting state.** On a fresh guard, `askForSignIn` sets `sessionExpired`
+    and records no verdict. The mid-run fallback effect re-runs `beginReauthentication()` on every change of `auth`, so once
+    the guard is 60 s old it redirects, with no new answer.
+    - *Red-test shape, R21's on the mid-run path.* A non-wall screen that has held a session this page's life, with a fresh
+      redirect guard, loses its user with no cause (`removeUser()`), and shows "Session expired". Age the guard past its
+      window, as R21 does. Then make a state change that starts none of the hook's renewals, such as a second `removeUser()`.
+      A held `renewSession()`, R21's stimulus, would hold the in-flight mark and hide the defect. Expect no `signinRedirect`,
+      and "Session expired" still shown. At `54c9639c` this should redirect once.
+  - **CR7-6: the mid-run fallback is not ordered after a cause.** It calls `beginReauthentication()` synchronously in its
+    effect body. The error effect only queues a microtask. So a commit that carries both a cause and the mid-run trigger
+    redirects before the cause is ruled.
+    - *Red-test shape.* One commit carrying a refused cause on `auth.error` that nothing has ruled yet (no raw renew-error
+      event, no in-flight mark), together with the mid-run trigger: unauthenticated, not loading, no navigator, signed in this
+      life. Expect not authorized, and no `signinRedirect`.
+    - The library's own renewal is not such a source: its raw event rules the cause synchronously, before any commit. The
+      issue's first step is to find a real source with the pinned libraries. If none exists, it records CR7-6 as unreachable
+      there and keeps the shape for a binding upgrade.
+  - A wall reaches SEC-1 only through F4's existing entries (T048). The fix belongs with F4's decision about what a wall shows
+    on a cause-less path.
+- **F10** *(narrowed)*: the double advance is fixed here (§2o, FR-018). F10 keeps the UX finding alone: "Signing in…" covers
+  *Try now* during each attempt of up to 10 s.
+- **F16** *(withdrawn; review CR7-4)*: a refused screen no longer writes `renewal→recovered` (§2p), so there is no line to
+  annotate. Do not file it.
+- **F18** *(new; review CR7-2, accepted in writing; with the SEC-lead)*. A grant with no refresh token makes
+  `renewOnExpiry` and the ladder call `signinSilent`, which takes the hidden `prompt=none` iframe. `silent_redirect_uri`
+  defaults to `redirect_uri`. The iframe's `login_required` is not a recognised code, so it is classified *recoverable*, and
+  the ladder never ends. Before this branch the screen redirected to sign-in.
+  - **Not reachable with the shipped realm.** `src/AppHost/Realms/smart-sentinel-eye-realm.json` leaves `use.refresh.tokens`
+    at its default (on) for both `kiosk-web` and `kiosk-wall`, and the wall also asks for `offline_access`.
+  - **Fix direction:** fall through to re-authentication when the stored user holds no `refresh_token`.
+  - **The SEC-lead to probe in the same issue, unverified.** A screen with `wasAuthenticated` set but no stored user takes the
+    same iframe path. Does `onSigninCallback` then run inside the iframe and clear the page's redirect guard, since
+    `sessionStorage` is shared? Drive a restart with `sse.auth.wasAuthenticated` set and no `oidc.user:*` entry against the
+    real library, and watch `sse.auth.redirectGuard`.
+- **F19** *(new; review T047-1)*: tests that assert wall-clock margins and fail under load.
+  - *Try now at the ceiling makes one attempt at once and then waits the first wait again*
+    (`App.sessionExpiry.adversarial.test.tsx:1112-1130`) asserts under 1 s from the click to the request, and a next wait
+    under the first wait plus 500 ms. It failed at load 84.67 (T046 attempt 1), and once in the adversarial pass
+    (`expected 1450 to be less than 1000`).
+  - `CellPageLabelAge.test.tsx`, spec 204's timing test, failed at load 109 in the same gate.
+  - The remedy is ADR-0150's: settle on conditions, or derive the bound from the schedule rather than from a margin.
+- **PR wording, not follow-ups** (reviews CR7-5 and SEC-2, accepted):
+  - say "each error object is classified once", not "an answer is acted on once". The library's failure arrives as two
+    objects, and R21's `verdicts: 2` records it;
+  - say that `describeCause` logs `typeof` for non-object causes and names, and OAuth codes verbatim and structured. It sets
+    no length or charset limit.
 
 ## Complexity Tracking
 
