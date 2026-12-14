@@ -7,6 +7,11 @@
 **Status**: Ready for plan. No `[NEEDS CLARIFICATION]` markers remain. Assumptions are marked **[ASSUMPTION]**. Nothing is blocked:
 the ordering question is answered by decisions already taken (*Is "last wins" guaranteed?*).
 
+**Revision 2** (phase 6, 2026-12-14): the wording below is corrected where the review found it wrong. "Last wins" now names its
+send-failure hole (R-send, review I1). The failure-policy premise no longer claims that none exists in `src` (I2). *Deploy* states that
+the schema and the binary change together (CR-2, N7). SC-002 no longer uses equal `xmin` as its criterion (phase 5). The behaviour
+specified is unchanged. The revision-2 work is in plan, *Revision 2*.
+
 **Issue**: #3315. **Lane**: autonomous (ADR-0144), `agent:ready`. **Base**: `origin/develop` at `63000828` (spec 522 merged).
 
 **Input**: "SystemVariables: two rules setting the same variable from one event — the first value wins, spec 007 FR-012 says the last"
@@ -32,7 +37,7 @@ ADR-0088, ADR-0124 and ADR-0153 as they stand.
 
 **Latency budget (§IV): leg touched: Event → overlay state (≤ 200 ms).** The reservation's `INSERT` gains one UUID column, and the
 primary key widens by 16 bytes. The second rule's write now happens, as spec 007 always intended. Each write costs what it cost before.
-No figure is re-measured (plan, *§IV*).
+Phase 5 measured a sub-path, not the leg, and no leg figure is claimed (plan, *§IV*).
 
 ## The issue's claims, checked (`develop` at `63000828`, by reading)
 
@@ -51,23 +56,33 @@ evaluator is right. No test drove two rules through the consumer.
 
 ## Is "last wins" guaranteed after the fix?
 
-**Yes, in normal operation, without a sequence number.** The fix makes both requests apply. They are then applied in arrival order, and
-arrival order equals `createdAt` order because of decisions and defaults that already hold:
+**Yes, absent a transient send failure, and without a sequence number.** The fix makes both requests apply. They are then applied in
+arrival order. Arrival order equals `createdAt` order because of decisions and defaults that already hold, as long as every send
+succeeds the first time (*R-send*):
 
 1. **Emission order.** The cache sorts each bucket by `CreatedAt` (`InMemoryRuleCache.cs:68`). The producer publishes effects
    sequentially in that order (`FabEventIngestedV1Handler.cs:62-72`). Wolverine flushes a handler's outgoing envelopes in insertion
-   order, one awaited send at a time (`MessageContext.flushOutgoingMessagesAsync`, decompiled from WolverineFx 6.60.0).
+   order, one awaited send at a time (`MessageContext.flushOutgoingMessagesAsync`, decompiled from WolverineFx 6.60.0). That holds
+   while each send succeeds. A send that fails is retried in the background (*R-send*).
 2. **One queue.** Both requests go to the one `system-variables.…SystemVariableValueRequestedV1` queue (ADR-0088 queue isolation).
 3. **One consumer, one at a time.** SystemVariables passes no `listenerCount` (`SystemVariablesInfrastructureModule.cs:62-73`), so one
    listener (ADR-0124: a context whose outcome depends on order keeps one listener). No code sets `ConsumerDispatchConcurrency`, and
    WolverineFx.RabbitMQ 6.60.0 documents that at the default of 1 "an Inline listener runs strictly one message at a time". One instance
    (ADR-0153).
-4. **No requeue.** No failure policy exists in `src` (`MaximumAttempts`, `OnException` and `Requeue` have no hits). Wolverine's default is
-   then a move to the error queue on the first failure (`FailureRuleCollection.DetermineExecutionContinuation`, decompiled), so a failed
-   request is never put back behind a later one.
+4. **No requeue.** None is registered for SystemVariables. Three failure policies exist in `src`, and each is scoped to another
+   context's chain: `RetireStreamFailurePolicy` (StreamDistribution), `WebhookIntegrationRevokedFailurePolicy` (Identity) and
+   `WallSceneSwitchFailurePolicy` (LayoutComposition). This chain therefore inherits Wolverine's default, which moves a message to the
+   error queue on the first failure (`FailureRuleCollection.DetermineExecutionContinuation`, decompiled). A failed request is then never
+   put back behind a later one. The default is inherited, not pinned: **#3438** pins `MoveToErrorQueue` on this chain, mirroring
+   `WallSceneSwitchFailurePolicy`.
 
-**Residuals** (stated, not fixed; none needs a decision now):
-- **R-tie**: two rules with an identical `CreatedAt` sort in an unstable order (`List.Sort`). FR-012 does not define a tie.
+**Residuals** (stated, not fixed; none needs a decision in this issue):
+- **R-send**: Automation sends Inline (ADR-0185), and a send that fails transiently is retried in the background. WolverineFx's
+  `UseSyncRetryBlock` defaults to `false` (backend review I1, by reading). A channel blip on rule-a's send can let rule-b's send
+  overtake it. Rule-a's older value then lands last. No test exercises it: R2 and M6 observe the success path only. **#3439**
+  tracks it. It is a cross-context decision, not `agent:ready`.
+- **R-tie**: two rules with an identical `CreatedAt` sort in an unstable order (`List.Sort`). FR-012 does not define a tie. **#3440**
+  tracks a tie-break on the rule identifier.
 - **R-replay**: an operator replays a dead-lettered request after a later one was applied. The older value then overwrites the newer.
   That is an operator action within ADR-0189's 14 days.
 - **R-scale**: a second listener, a second replica or a raised dispatch concurrency breaks (3). ADR-0124 and ADR-0153 already forbid
@@ -75,12 +90,13 @@ arrival order equals `createdAt` order because of decisions and defaults that al
 - **R-deploy**: requests without a rule (published before this change) keep today's key, so for them the first value still
   wins. This is bounded to what is queued at the deploy (*Deploy*).
 
-A sequence number or a `DO UPDATE` design would be needed only to survive R-replay or R-scale. Both are out of scope (*Out of scope*).
+A sequence number or a `DO UPDATE` design would be needed only to survive R-send, R-replay or R-scale. All three are out of scope
+(*Out of scope*).
 
 ## Is the reservation atomic with the write? (the issue's *Notes*)
 
-**Yes, by reading the pinned packages.** **No second bug, and no issue filed.** Phase 5 turns the reading into an observation (plan,
-*Verification*, step 5).
+**Yes, by reading the pinned packages, and observed in phase 5.** **No second bug, and no issue filed.** `verification.md` step 5
+records one virtual transaction id and one `COMMIT` per request, covering the reservation and the value write.
 
 - `WolverineDefaults.cs:102-103` calls `UseEntityFrameworkCoreTransactions()` and `AutoApplyTransactions()`. In WolverineFx.EntityFrameworkCore
   6.60.0 the parameterless overload is `UseEntityFrameworkCoreTransactions((TransactionMiddlewareMode)0)`, which is **Eager**.
@@ -94,22 +110,38 @@ A sequence number or a `DO UPDATE` design would be needed only to survive R-repl
   and then `CommitTransactionAsync` on the **current** transaction (decompiled). The dedup row and the value therefore commit together.
 - A set that ends in a refusal (`VariableNotFound` and others) returns without throwing. The middleware's post-processor then commits the
   reservation alone. That is intended: "once reserved, decided exactly once" (spec 296 plan §3.1).
-- Spec 296 T122 asked for this to be observed and recorded, and PR #2707 recorded nothing. Spec 522 left it open. Phase 5 here compares
-  `xmin` of the dedup row with `xmin` of the `system_variables` row. If they differ, the coordinator files a separate, unlabelled bug
-  issue, and this spec does not widen to fix it.
+- Spec 296 T122 asked for this to be observed and recorded, and PR #2707 recorded nothing. Spec 522 left it open. Phase 5 recorded it.
+  It also showed that comparing `xmin` cannot decide the question. `SaveChanges` runs inside the transaction that Wolverine's Eager
+  middleware began, so EF Core wraps the `UPDATE` in its automatic savepoint (`__EFSavePoint`). The value tuple then carries the
+  subtransaction's xid, which is one or two above the dedup row's, even though both commit together. The criterion that decides is the
+  statement log: the dedup `INSERT` and the `UPDATE` share one virtual transaction id, and one `COMMIT` ends it (plan,
+  *Verification*, step 5).
 
 ## Deploy
 
 - **Contract.** `Rule` is a trailing optional member. An old SystemVariables ignores the unknown member. A new SystemVariables reads a
-  message without it as `Rule = null` (spec 403 measured both under Wolverine's System.Text.Json defaults). **No deploy order is
-  required.**
+  message without it as `Rule = null` (spec 403 measured both under Wolverine's System.Text.Json defaults). **The contract needs no
+  deploy order between Automation and SystemVariables.**
+- **Schema and binary change together.** SystemVariables' binary and its migration are coupled in both directions, and no
+  expand/contract sequence keeps both meanings. The old binary needs a unique index on the three columns, and that index would refuse
+  the second rule's row.
+  - **Old binary, new schema.** `ON CONFLICT (fab, variable_name, causing_event_identifier)` no longer matches a unique constraint, so
+    every value request fails with `42P10`. This happens on an image-only rollback that skips `Down`, or when an old instance overlaps
+    the MigrationRunner.
+  - **New binary, old schema.** The `INSERT` names `rule_identifier`, which does not exist, so every value request fails with `42703`.
+  - **Rollback.** An application rollback runs this migration's `Down` first, then starts the old binary.
+  - **Both failures are loud, not silent corruption.** Each failing request is logged, and under Wolverine's inherited default it moves
+    to the error queue (premise 4, #3438).
+  - **Ordering.** The MigrationRunner completes before `system-variables` starts in every environment that exists today: Aspire's
+    `WaitFor` and one instance (ADR-0153). No production deployment exists. No rollback policy exists in the ADRs or the constitution,
+    and this spec does not write one.
 - **In flight.** The type is sent Inline (ADR-0185), so no outbox copy survives a restart. "In flight" means what the broker holds for
   `system-variables` at the deploy, plus dead letters (≤ 14 days, ADR-0189). Such a request keeps today's key (FR-004), with today's
   behaviour.
 - **Producer re-run across the deploy.** If an old Automation published a decision without a rule, and a new Automation re-runs the same
   `FabEventIngestedV1`, the second copy carries a rule. It then reserves a different key and is applied again: the same
   absolute value is written a second time, possibly over a newer one. It needs an Automation crash between publish and acknowledge **at** the deploy. Accepted as part of
-  R-deploy.
+  R-deploy (code review CR-1: accepted in writing, and the PR cites this bullet).
 
 ## User Scenarios & Testing
 
@@ -122,7 +154,7 @@ PLC event matches both. SystemVariables applies both, in that order. `oeeLine1` 
 
 **Independent test**: the integration test R2 (plan, *Tests*) drives two real rules and one MQTT event through EventIngestion, Automation
 and SystemVariables on the Aspire fixture, and reads the value and version back over HTTP. Phase 5 repeats it by hand on a booted stack
-and reads the dedup rows and their `xmin` from Postgres.
+and reads the dedup rows from Postgres, and each request's transaction from the statement log.
 
 **Acceptance scenarios**
 
@@ -187,16 +219,22 @@ already publish any `SystemVariableValueRequestedV1` with any value, so a forged
   change touches. Each becomes a short why, with no spec or issue numbers (CLAUDE.md).
 - **FR-010** Every new-behaviour test is observed failing first, and the failure is quoted in the PR (ADR-0139). R1 and R2 fail **by
   assertion**. The K-tests cannot compile before their members exist, and that is declared (plan, *Tests*). Existing tests pass
-  unmodified, except for the declared edits E1-E3.
+  unmodified, except for the declared edits E1-E3. Revision 2 adds the declared edits E4 and E5 and one characterisation test, K5. Each
+  pins behaviour that already holds (plan, *Revision 2*).
 
 ## Success criteria
 
 - **SC-001** R1 and R2 fail on unfixed code for the stated reasons and pass after the fix. C1-C7 pass before and after. M1-M4 and M6 each turn
   the named test red.
 - **SC-002** Phase 5, on a booted stack: two rules and one event leave the variable at the later rule's value, with its version advanced
-  by 2. Two dedup rows name the two rules and the one event. The later row's `xmin` equals the variable row's `xmin`.
+  by 2. Two dedup rows name the two rules and the one event. In the statement log, each request's dedup `INSERT` and value `UPDATE`
+  share one virtual transaction id and end in one `COMMIT`. Equal `xmin` is not the criterion, because EF Core's savepoint gives the
+  `UPDATE` a subtransaction xid. *Met*: `verification.md`, steps 3-5.
 - **SC-003** `dotnet build -c Release` is clean, `dotnet format --verify-no-changes` passes on the touched projects, every commit builds on
   its own, and the `integration-shard-coverage` job is green.
+- **SC-004** (revision 2) R1 asserts the exact `(fab, variable, rule, causing)` tuples it reserved, and K5 reads back the stored
+  `rule_identifier` for a causing event. A transposition at the handler turns R1 red (MR1). A transposition at the store turns K5 red
+  (MK5). Both are green on unmutated code. No commit adds a warning beyond 71, and the store's fold brings the count to 70.
 
 ## Out of scope (recorded, not fixed)
 
@@ -206,13 +244,17 @@ already publish any `SystemVariableValueRequestedV1` with any value, so a forged
 - **Highlights**: nothing dedupes them (#2214), and that is unchanged.
 - **Wall switches**: already keyed on `(rule, causing event)` (spec 296).
 - **`wall_switch_request_receipts` retention**: #3334.
-- **Retry on failure**: a failed request is dead-lettered on the first failure, by Wolverine's default, and ADR-0113 forbids retrying a
-  conflict. Unchanged.
+- **Retry on failure**: a failed request is dead-lettered on the first failure, by Wolverine's inherited default, and ADR-0113 forbids
+  retrying a conflict. Unchanged. Pinning that default is #3438.
+- **Send order under a transient send failure (R-send)**: #3439. This includes any Wolverine sending or retry setting.
+- **A tie-break for equal `CreatedAt` (R-tie)**: #3440.
 
 ## Assumptions
 
-- **A1 [ASSUMPTION]** The RabbitMQ hop preserves the producer's send order: one sending agent per endpoint, sends awaited in order. This
-  is by reading, not decompiled to the channel. R2 and its counterfactual M6 observe the whole chain end to end.
+- **A1 [ASSUMPTION]** The RabbitMQ hop preserves the producer's send order **while every send succeeds the first time**: one sending
+  agent per endpoint, and sends awaited in order. A transient send failure breaks it, because the failed send is retried in the
+  background (R-send, #3439). This is by reading, not decompiled to the channel. R2 and its counterfactual M6 observe the success path
+  end to end. Neither observes a failed send.
 - **A2** The board gate (#3315 on Project #13) rests on the orchestrator's selection. This agent's token lacks `read:project`, as in
   specs 518 and 522.
 - **A3** Rule identifiers are Guid v7 (`RuleIdentifier.New()`), so no real rule collides with the nil UUID used for "no rule".
