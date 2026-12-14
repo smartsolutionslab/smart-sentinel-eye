@@ -9,6 +9,12 @@
 
 T001 to T005 are done; their SHAs are from after the rebase onto `83590b35`.
 
+**Revision 3** (2026-12-14) adds T017 and T018, after the fix (`d29a1fcd`, `ac9fd6fb`) failed one adversarial case:
+- T017 (test-writer): R11, and the re-observed red;
+- T018 (frontend-engineer): single flight, FR-012.
+
+T010 now depends on T018, and names the formatting command correctly.
+
 **Board**: `gh issue view 3304` lists no project from this session, probably because the token lacks `read:project`. The lane's
 pick found the issue eligible. Confirm the card on Project #13 before claiming the phase-3 gate.
 
@@ -24,7 +30,10 @@ scope, lifetime or storage change in `oidcConfig`. **No infra-engineer task.**
 for the reason plan §Tests gives, and be quoted verbatim in the PR:
 - R1 to R9, after T013's corrections;
 - R10;
-- the adversarial file's in-slice reds.
+- the adversarial file's in-slice reds;
+- *(revision 3)* for FR-012, on `ac9fd6fb`:
+  - the adversarial case *A wall whose token expires while discovery hangs ends the renewal its expiry starts within the bound*;
+  - R11.
 
 An R-test that arrives green is a phase-4 failure: stop and report, and do not adjust it. The rest are guards, green before and
 after: G1 to G4, the adversarial file's guards (the `f01` guard included), and every existing test.
@@ -139,14 +148,49 @@ below is one commit that builds on its own. Tests owned by a later task stay red
 
       Commit as `fix(kiosk-web): …`. **Touches**: `apps/kiosk-web/src/app/auth.ts` only, a file T006 to T009 do not touch. Depends on
       T015.
-- [ ] **T010** (frontend-engineer) Re-run everything in plan §Runs:
-      - every case in `App.sessionExpiry.test.tsx` (14) and `App.sessionExpiry.adversarial.test.tsx` (58) is green;
-      - every pre-existing test is green, and **unmodified** since T002, T004, T005, T013 and T014;
-      - lint, typecheck and `pnpm format:check` are clean.
+## Phase 3b: Revision 3, one renewal at a time
 
-      Verify that each commit from T006 to T016 builds on its own, for example
+- [ ] **T017** [US3] (test-writer) **R11, and FR-012's red on the fix as it stands** (plan §Revision 3).
+      1. On `ac9fd6fb`, re-run the adversarial case *A wall whose token expires while discovery hangs ends the renewal its expiry
+         starts within the bound* alone, three times. Capture the output verbatim. Expected every time: `requests the expiry started
+         still out after the bound: expected 1 to be +0`.
+      2. Add **R11** to `apps/kiosk-web/src/App.sessionExpiry.test.tsx`, exactly as plan §Revision 3 specifies: a spy on
+         `manager.signinSilent`, the held ladder attempt, `renewSession()` read synchronously, and release-then-await as the settle.
+         Use no fixed sleep.
+      3. Run R11 on `ac9fd6fb` three times, verbatim. Expected red: the spy's count moves by one across `renewSession()`, and two
+         token requests are made.
+
+      A red for any other reason is not the red asked for: fix the setup and re-run. Change no other case in either file. Commit as
+      `test(kiosk-web): …`, with the output in the body or recorded in the lane log. **Touches**:
+      `apps/kiosk-web/src/App.sessionExpiry.test.tsx`. Depends on T009 and T016.
+- [ ] **T018** [US2, US3] (frontend-engineer) **The hook's renewals are single-flight** (plan §2g; FR-012). In `useSessionExpiry.ts`
+      only:
+      - the bounded renewal keeps the promise of the request it started, and returns that promise to any caller while it is
+        unsettled;
+      - it clears the promise in a `.finally` chained before the promise is handed out;
+      - it stays a stable `useCallback`, and no call site changes;
+      - `renewalInFlight` and FR-005's guard stay as they are;
+      - the library's automatic renewal is not joined;
+      - one line of *why*.
+
+      **Do not** filter, delay or drop `silentRenewError` or `auth.error` (spec §Revision 3, rejected alternatives).
+
+      Expected green: the adversarial discovery case, and R11. These must stay green and **unmodified**: R10, the `f01` guard, the
+      StrictMode probe, R8, and every other case. A scratch version of exactly this passed both files at 72 of 72 (spec §Revision 3);
+      with R11 it is 73. Commit as `fix(kiosk-web): …`. **Touches**: `apps/kiosk-web/src/app/useSessionExpiry.ts`. Depends on
+      T017.
+- [ ] **T010** (frontend-engineer) Re-run everything in plan §Runs:
+      - every case in `App.sessionExpiry.test.tsx` (15, R11 included) and `App.sessionExpiry.adversarial.test.tsx` (58) is green.
+        Under heavy load, a case that stalls far past its own timeout is a stall artefact. Re-run that file alone before reading it
+        as a failure, and quote both runs;
+      - every pre-existing test is green, and **unmodified** since T002, T004, T005, T013, T014 and T017;
+      - lint and typecheck are clean;
+      - formatting is clean, by `pnpm exec prettier --check` on the changed files, or by `pnpm format:check` run **from the
+        repository root**. `apps/kiosk-web` has no `format:check` script of its own.
+
+      Verify that each commit from T006 to T018 builds on its own, for example
       `git rebase --exec 'pnpm --filter @smart-sentinel-eye/kiosk-web typecheck' origin/develop`. Never `--no-verify`. Depends on
-      T009 and T016.
+      T018.
 
 T006 to T009 all touch `useSessionExpiry.ts`, so they are serial, and none of them is `[P]`. Their order is fixed: T007 uses T006's
 function, and T009's interactive branch relies on T008's transition-aware recoverable branch sitting beside it. T016 owns
@@ -167,19 +211,20 @@ function, and T009's interactive branch relies on T008's transition-aware recove
 ## Phase 5: QA (phase 6)
 
 - [ ] **T012** [US1, US2, US3] (frontend-reviewer, security-reviewer) Review the diff, the two test files, T002's harness completion
-      and T013's and T014's harness changes, against plan §Phase 6 reviewers, including A7 and A8. Resolve every finding, or accept it
+      and T013's and T014's harness changes, against plan §Phase 6 reviewers, including A7, A8 and §2g's single flight. Resolve every finding, or accept it
       in writing. Depends on T010. Can run alongside T011.
 
 ## Dependencies and parallelism
 
 ```
 T001 → T002 → T003/T004 → T005 → {T013 [P], T014 [P]} → T015 → T006 → T007 → T008 → T009 ─┐
-                                                              └──→ T016 [P] ───────────────┴→ T010 → {T011, T012}
+                                                              └──→ T016 [P] ───────────────┴→ T017 → T018 → T010 → {T011, T012}
 ```
 
 - **T013 and T014 own disjoint files and can run in parallel.** T015 needs both.
 - **T016 owns `auth.ts` alone**, so it is parallel to T006 to T009.
-- **T006 to T009 share one production file.**
+- **T006 to T009 share one production file**, and so does T018.
+- **T017 needs the fix as it stands** (`ac9fd6fb`) to observe FR-012's red. T018 needs T017's output as its brief.
 - **T011 and T012 can run in parallel.**
 - There is no foundational task beyond the baseline and the test commits.
 
