@@ -255,4 +255,15 @@ describe('LayoutEditorDialog - a revision that has left draft', () => {
     expect(gridChoice().closest('[aria-busy]')).toBeNull();
     expect(gridChoice()).toBeDisabled();
   });
+
+  it('Names the notice by its own sentence once the revision is no longer a draft, and leaves it unnamed while it is empty', async () => {
+    renderDialog();
+
+    expect(notice()).not.toHaveAccessibleName();
+
+    await readSettles(leftDraftRead(7));
+
+    await waitFor(() => expect(notice()).toHaveTextContent('This revision is no longer a draft.'));
+    expect(notice()).toHaveAccessibleName('This revision is no longer a draft.');
+  });
 });
