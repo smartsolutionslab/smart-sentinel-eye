@@ -67,7 +67,7 @@ const REFUSED_CODES: readonly string[] = [
  * {@link classifyIdentityFailure}.
  * </p>
  */
-const codeOf = (cause: unknown): string | undefined => {
+export const codeOf = (cause: unknown): string | undefined => {
   // **Unwrapped, because the code is not where the error is.** The React
   // binding does not hand over what the identity library threw: it normalises
   // it into a fresh object carrying `name`, `message` and `stack`, and keeps
