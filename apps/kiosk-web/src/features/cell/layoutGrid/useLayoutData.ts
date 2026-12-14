@@ -23,7 +23,6 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   // a moved identifier still fetching its first result is loading although RTK, holding a last result, says otherwise.
   const isLoading = (query.isLoading || (data === undefined && query.isFetching === true)) && error === undefined;
 
-  // The fulfilment a frame's re-read has to move past; null until a frame asks for one.
   const [rereadMark, setRereadMark] = useState<{ past: number | undefined; fromFrame: boolean } | null>(null);
   const rereadOwed = rereadMark !== null && rereadMark.past === fulfilledTimeStamp;
   // The frame's mark comes from the last committed render, which can predate the store: re-take it from the first
