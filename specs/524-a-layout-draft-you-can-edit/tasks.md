@@ -184,7 +184,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ### Phase R2-1: Baseline (orchestrator)
 
-- [ ] **T012** [US1] **Baseline on `0c125e91`.**
+- [x] **T012** [US1] **Baseline on `0c125e91`.**
   - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
   - On the branch at `0c125e91` with a clean tree, run:
     ```sh
@@ -203,7 +203,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 T013-T017 own disjoint files and are `[P]` (ADR-0109). None needs a stack.
 
-- [ ] **T013** [P] [US1] **The page suite's green part: fixture, renames, C2, C3.**
+- [x] **T013** [P] [US1] **The page suite's green part: fixture, renames, C2, C3.**
   - **Role**: test-writer. **Files**: `LayoutsPageEditDraft.test.tsx`. **Colour**: characterisation.
   - Make the `useGetLayoutQuery` mock a subscribable state set by `showing(...)` (list at v4, read at v7, the same revisions), and
     replaceable inside `act` by a test, as plan §Tests "Declared test edits" says. R1-R6's bodies and assertions are unchanged;
@@ -213,20 +213,20 @@ T013-T017 own disjoint files and are `[P]` (ADR-0109). None needs a stack.
   - **Gate**: all eight existing and new tests green; `git diff` shows, for R1-R6, only the mock, `showing` and the two names;
     C2 and C3 green. Do **not** write R8, R11 or R12 yet.
   - **Depends on**: T012.
-- [ ] **T014** [P] [US1] **ChainRetention's green part: `chainOf`, C1's wait.**
+- [x] **T014** [P] [US1] **ChainRetention's green part: `chainOf`, C1's wait.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogChainRetention.test.tsx`. **Colour**: characterisation.
   - `chainOf` carries the target's draft (revision 1, `Draft`, 1×1, `CAMERA_ID`) by default and takes an optional grid and
     tiles. C1's `act`/microtask wait becomes `await waitFor(() => expect(layoutACalls).toBe(2))`; every assertion stays.
   - **Gate**: the file's four tests green on `0c125e91`'s code; the diff is the `chainOf` change and C1's wait, nothing else. Do
     **not** write R9, R10 or R14 yet.
   - **Depends on**: T012.
-- [ ] **T015** [P] [US1] **Gaps' fixture.**
+- [x] **T015** [P] [US1] **Gaps' fixture.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogGaps.test.tsx`. **Colour**: characterisation.
   - The `useGetLayoutQuery` mock's `currentData` gains `revisions` with `EDIT_TARGET`'s draft (revision 2, `Draft`, 1×1,
     `CAMERA`).
   - **Gate**: the file green on `0c125e91`'s code; the diff is that fixture only. Do **not** write R13 yet.
   - **Depends on**: T012.
-- [ ] **T016** [P] [US1] **Fixture-only edits in five dialog suites.**
+- [x] **T016** [P] [US1] **Fixture-only edits in five dialog suites.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialog.test.tsx`, `LayoutEditorDialogChainRecovery.test.tsx`,
     `LayoutEditorDialogSaveGate.test.tsx`, `LayoutEditorDialogChainAnnouncement.test.tsx`,
     `LayoutEditorDialogSubmitGuard.test.tsx`. **Colour**: characterisation.
@@ -236,7 +236,7 @@ T013-T017 own disjoint files and are `[P]` (ADR-0109). None needs a stack.
   - **Gate**: all five files green on `0c125e91`'s code; `pnpm --filter management-web typecheck` clean (SubmitGuard's new
     property must compile before the fix); the diff is the declared fixture lines only.
   - **Depends on**: T012.
-- [ ] **T017** [P] [US1] **E1's edits.**
+- [x] **T017** [P] [US1] **E1's edits.**
   - **Role**: test-writer. **Files**: `apps/management-web/e2e/layouts.spec.ts`, inside E1 only. **Colour**: characterisation
     (run in T009, before and after the fix).
   - The four E1 rows of plan §Tests "Declared test edits": a synchronous push of the `PATCH` request object, then
@@ -251,20 +251,20 @@ T013-T017 own disjoint files and are `[P]` (ADR-0109). None needs a stack.
 
 T018-T020 own disjoint files and are `[P]`. Each appends to a file its A1 task already edited, so each waits for commit A1.
 
-- [ ] **T018** [P] [US1] **R8, R11, R12, red.**
+- [x] **T018** [P] [US1] **R8, R11, R12, red.**
   - **Role**: test-writer. **Files**: `LayoutsPageEditDraft.test.tsx` (append). **Colour**: red.
   - Names, fixtures, steps and assertions as plan §Tests "Revision 2: red". Wait on conditions only (ADR-0150).
   - **Gate**: R8, R11 and R12 red on `0c125e91`'s code by assertion: R8 at the first picker's value (A where B is expected); R11
     and R12 at the missing notice. Every other test in the file green.
   - **Depends on**: commit A1.
-- [ ] **T019** [P] [US1] **R9, R10, R14, red.**
+- [x] **T019** [P] [US1] **R9, R10, R14, red.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogChainRetention.test.tsx` (append). **Colour**: red.
   - Real RTK Query, as the file's existing tests. Hold and release GETs through the `fetch` stub; read PATCH headers and body from
     the stub's `Request` (`request.clone().json()`).
   - **Gate**: R9 and R10 red by the tile-picker count (one where two are expected); R14 red at `toBeDisabled()`. The file's
     existing four green.
   - **Depends on**: commit A1.
-- [ ] **T020** [P] [US1] **R13, red.**
+- [x] **T020** [P] [US1] **R13, red.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogGaps.test.tsx` (append). **Colour**: red.
   - **Gate**: R13 red by assertion, the alert reading `Could not save the layout. Try again.`. The file's existing tests green.
   - **Depends on**: commit A1.
