@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ErrorResponse, ErrorTimeout } from 'oidc-client-ts';
-import { classifyIdentityFailure } from './identityFailure';
+import { classifyIdentityFailure, classifyRenewalFailure } from './identityFailure';
 
 /**
  * Spec 051 — deciding what a screen should do about a failed renewal.
@@ -214,5 +214,58 @@ describe('A provider that never answered is recoverable (spec 051 T004)', () => 
     ['null', null],
   ])('Does not reach refused for %s', (_label, cause) => {
     expect(classifyIdentityFailure(cause)).toBe('recoverable');
+  });
+});
+
+describe('A spent session is told apart by its code, its description and the grant', () => {
+  // The binding's shape, as in the wrapper above.
+  const asTheBindingDelivers = (inner: unknown) => ({
+    name: (inner as Error).name,
+    message: (inner as Error).message,
+    stack: 'irrelevant',
+    innerError: inner,
+    source: 'renewSilent',
+  });
+
+  const spent = () => new ErrorResponse({ error: 'invalid_grant', error_description: 'Token is not active' });
+  const shapes = [
+    { shape: 'raw', build: (inner: unknown) => inner },
+    { shape: 'wrapped', build: asTheBindingDelivers },
+  ];
+
+  it('Calls a spent session interactive on a session-bound grant', () => {
+    expect(classifyRenewalFailure(spent(), 'session-bound')).toBe('interactive');
+  });
+
+  it('Finds the spent session through the binding wrapper', () => {
+    expect(classifyRenewalFailure(asTheBindingDelivers(spent()), 'session-bound')).toBe('interactive');
+  });
+
+  it.each(shapes)('Keeps a spent session refused on a grant that outlives the session ($shape)', ({ build }) => {
+    expect(classifyRenewalFailure(build(spent()), 'outlives-session')).toBe('refused');
+  });
+
+  it.each(['User disabled', 'Session not active', 'token is not active'])(
+    'Keeps the description %s refused',
+    (description) => {
+      const refusal = new ErrorResponse({ error: 'invalid_grant', error_description: description });
+
+      expect(classifyRenewalFailure(refusal, 'session-bound')).toBe('refused');
+    },
+  );
+
+  it.each([
+    { code: 'invalid_client', verdict: 'refused' },
+    { code: 'server_error', verdict: 'recoverable' },
+  ])('Does not read the description under the code $code', ({ code, verdict }) => {
+    const other = new ErrorResponse({ error: code, error_description: 'Token is not active' });
+
+    expect(classifyRenewalFailure(other, 'session-bound')).toBe(verdict);
+  });
+
+  it.each(shapes)('Keeps invalid_grant with no description refused ($shape)', ({ build }) => {
+    const bare = new ErrorResponse({ error: 'invalid_grant' });
+
+    expect(classifyRenewalFailure(build(bare), 'session-bound')).toBe('refused');
   });
 });
