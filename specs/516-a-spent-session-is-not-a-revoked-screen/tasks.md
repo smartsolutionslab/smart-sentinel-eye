@@ -610,7 +610,7 @@ premise, task or issue number (CLAUDE.md comments rule).
 The engineer receives T036's and T037's verbatim output as the brief. **No test file is edited** (the list under *Never
 touched by the engineer* stands).
 
-- [ ] **T039** [US1] (frontend-engineer) **The ladder's rejection is classified with the grant** (plan §2j; FR-014). **Colour:
+- [x] **T039** [US1] (frontend-engineer) **The ladder's rejection is classified with the grant** (plan §2j; FR-014). **Colour:
       red, made green (R20); G6 green, unmodified.** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
       - one home for the grant;
       - the ladder's `.catch` classifies with `classifyRenewalFailure`. Recoverable advances the attempt; refused and
@@ -624,7 +624,7 @@ touched by the engineer* stands).
       - the StrictMode probe and R8 green.
 
       Commit as `fix(kiosk-web): …`. Depends on T036 and T037.
-- [ ] **T040** [US1] (frontend-engineer) **Each error object is classified once** (plan §2k; FR-015). **Colour: red, made
+- [x] **T040** [US1] (frontend-engineer) **Each error object is classified once** (plan §2k; FR-015). **Colour: red, made
       green (R21 ×2).** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
       - the `auth.error` effect's microtask records the object it classifies, and skips one already recorded;
       - the cleanup, the effect order and the fallback effect are unchanged.
@@ -636,13 +636,13 @@ touched by the engineer* stands).
       Commit as `fix(kiosk-web): …`. Depends on T039 (same file).
 - [-] **T041** [US3] (frontend-engineer) ~~A refused screen's renewer answers `undefined` (plan §2l; FR-016)~~. **Withdrawn**:
       option (b) keeps revision 4's decision, so a late 401 after refused runs one renewal, logged and ignored (follow-up F17).
-- [ ] **T042** (frontend-engineer) **`describeCause` writes no caller text** (plan §2h; FR-009; review N-7). **Colour:
+- [x] **T042** (frontend-engineer) **`describeCause` writes no caller text** (plan §2h; FR-009; review N-7). **Colour:
       characterisation.** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only, the non-object branch returns `typeof cause`.
       Nothing else in `describeCause` changes.
       - Run the block *The resilience log names the cause* (R16 ×4, G5 ×2) before and after, and quote both runs: 6/6 each,
         unmodified.
       - Commit as `refactor(kiosk-web): …`. Depends on T040 (same file).
-- [ ] **T043** (frontend-engineer) **The hook's comments say what holds now** (plan §2m; reviews I-1, N-2). **Colour:
+- [x] **T043** (frontend-engineer) **The hook's comments say what holds now** (plan §2m; reviews I-1, N-2). **Colour:
       characterisation (comments only).** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
       - the renewer's `null` comment (`:207`) and the restart attempt's (`:343-351`): the cause is committed with the bump;
       - the verdict ref (`:94-100`): a short why;
@@ -650,12 +650,12 @@ touched by the engineer* stands).
       - **Proof**: build at the parent and at the commit. The `.js` assets have the same names and `shasum`, and the suite is
         green and unmodified.
       - Commit as `docs(kiosk-web): …`. Depends on T042 (same file).
-- [ ] **T044** [P] (frontend-engineer) **The classifier's comments say "a field", and keep no history** (plan §1; reviews N-2,
+- [x] **T044** [P] (frontend-engineer) **The classifier's comments say "a field", and keep no history** (plan §1; reviews N-2,
       N-9). **Colour: characterisation (comments only).** In `apps/kiosk-web/src/app/identityFailure.ts` only: `:60`, `:63`,
       `:65-66` and `:92`.
       - **Proof**: the build's `.js` assets are byte-identical, and `identityFailure.test.ts` is 34/34, unmodified.
       - Commit as `docs(kiosk-web): …`. Independent of T039 to T043.
-- [ ] **T045** [P] (frontend-engineer) **The timeout's comment says which renewals it reaches** (plan §3; review CR-e).
+- [x] **T045** [P] (frontend-engineer) **The timeout's comment says which renewals it reaches** (plan §3; review CR-e).
       **Colour: characterisation (comment only).** In `apps/kiosk-web/src/app/auth.ts` only, the comment at `:120`:
       - the derived silent timeout reaches only the callers that pass it, as the hook's renewals do;
       - the library's automatic renewal's token request stays unbounded.
