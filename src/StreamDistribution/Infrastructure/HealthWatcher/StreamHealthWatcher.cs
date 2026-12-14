@@ -234,6 +234,12 @@ public sealed class StreamHealthWatcher(
             return false;
         }
 
+        // Only recovery, decided above, leaves Offline; the window is in memory and a restart empties it.
+        if (currentState == StreamState.Offline)
+        {
+            return true;
+        }
+
         if (!degradedSince.TryGetValue(camera, out var degradedAt))
         {
             degradedSince[camera] = now;
