@@ -691,7 +691,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-1: Baseline (orchestrator)
 
-- [ ] **T034** [US1] **Baseline on `2dbb7782`'s code.**
+- [x] **T034** [US1] **Baseline on `2dbb7782`'s code.**
   - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
   - Run on this revision's spec commit, whose `apps/` and `e2e/` equal `2dbb7782`'s, with a clean tree. Use the same commands
     as T025:
@@ -704,7 +704,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-2: The declared edit, commit A4 (test-writer)
 
-- [ ] **T035** [US1] **E3-7: one import line.**
+- [x] **T035** [US1] **E3-7: one import line.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogNotDraft.test.tsx`. **Colour**: characterisation.
   - Make exactly the edit in plan §Tests "Declared test edit (revision 4)": lines 1-2 become one `import`. Nothing else.
   - Run `pnpm --filter management-web exec vitest run src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`, and quote
@@ -719,7 +719,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-3: The red, commit B4 (test-writer)
 
-- [ ] **T036** [US1] **R20, red.**
+- [x] **T036** [US1] **R20, red.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogNotDraft.test.tsx` (append only). **Colour**: red.
   - Write R20 as the file's last `it`, with the name, steps and assertions in plan §Tests "Revision 4: red", in the order the
     plan gives. Wait on the text only (ADR-0150). The name assertion stays outside the `waitFor`.
