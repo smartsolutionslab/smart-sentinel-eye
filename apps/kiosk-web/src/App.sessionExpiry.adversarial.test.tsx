@@ -1277,7 +1277,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       { attempt: "the ladder's own attempt", joined: false },
       { attempt: 'a gateway renewal the ladder joined', joined: true },
     ])(
-      'A ladder attempt granted after the screen was refused does not bring the wall back ($attempt)',
+      'A ladder attempt granted after the screen was refused neither brings the wall back nor logs a recovery ($attempt)',
       async ({ joined }) => {
         vi.spyOn(Math, 'random').mockReturnValue(0.5);
         await startManager({ wall: true, automaticSilentRenew: true, expiresInSeconds: 61 });
@@ -1307,14 +1307,16 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
         const mountsWhenRefused = wall.mounted;
 
+        const loaded = countEvents((handler) => manager.events.addUserLoaded(handler));
         for (const request of pending.splice(0)) if (request !== libraryRenewal) request.release(() => grantBody(3600));
         await ladderJoined;
-        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recovered'), SETTLE);
+        await waitFor(() => expect(loaded.count).toBeGreaterThan(0), SETTLE);
         await outlastTheCommitAndItsEffects();
 
         expect(notAuthorized()).toBeInTheDocument();
         expect(wall.mounted).toBe(mountsWhenRefused);
         expect(signinRedirect).not.toHaveBeenCalled();
+        expect(transitions()).not.toContain('renewal→recovered');
       },
       TEST_TIMEOUT,
     );

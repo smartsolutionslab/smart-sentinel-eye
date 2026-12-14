@@ -807,7 +807,7 @@ arrives green is still a finding: stop and report.
 
         A row that arrives green is a finding: stop and report.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file.
-- [ ] **T050** [US3] (test-writer) **Red: a refused screen logs no recovery, by amending R15** (plan §Tests, *R15, amended*; FR-010
+- [x] **T050** [US3] (test-writer) **Red: a refused screen logs no recovery, by amending R15** (plan §Tests, *R15, amended*; FR-010
       as amended). **Colour: red. A declared, behaviour-changing amendment of a committed case.** In the same file, R15's two
       rows (`:1249-1293`) only:
       - count `userLoaded` before the grants are released, and settle on that count instead of on `renewal→recovered`
