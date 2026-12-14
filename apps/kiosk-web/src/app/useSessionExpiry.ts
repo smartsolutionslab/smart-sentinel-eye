@@ -35,7 +35,7 @@ export const hasBeenAuthenticated = (): boolean => window.localStorage.getItem(W
 // The only place a cause becomes text: the library's error keeps the posted form, refresh token included.
 // Goes to the resilience log, never to the wall.
 const describeCause = (cause: unknown): string => {
-  if (typeof cause !== 'object' || cause === null) return String(cause);
+  if (typeof cause !== 'object' || cause === null) return typeof cause;
 
   const code = codeOf(cause);
   if (code !== undefined) return code;
