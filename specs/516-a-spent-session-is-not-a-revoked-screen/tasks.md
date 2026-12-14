@@ -287,7 +287,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
 
       Commit as `test(kiosk-web): …`. **Touches**: that one file. **Gate**: eleven new cases and every existing one green at
       `2d86eb9f`. It has no dependency, and can run alongside T019 and T020.
-- [ ] **T022** [US1, US3] (frontend-engineer) **A refusal is final** (plan §2c, §2e; FR-010). **Colour: red, made green** (T019's
+- [x] **T022** [US1, US3] (frontend-engineer) **A refusal is final** (plan §2c, §2e; FR-010). **Colour: red, made green** (T019's
       fix). In `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
       - in `beginReauthentication`, after the log line and ahead of both classified branches, return while `verdict.current` is
         `'refused'`. This replaces the interactive-only guard;
@@ -303,7 +303,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
 
       Commit as `fix(kiosk-web): …`. **Touches**: that one file. **Gate**: the cases above; typecheck and lint clean on the
       commit. Depends on T019, T020 and T021.
-- [ ] **T023** [US1] (frontend-engineer) **The logged cause names the code** (plan §2h, §1; FR-009). **Colour: red, made green**
+- [x] **T023** [US1] (frontend-engineer) **The logged cause names the code** (plan §2h, §1; FR-009). **Colour: red, made green**
       (T020's fix).
       - In `apps/kiosk-web/src/app/identityFailure.ts`, export the code reader. Its behaviour does not change.
       - In `apps/kiosk-web/src/app/useSessionExpiry.ts`, `describeCause` returns that reader's code. Without a code it returns the
@@ -312,7 +312,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
       - Must stay green and unmodified: G5 ×2, T021's cases, and every other case.
 
       Commit as `fix(kiosk-web): …`. **Touches**: those two files. Depends on T022 (same file).
-- [ ] **T024** [P] (frontend-engineer) **One walk for the code and the description** (plan §1; review F7). **Colour:
+- [x] **T024** [P] (frontend-engineer) **One walk for the code and the description** (plan §1; review F7). **Colour:
       characterisation.** In `apps/kiosk-web/src/app/identityFailure.ts` only:
       - `codeOf` and `descriptionOf` become thin readers over one walk;
       - `MAXIMUM_WRAPPING`, the empty-string and non-string rules and the cycle bound are unchanged;
@@ -321,7 +321,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
       Run the guards before and after, and quote both runs: `identityFailure.test.ts` (with T021), R1 to R3, G1 to G3, R16, and the
       adversarial block *The session-ended answer is matched exactly*. All green, unmodified. An assertion that would need editing
       means the behaviour moved: stop. Commit as `refactor(kiosk-web): …`. Depends on T023.
-- [ ] **T025** [P] (frontend-engineer) **Two whys in the hook** (plan §2h; reviews S6 and F7). **Colour: characterisation
+- [x] **T025** [P] (frontend-engineer) **Two whys in the hook** (plan §2h; reviews S6 and F7). **Colour: characterisation
       (comments only).** In `apps/kiosk-web/src/app/useSessionExpiry.ts`:
       - one line at `describeCause`: it is the only place a cause becomes text, and the library's error keeps the posted form,
         refresh token included;
@@ -329,7 +329,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
 
       Where `describeCause`'s doc comment is touched, drop its spec references. No code changes. **Gate**: the kiosk-web suite
       green and unmodified; lint and typecheck clean. Commit as `docs(kiosk-web): …`. Depends on T023 (same file).
-- [ ] **T026** [P] (frontend-engineer) **The timeout's comment says what it bounds** (plan §3; review F6). **Colour:
+- [x] **T026** [P] (frontend-engineer) **The timeout's comment says what it bounds** (plan §3; review F6). **Colour:
       characterisation (comment only).** In `apps/kiosk-web/src/app/auth.ts` only:
       - the comment above `requestTimeoutInSeconds` names discovery and the sign-in code exchange;
       - it says that `silentRequestTimeoutInSeconds` is derived from it.
@@ -337,7 +337,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
       Keep it to one or two lines, and change no setting. **Gate**: `auth.test.ts`, `authBase.test.ts`, `wallMode.test.ts` and
       `App.test.tsx` green and unmodified. Commit as `docs(kiosk-web): …`. Depends on T023 for order only, since the file is
       disjoint.
-- [ ] **T027** (frontend-engineer; the lead checks) **The gate** (plan §Runs).
+- [x] **T027** (frontend-engineer; the lead checks) **The gate** (plan §Runs).
       - Frozen file (`App.sessionExpiry.test.tsx`), three runs: 15/15 each.
       - Adversarial file, three runs: 70/70 each, or the count T019 and T020 produced.
       - `identityFailure.test.ts`: all green.
