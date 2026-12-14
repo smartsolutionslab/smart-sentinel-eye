@@ -1,10 +1,9 @@
 import type { LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 
 /**
- * The revision the dialog edits in edit-after-publish (US4). The page branches
- * a new draft off the Published chain first, then hands the new draft's
- * revision number plus the baseline grid+tiles (branch copies them verbatim)
- * so the designer opens pre-loaded.
+ * The draft revision the dialog saves onto, with the grid and tiles it opens
+ * with. The page supplies it either from a draft it has just branched or from
+ * one already open on the chain.
  */
 export interface LayoutEditTarget {
   layoutIdentifier: string;
