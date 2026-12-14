@@ -302,4 +302,107 @@ public class InMemoryReverseIndexTests
         index.LookupLabelTexts(overlay).ShouldBeNull();
         index.LookupOverlays("seeded").ShouldBeEmpty();
     }
+
+    // ---- an archive names its revision ----
+
+    [Fact]
+    public void An_archive_of_the_superseded_revision_after_the_new_publish_leaves_the_overlay_indexed()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 2, [Label("oeeLine1")]);
+
+        var removed = index.TryRemoveOverlay(overlay, 1);
+
+        index.LookupOverlays("oeeLine1").ShouldBe([overlay]);
+        index.LookupLabelTexts(overlay).ShouldBe([Label("oeeLine1")]);
+        removed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_late_copy_of_an_archive_does_not_remove_the_revision_published_after_it()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 1, [Label("first")]);
+        index.TryRemoveOverlay(overlay, 1);
+        index.UpsertOverlayReferences(overlay, 2, [Label("second")]);
+
+        index.TryRemoveOverlay(overlay, 1);
+
+        index.LookupLabelTexts(overlay).ShouldBe([Label("second")]);
+        index.LookupOverlays("second").ShouldBe([overlay]);
+    }
+
+    [Fact]
+    public void An_archive_of_a_higher_revision_handled_after_a_lower_one_was_published_over_it_leaves_the_overlay_indexed()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 3, [Label("three")]);
+        index.UpsertOverlayReferences(overlay, 1, [Label("one")]);
+
+        var removed = index.TryRemoveOverlay(overlay, 3);
+
+        index.LookupOverlays("one").ShouldBe([overlay]);
+        removed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void An_archive_of_the_revision_the_index_holds_removes_the_overlay()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 2, [Label("oeeLine1")]);
+
+        var removed = index.TryRemoveOverlay(overlay, 2);
+
+        removed.ShouldBeTrue();
+        index.LookupOverlays("oeeLine1").ShouldBeEmpty();
+        index.LookupLabelTexts(overlay).ShouldBeNull();
+        index.AllOverlays().ShouldNotContain(overlay);
+    }
+
+    [Fact]
+    public void An_archive_of_a_lower_revision_published_after_a_higher_one_removes_it()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 3, [Label("three")]);
+        index.UpsertOverlayReferences(overlay, 1, [Label("one")]);
+
+        index.TryRemoveOverlay(overlay, 1);
+
+        index.LookupLabelTexts(overlay).ShouldBeNull();
+        index.LookupOverlays("one").ShouldBeEmpty();
+        index.LookupOverlays("three").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_lower_numbered_publish_after_the_archive_of_a_higher_one_is_indexed()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(overlay, 3, [Label("three")]);
+        index.TryRemoveOverlay(overlay, 3);
+
+        index.UpsertOverlayReferences(overlay, 1, [Label("one")]);
+
+        index.LookupOverlays("one").ShouldBe([overlay]);
+        index.LookupLabelTexts(overlay).ShouldBe([Label("one")]);
+    }
+
+    [Fact]
+    public void An_archive_of_an_overlay_the_index_does_not_hold_is_applied()
+    {
+        InMemoryReverseIndex index = new();
+        var present = Guid.CreateVersion7();
+        var absent = Guid.CreateVersion7();
+        index.UpsertOverlayReferences(present, 1, [Label("oeeLine1")]);
+
+        var removed = index.TryRemoveOverlay(absent, 1);
+
+        removed.ShouldBeTrue();
+        index.LookupOverlays("oeeLine1").ShouldBe([present]);
+    }
 }
