@@ -17,6 +17,13 @@ formatting command.
 - §Tests gains R12 to R16, G5 and the classifier's unit cases.
 - §Follow-ups gains F13 to F15, and extends F4, F6, F8 and F10. F9 moves into scope.
 
+**Revision 5** (spec §Revision 5) follows the security re-review of `ba8835b5`.
+- §2i is new: the cause-less fallback waits for the commit that carries the cause, not for 250 ms (FR-013). §2c, §2d and §2g are
+  annotated where they named the wait.
+- §2h gains F-B: `describeCause` returns a string by construction.
+- §Tests gains the stall harness change, R17 to R19, and the review's probe table (head against base, and the validated fix).
+- §Phase 6 reviewers gains the revision-5 items. No follow-up is added.
+
 ## Summary
 
 All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its classifier, and all three hid behind unit tests whose
@@ -37,6 +44,9 @@ All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its c
 5. **Revision 4, a refusal is final.** Once refused, the screen ignores every later answer: recoverable, interactive, or a ladder
    attempt's grant. Each is logged as today, and changes nothing. The logged cause is the OAuth code, read through the binding's
    wrapping.
+6. **Revision 5, the cause wins however slow the commit.** A failed renewal's cause-less fallback no longer waits 250 ms. It runs
+   from an effect declared after the `auth.error` effect, one microtask behind the cause's classification in the same commit. A
+   slow device can no longer send a refused or offline wall to sign-in. `describeCause` returns a string by construction.
 
 Production change: three files in `apps/kiosk-web/src/app/`: `useSessionExpiry.ts`, `identityFailure.ts`, and two settings in
 `auth.ts`. No change to `App.tsx`, the screens, `apps/shared`, the console or the realm, and no client, scope, lifetime or storage
@@ -57,9 +67,9 @@ by ADR-0131). **Testing**: Vitest 5.1.0 with jsdom, `@testing-library/react` 16.
 | §IV latency budget | No leg changes. Availability gains: a wall is no longer unmounted by a mid-renewal expiry redirect. |
 | §Availability (a wall comes up and stays up unattended) | Moves it forward: US2 removes a path that took a wall out of the application. **The record is wrong for non-wall screens** (spec premise 1e). §Availability says a session-bound screen "drops out about twice a day". With today's realm it drops out hourly, and today it does not come back. The lane may not amend the constitution, so this goes to a human (follow-up F7). |
 | §Security ("token-bound, short-lived credentials") | No lifetime, scope, client or grant changes. `oidcConfig` gains a request timeout and a retry hand-off (§3), nothing else. No new credential prompt on a wall: a wall's classification is unchanged (FR-002), and US2 removes an automatic redirect. A non-wall screen whose session ended now reaches the sign-in form it was always meant to reach (ADR-0133, spec 011 FR-013). A **disabled** account is shut out while Keycloak still reads the account (G1). Past its refresh token, it is answered like any spent session and reaches the form, where Keycloak refuses it (spec A7, measured). No kiosk-side discriminator exists, and the remedy is the realm's (F8, human). A revoked client is unaffected (spec premise 1j). `security-reviewer` reviews this at phase 6. |
-| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. |
-| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. |
-| CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. |
+| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. |
+| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. |
+| CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. *(Revision 5)* The comments that describe the 250 ms wait are corrected or removed where they stand (§2i). The new effect carries one line of *why*. None of the reviewer's `REVIEW-FIX` markers is kept. |
 | ADR-0141 `Option<T>` | Frontend; not applicable. |
 
 ## Bounded context and layers
@@ -90,6 +100,17 @@ contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSe
 - *(revision 4)* `fetchWithTimeout` clears its timer once the headers arrive (`:704`), and the body is read with no signal (`:784`).
 - *(revision 4)* `App.tsx` renders the not-authorized screen in place of the router, so a refused screen starts no request of its
   own. A later answer comes from a renewal already out at the refusal.
+- *(revision 5)* The wrapper dispatches `ERROR`, then `NAVIGATOR_CLOSE`, and only then returns `null`
+  (`react-oidc-context.js:179-190`). The hook's `null` continuation runs in a microtask of that same task, so a state update it
+  makes is batched into the same render as the cause. It can never be committed before the cause (spec A9).
+- *(revision 5)* React runs a component's passive effects in declaration order, and microtasks run in the order they were
+  queued. The `auth.error` effect hands its cause to `beginReauthentication` in a microtask.
+- *(revision 5)* The cause's render is not a synchronous one (no user event dispatched it), so React flushes its passive effects
+  in a later scheduler task, not at the end of the commit. A timer that expired during a long render can therefore run before
+  them. That is how the 250 ms wait beat a 400 ms render in the probes, every time.
+- *(revision 5)* On a restart, the commit that carries an unclassified cause renders `ReconnectingScreen`, because `App.tsx` shows
+  it for any `auth.error` on an unauthenticated screen. On an authenticated wall, that commit re-renders the wall, whose pages
+  read `useAuth()`. The tests' stall goes in those two places.
 
 ### 1. `identityFailure.ts`: one new, separate step (US1)
 
@@ -135,7 +156,8 @@ attempt, and the expiry renewal (d). It gets one *why* comment: the library drop
   cause-less branch (a fresh guard gives "Session expired", otherwise one `signinRedirect` with `returnTo`), factored into a local
   function that both branches call.
   - This must **not** pass through the cause-less branch's `renewalInFlight || verdict` early return. The restart attempt holds
-    `renewalInFlight` for 250 ms after a `null`, and the cause it is waiting for is this one.
+    `renewalInFlight` for 250 ms after a `null`, and the cause it is waiting for is this one. *(Revision 5: it holds it until the
+    fallback of §2i runs, one microtask after the cause's classification. The rule here is unchanged.)*
   - Once the verdict is `interactive`, the cause-less branch returns early as it does for the other verdicts, so the settling fallback
     and a later expiry cannot redirect a second time. `redirectStarted` already blocks a second redirect after the first.
 - The cause-less branch is otherwise **unchanged**. In particular it still redirects a wall (A6, follow-up F4).
@@ -148,6 +170,8 @@ attempt, and the expiry renewal (d). It gets one *why* comment: the library drop
 - on a user, clears the in-flight mark;
 - on `null`, waits `CAUSE_SETTLING_MS` for the cause to be classified by the `auth.error` effect, then clears the mark and calls the
   cause-less `beginReauthentication()`, which by then finds the verdict and stands down. This is the restart attempt's existing shape.
+  *(Revision 5: on `null` it bumps §2i's counter instead, and keeps the mark held. The fallback runs once the commit has run its
+  effects.)*
 
 The engineer may have the restart attempt and this step share one function. If so, the restart attempt's behaviour must stay
 identical: its `restart→silent` log line, its `silentAttempted` once-only rule, and its conditions. Its existing tests are the guard.
@@ -178,7 +202,7 @@ The one-line *why* covers this guard and (c)'s: a refusal stands for the page's 
   - the expiry renewal and the restart attempt settle and stand down, because a verdict now exists;
   - the gateway renewer returns the token.
 - `renewalInFlight` keeps its own meaning, which is narrower: one of the hook's renewals is out **or** settling its cause, the
-  250 ms window. FR-005's guard on it stays.
+  250 ms window. FR-005's guard on it stays. *(Revision 5: "settling its cause" now lasts until §2i's fallback runs, not 250 ms.)*
 - The *why* comment, one line: a second request while one is out was the overlap that a timed-out library renewal's hand-off made
   possible.
 
@@ -192,6 +216,66 @@ It is about ten lines, in the function every call site already uses.
 - When the doc comment's lines are touched, it drops its spec references (CLAUDE.md comments rule).
 - **Restore the cause-less guard's why** (review F7). One line above `if (renewalInFlight.current || verdict.current !==
   undefined)`: a caller with no cause must not pre-empt one on its way. Revision 3's edit lost the seven-line original.
+- *(Revision 5, review F-B; characterisation.)* The name fallback reads `name` as `unknown` and returns it only when
+  `typeof name === 'string'` and it is not empty, otherwise `'unknown'`. Today it is `(cause as Error).name || 'unknown'`, which
+  returns a non-string `name` as is, and the `as Error` cast hides that from the compiler. Results for a string name, an empty
+  name and a missing name are unchanged. A non-string name cannot reach the hook: every cause comes from `oidc-client-ts` or from
+  the binding's `normalizeError`, and both produce `Error`s. The guards are G5 (`TypeError`, `ErrorTimeout`) and R16 (the codes),
+  unmodified.
+
+**i. The cause-less fallback waits for the commit, not the clock (revision 5; FR-013).** What changes, in `useSessionExpiry.ts`
+only:
+- **The three `null` branches.** In the registered renewer (the gateway's), `renewOnExpiry` and the restart attempt,
+  `window.setTimeout(…, CAUSE_SETTLING_MS)` becomes one state update that bumps a counter of cause-less renewals
+  (`setCount((count) => count + 1)`; the engineer names it). `renewalInFlight` is **not** cleared there: it stays held. The
+  gateway branch still returns `undefined`. The ladder's `null` branch is not one of them, and does not change.
+- **One effect runs the fallback.** It is declared **after** the `auth.error` effect, with the dependencies `[<the counter>,
+  beginReauthentication]`. A ref holds the counter value it last acted on. If the counter equals the ref, it does nothing.
+  Otherwise it records the counter in the ref, and queues a microtask that clears `renewalInFlight` and calls
+  `beginReauthentication()` with no cause.
+  - **Once per bump, not once per run.** `beginReauthentication` depends on `auth`, whose identity changes with every provider
+    state change, so the effect re-runs far more often than the counter moves. The ref turns those re-runs into no-ops.
+    StrictMode's double invocation at mount sees the counter at 0, equal to the ref, so nothing runs.
+  - **A microtask, not a call from the effect body.** The `auth.error` effect hands its cause over in a microtask, because
+    setting state synchronously inside an effect cascades renders. To come after it, the fallback must also be a microtask,
+    queued after it. A synchronous call from the effect body would run before the cause's microtask, and redirect first.
+  - **Declared after the `auth.error` effect.** Passive effects run in declaration order, so in the commit that carries both the
+    cause and the bump, the cause's microtask is queued first.
+- **Why the cause always wins.** The binding dispatches `ERROR` before its wrapper resolves `null` (spec A9). The `null`'s
+  continuation, and so the bump, runs in a microtask of the same task, and React batches the two updates into one render. At
+  worst the cause is committed earlier. Either way, when the fallback's microtask runs, the cause has already been classified and
+  a verdict is set, and the cause-less branch returns on it through its existing guard. If no cause was committed, the fallback
+  finds no verdict and asks for sign-in, as it did before.
+- **`CAUSE_SETTLING_MS` is removed**, with its comment block (`:21-24`). The comments that describe the wait are corrected where
+  they stand, trimmed to a short *why* or removed:
+  - the verdict ref's "the settling timeout" (`:99`);
+  - the `auth.error` effect's "a microtask is still far ahead of the cause-less fallback's wait" (`:288-291`), which now states
+    the ordering this design depends on;
+  - the restart attempt's "the cause-less fallback waits a beat" (`:344-352`);
+  - the gateway branch's "hold the guard as the restart path does" (`:209-210`).
+
+  The new effect carries one line of *why*: it is declared after the error effect so that a cause committed with the `null` is
+  classified first. None of the reviewer's `REVIEW-FIX` markers is kept, and no spec or issue number goes into source.
+
+The reviewer's commit-ordered diff (`fix2.diff`, in the scratch run `sr3304r4`) is this design. It passed 167 of 167 tests in the
+seven files it ran, in 298 s (`review_fix2.out`). It is a reference for the engineer, not a patch to apply: its comments must be
+rewritten to the rule above.
+
+**Why a timer is the wrong tool.** The fallback waits for an event, React committing the cause. A timer measures something else:
+elapsed wall-clock time. The two agree only while every commit is faster than the constant.
+- **Any constant loses to some commit.** How long a commit takes depends on the device, the garbage collector and the size of the
+  re-render, and the hook controls none of them. 250 ms lost to a 400 ms stall in every probe, and to load average about 99 in
+  T027's gate.
+- **A larger constant only moves the threshold.** It also delays the genuinely cause-less sign-in by the same amount on every
+  device. A constant cannot be both safe and prompt.
+- **`setTimeout(0)` and `requestAnimationFrame` are still clocks.** A zero timer is a task, and a task can run before React
+  flushes passive effects, which is exactly how the 250 ms timer won after a 400 ms render. Animation frames do not run in a
+  hidden page, or in jsdom.
+- **The commit can be observed directly**, through an effect, so waiting on it costs nothing. ADR-0150 drew the same lesson for
+  tests (wait on the condition, not on a count). This applies it to production code.
+
+**§IV.** No leg changes. This is session handling, not the event-to-overlay path. The cause-less fallback now comes one commit
+after a `null` rather than 250 ms after it.
 
 ### 3. `auth.ts`: the provider's timeout, once, and one retry ladder (revision 2; FR-004, FR-011)
 
@@ -246,6 +330,9 @@ keys must leave them green and unmodified.
 | *(rev. 4)* Wall refused while the library's renewal is out, which then fails | Wall mounted again (recoverable overwrote refused) | Not authorized |
 | *(rev. 4)* A ladder attempt, its own or a joined one, granted after a refusal | Wall mounted again; the verdict cleared | Not authorized; `renewal→recovered` logged and ignored |
 | *(rev. 4)* The cause logged for an answer reported through `auth.error` | `ErrorResponse` | The code: `invalid_grant`, `invalid_client`. A cause with no code keeps its name. |
+| *(rev. 5)* Wall refused or offline on the gateway renewal, the restart attempt or the expiry renewal, and the commit carrying the cause is slower than 250 ms | At `ba8835b5`: `signinRedirect` (the settling wait ran first). The same at the merge base, except that expiry had no renewal of its own there | Refused: not authorized. Offline: *recoverable*. Never a redirect, however slow the commit |
+| *(rev. 5)* Non-wall restart refused `User disabled`, slow commit | `signinRedirect` | Not authorized |
+| *(rev. 5)* A `null` that no cause follows (unreachable with the pinned binding) | Cause-less path after 250 ms | Cause-less path one commit later: one redirect, or "Session expired" while the guard is fresh |
 
 ### Alternatives rejected
 
@@ -301,6 +388,20 @@ keys must leave them green and unmodified.
   renewal is out: it waits for a reload (spec §Edge Cases).
 - *(rev. 4)* **A second unwrap loop inside `describeCause`.** That is the duplication review F7 removes. It reuses the classifier's
   reader instead.
+- *(rev. 5)* **Drop the fallback, and let the `auth.error` effect release the in-flight mark** (the review's first candidate,
+  `fix.diff`). It closes the race, but then a `null` with no cause never reaches sign-in. Five existing cases went red under it
+  (`review_fix.out`): `useSessionExpiry.test.ts`'s *…no cause ever arriving still redirects once settled*, and four
+  `App.test.tsx` cases (spec SC-022). A cause-less `null` is unreachable with the pinned binding, but it is specified, and those
+  cases are its guard.
+- *(rev. 5)* **Read `auth.error` in the `null` continuation.** It is still `undefined` there. That is why the wait was added in
+  the first place (the restart attempt's comment).
+- *(rev. 5)* **Raise the constant**, or use `setTimeout(0)` or `requestAnimationFrame`. See §2i: each is still a clock.
+- *(rev. 5)* **Quarantine the flaky guard.** That weakens a gate (ADR-0144), and the guard is right: the defect is real.
+- *(rev. 5)* **Commit the cause synchronously with `flushSync`.** The dispatch happens inside the binding's wrapper, where the hook
+  cannot reach it.
+- *(rev. 5)* **Commit the timer-forcing probes (R5, R6, G3, E2) as the reds.** They replace the hook's 250 ms timer with a
+  microtask, so they test the timer, not the property, and under the fix they have nothing to force. The stall models what
+  actually happens on a slow device, and it stays meaningful after the fix.
 
 ## Tests
 
@@ -543,6 +644,110 @@ That is eleven cases, all green at `2d86eb9f`.
 
 If the test-writer's rows differ from these, the counts follow the rows. The per-test reasons do not change.
 
+### Revision 5: a slow commit, the stall harness and R17 to R19
+
+**Colours.**
+- **Red** (new behaviour, observed failing three times at `ba8835b5`): R17 to R19.
+- **Characterisation** (green before and after, unmodified):
+  - the stall harness change: the adversarial file's 70 existing cases;
+  - the genuinely cause-less `null`: the five cases of spec SC-022;
+  - F-B: G5 and R16.
+- An R-test that arrives green is a phase-4 failure. A characterisation case that arrives red is a finding, not a test to adjust.
+  Either way, stop and report.
+
+**The evidence: the reviewer's probes.** The review ran these in a scratch copy (`sr3304r4`, not committed) against the real
+`react-oidc-context` 3.3.1 and `oidc-client-ts` 3.5.0. It ran three trees: the merge base `83590b35`, the head `ba8835b5`, and the
+head with the validated fix (`fix2.diff`, the design of §2i).
+- *400 ms stall*: a busy-wait in the render of the commit that carries `auth.error`. That is the stand-in wall's render on an
+  authenticated wall, and `ReconnectingScreen`'s first render on a restart.
+- *Forced*: the hook's 250 ms timer replaced by a microtask, which models the timer firing before the commit. It is deterministic,
+  but it mocks the hook's own constant, so it stays a probe (§Alternatives rejected).
+- *Redirect*: `signinRedirect` called once, and `expired→redirecting` logged. *Refused*: the not-authorized screen, and no
+  redirect. *Recoverable*: `renewal→recoverable` and no redirect, with the wall still mounted on the gateway path, and
+  "Reconnecting" on the restart path.
+
+| Probe | Path | Screen and answer | Commit | Base `83590b35` | Head `ba8835b5` | Head with the fix |
+|---|---|---|---|---|---|---|
+| R0 | restart | wall, `Token is not active` | no stall | refused | refused | refused |
+| R1 | restart | wall, `Token is not active` | 400 ms stall | **redirect** | **redirect** | refused |
+| R2 | restart | wall, `Token is not active` | 120 ms stall (control) | refused | refused | refused |
+| R3 | restart | wall, outage | 400 ms stall | **redirect** | **redirect** | recoverable |
+| R4 | restart | non-wall, `User disabled` | 400 ms stall | **redirect** | **redirect** | refused |
+| R5 | restart | wall, `Token is not active` | forced | **redirect** | **redirect** | refused |
+| R6 | restart | wall, `invalid_client` | forced | **redirect** | **redirect** | refused |
+| G0 | gateway | wall, `invalid_client` | no stall | refused | refused | refused |
+| G1 | gateway | wall, `invalid_client` | 400 ms stall | **redirect** | **redirect** | refused |
+| G2 | gateway | wall, outage | 400 ms stall | **redirect** | **redirect** | recoverable |
+| G3 | gateway | wall, outage | forced | **redirect** | **redirect** | recoverable |
+| E0 | expiry | wall, `Token is not active` | no stall | redirect *(no expiry renewal at base)* | refused | refused |
+| E1 | expiry | wall, `Token is not active` | 400 ms stall | redirect *(no expiry renewal at base)* | **redirect** | refused |
+| E2 | expiry | wall, `Token is not active` | forced | redirect *(no expiry renewal at base)* | **redirect** | refused |
+| PROBE-1r4 | gateway, then the ladder | non-wall, `User disabled`, then outage, then `Token is not active` | no stall | ends refused, but the stand-in is mounted again, and the ladder sends 1 request while refused | refused; never mounted again; no ladder request | as head |
+| PROBE-2 | gateway, then the ladder | wall, `invalid_client`, then outage | no stall | ends refused, but the stand-in is mounted again once, and the revoked client gets 1 more request | refused; never mounted again; no request | as head |
+| PROBE-4 | library's renewal | wall, `invalid_client` | no stall | logged `invalid_client`, then `ErrorResponse` | `invalid_client` twice | as head |
+
+How to read it:
+- **F-A is pre-existing on the restart and gateway paths.** Probes R1, R3 to R6 and G1 to G3 redirect at base and at head alike.
+- **At base, the E rows fail for a different reason.** There is no expiry renewal at base, so the expiry event itself redirects
+  (premise 3b, FR-005). At head, probe E0 is fixed and only the slow or forced commit still redirects. Spec 516 carried the wait into
+  `renewOnExpiry`.
+- **The threshold is the wait.** Probe R2's 120 ms stall is clean everywhere.
+- **The fix closes every row, and moves nothing else.** Every no-stall probe (R0, G0, E0) and every revision-4 probe reads the same
+  under the fix as at head.
+- **Repeated.** Probes R0, R1, R2, R5, G1 and E2 ran three more times at head, with identical results each time (`repeat.jsonl`). Probe E1 ran
+  once. T030 observes R17 to R19 three times each.
+
+The probe IDs in this table are the review's own, not this plan's R and G tests. The committed reds are probes G1, R1 and E1,
+renumbered because this plan already has an R1 and a G1: probe G1 becomes **R17**, probe R1 becomes **R18**, and probe E1 becomes
+**R19**. Each redirects at head. The offline probes (R3, G2) take the same fallback with a different cause. They are evidence for
+spec US2 scenario 11, not committed cases.
+
+**The stall harness change (declared; characterisation).** In `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`:
+1. A hoisted stall record, `{ ms: 0, fired: false }`, and a hoisted busy-wait.
+2. `WallStandIn`, in the existing router mock, reads `useAuth()`, as production's wall pages do. When `stall.ms > 0`,
+   `stall.fired` is false and `auth.error` is set, it marks the stall fired and busy-waits `stall.ms` during render. Its mount
+   counting does not change.
+3. `./features/auth/ReconnectingScreen` is mocked with a wrapper over the **real** component, through `importOriginal`. On a render
+   with `stall.ms > 0` and the stall not yet fired, it marks the stall fired and busy-waits. It always renders the real screen with
+   the same props, so every existing case sees the same DOM, *Try now* included.
+4. Only the new block sets `stall.ms`. The block resets the record in its own `beforeEach` and `afterEach`, so the stall is inert
+   for the 70 existing cases. The top-level `beforeEach` and `afterEach` are not edited.
+
+The file's own `CAUSE_SETTLING_MS` (`:55`) and `outlastTheSettlingFallback` are the test's waits for an asserted absence, not the
+hook's constant. They stay as they are. A wait 250 ms longer than the fallback now needs still rules out the late redirect
+(ADR-0150), and editing them would edit helpers whose stability this revision's gate measures.
+
+The reviewer's probe harness (`header.tsx`, `harness.tsx`) is the model. Its `ReconnectingScreen` mock replaced the real screen;
+this one must wrap it.
+
+**R17 to R19**, in a new `describe` inside the top-level block: *A slow commit cannot let the cause-less fallback pre-empt the
+cause*. They use real timers, as the whole file does. Jitter does not matter, because none of them reaches the ladder.
+
+| ID | Story | Test name | Setup → action → assertion | Colour at `ba8835b5` |
+|---|---|---|---|---|
+| **R17** | US2 (FR-013) | `A wall whose gateway renewal is refused stays not authorized when the commit that carries the cause is slow` | Wall; `automaticSilentRenew: false`; `expiresInSeconds: 3600`; token → `revokedClient`. Render, and settle on the stand-in. Set `stall.ms` to 400. `renewSession()` resolves `undefined`. Settle on a redirect or `identity-not-authorized`, then `outlastTheSettlingFallback()`. Assert, in this order: `stall.fired` is true; then `expectNeverRedirectedAndStillRefused()`. | **Red**: `signinRedirect` called once (probe G1). |
+| **R18** | US2 (FR-013) | `A wall whose restart attempt is refused stays not authorized when the commit that carries the cause is slow` | `startRestart({ wall: true })`; token → `refusal(SESSION_ENDED)`; `stall.ms` 400, set **before** render (it fires in `ReconnectingScreen`, which the commit carrying the unclassified cause renders). Render; `settleOnAnOutcome()`; `outlastTheSettlingFallback()`. Assert as R17. | **Red**: `signinRedirect` called once (probe R1). |
+| **R19** | US2 (FR-013) | `A wall whose expiry renewal is refused stays not authorized when the commit that carries the cause is slow` | Wall; `automaticSilentRenew: true`; `expiresInSeconds: 3`; token → `byBound({ unbounded: hold, bounded: refusal(SESSION_ENDED) })`. Count `accessTokenExpired` with a test-owned listener. Render; settle on the stand-in; set `stall.ms` to 400. Settle on the expired count being above 0, then on a redirect or `identity-not-authorized`; `outlastTheSettlingFallback()`. Assert as R17. | **Red**: `signinRedirect` called once (probe E1). |
+
+- **The assertion order matters.** `stall.fired` comes first, so that a stall that never happened fails loudly instead of letting
+  a case pass with nothing tested. `expectNeverRedirectedAndStillRefused()` is the file's existing helper. Its first line asserts
+  `signinRedirect` was not called, so the red reads `expected "signinRedirect" to not be called at all, but actually been called
+  1 times`.
+- **Settling (ADR-0150).** Each case settles on a condition: the outcome, a test-owned event count, or DOM text. Its only fixed
+  wait is the file's asserted absence, `outlastTheSettlingFallback()`. Every `waitFor` carries the file's `SETTLE` bound. Wrap
+  nothing in `.catch(() => undefined)`, as the probe's E1 did: a settle that fails must fail the case.
+- **Why 400 ms.** It has to exceed the removed 250 ms wait, with margin, for the red at head. Under the fix the outcome does not
+  depend on it, and that is the property under test. The counterfactual in T033 shows that the three cases detect the timer.
+
+**Expected counts.**
+
+| File | At `ba8835b5`, after T029 and T030 | After T031 and T032 |
+|---|---|---|
+| Adversarial file | 73 cases: 3 red (R17 to R19), 70 green | 73 green |
+| Frozen file | 15 green, unchanged | 15 green |
+| `identityFailure.test.ts` | 34 green, unchanged | 34 green |
+| Whole app | 580: 3 red, 577 green | 580 green |
+
 ### Adversarial pass (test-adversary), new file `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
 
 Same harness, own file. Each probe is written to expose a problem:
@@ -593,6 +798,10 @@ The worktree has `node_modules` (`pnpm install --frozen-lockfile` was run at the
 The spec's *Independent end-to-end test procedure*, on the dev stack, as an ad-hoc Playwright script (not committed), written up on
 the PR with before and after observations where practical. No latency figure: no §IV leg changes.
 
+*(Revision 5.)* No new step. A commit slower than 250 ms cannot be produced on demand in a browser without instrumenting the page,
+and that instrumentation would be R17 to R19 again. They discharge FR-013 against the real binding. If the lead re-runs T011's
+step 3 as a smoke check of the changed `null` branches, it goes on the PR as an addition to T011's note.
+
 ## Phase 6 reviewers
 
 - `frontend-reviewer`:
@@ -608,6 +817,14 @@ the PR with before and after observations where practical. No latency figure: no
   - *(revision 4)* `describeCause` reuses the classifier's reader and keeps the name fallback. `descriptionOf` and `codeOf` are one
     walk. The cause-less guard and `describeCause` each carry a one-line why. The `auth.ts` comment names what the timeout bounds.
   - *(revision 4)* R12 to R16 and G5 edit no existing case or helper, and the classifier's unit cases use real `ErrorResponse`s.
+  - *(revision 5)* §2i: no `CAUSE_SETTLING_MS` and no timer is left on a `null` branch. The fallback effect is declared after the
+    `auth.error` effect, acts once per bump whatever its re-runs, and queues a microtask rather than calling from the effect
+    body. `renewalInFlight` stays held until that microtask runs. The ladder's `null` branch is unchanged. The comments that
+    described the wait are corrected, and no `REVIEW-FIX` marker survives.
+  - *(revision 5)* The stall harness change is inert while `stall.ms` is 0, wraps the real `ReconnectingScreen` rather than
+    replacing it, and touches neither top-level hook. R17 to R19 assert that the stall fired before anything else.
+  - *(revision 5)* F-B: `describeCause` returns a string by construction, and its results for string, empty and missing names
+    are unchanged.
 - `security-reviewer`:
   - no credential prompt can now reach a wall, or a disabled account's screen;
   - the description match fails toward today's behaviour (A1);
@@ -622,6 +839,9 @@ the PR with before and after observations where practical. No latency figure: no
     and PROBE-2 are closed by R12 and R13, and A7 now has one route only.
   - *(revision 4)* `describeCause` is still the only serialiser of a cause, and it emits only a code or an error's name, never the
     error's `form`.
+  - *(revision 5)* No route is left by which a cause-less fallback acts before a cause that was committed with its `null`, on the
+    restart, gateway or expiry path, so a slow commit cannot send a refused or offline wall to sign-in. The ordering rests on
+    spec A9; check that the reds drive the real binding, so a binding upgrade that broke it would fail them.
 
 ## Follow-ups (for the orchestrator to file; not part of this slice)
 

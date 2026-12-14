@@ -25,6 +25,17 @@ T010 now depends on T018, and names the formatting command correctly.
 
 T012 stays open until its reviewers have seen the revision-4 delta.
 
+**Revision 5** (2026-12-14) adds T029 to T033, after the security re-review of `ba8835b5` (`_lane/review_3304.md`, section
+*Revision 4 security re-review*):
+- T029 (test-writer): the stall harness change, characterisation;
+- T030 (test-writer): R17 to R19, red;
+- T031 (frontend-engineer): the fallback waits for the commit, not the clock (FR-013);
+- T032 (frontend-engineer): `describeCause` returns a string by construction (F-B), characterisation;
+- T033: the gate, with a stability check and a counterfactual.
+
+It also ticks T019 to T021, which landed in revision 4 (`253af18d` holds T019 and T020; `16cdc2d0` is T021). T012 now waits
+for the revision-5 delta as well.
+
 **Board**: `gh issue view 3304` lists no project from this session, probably because the token lacks `read:project`. The lane's
 pick found the issue eligible. Confirm the card on Project #13 before claiming the phase-3 gate.
 
@@ -44,7 +55,8 @@ for the reason plan §Tests gives, and be quoted verbatim in the PR:
 - *(revision 3)* for FR-012, on `ac9fd6fb`:
   - the adversarial case *A wall whose token expires while discovery hangs ends the renewal its expiry starts within the bound*;
   - R11;
-- *(revision 4)* for FR-010 and FR-009, on `2d86eb9f`: R12 to R16.
+- *(revision 4)* for FR-010 and FR-009, on `2d86eb9f`: R12 to R16;
+- *(revision 5)* for FR-013, on `ba8835b5`, three times each: R17 to R19.
 
 An R-test that arrives green is a phase-4 failure: stop and report, and do not adjust it. The rest are guards, green before and
 after: G1 to G4, the adversarial file's guards (the `f01` guard included), and every existing test.
@@ -55,6 +67,11 @@ after: G1 to G4, the adversarial file's guards (the `f01` guard included), and e
 - the existing tests that cover T024 to T026.
 
 A characterisation case that arrives red is a finding: stop and report.
+
+**Revision 5's characterisation work** must be green before its change and pass unmodified after it:
+- the adversarial file's 70 existing cases, across T029's harness change;
+- the five cause-less-`null` cases of spec SC-022, across T031;
+- G5 and R16, across T032.
 
 **Never touched by the engineer**: `App.sessionExpiry.test.tsx`, `App.sessionExpiry.adversarial.test.tsx`, `App.test.tsx`,
 `App.boundary.test.tsx`, `app/useSessionExpiry.test.ts`, `app/identityFailure.test.ts`, `app/retrySchedule.test.ts`,
@@ -245,13 +262,20 @@ function, and T009's interactive branch relies on T008's transition-aware recove
       - **Ran at `2d86eb9f`** (`.claude/worktrees/_lane/review_3304.md`): no blocker. Its dispositions are revision 4, T019 to T028.
       - **Before ticking**: the same reviewers see the revision-4 delta, against plan §Phase 6 reviewers' revision-4 items. Depends on
         T027.
+      - **Revision-4 delta, security re-review at `ba8835b5`**: S1 and S2 closed. Its dispositions are revision 5, T029 to T033.
+        The review file records no frontend re-review of that delta.
+      - **Before ticking**: `security-reviewer` sees the revision-5 delta (T029 to T032), and `frontend-reviewer` sees the
+        revision-4 and revision-5 deltas together (T019 to T032). Both review against plan §Phase 6 reviewers' items for those
+        revisions. Depends on T033.
 
 ## Phase 6 return: revision 4
 
 Each task is one commit that builds on its own. The engineer receives the verbatim output of T019, T020 and T021 as its brief.
 It may not edit, skip or relax any test in them, or any earlier test.
 
-- [ ] **T019** [US1, US3] (test-writer) **Red: a refusal is final** (plan §Revision 4; FR-010). **Colour: red.**
+- [x] **T019** [US1, US3] (test-writer) **Red: a refusal is final** (plan §Revision 4; FR-010). **Colour: red.** Done with T020
+      as one commit, `253af18d`. The three runs are in `.claude/worktrees/_lane/red_3304.txt`, section *rev 4*, not in a separate
+      file: 10 red and 2 green each time.
       - In `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`, add the block *A refusal is final for the life of the
         page*, inside the top-level `describe`. It holds R12, R13 (two rows), R14 and R15 (two rows), as the plan's table specifies.
       - New file-scope helpers only (for example `revokedClient`), declared in the commit body. Edit no existing case or helper.
@@ -267,8 +291,8 @@ It may not edit, skip or relax any test in them, or any earlier test.
 
       Commit as `test(kiosk-web): …`, with the reds quoted in the body. **Touches**: that one file. **Gate**: 6 red, three times, for
       the stated reasons; 58 existing cases green. Starts from `2d86eb9f`.
-- [ ] **T020** [US1] (test-writer) **Red: the logged cause names the code, and its guard** (plan §Revision 4; FR-009). **Colour:
-      red for R16, characterisation for G5.**
+- [x] **T020** [US1] (test-writer) **Red: the logged cause names the code, and its guard** (plan §Revision 4; FR-009). **Colour:
+      red for R16, characterisation for G5.** Done in `253af18d`, with T019.
       - In the same file, add the block *The resilience log names the cause*: R16 (four rows) and G5 (two rows).
       - A file-scope reader for the logged entries' `cause` is allowed. Edit nothing that exists.
       - Run the block on `2d86eb9f` three times, verbatim, appended to the same lane file. Expected every time:
@@ -278,8 +302,8 @@ It may not edit, skip or relax any test in them, or any earlier test.
 
       Commit as `test(kiosk-web): …`. **Touches**: that one file. **Gate**: 4 red and 2 green, three times. Depends on T019 (same
       file).
-- [ ] **T021** [P] [US1] (test-writer) **Characterisation: `classifyRenewalFailure`'s own cases** (plan §Revision 4; review F8).
-      **Colour: characterisation.**
+- [x] **T021** [P] [US1] (test-writer) **Characterisation: `classifyRenewalFailure`'s own cases** (plan §Revision 4; review F8).
+      **Colour: characterisation.** Done in `16cdc2d0`.
       - In `apps/kiosk-web/src/app/identityFailure.test.ts`, add the `describe` *A spent session is told apart by its code, its
         description and the grant*, with the plan's eleven cases. Use real `ErrorResponse`s, and a local copy of the binding-shape
         wrapper. Edit no existing case.
@@ -368,6 +392,111 @@ It may not edit, skip or relax any test in them, or any earlier test.
 
       Write it on the PR as an addition to T011's note. Depends on T027.
 
+## Phase 6 return: revision 5
+
+Each task is one commit that builds on its own, starting from this revision's spec commit on top of `ba8835b5`. The engineer
+receives T029's and T030's verbatim output as its brief. It may not edit, skip or relax any test in them, or any earlier test.
+
+- [ ] **T029** (test-writer) **The stall, as a declared harness change** (plan §Revision 5). **Colour: characterisation.** In
+      `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx` only, make the four changes plan §Revision 5 lists:
+      1. a hoisted stall record and busy-wait;
+      2. `WallStandIn` reads `useAuth()` and stalls once on a render where `auth.error` is set;
+      3. `ReconnectingScreen` is wrapped, through `importOriginal`, so it can stall once while still rendering the real screen;
+      4. nothing sets the stall yet.
+
+      Edit no case, no other helper, and neither top-level hook.
+      - Run the whole file before the change and after it, against `ba8835b5`'s production code, and quote both runs. Expected:
+        70/70 each.
+      - *The restart attempt refused for a wall whose grant ended ends not authorized* may fail with a redirect under load. That is
+        F-A itself, not the harness. Quote it with the load average (`uptime`), and re-run the file once. Any other failure is a
+        finding: stop and report.
+
+      Commit as `test(kiosk-web): …`, declaring the harness change and its reason in the body. **Touches**: that one file. **Gate**:
+      70/70 before and after, unmodified. Starts from this revision's spec commit.
+- [ ] **T030** [US2] (test-writer) **Red: a slow commit cannot let the cause-less fallback pre-empt the cause** (plan §Revision 5;
+      FR-013; spec SC-021). **Colour: red.**
+      - In the same file, add the block *A slow commit cannot let the cause-less fallback pre-empt the cause*, inside the
+        top-level `describe`. It holds R17 (gateway), R18 (restart) and R19 (expiry), exactly as the plan's table specifies.
+      - Each case resets the stall record in the block's own `beforeEach` and `afterEach`, asserts `stall.fired` first, and then
+        calls `expectNeverRedirectedAndStillRefused()`. No `.catch(() => undefined)` around a settle.
+      - Run the block (`-t 'A slow commit'`) against `ba8835b5`'s production code three times. Append the output verbatim to
+        `.claude/worktrees/_lane/red_3304.txt`, under *rev 5*. Expected every time: 3 red, each reading `expected
+        "signinRedirect" to not be called at all, but actually been called 1 times`.
+      - A red for any other reason is not the red asked for: `stall.fired` false, a settle timing out, a stray request, or a leak
+        from the test before. Fix the setup, declare it, and re-run. A case that arrives green: stop and report.
+      - Then run the whole file once: 70 green and 3 red.
+
+      Commit as `test(kiosk-web): …`, with the reds quoted in the body. **Touches**: that one file. **Gate**: 3 red, three times,
+      for the stated reason; the 70 existing cases green. Depends on T029 (same file).
+- [ ] **T031** [US2] (frontend-engineer) **The cause-less fallback waits for the commit, not the clock** (plan §2i; FR-013).
+      **Colour: red, made green** (T030's fix). Spec SC-022's five cases are characterisation across it. In
+      `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
+      - The three `null` branches each bump a counter held in state, in place of `window.setTimeout(…, CAUSE_SETTLING_MS)`. They
+        are the gateway renewer (`:211-214`), `renewOnExpiry` (`:243-246`) and the restart attempt (`:353-356`). Each leaves
+        `renewalInFlight` held.
+      - One effect, declared **after** the `auth.error` effect, acts once per bump; a ref holds the value it last acted on. It
+        queues a microtask that clears `renewalInFlight` and calls `beginReauthentication()` with no cause.
+      - Remove `CAUSE_SETTLING_MS` and its comment block. Correct the four comments plan §2i lists. Give the new effect one line
+        of *why*. Keep no `REVIEW-FIX` marker, and put no spec or issue number in source.
+
+      Change nothing else: not `beginReauthentication`, not the `auth.error` effect's code (only its comment, one of the four),
+      not the ladder or its `null` branch, not single flight, and no log transition name.
+      - **Before the change**, run SC-022's five cases (`app/useSessionExpiry.test.ts`, `App.test.tsx`) and quote them green.
+      - Expected green: R17, R18 and R19.
+      - Must stay green and unmodified:
+        - SC-022's five cases;
+        - `useSessionExpiry.test.ts`'s *a renewal that resolves null and then reports invalid_grant ends refused and never
+          redirects*;
+        - R1 to R16, G1 to G5 and the `f01` guard;
+        - every adversarial case, and the frozen file.
+
+      Commit as `fix(kiosk-web): …`. **Touches**: that one file. **Gate**: the cases above; typecheck and lint clean on the
+      commit. Depends on T030.
+- [ ] **T032** [US1] (frontend-engineer) **`describeCause` returns a string by construction** (plan §2h; FR-009; review F-B).
+      **Colour: characterisation.** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only, the name fallback reads `name` as
+      `unknown`. It returns it only when `typeof name === 'string'` and it is not empty, and `'unknown'` otherwise. No `as Error`
+      cast is left on that path. Change nothing else in `describeCause`: the non-object rule, the code reader, and the one-line
+      *why* all stay.
+      - Run the block *The resilience log names the cause* (R16 ×4, G5 ×2) before the change and after it, and quote both runs:
+        6/6 each, unmodified.
+      - An assertion that would need editing means the behaviour moved: stop.
+
+      Commit as `refactor(kiosk-web): …`. **Touches**: that one file. Depends on T031 (same file).
+- [ ] **T033** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
+      counterfactual re-observes T030's red.
+      - Frozen file (`App.sessionExpiry.test.tsx`), three runs: 15/15 each.
+      - The full kiosk-web suite: 580/580, or the count after T029 and T030. `identityFailure.test.ts` is 34/34 within it.
+      - **Stability**: run the whole adversarial file five times in a row, under the machine's load at the time. Record `uptime`
+        before each run. Expected: 73/73 every time, with **zero failures**. These five runs also serve as the file's three gate
+        runs.
+        - A failure is quoted verbatim, and the gate is not met: stop and report. Do not re-run to collect five clean runs out of
+          more.
+        - The earlier allowance for a stall artefact ("re-run that file alone") does not apply here. The flake this revision
+          removes was read as one.
+      - **Counterfactual**: on top of T032, put the 250 ms wait back by reversing T031 in the working tree only:
+        `git show <T031> -- apps/kiosk-web/src/app/useSessionExpiry.ts | git apply -R`, or by hand at the three sites if that
+        does not apply.
+        - Run R17 to R19 once. Expected: all three red, each with `signinRedirect` called once.
+        - Restore the file with `git checkout -- apps/kiosk-web/src/app/useSessionExpiry.ts`, and confirm `git status` is clean.
+          Nothing from the counterfactual is committed.
+      - **Unmodified**: `git diff --stat <T030> HEAD -- 'apps/kiosk-web/*.test.ts' 'apps/kiosk-web/*.test.tsx'` is empty (a
+        plain pathspec's `*` also matches `/`). Every other pre-existing test is unmodified since its own commit, and the
+        adversarial file changed only in T029 and T030.
+      - `lint`, `typecheck` and `build` (`pnpm --filter @smart-sentinel-eye/kiosk-web …`) are clean. So is prettier on the
+        changed files, or `pnpm format:check` from the repository root.
+      - **Per commit**: this revision's spec commit and T029 to T032 each typecheck and lint on their own, for example
+        `git rebase --exec 'pnpm --filter @smart-sentinel-eye/kiosk-web typecheck && pnpm --filter @smart-sentinel-eye/kiosk-web lint' ba8835b5`.
+        T030 leaves its three reds failing until T031 lands ("Builds is not passes", CLAUDE.md). The suite must be green from
+        T031 on.
+      - Never `--no-verify`.
+      - For the PR body, quote:
+        - T030's reds;
+        - T029's and T032's before-and-after greens;
+        - the five stability runs, with their load averages;
+        - the counterfactual.
+
+      Depends on T032.
+
 ## Dependencies and parallelism
 
 ```
@@ -396,6 +525,17 @@ T021 [P] ──────┘
 - **T024, T025 and T026 own disjoint files** (`identityFailure.ts`, `useSessionExpiry.ts` and `auth.ts`), and all three follow
   T023. T024 must follow T023, because T023 exports the reader that T024 reshapes.
 - **Order**: red tests, then characterisation, then the fixes, then the refactor and the comments, then the gate.
+
+Revision 5:
+
+```
+T029 → T030 → T031 → T032 → T033 → T012's revision-5 delta review
+```
+
+- **Nothing in revision 5 is `[P]`.** T029 and T030 share the adversarial file. T031 and T032 share `useSessionExpiry.ts`.
+- **T031 needs T030's output** as its brief. T032 follows T031 because they share a file; its change is independent of T031's.
+- **No foundational task.** Every task is inside `apps/kiosk-web`, and nothing touches `Shared.Kernel`, `Shared.Contracts`,
+  the AppHost or `apps/shared`.
 
 ## Follow-ups (for the orchestrator to file; not tasks of this slice)
 
