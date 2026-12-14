@@ -42,15 +42,8 @@ const redirectGuardIsFresh = (): boolean => {
  */
 export const hasBeenAuthenticated = (): boolean => window.localStorage.getItem(WAS_AUTHENTICATED_STORAGE_KEY) !== null;
 
-/**
- * Enough of a cause to diagnose it later, and no more.
- *
- * <p>
- * Goes to the resilience log, never to the wall (FR-009 and FR-010). The
- * provider's own wording is what a screen shows today — "Failed to fetch" — and
- * it means nothing to the person reading it.
- * </p>
- */
+// The only place a cause becomes text: the library's error keeps the posted form, refresh token included.
+// Goes to the resilience log, never to the wall.
 const describeCause = (cause: unknown): string => {
   if (typeof cause !== 'object' || cause === null) return String(cause);
 
@@ -183,6 +176,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
         return;
       }
 
+      // A caller with no cause must not pre-empt the cause that is on its way.
       if (renewalInFlight.current || verdict.current !== undefined) {
         return;
       }
