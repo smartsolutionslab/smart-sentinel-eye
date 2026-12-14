@@ -19,7 +19,7 @@ export interface LayoutGridProps {
   layoutIdentifier: string;
   /**
    * Called instead of navigating to the picker when this layout becomes
-   * unavailable (archived, or loaded with no Published revision). Defaults
+   * unavailable: a read of it finds no Published revision. Defaults
    * to `navigate('/')`, so `CellPage` — which doesn't pass this — is
    * completely unchanged. `WallPage` (spec 258 PD-6) passes a no-op: a wall
    * does not auto-advance off itself, it stays put showing this component's
@@ -72,10 +72,8 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
   }, [navigate, onUnavailable]);
 
   const getToken = useLatestAccessToken(auth.user?.access_token);
-  const { data, isLoading, error, refetch, published, tiles, items, wallCredential, wallFab } = useLayoutData(
-    layoutIdentifier,
-    auth.user?.access_token,
-  );
+  const { data, isLoading, error, refetch, rereadLayout, published, tiles, items, wallCredential, wallFab } =
+    useLayoutData(layoutIdentifier, auth.user?.access_token);
 
   // Spec 045: the wall's playout control loop. Only this page sees every tile,
   // which is why the decision lives here and the actuation lives in the tile.
@@ -93,9 +91,15 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
   const { degraded } = useLayoutLifecycle({
     accessTokenFactory: () => auth.user?.access_token ?? '',
     enabled: auth.isAuthenticated,
+    // A frame cannot tell a republish from a withdrawal; the re-read's answer decides, through the effect below.
+    onPublished: (message) => {
+      if (message.layout === layoutIdentifier) {
+        rereadLayout();
+      }
+    },
     onArchived: (message) => {
       if (message.layout === layoutIdentifier) {
-        handleUnavailable();
+        rereadLayout();
       }
     },
     ...overlayHub.handlers,
