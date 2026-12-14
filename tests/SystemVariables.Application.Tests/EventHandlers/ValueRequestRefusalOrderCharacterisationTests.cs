@@ -308,7 +308,7 @@ public class ValueRequestRefusalOrderCharacterisationTests
         CapturingLogger<SystemVariableValueRequestedV1Handler> Logger,
         IReadOnlyList<VariableValueChangedDomainEvent> Changes);
 
-    private sealed class RecordingDedupStore(bool reserves) : IVariableValueRequestDedupStore
+    internal sealed class RecordingDedupStore(bool reserves) : IVariableValueRequestDedupStore
     {
         public List<string> Calls { get; } = [];
 
@@ -319,6 +319,18 @@ public class ValueRequestRefusalOrderCharacterisationTests
             CancellationToken cancellationToken)
         {
             Calls.Add($"{fab.Value}|{variableName}|{causingEventIdentifier}");
+            return Task.FromResult(reserves);
+        }
+
+        public Task<bool> TryReserveAsync(
+            FabIdentifier fab,
+            string variableName,
+            Guid rule,
+            Guid causingEventIdentifier,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls.Add($"{fab.Value}|{variableName}|{rule}|{causingEventIdentifier}");
             return Task.FromResult(reserves);
         }
     }

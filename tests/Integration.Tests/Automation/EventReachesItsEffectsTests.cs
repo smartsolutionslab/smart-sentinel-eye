@@ -250,6 +250,38 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
             "80", "a redelivered event changed the value a second time");
     }
 
+    /// <summary>
+    /// Two Active rules write one variable from one event. Both requests share the
+    /// fab and the causing event, so a dedup keyed on those alone applies the first
+    /// and drops the second, leaving the earlier-declared rule's value standing.
+    /// </summary>
+    [Fact]
+    public async Task Two_rules_setting_one_variable_from_one_event_both_apply_and_the_later_declared_rule_wins()
+    {
+        using var variables = await aspire.CreateAdminClientAsync("system-variables");
+        using var rules = await aspire.CreateAdminClientAsync("automation");
+
+        var variable = $"two{Guid.NewGuid():N}"[..16];
+        await DefineVariableAsync(variables, variable, "0");
+        var initialVersion = await VariableRequests.VersionAsync(variables, variable);
+
+        await ActivateRuleAsync(rules, variable, valueExpression: "50");
+        await ActivateRuleAsync(rules, variable, valueExpression: "75");
+
+        await plant.PublishAsync("PlcCycleStart", cycleTime: 10);
+        output.WriteLine("published one event that matches both rules");
+
+        var (version, value) = await WaitForVersionAndValueAsync(
+            variables, variable, initialVersion + 2, expected: "75");
+
+        (version - initialVersion).ShouldBeGreaterThanOrEqualTo(
+            2,
+            $"only one rule's request was applied. Last observed: version {version}, value {value ?? "<absent>"}");
+        value.ShouldBe(
+            "75",
+            $"the later-declared rule's value did not stay. Last observed: version {version}, value {value ?? "<absent>"}");
+    }
+
     // ---- arranging -----------------------------------------------------------
 
     private static async Task DefineVariableAsync(HttpClient variables, string name, string initial)
@@ -280,7 +312,10 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
     /// </para>
     /// </summary>
     private static Task<string> ActivateRuleAsync(
-        HttpClient rules, string variable, string triggerKind = "PlcCycleStart")
+        HttpClient rules,
+        string variable,
+        string triggerKind = "PlcCycleStart",
+        string valueExpression = "100 - $.payload.cycleTime * 2")
     {
         var name = $"reach{Guid.NewGuid():N}"[..18];
 
@@ -292,7 +327,7 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
             predicate = "$.payload.cycleTime <= 30",
             actionType = "SetVariableValue",
             variableName = variable,
-            valueExpression = "100 - $.payload.cycleTime * 2",
+            valueExpression,
             overlayIdentifier = (Guid?)null,
             durationMs = (int?)null,
         });
@@ -383,6 +418,34 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
 
         output.WriteLine($"{name} never reached {expected}; last seen {observed ?? "<absent>"}");
         return observed;
+    }
+
+    private async Task<(int Version, string? Value)> WaitForVersionAndValueAsync(
+        HttpClient variables, string name, int minimumVersion, string expected)
+    {
+        var deadline = DateTimeOffset.UtcNow + EffectDeadline;
+        var version = 0;
+        string? value = null;
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var fetched = await variables.GetAsync($"/system-variables/{name}");
+            if (fetched.IsSuccessStatusCode)
+            {
+                var body = await fetched.Content.ReadFromJsonAsync<JsonElement>();
+                version = body.GetProperty("version").GetInt32();
+                value = body.TryGetProperty("value", out var current) ? current.GetString() : null;
+                if (version >= minimumVersion && value == expected)
+                {
+                    break;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+        }
+
+        output.WriteLine($"{name} at version {version} = {value ?? "<absent>"}");
+        return (version, value);
     }
 
     /// <summary>
