@@ -104,7 +104,24 @@ const LAYOUT_A = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const LAYOUT_B = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 const CAMERA_ID = '11111111-1111-1111-1111-111111111111';
 
-function chainOf(layoutIdentifier: string, version: number) {
+interface DraftShape {
+  grid: { rows: number; cols: number };
+  tiles: Array<{
+    cameraIdentifier: string;
+    overlayIdentifier: null;
+    row: number;
+    col: number;
+    rowSpan: number;
+    colSpan: number;
+  }>;
+}
+
+const SINGLE_TILE: DraftShape = {
+  grid: { rows: 1, cols: 1 },
+  tiles: [{ cameraIdentifier: CAMERA_ID, overlayIdentifier: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 }],
+};
+
+function chainOf(layoutIdentifier: string, version: number, draft: DraftShape = SINGLE_TILE) {
   return {
     layoutIdentifier,
     version,
@@ -112,7 +129,20 @@ function chainOf(layoutIdentifier: string, version: number) {
     name: 'Layout',
     createdAt: '2026-05-27T10:00:00Z',
     createdBy: '22222222-2222-2222-2222-222222222222',
-    revisions: [],
+    revisions: [
+      {
+        revisionIdentifier: '00000000-0000-0000-0000-000000000001',
+        revisionNumber: 1,
+        state: 'Draft',
+        gridRows: draft.grid.rows,
+        gridCols: draft.grid.cols,
+        tiles: draft.tiles,
+        createdAt: '2026-05-27T10:00:00Z',
+        createdBy: '22222222-2222-2222-2222-222222222222',
+        publishedAt: null,
+        archivedAt: null,
+      },
+    ],
   };
 }
 
@@ -462,11 +492,9 @@ describe('LayoutEditorDialog — the chain is re-read for the layout actually be
         <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={targetA} />
       </Provider>,
     );
-    await act(async () => {
-      await Promise.resolve();
+    await waitFor(() => {
+      expect(layoutACalls).toBe(2);
     });
-
-    expect(layoutACalls).toBe(2);
     expect(screen.getByRole('button', { name: /^save draft$/i })).toHaveAttribute('aria-disabled', 'true');
 
     const user = userEvent.setup();
