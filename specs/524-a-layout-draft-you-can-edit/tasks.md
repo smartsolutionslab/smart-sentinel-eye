@@ -451,7 +451,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-1: Baseline (orchestrator)
 
-- [ ] **T025** [US1] **Baseline on `0bc8624c`.**
+- [x] **T025** [US1] **Baseline on `0bc8624c`.**
   - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
   - With a clean tree, run the same commands as T012:
     - `pnpm install --frozen-lockfile`;
@@ -465,7 +465,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-2: Characterisation, commit A3 (test-writer)
 
-- [ ] **T026** [US1] **The new file's fixture, and C4.**
+- [x] **T026** [US1] **The new file's fixture, and C4.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogNotDraft.test.tsx` (new). **Colour**: characterisation.
   - Build the fixture exactly as plan §Tests "Revision 3: one new file". Write **C4** with the name, steps and assertions in plan
     §Tests "Revision 3: characterisation". Use only queries that exist on `0bc8624c`: no `layout-not-draft-notice` handle.
@@ -483,7 +483,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-3: Reds, commit B3 (test-writer)
 
-- [ ] **T027** [US1] **R15-R19, red.**
+- [x] **T027** [US1] **R15-R19, red.**
   - **Role**: test-writer. **Files**: `LayoutEditorDialogNotDraft.test.tsx` (append only). **Colour**: red.
   - Write R15-R19 with the names, steps and assertions in plan §Tests "Revision 3: red", in the assertion order the plan gives,
     because R17's first assertion is the discriminating one. Wait on conditions only (ADR-0150).
