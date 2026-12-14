@@ -503,7 +503,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-4: Fix, commit C3 (frontend-engineer)
 
-- [ ] **T028** [US1] **The notice is announced and describes a blocked Save; a recovered Retry lands on it; the designer is
+- [x] **T028** [US1] **The notice is announced and describes a blocked Save; a recovered Retry lands on it; the designer is
   busy while it waits.**
   - **Role**: frontend-engineer. **Colour**: n/a (it turns the reds green; characterisation must hold).
   - **Files**: `LayoutEditorDialog.tsx` only.
@@ -519,7 +519,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-5: Comments, commit D3 (frontend-engineer)
 
-- [ ] **T029** [US1] **D2 and D7: comments that say what a later read changes, and what blocks Save.**
+- [x] **T029** [US1] **D2 and D7: comments that say what a later read changes, and what blocks Save.**
   - **Role**: frontend-engineer. **Colour**: n/a (comment only).
   - **Files**: `layoutEditor/useDraftSeed.ts`, `layoutEditor/useSaveGate.ts`, `LayoutsPage.tsx`.
   - Make exactly the four edits in plan §Code change item 16. Every changed line is a comment line, and no code line moves.
@@ -534,7 +534,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-6: Counterfactuals and the branch gate
 
-- [ ] **T030** [P] [US1] **Counterfactuals M18-M30.**
+- [x] **T030** [P] [US1] **Counterfactuals M18-M30.**
   - **Role**: test-writer. **Files**: none committed. **Colour**: n/a.
   - Apply each mutant in plan §Tests "Counterfactuals (revision 3)" to D3, one at a time. Run
     `pnpm --filter management-web exec vitest run src/features/layouts` (36 files). Record the **actual** red set, extras
@@ -546,7 +546,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
       after all: report it.
     - `git status` is clean afterwards.
   - **Depends on**: T029.
-- [ ] **T031** [P] [US1] **Branch gate.**
+- [x] **T031** [P] [US1] **Branch gate.**
   - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
   - **Per commit**, in a throwaway worktree: check out A3, B3, C3 and D3 in turn. On each, run `pnpm --filter management-web
     typecheck`, `lint` and `test`. The expected colours and counts are the table above: A3, C3 and D3 green; B3 with exactly
