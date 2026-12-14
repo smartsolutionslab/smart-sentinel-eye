@@ -796,7 +796,7 @@ arrives green is still a finding: stop and report.
 
 ### Tests (test-writer)
 
-- [ ] **T049** [P] [US2] (test-writer) **Red: a restart whose expiry fires first presents its stored grant once** (plan §Tests,
+- [x] **T049** [P] [US2] (test-writer) **Red: a restart whose expiry fires first presents its stored grant once** (plan §Tests,
       R22; FR-017). **Colour: red.** In `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`, a new `it.each` in the
       existing `describe('Expiry')`, after Probe 2 (`:813-835`), as plan §Tests specifies.
       - Use the existing helpers only: `startRestartWhoseExpiryFiresFirst`, `refusal(SESSION_ENDED)`, `settleOnAnOutcome` and

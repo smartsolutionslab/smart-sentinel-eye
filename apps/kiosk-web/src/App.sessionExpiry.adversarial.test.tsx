@@ -834,6 +834,33 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       TEST_TIMEOUT,
     );
 
+    // Red on unfixed: the restart effect sends the stored grant again after the expiry's renewal did.
+    it.each([
+      {
+        name: 'a non-wall screen whose session ended',
+        wall: false,
+        line: 'renewal→interactive',
+      },
+      {
+        name: 'a wall display whose grant ended',
+        wall: true,
+        line: 'renewal→refused',
+      },
+    ])(
+      'A restart whose expiry fires first presents its stored grant once, for $name',
+      async ({ wall: isWall, line }) => {
+        await startRestartWhoseExpiryFiresFirst({ wall: isWall });
+        answers.token = refusal(SESSION_ENDED);
+        renderApp();
+        await settleOnAnOutcome();
+        await outlastTheCommitAndItsEffects();
+
+        expect(requests()).toBe(1);
+        expect(verdictsLogged()).toEqual([line]);
+      },
+      TEST_TIMEOUT,
+    );
+
     // Red on unfixed: a redirect at expiry. A fix that falls back without a
     // cause the moment the timed-out renewal returns redirects at the abort.
     it(
