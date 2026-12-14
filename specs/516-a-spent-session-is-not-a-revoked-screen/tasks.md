@@ -198,7 +198,7 @@ function, and T009's interactive branch relies on T008's transition-aware recove
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T011** [US1, US2, US3] (lead, `/verify`) Run the spec's *Independent end-to-end test procedure* (steps 1 to 4) on the dev stack
+- [x] **T011** [US1, US2, US3] (lead, `/verify`) Run the spec's *Independent end-to-end test procedure* (steps 1 to 4) on the dev stack
       as an ad-hoc Playwright script (not committed). Observe SC-011:
       - US1: a refused refresh sends a non-wall screen to sign in and back to the same layout;
       - US3: the gaps grow 2, 4, 8, 16, 30 s;
@@ -207,6 +207,17 @@ function, and T009's interactive branch relies on T008's transition-aware recove
 
       If practical, observe the unfixed build too. Write the verification note on the PR. No latency figure is needed, since no §IV leg
       changes. Depends on T010.
+
+      Done on `2d86eb9f` (2026-12-14): PASS on every step, with US2 on the wall for both the token hang and the discovery hang,
+      and FR-012's single flight after a gateway 401.
+      - The ladder's gaps were 1.6, 4.0, 9.2, 15.4 and 33.0 s, with at most 1 request in flight.
+      - Every hung discovery was aborted at 10.0 s.
+      - The counterfactual on develop `332d22ff` showed "no longer authorized", and a flat 2 s ladder with up to 3 requests in
+        flight.
+      - Outside this slice: the interactive return shows the picker under the layout's URL, because the router misses
+        `onSigninCallback`'s `replaceState`. That is pre-existing.
+
+      The note is in the lane log, `verify_3304.md`.
 
 ## Phase 5: QA (phase 6)
 
