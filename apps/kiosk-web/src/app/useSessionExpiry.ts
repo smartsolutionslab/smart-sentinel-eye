@@ -200,7 +200,8 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
       .then((user) => {
         recordRenewalAnswer(user !== null && !user.access_token);
         if (user === null) {
-          // Null carries its cause on auth.error, committed with the bump; the guard stays held until the error effect has ruled.
+          // Null carries its cause on auth.error, committed with the bump; the in-flight mark
+          // stays held until the error effect has ruled.
           setNullRenewals((count) => count + 1);
           return undefined;
         }
@@ -254,6 +255,9 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     };
   }, [auth.events, beginReauthentication, renewOnExpiry]);
 
+  // A stale error is re-read on every change of the provider's state; classifying it again could ask for sign-in again.
+  const lastClassifiedError = useRef<unknown>(undefined);
+
   /**
    * **Where the cause actually arrives.**
    *
@@ -267,19 +271,17 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
    * </p>
    *
    * <p>
-   * Registered <b>before</b> the fallback effect so that in a commit where both
-   * are ready, the cause is classified before anything can redirect on the
-   * absence of one.
+   * Registered <b>before</b> the null fallback so that in a commit carrying a
+   * cause with a <c>null</c>, its microtask is queued first and the cause is
+   * ruled first. A mid-run expiry's fallback calls synchronously and does not wait.
    * </p>
    */
-  // A stale error is re-read on every change of the provider's state; classifying it again could ask for sign-in again.
-  const lastClassifiedError = useRef<unknown>(undefined);
   useEffect(() => {
     if (auth.error === undefined) return undefined;
 
     // Queued rather than called straight from the effect body: classifying sets
     // state, and doing that synchronously here cascades renders. The fallback
-    // effect below queues its microtask after this one, so the cause is ruled first.
+    // effect below queues its microtask after this one, so a cause committed with a null is ruled first.
     let classified = true;
     window.queueMicrotask(() => {
       if (!classified || lastClassifiedError.current === auth.error) return;
