@@ -667,8 +667,18 @@ touched by the engineer* stands).
 
 ### Gate and review
 
-- [ ] **T046** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
+- [x] **T046** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
       counterfactuals re-observe the revision's reds.
+      **Result: met on the lane's one retry. Both attempts are disclosed in the PR.**
+      - **Attempt 1 (engineer, at `6ea2dc67`): not met.** Stability run 5 of 5, at load 84.67, failed one ladder case: "Try now at the
+        ceiling makes one attempt at once and then waits the first wait again", 76/77. The whole suite was 586/587, failing in
+        `CellPageLabelAge.test.tsx`, a spec 204 timing test this revision does not touch. The counterfactuals were red as expected.
+      - **Diagnosis (lead).** The failing case was run 6 times at head and 6 times with revision 5's production files, alternating, at
+        load ~30: 12/12 green. The case asserts absolute wall-clock margins with real timers, and T039 leaves the recoverable path
+        unchanged. Verdict: a load flake that predates this revision, not a regression.
+      - **Attempt 2 (lead, same head, a fresh run):** every commit `a9cdfc87`..`6ea2dc67` gave tsc 0 and lint 0. R12 and R13 are unchanged
+        since `c46db92a`. The full suite was 587/587. Five consecutive stability runs, each ready to stop at its first failure, gave
+        77/77 ×5 at loads of 9–29.
       - Frozen file (`App.sessionExpiry.test.tsx`), three runs: 15/15 each.
       - `app/useSessionExpiry.test.ts`: 18/18.
       - The full kiosk-web suite: 587/587, the count after T034 to T037 (582 + R20 + G6 ×2 + R21 ×2). Under option (b) no
