@@ -5,9 +5,9 @@
 **Created**: 2026-12-13
 
 **Status**: Revision 6 (2026-12-14), after the phase-6 `/code-review high` and the T012 delta review of `c46db92a`. No
-`[NEEDS CLARIFICATION]` markers remain; nine marked assumptions (A1 to A9) stand in for them. **One disposition, N-8, is held**
-for the coordinator's choice between two outcomes that are both fully specified (§Revision 6, item 3). Revision 1 (2026-12-13)
-is `ddade046`; revision 2 is `5fd65650`; revision 3 is `e4eb856b`; revision 4 is `5640ed69`; revision 5 is `6d6048a1`.
+`[NEEDS CLARIFICATION]` markers remain; nine marked assumptions (A1 to A9) stand in for them. N-8 was held in `a9cdfc87`; the
+coordinator chose option (b), which keeps revision 4's decision (§Revision 6, item 3). Revision 1 (2026-12-13) is `ddade046`;
+revision 2 is `5fd65650`; revision 3 is `e4eb856b`; revision 4 is `5640ed69`; revision 5 is `6d6048a1`.
 
 **Issue**: #3304. **Lane**: autonomous (ADR-0144), `agent:ready`. **Phase-4a colour**: red (behaviour-changing). Revisions 4
 to 6 also declare characterisation work (§Revision 4, §Revision 5 and §Revision 6, *Phase-4a colours*).
@@ -33,16 +33,16 @@ presentation buffer, overlay-state or composite legs. The hook decides whether t
 expiry can redirect a wall, which unmounts every tile's media and the overlay composite with it. After this slice that path keeps the
 wall mounted. That is an availability gain, not a latency change. *(Revision 5: the cause-less fallback now runs one commit after
 a failed renewal instead of 250 ms after it. That is session handling, not the event-to-overlay path; no leg changes.)*
-*(Revision 6: no leg changes. Its three fixes decide how a renewal's answer is classified and whether a refused screen renews.
-None of them runs on the event-to-overlay path.)*
+*(Revision 6: no leg changes. Its two fixes decide how a renewal's answer is classified. Neither runs on the event-to-overlay
+path.)*
 
 ## Revision 6: one answer, classified once, by the rules every path uses
 
 Two reviews of `c46db92a` found no blocker: the phase-6 `/code-review high` (CR-a to CR-f) and the T012 delta review of
 revisions 4 and 5 (I-1, N-1 to N-9). Both are in `.claude/worktrees/_lane/review_3304.md`, sections */code-review high on
 c46db92a*, *T012 delta review* and *Combined dispositions → revision 6*. The dispositions are the coordinator's and are not
-reopened here, with one exception: item 3 is held for a decision, and says why. The review IDs are the reviews' own. The new
-tests continue this spec's numbering: R20, G6 and R21.
+reopened here, with one exception: item 3 was held for a decision, and the coordinator chose option (b). The review IDs are
+the reviews' own. The new tests continue this spec's numbering: R20, G6 and R21.
 
 **1. A ladder attempt's rejection was classified without the grant (CR-a).**
 - **The defect.** The ladder's `.catch` (`useSessionExpiry.ts:420-431` at `c46db92a`) classifies with
@@ -88,13 +88,13 @@ tests continue this spec's numbering: R20, G6 and R21.
 - **N-4's scheduler dependency stays, and is recorded beside A9.** The ref does not remove it, and the reviewer's probe shows
   that it cannot be reached with the pinned libraries.
 
-**3. Held for a decision: a refused screen still renews on a late 401 (N-8).**
+**3. Decided, option (b): a refused screen's late 401 runs one renewal, logged and ignored (N-8).**
 - **The finding.** After the screen is refused, a 401 that lands later still runs the gateway renewer (`:200-221`). The renewer
-  sends a `refresh_token` POST for a refused client. §Edge Cases says a refused screen "starts nothing new", but that 401
+  sends a `refresh_token` POST for a refused client. §Edge Cases said a refused screen "starts nothing new", but that 401
   starts one renewal.
-- **The disposition.** Fix it in this slice: the renewer answers `undefined` when the verdict is refused (FR-016). The red test:
-  refused, then a 401, and expect no token request.
-- **Why it is held, not built.** The disposition contradicts three committed cases, and does not mention them.
+- **The disposition, as first written.** Fix it in this slice: the renewer answers `undefined` when the verdict is refused
+  (FR-016). The red test: refused, then a 401, and expect no token request.
+- **Why it was held, not built** (in `a9cdfc87`). The disposition contradicts three committed cases, and does not mention them.
   - R12 (`App.sessionExpiry.adversarial.test.tsx:1151-1180`) and both rows of R13 (`:1182-1211`) drive exactly that stimulus,
     a `renewSession()` after the refusal. Each then waits for the answer that renewal brings: `renewal→recoverable`, and for
     R12 also `renewal→interactive`. Under FR-016 no request is sent and nothing is logged, so those waits time out.
@@ -104,9 +104,8 @@ tests continue this spec's numbering: R20, G6 and R21.
   - The T012 reviewer rated N-8 a nit, and proposed a follow-up.
 
   Building it means rewriting R12 and R13. A committed test may change only once someone has decided that the behaviour it
-  encodes moves. So this revision specifies both outcomes and builds neither. The coordinator records one before T038 and
-  T041 start.
-  - **(a) Adopt FR-016.** R12 and the two R13 rows become its reds:
+  encodes moves. So `a9cdfc87` specified both outcomes and built neither.
+  - **(a) Adopt FR-016** *(not chosen)*. R12 and the two R13 rows would have become its reds:
     - Each keeps its final assertions.
     - Its post-refusal `renewSession()` step now asserts that the call resolves `undefined` and sends nothing, in place of
       waiting for an answer that FR-016 no longer requests.
@@ -121,12 +120,13 @@ tests continue this spec's numbering: R20, G6 and R21.
     - the `f01` guard: the library's renewal answers that the session ended.
 
     No case is added, so the counts do not change.
-  - **(b) Keep revision 4's decision.** No code or test changes. §Edge Cases is corrected: a 401 that lands after the refusal
-    runs one renewal, whose answer is logged and ignored. The gateway joins concurrent 401s into that one renewal. N-8 is filed
-    as follow-up F17.
-- **Recommendation: (b).** The traffic is bounded. A refused screen renders no router, so only requests already out at the
-  refusal can 401 afterwards, and the gateway's single flight joins them into one renewal. Its answer is a refusal, logged and
-  ignored. Option (a) rewrites three guards to remove that one request. It is still viable, and fully specified above.
+  - **(b) Keep revision 4's decision** *(chosen)*. No code or test changes. §Edge Cases is corrected: a 401 that lands after
+    the refusal runs one renewal, whose answer is logged and ignored. The gateway joins concurrent 401s into that one renewal.
+    N-8 is filed as follow-up F17.
+- **The decision: (b)**, by the coordinator, 2026-12-14. R12 and R13 already encode a late 401 after the refusal running one
+  bounded renewal, logged and ignored, and the gateway's single flight joins any others into it. A refused screen renders no
+  router, so only requests already out at the refusal can 401 afterwards. FR-016 and SC-026 are withdrawn, and their IDs are
+  not reused. T038 and T041 are not built.
 
 **4. `describeCause` writes no caller text for a cause that is not an object (N-7).**
 - **Today.** The non-object branch returns `String(cause)` (`:43`). That is the one place an arbitrary value can reach the log.
@@ -201,8 +201,9 @@ unmodified apart from the rename and comment edits declared below.
 - **Red.** Behaviour-changing. Each is observed red three times against `c46db92a`'s production code, failing on an assertion,
   not a timeout:
   - R20, for item 1 (FR-014);
-  - R21, two rows, for item 2 (FR-015);
-  - under option (a) only, R12 and R13 ×2 as amended, for item 3 (FR-016).
+  - R21, two rows, for item 2 (FR-015).
+
+  Item 3 adds no red: option (b) changes no behaviour.
 - **Characterisation.** Green before and after the change, unmodified:
   - G6, two rows: the ladder's rejection still refuses a wall's spent grant and a disabled account (FR-002 on this path);
   - for item 4: G5, R16 and the rest of the block *The resilience log names the cause*;
@@ -214,10 +215,9 @@ unmodified apart from the rename and comment edits declared below.
       `:82-84`, `:449-450` and `:787`;
     - CR-f: the comments at `:474`, `:640-642`, `:796-797` and `:886-887`.
   - `app/useSessionExpiry.test.ts`: I-1's comments at `:309` and `:320`.
-- **Declared amendment, under option (a) only.** R12 and R13 ×2, as item 3 describes. Their final assertions do not change.
-  The post-refusal step's expectation does, because the behaviour moves.
+- **No amendment of a committed case.** Under option (b), R12 and R13 stay exactly as they are.
 
-**§IV.** No leg changes. Items 1 to 3 are session handling, not the event-to-overlay path.
+**§IV.** No leg changes. Items 1 and 2 are session handling, not the event-to-overlay path.
 
 **Unchanged**:
 - FR-001 to FR-012, and FR-013 apart from its wording;
@@ -696,11 +696,9 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 7. *(conflict: a grant after the refusal; revision 4)* **Given** a wall whose ladder attempt, or a renewal the ladder joined, is
    still out, **When** another answer refuses the screen and that renewal is then granted, **Then** the screen stays on the
    not-authorized screen and the wall is not mounted again (FR-010).
-8. *(auth: a late 401 on a refused screen; revision 6, N-8; held, §Revision 6 item 3)* **Given** a screen on "no longer
-   authorized", **When** a request it sent before the refusal is answered `401`:
-   - under option (a), **Then** the renewal answers no token and sends the provider nothing (FR-016);
-   - under option (b), **Then** one renewal is sent, its answer is logged and ignored, and the screen stays on "no longer
-     authorized" (FR-010).
+8. *(auth: a late 401 on a refused screen; revision 6, N-8, option (b))* **Given** a screen on "no longer authorized", **When**
+   a request it sent before the refusal is answered `401`, **Then** one renewal is sent, joining any concurrent 401s. Its
+   answer is logged and ignored, and the screen stays on "no longer authorized" (FR-010; R12, R13).
 
 ### Edge Cases
 
@@ -742,12 +740,16 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 - **After a refusal, the log records answers, not transitions** *(revision 4)*. A `renewal→recoverable`, `renewal→interactive` or
   `renewal→recovered` line after `renewal→refused` is an answer the screen ignored. *(Revision 6, review CR-d / N-3, accepted:
   `renewal→recovered` on a refused screen is one of these. Follow-up F16 adds the screen's state to that line.)*
-- **In a browser, a refused screen starts nothing new** *(revision 4)*. `App.tsx` renders the not-authorized screen in place of the
-  router, so no page asks the gateway for anything. A later answer can come only from a renewal already out at the refusal (the
-  library's own renewal, or a request whose 401 lands afterwards). The tests reach the same branches by calling `renewSession()`
-  directly. *(Revision 6, review N-8: not quite. A 401 that lands after the refusal runs the gateway renewer, which sends one
-  `refresh_token` request. The gateway joins concurrent 401s into that one renewal. Its answer is logged and ignored.
-  §Revision 6 item 3 holds the choice: stop that request (FR-016), or correct this sentence.)*
+- **In a browser, a refused screen starts no new request; a late 401 after refused runs one renewal; its answer is logged and
+  ignored** *(revision 4, corrected in revision 6)*. `App.tsx` renders the not-authorized screen in place of the router, so no
+  page asks the gateway for anything new.
+  - A later answer can come only from the library's own renewal already out at the refusal, or from a request already out
+    whose 401 lands afterwards.
+  - That 401 runs the gateway renewer, which sends one `refresh_token` request. The gateway's single flight joins concurrent
+    401s into that one renewal. Its answer is logged and ignored (FR-010).
+  - The tests reach the same branches by calling `renewSession()` directly (R12, R13).
+  - *(Revision 6, review N-8.)* Revision 4 said a refused screen "starts nothing new", which that renewal contradicts. Option
+    (b) of §Revision 6 item 3 keeps the renewal and corrects the sentence. Stopping it is follow-up F17.
 - **A slow commit only delays a genuinely cause-less sign-in** *(revision 5; FR-013)*. The fallback runs one commit after a
   `null`, not 250 ms after it. On a fast device that is sooner than before; on a stalled one it is as late as the stall. It is
   never earlier than the cause.
@@ -859,11 +861,9 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 
   So a screen on "Session expired" stays there until a person presses *Sign in again* or a new answer arrives, however long it
   waits and whatever else the provider's state does (spec 011 FR-014).
-- **FR-016 (US3; revision 6; held, §Revision 6 item 3)**: *Adopted only under option (a).* While the verdict is refused, the
-  gateway renewer MUST answer `undefined` without starting a renewal: no `signinSilent` call, no token request, and no in-flight
-  mark. The gateway then reports the session expired, and the cause-less path stands down on the verdict, as it does today
-  (`gateway.ts:130-139`). Under option (b) this requirement is not adopted, and §Edge Cases records the one renewal that a late
-  401 starts.
+- **FR-016** *(withdrawn in revision 6; not reused)*: it would have stopped a refused screen's renewer from renewing. The
+  coordinator chose option (b) of §Revision 6 item 3: a late 401 after refused runs one renewal, logged and ignored, as R12 and
+  R13 encode. Stopping that request is follow-up F17.
 
 ### Key Entities
 
@@ -909,8 +909,8 @@ comment ("never produced by `classifyIdentityFailure`, reached only where there 
   - *`App.sessionExpiry.adversarial.test.tsx`: N-1's rename and comments, and CR-f's comments;*
   - *`app/useSessionExpiry.test.ts`: I-1's comments.*
 
-  *It adds R20 and G6 to `app/useSessionExpiry.test.ts`, and R21 to the adversarial file, and edits no assertion. Under option
-  (a) it also amends R12 and R13 ×2, as declared in §Revision 6 item 3.)*
+  *It adds R20 and G6 to `app/useSessionExpiry.test.ts`, and R21 to the adversarial file, and edits no assertion. R12 and R13
+  are not touched (option (b), §Revision 6 item 3).)*
 - **SC-011 (phase 5)**: on the dev stack, the procedure below shows US1, US2 and US3 in a real browser, step 4 included. Step 5
   (revision 4) is optional. R12 to R15 are what discharge FR-010.
 - **SC-012 (US2, US3)**: as configured for production, a screen whose automatic renewal meets a hanging discovery raises
@@ -971,11 +971,8 @@ comment ("never produced by `classifyIdentityFailure`, reached only where there 
     reports it twice.
   - Observed **red** three times at `c46db92a`: `signinRedirect` called once.
   - With the fix reverted, red again.
-- **SC-026 (US3, FR-016; revision 6; held)**: *Under option (a) only.* A screen already refused answers a later
-  `renewSession()` with `undefined`, and sends no token request. That covers a wall refused `invalid_client` and a non-wall
-  screen refused `User disabled` (R12 and R13 ×2, amended).
-  - Observed **red** three times at `c46db92a`, on the request count.
-  - With the fix reverted, red again.
+- **SC-026** *(withdrawn in revision 6, with FR-016; not reused)*. Under option (b), R12 and R13 stay as committed and keep
+  guarding FR-010 (SC-013, SC-016).
 - **SC-027 (revision 6)**: SC-023, repeated after revision 6's fixes. The whole adversarial file passes five consecutive runs
   under the machine's load at the time, with zero failures, and the load average is recorded for each run.
 
@@ -1029,7 +1026,6 @@ and that instrumentation would be R17 to R19 again. They drive the real binding 
   one.
 - R21 needs the redirect guard to outlive 60 s, followed by a state change that carries no new answer. R21 drives that through
   the real binding and library, and discharges FR-015.
-- Under option (a), FR-016 is discharged by R12 and R13 as amended.
 
 ## Assumptions
 
@@ -1140,8 +1136,10 @@ Revision 6 changes these:
   realm posture.
 - **F16** *(new; review CR-d / N-3)*: `renewal→recovered` is logged on a screen that stays refused, as FR-010 requires. Add the
   screen's state to that line, so the log does not read as a recovery.
-- **F17** *(new; under option (b) of §Revision 6 item 3 only; review N-8)*: on a refused screen, a late 401's renewal sends one
-  `refresh_token` request whose answer is ignored. The fix is FR-016, together with R12 and R13 rewritten as its reds.
+- **F17** *(new; review N-8; option (b) of §Revision 6 item 3)*: on a refused screen, a late 401's renewal sends one
+  `refresh_token` request whose answer is logged and ignored. A refused client need not be asked again. The fix that was
+  specified and withdrawn here: the renewer answers `undefined` while refused, with R12 and R13 rewritten as its reds, since
+  they encode the current behaviour.
 
 Revision 5 adds none: F-A and F-B are fixed here, and F-C is already F6.
 Revision 4 changes these:

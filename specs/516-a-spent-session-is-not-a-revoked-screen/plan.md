@@ -27,17 +27,16 @@ formatting command.
 **Revision 6** (spec §Revision 6) follows the phase-6 `/code-review high` and the T012 delta review of `c46db92a`.
 - §2j is new: the ladder's rejection is classified with the grant (FR-014).
 - §2k is new: each error object is classified once (FR-015).
-- §2l is new and **held**: a refused screen sends a late 401's renewal nothing (FR-016). It is built only under option (a) of
-  spec §Revision 6 item 3.
+- §2l is **withdrawn**: it would have stopped a refused screen's late-401 renewal (FR-016). The coordinator chose option (b) of
+  spec §Revision 6 item 3, so nothing in §2l is built.
 - §2m is new: comments in the hook that say what holds now.
 - §2h gains N-7. §1 and §3 gain comment corrections (N-2, N-9, CR-e).
 - §Design facts gains the scheduler dependency (N-4) and the shape of a repeated error.
 - §Tests gains revision 6:
   - R20, G6 and R21;
-  - the declared rename-only and comment-only edits, and how each is proved;
-  - R12 and R13's amendment, under option (a) only.
-- §Alternatives rejected, §Phase 6 reviewers and §Follow-ups gain the revision-6 items: F6 narrowed, F15 extended, F16 new,
-  and F17 under option (b).
+  - the declared rename-only and comment-only edits, and how each is proved.
+- §Alternatives rejected, §Phase 6 reviewers and §Follow-ups gain the revision-6 items: F6 narrowed, F15 extended, and F16 and
+  F17 new.
 
 ## Summary
 
@@ -67,7 +66,7 @@ All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its c
      sign-in instead of being shut out.
    - The `auth.error` effect classifies each error object once. A stale error is no longer re-read on every change of the
      provider's state, and so can no longer redirect a screen after its loop guard has gone stale.
-   - Whether a refused screen still renews on a late 401 is held for a decision.
+   - A refused screen still runs one renewal on a late 401, logged and ignored, as revision 4 decided (option (b); F17).
    - The rest is comments, names and wording.
 
 Production change: three files in `apps/kiosk-web/src/app/`: `useSessionExpiry.ts`, `identityFailure.ts`, and two settings in
@@ -89,8 +88,8 @@ by ADR-0131). **Testing**: Vitest 5.1.0 with jsdom, `@testing-library/react` 16.
 | §IV latency budget | No leg changes. Availability gains: a wall is no longer unmounted by a mid-renewal expiry redirect. |
 | §Availability (a wall comes up and stays up unattended) | Moves it forward: US2 removes a path that took a wall out of the application. **The record is wrong for non-wall screens** (spec premise 1e). §Availability says a session-bound screen "drops out about twice a day". With today's realm it drops out hourly, and today it does not come back. The lane may not amend the constitution, so this goes to a human (follow-up F7). |
 | §Security ("token-bound, short-lived credentials") | No lifetime, scope, client or grant changes. `oidcConfig` gains a request timeout and a retry hand-off (§3), nothing else. No new credential prompt on a wall: a wall's classification is unchanged (FR-002), and US2 removes an automatic redirect. A non-wall screen whose session ended now reaches the sign-in form it was always meant to reach (ADR-0133, spec 011 FR-013). A **disabled** account is shut out while Keycloak still reads the account (G1). Past its refresh token, it is answered like any spent session and reaches the form, where Keycloak refuses it (spec A7, measured). No kiosk-side discriminator exists, and the remedy is the realm's (F8, human). A revoked client is unaffected (spec premise 1j). `security-reviewer` reviews this at phase 6. |
-| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. *(Revision 6)* R20 and R21 ×2 are red three times each against `c46db92a`'s production code; under option (a), so are R12 and R13 ×2 as amended. G6, N-7 and every rename-only and comment-only commit are characterisation, each with a stated proof (§Tests, Revision 6). |
-| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. *(Revision 6)* No ADR: FR-014 and FR-015 make two paths do what ADR-0133 and spec 011 FR-014 already decided. N-8 is held rather than built, because building it changes three committed cases (R12, R13 ×2) and reverses a revision-4 decision. A committed test changes only once someone has decided that the behaviour it encodes moves, so the coordinator chooses (spec §Revision 6 item 3). |
+| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. *(Revision 6)* R20 and R21 ×2 are red three times each against `c46db92a`'s production code. G6, N-7 and every rename-only and comment-only commit are characterisation, each with a stated proof (§Tests, Revision 6). |
+| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. *(Revision 6)* No ADR: FR-014 and FR-015 make two paths do what ADR-0133 and spec 011 FR-014 already decided. N-8 was held rather than built, because building it changes three committed cases (R12, R13 ×2) and reverses a revision-4 decision. A committed test changes only once someone has decided that the behaviour it encodes moves. The coordinator chose option (b): revision 4's decision stands, R12 and R13 are untouched, and N-8 is follow-up F17 (spec §Revision 6 item 3). |
 | CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. *(Revision 5)* The comments that describe the 250 ms wait are corrected or removed where they stand (§2i). The new effect carries one line of *why*. None of the reviewer's `REVIEW-FIX` markers is kept. *(Revision 6)* The review found comments in lines revisions 4 and 5 touched that still retell history or describe the removed timer (N-1, N-2, I-1), and test comments that cite spec numbers (CR-f). They are corrected in commits that change nothing else (§2m, §Tests). |
 | ADR-0141 `Option<T>` | Frontend; not applicable. |
 
@@ -372,18 +371,18 @@ after a `null` rather than 250 ms after it.
   classification behind the fallback. That cannot happen at the pinned versions (spec A9). Removing the dependency would mean
   the cleanup no longer cancels, which changes what a queued classification does after an unmount (§Alternatives rejected).
 
-**l. A refused screen sends a late 401's renewal nothing (revision 6; FR-016; held).** Built only under option (a) of spec
-§Revision 6 item 3. Under option (b) nothing here is built.
+**l. A refused screen sends a late 401's renewal nothing (revision 6; FR-016). Withdrawn: not built.** The coordinator chose
+option (b) of spec §Revision 6 item 3. The design below is kept only as the starting point for follow-up F17.
 - **The guard.** While `verdict.current === 'refused'`, the registered renewer (`:200-221`) returns
   `Promise.resolve(undefined)` as its first step. It sets no in-flight mark, records no renewal answer (`recordRenewalAnswer`),
   logs nothing, and calls nothing.
 - **What follows.** The gateway treats `undefined` as a failed renewal. It logs `session expired` and calls `onSessionExpired`,
   which is `beginReauthentication()` with no cause, and that returns on the standing verdict (§Facts). Nothing else changes.
 - **Spec 205's contract holds.** The renewer still resolves a token or `undefined`. Revision 4 rejected this change
-  (§Alternatives rejected); option (a) reverses that decision.
+  (§Alternatives rejected); option (a) would have reversed that decision.
 - One line of *why*: a refused client is not asked again.
 
-**m. Comments that say what holds now (revision 6; comments only).** In `useSessionExpiry.ts`, after §2j to §2l. Line numbers
+**m. Comments that say what holds now (revision 6; comments only).** In `useSessionExpiry.ts`, after §2j and §2k. Line numbers
 are at `c46db92a`; the comments are found by their text.
 - **The two `null` branches.** The renewer's (`:207`) and the restart attempt's (`:343-351`) say that the cause is committed
   with the bump, because the binding dispatches it first, and that the error effect classifies it before the fallback runs.
@@ -463,7 +462,7 @@ keys must leave them green and unmodified.
 | *(rev. 6)* Wall on "Reconnecting"; a ladder attempt rejects with `Token is not active` | "No longer authorized" | **unchanged** |
 | *(rev. 6)* Non-wall on "Session expired" (spent session, fresh guard); the guard goes stale; the provider's state changes with no new answer | At `c46db92a`: `signinRedirect`, with nobody pressing *Sign in again* | Stays on "Session expired" |
 | *(rev. 6)* One error on `auth.error`, then N unrelated state changes | Classified, and logged, 1 + N times | Classified once |
-| *(rev. 6)* A refused screen, then a late 401 | One `refresh_token` request; its answer logged and ignored | Option (a): no request. Option (b): **unchanged** |
+| *(rev. 6)* A refused screen, then a late 401 | One `refresh_token` request; its answer logged and ignored | **unchanged** (option (b); F17) |
 
 ### Alternatives rejected
 
@@ -513,9 +512,10 @@ keys must leave them green and unmodified.
 - *(rev. 4)* **Abort the ladder's in-flight attempt on a refusal.** The provider's `signinSilent` takes no cancel signal. Ignoring
   its answer gives the same result, in one line.
 - *(rev. 4)* **Send no request from the gateway renewer once refused.** That would change spec 205's renewer contract, and neither
-  probe needs it. On a refused screen the renewer runs only for a request that was already out (§Facts). *(Revision 6 reopens
-  this as review N-8. It is held for the coordinator: §2l, spec §Revision 6 item 3. The renewer's contract is in fact kept,
-  because `undefined` is one of its two answers.)*
+  probe needs it. On a refused screen the renewer runs only for a request that was already out (§Facts). *(Revision 6 reopened
+  this as review N-8, and the coordinator kept it rejected (option (b), spec §Revision 6 item 3). R12 and R13 encode the one
+  renewal a late 401 runs. It is follow-up F17. The renewer's contract would in fact be kept, because `undefined` is one of its
+  two answers.)*
 - *(rev. 4)* **Let a grant after the refusal through, because FR-014 says "without a successful sign-in".** A renewal's grant is
   not a sign-in, and it can answer a request sent before the provider refused the screen. The cost is an account re-enabled while a
   renewal is out: it waits for a reload (spec §Edge Cases).
@@ -557,6 +557,8 @@ keys must leave them green and unmodified.
   dependency is recorded beside A9 instead.
 - *(rev. 6)* **Build N-8 as a new red, and leave R12 and R13 as they are.** That is impossible: they drive the very request
   FR-016 removes, and their waits for its answer would time out (spec §Revision 6 item 3).
+- *(rev. 6)* **Build N-8 by rewriting R12 and R13 as its reds** (option (a)). It was fully specified, and not chosen. The
+  traffic it removes is one request, joined by the gateway's single flight and ignored. It is follow-up F17.
 
 ## Tests
 
@@ -911,8 +913,7 @@ cause*. They use real timers, as the whole file does. Jitter does not matter, be
 - **Red** (new behaviour; each observed failing three times against `c46db92a`'s production code, on an assertion, not a
   timeout):
   - R20 (FR-014);
-  - R21 ×2 (FR-015);
-  - under option (a) only, R12 and R13 ×2 as amended (FR-016).
+  - R21 ×2 (FR-015).
 - **Characterisation** (green before and after, unmodified):
   - G6 ×2, across T039;
   - G5, R16 and the rest of the block *The resilience log names the cause*, across T042 (N-7);
@@ -984,14 +985,9 @@ once*. Real binding and library, as the whole file is.
   object, classified interactive, so it may redirect then, after every assertion. That is correct behaviour for a new answer
   with a stale guard, and it touches no assertion.
 
-**R12 and R13 under option (a) only** (T038). In each of R12 and both R13 rows, the step that calls `renewSession()` after the
-refusal and then waits for its answer changes:
-- The wait for `renewal→recoverable` goes, and so does R12's later wait for a redirect or `renewal→interactive`.
-- In its place: `renewSession()` resolves `undefined`, and `requests()` is unchanged since the refusal.
-- Every final assertion stays as it is.
-- The names are corrected to say what the cases now drive. The two R13 rows stay, so no case is removed. Their `later` answer
-  is the one the provider would have given, and it is now never asked for.
-- At `c46db92a` all three are red on the request count, because a request is sent.
+**R12 and R13 are not touched.** The coordinator chose option (b) of spec §Revision 6 item 3. Their post-refusal
+`renewSession()` and its logged answer are the behaviour revision 4 decided, and they stay as committed. The amendment that
+option (a) would have made is described in spec §Revision 6 item 3, for follow-up F17. T038 and T041 are withdrawn.
 
 **Expected counts.**
 
@@ -1003,8 +999,7 @@ refusal and then waits for its answer changes:
 | `identityFailure.test.ts` | 34 green | 34 green |
 | Whole app | 587: 3 red, 584 green | 587 green |
 
-Under option (a), T038 adds no case. After it, the adversarial file has 5 red (R21 ×2, R12, R13 ×2); after T041, all 77 are
-green.
+These are the counts under option (b), which is the decision. No case is amended, and R12 and R13 stay green throughout.
 
 ### Adversarial pass (test-adversary), new file `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
 
@@ -1064,7 +1059,6 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
 - R20's path needs a `signinSilent` that rejects, which the pinned binding never produces in a browser.
 - R21 needs a redirect guard older than 60 s, then a state change that carries no new answer. It already drives the real
   binding and the real library, and discharges FR-015.
-- Under option (a), R12 and R13 as amended discharge FR-016.
 - If the lead re-runs T011's step 3 as a smoke check of the changed effects, it goes on the PR as an addition to T011's note.
 
 ## Phase 6 reviewers
@@ -1100,8 +1094,7 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
     spec, requirement, task or issue number, or retells a defect's history.
   - *(revision 6)* R20 and G6 are the only cases on a rejecting double, and say so in their commit. R21 settles on conditions
     and outlasts the margin before asserting an absence (ADR-0150).
-  - *(revision 6, option (a) only)* §2l: the renewer's refused guard is its first step and touches no in-flight state. R12 and
-    R13's final assertions are unchanged, and only their post-refusal step moved.
+  - *(revision 6)* R12 and R13 are unchanged, and nothing from §2l was built (option (b)).
 - `security-reviewer`:
   - no credential prompt can now reach a wall, or a disabled account's screen;
   - the description match fails toward today's behaviour (A1);
@@ -1123,7 +1116,10 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
     stale, and a new failure is never mistaken for one already classified. Every classification uses the grant, so no path
     shuts a spent session out.
   - *(revision 6)* `describeCause` cannot write a caller's text into the log, whatever the cause's type.
-  - *(revision 6, option (a) only)* A refused screen sends the provider no `refresh_token` request on a late 401.
+  - *(revision 6, option (b))* A refused screen's late 401 runs one renewal, joined by the gateway's single flight. Its answer
+    is logged and ignored, and nothing it says moves the screen (R12, R13). Stopping that request is follow-up F17.
+  - *(revisions 5 and 6 together)* The revision-5 delta (T029 to T032) has had no security pass, so the items above for
+    revisions 5 and 6 are reviewed in one pass, at T048.
 
 ## Follow-ups (for the orchestrator to file; not part of this slice)
 
@@ -1197,9 +1193,10 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
 - **F16** *(revision 6; review CR-d / N-3)*: `renewal→recovered` is logged before the refused guard in the ladder's success
   branch, so a refused screen's log can say "recovered". FR-010 keeps the line as it is today. Add the screen's state to it, so
   that a reader of the log cannot take an ignored grant for a recovery.
-- **F17** *(revision 6; review N-8; filed only under option (b) of spec §Revision 6 item 3)*: on a refused screen, a 401 that
-  lands after the refusal runs the gateway renewer, which sends one `refresh_token` request whose answer is logged and ignored.
-  The fix is §2l (FR-016), with R12 and R13 rewritten as its reds, as specified in spec §Revision 6 item 3 (a).
+- **F17** *(revision 6; review N-8; option (b) of spec §Revision 6 item 3)*: on a refused screen, a 401 that lands after the
+  refusal runs the gateway renewer. The renewer sends one `refresh_token` request, whose answer is logged and ignored. A
+  refused client need not be asked again. The design withdrawn here is the starting point: §2l, with R12 and R13 rewritten as
+  its reds, as spec §Revision 6 item 3 (a) describes.
 
 ## Complexity Tracking
 
