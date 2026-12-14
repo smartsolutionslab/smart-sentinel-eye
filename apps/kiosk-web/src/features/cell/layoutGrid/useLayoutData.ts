@@ -24,8 +24,13 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   const isLoading = (query.isLoading || (data === undefined && query.isFetching === true)) && error === undefined;
 
   // The fulfilment a frame's re-read has to move past; null until a frame asks for one.
-  const [rereadMark, setRereadMark] = useState<{ past: number | undefined } | null>(null);
+  const [rereadMark, setRereadMark] = useState<{ past: number | undefined; fromFrame: boolean } | null>(null);
   const rereadOwed = rereadMark !== null && rereadMark.past === fulfilledTimeStamp;
+  // The frame's mark comes from the last committed render, which can predate the store: re-take it from the first
+  // render that shows it, so a fulfilment that landed in that gap does not count as the frame's own read.
+  if (rereadMark?.fromFrame === true) {
+    setRereadMark({ past: fulfilledTimeStamp, fromFrame: false });
+  }
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -35,14 +40,14 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   }, []);
 
   const rereadLayout = () => {
-    setRereadMark({ past: fulfilledTimeStamp });
+    setRereadMark({ past: fulfilledTimeStamp, fromFrame: true });
     const request = refetch();
     void request.then((answer) => {
       // RTK answers a refetch with the read already in flight, which may predate the frame's commit.
       if (!mounted.current || answer.requestId === request.requestId) {
         return;
       }
-      setRereadMark({ past: answer.fulfilledTimeStamp });
+      setRereadMark({ past: answer.fulfilledTimeStamp, fromFrame: false });
       void refetch();
     });
   };

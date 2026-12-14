@@ -19,7 +19,7 @@ export interface UseRetryUntilLoadedOptions {
   owed?: boolean;
 }
 
-/** Re-reads a query that failed with nothing to show, on the hub's ladder, until it has data or unmounts. */
+/** Re-reads a failed query on the hub's ladder until it has data or unmounts; also retries an owed re-read while data is held. */
 export function useRetryUntilLoaded({
   query,
   identifier,
