@@ -11,8 +11,7 @@ namespace SmartSentinelEye.SystemVariables.Infrastructure.Persistence;
 /// <c>INSERT ... ON CONFLICT DO NOTHING</c> on the
 /// <c>variable_value_request_dedup</c> table; the unique row is
 /// keyed on <c>(fab, variable_name, causing_event_identifier)</c>.
-/// The <c>seen_at</c> column is for the future 7-day-TTL cleanup
-/// worker.
+/// <see cref="VariableValueRequestDedupSweepHostedService"/> ages rows out by <c>seen_at</c>.
 /// </summary>
 public sealed class VariableValueRequestDedupStore(
     SystemVariablesDbContext dbContext) : IVariableValueRequestDedupStore

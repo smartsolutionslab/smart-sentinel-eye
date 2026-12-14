@@ -131,7 +131,8 @@ public static class SystemVariablesInfrastructureModule
     private static IServiceCollection AddValueRequestBridge(this IServiceCollection services) =>
         services
             .AddScoped<IVariableValueRequestDedupStore, VariableValueRequestDedupStore>()
-            .AddScoped<SystemVariableValueRequestedV1Handler>();
+            .AddScoped<SystemVariableValueRequestedV1Handler>()
+            .AddHostedService<VariableValueRequestDedupSweepHostedService>();
 
     /// <summary>
     /// The startup reverse-index seed and the credential it presents (spec 126,
