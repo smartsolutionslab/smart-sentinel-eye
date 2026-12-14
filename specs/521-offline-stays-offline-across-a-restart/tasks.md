@@ -94,7 +94,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 3: Fix (backend-engineer)
 
-- [ ] **T004** [US1] In `src/StreamDistribution/Infrastructure/HealthWatcher/StreamHealthWatcher.cs`, insert the Offline branch
+- [x] **T004** [US1] In `src/StreamDistribution/Infrastructure/HealthWatcher/StreamHealthWatcher.cs`, insert the Offline branch
   between `:235` and `:237`, exactly as plan §Where the change lives shows: after the readiness check and the Healthy/Provisioning
   branch, before the window lookup. Add nothing else; the file's other comments stay as they are.
   - **Gate**:
@@ -103,7 +103,7 @@ No `Co-Authored-By`. Never `--no-verify`.
     - T001's three projects are green.
     - `dotnet format --verify-no-changes` reports nothing for the two touched files.
   - Commit 3. Depends on T003.
-- [ ] **T005** [US1] Counterfactuals, as plan §Tests "Counterfactuals" lists. Apply each mutant to the fixed code, run the class,
+- [x] **T005** [US1] Counterfactuals, as plan §Tests "Counterfactuals" lists. Apply each mutant to the fixed code, run the class,
   quote the output, and revert with `git checkout -- src/StreamDistribution/Infrastructure/HealthWatcher/StreamHealthWatcher.cs`:
   - **M1**: the branch moved above the readiness check. Expected: G1 red.
   - **M2**: the branch removed and `:239-240` changed to `return true;`. Expected: G3 red, with R1 and R2 green.
