@@ -30,8 +30,10 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     private readonly ConcurrentDictionary<Guid, byte> touchedByEvent = new();
     private readonly object gate = new();
 
-    // An archive naming another revision is a superseded one: its successor's publish
-    // travels on a separate queue (ADR-0088). Entries the seed wrote have no revision.
+    // An archive naming a revision other than the recorded one is ignored: a superseded
+    // revision's archive can overtake its successor's publish, which travels on a
+    // separate queue (ADR-0088). Entries the seed wrote have no revision. Read and
+    // written only under gate, so check-then-remove stays atomic.
     private readonly ConcurrentDictionary<Guid, int> publishedRevisionByOverlay = new();
 
     public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts)

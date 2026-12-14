@@ -7,8 +7,8 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 
 /// <summary>
 /// Wolverine subscriber that drops the overlay from the reverse-index
-/// when the revision the index holds is Archived. An archive of a superseded
-/// revision is ignored. Once dropped, variable changes do not fan out to the
+/// as <see cref="IReverseIndex.TryRemoveOverlay"/> decides; an archive it
+/// declines is logged and ignored. Once dropped, variable changes do not fan out to the
 /// overlay until a new <c>OverlayRevisionPublishedV3</c> re-establishes its
 /// references.
 /// </summary>
