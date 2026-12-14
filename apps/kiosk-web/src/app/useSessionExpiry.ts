@@ -412,9 +412,9 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
               setAttempt((previous) => previous + 1);
               return;
             }
-            logResilienceEvent('session', 'renewal→recovered', { attempt });
             // A renewal that started before the refusal can still land after it.
             if (verdict.current === 'refused') return;
+            logResilienceEvent('session', 'renewal→recovered', { attempt });
             verdict.current = undefined;
             setIdentityFailure(undefined);
             setAttempt(0);
