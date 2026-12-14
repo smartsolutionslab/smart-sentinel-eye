@@ -1373,4 +1373,111 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       TEST_TIMEOUT,
     );
   });
+  describe('A slow commit cannot let the cause-less fallback pre-empt the cause', () => {
+    const SLOW_COMMIT_MS = 400;
+
+    const resetStall = () => {
+      stall.ms = 0;
+      stall.fired = false;
+    };
+    beforeEach(resetStall);
+    afterEach(resetStall);
+
+    const expectNeverRedirected = () => {
+      expect(signinRedirect).not.toHaveBeenCalled();
+      expect(transitions()).not.toContain('expired→redirecting');
+      expect(verdictsLogged()).not.toContain('renewal→interactive');
+    };
+
+    const expectStillRefused = () => {
+      expect(stall.fired).toBe(true);
+      expectNeverRedirectedAndStillRefused();
+    };
+
+    const expectStayedRecoverable = (screenShown: () => HTMLElement | null) => {
+      expect(stall.fired).toBe(true);
+      expectNeverRedirected();
+      expect(verdictsLogged()).toContain('renewal→recoverable');
+      expect(notAuthorized()).not.toBeInTheDocument();
+      expect(screenShown()).toBeInTheDocument();
+    };
+
+    const wallStandIn = () => screen.queryByTestId('wall-stand-in');
+
+    it.each([
+      {
+        name: 'A wall whose gateway renewal is refused stays not authorized when the commit that carries the cause is slow',
+        token: revokedClient,
+        expectOutcome: expectStillRefused,
+      },
+      {
+        name: 'A wall whose gateway renewal meets an outage stays mounted and recoverable when the commit that carries the cause is slow',
+        token: outage,
+        expectOutcome: () => expectStayedRecoverable(wallStandIn),
+      },
+    ])(
+      '$name',
+      async ({ token, expectOutcome }) => {
+        await startManager({ wall: true, automaticSilentRenew: false, expiresInSeconds: 3600 });
+        answers.token = token;
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        stall.ms = SLOW_COMMIT_MS;
+
+        await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(() => expect(redirected() || verdictsLogged().length >= 1).toBe(true), SETTLE);
+        await outlastTheSettlingFallback();
+
+        expectOutcome();
+      },
+      TEST_TIMEOUT,
+    );
+
+    it.each([
+      {
+        name: 'A wall whose restart attempt is refused stays not authorized when the commit that carries the cause is slow',
+        token: refusal(SESSION_ENDED),
+        expectOutcome: expectStillRefused,
+      },
+      {
+        name: 'A wall whose restart attempt meets an outage shows reconnecting when the commit that carries the cause is slow',
+        token: outage,
+        expectOutcome: () => expectStayedRecoverable(reconnecting),
+      },
+    ])(
+      '$name',
+      async ({ token, expectOutcome }) => {
+        await startRestart({ wall: true });
+        answers.token = token;
+        // It fires in the reconnecting screen, which the commit that carries the unclassified cause renders.
+        stall.ms = SLOW_COMMIT_MS;
+
+        renderApp();
+        await settleOnAnOutcome();
+        await outlastTheSettlingFallback();
+
+        expectOutcome();
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'A wall whose expiry renewal is refused stays not authorized when the commit that carries the cause is slow',
+      async () => {
+        await startManager({ wall: true, automaticSilentRenew: true, expiresInSeconds: 3 });
+        answers.token = byBound({ unbounded: hold, bounded: refusal(SESSION_ENDED) });
+        const expired = countEvents((handler) => manager.events.addAccessTokenExpired(handler));
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        stall.ms = SLOW_COMMIT_MS;
+
+        await waitFor(() => expect(expired.count).toBeGreaterThan(0), SETTLE);
+        await waitFor(() => expect(redirected() || notAuthorized() !== null).toBe(true), SETTLE);
+        await outlastTheSettlingFallback();
+
+        expectStillRefused();
+      },
+      TEST_TIMEOUT,
+    );
+  });
 });
