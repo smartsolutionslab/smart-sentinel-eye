@@ -107,7 +107,7 @@ Format: `[ID] [P?] [Story] (role) Description. Files. Depends on.`
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T012** [US1] [US2] (verifier) Run spec *End-to-end procedure*, steps 1-6, on the running Aspire stack, and write the verification
+- [x] **T012** [US1] [US2] (verifier) Run spec *End-to-end procedure*, steps 1-6, on the running Aspire stack, and write the verification
       note with what plan *Verification* lists: GETs per republish (expected 2-3, at most 4), frame-to-picker time, the two `[resilience]`
       lines, and what each tab showed. Never stop a stack you did not start. If no stack can be run, the note says so in those words.
       Files: the PR body only. Depends on T011.
