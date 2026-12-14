@@ -408,18 +408,27 @@ public sealed partial class PersistenceLoopHostedService(
         }
         catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
-            NoteFailure(envelope.Identifier);
-            if (IsMissingPartition(ex))
-            {
-                logger.NoStorageForFab(envelope.Identifier, envelope.Fab, ex);
-            }
-            else
-            {
-                logger.IngestDispatchFaulted(envelope.Identifier, envelope.Fab, ex);
-            }
+            return EndFailedStore(envelope, ex);
+        }
+    }
 
+    private Ending EndFailedStore(EventEnvelope envelope, Exception exception)
+    {
+        if (EventKeyRefusal.Is(exception))
+        {
+            logger.EventStoredByAnotherWriter(envelope.Identifier, envelope.Fab);
+            return Ending.Stored;
+        }
+
+        NoteFailure(envelope.Identifier);
+        if (IsMissingPartition(exception))
+        {
+            logger.NoStorageForFab(envelope.Identifier, envelope.Fab, exception);
             return Ending.Failed;
         }
+
+        logger.IngestDispatchFaulted(envelope.Identifier, envelope.Fab, exception);
+        return Ending.Failed;
     }
 
     /// <summary>

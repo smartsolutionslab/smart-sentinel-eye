@@ -20,6 +20,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "Ingest dispatch faulted for {Identifier} in fab {Fab}; the envelope is dropped and the loop continues.")]
     public static partial void IngestDispatchFaulted(this ILogger logger, EventIdentifier identifier, FabIdentifier fab, Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Identifier} for {Fab} was stored by another writer first; acknowledged as a redelivery.")]
+    public static partial void EventStoredByAnotherWriter(this ILogger logger, EventIdentifier identifier, FabIdentifier fab);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "MQTT subscriber started; subscribed to topic '{Topic}' at QoS 1.")]
     public static partial void MqttSubscriberStarted(this ILogger logger, string topic);
 
