@@ -9,6 +9,10 @@
 unannounced notice, focus moved onto a blocked Save, and no busy state (spec *Revision 3*). Sections marked **Revision 3** are
 new; revision 2's stand, except the summary's D2 sentence, amended in place (marked).
 
+**Revision 4** (third phase-6 return, 2026-12-14). Revision 3's delta review found no blocker. It found that the notice focus
+lands on has no name, which T032 then observed in Chromium (spec *Revision 4*). Sections marked **Revision 4** are new. Earlier
+ones stand, except §Risks' O7 row, which is widened in place (marked).
+
 ## Summary
 
 **Revision 1** added an **Edit draft** button to the layout row whenever the chain holds a draft. It opens the existing
@@ -31,6 +35,10 @@ backend, `apps/shared`, `GridDesigner` or overlay change.
 
 Three files get comment-only corrections (D2, D7). No test file is edited; the tests are one new file.
 
+**Revision 4** names that notice. One attribute in `LayoutEditorDialog.tsx`, `aria-labelledby` on the notice's own id, makes its
+accessible name its text, so a focus move onto it carries the sentence. Two comments become accurate (E3-3, E3-4). The
+revision-3 test file gets one appended red (R20) and one declared cosmetic edit (E3-7).
+
 ## Technical context
 
 | | |
@@ -40,7 +48,7 @@ Three files get comment-only corrections (D2, D7). No test file is edited; the t
 | Bounded context | LayoutComposition, **UI only**. The service is not touched. |
 | Testing | Vitest + RTL (`pnpm --filter management-web test`), with real RTK Query where freshness is the subject (`createApiStore` + a `fetch` stub, as `LayoutEditorDialogChainRetention.test.tsx`); Playwright against the Aspire stack (`e2e/layouts.spec.ts`) |
 | Performance | Not on any latency path (§IV N/A) |
-| Constraints | No `src/**`, no `apps/shared/**`, no overlay file, no `GridDesigner.tsx`, no `test/layoutsPageHarness.tsx`; dialog changes limited to §Code change "Revision 2" and "Revision 3". Revision 3: no existing test file and no `e2e/**` file changes |
+| Constraints | No `src/**`, no `apps/shared/**`, no overlay file, no `GridDesigner.tsx`, no `test/layoutsPageHarness.tsx`; dialog changes limited to §Code change "Revision 2", "Revision 3" and "Revision 4". Revision 3: no existing test file and no `e2e/**` file changes. Revision 4: one test file (`LayoutEditorDialogNotDraft.test.tsx`), no `e2e/**` file |
 
 ## Constitution check
 
@@ -52,7 +60,7 @@ Three files get comment-only corrections (D2, D7). No test file is edited; the t
 | §V Spec-driven | This spec. It references specs 038, 152, 266, 273 and 305, and ADR-0043, -0113, -0119, -0121, -0143, -0150 and -0151. |
 | §VII Observability | Unchanged. The `PATCH` and the chain read are already traced through the gateway. |
 | §VIII Trust boundaries | Unchanged. The same endpoint, scope (`sse.layouts.write`) and fab guard. The client adds no new input path; the grid and tiles go through the dialog's existing resolver and the server's existing validation. |
-| §Testing | Revision 1: red R1-R7, E1; characterisation C1, G1-G9. Revision 2: red R8-R14; characterisation C2, C3 and every fixture-edited suite (observed green on `0c125e91` before the fix). Revision 3: red R15-R19; characterisation C4 (observed green on `0bc8624c` before the fix); no test edits. Every test edit is declared (§Tests "Declared test edits"). |
+| §Testing | Revision 1: red R1-R7, E1; characterisation C1, G1-G9. Revision 2: red R8-R14; characterisation C2, C3 and every fixture-edited suite (observed green on `0c125e91` before the fix). Revision 3: red R15-R19; characterisation C4 (observed green on `0bc8624c` before the fix); no test edits. Revision 4: red R20; one declared cosmetic edit, observed green on its own before R20 exists. Every test edit is declared (§Tests "Declared test edits"). |
 
 **No ADR is needed and none is written** (lane rule). If review concludes that Edit (new draft) should be suppressed while a
 draft is open (spec O1), that reverses spec 038 FR-003 and belongs to a human, not to this slice.
@@ -77,6 +85,10 @@ draft is open (spec O1), that reverses spec 038 FR-003 and belongs to a human, n
 
   One deliberate difference from the twin: `aria-busy` stops once no seed can come (spec [J13]), a state the twin's page never
   reaches.
+- **Revision 4 follows the standards, not a repo precedent.** WAI-ARIA 1.2 gives `status` its name from the author, and accname
+  1.2 names an element reached through `aria-labelledby` from its content. The repo has no self-referencing `aria-labelledby`
+  yet, so this is the first (spec [J16]). The overlay twin has no such gap: its `NotDraftNotice` is a plain paragraph with no
+  role and no `tabIndex`, which replaces the editor and is never a focus target (`OverlayEditPage.tsx:234-242`).
 
 ## Messaging
 
@@ -285,6 +297,109 @@ All three edits change comments only; no code line changes.
   // inline, below.
   ```
 
+### Revision 4
+
+Item 17 is the behaviour, in `LayoutEditorDialog.tsx` only, one commit (C4). Item 18 is comment-only, in a later commit (D4).
+Short *why* comments only; no spec, task or issue numbers in source.
+
+#### 17. The notice names itself (FR-024, spec [J16]), commit C4
+
+Add one attribute, with one *why* line, to the notice `<p>` (`LayoutEditorDialog.tsx:156-164`). Nothing else in the element or
+the file changes:
+
+```tsx
+<p
+  id={NOT_DRAFT_NOTICE_ID}
+  ref={notDraftNoticeRef}
+  role="status"
+  // A status is not named by its content, so it names itself: focus on it then carries the sentence.
+  aria-labelledby={NOT_DRAFT_NOTICE_ID}
+  tabIndex={-1}
+  className={notDraft ? 'text-sm text-fg-muted focus:outline-none' : 'sr-only'}
+>
+```
+
+- A line comment between JSX attributes has a precedent in the same file (`:173`, on `onReadRecovered`). The comment line is
+  111 columns at its indentation.
+- It is unconditional. Setting it only while `notDraft` is equivalent, because an empty region's name is empty either way
+  ([J16]).
+- `NOT_DRAFT_NOTICE_ID` is the constant the region's `id` and Save's `aria-describedby` already use. There is no new string.
+
+**Checked before choosing.** Run in the scratchpad on 2026-12-14 against this worktree's installed packages, with
+`node_modules` unchanged. The scripts are throwaway and not committed. They use the notice's markup and Save as revision 3
+renders them, with and without `aria-labelledby` on the notice. Empty is the `sr-only` state; with text is the latched state,
+focused.
+
+*Chromium 156.0.8078.4* (Playwright 1.64.1's build, the one the repo's `chromium` project runs, since it sets no `channel`),
+CDP `Accessibility.getFullAXTree`:
+
+```
+labelledby=false text=false {"notice":{"ignored":false,"name":"","nameSources":["relatedElement:aria-labelledby=null","attribute:aria-label=null","attribute:title=null"],"live":"polite","atomic":true},"save":{"name":"Save draft","description":null}}
+labelledby=false text=true {"notice":{"ignored":false,"name":"","nameSources":["relatedElement:aria-labelledby=null","attribute:aria-label=null","attribute:title=null"],"live":"polite","atomic":true,"focused":true},"save":{"name":"Save draft","description":"This revision is no longer a draft."}}
+labelledby=true text=false {"notice":{"ignored":false,"name":"","nameSources":["relatedElement:aria-labelledby=null","attribute:aria-label=null","attribute:title=null"],"live":"polite","atomic":true},"save":{"name":"Save draft","description":null}}
+labelledby=true text=true {"notice":{"ignored":false,"name":"This revision is no longer a draft.","nameSources":["relatedElement:aria-labelledby=\"This revision is no longer a draft.\"","attribute:aria-label=null","attribute:title=null"],"live":"polite","atomic":true,"focused":true},"save":{"name":"Save draft","description":"This revision is no longer a draft."}}
+```
+
+- The `labelledby=false text=true` line reproduces T032's (b) exactly: the same empty name and the same three name sources.
+- The `labelledby=true` lines are the fix. The name is the sentence when latched and `""` when empty. The node is in the tree
+  either way, `live` and `atomic` are unchanged, and Save's description is the sentence once.
+
+*M30 at markup level* (`getPartialAXTree`, an empty notice carrying the attribute):
+
+```
+sr-only {"ignored":false,"role":"status","ignoredReasons":[]}
+hidden {"ignored":true,"role":"none","ignoredReasons":["notRendered"]}
+```
+
+This is the counterfactual T032 could not run on its stack: a `hidden` empty notice drops out of the tree, and an `sr-only` one
+does not. It shows the markup, not the app.
+
+*`dom-accessibility-api` 0.6.3* in jsdom 31, the library and DOM behind jest-dom's `toHaveAccessibleName` and
+`toHaveAccessibleDescription`:
+
+```
+labelledby=false text=false { noticeName: '""', saveDescription: '""', saveName: '"Save draft"' }
+labelledby=false text=true { noticeName: '""', saveDescription: '"This revision is no longer a draft."', saveName: '"Save draft"' }
+labelledby=true text=false { noticeName: '""', saveDescription: '""', saveName: '"Save draft"' }
+labelledby=true text=true { noticeName: '"This revision is no longer a draft."', saveDescription: '"This revision is no longer a draft."', saveName: '"Save draft"' }
+```
+
+So R20 is red on `2dbb7782` by assertion, receiving `""`, and green after item 17. R16's description assertion is unaffected.
+
+#### 18. Comment-only corrections (E3-3, E3-4), commit D4
+
+Every changed line is a comment line, and no code line moves. Each replacement is given in full, and every line is at most 120
+columns (measured).
+
+- **`layoutEditor/useSaveGate.ts:26-27` (E3-3).** "Shows" described one read, but the dialog checks the latch:
+  ```ts
+    // Retry is clicked in order to Save, so a read Retry recovers hands focus here, unless
+    // a read has shown the revision is no longer a draft (the dialog then focuses its notice).
+  ```
+  Lines 28-31 (the `ComponentRef` reason) are unchanged.
+- **`layoutEditor/useDraftSeed.ts:21-25` (E3-4, spec [J17]).** Replace the doc comment with:
+  ```ts
+  /**
+   * Seeds the designer once per open, from the dialog's first fresh read that holds the revision as a draft. No later
+   * read re-seeds it, and any fresh read can latch `notDraft`. The version Save sends follows every read, outside this
+   * hook (ADR-0113). Adjusts state during render, as `OverlayEditPage`: an effect would commit one unseeded render.
+   */
+  ```
+  The lines measure 116, 117 and 114 columns. The wording differs from the disposition's on purpose ([J17]): "later reads
+  can only latch `notDraft`" is false where C4 goes, because there a later read gives the first seed.
+- **`layoutEditor/useDraftSeed.ts:37` ([J17]).** Reflow it without changing a word. The line is 126 columns and was added on
+  this branch:
+  ```ts
+    // A warm reopen renders the cached read once, settled, before the forced re-read starts:
+    // that read is not the dialog's own.
+  ```
+
+**Proof that D4 is comment-only**: the hunk check (every `+`/`-` line is a comment line) and a **bundle hash**. `pnpm --filter
+management-web build` runs at C4 and at D4, and each `dist/` is hashed the way revision 3 did it: sha256 over the sorted
+per-file sha256 list (`_lane/green_3313_rev3.txt`, "Bundle"). The two must be identical, and so must the per-file listings. If
+they differ, build C4 twice: identical C4 builds mean D4 changed the output, which is a stop; unequal C4 builds mean the build
+is not deterministic, which is reported, not assumed away.
+
 ### What is deliberately not changed
 
 - `GridDesigner.tsx`, `TileSpanFields.tsx`, `tileView/**`: the designer is disabled from outside.
@@ -315,7 +430,8 @@ All three edits change comments only; no code line changes.
 | A opened and cancelled; B saves; A reopens within 60 s | The list (if behind) seeds; the version is fresh. **B's edit is lost.** | The cached read from A's previous open does not seed; the forced refetch does. **Fixed** (R10). |
 | After a `_STALE` refusal A clicks Reload, then Save | Version updated; A's tiles kept; the save reapplies A's change over B's. | Unchanged, by design (spec 305 FR-003; the server's advice "Re-read it and reapply the change"). Revision 3 files whether it should stay that way, for both twins (spec O9). |
 
-Revision 3 changes nothing in this table: it renders the same verdicts differently, and sends nothing new.
+Revision 3 changes nothing in this table: it renders the same verdicts differently, and sends nothing new. Neither does
+revision 4: it names one element.
 
 ## Tests
 
@@ -498,7 +614,8 @@ R18 and R19 fail at the same first assertion, but they differ after it. M26 sepa
   focus nor the notice.
 
 The gate is literal: `git diff --name-status 0bc8624c..HEAD -- '*.test.ts' '*.test.tsx' e2e` prints exactly
-`A	apps/management-web/src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`. After commit B3, the file is not touched again.
+`A	apps/management-web/src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`. After commit B3, the file is not touched again
+within revision 3. Revision 4 adds one declared edit and R20 to it (§Tests "Revision 4").
 
 ### Counterfactuals (revision 3)
 
@@ -524,6 +641,46 @@ test must go red **by assertion**. Record the **actual** red set, extras include
 
 M28 and M29 are also run in T026 against `0bc8624c` (C4 must already discriminate before any red exists, as T002 did with M6 for
 C1). In T030 they are re-run on D3.
+
+### Revision 4: one declared edit, then one red, in the revision-3 file
+
+Both go into `LayoutEditorDialogNotDraft.test.tsx`; no other test or e2e file changes. Its fixture, handles and `readSettles`
+are reused as they are.
+
+#### Declared test edit (revision 4), commit A4
+
+| File | Edit | Why it is not an assertion change |
+|---|---|---|
+| `LayoutEditorDialogNotDraft.test.tsx:1-2` | `import { act, cleanup, render, screen } from '@testing-library/react';` and `import { waitFor } from '@testing-library/react';` become `import { act, cleanup, render, screen, waitFor } from '@testing-library/react';` (E3-7) | The same five bindings from the same module, in one statement. `git diff 2dbb7782..<A4>` is exactly that hunk, and the file's six tests are green on it, unmodified, before R20 exists |
+
+#### Revision 4: red (must be observed failing on `2dbb7782` by assertion), commit B4
+
+Appended as the file's last `it`, after A4.
+
+| ID | Test (sentence name, ADR-0053) | Steps | Asserts, in this order | Red on `2dbb7782` because |
+|---|---|---|---|---|
+| R20 | `Names the notice by its own sentence once the revision is no longer a draft, and leaves it unnamed while it is empty` | `renderDialog()` with the read in flight. Then `readSettles(leftDraftRead(7))`; `waitFor` `notice()` `toHaveTextContent('This revision is no longer a draft.')` | Before the read: `notice()` `not.toHaveAccessibleName()`. After the text has arrived, outside the `waitFor`: `notice()` **`toHaveAccessibleName('This revision is no longer a draft.')`** | `status` takes no name from content and the notice has no naming attribute, so `dom-accessibility-api` computes `""` (the probe above). The last assertion fails, receiving an empty name. The first is green on `2dbb7782`; it exists for M32 |
+
+- R17 pins that focus lands on this node, and R20 pins the node's name. Together they are the name of the focused node that E3-1
+  is about. R20 does not drive the Retry path, because the name does not depend on how the text got there.
+- The name assertion stays outside the `waitFor` so that its red is one assertion failure, not a timeout (ADR-0150: the wait is
+  on the text, which is the condition).
+
+Expected count: the file goes from 6 tests to 7, the layout suites (`src/features/layouts`) from 36 files and 235 tests to 36
+and 236, and management-web from 107 files and 797 tests to 107 and 798.
+
+#### Counterfactuals (revision 4)
+
+Each mutant is applied to commit D4, one at a time, and run against `src/features/layouts` (36 files, 236 tests) with
+`pnpm --filter management-web exec vitest run src/features/layouts`. Revert each with `git checkout -- <file>`. Record the
+**actual** red set, extras included.
+
+| ID | Mutant (`LayoutEditorDialog.tsx`) | Predicted reds |
+|---|---|---|
+| M31 | Remove `aria-labelledby={NOT_DRAFT_NOTICE_ID}` from the notice (the gate's required mutant) | R20, at `toHaveAccessibleName('This revision is no longer a draft.')`, receiving `""` |
+| M32 | Replace it with a constant `aria-label="This revision is no longer a draft."` (a name the empty region would carry too) | R20, at its first assertion, `not.toHaveAccessibleName()`. R16 stays green: `dom-accessibility-api` reads a described element from its content |
+
+M31 is the revision-3 code, so the red under M31 must match R20's red on B4 word for word apart from line numbers.
 
 ### Existing e2e impact (checked, none breaks)
 
@@ -588,6 +745,39 @@ The verification note quotes both halves and both probe runs. **§IV: N/A — co
 observation of the change a screen-reader user gets, and the only evidence for FR-020's `sr-only` half. If the orchestrator
 declines it, the PR says `Phase 5 delta: skipped — <reason>`, and SC-006's "observed in Chromium" is recorded as not covered.
 
+### Revision 4: a phase-5 delta (T041), recommended, with a fallback when no stack can be had
+
+**Needed? Yes, a small one.** E3-1 was *observed* in the app in Chromium (T032 (b): `name: ""`), and R20 proves the fix only
+under `dom-accessibility-api`. The markup probe in §Code change 17 shows that Chromium names this markup. It does not show that
+the app renders it, focuses it and names it in one run. A rerun of T032's probe at D4 shows all three, and costs one probe run
+on a stack.
+
+**What to run.**
+- **The same throwaway-worktree method as T032.** One stack at D4, booted from `.claude/worktrees/3313-after4` (detached at D4),
+  under the lane's stack lock, with the console warmed first. Remove the worktree afterwards.
+- **T032's probe, reused.** `zz-verify3313-a11y.spec.ts` still exists in
+  `/private/tmp/claude-502/s/913320375710/scratchpad/verify3313r3/scripts/`, but the scratchpad does not survive a reboot. If it
+  is gone, write it afresh from verification.md's *How*. Add two soft expects, and change nothing else:
+  - in (b), the focused notice's `name.value` is `This revision is no longer a draft.`, with its `name.sources` logged;
+  - in (c), the empty notice's `name.value` is `''`.
+
+  Every other expectation stays as T032 wrote it: (a1), (a2) and (b) already assert that Save's description is exactly the
+  sentence, which catches a doubled description. Never commit the probe.
+- **No E1, and no before stack.** Revision 4 changes one attribute. The probe exercises the edit path itself. T032 recorded the
+  before state, `name: ""`.
+
+**If no stack can be had.** Stack time is unreliable on this machine: another project's test fixture (Yumney's
+`AspireFixture.CleanupStaleContainersAsync`) runs `docker rm -f` on every `usvc-dev` container whenever one of its runs starts
+(ledger, 19:19Z; T032 lost two boots to it). Make **two boot attempts at most**, and never keep retrying while holding the lock.
+If neither produces a probe run:
+- record `Phase 5 delta (revision 4): not covered — <reason>` in verification.md and the PR;
+- quote §Code change 17's markup observation and R20 as what stands.
+
+That evidence is weaker: the markup was written by hand from the source, not rendered by the app. Say so rather than present it
+as the app's tree.
+
+**§IV: N/A — console only.**
+
 ## Risks
 
 | Risk | Mitigation |
@@ -601,7 +791,10 @@ declines it, the PR says `Phase 5 delta: skipped — <reason>`, and SC-006's "ob
 | The shape table edited blind (revision 1's `ACTION_LABELS` trap) | R7's gate was "exactly five rows red" (T004, met). M4 and M7. |
 | (Revision 3) Focusing a `role="status"` region can make some screen readers read its sentence twice: once as the announcement and once on focus | Accepted. Spec 429's recovered heading has the same shape alongside its own "Loaded." announcement; twice is better than silence, or than landing on a blocked Save. The Retry path is rare (a refused read, then a revision that left draft meanwhile). |
 | (Revision 3) The `sr-only` swap is invisible to jsdom (M30) | T032 reads Chromium's tree and takes a screenshot of a normal open. |
-| (Revision 3) On a Retry recovery into "not a draft", `ChainRecoveryNotice` still says "Save is available." | O7, filed at PR time. The notice is announced and focused, and Save's description states the truth ([J15]). |
+| (Revision 3; *widened in revision 4*) `ChainRecoveryNotice` still says "Save is available." while "not a draft" blocks Save. That happens on a Retry recovery (path (b)) and, as T032 observed, on path (a1): after a refused Save's own re-read and after Reload | O7, filed at PR time, with E3-6 and E3-8 folded in. The notice is announced and focused, and Save's description states the truth ([J15]). From revision 4 the focus move itself carries the sentence (FR-024) |
+| (Revision 4) A screen reader may speak the notice's name as well as its content when the region announces, reading the sentence twice. ARIA 1.2's `aria-atomic` presents an atomic region "including the author-defined live region label if one exists", and `status` is atomic by default | Accepted, as the focus double reading above is (spec [J16]). Any fix that names the region has this property; only a different, non-live focus target would avoid it, and [J12] pins the target. Not observable in the tree; no real screen reader is run (T041, *Not covered*) |
+| (Revision 4) The self-reference is the repo's first, and a later edit could drop `role="status"` and leave a name on a `paragraph`, which ARIA prohibits | R15 goes red if the role is dropped (M19), and R20 goes red if the name is (M31). A comment on the attribute says why it is there |
+| (Revision 4) Only Chromium is observed; WebKit and Gecko may treat the `sr-only` toggle differently (E3-5) | Accepted in phase 6. Recorded as not covered |
 | (Revision 3) D7's `:79` correction rests on reading the line, not on the reviewer's verbatim text | Marked as an assumption in §Code change 16; T033's delta review confirms it. |
 
 ---

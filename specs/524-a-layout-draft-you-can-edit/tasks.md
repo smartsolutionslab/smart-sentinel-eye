@@ -14,13 +14,19 @@ findings; plan §Code change "Revision 2" and §Tests "Revision 2" are the desig
 D1-D7, and their dispositions are this revision. Revision 3 adds T025-T033 and re-specifies T011. Spec *Revision 3* lists the
 findings; plan §Code change "Revision 3" and §Tests "Revision 3" are the design.
 
+**Revision 4** (third phase-6 return, 2026-12-14). T001-T032 stay as recorded. T033 is ticked here: its delta review returned
+E3-1 to E3-8, and T032 observed E3-1 in Chromium. Their dispositions are this revision. Revision 4 adds T034-T042 and
+re-specifies T011 again. Spec *Revision 4* lists the findings; plan §Code change "Revision 4" and §Tests "Revision 4" are the
+design.
+
 **Roles**:
-- **test-writer**: T002-T005, T007 (revision 1); T013-T020, T022 (revision 2); T026, T027, T030 (revision 3).
-- **frontend-engineer**: T006 (revision 1); T021 (revision 2); T028, T029 (revision 3). Each receives the verbatim red output as
-  its brief and may not edit a test.
-- **verify** (phase 5): T008, T009; T032 (revision 3, recommended).
-- **frontend-reviewer** and `/code-review`: T010 (done), T024 (done), T033.
-- **orchestrator**: T001, T011, T012, T023; T025, T031.
+- **test-writer**: T002-T005, T007 (revision 1); T013-T020, T022 (revision 2); T026, T027, T030 (revision 3); T035, T036,
+  T039 (revision 4).
+- **frontend-engineer**: T006 (revision 1); T021 (revision 2); T028, T029 (revision 3); T037, T038 (revision 4). Each receives
+  the verbatim red output as its brief and may not edit a test.
+- **verify** (phase 5): T008, T009; T032 (revision 3); T041 (revision 4, recommended).
+- **frontend-reviewer** and `/code-review`: T010 (done), T024 (done), T033 (done); **frontend-reviewer** alone: T042.
+- **orchestrator**: T001, T011, T012, T023; T025, T031; T034, T040.
 
 **Scope, revision 2** (no other file changes; every path under `apps/management-web/src/features/layouts/` unless it says
 otherwise):
@@ -383,7 +389,7 @@ T018-T020 own disjoint files and are `[P]`. Each appends to a file its A1 task a
     - A fix that edits an assertion of a C test, or of an A1-edited suite, is not allowed: block instead.
     - Each disposition (CR1-CR6, FR1-FR8) is closed or recorded as a follow-up.
   - **Depends on**: T022, T023, T009.
-- **T011**: re-specified in revision 3, below. It now depends on T033.
+- **T011**: re-specified in revision 3, and again in revision 4, below. It now depends on T042.
 
 ## Dependencies
 
@@ -595,7 +601,10 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-8: Review and PR
 
-- [ ] **T033** [US1] **Phase 6, the revision-3 delta review.**
+- [x] **T033** [US1] (frontend-reviewer delta review on `0bc8624c..213ffd97`: E3-1 to E3-8, no blocker. The review record
+  holds no `/code-review` pass for revision 3. Dispositions by the orchestrator in `_lane/review_3313.md`, "Dispositions →
+  revision 4": E3-2 done in T032; E3-5 accepted; E3-6 and E3-8 folded into O7; E3-1, E3-3, E3-4 and E3-7 returned as revision
+  4) **Phase 6, the revision-3 delta review.**
   - **Role**: `frontend-reviewer`, plus `/code-review`, on `0bc8624c..HEAD`, with spec *Revision 3*'s table as the checklist.
     **Files**: none. **Colour**: n/a.
   - The reviewer is asked in particular:
@@ -609,43 +618,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
     - A fix that edits an assertion of C4, or of any revision 1 or 2 test, is not allowed: block instead.
     - Each revision-3 disposition (CR2-1, CR2-2, CR2-3, CR2-4, D2-D5, D7) is closed or recorded as a follow-up.
   - **Depends on**: T030, T031, and T032 (or its recorded skip).
-- [ ] **T011** [US1] **Open the PR** (re-specified in revision 3) with `gh pr create --base develop`.
-  - **The body carries**:
-    - `Closes #3313`;
-    - **revision 1's evidence**: T002 green and its M6 red; the T003, T004 and T008 reds; T007's table, with M2 marked
-      superseded;
-    - **revision 2's evidence**:
-      - commit A1's full green run;
-      - commit B's seven reds, verbatim;
-      - T022's table, with predicted and actual reds (the corrected table from `green_3313_rev2.txt`);
-      - T023's per-commit colours;
-    - **revision 3's evidence**:
-      - T026's C4 green, and its M28 and M29 reds;
-      - commit A3's full green run;
-      - commit B3's five reds, verbatim;
-      - T030's table;
-      - T031's per-commit colours and the test-file check;
-    - the declared test edits table (plan §Tests), and the statement that revision 3 declares none;
-    - the verification note: T009, both stacks; T032, or its recorded skip;
-    - the correction to revision 2's gate paths (spec *Revision 3*, "Corrections");
-    - `§IV: N/A — management-web console only`.
-  - **Follow-ups.** File these and link them:
-    - **O6** (FR8): focus is lost on closing the designer, because the shared `Dialog` has no Trigger and no
-      `onCloseAutoFocus`.
-    - **O7**: `ChainRecoveryNotice` says "Save is available." whatever else blocks Save; `apps/shared`.
-    - **O9**: the twins' later-read lost update, layouts and overlays (spec 305). It needs a product choice, so it is filed
-      **without `agent:ready`**.
-    - **O10**: seed timing (CR2-3, CR2-4) and D3's stale-read race, in **one** issue.
-    - **O11**: the cold-console E1 failure at sign-in (the e2e harness or the Vite config).
-
-    List these as candidates for a human to file or decline:
-    - **O1** (a product decision, spec 038 FR-003);
-    - **O3**;
-    - **O4** (`CONFLICT_FALLBACK`'s "Reload to see their version");
-    - **O8** (the overlay twin's seed).
-  - Add each filed issue to Project #13 (`gh project item-add 13 --owner smartsolutionslab --url <url>`; needs the `project`
-    scope, which this lane's token lacks, so the orchestrator does it). Park the PR per the lane rules (ADR-0144).
-  - **Depends on**: T033.
+- **T011**: re-specified in revision 4, below. It now depends on T042.
 
 ## Dependencies, revision 3
 
@@ -665,3 +638,289 @@ T025 ─► T026 (A3) ─► T027 (B3) ─► T028 (C3) ─► T029 (D3) ─┬�
   - T032 boots its stack from another throwaway worktree, never the branch worktree, where T030's mutants would be served.
 - **Nothing is foundational**: no Shared.Kernel, Shared.Contracts, AppHost or `apps/shared` work. Revision 3 is one story's
   slice, in one file plus comments.
+- **Superseded edge**: `T033 ─► T011` is replaced by revision 4's `T042 ─► T011`.
+
+---
+
+## Revision 4
+
+**Scope, revision 4**: no other file changes. Every path is under `apps/management-web/src/features/layouts/` unless it says
+otherwise.
+- **Production**: `LayoutEditorDialog.tsx`, one attribute and its *why* line (commit C4). Comment only, commit D4:
+  `layoutEditor/useSaveGate.ts`, `layoutEditor/useDraftSeed.ts`.
+- **Tests**: `LayoutEditorDialogNotDraft.test.tsx` and nothing else: the declared import merge (A4), then R20 appended (B4). No
+  other test file and no `e2e/**` file changes.
+- **Not touched**: everything revisions 2 and 3 list as not touched, plus `LayoutsPage.tsx` and every test file but the one
+  above. `apps/shared/**` stays closed (O7).
+
+**Commit names** follow revision 3's pattern: A for a declared green edit, B for the red, C for the fix, D for comments. `C4`
+is also the name of revision 3's characterisation test, in the same file. In this section "commit C4" and `<C4>` mean the
+commit, and the test is always "test C4".
+
+**Phase 4a colour, revision 4**:
+- **R20: red (behaviour-changing).** It is observed failing on `2dbb7782`'s production code **by assertion**, at
+  `toHaveAccessibleName('This revision is no longer a draft.')`, receiving an empty name (plan §Tests "Revision 4: red"). An
+  import, mock or type error does not count. A red that arrives green is a phase-4 failure: stop and report it, do not adjust
+  it.
+- **The declared edit (A4): characterisation.** The file's six tests are observed green with the edit in place, before R20
+  exists, and pass unmodified after the fix.
+- **Everything else: characterisation**, unmodified. R16 matters most: it shows the new name does not double Save's
+  description.
+
+**Expected counts.** Every count is stated against **N₀″**, the T034 baseline, expected to be **107 files, 797 tests**. D3
+recorded that count (`_lane/gate_3313_rev3_raw.txt`), and `213ffd97` and `2dbb7782` change only spec documents
+(`git diff --stat 1c6ad565..2dbb7782` lists `tasks.md` and `verification.md`). The layout suites (`src/features/layouts`) go
+from 36 files and 235 tests to **36 and 236**.
+
+| After | management-web files / tests | Failures |
+|---|---|---|
+| T034 (`2dbb7782`'s code) | N₀″ (107 / 797) | 0 |
+| A4 (import merge) | 107 / 797 | 0 |
+| B4 (R20) | 107 / 798 | **exactly 1**: R20 |
+| C4 (fix) | 107 / 798 | 0 |
+| D4 (comments) | 107 / 798 | 0 |
+
+**Commits, revision 4** (ADR-0030; each builds on its own, ADR-0087; staged by path, never `git add -p` or `-i`):
+- **A4** (T035): `test(management-web): the not-a-draft test file imports testing-library once`. Green.
+- **B4** (T036): `test(management-web): the layout designer's not-a-draft notice is named by its own sentence`. It is red
+  until C4: an accepted red/green pair (CLAUDE.md "Builds is not passes").
+- **C4** (T037): `fix(management-web): the layout designer's not-a-draft notice is named by its own sentence`.
+- **D4** (T038): `docs(management-web): the layout seed and save gate comments describe the not-a-draft latch`.
+
+No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `apps/**`. No new `eslint-disable`.
+
+### Phase R4-1: Baseline (orchestrator)
+
+- [ ] **T034** [US1] **Baseline on `2dbb7782`'s code.**
+  - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
+  - Run on this revision's spec commit, whose `apps/` and `e2e/` equal `2dbb7782`'s, with a clean tree. Use the same commands
+    as T025:
+    - `pnpm install --frozen-lockfile`;
+    - `pnpm --filter management-web typecheck`, `lint`, `test` and `build`;
+    - `pnpm typecheck:e2e && pnpm lint:e2e`.
+  - **Gate**: all green, and the counts are recorded as **N₀″**. If they differ from 107 / 797, say why before continuing. If
+    anything is red, stop and report it.
+  - **Depends on**: nothing.
+
+### Phase R4-2: The declared edit, commit A4 (test-writer)
+
+- [ ] **T035** [US1] **E3-7: one import line.**
+  - **Role**: test-writer. **Files**: `LayoutEditorDialogNotDraft.test.tsx`. **Colour**: characterisation.
+  - Make exactly the edit in plan §Tests "Declared test edit (revision 4)": lines 1-2 become one `import`. Nothing else.
+  - Run `pnpm --filter management-web exec vitest run src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`, and quote
+    it.
+  - **Gate**:
+    - The file's six tests are green, with no assertion changed.
+    - `git diff` is the one import hunk: two lines out, one line in.
+    - `pnpm --filter management-web typecheck` and `lint` are clean, and `pnpm exec prettier --check` passes on the file.
+    - Do **not** write R20 yet.
+  - Commit **A4**. Then run the full `pnpm --filter management-web test` and quote it: 107 / 797, zero failures.
+  - **Depends on**: T034.
+
+### Phase R4-3: The red, commit B4 (test-writer)
+
+- [ ] **T036** [US1] **R20, red.**
+  - **Role**: test-writer. **Files**: `LayoutEditorDialogNotDraft.test.tsx` (append only). **Colour**: red.
+  - Write R20 as the file's last `it`, with the name, steps and assertions in plan §Tests "Revision 4: red", in the order the
+    plan gives. Wait on the text only (ADR-0150). The name assertion stays outside the `waitFor`.
+  - Run the file on `2dbb7782`'s production code.
+  - **Gate**:
+    - R20 is red at `toHaveAccessibleName('This revision is no longer a draft.')`, receiving an empty name. Its first
+      assertion, `not.toHaveAccessibleName()`, passes.
+    - The other six tests are green, and `git diff <A4> -- <file>` shows added lines only.
+  - Commit **B4**. On B4:
+    - `pnpm --filter management-web typecheck` and `lint` are clean.
+    - The full test run is 107 / 798 with **exactly one failure**, R20, for its stated reason. Quote it verbatim: it is the
+      engineer's brief.
+  - **Depends on**: commit A4.
+
+### Phase R4-4: Fix, commit C4 (frontend-engineer)
+
+- [ ] **T037** [US1] **The notice names itself.**
+  - **Role**: frontend-engineer. **Colour**: n/a (it turns R20 green; everything else must hold).
+  - **Files**: `LayoutEditorDialog.tsx` only.
+  - Implement plan §Code change 17 exactly, and nothing else: `aria-labelledby={NOT_DRAFT_NOTICE_ID}` on the notice, with its
+    one *why* line. The brief is commit B4's verbatim output. No test may be edited.
+  - **Gate**:
+    - R20 is green. R15-R19, with R16's description assertion in particular, and every other test are green and
+      **unmodified**: `git diff <B4> -- '*.test.ts' '*.test.tsx' e2e` is empty.
+    - `pnpm --filter management-web test` gives 107 / 798 with zero failures. `typecheck`, `lint` and `build` are clean.
+    - `pnpm exec prettier --check apps/management-web/src/features/layouts/LayoutEditorDialog.tsx` passes.
+    - `git diff <B4> --name-only` is exactly that one file, and its `+` lines are the attribute and the comment.
+      `git diff <B4> | grep -c "eslint-disable"` is `0`.
+    - No spec, task or issue number appears in an added line.
+  - Commit **C4**. **Depends on**: commit B4 (red observed).
+
+### Phase R4-5: Comments, commit D4 (frontend-engineer)
+
+- [ ] **T038** [US1] **E3-3 and E3-4: comments that describe the latch.**
+  - **Role**: frontend-engineer. **Colour**: n/a (comment only).
+  - **Files**: `layoutEditor/useSaveGate.ts`, `layoutEditor/useDraftSeed.ts`.
+  - Make exactly the three edits in plan §Code change 18, with the text given there. Every changed line is a comment line,
+    and no code line moves.
+  - **Gate**:
+    - `git diff <C4> --name-only` lists those two files.
+    - Every `+`/`-` line of `git diff <C4>` is a comment line (`//`, `/**`, ` *`, ` */`).
+    - `awk 'length > 120'` over both files prints nothing.
+    - `typecheck`, `lint` and `test` give C4's result: 107 / 798, zero failures. `prettier --check` passes on both files.
+    - **Bundle hash**: `pnpm --filter management-web build` at C4 and at D4, hashed by plan §Code change 18's method. The hash
+      and the per-file listing are identical. Quote both. A difference is a stop, handled as the plan says.
+    - No spec, task or issue number appears in an added line.
+  - Commit **D4**. **Depends on**: T037. It runs after C4 for two reasons: the bundle hash compares D4 with its parent C4, and
+    a mutant's `git checkout` in T039 must not meet an uncommitted comment.
+
+### Phase R4-6: Counterfactuals and the branch gate
+
+- [ ] **T039** [P] [US1] **Counterfactuals M31 and M32.**
+  - **Role**: test-writer. **Files**: none committed. **Colour**: n/a.
+  - Apply each mutant in plan §Tests "Counterfactuals (revision 4)" to D4, one at a time. Run
+    `pnpm --filter management-web exec vitest run src/features/layouts` (36 files, 236 tests), and record the **actual** red
+    set, extras included. Revert with `git checkout -- apps/management-web/src/features/layouts/LayoutEditorDialog.tsx`.
+  - **Gate**:
+    - **M31** (the gate's mutant): R20 is red, receiving `""`, and nothing else is.
+    - **M32**: R20 is red at `not.toHaveAccessibleName()`, and R16 stays green.
+    - If a predicted test stays green, stop and report it. Do not strengthen a test after the fact without saying so in the
+      PR.
+    - `git status` is clean afterwards.
+  - **Depends on**: T038.
+- [ ] **T040** [P] [US1] **Branch gate.**
+  - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
+  - **Per commit**, in a throwaway worktree: check out A4, B4, C4 and D4 in turn. On each, run `pnpm --filter management-web
+    typecheck`, `lint` and `test`. The expected colours and counts are the table above: A4, C4 and D4 green, and B4 with
+    exactly R20 red. At D4, also run `pnpm typecheck:e2e` and `pnpm lint:e2e`.
+  - **Frozen paths**:
+    `git diff 2dbb7782..HEAD -- src apps/shared apps/kiosk-web apps/management-web/src/features/overlays apps/management-web/src/test apps/management-web/src/features/layouts/GridDesigner.tsx apps/management-web/src/features/layouts/LayoutsPage.tsx e2e playwright.config.ts docs/adr .specify`
+    is empty.
+  - **Single test file**:
+    - `git diff --name-status 2dbb7782..HEAD -- '*.test.ts' '*.test.tsx' e2e` prints exactly
+      `M	apps/management-web/src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`.
+    - `git diff 2dbb7782..<A4>` on that file is the import hunk alone.
+    - `git diff <A4>..<B4>` on it has added lines only.
+    - `git diff <B4>..HEAD` on it is empty.
+  - **Production files**: `git diff --name-only 2dbb7782..HEAD -- apps` lists exactly the test file, `LayoutEditorDialog.tsx`,
+    `layoutEditor/useDraftSeed.ts` and `layoutEditor/useSaveGate.ts`.
+  - **Comments and suppressions**: `git diff 2dbb7782..HEAD -- apps | grep '^+' | grep -E "(spec [0-9]{3}|\bT[0-9]{3}\b|#[0-9]{4})"`
+    is empty, and so is the same diff's `grep '^+' | grep eslint-disable`.
+  - **Gate**: all five checks hold, and T038's two bundle hashes are quoted alongside them.
+  - **Depends on**: T038.
+
+### Phase R4-7: Verify, the notice's name (phase 5, `/verify`), recommended
+
+- [ ] **T041** [P] [US1] **The focused notice's name, in Chromium.**
+  - **Role**: verify. **Files**: `specs/524-a-layout-draft-you-can-edit/verification.md`, appended as a new section "Revision 4
+    delta: the notice's name (T041)". Earlier sections are not edited. **Colour**: n/a.
+  - Run plan §Verification "Revision 4": one stack at D4 under the lane's stack lock, with the console warmed first.
+    - Boot from a **throwaway worktree**, never the branch worktree, where T039's mutants are applied:
+      ```sh
+      git worktree add .claude/worktrees/3313-after4 <D4> --detach
+      pnpm install --frozen-lockfile
+      ```
+      Remove it afterwards.
+    - Reuse T032's probe with the two soft expects the plan adds, and nothing else. Run it once with
+      `--project=chromium --no-deps`. Never commit it.
+    - No E1 and no before stack.
+  - **Gate**:
+    - All five probe cases are green.
+    - In (b), the focused node's name is "This revision is no longer a draft.", and its quoted `name.sources` show
+      `aria-labelledby`.
+    - In (c), the empty notice's name is empty, and it is still `ignored: false`.
+    - In (a1), (a2) and (b), Save's description is the sentence once.
+    - The note quotes the AX excerpts verbatim and records `§IV: N/A — console only`. Under *Not covered* it records:
+      - no real screen reader was run, so whether one also speaks the name when the region announces is unknown;
+      - only Chromium was checked (E3-5);
+      - O7 still sounds on (a1) and (b).
+  - **If no stack can be had**, because the lock is held or the stack's containers are removed from outside, as at T032: make
+    two boot attempts at most, and never keep retrying while holding the lock. Then record
+    `Phase 5 delta (revision 4): not covered — <reason>` in the note and the PR. Quote plan §Code change 17's markup
+    observation and R20 as what stands, and label the markup observation as hand-written markup, not the app.
+  - If the orchestrator declines this task, record `Phase 5 delta (revision 4): skipped — <reason>` in the PR. SC-006's
+    revision-4 Chromium observation is then recorded as not covered.
+  - **Depends on**: T038. It owns no source file, so it runs `[P]` with T039 and T040.
+
+### Phase R4-8: Review and PR
+
+- [ ] **T042** [US1] **Phase 6, a short frontend delta review of revision 4.**
+  - **Role**: `frontend-reviewer`, on `2dbb7782..HEAD` (the revision-4 delta), with spec *Revision 4*'s table as the
+    checklist. **Files**: none. **Colour**: n/a.
+  - `/code-review` is not required: the delta is one attribute, two comments and one test, with no request, state or wiring
+    change. `/security-review` is not required either: no trust-boundary code changes. If the orchestrator runs
+    `/code-review` anyway, the PR says which reviews ran (T033's record did not).
+  - The reviewer is asked in particular:
+    - whether [J16]'s self-reference is the right mechanism, and whether its side-effect reasoning holds;
+    - whether [J17]'s wording is accurate, whether departing from the disposition's wording is right, and whether the `:37`
+      reflow is in scope;
+    - whether R20 together with R17, plus T041 or its recorded fallback, closes E3-1.
+  - **Gate**:
+    - Every finding is fixed, or refused in writing in the PR body.
+    - A fix that edits an assertion of R15-R20, of test C4 or of any revision 1 or 2 test is not allowed: block instead.
+    - Each revision-4 disposition is closed: E3-1, E3-3, E3-4, E3-7, and O7's widening. E3-2, E3-5, E3-6 and E3-8 are recorded
+      as the dispositions say.
+  - **Depends on**: T039, T040, and T041 (or its recorded fallback or skip).
+- [ ] **T011** [US1] **Open the PR** (re-specified in revision 4) with `gh pr create --base develop`.
+  - **The body carries**:
+    - `Closes #3313`;
+    - **revision 1's evidence**: T002 green and its M6 red; the T003, T004 and T008 reds; T007's table, with M2 marked
+      superseded;
+    - **revision 2's evidence**:
+      - commit A1's full green run;
+      - commit B's seven reds, verbatim;
+      - T022's table, with predicted and actual reds (the corrected table from `green_3313_rev2.txt`);
+      - T023's per-commit colours;
+    - **revision 3's evidence**:
+      - T026's test C4 green, and its M28 and M29 reds;
+      - commit A3's full green run;
+      - commit B3's five reds, verbatim;
+      - T030's table;
+      - T031's per-commit colours and the test-file check;
+    - **revision 4's evidence**:
+      - T035's green on A4, and commit A4's full run;
+      - commit B4's one red, verbatim;
+      - T039's table (M31, M32);
+      - T040's per-commit colours and the single-test-file check;
+      - T038's two bundle hashes;
+      - plan §Code change 17's markup observation, labelled as markup, not the app;
+    - the declared test edits table (plan §Tests): revision 3 declares none, and revision 4 declares one, the import merge;
+    - the verification note: T009, both stacks; T032; T041, or its recorded fallback or skip;
+    - the corrections: revision 2's gate paths (spec *Revision 3*), and revision 3's record (spec *Revision 4*);
+    - `§IV: N/A — management-web console only`.
+  - **Follow-ups.** File these and link them:
+    - **O6** (FR8): focus is lost on closing the designer, because the shared `Dialog` has no Trigger and no
+      `onCloseAutoFocus`.
+    - **O7** (*widened in revision 4*), `apps/shared`: `ChainRecoveryNotice` says "Save is available." whatever else blocks
+      Save. It does so after a Retry's read, an unrequested re-read (such as a refused Save's own) and Reload's read. T032
+      observed it on paths (a1) and (b). Folded in: E3-6, the not-a-draft sentence announced twice on the refusal path; and
+      E3-8, `onReadRecovered` called without `RetryBanner`'s `focusIsFree` guard.
+    - **O9**: the twins' later-read lost update, layouts and overlays (spec 305). It needs a product choice, so it is filed
+      **without `agent:ready`**.
+    - **O10**: seed timing (CR2-3, CR2-4) and D3's stale-read race, in **one** issue. In that race a later draft read seeds
+      the designer, which then unlocks while Save stays blocked (spec [J17]).
+    - **O11**: the cold-console E1 failure at sign-in (the e2e harness or the Vite config).
+
+    List these as candidates for a human to file or decline:
+    - **O1** (a product decision, spec 038 FR-003);
+    - **O3**;
+    - **O4** (`CONFLICT_FALLBACK`'s "Reload to see their version");
+    - **O8** (the overlay twin's seed).
+  - Add each filed issue to Project #13 (`gh project item-add 13 --owner smartsolutionslab --url <url>`; needs the `project`
+    scope, which this lane's token lacks, so the orchestrator does it). Park the PR per the lane rules (ADR-0144).
+  - **Depends on**: T042.
+
+## Dependencies, revision 4
+
+```
+T034 ─► T035 (A4) ─► T036 (B4) ─► T037 (C4) ─► T038 (D4) ─┬─► T039 [P] ─┐
+                                                          ├─► T040 [P] ─┼─► T042 ─► T011
+                                                          └─► T041 [P] ─┘
+                                                              (one stack at D4, or the recorded fallback)
+```
+
+- **Sequential by file**:
+  - T035 and T036 own the same file. A4 must exist before R20 is written, so the declared edit is observed green on its own.
+  - T037 and T038 are sequential because the bundle hash compares D4 with its parent C4, and because a mutant's
+    `git checkout` in T039 must not meet an uncommitted comment.
+- **Parallel** (ADR-0109): T039, T040 and T041 commit no source, and each has its own checkout:
+  - T039 runs in the branch worktree;
+  - T040 runs in a throwaway worktree;
+  - T041 boots its stack from another throwaway worktree, never the branch worktree, where T039's mutants would be served.
+- **Nothing is foundational**: no Shared.Kernel, Shared.Contracts, AppHost or `apps/shared` work. Revision 4 is one story's
+  slice: one attribute, two comments and one test.
