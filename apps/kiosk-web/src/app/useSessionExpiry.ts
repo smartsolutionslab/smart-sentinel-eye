@@ -18,11 +18,6 @@ export const WAS_AUTHENTICATED_STORAGE_KEY = 'sse.auth.wasAuthenticated';
 // the provider needs interaction — redirecting again would just loop.
 const REDIRECT_GUARD_WINDOW_MS = 60_000;
 
-// How long a cause-less fallback waits for a cause to arrive. The identity
-// library reports a failed renewal by resolving null and setting its error a
-// commit later, so acting on the null immediately races the reason for it.
-const CAUSE_SETTLING_MS = 250;
-
 const redirectGuardIsFresh = (): boolean => {
   const raw = window.sessionStorage.getItem(REDIRECT_GUARD_STORAGE_KEY);
   return raw !== null && Date.now() - Number(raw) < REDIRECT_GUARD_WINDOW_MS;
@@ -96,13 +91,15 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // the better answer than anything a cause-less event could say.
   const renewalInFlight = useRef(false);
   // **The verdict, mirrored where a stale closure cannot miss it.** Deferred
-  // callers — the settling timeout, the library's own events — capture whatever
+  // callers — the deferred fallback, the library's own events — capture whatever
   // this callback was when they were scheduled. Reading the state variable meant
   // reading it as it was *then*, so a screen already ruled refused was redirected
-  // a quarter-second later by a closure that had never heard of the verdict, and
+  // a moment later by a closure that had never heard of the verdict, and
   // the wall went to the provider's login form after all. The screen was correct
   // throughout; only the redirect gave it away.
   const verdict = useRef<IdentityFailureVerdict | undefined>(undefined);
+  const [nullRenewals, setNullRenewals] = useState(0);
+  const nullRenewalsSettled = useRef(0);
 
   // The library drops its own timeout when none is passed.
   const signinSilent = auth.signinSilent;
@@ -206,12 +203,8 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
       .then((user) => {
         recordRenewalAnswer(user !== null && !user.access_token);
         if (user === null) {
-          // Null carries its cause on auth.error one commit later, and the gateway
-          // reports the expiry in this same tick; hold the guard as the restart path does.
-          window.setTimeout(() => {
-            renewalInFlight.current = false;
-            beginReauthentication();
-          }, CAUSE_SETTLING_MS);
+          // Null carries its cause on auth.error one commit later; the guard stays held until that commit.
+          setNullRenewals((count) => count + 1);
           return undefined;
         }
         renewalInFlight.current = false;
@@ -240,10 +233,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
           renewalInFlight.current = false;
           return;
         }
-        window.setTimeout(() => {
-          renewalInFlight.current = false;
-          beginReauthentication();
-        }, CAUSE_SETTLING_MS);
+        setNullRenewals((count) => count + 1);
       })
       .catch((cause: unknown) => {
         renewalInFlight.current = false;
@@ -278,17 +268,15 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
    * <p>
    * Registered <b>before</b> the fallback effect so that in a commit where both
    * are ready, the cause is classified before anything can redirect on the
-   * absence of one. Found by running the end-to-end test; no unit test with a
-   * hand-built double would have shown it, because the double rejects.
+   * absence of one.
    * </p>
    */
   useEffect(() => {
     if (auth.error === undefined) return undefined;
 
     // Queued rather than called straight from the effect body: classifying sets
-    // state, and doing that synchronously here cascades renders. A microtask is
-    // still far ahead of the cause-less fallback's wait, so the ordering this
-    // depends on holds.
+    // state, and doing that synchronously here cascades renders. The fallback
+    // effect below queues its microtask after this one, so the cause is ruled first.
     let classified = true;
     window.queueMicrotask(() => {
       if (classified) beginReauthentication(auth.error);
@@ -298,6 +286,16 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
       classified = false;
     };
   }, [auth.error, beginReauthentication]);
+
+  // Declared after the error effect: in the commit that carries the cause, its microtask runs second.
+  useEffect(() => {
+    if (nullRenewals === nullRenewalsSettled.current) return;
+    nullRenewalsSettled.current = nullRenewals;
+    window.queueMicrotask(() => {
+      renewalInFlight.current = false;
+      beginReauthentication();
+    });
+  }, [nullRenewals, beginReauthentication]);
 
   useEffect(() => {
     if (auth.isAuthenticated) {
@@ -347,13 +345,10 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
         // provider's login form. That is the defect, reproduced by the very
         // change meant to remove it.
         //
-        // So the cause-less fallback waits a beat. If a cause arrives, the
-        // effect above classifies it and this stands down; if none ever does,
+        // So the cause-less fallback waits for that commit. If a cause arrives, the
+        // error effect classifies it and this stands down; if none ever does,
         // the grant is simply spent and a person is genuinely needed.
-        window.setTimeout(() => {
-          renewalInFlight.current = false;
-          beginReauthentication();
-        }, CAUSE_SETTLING_MS);
+        setNullRenewals((count) => count + 1);
       })
       .catch((cause: unknown) => {
         renewalInFlight.current = false;
