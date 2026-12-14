@@ -831,7 +831,7 @@ arrives green is still a finding: stop and report.
       - **Proof**: the three cases of *A ladder attempt's rejection is classified like any other answer* are green before
         and after, and `git diff` shows only that argument going. Quote both runs.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file.
-- [ ] **T052** [US3] (test-writer) **Characterisation: an outage rejection advances the ladder** (plan §Tests, G7; review T047-7).
+- [x] **T052** [US3] (test-writer) **Characterisation: an outage rejection advances the ladder** (plan §Tests, G7; review T047-7).
       **Colour: characterisation.** In the same file, add G7 to the `describe` *A ladder attempt's rejection is classified like
       any other answer*, as plan §Tests specifies.
       - It uses the hand-built rejecting double, a **declared exception** to the real-binding rule (spec premise 4b). Say so in
