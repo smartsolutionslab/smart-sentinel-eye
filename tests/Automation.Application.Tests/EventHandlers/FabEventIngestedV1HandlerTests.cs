@@ -106,6 +106,30 @@ public class FabEventIngestedV1HandlerTests
         published.CausingEventIdentifier.ShouldBe(ingested.EventIdentifier);
     }
 
+    [Fact]
+    public async Task The_published_value_request_names_the_rule_that_fired()
+    {
+        InMemoryRuleCache cache = new();
+        var rule = ActiveSetVariableRule(
+            "$.payload.cycleTime <= 30",
+            "100 - $.payload.cycleTime * 2");
+        cache.Upsert(rule);
+
+        FakeEventBus bus = new();
+        FabEventIngestedV1Handler handler = new(
+            new RuleEvaluator(cache, NullLogger<RuleEvaluator>.Instance),
+            bus,
+            new FakeClock(BaseMoment.AddSeconds(0.05)),
+            NullLogger<FabEventIngestedV1Handler>.Instance);
+
+        await handler.Handle(PlcCycleStart(), CancellationToken.None);
+
+        var published = bus.Published
+            .OfType<SystemVariableValueRequestedV1>()
+            .ShouldHaveSingleItem();
+        published.Rule.ShouldBe(rule.Id.Value);
+    }
+
     /// <summary>
     /// Characterises the disposal boundary (US2, spec 243): the coming
     /// refactor moves the parsed <see cref="JsonDocument"/> into a

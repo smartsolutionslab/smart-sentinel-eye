@@ -59,7 +59,8 @@ public sealed class RuleEvaluator(
                 {
                     effects.Add(new RuleActionEffect.SetVariableValue(
                         setValue.VariableName,
-                        wireValue));
+                        wireValue,
+                        rule.Identifier.Value));
                 }
                 break;
 

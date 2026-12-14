@@ -92,10 +92,10 @@ public class RuleEvaluatorEffectOrderCharacterisationTests
         effects.ShouldBe(
         [
             new RuleActionEffect.HighlightOverlay(Overlay, 5_000),
-            new RuleActionEffect.SetVariableValue("oeeLine1", "46"),
+            new RuleActionEffect.SetVariableValue("oeeLine1", "46", setVariable.Id.Value),
             new RuleActionEffect.SwitchWallScene(FirstWall, "Next", null, switchNext.Id.Value),
             new RuleActionEffect.SwitchWallScene(SecondWall, "Layout", TargetLayout, switchLayout.Id.Value),
-            new RuleActionEffect.SetVariableValue("station", "station-4"),
+            new RuleActionEffect.SetVariableValue("station", "station-4", setDevice.Id.Value),
         ]);
         logger.Entries.Count.ShouldBe(2);
         logger.Entries[0].Level.ShouldBe(LogLevel.Warning);

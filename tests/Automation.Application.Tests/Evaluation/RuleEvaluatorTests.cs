@@ -189,6 +189,32 @@ public class RuleEvaluatorTests
     }
 
     [Fact]
+    public void Two_set_variable_rules_on_the_same_event_each_carry_their_own_rule_identifier()
+    {
+        InMemoryRuleCache cache = new();
+        var ruleA = ActiveRule(
+            "rule-a",
+            RuleAction.SetVariableValue.From("oeeLine1", "50"),
+            BaseMoment);
+        var ruleB = ActiveRule(
+            "rule-b",
+            RuleAction.SetVariableValue.From("oeeLine1", "75"),
+            BaseMoment.AddMinutes(5));
+        cache.Upsert(ruleA);
+        cache.Upsert(ruleB);
+
+        RuleEvaluator evaluator = new(cache, NullLogger<RuleEvaluator>.Instance);
+        var effects = evaluator.Evaluate(
+            FabIdentifier.From("munich"),
+            "plc", "PlcCycleStart", Context(PlcCycleStartContext));
+
+        effects.Count.ShouldBe(2);
+        effects.OfType<RuleActionEffect.SetVariableValue>()
+            .Select(effect => effect.Rule)
+            .ShouldBe([ruleA.Id.Value, ruleB.Id.Value]);
+    }
+
+    [Fact]
     public void Conflict_two_rules_writing_the_same_variable_emit_both_in_createdAt_order()
     {
         InMemoryRuleCache cache = new();
