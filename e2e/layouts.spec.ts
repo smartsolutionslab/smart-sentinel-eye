@@ -148,3 +148,71 @@ test('a second operator publishing the same revision is refused, not silently ap
     await second.close();
   }
 });
+
+// The only e2e that sends a layout PATCH: component tests mock every hook, so only this proves the edit
+// leaves the browser with If-Match, crosses the gateway and is answered, on the same revision.
+test('operator edits a saved layout draft in place, onto the same revision', async ({ page }) => {
+  test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
+
+  await signInAsOperator(page);
+
+  const stamp = Date.now();
+  const cameraName = `E2E Edit Cam ${stamp}`;
+  const layoutName = `E2E Layout Edit ${stamp}`;
+
+  await registerCameraViaList(
+    page,
+    { name: cameraName, url: 'rtsp://10.0.5.93/stream' },
+    { timeout: FIRST_WRITE_TIMEOUT_MS },
+  );
+
+  await openSection(page, 'Layouts');
+  await page.getByRole('button', { name: /new layout/i }).click();
+  await page.locator('#layout-name').fill(layoutName);
+  await page.locator('#tile-0-camera').selectOption({ label: cameraName });
+  await page.getByRole('button', { name: /save as draft/i }).click();
+  await expect(page.getByRole('heading', { name: layoutName })).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
+
+  const row = page.getByRole('listitem').filter({ hasText: layoutName });
+  await expect(row.getByText('v1 · Draft')).toBeVisible();
+  await expect(row.getByText('1 tile, 1×1')).toBeVisible();
+
+  const patches: { url: string; headers: Record<string, string> }[] = [];
+  const branches: string[] = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (request.method() === 'PATCH' && /\/layouts\/[^/]+\/revisions\/\d+$/.test(url)) {
+      void request.allHeaders().then((headers) => patches.push({ url, headers }));
+    }
+    if (request.method() === 'POST' && /\/layouts\/[^/]+\/draft$/.test(url)) {
+      branches.push(url);
+    }
+  });
+
+  // The row offers no way back into the designer on develop; this click is what fails there.
+  await row.getByRole('button', { name: /^edit draft$/i }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('#layout-name')).toHaveCount(0);
+  await expect(page.locator('#tile-0-camera').locator('option:checked')).toHaveText(cameraName);
+
+  await page.getByRole('radio', { name: '1×2' }).click();
+  await page.locator('#tile-0-camera').selectOption({ label: cameraName });
+  await page.locator('#tile-1-camera').selectOption({ label: cameraName });
+
+  // aria-disabled, not native disabled, while the chain read settles: wait on it so a click is not a silent no-op.
+  const saveDraft = page.getByRole('button', { name: /^save draft$/i });
+  await expect(saveDraft).toHaveAttribute('aria-disabled', 'false');
+  await saveDraft.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: FIRST_WRITE_TIMEOUT_MS });
+
+  await expect(row.getByText('2 tiles, 1×2')).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
+  await expect(row.getByText('v1 · Draft')).toBeVisible();
+
+  expect(patches).toHaveLength(1);
+  expect(patches[0]!.url).toMatch(/\/revisions\/1$/);
+  expect(patches[0]!.headers['if-match']).toBeTruthy();
+  expect(branches).toHaveLength(0);
+
+  await page.reload();
+  await expect(row.getByText('2 tiles, 1×2')).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
+});
