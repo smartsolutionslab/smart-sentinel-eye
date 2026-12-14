@@ -380,6 +380,19 @@ const expectNeverRedirectedAndStillRefused = () => {
   expect(notAuthorized()).toBeInTheDocument();
 };
 
+// A revoked client is answered 401, unlike a refused grant's 400.
+const revokedClient: TokenAnswer = () =>
+  Promise.resolve(
+    json(401, { error: 'invalid_client', error_description: 'Invalid client or Invalid client credentials' }),
+  );
+
+const loggedCauses = () =>
+  info.mock.calls
+    .filter((call) => call[0] === '[resilience]')
+    .map((call) => call[1] as { transition?: unknown; cause?: unknown })
+    .filter((entry) => String(entry.transition).startsWith('renewal→'))
+    .map((entry) => ({ transition: String(entry.transition), cause: entry.cause }));
+
 describe('A spent session, an expiring token and an absent provider, attacked', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', LAYOUT_PATH);
@@ -1100,6 +1113,233 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         await waitFor(() => expect(settledRequests()).toBeGreaterThanOrEqual(2), LADDER);
 
         expect(tokens.maxInFlight).toBe(1);
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
+  describe('A refusal is final for the life of the page', () => {
+    it(
+      'A non-wall screen already shut out is not sent to sign in after an outage and a later answer that its session ended',
+      async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        await startManager({ wall: false, automaticSilentRenew: false, expiresInSeconds: 3600 });
+        answers.token = refusal('User disabled');
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await expect(renewSession()).resolves.toBeUndefined();
+        await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
+
+        answers.token = outage;
+        await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
+
+        // Delivered through the gateway's renewal: the ladder never starts on a refused screen.
+        answers.token = refusal(SESSION_ENDED);
+        await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(
+          () => expect(redirected() || verdictsLogged().includes('renewal→interactive')).toBe(true),
+          LADDER,
+        );
+        await outlastTheSettlingFallback();
+
+        expect(signinRedirect).not.toHaveBeenCalled();
+        expect(transitions()).not.toContain('expired→redirecting');
+        expect(notAuthorized()).toBeInTheDocument();
+      },
+      TEST_TIMEOUT,
+    );
+
+    it.each([
+      { kind: 'meets an outage', later: outage },
+      { kind: 'times out', later: hang },
+    ])(
+      'A wall whose client was refused is not mounted again when a later renewal $kind, and sends the refused client nothing more',
+      async ({ later }) => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        await startManager({ wall: true, automaticSilentRenew: false, expiresInSeconds: 3600 });
+        answers.token = revokedClient;
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await expect(renewSession()).resolves.toBeUndefined();
+        await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
+        const mountsWhenRefused = wall.mounted;
+
+        answers.token = later;
+        await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
+        const requestsAfterLater = requests();
+
+        answers.token = revokedClient;
+        await outlast(delayForAttemptMs(1, () => 0.5) + CAUSE_SETTLING_MS + 1_000);
+
+        expect(wall.mounted).toBe(mountsWhenRefused);
+        expect(requests()).toBe(requestsAfterLater);
+        expect(notAuthorized()).toBeInTheDocument();
+        expect(signinRedirect).not.toHaveBeenCalled();
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      "A wall refused while the library's renewal is still out stays not authorized when that renewal then fails",
+      async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        await startManager({ wall: true, automaticSilentRenew: true, expiresInSeconds: 61 });
+        const renewErrors = countEvents((handler) => manager.events.addSilentRenewError(handler));
+        let libraryRenewalTaken = false;
+        answers.token = (init, request) => {
+          if (libraryRenewalTaken) return refusal('User disabled')(init, request);
+          libraryRenewalTaken = true;
+          return hold(init, request);
+        };
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await waitFor(() => expect(requests()).toBe(1), SETTLE);
+        await expect(renewSession()).resolves.toBeUndefined();
+        await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
+        const mountsWhenRefused = wall.mounted;
+        const requestsWhenRefused = requests();
+
+        endEveryPendingRequest();
+        await waitFor(() => expect(renewErrors.count).toBeGreaterThanOrEqual(1), SETTLE);
+        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
+        await outlast(delayForAttemptMs(1, () => 0.5) + CAUSE_SETTLING_MS + 1_000);
+
+        expect(notAuthorized()).toBeInTheDocument();
+        expect(wall.mounted).toBe(mountsWhenRefused);
+        expect(requests()).toBe(requestsWhenRefused);
+        expect(signinRedirect).not.toHaveBeenCalled();
+      },
+      TEST_TIMEOUT,
+    );
+
+    it.each([
+      { attempt: "the ladder's own attempt", joined: false },
+      { attempt: 'a gateway renewal the ladder joined', joined: true },
+    ])(
+      'A ladder attempt granted after the screen was refused does not bring the wall back ($attempt)',
+      async ({ joined }) => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        await startManager({ wall: true, automaticSilentRenew: true, expiresInSeconds: 61 });
+        const bounded = { answer: outage };
+        answers.token = byBound({ unbounded: hold, bounded: (init, request) => bounded.answer(init, request) });
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await waitFor(() => expect(pending.length).toBe(1), SETTLE);
+        const libraryRenewal = pending[0];
+
+        await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
+
+        bounded.answer = hold;
+        let ladderJoined: Promise<string | undefined> | undefined;
+        if (joined) {
+          ladderJoined = renewSession();
+          await waitFor(() => expect(pending.length).toBe(2), SETTLE);
+          const requestsWhenHeld = requests();
+          await outlast(delayForAttemptMs(1, () => 0.5) + 1_000);
+          expect(requests()).toBe(requestsWhenHeld);
+        } else {
+          await waitFor(() => expect(pending.length).toBe(2), LADDER);
+        }
+
+        libraryRenewal?.release(() => refusalBody('User disabled', 'invalid_grant'));
+        await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
+        const mountsWhenRefused = wall.mounted;
+
+        for (const request of pending.splice(0)) if (request !== libraryRenewal) request.release(() => grantBody(3600));
+        await ladderJoined;
+        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recovered'), SETTLE);
+        await outlastTheSettlingFallback();
+
+        expect(notAuthorized()).toBeInTheDocument();
+        expect(wall.mounted).toBe(mountsWhenRefused);
+        expect(signinRedirect).not.toHaveBeenCalled();
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
+  describe('The resilience log names the cause', () => {
+    it.each([
+      {
+        answer: 'a wall client that was revoked',
+        code: 'invalid_client',
+        transition: 'renewal→refused',
+        wall: true,
+        token: revokedClient,
+        settle: () => screen.findByTestId('identity-not-authorized', undefined, SETTLE),
+      },
+      {
+        answer: 'a disabled account',
+        code: 'invalid_grant',
+        transition: 'renewal→refused',
+        wall: false,
+        token: refusal('User disabled'),
+        settle: () => screen.findByTestId('identity-not-authorized', undefined, SETTLE),
+      },
+      {
+        answer: 'a session that ended',
+        code: 'invalid_grant',
+        transition: 'renewal→interactive',
+        wall: false,
+        token: refusal(SESSION_ENDED),
+        settle: () => waitFor(() => expect(redirected()).toBe(true), SETTLE),
+      },
+    ])(
+      'The resilience log names $answer by its code',
+      async ({ code, transition, wall: isWall, token, settle }) => {
+        await startManager({ wall: isWall, automaticSilentRenew: false, expiresInSeconds: 3600 });
+        answers.token = token;
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await expect(renewSession()).resolves.toBeUndefined();
+        await settle();
+        await outlastTheSettlingFallback();
+
+        const logged = loggedCauses();
+        expect(logged.length).toBeGreaterThan(0);
+        expect(logged.map((entry) => entry.transition)).toContain(transition);
+        expect(logged.map((entry) => entry.cause)).toEqual(logged.map(() => code));
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'The resilience log names an automatic renewal that was refused by its code, on both lines it logs',
+      async () => {
+        await startManager({ wall: true, automaticSilentRenew: true, expiresInSeconds: 61 });
+        answers.token = revokedClient;
+        renderApp();
+        await waitFor(() => expect(verdictsLogged().length).toBeGreaterThanOrEqual(2), SETTLE);
+        await outlastTheSettlingFallback();
+
+        const logged = loggedCauses();
+        expect(logged.length).toBeGreaterThanOrEqual(2);
+        expect(logged.map((entry) => entry.cause)).toEqual(logged.map(() => 'invalid_client'));
+      },
+      TEST_TIMEOUT,
+    );
+
+    it.each([
+      { failure: 'an outage', name: 'TypeError', answer: outage },
+      { failure: 'a request that timed out', name: 'ErrorTimeout', answer: hang },
+    ])(
+      'The resilience log names a failure that carries no code by its error name ($failure)',
+      async ({ name, answer }) => {
+        await startManager({ wall: true, automaticSilentRenew: false, expiresInSeconds: 3600 });
+        answers.token = answer;
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await expect(renewSession()).resolves.toBeUndefined();
+        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
+
+        const causes = loggedCauses()
+          .filter((entry) => entry.transition === 'renewal→recoverable')
+          .map((entry) => entry.cause);
+        expect(causes.length).toBeGreaterThan(0);
+        expect(causes).toEqual(causes.map(() => name));
       },
       TEST_TIMEOUT,
     );
