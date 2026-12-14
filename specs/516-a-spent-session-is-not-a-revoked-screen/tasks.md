@@ -163,7 +163,7 @@ below is one commit that builds on its own. Tests owned by a later task stay red
       A red for any other reason is not the red asked for: fix the setup and re-run. Change no other case in either file. Commit as
       `test(kiosk-web): …`, with the output in the body or recorded in the lane log. **Touches**:
       `apps/kiosk-web/src/App.sessionExpiry.test.tsx`. Depends on T009 and T016.
-- [ ] **T018** [US2, US3] (frontend-engineer) **The hook's renewals are single-flight** (plan §2g; FR-012). In `useSessionExpiry.ts`
+- [x] **T018** [US2, US3] (frontend-engineer) **The hook's renewals are single-flight** (plan §2g; FR-012). In `useSessionExpiry.ts`
       only:
       - the bounded renewal keeps the promise of the request it started, and returns that promise to any caller while it is
         unsettled;
@@ -179,7 +179,7 @@ below is one commit that builds on its own. Tests owned by a later task stay red
       StrictMode probe, R8, and every other case. A scratch version of exactly this passed both files at 72 of 72 (spec §Revision 3);
       with R11 it is 73. Commit as `fix(kiosk-web): …`. **Touches**: `apps/kiosk-web/src/app/useSessionExpiry.ts`. Depends on
       T017.
-- [ ] **T010** (frontend-engineer) Re-run everything in plan §Runs:
+- [x] **T010** (frontend-engineer) Re-run everything in plan §Runs:
       - every case in `App.sessionExpiry.test.tsx` (15, R11 included) and `App.sessionExpiry.adversarial.test.tsx` (58) is green.
         Under heavy load, a case that stalls far past its own timeout is a stall artefact. Re-run that file alone before reading it
         as a failure, and quote both runs;
