@@ -79,12 +79,12 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
 ## Phase 3: Fix (backend-engineer; may not edit T002-T005's tests, beyond E1)
 
-- [ ] **T006** [US1] **Foundational**. `src/Shared.Contracts/SystemVariables/SystemVariableValueRequestedV1.cs`:
+- [x] **T006** [US1] **Foundational**. `src/Shared.Contracts/SystemVariables/SystemVariableValueRequestedV1.cs`:
       - add the trailing `Guid? Rule = null` and its short-why doc (plan §1);
       - in `SystemVariableValueRequestedV1Handler.cs:44`, add one discard so the deconstruction compiles, and nothing else.
 
       K1 green. Commit `feat(contracts): a value request names the rule that produced it`, with K1. Depends on T005.
-- [ ] **T007** [P] [US1] Automation (plan §2):
+- [x] **T007** [P] [US1] Automation (plan §2):
       - `RuleActionEffect.SetVariableValue` gains `Guid Rule`, and the `SwitchWallScene` doc sentence is corrected;
       - `RuleEvaluator.cs:60-62` passes `rule.Identifier.Value`;
       - `FabEventIngestedV1Handler.PublishVariableAsync` passes `Rule: setVariableValue.Rule`;
@@ -93,7 +93,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
       K2 and K3 green, and every other Automation test unchanged and green. Commit `feat(automation): publish the firing rule on a value
       request`, with K2, K3 and E1. Depends on T006.
-- [ ] **T008** [P] [US1] SystemVariables (plan §3-4):
+- [x] **T008** [P] [US1] SystemVariables (plan §3-4):
       - the second `IVariableValueRequestDedupStore` member;
       - the store's shared private reservation with `NoRule`, and the four-column `ON CONFLICT`;
       - the `RuleScopeVariableValueRequestDedup` migration, scaffolded with `dotnet ef` and with a hand-written body (Up and Down as plan
@@ -103,7 +103,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
       R1 and K4 green, and C1, C3, C4 and C6 green and unmodified. Commit `fix(system-variables): dedup a value request per rule, so the
       later rule's value stays`, with K4. Depends on T006; independent of T007.
-- [ ] **T009** [US1] Run in Release:
+- [x] **T009** [US1] Run in Release:
       - the three unit projects, `tests/SystemVariables.Infrastructure.Tests` and `tests/Architecture.Tests`;
       - the integration filter
         `FullyQualifiedName~VariableValueRequestDedupStoreIntegrationTests|FullyQualifiedName~VariableValueRequestDedupSweepIntegrationTests|FullyQualifiedName~EventReachesItsEffectsTests`,
@@ -114,7 +114,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
       Then run counterfactuals **M1-M4 and M6** (plan), quote each output, and revert each. M5 is optional. M1 and M6 need the stack.
       Depends on T007 and T008.
-- [ ] **T010** [US1] Stop the Aspire stack first, or MSB3027 masquerades as a broken build. Then:
+- [x] **T010** [US1] Stop the Aspire stack first, or MSB3027 masquerades as a broken build. Then:
       - run `dotnet build -c Release`, and `dotnet format --verify-no-changes` on every touched project. Both must be clean.
       - check that each commit builds on its own: check out T004, T006, T007 and T008's commits in turn and `dotnet build -c Release`.
       - check that the T008 commit builds without T007's: rebase it onto T006 in a scratch branch, build, and discard the scratch branch.
