@@ -327,7 +327,7 @@ public class SystemVariableValueRequestedV1HandlerTests
 
         var overlay = Guid.CreateVersion7();
         InMemoryReverseIndex index = new();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
 
         FakeEventBus bus = new();
         VariableValueChangedDomainEventHandler resolution = new(

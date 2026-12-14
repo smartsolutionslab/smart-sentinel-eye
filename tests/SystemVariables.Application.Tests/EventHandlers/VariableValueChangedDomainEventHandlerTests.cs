@@ -25,7 +25,7 @@ public class VariableValueChangedDomainEventHandlerTests
         FakeOverlayTextVersions versions = new();
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
 
         VariableValueChangedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),
@@ -103,8 +103,8 @@ public class VariableValueChangedDomainEventHandlerTests
 
         var overlayA = Guid.CreateVersion7();
         var overlayB = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlayA, ["A: {{oeeLine1}}%"]);
-        index.UpsertOverlayReferences(overlayB, ["B: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlayA, 1, ["A: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlayB, 1, ["B: {{oeeLine1}}%"]);
 
         VariableValueChangedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),
@@ -152,7 +152,7 @@ public class VariableValueChangedDomainEventHandlerTests
         repo.Add(redefinedShift);
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["{{shift}} / {{oee}}"]);
+        index.UpsertOverlayReferences(overlay, 1, ["{{shift}} / {{oee}}"]);
 
         VariableValueChangedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),
@@ -190,7 +190,7 @@ public class VariableValueChangedDomainEventHandlerTests
         FakeOverlayTextVersions versions = new();
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, [string.Empty, "OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, [string.Empty, "OEE: {{oeeLine1}}%"]);
 
         VariableValueChangedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),

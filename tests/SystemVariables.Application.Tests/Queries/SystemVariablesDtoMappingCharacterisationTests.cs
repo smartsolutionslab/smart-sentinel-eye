@@ -81,7 +81,7 @@ public class SystemVariablesDtoMappingCharacterisationTests
         repository.Add(new VariableBuilder().WithFab("hamburg").Named("oeeLine1").OfType(VariableType.Number)
             .WithInitialValue(new VariableValue.NumberValue(82.5)).Build());
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%", "Static caption"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%", "Static caption"]);
         GetOverlaySnapshotQueryHandler handler = new(index, repository, new Resolver(), new FakeOverlayTextVersions());
 
         var result = await handler.HandleAsync(

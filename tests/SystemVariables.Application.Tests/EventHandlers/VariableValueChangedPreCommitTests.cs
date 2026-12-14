@@ -54,7 +54,7 @@ public class VariableValueChangedPreCommitTests
             clock));
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
 
         VariableValueChangedDomainEventHandler handler = new(
             bus, index, new FakeOverlayTextVersions(), repository, new Resolver(),
@@ -105,7 +105,7 @@ public class VariableValueChangedPreCommitTests
             clock));
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["{{shift}} — OEE {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["{{shift}} — OEE {{oeeLine1}}%"]);
 
         VariableValueChangedDomainEventHandler handler = new(
             bus, index, new FakeOverlayTextVersions(), repository, new Resolver(),

@@ -29,7 +29,7 @@ public sealed class OverlayRevisionPublishedV3Handler(IReverseIndex reverseIndex
         var (overlay, revisionNumber, _, elements, _, _, _) = message;
 
         IReadOnlyList<string> elementTexts = [.. elements.Select(element => element.Text ?? string.Empty)];
-        reverseIndex.UpsertOverlayReferences(overlay, elementTexts);
+        reverseIndex.UpsertOverlayReferences(overlay, revisionNumber, elementTexts);
         logger.ReverseIndexUpserted(overlay, revisionNumber, elementTexts.Count);
         return Task.CompletedTask;
     }

@@ -707,7 +707,7 @@ public class ReverseIndexSeederHostedServiceTests
         InMemoryReverseIndex index = new();
         ScriptedOverlayDesigner transport = new(
             ScriptedOverlayDesigner.RespondAfter(
-                () => index.RemoveOverlay(FirstOverlay),
+                () => index.TryRemoveOverlay(FirstOverlay, 1),
                 HttpStatusCode.OK,
                 TwoOverlayListing()));
         var harness = SeederHarness.Create(transport, index);
@@ -730,7 +730,7 @@ public class ReverseIndexSeederHostedServiceTests
         InMemoryReverseIndex index = new();
         ScriptedOverlayDesigner transport = new(
             ScriptedOverlayDesigner.RespondAfter(
-                () => index.UpsertOverlayReferences(FirstOverlay, ["T4 {{alpha}}"]),
+                () => index.UpsertOverlayReferences(FirstOverlay, 1, ["T4 {{alpha}}"]),
                 HttpStatusCode.OK,
                 Listing((FirstOverlay, "T3 {{alpha}}"))));
         var harness = SeederHarness.Create(transport, index);
