@@ -13,7 +13,7 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 /// Wolverine subscriber on <see cref="SystemVariableValueRequestedV1"/>
 /// (spec 007 → 005 bridge). Dispatches the existing
 /// <see cref="SetVariableValueCommand"/> if the
-/// <c>(fab, variableName, causingEventIdentifier)</c> dedup row reserves
+/// <c>(fab, variableName, rule, causingEventIdentifier)</c> dedup row reserves
 /// fresh. Wolverine outbox redelivery becomes a no-op.
 ///
 /// <para>
@@ -41,7 +41,7 @@ public sealed class SystemVariableValueRequestedV1Handler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (name, value, _, causingEventIdentifier, metadata, _) = message;
+        var (name, value, _, causingEventIdentifier, metadata, rule) = message;
 
         if (!TryResolveFab(metadata, name, causingEventIdentifier, out var fab))
         {
@@ -53,7 +53,7 @@ public sealed class SystemVariableValueRequestedV1Handler(
             return;
         }
 
-        var reserved = await dedup.TryReserveAsync(fab, name, causingEventIdentifier, cancellationToken);
+        var reserved = await ReserveAsync(fab, name, rule, causingEventIdentifier, cancellationToken);
         if (!reserved)
         {
             logger.DedupHit(fab, name, causingEventIdentifier);
@@ -81,6 +81,16 @@ public sealed class SystemVariableValueRequestedV1Handler(
 
         logger.SetVariableValueFailed(name, value, causingEventIdentifier, result.Error.Code);
     }
+
+    private Task<bool> ReserveAsync(
+        FabIdentifier fab,
+        string name,
+        Guid? rule,
+        Guid causingEventIdentifier,
+        CancellationToken cancellationToken) =>
+        rule is { } firingRule
+            ? dedup.TryReserveAsync(fab, name, rule: firingRule, causingEventIdentifier: causingEventIdentifier, cancellationToken)
+            : dedup.TryReserveAsync(fab, name, causingEventIdentifier, cancellationToken);
 
     private bool TryResolveFab(
         [NotNullWhen(true)] EventMetadata? metadata,

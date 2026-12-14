@@ -6,8 +6,10 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 /// Dedup store for <c>SystemVariableValueRequestedV1</c> handler
 /// (spec 007 FR-018). Wolverine's at-least-once outbox can deliver
 /// the same V1 twice on a flaky network; the
-/// <c>(fab, variableName, causingEventIdentifier)</c> triple is the
-/// natural idempotency key.
+/// <c>(fab, variableName, rule, causingEventIdentifier)</c> key is the
+/// natural idempotency key. The rule is in it because two rules setting one
+/// variable from one event share the rest, and both must apply. A request
+/// naming no rule has its own key.
 ///
 /// <para>
 /// The fab is part of the key, not context around it (spec 014). Two
@@ -28,9 +30,19 @@ public interface IVariableValueRequestDedupStore
 {
     /// <summary>
     /// Atomically inserts the dedup row; returns <c>true</c> if this
-    /// is the first time we've seen the triple (proceed) or <c>false</c>
+    /// is the first time we've seen the key (proceed) or <c>false</c>
     /// if we've already processed it (no-op).
     /// </summary>
     Task<bool> TryReserveAsync(
         FabIdentifier fab, string variableName, Guid causingEventIdentifier, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// As above, for a request that names the rule that produced it.
+    /// </summary>
+    Task<bool> TryReserveAsync(
+        FabIdentifier fab,
+        string variableName,
+        Guid rule,
+        Guid causingEventIdentifier,
+        CancellationToken cancellationToken);
 }
