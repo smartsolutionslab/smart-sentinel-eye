@@ -1,6 +1,9 @@
 # Implementation Plan: A spent session is not a revoked screen, the retry ladder backs off, and expiry never sends a screen away
 
-**Branch**: `fix/3304-kiosk-session-expiry` | **Date**: 2026-12-13 | **Spec**: [spec.md](./spec.md) | **Issue**: #3304
+**Branch**: `fix/3304-kiosk-session-expiry` | **Date**: 2026-12-13, revision 2 2026-12-14 | **Spec**: [spec.md](./spec.md) | **Issue**: #3304
+
+**Revision 2** settles the adversarial pass's findings (spec §Revision 2). §3 is new: the timeout and retry settings in `auth.ts`.
+§2c gains FR-010. §Tests gains the harness corrections, R10 and the R8 note. The follow-ups gain F8 to F12.
 
 ## Summary
 
@@ -15,16 +18,21 @@ All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its c
    explicitly, because `oidc-client-ts` 3.5.0 drops it otherwise and a hung renewal never ends.
 3. **US3, the ladder.** The attempt number resets only on entering *recoverable*. The ladder effect is keyed on the verdict, the
    attempt and the stable renewal function, not on the provider's whole state object, so it neither restarts at 2 s nor forks.
+4. **Revision 2, the provider's timeout.** Discovery is bounded too: `requestTimeoutInSeconds: 10` in `oidcConfig`, from which the
+   library derives the silent timeout the hook passes. A library renewal that times out is handed to the hook's ladder on its first
+   timeout (`maxSilentRenewTimeoutRetries: 0`), instead of being retried by the library every 5 s. An interactive answer never
+   replaces a standing refusal.
 
-Production change: two files in `apps/kiosk-web/src/app/`. No change to `App.tsx`, the screens, `apps/shared`, the console, the realm or
-`oidcConfig`.
+Production change: three files in `apps/kiosk-web/src/app/`: `useSessionExpiry.ts`, `identityFailure.ts`, and two settings in
+`auth.ts`. No change to `App.tsx`, the screens, `apps/shared`, the console or the realm, and no client, scope, lifetime or storage
+change in `oidcConfig`.
 
 ## Technical Context
 
 **Language/Version**: TypeScript, React 19.3.1. **Auth**: `react-oidc-context` 3.3.1 over `oidc-client-ts` 3.5.0 (ADR-0080 as amended
 by ADR-0131). **Testing**: Vitest 5.1.0 with jsdom, `@testing-library/react` 16.3.3; `asyncUtilTimeout` is 10 s workspace-wide
 (`apps/kiosk-web/src/test/setup.ts`). **Target**: `apps/kiosk-web` only. **Performance goals**: none; no hot path. **Constraints**:
-§IV, no leg changes (spec header). **Scale**: two production files.
+§IV, no leg changes (spec header). **Scale**: three production files.
 
 ## Constitution Check
 
@@ -33,17 +41,17 @@ by ADR-0131). **Testing**: Vitest 5.1.0 with jsdom, `@testing-library/react` 16.
 | §I to §III (DDD, value objects, no cross-context references) | N/A. Frontend only; no domain, contract or context boundary. |
 | §IV latency budget | No leg changes. Availability gains: a wall is no longer unmounted by a mid-renewal expiry redirect. |
 | §Availability (a wall comes up and stays up unattended) | Moves it forward: US2 removes a path that took a wall out of the application. **The record is wrong for non-wall screens** (spec premise 1e). §Availability says a session-bound screen "drops out about twice a day". With today's realm it drops out hourly, and today it does not come back. The lane may not amend the constitution, so this goes to a human (follow-up F7). |
-| §Security ("token-bound, short-lived credentials") | No lifetime, scope, client or grant changes. No new credential prompt on a wall: a wall's classification is unchanged (FR-002), and US2 removes an automatic redirect. A non-wall screen whose session ended now reaches the sign-in form it was always meant to reach (ADR-0133, spec 011 FR-013). A **disabled** account still never does (G1). `security-reviewer` reviews this at phase 6. |
-| §Testing: new behaviour starts red | R1 to R9 are red on `71118f14`, each for the stated reason. G1 to G4 and every existing test are guards. |
-| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human); `Session not active` (A3) and the gateway's cause-less wall path (A6) are follow-ups for a human. |
+| §Security ("token-bound, short-lived credentials") | No lifetime, scope, client or grant changes. `oidcConfig` gains a request timeout and a retry hand-off (§3), nothing else. No new credential prompt on a wall: a wall's classification is unchanged (FR-002), and US2 removes an automatic redirect. A non-wall screen whose session ended now reaches the sign-in form it was always meant to reach (ADR-0133, spec 011 FR-013). A **disabled** account is shut out while Keycloak still reads the account (G1). Past its refresh token, it is answered like any spent session and reaches the form, where Keycloak refuses it (spec A7, measured). No kiosk-side discriminator exists, and the remedy is the realm's (F8, human). A revoked client is unaffected (spec premise 1j). `security-reviewer` reviews this at phase 6. |
+| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. |
+| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). |
 | CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. |
 | ADR-0141 `Option<T>` | Frontend; not applicable. |
 
 ## Bounded context and layers
 
 None. This is presentation-side session handling in one app. There are no entities, value objects, events, messaging, persistence or
-contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSessionExpiry.ts` and
-`apps/kiosk-web/src/app/identityFailure.ts` change, and nothing else in production does.
+contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSessionExpiry.ts`,
+`apps/kiosk-web/src/app/identityFailure.ts` and `apps/kiosk-web/src/app/auth.ts` change, and nothing else in production does.
 
 ## Design
 
@@ -56,6 +64,11 @@ contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSe
   resolves `null`, and sets `auth.error` to an `ErrorTimeout`, which `classifyIdentityFailure` already calls recoverable.
 - Spent session: `invalid_grant` / `Token is not active`. Disabled account: `invalid_grant` / `User disabled`. Administrator sign-out:
   `invalid_grant` / `Session not active`. An offline grant outlives both SSO limits (1a, 1b, 1g).
+- *(revision 2)* Those descriptions differ only while the refresh token is alive. Past its expiry, every account state gets
+  `Token is not active`. A revoked client gets `invalid_client` either way (1i, 1j).
+- *(revision 2)* A page's first renewal fetches discovery, bounded only by `requestTimeoutInSeconds`. The library derives the silent
+  timeout from it when that is unset. Its automatic renewal retries a timeout every 5 s unless `maxSilentRenewTimeoutRetries` is set
+  (3e, 3f).
 
 ### 1. `identityFailure.ts`: one new, separate step (US1)
 
@@ -84,6 +97,8 @@ attempt, and the expiry renewal (d). It gets one *why* comment: the library drop
 - **recoverable**: record whether the previous verdict was already recoverable **before** overwriting it. Set the verdict and the
   state as today, and call `setAttempt(1)` only if it was not already recoverable.
 - **refused**: unchanged.
+- **interactive, while the verdict is refused** (FR-010; revision 2): log it, and return. The refusal stands, with no redirect and no
+  state change. This is one guard ahead of the interactive branch below, which is the adversary's `f01`.
 - **interactive**: set the verdict ref to `interactive`, which widens the ref's type from `Exclude<…, 'interactive'>` to the full union.
   Clear the `identityFailure` state, which stops the ladder and removes "Reconnecting". Then ask for sign-in: the existing tail of the
   cause-less branch (a fresh guard gives "Session expired", otherwise one `signinRedirect` with `returnTo`), factored into a local
@@ -112,6 +127,25 @@ re-classification in the `auth.error` effect is what still moves the verdict. Wi
 
 **f. The renewer and the restart attempt** change only to use (a).
 
+### 3. `auth.ts`: the provider's timeout, once, and one retry ladder (revision 2; FR-004, FR-011)
+
+Two settings join `oidcConfig`. Nothing else in it changes.
+
+- **`requestTimeoutInSeconds: 10`.** It bounds discovery (`oidc-client-ts.js:878`), and with it the code exchange after a sign-in
+  redirect. `silentRequestTimeoutInSeconds` stays **unset**, so the library derives it from this value (`:2500`). That makes "discovery
+  never outlasts the token request's bound" true by construction. The adversarial run showed that a request timeout longer than the
+  silent one leaves every discovery probe red. The *why* comment, one line: discovery is otherwise unbounded, and the silent timeout
+  is derived from this.
+- **`maxSilentRenewTimeoutRetries: 0`.** The library's automatic renewal raises its first `ErrorTimeout` as `silentRenewError`
+  instead of retrying every 5 s (`:2857-2872`). The hook already classifies that cause *recoverable* and starts the ladder, so one
+  ladder, with ADR-0133's backoff and jitter, owns every retry. The *why* comment, one line: the hook's ladder retries with backoff;
+  the library's own retry is a flat 5 s.
+
+The value 10 equals the library's default silent timeout, so the bound the hook passes is unchanged. Only discovery and the code
+exchange gain a bound they did not have. The tests that read `oidcConfig` (`auth.test.ts`, `authBase.test.ts`, `wallMode.test.ts` and
+`App.test.tsx`) check its client, scopes, storage, renewal flag, redirect URI and callback. They are guards for this task, and two more
+keys must leave them green and unmodified.
+
 ### Why each case now lands where it should
 
 | Situation | Today | After |
@@ -128,6 +162,10 @@ re-classification in the `auth.error` effect is what still moves the verdict. Wi
 | Token expires after a verdict (recoverable or refused) | Nothing (the verdict guard) | Nothing (**unchanged**) |
 | Stale stored grant, slow first render: expiry before the restart attempt | Cause-less redirect (premise 3d(2)) | A renewal; the outcome is classified |
 | Gateway 401, renewal granted, retry still 401 | Cause-less redirect, wall included | **unchanged** (A6, F4) |
+| *(rev. 2)* A screen restored from storage renews while discovery hangs | The discovery request never ends; "Signing in…" or the wall, indefinitely | Aborted at 10 s, then *recoverable* and the ladder |
+| *(rev. 2)* The library's automatic renewal times out (discovery) | Unreachable today (nothing times out) | One `silentRenewError`, *recoverable*, the ladder; no 5 s loop |
+| *(rev. 2)* Non-wall already refused, then a late `Token is not active` | "No longer authorized" (every `invalid_grant` is refused) | **unchanged**: still refused, no redirect (FR-010) |
+| *(rev. 2)* Non-wall, disabled account, refresh token already expired | "No longer authorized" (as for every account) | Sign-in form; Keycloak refuses the account (A7) |
 
 ### Alternatives rejected
 
@@ -142,14 +180,29 @@ re-classification in the `auth.error` effect is what still moves the verdict. Wi
   no timeout (premise 3c), so the mark could stay set forever, and expiry would then wait on a request that never ends. A bounded
   renewal of the hook's own gives an answer either way.
 - **A module constant for the timeout** (10 s). It would duplicate the library's default, and the tests could not shorten it. The
-  provider's configured value is the right bound. The cost is the harness completion below.
+  provider's configured value is the right bound. The cost is the harness completion below. *(Revision 2 configures that value,
+  10 s, in `oidcConfig` (§3). It is still the provider's configuration, read through `auth.settings`, and the hook still holds no
+  constant of its own.)*
 - **The reducer state machine.** None of the three defects needs it. Each fix is a few lines in the existing shape.
 - **Remove the `.catch` branches the real binding never reaches.** That is a refactor. It is kept out of a behaviour change (F6).
+- *(rev. 2)* **A watchdog that races the renewal against a timer** (spec 514's console remedy). It ends the hook's wait, but the
+  request stays out and the provider's navigator stays loading, so `App.tsx` stays on "Signing in…". All four discovery probes stayed
+  red under it.
+- *(rev. 2)* **Seed `metadata` in `oidcConfig`.** It skips discovery, and the probes passed. But it hard-codes the provider's
+  endpoints into the kiosk, duplicating what discovery is for, and it would go stale silently if the realm's paths change.
+- *(rev. 2)* **Set `silentRequestTimeoutInSeconds` explicitly beside `requestTimeoutInSeconds`.** Two numbers that must keep an order
+  invite a later edit that breaks it. One number, with the library deriving the other, cannot.
+- *(rev. 2)* **Leave the library's 5 s timeout retry** (`maxSilentRenewTimeoutRetries` unset). Bounding discovery would then start
+  a flat, unjittered retry beside the ladder, which is the defect US3 removes (spec premise 3f). **A limit above 0** only delays the
+  hand-off by 15 s per extra retry, and buys nothing the ladder does not already do.
+- *(rev. 2)* **A further discriminator for a disabled account past its refresh token.** None exists on the client (spec 1i, A7).
+  Parsing the refresh token cannot help either: the account's state is not in it.
 
 ## Tests
 
-**Phase-4a colour: red.** R1 to R9 must be observed failing on `71118f14` for the reason stated, and the output quoted verbatim in the
-PR. An R-test that arrives green is a phase-4 failure: stop and report, and do not adjust it. G1 to G4 and every existing
+**Phase-4a colour: red.** R1 to R10 must be observed failing on unfixed production code for the reason stated: `71118f14`, or on the
+rebased branch `7e4e93ad`, whose production code is the same. The output is quoted verbatim in the PR. An R-test that arrives green
+is a phase-4 failure: stop and report, and do not adjust it. G1 to G4, the adversarial file's guards and every existing
 `apps/kiosk-web` test are guards, green before and after.
 
 ### Harness completion in existing files (test-writer, before the new file; declared in the PR)
@@ -168,7 +221,9 @@ and this is declared in the PR so that it is not read as adjusting tests to pass
 - **Inject a real `UserManager` into the real `App`.** `vi.mock('./app/auth', () => hoisted)`, where `hoisted.oidcConfig` is a mutable
   object and each test sets `oidcConfig.userManager` before rendering. `App` spreads it into `AuthProvider`. Settings: authority
   `https://keycloak.test/realms/smart-sentinel-eye`, an explicit `metadata` (`issuer`, `authorization_endpoint`, `token_endpoint`) so no
-  discovery request is made, `redirect_uri`,
+  discovery request is made, `redirect_uri`, *(revision 2: seeding `metadata` is what hid premise 3e from this file. The file keeps it,
+  so that its cases stay about the token request, and the discovery cases run in the adversarial file's block configured as for
+  production, §Revision 2 below.)*
   `userStore: new WebStorageStateStore({ store: window.localStorage })`, `automaticSilentRenew` per test, and
   **`silentRequestTimeoutInSeconds: 2`** so the timeout cases take seconds.
   - **Restart cases (R2, R7, R8, R9) use `automaticSilentRenew: false`.** With it on, the constructor loads the stale grant and arms the
@@ -189,8 +244,10 @@ and this is declared in the PR so that it is not read as adjusting tests to pass
 - **Route `fetch` by URL** with `vi.stubGlobal`. Token-endpoint answers are set per test: a JSON 400 body, a `TypeError('Failed to
   fetch')`, a delayed rejection, a held promise, or a **hang that honours `init.signal`** (rejecting with
   `new DOMException('aborted', 'AbortError')` on abort, and counting aborts). Keep a list of every pending token request.
-- **Spy the redirect**: `vi.spyOn(manager, 'signinRedirect').mockResolvedValue()`. The provider's wrapper looks the method up on each
-  call.
+- **Spy the redirect** with a promise that never settles:
+  `vi.spyOn(manager, 'signinRedirect').mockImplementation(() => new Promise<void>(() => undefined))`. A real redirect never returns,
+  because the page leaves. *(Revision 2: the frozen file has `mockResolvedValue()`, and T013 corrects it; spec premise 4c.)* The
+  provider's wrapper looks the method up on each call.
 - **Pin the jitter** where the ladder's timing is asserted: `vi.spyOn(Math, 'random').mockReturnValue(0.5)`.
 - **Silence** `console.info` (the resilience log).
 - **Clean up** in `afterEach`, in this order:
@@ -220,6 +277,53 @@ and this is declared in the PR so that it is not read as adjusting tests to pass
 | **R9** | US3 | `An attempt the provider never answers is abandoned at the timeout and the ladder carries on` | Non-wall restart; every token request hangs, honouring the signal. Settle on at least two aborted requests, the restart attempt's and then the first ladder attempt's. Assert: `identity-reconnecting` shown; no redirect. | **Red**: nothing is ever aborted. |
 
 Every test name is a sentence (ADR-0053). The IDs are for this table and the PR, not for the source.
+
+### Revision 2: two harness corrections, one new red, and the adversarial file in the brief
+
+**T013, harness corrections to `App.sessionExpiry.test.tsx` (test-writer; declared as harness changes; no assertion, name or setup
+otherwise changes).**
+
+1. **The settle helper also settles on "Session expired"**, the heading of `App.tsx:42`. Today it waits for a redirect or the
+   not-authorized screen (`:183-184`), and R3's correct outcome is neither. Its name should say what it waits for (for example, *settle
+   on an ending*). R1, R3 and G1 to G3 reach it through `startRefusedAutomaticRenewal`, and R2 calls it directly. On unfixed code each
+   of them still settles on the not-authorized screen, so their reds and greens keep their reasons. Gate 6's "Session expired —
+   signing in again…" is a paragraph, not a heading, so the settle cannot match it early.
+2. **The redirect spy never resolves** (`:162`), as above. A spy that returns lets the navigator close, and "Reconnecting" then
+   appears over a screen that would in reality have left. R2 asserts that "Reconnecting" is absent.
+
+Expected after T013, on unfixed code: 10 red and 4 green, as the adversary's scratch copy showed. R2 is red on `signinRedirect`
+called 0 times, and R3 on the missing *Session expired* heading. Every other test keeps its revision-1 reason. Expected under the
+fix: 14 of 14.
+
+**T014, R10 in `App.sessionExpiry.adversarial.test.tsx` (test-writer).** It goes into the block *A renewal that has to ask for
+discovery first*, whose `asConfiguredForProduction` reads production's `oidcConfig` through `vi.importActual`.
+
+- **Harness change, declared.** `asConfiguredForProduction` also reads
+  `maxSilentRenewTimeoutRetries: production.maxSilentRenewTimeoutRetries`, beside the two timeouts it already reads. Without it, the
+  file cannot see FR-011.
+- **R10** (US2, US3): `A wall whose automatic renewal meets a hanging discovery hands the timeout to the ladder instead of retrying
+  every five seconds`.
+  - Setup: as configured for production, wall, `automaticSilentRenew: true`, `expiresInSeconds: 61`, so the library's renewal starts
+    after about 1 s and expiry is a minute away. Discovery and token both hang, honouring the signal.
+  - Settle, with a bound of the provider's timeout plus 3 s from the first discovery request: on a test-owned `silentRenewError`
+    listener having fired.
+  - Assert: the hook logged `renewal→recoverable`; `signinRedirect` was never called; the stand-in mounted once.
+  - **Expected red on unfixed code, and under the adversary's `d01` (timeout only)**, to be observed by T015: no
+    `silentRenewError` is ever raised. Unfixed, discovery
+    never ends. Under `d01`, the library retries silently every 5 s.
+  - A limit of 1 or more would raise it only after a second timeout, 15 s later, outside the bound. So R10 also pins the value to 0.
+
+**What the adversarial file (`7e4e93ad`) brings to the engineer's brief.** All 57 of its cases are green under the reference fix
+plus `f01` plus `requestTimeoutInSeconds: 10` (its run log, §4). On unfixed code, 23 are red. Under revision 1's design, 5 are red:
+the `f01` guard (*A screen already shut out is not sent to sign in by a late answer that its session ended*, green on unfixed
+code) and the four discovery probes. Together with T013's file and R10, the engineer's target is every case in both files green.
+
+**R8 and the ladder's dependencies (finding 5).** R8 sets the bound to 2 s, equal to the first wait. A ladder still keyed on the
+provider's state object (the adversary's mutant `m23`) re-arms a timer when the state changes. But every slow attempt is aborted at
+2 s, before that timer can fire, so R8 passes the mutant. R8 stays as it is: it is the red for the fork on unfixed code, and it is
+not weakened. **The guard for FR-007's dependency rule is the adversarial StrictMode probe**, *A provider slower than the first wait
+but inside the bound never has two attempts in flight under StrictMode*. Its bound is 5 s and its provider answers at 3 s, and it
+failed under `m23` with `expected 2 to be 1`. Phase 6 should check that this probe is present and green, not only R8.
 
 ### Adversarial pass (test-adversary), new file `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
 
@@ -258,6 +362,8 @@ the lead decides.
 The worktree has `node_modules` (`pnpm install --frozen-lockfile` was run at the root during phase 1).
 
 - New file: `pnpm --filter @smart-sentinel-eye/kiosk-web exec vitest run src/App.sessionExpiry.test.tsx`
+- Adversarial file: `pnpm --filter @smart-sentinel-eye/kiosk-web exec vitest run src/App.sessionExpiry.adversarial.test.tsx`; its
+  discovery block alone with `-t 'ask for discovery first'`
 - Whole app: `pnpm --filter @smart-sentinel-eye/kiosk-web test`
 - Static: `pnpm --filter @smart-sentinel-eye/kiosk-web lint`, then `… typecheck`, then `pnpm format:check`.
 
@@ -268,14 +374,22 @@ the PR with before and after observations where practical. No latency figure: no
 
 ## Phase 6 reviewers
 
-- `frontend-reviewer`: the hook's control flow (the interactive branch bypassing the in-flight early return, the transition-only
-  reset, the ladder's dependencies, the expiry renewal), the harness, and the harness completion.
+- `frontend-reviewer`:
+  - the hook's control flow: the interactive branch bypassing the in-flight early return, FR-010's guard ahead of it, the
+    transition-only reset, the ladder's dependencies, and the expiry renewal;
+  - the two `auth.ts` settings, and that `silentRequestTimeoutInSeconds` is left unset;
+  - the harness, the harness completion, and T013's two corrections (harness only, no assertion);
+  - that the StrictMode probe guards FR-007 where R8 cannot.
 - `security-reviewer`:
   - no credential prompt can now reach a wall, or a disabled account's screen;
   - the description match fails toward today's behaviour (A1);
   - `Session not active` is unchanged (A3);
   - the gateway's cause-less wall path is unchanged and filed (A6, F4);
-  - no lifetime, scope, client or `oidcConfig` changed, and nothing under `apps/shared`.
+  - no lifetime, scope, client or storage changed in `oidcConfig`, beyond the request timeout and the retry hand-off, and nothing
+    under `apps/shared`;
+  - A7: a disabled operator's non-wall screen past its refresh token reaches the sign-in form, where Keycloak refuses the account;
+    no kiosk-side discriminator exists, and the residual goes to a human (F8);
+  - `maxSilentRenewTimeoutRetries: 0` is kiosk-only, and does not pre-empt #3396 (spec A8).
 
 ## Follow-ups (for the orchestrator to file; not part of this slice)
 
@@ -283,9 +397,10 @@ the PR with before and after observations where practical. No latency figure: no
   automatic renewal runs at 3540 s, so every non-wall screen loses its session at about 59 minutes. Today it bricks; after this slice it
   asks for sign-in hourly. Walls are unaffected (offline grant).
 - **F2** (human; upstream): `oidc-client-ts` 3.5.0's `signinSilent()` called without arguments has no timeout on the refresh-token path.
-  `_useRefreshToken` spreads `timeoutInSeconds: undefined` over its own default. That makes the library's automatic renewal unbounded.
-  It also bears on #3396's premise: on the refresh-token path a renewal does not time out and retry every 5 s, it hangs once,
-  indefinitely.
+  `_useRefreshToken` spreads `timeoutInSeconds: undefined` over its own default. That makes the library's automatic renewal's token
+  request unbounded. It also bears on #3396's premise. On the refresh-token path, a renewal does not time out and retry every 5 s: it
+  hangs once, indefinitely. The 5 s retry is reached only by a request that does time out, which means discovery, and only once
+  `requestTimeoutInSeconds` is set (spec premises 3e, 3f).
 - **F3** (human): should a non-wall screen whose sessions an administrator signed out (`invalid_grant` / `Session not active`) ask for
   sign-in rather than say "no longer authorized"? It is unchanged here (A3).
 - **F4** (human, the wall's posture): the gateway's 401 path still redirects a wall when a renewal succeeds but the retried request is
@@ -297,6 +412,25 @@ the PR with before and after observations where practical. No latency figure: no
   reaches, and move `useSessionExpiry.test.ts` off its rejecting double.
 - **F7** (human; constitution): §Availability says a session-bound screen drops out "about twice a day". With today's realm it is hourly
   (premise 1e). Correcting the record is a constitution amendment the lane may not make.
+- **F8** (human; comment on #3391, the security side of the realm decision): past its refresh token, a disabled operator's non-wall
+  screen cannot be told from a spent session. Keycloak answers both `Token is not active` (spec premise 1i, measured), so after this
+  slice it reaches the sign-in form, where Keycloak refuses the account (A7). The remedy is the realm's: an access token shorter than
+  `ssoSessionIdleTimeout`, so that renewal meets a live refresh token and the answer carries the account's state. With today's
+  numbers (3600 s against 1800 s) the hourly renewal never does. If a human rules that such a screen must never show the form, #3304
+  takes `agent:blocked`: no kiosk-side change can deliver it.
+- **F9** (pre-existing; spec 051 FR-014): a refused verdict is overwritten by a later *recoverable* answer. A wall refused by the
+  gateway's renewal leaves the not-authorized screen when a later renewal meets an outage, or when the library's renewal that was
+  still out then fails. The probes are in
+  `.claude/worktrees/_lane/adversary_3304_oos_block.tsx` (two cases, uncommitted). Both are red on unfixed code, under revision 1's
+  design, and under `f01`. FR-010's guard is the interactive half of the same rule. A guard ahead of every classification ("a refused
+  verdict is terminal") would subsume it. That needs its own red tests and its own slice.
+- **F10** (UX; pre-existing, made longer by this slice): `App.tsx` shows "Signing in…" whenever the provider is loading and the screen
+  is not authenticated. Each bounded ladder attempt is now up to 10 s of loading, so *Try now* on "Reconnecting" can be reached only
+  between attempts.
+- **F11** (test hygiene; relayed from the adversarial pass, not re-derived here): the `afterEach` spy-restore leak in the
+  real-binding harness. Spies are restored while work the test started can still be pending. It has no production effect.
+- **F12** (comment on #3396): the kiosk now sets `maxSilentRenewTimeoutRetries: 0`, because its timeout is classified *recoverable*
+  and goes to ADR-0133's ladder (spec A8). The console's setting and its policy question are untouched.
 
 ## Complexity Tracking
 
