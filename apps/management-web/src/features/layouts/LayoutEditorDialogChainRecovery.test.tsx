@@ -61,8 +61,8 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
     useGetLayoutQuery: () => {
       const state = useSyncExternalStore(subscribeChainQueryState, () => chainQueryState);
       return {
-        data: state.data,
-        currentData: state.data,
+        data: state.data && { ...state.data, revisions: EDIT_DRAFTS },
+        currentData: state.data && { ...state.data, revisions: EDIT_DRAFTS },
         isLoading: false,
         isError: state.isError,
         isFetching: state.isFetching,
@@ -74,6 +74,20 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 
 const CAMERA_A = '11111111-1111-1111-1111-111111111111';
 const CAMERA_B = '22222222-2222-2222-2222-222222222222';
+
+/** The draft the dialog opens on, as the read returns it. */
+const EDIT_DRAFTS = [
+  {
+    revisionNumber: 2,
+    state: 'Draft',
+    gridRows: 1,
+    gridCols: 2,
+    tiles: [
+      { cameraIdentifier: CAMERA_A, overlayIdentifier: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 },
+      { cameraIdentifier: CAMERA_B, overlayIdentifier: null, row: 0, col: 1, rowSpan: 1, colSpan: 1 },
+    ],
+  },
+];
 
 vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/cameras.api')>();

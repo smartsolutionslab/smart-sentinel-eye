@@ -20,6 +20,7 @@ const open = {
   currentChain: undefined,
   chainFetching: false,
   chainFailed: false,
+  draftReady: true,
 };
 
 describe('layout useSaveGate — the submit handler', () => {

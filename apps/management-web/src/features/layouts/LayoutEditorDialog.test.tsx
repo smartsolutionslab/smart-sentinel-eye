@@ -40,8 +40,8 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
     // only because the component reads it; without it every test in this
     // file would see `currentChain === undefined` and hit FR-002's gate.
     useGetLayoutQuery: () => ({
-      data: { layoutIdentifier: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', version: 7 },
-      currentData: { layoutIdentifier: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', version: 7 },
+      data: { layoutIdentifier: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', version: 7, revisions: [editDraft()] },
+      currentData: { layoutIdentifier: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', version: 7, revisions: [editDraft()] },
       isLoading: false,
       isError: false,
       isFetching: false,
@@ -53,6 +53,20 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 const CAMERA_A = '11111111-1111-1111-1111-111111111111';
 const CAMERA_B = '22222222-2222-2222-2222-222222222222';
 const OVERLAY_X = '55555555-5555-5555-5555-555555555555';
+
+/** The draft the edit tests open on, as the dialog's own read returns it. */
+function editDraft() {
+  return {
+    revisionNumber: 2,
+    state: 'Draft',
+    gridRows: 1,
+    gridCols: 2,
+    tiles: [
+      { cameraIdentifier: CAMERA_A, overlayIdentifier: OVERLAY_X, row: 0, col: 0, rowSpan: 1, colSpan: 1 },
+      { cameraIdentifier: CAMERA_B, overlayIdentifier: null, row: 0, col: 1, rowSpan: 1, colSpan: 1 },
+    ],
+  };
+}
 
 /**
  * Driven per test so the picker's states can be induced rather than waited for.

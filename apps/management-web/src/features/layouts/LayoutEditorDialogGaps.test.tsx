@@ -26,7 +26,27 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
     ],
     useGetLayoutQuery: () => ({
       data: undefined,
-      currentData: { version: 7 },
+      currentData: {
+        version: 7,
+        revisions: [
+          {
+            revisionNumber: 2,
+            state: 'Draft',
+            gridRows: 1,
+            gridCols: 1,
+            tiles: [
+              {
+                cameraIdentifier: CAMERA.cameraIdentifier,
+                overlayIdentifier: null,
+                row: 0,
+                col: 0,
+                rowSpan: 1,
+                colSpan: 1,
+              },
+            ],
+          },
+        ],
+      },
       isLoading: false,
       isError: false,
       isFetching: false,

@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import type { Layout, LayoutRevision } from '@smart-sentinel-eye/shared/api/layouts.api';
@@ -17,6 +18,21 @@ const publishMock = vi.fn(async () => ({ data: 1 }));
 const branchMock = vi.fn(async () => ({ data: 2 }));
 const editDraftMock = vi.fn(async (_body: unknown) => ({ data: 2 }));
 const mutationState: { publish: { isLoading: boolean } } = { publish: { isLoading: false } };
+
+// The dialog's own read, replaceable mid-test: a bare mutable object would not re-render the mounted dialog.
+const readState: { read: Layout | undefined; listeners: Array<() => void> } = { read: undefined, listeners: [] };
+
+function subscribeToRead(listener: () => void) {
+  readState.listeners = [...readState.listeners, listener];
+  return () => {
+    readState.listeners = readState.listeners.filter((entry) => entry !== listener);
+  };
+}
+
+function readNow(revisions: LayoutRevision[], version: number) {
+  readState.read = layout(revisions, version);
+  for (const listener of readState.listeners) listener();
+}
 
 function layout(revisions: LayoutRevision[], version: number): Layout {
   return {
@@ -36,7 +52,7 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
     ...actual,
     useListLayoutsQuery: (...args: unknown[]) => listLayoutsMock(...args),
     useGetLayoutQuery: () => {
-      const read = layout([], READ_VERSION);
+      const read = useSyncExternalStore(subscribeToRead, () => readState.read);
       return { data: read, currentData: read, isLoading: false, isError: false, isFetching: false };
     },
     usePublishRevisionMutation: () => [publishMock, mutationState.publish],
@@ -110,6 +126,7 @@ function revision(
 }
 
 function showing(revisions: LayoutRevision[]) {
+  readNow(revisions, READ_VERSION);
   listLayoutsMock.mockReturnValue({
     data: { chains: [layout(revisions, LIST_VERSION)], published: [] },
     isLoading: false,
@@ -160,7 +177,7 @@ describe('LayoutsPage — Edit draft', () => {
     expect(cameras[1]).toHaveValue(CAMERA_B);
   });
 
-  it('Sends no request when Edit draft opens the designer', async () => {
+  it('Opening the designer from Edit draft sends no branch, edit or publish', async () => {
     const user = userEvent.setup();
     showing(liveWithDraft());
     renderPage();
@@ -214,7 +231,7 @@ describe('LayoutsPage — Edit draft', () => {
     });
   });
 
-  it('Edit draft carries native disabled, not aria-disabled, while another mutation on the row is in flight', () => {
+  it('Edit draft is natively disabled, not aria-disabled, while a publish is in flight on the page', () => {
     mutationState.publish = { isLoading: true };
     showing([revision(1, 'Draft', { rows: 1, cols: 1 }, [CAMERA_A])]);
     renderPage();
@@ -222,5 +239,54 @@ describe('LayoutsPage — Edit draft', () => {
     const button = screen.getByRole('button', { name: /^edit draft$/i });
     expect(button).toBeDisabled();
     expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it("Keeps the operator's edits when the chain is read again after the designer has seeded, and saves them under the newer version", async () => {
+    const user = userEvent.setup();
+    showing(liveWithDraft());
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /^edit draft$/i }));
+    await user.selectOptions(screen.getAllByRole('combobox', { name: /camera/i })[0]!, CAMERA_A);
+    await user.selectOptions(screen.getAllByRole('combobox', { name: /camera/i })[1]!, CAMERA_A);
+    act(() => {
+      readNow(
+        [
+          revision(1, 'Published', { rows: 1, cols: 1 }, [LIVE]),
+          revision(2, 'Draft', { rows: 1, cols: 2 }, [CAMERA_B, CAMERA_B]),
+        ],
+        READ_VERSION + 1,
+      );
+    });
+
+    const cameras = screen.getAllByRole('combobox', { name: /camera/i });
+    expect(cameras[0]).toHaveValue(CAMERA_A);
+    expect(cameras[1]).toHaveValue(CAMERA_A);
+    await user.click(screen.getByRole('button', { name: /^save draft$/i }));
+    await waitFor(() => {
+      expect(editDraftMock).toHaveBeenCalledTimes(1);
+    });
+    expect(editDraftMock).toHaveBeenCalledWith({
+      layoutIdentifier: LAYOUT,
+      revisionNumber: 2,
+      version: READ_VERSION + 1,
+      grid: { rows: 1, cols: 2 },
+      tiles: [
+        { cameraIdentifier: CAMERA_A, overlayIdentifier: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 },
+        { cameraIdentifier: CAMERA_A, overlayIdentifier: null, row: 0, col: 1, rowSpan: 1, colSpan: 1 },
+      ],
+    });
+  });
+
+  it('Lays out a live layout with a draft as Publish, Edit draft, Edit (new draft), More actions', () => {
+    showing(liveWithDraft());
+    renderPage();
+
+    const row = screen.getByRole('listitem');
+    const labels = within(row)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+
+    expect(labels).toEqual(['Publish', 'Edit draft', 'Edit (new draft)', 'More actions for Line-1']);
   });
 });
