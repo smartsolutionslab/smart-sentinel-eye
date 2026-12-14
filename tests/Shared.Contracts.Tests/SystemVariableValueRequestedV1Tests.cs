@@ -56,4 +56,58 @@ public class SystemVariableValueRequestedV1Tests
 
         deserialized.ShouldBe(original);
     }
+
+    private sealed record FiveMemberReader(
+        string Name,
+        string Value,
+        DateTimeOffset RequestedAt,
+        Guid CausingEventIdentifier,
+        EventMetadata Metadata);
+
+    [Fact]
+    public void An_omitted_rule_is_null()
+    {
+        SystemVariableValueRequestedV1 evt = new("x", "1", Moment, Guid.CreateVersion7(), Metadata: TestMetadata);
+
+        evt.Rule.ShouldBeNull();
+    }
+
+    [Fact]
+    public void JSON_round_trip_preserves_the_rule()
+    {
+        var rule = Guid.CreateVersion7();
+        SystemVariableValueRequestedV1 original =
+            new("oeeLine1", "82.5", Moment, Guid.CreateVersion7(), TestMetadata, rule);
+
+        var deserialized = JsonSerializer.Deserialize<SystemVariableValueRequestedV1>(
+            JsonSerializer.Serialize(original))!;
+
+        deserialized.Rule.ShouldBe(rule);
+        deserialized.ShouldBe(original);
+    }
+
+    [Fact]
+    public void JSON_without_the_rule_deserializes_with_a_null_rule_and_every_other_field_intact()
+    {
+        var causing = Guid.CreateVersion7();
+        var json = JsonSerializer.Serialize(
+            new FiveMemberReader("oeeLine1", "82.5", Moment, causing, TestMetadata));
+
+        var deserialized = JsonSerializer.Deserialize<SystemVariableValueRequestedV1>(json)!;
+
+        deserialized.Rule.ShouldBeNull();
+        deserialized.ShouldBe(new SystemVariableValueRequestedV1("oeeLine1", "82.5", Moment, causing, TestMetadata));
+    }
+
+    [Fact]
+    public void JSON_with_the_rule_deserializes_into_the_five_member_reader_of_before()
+    {
+        var causing = Guid.CreateVersion7();
+        SystemVariableValueRequestedV1 written =
+            new("oeeLine1", "82.5", Moment, causing, TestMetadata, Guid.CreateVersion7());
+
+        var older = JsonSerializer.Deserialize<FiveMemberReader>(JsonSerializer.Serialize(written))!;
+
+        older.ShouldBe(new FiveMemberReader("oeeLine1", "82.5", Moment, causing, TestMetadata));
+    }
 }

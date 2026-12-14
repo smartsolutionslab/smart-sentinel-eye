@@ -41,7 +41,7 @@ public sealed class SystemVariableValueRequestedV1Handler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (name, value, _, causingEventIdentifier, metadata) = message;
+        var (name, value, _, causingEventIdentifier, metadata, _) = message;
 
         if (!TryResolveFab(metadata, name, causingEventIdentifier, out var fab))
         {
