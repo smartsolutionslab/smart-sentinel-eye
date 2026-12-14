@@ -669,16 +669,21 @@ touched by the engineer* stands).
 
 - [x] **T046** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
       counterfactuals re-observe the revision's reds.
-      **Result: met on the lane's one retry. Both attempts are disclosed in the PR.**
+      **Result: SC-027 not met on attempt 1; met on attempt 2, the lane's one retry (ADR-0144). This retry is an exception to
+      "do not re-run" above, stated here and in the PR.** The exception rests on a static argument, not on runs.
+      The T047 delta review confirmed independently that revision 6 cannot widen this case's margins or `maxInFlight`: T039
+      adds one passive ref write, and T040 removes work.
       - **Attempt 1 (engineer, at `6ea2dc67`): not met.** Stability run 5 of 5, at load 84.67, failed one ladder case: "Try now at the
         ceiling makes one attempt at once and then waits the first wait again", 76/77. The whole suite was 586/587, failing in
         `CellPageLabelAge.test.tsx`, a spec 204 timing test this revision does not touch. The counterfactuals were red as expected.
       - **Diagnosis (lead).** The failing case was run 6 times at head and 6 times with revision 5's production files, alternating, at
-        load ~30: 12/12 green. The case asserts absolute wall-clock margins with real timers, and T039 leaves the recoverable path
-        unchanged. Verdict: a load flake that predates this revision, not a regression.
+        load ~30: 12/12 green. **The A/B did not reproduce the failure, so it does not tell head from base.** Attempt 1's assertion
+        message was not kept: the engineer's log filter kept only the title. The adversary run once failed this case's 1 s margin
+        (`expected 1450 to be less than 1000`, m22).
       - **Attempt 2 (lead, same head, a fresh run):** every commit `a9cdfc87`..`6ea2dc67` gave tsc 0 and lint 0. R12 and R13 are unchanged
         since `c46db92a`. The full suite was 587/587. Five consecutive stability runs, each ready to stop at its first failure, gave
-        77/77 ×5 at loads of 9–29.
+        77/77 ×5 at loads of 9–29, **lower than attempt 1's 84.67**. The run times are UTC; attempt 1's are CET.
+      - **The load-sensitive cases are filed as a follow-up:** this ladder case's 1 s margin, and `CellPageLabelAge.test.tsx`.
       - Frozen file (`App.sessionExpiry.test.tsx`), three runs: 15/15 each.
       - `app/useSessionExpiry.test.ts`: 18/18.
       - The full kiosk-web suite: 587/587, the count after T034 to T037 (582 + R20 + G6 ×2 + R21 ×2). Under option (b) no
