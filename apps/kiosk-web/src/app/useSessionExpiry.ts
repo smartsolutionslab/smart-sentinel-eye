@@ -109,10 +109,18 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // The library drops its own timeout when none is passed.
   const signinSilent = auth.signinSilent;
   const settings = auth.settings;
-  const renew = useCallback(
-    () => signinSilent({ silentRequestTimeoutInSeconds: settings.silentRequestTimeoutInSeconds }),
-    [signinSilent, settings],
-  );
+  // Single flight: a second caller joins the request in the air instead of sending another.
+  const inFlightRenewal = useRef<ReturnType<typeof signinSilent> | undefined>(undefined);
+  const renew = useCallback(() => {
+    if (inFlightRenewal.current !== undefined) return inFlightRenewal.current;
+    const renewal = signinSilent({
+      silentRequestTimeoutInSeconds: settings.silentRequestTimeoutInSeconds,
+    }).finally(() => {
+      inFlightRenewal.current = undefined;
+    });
+    inFlightRenewal.current = renewal;
+    return renewal;
+  }, [signinSilent, settings]);
 
   /**
    * Decide what a failed renewal means, and act on it.
