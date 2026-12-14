@@ -1,18 +1,18 @@
 namespace SmartSentinelEye.Shared.Contracts.SystemVariables;
 
 /// <summary>
-/// Integration event raised by Automation (spec 007) requesting
-/// SystemVariables (spec 005) to set <paramref name="Name"/> to
-/// <paramref name="Value"/>. The SystemVariables consumer is
-/// idempotent on the (<paramref name="Name"/>,
-/// <paramref name="CausingEventIdentifier"/>) pair so Wolverine
-/// outbox redelivery doesn't double-set.
+/// Integration event raised by Automation requesting SystemVariables to set
+/// <paramref name="Name"/> to <paramref name="Value"/>.
 ///
 /// <para>
-/// <paramref name="CausingEventIdentifier"/> is the
-/// <c>FabEventIngestedV1.EventIdentifier</c> that triggered the
-/// rule. Carrying it down the chain lets the audit log + replay
-/// path correlate cause and effect.
+/// <paramref name="CausingEventIdentifier"/> is the <c>FabEventIngestedV1.EventIdentifier</c>
+/// that triggered the rule, so the audit log can correlate cause and effect.
+/// </para>
+///
+/// <para>
+/// <paramref name="Rule"/> is the rule whose action produced the request. The consumer dedups on the
+/// rule and the causing event together, so two rules setting one variable from one event both apply.
+/// A message from an older publisher carries none.
 /// </para>
 /// </summary>
 public sealed record SystemVariableValueRequestedV1(
@@ -20,4 +20,5 @@ public sealed record SystemVariableValueRequestedV1(
     string Value,
     DateTimeOffset RequestedAt,
     Guid CausingEventIdentifier,
-    EventMetadata Metadata) : IIntegrationEvent;
+    EventMetadata Metadata,
+    Guid? Rule = null) : IIntegrationEvent;
