@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import type {
   Layout,
+  LayoutRevision,
   useCreateLayoutDraftMutation,
   useEditDraftRevisionMutation,
 } from '@smart-sentinel-eye/shared/api/layouts.api';
@@ -23,6 +24,7 @@ const EMPTY_CREATE: GridDesignerValue = {
 interface LayoutEditorFormInput {
   editTarget: LayoutEditTarget | undefined;
   currentChain: Layout | undefined;
+  seed: LayoutRevision | undefined;
   createLayoutDraft: ReturnType<typeof useCreateLayoutDraftMutation>[0];
   editDraftRevision: ReturnType<typeof useEditDraftRevisionMutation>[0];
   onOpenChange: (open: boolean) => void;
@@ -31,6 +33,7 @@ interface LayoutEditorFormInput {
 export function useLayoutEditorForm({
   editTarget,
   currentChain,
+  seed,
   createLayoutDraft,
   editDraftRevision,
   onOpenChange,
@@ -38,12 +41,10 @@ export function useLayoutEditorForm({
   const isEdit = editTarget !== undefined;
   const defaultValues = useMemo<GridDesignerValue>(() => {
     if (editTarget === undefined) return EMPTY_CREATE;
-    return {
-      name: editTarget.name,
-      grid: editTarget.grid,
-      cells: cellsFromTiles(editTarget.grid.rows, editTarget.grid.cols, editTarget.tiles),
-    };
-  }, [editTarget]);
+    const grid = seed === undefined ? editTarget.grid : { rows: seed.gridRows, cols: seed.gridCols };
+    const tiles = seed === undefined ? editTarget.tiles : seed.tiles;
+    return { name: editTarget.name, grid, cells: cellsFromTiles(grid.rows, grid.cols, tiles) };
+  }, [editTarget, seed]);
 
   const form = useForm<GridDesignerValue>({
     resolver: createGridDesignerResolver(isEdit ? 'edit' : 'create'),
@@ -56,7 +57,7 @@ export function useLayoutEditorForm({
     reset,
   } = form;
 
-  // Re-seed when the target (or create/edit mode) changes between opens.
+  // Re-seed when the target changes between opens, and once when the dialog's own read seeds it.
   useEffect(() => {
     reset(defaultValues);
   }, [defaultValues, reset]);

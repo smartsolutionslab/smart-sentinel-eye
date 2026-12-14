@@ -9,6 +9,7 @@ interface SaveGateInput {
   currentChain: Layout | undefined;
   chainFetching: boolean;
   chainFailed: boolean;
+  draftReady: boolean;
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }
 
@@ -19,6 +20,7 @@ export function useSaveGate({
   currentChain,
   chainFetching,
   chainFailed,
+  draftReady,
   onSubmit,
 }: SaveGateInput) {
   // Spec 156 (issue #2372). The chain read is the only thing blocking Save
@@ -73,8 +75,12 @@ export function useSaveGate({
   // `chainArmActive` excludes `origin === 'reload'` precisely so a refused
   // Reload keeps its OWN arm mounted instead, and Reload itself is the way
   // out there (`ChainRecoveryNotice.tsx`'s `chainArmActive` definition).
+  //
+  // `draftReady`: no seed yet, or the read shows the revision is no longer a draft.
   const saveBlocked =
-    isLoading || knownCameras.size === 0 || (isEdit && (currentChain === undefined || chainFetching || chainFailed));
+    isLoading ||
+    knownCameras.size === 0 ||
+    (isEdit && (currentChain === undefined || chainFetching || chainFailed || !draftReady));
 
   // FR-003: `aria-disabled` restores implicit form submission (a natively
   // disabled default button suppresses Enter-to-submit; `aria-disabled` does
