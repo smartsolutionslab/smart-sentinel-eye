@@ -5,6 +5,10 @@
 **Created**: 2026-12-14
 
 **Status**: Ready for plan. No `[NEEDS CLARIFICATION]` markers remain. Assumptions are marked **A1–A6**.
+**Revision 2 (2026-12-14)**: A3 is **closed**, not accepted. Revision 1 let a frame's re-read be answered by a read that started before the
+frame, and that read could predate the commit. A re-read folded into such a read is now issued once more after it (FR-010). It is decided by
+request identity, not by comparing clocks (A1). Two US1 scenarios, FR-003's wording, FR-010, R12, R13 and two counterfactuals are new. M4
+now also ends with the leave, as its original did.
 
 **Issue**: #3306. **Lane**: autonomous (ADR-0144), `agent:ready`. #3408 was closed as its duplicate and adds the late-broker-copy angle.
 #3401 (each layout frame arrives twice, accepted by spec 515) is related.
@@ -57,7 +61,8 @@ when a read of the layout finds no Published revision.
 **Why this priority**: this is the issue's defect. A cell kiosk on the floor goes to the picker and stays there until someone taps it. A
 wall silently shows a layout the operator has replaced.
 
-**Independent test**: `plan.md`, *Tests*, R1–R7 (component tests, hub and query mocked), and the end-to-end procedure below.
+**Independent test**: `plan.md`, *Tests*, R1–R7, R12 and R13 (component tests, hub and query mocked), and the end-to-end procedure
+below.
 
 ```gherkin
 Feature: A kiosk re-reads a layout when a frame names it, and the read decides
@@ -84,6 +89,19 @@ Feature: A kiosk re-reads a layout when a frame names it, and the read decides
     When the kiosk receives Published(L, 2), Archived(L, 1), Published(L, 2), and later Archived(L, 1)
     Then it is still at /layouts/L and shows revision 2
     And no frame costs more than one re-read
+
+  Scenario: a read already in flight when the frame arrives does not answer the frame (conflict, revision 2)
+    Given the kiosk shows revision 1 of L at /layouts/L
+    And a read of L is in flight that started before the republish committed, such as a reconnect re-read or a ladder retry
+    When the kiosk receives LayoutRevisionPublished(L, 2)
+    And the in-flight read answers with revision 1 still Published
+    Then the kiosk re-reads L once more
+    And it shows revision 2's two tiles
+
+  Scenario: a kiosk that has left the layout does not re-read it (revision 2)
+    Given a frame's re-read was folded into a read already in flight
+    When the kiosk unmounts the layout before that read answers, because a cell navigated away or a wall changed scene
+    Then the kiosk issues no further re-read
 
   Scenario: a wall shows the republished revision
     Given wall W, named "Line 3 rotation", shows L
@@ -181,18 +199,24 @@ Feature: A frame's re-read is retried until it answers
 ### Edge cases (decided)
 
 - **Frame order.** Any order gives the same result, because every frame for this layout asks for a re-read and the re-read decides.
-- **Duplicate frames and the late broker copy (#3401, #3408).** Each copy asks for a re-read. RTK Query 2.14 does not start a second
-  request for a cache key whose request is still pending; that refetch resolves with the running request's answer (**A1**). A burst of
-  frames during one `GET` therefore costs one request, and a copy arriving after it costs one more. In the worst case a publish costs
-  4 `GET`s per kiosk showing the layout: 2 frames × 2 copies. A publish is an operator action. Spec 011 SC-005's ceiling of 30 requests a
-  minute per kiosk is for an outage, and this is far below it. **No debounce and no revision filter.** `plan.md`, *Design*, gives the
-  reasons.
-- **A frame that arrives while an earlier re-read is in flight.** RTK folds the frame's re-read into the running request. If that request
-  started before the commit, its answer may predate the change, and the kiosk shows the earlier state until the next frame or reconnect.
-  The window is one `GET`'s duration, and it opens only if a reconnect or ladder re-read happens to be in flight at that moment.
-  **Accepted** (**A3**). It is the same class as a lost frame, and spec 515 already records frames as best-effort, with reconnect as the
-  safety net.
-- **A frame during the first load.** Its re-read folds into the initial load, as above.
+- **A frame that arrives while a read is in flight (revision 2, closes A3).** RTK Query 2.14 does not start a second request for a cache
+  key whose request is pending. It folds the refetch into the running request and resolves it with that request's answer (**A1**). That
+  request started before the frame arrived, so it may predate the frame's commit. Left alone, its fulfilment would answer the frame: the
+  kiosk would keep the old tile set or stay on a withdrawn layout, and nothing would retry. So a folded re-read is **issued once more
+  after the read it was folded into**, and US2's debt stays owed until that later read answers (FR-010). Until then the kiosk shows the
+  folded read's answer. That answer is a state that really committed, such as an archive that committed before the republish. So a cell
+  that leaves on "no Published revision" in that window leaves on a state that existed, which FR-011 requires.
+- **Duplicate frames and the late broker copy (#3401, #3408).** Each frame causes at most one request: its own, or the single re-issue
+  after the read it was folded into. The re-issue is a plain refetch, so it does not cascade.
+  - **A typical republish costs 2–3 `GET`s per kiosk showing the layout, up from 1 in revision 1.** The second frame usually lands
+    within the first frame's `GET` (#3401: 104 ms and 118 ms), so it is folded and re-read once more. The kiosk cannot know that both
+    frames come from one commit.
+  - **The worst case stays 4**: 2 frames × 2 copies.
+  - **No latency is added on the common path.** The first answer already follows the commit, so the new revision renders, or the cell
+    leaves, on it. The re-issue only confirms.
+  - A publish is an operator action. Spec 011 SC-005's ceiling of 30 requests a minute per kiosk is for an outage, and this is far below it.
+  - **No debounce and no revision filter.** `plan.md`, *Design*, gives the reasons.
+- **A frame during the first load.** Its re-read folds into the initial load and is issued once more after it.
 - **A republish followed quickly by an archive**, or the reverse. Each frame re-reads, and the last answer decides.
 - **A republish that swaps the camera in an existing cell.** The tile updates in place. `useCameraStream` reads `currentData`, so the
   previous camera's stream is not kept (spec 157 FR-001). Relied on, not changed.
@@ -208,7 +232,7 @@ Feature: A frame's re-read is retried until it answers
   unchanged: when the layout is loaded, the read has no error, and there is no Published revision, the kiosk calls `onUnavailable` or, if
   none was given, runs `navigate('/', { replace: true })`.
 - **FR-003** A frame's `revisionNumber`, its order relative to the other frame, and its repetition do not change what the kiosk does.
-  Every frame for this layout asks for one re-read.
+  Every frame for this layout asks for one re-read, and only a read that started after the frame arrived can answer it (FR-010).
 - **FR-004** A frame that names another layout does nothing.
 - **FR-005** If the re-read a frame asked for fails while the grid is held, the kiosk keeps the grid (spec 502 FR-001, unchanged). It
   retries on spec 502's ladder (0/2/5/10/30 s, ±20 %, unbounded) until a read answers, and then FR-002 decides. The ladder's existing
@@ -222,6 +246,11 @@ Feature: A frame's re-read is retried until it answers
 - **FR-009** Every new-behaviour test is observed failing on unfixed code, and the failure is quoted in the PR (ADR-0139). Four existing
   tests assert the defect itself. Phase 4a rewrites them rather than deleting them, and each is observed red on unfixed code (**A6**). No
   fix commit touches a test file.
+- **FR-010** (revision 2) If RTK answers a frame's re-read with a request other than the one the re-read dispatched, the kiosk does two
+  things. It issues one more refetch once that answer arrives, and it keeps US2's debt owed until a later fulfilment. The case is
+  detected by request identity, comparing the refetch's own `requestId` with the `requestId` of the state its promise resolves with. It
+  is never detected by comparing timestamps. A kiosk whose `LayoutGrid` has unmounted issues no such refetch. The re-issue is a plain
+  refetch and is not checked again, so a frame costs at most one extra request.
 
 ## Success criteria
 
@@ -255,14 +284,24 @@ The component tests carry the regression guard. No e2e spec is added: `plan.md`,
 
 ## Assumptions
 
-- **A1** RTK Query 2.14.0 does not start a refetch for a cache key whose request is pending, and that refetch's promise resolves with the
-  running request's answer. **Verified by reading** the installed 2.14.0 source: `buildThunks.ts:1021-1023` ("Don't retry a request
-  that's currently in-flight") and `buildInitiate.ts:465-477`. It was read from another worktree's `node_modules`, because this worktree
-  has none installed.
+- **A1** All of the following was **verified by reading** the installed 2.14.0 source. It was read from another worktree's
+  `node_modules`, because this worktree has none installed.
+  - RTK Query does not start a refetch for a cache key whose request is pending (`buildThunks.ts:1021-1023`, "Don't retry a request
+    that's currently in-flight").
+  - Such a refetch still returns an object carrying **its own** `requestId` (`buildInitiate.ts:450-457,481`). Its promise resolves with
+    the state after the running request (`:465-477`), and that state's `requestId` is the running request's.
+  - RTK uses exactly that identity test itself: `skippedSynchronously = stateAfter.requestId !== requestId` (`:457`).
+  - The hook's `refetch()` returns this object (`buildHooks.ts:2002`).
+  - After unmount, the hook clears its promise (`:1557-1560`, `:1969-1972`), and `refetch()` throws "Cannot refetch a query that has not
+    been started yet" (`:1981-1983`). That is why FR-010 needs the mounted guard.
+  - `startedTimeStamp` is on the query state, but it is `Date.now()` (`buildThunks.ts:402`), an epoch clock. FR-010 does not use it
+    (`plan.md`, *Rejected alternatives*).
 - **A2** The query result's `fulfilledTimeStamp` moves only when a request is fulfilled. A rejected request keeps the earlier `data` and
   `fulfilledTimeStamp` and sets only `status` and `error`. **Verified by reading** `buildSlice.ts:452-467` (2.14.0). US2's
   "answered" signal rests on this (`plan.md`, *Design*).
-- **A3** The in-flight fold-in residual (Edge cases) is accepted, not fixed.
+- **A3** (revision 2: **closed**, no longer an assumption). Revision 1 accepted that a frame's re-read could be answered by a read
+  started before the frame. FR-010 removes that. What it costs is recorded under *Edge cases*: one more `GET` per folded frame, which is
+  the common case for a republish's second frame. That is more often than the rare case first estimated, but the bound is unchanged.
 - **A4** A `GET /layouts/{id}` through the gateway fits comfortably inside what FR-011 leaves after the push. Spec 515 measured the push
   at 24-111 ms warm, so about 890 ms remains. **Not measured**. SC-005 records the figure if a stack is available.
 - **A5** Board membership of #3306 on Project #13 could not be read, because this agent's token lacks `read:project`. The lane's
@@ -270,7 +309,9 @@ The component tests carry the regression guard. No e2e spec is added: `plan.md`,
 - **A6** Four existing tests assert the defect: `LayoutGridUnavailable.test.tsx:97`, `:111` and `:173`, and `LayoutGridLive.test.tsx:87`.
   Each makes a kiosk leave on an archive frame while its layout is still Published. They are declared here, so that phase 4 does not
   read their rewrite as weakening a gate (ADR-0144). Each keeps its subject (which frame, which caller) and asserts the new outcome.
-  None is deleted. `plan.md`, *Rewritten tests*, gives the exact replacements.
+  None is deleted. **Each keeps its original intent wherever that intent is still true.** A withdrawn layout still leaves, or still
+  reaches the callback, now after the re-read answers. `plan.md`, *Rewritten tests*, gives the exact replacements. Accepted by the
+  coordinator for revision 2.
 
 ## Out of scope (recorded, not fixed)
 
