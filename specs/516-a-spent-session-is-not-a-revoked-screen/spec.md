@@ -4,11 +4,12 @@
 
 **Created**: 2026-12-13
 
-**Status**: Revision 3 (2026-12-14), after the fix (`d29a1fcd`, `ac9fd6fb`) met one adversarial case it could not pass. No
-`[NEEDS CLARIFICATION]` markers remain; eight marked assumptions (A1 to A8) stand in for them. Revision 1 (2026-12-13) is
-`ddade046`; revision 2 is `5fd65650`.
+**Status**: Revision 4 (2026-12-14), after the phase-6 review of `2d86eb9f`. No `[NEEDS CLARIFICATION]` markers remain;
+eight marked assumptions (A1 to A8) stand in for them. Revision 1 (2026-12-13) is `ddade046`; revision 2 is `5fd65650`;
+revision 3 is `e4eb856b`.
 
-**Issue**: #3304. **Lane**: autonomous (ADR-0144), `agent:ready`. **Phase-4a colour**: red (behaviour-changing).
+**Issue**: #3304. **Lane**: autonomous (ADR-0144), `agent:ready`. **Phase-4a colour**: red (behaviour-changing). Revision 4
+also declares characterisation work (§Revision 4, *Phase-4a colours*).
 
 **Input**: "kiosk-web: session expiry handling — invalid_grant shown as 'no longer authorized', retry ladder never backs off, expiry
 can redirect a wall away" (#3304).
@@ -30,6 +31,67 @@ reaches "Session expired"), #3395 (the layout hub has no `CloseOnAuthenticationE
 presentation buffer, overlay-state or composite legs. The hook decides whether the wall stays mounted at all. Today a mid-renewal
 expiry can redirect a wall, which unmounts every tile's media and the overlay composite with it. After this slice that path keeps the
 wall mounted. That is an availability gain, not a latency change.
+
+## Revision 4: the phase-6 review
+
+The review of `2d86eb9f` (`.claude/worktrees/_lane/review_3304.md`) found no blocker. It ran six probes against the real
+`react-oidc-context` 3.3.1 and `oidc-client-ts` 3.5.0. It found two gaps in FR-010, a log line that misses its code, a missing unit
+test, three small code nits, and one overstated bound. The dispositions are the review's and are not reopened here. Review IDs (F1
+to F10, S1 to S6, PROBE-1 to PROBE-5) are the review's own. Follow-up IDs (F1 to F15) are plan §Follow-ups' own.
+
+**1. A refusal did not stand once a recoverable answer came between (S1, S2).** FR-010 guarded only the interactive branch, and
+only while the verdict still *was* refused. A recoverable answer overwrote it first.
+- **PROBE-1** (non-wall): the screen is refused (`User disabled`), then a renewal meets an outage, then the ladder's attempt is
+  answered `Token is not active`, and the screen calls `signinRedirect`. This is new in this slice. On the merge base the same
+  sequence ends refused, because every `invalid_grant` was refused there.
+- **PROBE-2** (wall): the screen is refused (`invalid_client`, a revoked client), then a renewal meets an outage. The wall is
+  mounted again, and the ladder sends the revoked client one more request before it is refused again. This is pre-existing
+  (revision 2's out-of-slice finding, follow-up F9). On the merge base:
+  `"remountedDuringOutage":true,"wallMountsAfterRefusal":1,"backToNotAuthorized":true,"ladderRequestsAgainstRevokedClient":1`.
+- **A ladder success clears a refusal.** The ladder's success branch sets the verdict to `undefined`. Since FR-012 that also
+  covers a renewal the ladder joined. In this slice the only renewal that can refuse the screen while a ladder attempt is out is the
+  library's own, because it is not joined.
+
+**Decision: refused is final for the life of the page (FR-010, strengthened).** Spec 051 FR-014 already decided this: "A screen MUST
+NOT move from terminal back to recoverable without a successful sign-in." So it is not new policy, and no ADR is needed. The
+not-authorized screen has no sign-in control, so a reload is the only way out. On reload the restart path asks the provider again
+(spec 049). F9 moves into this slice.
+
+**2. The logged cause was the class, not the code (F2, S4; FR-009).** `describeCause` reads `error` at the top level only. The
+binding hands the cause over wrapped, with the code under `innerError` (premise 4a). So every answer reported through `auth.error`
+logs `ErrorResponse`. That covers every renewal the hook starts, and the second of the two lines the library's own renewal
+produces. PROBE-4, for a wall answered `invalid_client`, logged `"cause":"invalid_client"` and then `"cause":"ErrorResponse"`.
+**Decision**: `describeCause` reads the code the way the classifier does. A cause with no code keeps its name (`TypeError`,
+`ErrorTimeout`), which the phase-5 procedure reads.
+
+**3. `classifyRenewalFailure` had no unit test of its own (F8).** It was covered only through the real binding. **Decision**: pure
+unit cases in `identityFailure.test.ts`, as a characterisation guard, observed green on `2d86eb9f`. They also guard item 4's
+refactor.
+
+**4. Comments, and one duplicated walk (F6, F7, S6).** These are behaviour-preserving, and the existing tests cover them.
+- The `requestTimeoutInSeconds` comment in `auth.ts` names that the silent timeout is derived from it, and that it now also bounds
+  the code exchange (`oidc-client-ts.js:1195`).
+- `descriptionOf` and `codeOf` become one walk over `innerError`. The cause-less guard gets back its one-line why: a caller with
+  no cause must not pre-empt one on its way.
+- `describeCause` gets a one-line why. It is the only place a cause becomes text, and the library's error keeps the posted form,
+  refresh token included (`ErrorResponse.form`, `oidc-client-ts.js:473`).
+
+**5. The bound holds up to the response headers (F1).** `fetchWithTimeout` clears its timer once `fetch` resolves
+(`oidc-client-ts.js:704`). `postForm` then reads the body with no signal (`:784`). A body that stalls after its headers is
+therefore unbounded, and single flight (FR-012) makes every caller wait on it. The review observed this: 12 s, one request. It
+needs a mid-response stall with no connection reset, and develop has no bound anywhere. **Decision**: FR-004 says "up to the
+response headers". The body is out of scope, as follow-up F13.
+
+**6. Follow-ups.** F13 to F15 are new. F4, F6, F8 and F10 are extended (§Follow-ups).
+
+**Phase-4a colours.**
+- Items 1 and 2 are **red**: R12 to R16, observed on `2d86eb9f`.
+- Item 3 is **characterisation**: observed green on `2d86eb9f`.
+- Item 4 is **characterisation**: the existing tests, item 3's cases included, pass before and after it, unmodified.
+- Item 5 is wording only.
+
+**Unchanged**: FR-001 to FR-003, FR-005 to FR-008, FR-011 and FR-012; the log's transition names; `App.tsx`, the screens and
+`apps/shared`. Review S5 (a missing scope would count as session-bound) is accepted, and it is unreachable (A4).
 
 ## Revision 3: two of the screen's own renewals overlapped
 
@@ -262,6 +324,12 @@ path as `returnTo` and that the not-authorized screen never appears.
    other description, `Session not active` included, **Then** it is classified exactly as today, *refused* (A3).
 7. *(conflict: a standing refusal)* **Given** a non-wall screen already on the not-authorized screen, **When** a later renewal is
    answered `Token is not active`, **Then** it stays on the not-authorized screen and is not redirected (FR-010).
+8. *(conflict: a standing refusal through an outage; revision 4, PROBE-1)* **Given** a non-wall screen refused with `User disabled`,
+   **When** a later renewal meets an outage, and a renewal after that is answered `Token is not active`, **Then** it stays on the
+   not-authorized screen and `signinRedirect` is never called. Both answers are logged and ignored (FR-010).
+9. *(bad request: the log; revision 4)* **Given** a renewal answered with an OAuth error code (`invalid_grant`, `invalid_client`),
+   **When** the hook logs its verdict, **Then** the logged cause is that code, whether the answer came through `auth.error` or the
+   library's renew-error event. A cause with no code is logged by its error's name (FR-009).
 
 ---
 
@@ -326,6 +394,14 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
    attempt ends and the ladder carries on, rather than stalling on it.
 4. *(happy: unchanged)* **Given** a person presses *Try now*, **Then** the next attempt is immediate and the schedule restarts from the
    first wait, without a second loop (spec 051 FR-013).
+5. *(auth: a revoked wall through an outage; revision 4, PROBE-2)* **Given** a wall refused with `invalid_client`, **When** a later
+   renewal meets an outage or times out, **Then** the wall is not mounted again, the ladder does not start, and the revoked client
+   gets no further token request (FR-010).
+6. *(conflict: the library's renewal ends after the refusal; revision 4)* **Given** a wall refused while the library's own renewal
+   is still out, **When** that renewal then fails, **Then** the screen stays on the not-authorized screen (FR-010).
+7. *(conflict: a grant after the refusal; revision 4)* **Given** a wall whose ladder attempt, or a renewal the ladder joined, is
+   still out, **When** another answer refuses the screen and that renewal is then granted, **Then** the screen stays on the
+   not-authorized screen and the wall is not mounted again (FR-010).
 
 ### Edge Cases
 
@@ -342,7 +418,8 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
   both are accepted. Its **discovery** request is now bounded (FR-004), and a timeout there is handed to the ladder (FR-011).
 - **The worst case is two timeouts, once per page.** A discovery that answers just inside the timeout, followed by a token request
   that hangs, ends after about 20 s. Discovery is cached once answered, so this can happen only on a page's first renewal. A discovery
-  that hangs ends the renewal at the first timeout.
+  that hangs ends the renewal at the first timeout. *(Revision 4: each timeout runs up to the response headers. A body that stalls
+  after them is not bounded; see Out of scope.)*
 - **The sign-in callback's code exchange is now bounded too.** `requestTimeoutInSeconds` also bounds the authorization-code exchange
   after a redirect, which today has no timeout and would leave "Signing in…" up indefinitely. Keycloak answers it in milliseconds, so
   10 s changes nothing in normal operation.
@@ -358,6 +435,15 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
 - **A wall stays mounted on an expired token while it retries.** The provider keeps `isAuthenticated` true after expiry, and a wall
   with a recoverable verdict keeps showing (spec 439). Media already established continues. This is today's behaviour, and the design
   ADR-0133 chose.
+- **A refusal outlasts a grant that arrives after it** *(revision 4; FR-010)*. Take an account re-enabled while a renewal is out, on
+  a screen that was refused first. It stays on "no longer authorized" until a reload, even if that renewal is then granted. Spec 051
+  FR-014 accepts this, and the restart path recovers the screen on reload.
+- **After a refusal, the log records answers, not transitions** *(revision 4)*. A `renewal→recoverable`, `renewal→interactive` or
+  `renewal→recovered` line after `renewal→refused` is an answer the screen ignored.
+- **In a browser, a refused screen starts nothing new** *(revision 4)*. `App.tsx` renders the not-authorized screen in place of the
+  router, so no page asks the gateway for anything. A later answer can come only from a renewal already out at the refusal (the
+  library's own renewal, or a request whose 401 lands afterwards). The tests reach the same branches by calling `renewSession()`
+  directly.
 
 ## Requirements *(mandatory)*
 
@@ -371,8 +457,9 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
   description. A non-wall `invalid_grant` with any other description stays *refused*. The refused and recoverable code lists stay as
   they are, and `classifyIdentityFailure(cause)` keeps its signature, its behaviour and its tests.
 - **FR-003 (US1)**: An interactive verdict MUST stop the retry ladder, and the screen MUST start at most one redirect for it.
-- **FR-004 (US2)**: Every request a renewal sends to the provider MUST be abandoned at the provider's timeout: discovery and the token
-  request alike.
+- **FR-004 (US2)**: Every request a renewal sends to the provider MUST be abandoned at the provider's timeout, *up to the response
+  headers*: discovery and the token request alike. *(Revision 4: a body that stalls after its headers is not bounded; see Out of
+  scope.)*
   - The kiosk MUST configure that timeout once, as `requestTimeoutInSeconds: 10` in `oidcConfig`, and MUST leave
     `silentRequestTimeoutInSeconds` unset. The library then derives it from the same value (premise 3e), so discovery's bound can
     never exceed the token request's.
@@ -394,8 +481,19 @@ the reconnecting screen reaches "Attempt 3" and that the wait before the third r
   `apps/kiosk-web/src/app/identityFailure.ts` and `apps/kiosk-web/src/app/auth.ts`.
 - **FR-009**: The interactive verdict MUST be written to the resilience log like the other two, with the cause's code, and its words
   MUST NOT reach the screen (spec 051 FR-009 and FR-010).
-- **FR-010 (US1)**: An *interactive* classification MUST NOT replace a standing *refused* verdict. The screen stays on the
-  not-authorized screen, and nothing redirects. The classification is still logged.
+  - *(Revision 4)* The code MUST be read through the binding's wrapping (`innerError`), the way the classifier reads it, for every
+    verdict. A cause with no code is logged by its outermost error's name (`TypeError`, `ErrorTimeout`).
+  - `describeCause` stays the only place a cause becomes text. The library's error keeps the posted form, which includes the
+    refresh token.
+- **FR-010 (US1, US3; strengthened in revision 4)**: A *refused* verdict MUST be final for the life of the page (spec 051 FR-014).
+  Once the screen is refused, none of these may move it off the not-authorized screen:
+  - a later *recoverable* classification, whether from the gateway renewer, the library's own renewal, or a timeout;
+  - a later *interactive* classification;
+  - a ladder attempt's success, including the success of a renewal that started before the refusal and that the ladder joined
+    (FR-012).
+
+  Each is logged as it is today: `renewal→<verdict>` with its cause, or `renewal→recovered`. Nothing else changes: not the verdict,
+  the state or the attempt number, and nothing redirects. The ladder does not run again. A reload is the only way out.
 - **FR-011 (US2, US3)**: A library renewal that times out MUST be handed to the hook on its first timeout, not retried by the
   library: `maxSilentRenewTimeoutRetries: 0` in `oidcConfig`. The library then raises `silentRenewError` with the `ErrorTimeout`
   (premise 3f). The hook classifies it *recoverable*, and the ladder of ADR-0133 is the only retry.
@@ -442,18 +540,36 @@ comment ("never produced by `classifyIdentityFailure`, reached only where there 
   - revision 2's two corrections to the frozen red file (premise 4c);
   - one production setting read through by the adversarial file (T014).
 
-  No assertion changes.
-- **SC-011 (phase 5)**: on the dev stack, the procedure below shows US1, US2 and US3 in a real browser, step 4 included.
+  No assertion changes. *(Revision 4 adds cases to `App.sessionExpiry.adversarial.test.tsx` and `app/identityFailure.test.ts`: R12
+  to R16, G5, and the classifier's unit cases. It edits no existing case or helper.)*
+- **SC-011 (phase 5)**: on the dev stack, the procedure below shows US1, US2 and US3 in a real browser, step 4 included. Step 5
+  (revision 4) is optional. R12 to R15 are what discharge FR-010.
 - **SC-012 (US2, US3)**: as configured for production, a screen whose automatic renewal meets a hanging discovery raises
   `silentRenewError` within the timeout plus settling, and logs `renewal→recoverable`. It is not redirected, and its wall stays
   mounted once. Observed **red** before the change: no `silentRenewError` is ever raised.
-- **SC-013 (US1)**: a non-wall screen already refused (`User disabled`) is not redirected by a later `Token is not active` answer.
-  Green before the change, and red under revision 1's design. It guards FR-010.
+- **SC-013 (US1; updated in revision 4)**: a non-wall screen already refused (`User disabled`) is not redirected by a later `Token
+  is not active` answer. This holds in two cases:
+  - the answer comes straight after the refusal: the `f01` guard, green before the change and red under revision 1's design;
+  - a recoverable answer comes between them (R12, PROBE-1): red at `2d86eb9f`, `signinRedirect` called once.
+
+  It guards FR-010.
 - **SC-014 (US2, US3; revision 3)**: the adversarial case *A wall whose token expires while discovery hangs ends the renewal its
   expiry starts within the bound* passes. Observed **red** under revision 2's design (`ac9fd6fb`): `requests the expiry started
   still out after the bound: expected 1 to be +0`.
 - **SC-015 (US3; revision 3)**: a refused request whose renewal is asked for while a ladder attempt is out sends no second token
   request, and resolves with that attempt's token (R11). Observed **red** under revision 2's design (two requests in flight).
+- **SC-016 (US3; revision 4)**: a wall refused with `invalid_client`, whose next renewal meets an outage or times out, is not
+  mounted again and is not redirected. Over the ladder's first wait at its longest, it makes no further token request (R13,
+  PROBE-2). Observed **red** at `2d86eb9f`: the stand-in mounts again, and one further token request is made.
+- **SC-017 (US3; revision 4)**: a wall refused while the library's own renewal is out stays not authorized when that renewal then
+  fails (R14). Observed **red** at `2d86eb9f`: the not-authorized screen is gone.
+- **SC-018 (US3; revision 4)**: a wall refused while a ladder attempt, or a renewal the ladder joined, is out stays not authorized
+  when that renewal is granted (R15). Observed **red** at `2d86eb9f`: the stand-in mounts again.
+- **SC-019 (FR-009; revision 4)**: every `renewal→*` line logged for an answer that carries an OAuth code names that code, on the
+  `auth.error` path and the library's event alike (R16). Observed **red** at `2d86eb9f`: `ErrorResponse`. A cause with no code is
+  logged as `TypeError` or `ErrorTimeout` (G5), green before and after.
+- **SC-020 (revision 4)**: `classifyRenewalFailure`'s pure unit cases pass on `2d86eb9f`, and pass unmodified after the one-walk
+  refactor (characterisation).
 
 ## Independent end-to-end test procedure (phase 5)
 
@@ -479,6 +595,23 @@ On the running dev stack, as an ad-hoc Playwright script (not committed; see pla
    about 10 s after it starts. Then observe `renewal→recoverable` with cause `ErrorTimeout`, and the ladder's attempts asking for
    discovery again at growing gaps, with no request at a steady 5 s rhythm. The wall stays on its own origin throughout. (Before: one
    discovery request that never ends, and "Signing in…" or a redirect at expiry.)
+5. *(Optional; revision 4, FR-010.)* **A refusal stands.** A refused screen starts nothing new (§Edge Cases), so the later answer
+   has to come from a renewal already out.
+   1. Sign a wall display in on `/wall/`. Route the token endpoint so that the first `refresh_token` request is held, and every
+      later one is answered `401 {"error":"invalid_client","error_description":"Invalid client or Invalid client credentials"}`.
+   2. Age `expires_at` to now + 65 s and reload. The library's own renewal starts about 5 s later and is held.
+   3. Answer one gateway API call `401`, so that the hook's renewal is sent and refused. Observe "This screen is no longer
+      authorized".
+   4. Abort the held request (`route.abort('failed')`). Observe `renewal→recoverable` with cause `TypeError` in the resilience log.
+   5. Wait out the ladder's first wait at its longest, plus settling (about 3.6 s). Over that time, observe no further token request,
+      no navigation, and no layout grid.
+
+   (At `2d86eb9f`: the grid comes back, a ladder attempt about 2 s later is answered `invalid_client`, and the screen goes back to
+   "no longer authorized".)
+
+   The non-wall variant is the same on `/kiosk/`, with `User disabled` in place of `invalid_client`, and `Token is not active` for
+   every request after the abort. Observe no navigation to the provider. (At `2d86eb9f`: the page navigates to the authorization
+   endpoint about 2 s after the abort.)
 
 ## Assumptions
 
@@ -495,7 +628,8 @@ On the running dev stack, as an ad-hoc Playwright script (not committed; see pla
   (follow-up F3).
 - **A4**: **A wall is told apart by its configured scope**: `auth.settings.scope` includes `offline_access`. Spec 052 makes that one
   flag decide both the client and the scopes, so this is the same fact as wall mode, and it is the fact that matters: an offline grant
-  does not end with the session.
+  does not end with the session. *(Revision 4, review S5, accepted.)* A missing scope would count as session-bound. That cannot
+  happen: `auth.ts` always sets the scope, and the library defaults it to `openid`.
 - **A5**: **The bound is 10 s, configured once as `requestTimeoutInSeconds`** (revision 2). The library derives
   `silentRequestTimeoutInSeconds` from it (premise 3e), and the hook reads that from `auth.settings`. 10 s is the library's own
   default for the silent timeout, so the token request's bound is what it would have been if the library's argument spread did not
@@ -510,6 +644,9 @@ On the running dev stack, as an ad-hoc Playwright script (not committed; see pla
     account, and four account states return the same body. The screen holds nothing else to ask with: the SSO session and its
     cookie have ended too.
   - **With today's realm this is the hourly path**, because the access token (3600 s) outlives the refresh token (1800 s).
+  - **One route only** *(revision 4)*. A7 covers a screen that was not already refused. A screen shut out with `User disabled`
+    stays shut out, even after its refresh token has expired and a later renewal is answered `Token is not active` (FR-010). At
+    revision 3 a second route reached the form: through a recoverable answer in between (PROBE-1). Revision 4 closes that route.
 
   This slice accepts it, and does not block, for four reasons:
   1. **No wall is affected.** A wall's `invalid_grant` stays *refused* whatever its description (FR-002, G2).
@@ -539,10 +676,35 @@ On the running dev stack, as an ad-hoc Playwright script (not committed; see pla
 - **#3394** (a WHEP 401 and "Session expired"; shared code) and **#3395** (the layout hub's `CloseOnAuthenticationExpiration`).
 - **The library's own automatic renewal's token request being unbounded** (premise 3c). Reporting it upstream is follow-up F2.
 - **Out-of-slice findings of the adversarial pass**:
-  - *recoverable* overwriting a standing *refused* (spec 051 FR-014; pre-existing, red before and after this slice);
   - "Signing in…" covering each bounded attempt, which hides *Try now*;
   - the harness's `afterEach` spy-restore leak.
 
-  These are follow-ups F9 to F11.
+  These are follow-ups F10 and F11. *(Revision 4: the third finding, recoverable overwriting a standing refusal (spec 051 FR-014, F9),
+  is now in scope as FR-010.)*
 - **The `.catch` branches the real binding never reaches** (the renewer's, the restart path's and the ladder's). They are left in
   place, since removing them is a refactor (follow-up F6).
+- **A response body that stalls after its headers** *(revision 4, review F1)*.
+  - The library's timeout ends when the headers arrive (`oidc-client-ts.js:704`), and `postForm` reads the body with no signal
+    (`:784`). Single flight (FR-012) makes every caller of the hook's renewal wait on that body.
+  - It needs a stall in mid-response with no connection reset, and develop has no bound at all.
+  - Follow-up F13: a bound on the body read, or releasing the single-flight slot.
+
+## Follow-ups
+
+The full list, F1 to F15, is plan §Follow-ups. Revision 4 changes these:
+- **F9** is now in scope (FR-010).
+- **F13** *(new; review F1)*: a body that stalls after its headers is unbounded, and single flight makes every caller wait on it.
+  The fix is a bound on the body read, or releasing the slot.
+- **F14** *(new; review F3)*: a code exchange slower than 10 s on first boot times out. The screen then gets a ladder that cannot
+  succeed, because there is no grant to renew.
+- **F15** *(new; review S3; human, realm posture)*: the design depends on the realm not rotating refresh tokens. With
+  `revokeRefreshToken` on, a renewal the client aborts at 10 s after the provider has rotated the token strands the device.
+- **F4** *(extended)*: PROBE-5. A wall whose renewal is answered `200` with `expires_in: 0` falls back to the cause-less path and
+  redirects. This is pre-existing.
+- **F6** *(extended; review F5)*: the ladder's `.catch` still classifies with `classifyIdentityFailure`, not
+  `classifyRenewalFailure`. It is unreachable, as F6 records.
+- **F8** *(extended; review Q1)*: in the comment on #3391, also record what is untested or out of reach: a disabled account with a
+  live sign-in cookie; an administrator's sign-out, which is not a revocation; and an hourly credential prompt on non-wall screens.
+- **F10** *(extended; review F4)*: the ladder advances twice if *Try now* runs it again while an attempt is out. A joined `null`
+  then reaches two continuations. It is latent: "Signing in…" hides *Try now* during an attempt, so it becomes reachable only once
+  F10 is fixed.
