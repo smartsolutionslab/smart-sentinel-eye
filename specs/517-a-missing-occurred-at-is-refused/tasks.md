@@ -48,12 +48,12 @@ states per test, and the output is quoted verbatim in the PR.
 
 ## Phase 3: Fix (backend-engineer; may edit none of the test files)
 
-- [ ] **T005 [P] [US1]** `src/EventIngestion/Infrastructure/Ingress/MqttIngressPayload.cs` and
+- [x] **T005 [P] [US1]** `src/EventIngestion/Infrastructure/Ingress/MqttIngressPayload.cs` and
   `src/EventIngestion/Infrastructure/Ingress/MqttSubscriberHostedService.cs` (`ToEnvelope` only): plan *Where the change lives*, items 1
   and 2. The message text is exact; no `paramName`.
-- [ ] **T006 [P] [US2]** `src/EventIngestion/Api/Requests/IngestManualEventRequest.cs` and
+- [x] **T006 [P] [US2]** `src/EventIngestion/Api/Requests/IngestManualEventRequest.cs` and
   `src/EventIngestion/Api/EventsEndpoints.Writes.cs` (`ManualEnvelope` only): plan items 3 and 4. The webhook branch is not touched.
-- [ ] **T007** *(after T005, T006)* One fix commit (`fix(event-ingestion): refuse an ingest whose occurredAt is missing (#3319)`).
+- [x] **T007** *(after T005, T006)* One fix commit (`fix(event-ingestion): refuse an ingest whose occurredAt is missing (#3319)`).
   Then: R1-R4 green; G1, G2 and the guard files green and unmodified; the full `tests/EventIngestion.*.Tests` and
   `tests/Architecture.Tests` suites green; `dotnet build -c Release` clean; `dotnet format --verify-no-changes` clean. Confirm the
   `src/` diff is exactly the four files (SC-005). Return the verbatim test summary.

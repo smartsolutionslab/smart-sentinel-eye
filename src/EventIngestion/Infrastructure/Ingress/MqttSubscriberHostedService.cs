@@ -270,7 +270,8 @@ public sealed class MqttSubscriberHostedService(
                 source,
                 device,
                 Kind.From(payload.Kind),
-                OccurredAt.From(payload.OccurredAt),
+                OccurredAt.From(
+                    payload.OccurredAt ?? throw new ArgumentException("occurredAt is required and was absent or null.")),
                 payloadVo);
         }
         catch (ArgumentException ex)

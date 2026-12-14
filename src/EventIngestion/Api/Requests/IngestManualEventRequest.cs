@@ -9,5 +9,5 @@ namespace SmartSentinelEye.EventIngestion.Api.Requests;
 public sealed record IngestManualEventRequest(
     string DeviceId,
     string Kind,
-    DateTimeOffset OccurredAt,
+    DateTimeOffset? OccurredAt,
     JsonElement Payload);
