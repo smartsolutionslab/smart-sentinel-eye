@@ -72,6 +72,7 @@ public class SystemVariablesRegistrationCharacterisationTests
         "Scoped ICommandHandler<ArchiveVariableCommand, Result<VariableIdentifier, ArchiveVariableError>> -> ArchiveVariableCommandHandler",
         "Scoped IVariableValueRequestDedupStore -> VariableValueRequestDedupStore",
         "Scoped SystemVariableValueRequestedV1Handler -> SystemVariableValueRequestedV1Handler",
+        "Singleton IHostedService -> VariableValueRequestDedupSweepHostedService",
         "Scoped IOverlayTextVersions -> OverlayTextVersionStore",
         "Singleton IConfigureOptions<ReverseIndexSeederOptions> -> instance of ConfigureNamedOptions<ReverseIndexSeederOptions>",
         "Singleton OverlayDesignerTokenProvider -> OverlayDesignerTokenProvider",
