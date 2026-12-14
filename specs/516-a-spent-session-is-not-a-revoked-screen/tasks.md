@@ -397,7 +397,7 @@ It may not edit, skip or relax any test in them, or any earlier test.
 Each task is one commit that builds on its own, starting from this revision's spec commit on top of `ba8835b5`. The engineer
 receives T029's and T030's verbatim output as its brief. It may not edit, skip or relax any test in them, or any earlier test.
 
-- [ ] **T029** (test-writer) **The stall, as a declared harness change** (plan §Revision 5). **Colour: characterisation.** In
+- [x] **T029** (test-writer) **The stall, as a declared harness change** (plan §Revision 5). **Colour: characterisation.** In
       `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx` only, make the four changes plan §Revision 5 lists:
       1. a hoisted stall record and busy-wait;
       2. `WallStandIn` reads `useAuth()` and stalls once on a render where `auth.error` is set;
@@ -413,7 +413,7 @@ receives T029's and T030's verbatim output as its brief. It may not edit, skip o
 
       Commit as `test(kiosk-web): …`, declaring the harness change and its reason in the body. **Touches**: that one file. **Gate**:
       70/70 before and after, unmodified. Starts from this revision's spec commit.
-- [ ] **T030** [US2] (test-writer) **Red: a slow commit cannot let the cause-less fallback pre-empt the cause** (plan §Revision 5;
+- [x] **T030** [US2] (test-writer) **Red: a slow commit cannot let the cause-less fallback pre-empt the cause** (plan §Revision 5;
       FR-013; spec SC-021). **Colour: red.**
       - In the same file, add the block *A slow commit cannot let the cause-less fallback pre-empt the cause*, inside the
         top-level `describe`. It holds R17 (gateway), R18 (restart) and R19 (expiry), exactly as the plan's table specifies.
@@ -428,7 +428,7 @@ receives T029's and T030's verbatim output as its brief. It may not edit, skip o
 
       Commit as `test(kiosk-web): …`, with the reds quoted in the body. **Touches**: that one file. **Gate**: 3 red, three times,
       for the stated reason; the 70 existing cases green. Depends on T029 (same file).
-- [ ] **T031** [US2] (frontend-engineer) **The cause-less fallback waits for the commit, not the clock** (plan §2i; FR-013).
+- [x] **T031** [US2] (frontend-engineer) **The cause-less fallback waits for the commit, not the clock** (plan §2i; FR-013).
       **Colour: red, made green** (T030's fix). Spec SC-022's five cases are characterisation across it. In
       `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
       - The three `null` branches each bump a counter held in state, in place of `window.setTimeout(…, CAUSE_SETTLING_MS)`. They
@@ -452,7 +452,7 @@ receives T029's and T030's verbatim output as its brief. It may not edit, skip o
 
       Commit as `fix(kiosk-web): …`. **Touches**: that one file. **Gate**: the cases above; typecheck and lint clean on the
       commit. Depends on T030.
-- [ ] **T032** [US1] (frontend-engineer) **`describeCause` returns a string by construction** (plan §2h; FR-009; review F-B).
+- [x] **T032** [US1] (frontend-engineer) **`describeCause` returns a string by construction** (plan §2h; FR-009; review F-B).
       **Colour: characterisation.** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only, the name fallback reads `name` as
       `unknown`. It returns it only when `typeof name === 'string'` and it is not empty, and `'unknown'` otherwise. No `as Error`
       cast is left on that path. Change nothing else in `describeCause`: the non-object rule, the code reader, and the one-line
@@ -462,7 +462,7 @@ receives T029's and T030's verbatim output as its brief. It may not edit, skip o
       - An assertion that would need editing means the behaviour moved: stop.
 
       Commit as `refactor(kiosk-web): …`. **Touches**: that one file. Depends on T031 (same file).
-- [ ] **T033** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
+- [x] **T033** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
       counterfactual re-observes T030's red.
       - Frozen file (`App.sessionExpiry.test.tsx`), three runs: 15/15 each.
       - The full kiosk-web suite: 580/580, or the count after T029 and T030. `identityFailure.test.ts` is 34/34 within it.
