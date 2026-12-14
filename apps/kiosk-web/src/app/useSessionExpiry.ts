@@ -93,6 +93,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   const verdict = useRef<IdentityFailureVerdict | undefined>(undefined);
   const [nullRenewals, setNullRenewals] = useState(0);
   const nullRenewalsSettled = useRef(0);
+  const ladderAttempts = useRef(0);
 
   // The library drops its own timeout when none is passed.
   const signinSilent = auth.signinSilent;
@@ -398,10 +399,15 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   useEffect(() => {
     if (identityFailure !== 'recoverable') return undefined;
 
+    // An attempt that Try now replaced can share its answer with its replacement, which acts on it.
+    ladderAttempts.current += 1;
+    const thisAttempt = ladderAttempts.current;
+
     const timer = window.setTimeout(
       () => {
         void renew()
           .then((user) => {
+            if (ladderAttempts.current !== thisAttempt) return;
             if (user === null) {
               setAttempt((previous) => previous + 1);
               return;
@@ -414,6 +420,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
             setAttempt(0);
           })
           .catch((cause: unknown) => {
+            if (ladderAttempts.current !== thisAttempt) return;
             // A rejection is an answer like any other and is classified by the same rule.
             if (classifyRenewalFailure(cause, grantOf(settings.scope)) === 'recoverable') {
               setAttempt((previous) => previous + 1);
