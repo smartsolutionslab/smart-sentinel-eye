@@ -24,6 +24,21 @@ formatting command.
 - §Tests gains the stall harness change, R17 to R19, and the review's probe table (head against base, and the validated fix).
 - §Phase 6 reviewers gains the revision-5 items. No follow-up is added.
 
+**Revision 6** (spec §Revision 6) follows the phase-6 `/code-review high` and the T012 delta review of `c46db92a`.
+- §2j is new: the ladder's rejection is classified with the grant (FR-014).
+- §2k is new: each error object is classified once (FR-015).
+- §2l is new and **held**: a refused screen sends a late 401's renewal nothing (FR-016). It is built only under option (a) of
+  spec §Revision 6 item 3.
+- §2m is new: comments in the hook that say what holds now.
+- §2h gains N-7. §1 and §3 gain comment corrections (N-2, N-9, CR-e).
+- §Design facts gains the scheduler dependency (N-4) and the shape of a repeated error.
+- §Tests gains revision 6:
+  - R20, G6 and R21;
+  - the declared rename-only and comment-only edits, and how each is proved;
+  - R12 and R13's amendment, under option (a) only.
+- §Alternatives rejected, §Phase 6 reviewers and §Follow-ups gain the revision-6 items: F6 narrowed, F15 extended, F16 new,
+  and F17 under option (b).
+
 ## Summary
 
 All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its classifier, and all three hid behind unit tests whose
@@ -47,6 +62,13 @@ All three defects live in `apps/kiosk-web/src/app/useSessionExpiry.ts` and its c
 6. **Revision 5, the cause wins however slow the commit.** A failed renewal's cause-less fallback no longer waits 250 ms. It runs
    from an effect declared after the `auth.error` effect, one microtask behind the cause's classification in the same commit. A
    slow device can no longer send a refused or offline wall to sign-in. `describeCause` returns a string by construction.
+7. **Revision 6, one answer, classified once, by the rules every path uses.**
+   - The ladder's rejection handler classifies with the grant, like every other path, so a spent session it meets asks for
+     sign-in instead of being shut out.
+   - The `auth.error` effect classifies each error object once. A stale error is no longer re-read on every change of the
+     provider's state, and so can no longer redirect a screen after its loop guard has gone stale.
+   - Whether a refused screen still renews on a late 401 is held for a decision.
+   - The rest is comments, names and wording.
 
 Production change: three files in `apps/kiosk-web/src/app/`: `useSessionExpiry.ts`, `identityFailure.ts`, and two settings in
 `auth.ts`. No change to `App.tsx`, the screens, `apps/shared`, the console or the realm, and no client, scope, lifetime or storage
@@ -67,9 +89,9 @@ by ADR-0131). **Testing**: Vitest 5.1.0 with jsdom, `@testing-library/react` 16.
 | §IV latency budget | No leg changes. Availability gains: a wall is no longer unmounted by a mid-renewal expiry redirect. |
 | §Availability (a wall comes up and stays up unattended) | Moves it forward: US2 removes a path that took a wall out of the application. **The record is wrong for non-wall screens** (spec premise 1e). §Availability says a session-bound screen "drops out about twice a day". With today's realm it drops out hourly, and today it does not come back. The lane may not amend the constitution, so this goes to a human (follow-up F7). |
 | §Security ("token-bound, short-lived credentials") | No lifetime, scope, client or grant changes. `oidcConfig` gains a request timeout and a retry hand-off (§3), nothing else. No new credential prompt on a wall: a wall's classification is unchanged (FR-002), and US2 removes an automatic redirect. A non-wall screen whose session ended now reaches the sign-in form it was always meant to reach (ADR-0133, spec 011 FR-013). A **disabled** account is shut out while Keycloak still reads the account (G1). Past its refresh token, it is answered like any spent session and reaches the form, where Keycloak refuses it (spec A7, measured). No kiosk-side discriminator exists, and the remedy is the realm's (F8, human). A revoked client is unaffected (spec premise 1j). `security-reviewer` reviews this at phase 6. |
-| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. |
-| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. |
-| CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. *(Revision 5)* The comments that describe the 250 ms wait are corrected or removed where they stand (§2i). The new effect carries one line of *why*. None of the reviewer's `REVIEW-FIX` markers is kept. |
+| §Testing: new behaviour starts red | R1 to R10 and the adversarial file's in-slice reds are red on unfixed production code (`71118f14`; after the 2026-12-14 rebase `7e4e93ad`, with the same production code), each for the stated reason. G1 to G4, the adversarial guards and every existing test are guards. *(Revision 4)* R12 to R16 are red at `2d86eb9f`. G5 and the classifier's unit cases are characterisation, observed green at `2d86eb9f`, and they guard the one-walk refactor and the comments. *(Revision 5)* R17 to R19 are red at `ba8835b5`, three times each. The stall harness change, the five cause-less-`null` cases and F-B are characterisation, green before and after, unmodified. *(Revision 6)* R20 and R21 ×2 are red three times each against `c46db92a`'s production code; under option (a), so are R12 and R13 ×2 as amended. G6, N-7 and every rename-only and comment-only commit are characterisation, each with a stated proof (§Tests, Revision 6). |
+| ADR-0144 (no ADR, no constitution edit, no weakened gate, no policy chosen) | None written. The realm is #3391 (human). These are follow-ups for a human: `Session not active` (A3), the gateway's cause-less wall path (A6), and a disabled operator past the refresh token (A7, F8). The retry hand-off is ADR-0133's ladder, not #3396's console policy (spec A8). The two harness corrections are declared harness changes, with no assertion edited (spec premise 4c). *(Revision 4)* "Refused is final" is spec 051 FR-014, already decided, so it is not a policy choice. Refresh-token rotation (F15) goes to a human. *(Revision 5)* No ADR: replacing the wait is implementation, and the specified outcome of every path is unchanged. No gate is weakened: the flaky guard is fixed, not quarantined. *(Revision 6)* No ADR: FR-014 and FR-015 make two paths do what ADR-0133 and spec 011 FR-014 already decided. N-8 is held rather than built, because building it changes three committed cases (R12, R13 ×2) and reverses a revision-4 decision. A committed test changes only once someone has decided that the behaviour it encodes moves, so the coordinator chooses (spec §Revision 6 item 3). |
+| CLAUDE.md comments rule | One- or two-line *why* comments only. The `interactive` doc comment in `identityFailure.ts`, which states spec 051's mistaken premise, is corrected because its lines are touched. No spec or issue numbers in source. *(Revision 5)* The comments that describe the 250 ms wait are corrected or removed where they stand (§2i). The new effect carries one line of *why*. None of the reviewer's `REVIEW-FIX` markers is kept. *(Revision 6)* The review found comments in lines revisions 4 and 5 touched that still retell history or describe the removed timer (N-1, N-2, I-1), and test comments that cite spec numbers (CR-f). They are corrected in commits that change nothing else (§2m, §Tests). |
 | ADR-0141 `Option<T>` | Frontend; not applicable. |
 
 ## Bounded context and layers
@@ -111,6 +133,17 @@ contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSe
 - *(revision 5)* On a restart, the commit that carries an unclassified cause renders `ReconnectingScreen`, because `App.tsx` shows
   it for any `auth.error` on an unauthenticated screen. On an authenticated wall, that commit re-renders the wall, whose pages
   read `useAuth()`. The tests' stall goes in those two places.
+- *(revision 6)* The binding's reducer keeps `error` through `NAVIGATOR_INIT`, `NAVIGATOR_CLOSE`, `USER_UNLOADED` and
+  `USER_SIGNED_OUT`. Only `USER_LOADED` and `INITIALISED` clear it (`react-oidc-context.js:17-73`). So every one of those state
+  changes rebuilds `auth`, and with it `beginReauthentication`, while `auth.error` still holds the same object.
+- *(revision 6)* The binding builds a fresh error object for every `ERROR` it dispatches (`:180-187`, `:246-251`). A new
+  failure is therefore always a new object. The library's renew error reaches the hook as two objects: the raw error on the
+  event, and the binding's wrapped copy on `auth.error`.
+- *(revision 6)* `react` 19.3.1 requests a paint on every commit, and `scheduler` 0.28.0 yields to the host while a paint is
+  pending. So a microtask checkpoint always separates the passive-effect flushes of two commits. Revision 5's ordering also
+  rests on this (spec A9, N-4).
+- *(revision 6)* On `undefined` from the renewer, the gateway logs `session expired` and calls `onSessionExpired`, which is
+  `beginReauthentication()` with no cause (`gateway.ts:130-139`).
 
 ### 1. `identityFailure.ts`: one new, separate step (US1)
 
@@ -128,6 +161,14 @@ contracts. The boundary that matters is the app's: `apps/kiosk-web/src/app/useSe
   unchanged: `MAXIMUM_WRAPPING`, the empty-string rule, the non-string rule and the cycle bound all stay as they are. The guards are
   `identityFailure.test.ts` (with revision 4's classifier cases), R1 to R3, G1 to G3, R16, and the adversarial block *The
   session-ended answer is matched exactly*.
+- *(Revision 6; comments only.)*
+  - The walk reads the description too, so its comment (`:60`) and `MAXIMUM_WRAPPING`'s (`:92`) say "the field" or "a field"
+    where they say "the code" (review N-9). The sentence about the binding keeping the original under `innerError` names the
+    code and the description.
+  - The walk comment's last sentence, "Read in the binding's source after an end-to-end test disagreed with a passing unit
+    test" (`:65-66`), is history, and goes (review N-2).
+  - The guards are `identityFailure.test.ts` and the whole suite, unmodified, and the built bundle is byte-identical (§Tests,
+    Revision 6).
 
 ### 2. `useSessionExpiry.ts`
 
@@ -185,7 +226,7 @@ without clearing the verdict, the state or the attempt number. This is the only 
 - An attempt can still be out when the refusal lands: the effect's cleanup clears the timer, not the request. Since FR-012 that
   attempt may be a renewal the ladder joined.
 - The `null` branch is left alone. Its `setAttempt` cannot restart a ladder whose verdict is not `recoverable`.
-- The `.catch` is left alone (F6).
+- The `.catch` is left alone (F6). *(Revision 6: no longer. It classifies with the grant; see §2j.)*
 
 The one-line *why* covers this guard and (c)'s: a refusal stands for the page's life, and only a reload asks again.
 
@@ -222,6 +263,14 @@ It is about ten lines, in the function every call site already uses.
   name and a missing name are unchanged. A non-string name cannot reach the hook: every cause comes from `oidc-client-ts` or from
   the binding's `normalizeError`, and both produce `Error`s. The guards are G5 (`TypeError`, `ErrorTimeout`) and R16 (the codes),
   unmodified.
+- *(Revision 6, review N-7; characterisation.)* The non-object branch returns `typeof cause` instead of `String(cause)`
+  (`useSessionExpiry.ts:43`).
+  - That is a word from a fixed set, so the branch can no longer write a caller's text into the log. `null` logs `object`.
+  - Nothing else in `describeCause` changes: the code reader, the name fallback with its `typeof` check (F-B), and the one-line
+    *why*.
+  - No cause the hook receives is a non-object, for the same reason as F-B.
+  - The guards are G5 and R16, and the rest of the block *The resilience log names the cause*, unmodified. Commit as
+    `refactor(kiosk-web): …`.
 
 **i. The cause-less fallback waits for the commit, not the clock (revision 5; FR-013).** What changes, in `useSessionExpiry.ts`
 only:
@@ -277,6 +326,76 @@ elapsed wall-clock time. The two agree only while every commit is faster than th
 **§IV.** No leg changes. This is session handling, not the event-to-overlay path. The cause-less fallback now comes one commit
 after a `null` rather than 250 ms after it.
 
+**j. The ladder's rejection is classified with the grant (revision 6; FR-014).** In `useSessionExpiry.ts` only.
+- **The classifier.** The ladder's `.catch` (`:420-431` at `c46db92a`) classifies with `classifyRenewalFailure(cause, grant)`,
+  with the grant read from the configured scope as in §2b.
+  - The derivation gets one home: a small function that both `beginReauthentication` and the ladder call. The engineer names
+    it.
+  - It stays in `useSessionExpiry.ts`, so that `identityFailure.ts` keeps only §1's comment change.
+- **recoverable**: `setAttempt((previous) => previous + 1)`, as today, with no log line and no verdict write, as today.
+- **refused or interactive**: the cause goes to `beginReauthentication`.
+  - That logs `renewal→<verdict>` and applies FR-010's guard. It then either sets refused, or takes the interactive branch:
+    the verdict, the state cleared (which stops the ladder), and the sign-in tail.
+  - The catch's own refused branch, with its own log line and verdict writes, goes. `beginReauthentication`'s does the same,
+    and adds FR-010's guard and the redirect-started check.
+- **The ladder's dependencies stay `[identityFailure, attempt, renew]`.**
+  - `settings` may join them if the grant is read from it, because it is stable, as `renew`'s own dependency on it is.
+  - `beginReauthentication` must not join them. It changes with every `auth` change, so listing it would re-arm the ladder's
+    timer on every state change of the provider. That is the fork FR-007 removed, which R8 and the StrictMode probe guard.
+  - So the catch reaches `beginReauthentication` through a ref that always holds the latest one. The ref is written in an
+    effect, because a ref written during render is what `react-hooks/refs` forbids. This is the verdict ref's pattern: a
+    deferred caller reads what is current, not what its closure captured.
+- `classifyIdentityFailure` stays exported and unchanged, with its tests (FR-002). If nothing in the hook calls it any more, the
+  hook's import of it goes.
+- The `.catch` is still unreachable with the pinned binding. Removing it remains F6's refactor.
+- One line of *why*: a rejection is an answer like any other, and is classified by the same rule.
+
+**k. One classification per error object (revision 6; FR-015).** In the `auth.error` effect (`:275-289`) only.
+- **The check.** A ref holds the last error object classified. The microtask the effect queues checks it first. If
+  `auth.error` is that object, the microtask does nothing. Otherwise it records the object, and calls
+  `beginReauthentication(auth.error)` as today.
+- **Recorded in the microtask, not in the effect body.** The cleanup cancels a queued microtask (`classified = false`) when the
+  effect re-runs before it has run. If the effect body recorded the object, the re-run would find it recorded and skip it, and
+  the cause would be lost. The fallback would then redirect a refused wall. Recorded in the microtask, a cancelled
+  classification is simply made by the re-run's microtask.
+- **Optional.** The effect body may also return early when `auth.error` is already the recorded object, so that it queues
+  nothing. That is an optimisation, not the rule.
+- **Unchanged:**
+  - the cleanup, the queuing, and the effect's place ahead of the fallback effect;
+  - the fallback effect itself;
+  - the renew-error event subscription, which hands its error straight to `beginReauthentication` and does not read
+    `auth.error`.
+- **Nothing resets the ref.** A later failure is always a new object (§Facts), and `USER_LOADED` clears `auth.error`.
+- One line of *why*: a stale error is re-read on every change of the provider's state, and an interactive cause would ask for
+  sign-in again.
+- **N-4 stays.** A re-run between the cause's passive flush and the microtask checkpoint would still queue the cause's
+  classification behind the fallback. That cannot happen at the pinned versions (spec A9). Removing the dependency would mean
+  the cleanup no longer cancels, which changes what a queued classification does after an unmount (§Alternatives rejected).
+
+**l. A refused screen sends a late 401's renewal nothing (revision 6; FR-016; held).** Built only under option (a) of spec
+§Revision 6 item 3. Under option (b) nothing here is built.
+- **The guard.** While `verdict.current === 'refused'`, the registered renewer (`:200-221`) returns
+  `Promise.resolve(undefined)` as its first step. It sets no in-flight mark, records no renewal answer (`recordRenewalAnswer`),
+  logs nothing, and calls nothing.
+- **What follows.** The gateway treats `undefined` as a failed renewal. It logs `session expired` and calls `onSessionExpired`,
+  which is `beginReauthentication()` with no cause, and that returns on the standing verdict (§Facts). Nothing else changes.
+- **Spec 205's contract holds.** The renewer still resolves a token or `undefined`. Revision 4 rejected this change
+  (§Alternatives rejected); option (a) reverses that decision.
+- One line of *why*: a refused client is not asked again.
+
+**m. Comments that say what holds now (revision 6; comments only).** In `useSessionExpiry.ts`, after §2j to §2l. Line numbers
+are at `c46db92a`; the comments are found by their text.
+- **The two `null` branches.** The renewer's (`:207`) and the restart attempt's (`:343-351`) say that the cause is committed
+  with the bump, because the binding dispatches it first, and that the error effect classifies it before the fallback runs.
+  - "One commit later" goes (review I-1).
+  - So does "That is the defect, reproduced by the very change meant to remove it" (review N-2).
+- **The verdict ref (`:94-100`).** A short *why* only: a deferred caller reads the current verdict, rather than the one its
+  closure captured. The story of the defect goes (review N-2).
+- **The refused guard (`:158`).** "Refused is terminal for the page; a later answer is logged, not acted on." The current text
+  says the provider cannot accept the screen, which is not true of a re-enabled account (review N-2).
+- No spec, task or issue number in any of them.
+- **The proof.** The built bundle is byte-identical before and after, because the minifier drops comments (§Tests, Revision 6).
+
 ### 3. `auth.ts`: the provider's timeout, once, and one retry ladder (revision 2; FR-004, FR-011)
 
 Two settings join `oidcConfig`. Nothing else in it changes.
@@ -297,6 +416,13 @@ Two settings join `oidcConfig`. Nothing else in it changes.
 - through the derived `silentRequestTimeoutInSeconds`, every renewal the hook starts.
 
 It is still one or two lines. The guards are `auth.test.ts`, `authBase.test.ts` and `wallMode.test.ts`, unmodified.
+
+*(Revision 6, review CR-e; comment only.)* The comment on `requestTimeoutInSeconds` (`auth.ts:120`) also says that the derived
+silent timeout reaches only callers that pass it explicitly, as the hook's renewals do (§2a). The library's own automatic
+renewal passes nothing, so its token request stays unbounded (premise 3c, F2).
+- It is still one or two lines, and it carries no spec number.
+- The guards are `auth.test.ts`, `authBase.test.ts`, `wallMode.test.ts` and `App.test.tsx`, unmodified, and the built bundle is
+  byte-identical.
 
 The value 10 equals the library's default silent timeout, so the bound the hook passes is unchanged. Only discovery and the code
 exchange gain a bound they did not have. The tests that read `oidcConfig` (`auth.test.ts`, `authBase.test.ts`, `wallMode.test.ts` and
@@ -333,6 +459,11 @@ keys must leave them green and unmodified.
 | *(rev. 5)* Wall refused or offline on the gateway renewal, the restart attempt or the expiry renewal, and the commit carrying the cause is slower than 250 ms | At `ba8835b5`: `signinRedirect` (the settling wait ran first). The same at the merge base, except that expiry had no renewal of its own there | Refused: not authorized. Offline: *recoverable*. Never a redirect, however slow the commit |
 | *(rev. 5)* Non-wall restart refused `User disabled`, slow commit | `signinRedirect` | Not authorized |
 | *(rev. 5)* A `null` that no cause follows (unreachable with the pinned binding) | Cause-less path after 250 ms | Cause-less path one commit later: one redirect, or "Session expired" while the guard is fresh |
+| *(rev. 6)* Non-wall on "Reconnecting"; a ladder attempt rejects with `Token is not active` (only a rejecting `signinSilent` can) | At `c46db92a`: "No longer authorized", final for the page | One sign-in redirect with `returnTo`; "Session expired" if the guard is fresh |
+| *(rev. 6)* Wall on "Reconnecting"; a ladder attempt rejects with `Token is not active` | "No longer authorized" | **unchanged** |
+| *(rev. 6)* Non-wall on "Session expired" (spent session, fresh guard); the guard goes stale; the provider's state changes with no new answer | At `c46db92a`: `signinRedirect`, with nobody pressing *Sign in again* | Stays on "Session expired" |
+| *(rev. 6)* One error on `auth.error`, then N unrelated state changes | Classified, and logged, 1 + N times | Classified once |
+| *(rev. 6)* A refused screen, then a late 401 | One `refresh_token` request; its answer logged and ignored | Option (a): no request. Option (b): **unchanged** |
 
 ### Alternatives rejected
 
@@ -382,7 +513,9 @@ keys must leave them green and unmodified.
 - *(rev. 4)* **Abort the ladder's in-flight attempt on a refusal.** The provider's `signinSilent` takes no cancel signal. Ignoring
   its answer gives the same result, in one line.
 - *(rev. 4)* **Send no request from the gateway renewer once refused.** That would change spec 205's renewer contract, and neither
-  probe needs it. On a refused screen the renewer runs only for a request that was already out (§Facts).
+  probe needs it. On a refused screen the renewer runs only for a request that was already out (§Facts). *(Revision 6 reopens
+  this as review N-8. It is held for the coordinator: §2l, spec §Revision 6 item 3. The renewer's contract is in fact kept,
+  because `undefined` is one of its two answers.)*
 - *(rev. 4)* **Let a grant after the refusal through, because FR-014 says "without a successful sign-in".** A renewal's grant is
   not a sign-in, and it can answer a request sent before the provider refused the screen. The cost is an account re-enabled while a
   renewal is out: it waits for a reload (spec §Edge Cases).
@@ -402,6 +535,28 @@ keys must leave them green and unmodified.
 - *(rev. 5)* **Commit the timer-forcing probes (R5, R6, G3, E2) as the reds.** They replace the hook's 250 ms timer with a
   microtask, so they test the timer, not the property, and under the fix they have nothing to force. The stall models what
   actually happens on a slow device, and it stays meaningful after the fix.
+- *(rev. 6)* **Only swap the classifier in the ladder's `.catch`.** An interactive verdict would then fall through to
+  `setAttempt(previous + 1)`, and the ladder would retry a spent session every 30 s, never asking for sign-in (FR-003). R20
+  asserts the redirect, so it stays red under this.
+- *(rev. 6)* **List `beginReauthentication` in the ladder's dependencies.** It changes with every `auth` change, so the ladder's
+  timer would be re-armed on every state change of the provider. That is the fork FR-007 removed.
+- *(rev. 6)* **Make `beginReauthentication` stable**, by depending on `auth.signinRedirect` and `auth.settings` instead of
+  `auth`. That would also stop CR-b's re-runs. But it changes every effect and callback keyed on `beginReauthentication` (the
+  event subscriptions, the fallback, `renewOnExpiry`) to fix one of them. The disposition chose the ref, which is local to the
+  one effect.
+- *(rev. 6)* **Make an interactive verdict final, like refused** (the code review's first suggestion for CR-b). That is a
+  broader rule than the defect needs. It would also silence a genuinely new answer after the guard has gone stale, which spec
+  011 FR-014 allows to redirect. The ref removes only the re-reading of an answer already acted on.
+- *(rev. 6)* **Treat the library's raw error and the binding's wrapped copy as one answer** (compare through `innerError`).
+  That would merge R16's two log lines, which R16 (d) asserts. And nothing redirects through the second delivery: on a fresh
+  guard it logs its classification and a second `expired→final`, and on a stale guard the first delivery has already redirected.
+- *(rev. 6)* **Record the classified object in the effect body.** A classification that the cleanup cancels would then be
+  skipped by the re-run, and the cause lost (§2k).
+- *(rev. 6)* **Stop the cleanup cancelling the queued classification.** That would remove N-4's scheduler dependency, but a
+  classification queued just before an unmount would then run after it. No defect needs it at the pinned versions, so the
+  dependency is recorded beside A9 instead.
+- *(rev. 6)* **Build N-8 as a new red, and leave R12 and R13 as they are.** That is impossible: they drive the very request
+  FR-016 removes, and their waits for its answer would time out (spec §Revision 6 item 3).
 
 ## Tests
 
@@ -715,7 +870,9 @@ spec US2 scenario 11, not committed cases.
 
 The file's own `CAUSE_SETTLING_MS` (`:55`) and `outlastTheSettlingFallback` are the test's waits for an asserted absence, not the
 hook's constant. They stay as they are. A wait 250 ms longer than the fallback now needs still rules out the late redirect
-(ADR-0150), and editing them would edit helpers whose stability this revision's gate measures.
+(ADR-0150), and editing them would edit helpers whose stability this revision's gate measures. *(Revision 6, review N-1:
+they are renamed, with their values unchanged, so that they name what they bound. That is T034, a rename-only commit, and
+revision 6's gate measures the stability again.)*
 
 The reviewer's probe harness (`header.tsx`, `harness.tsx`) is the model. Its `ReconnectingScreen` mock replaced the real screen;
 this one must wrap it.
@@ -747,6 +904,107 @@ cause*. They use real timers, as the whole file does. Jitter does not matter, be
 | Frozen file | 15 green, unchanged | 15 green |
 | `identityFailure.test.ts` | 34 green, unchanged | 34 green |
 | Whole app | 580: 3 red, 577 green | 580 green |
+
+### Revision 6: R20, G6 and R21, and the declared renames and comments
+
+**Colours.**
+- **Red** (new behaviour; each observed failing three times against `c46db92a`'s production code, on an assertion, not a
+  timeout):
+  - R20 (FR-014);
+  - R21 ×2 (FR-015);
+  - under option (a) only, R12 and R13 ×2 as amended (FR-016).
+- **Characterisation** (green before and after, unmodified):
+  - G6 ×2, across T039;
+  - G5, R16 and the rest of the block *The resilience log names the cause*, across T042 (N-7);
+  - every test in the touched files, across T034, T035 and T043 to T045;
+  - SC-022's five cases and R17 to R19, across T039 and T040.
+- An R-test that arrives green is a phase-4 failure. A characterisation case that arrives red is a finding, not a test to
+  adjust. Either way, stop and report.
+
+**Declared rename-only and comment-only edits, and how each is proved.**
+- **T034, `App.sessionExpiry.adversarial.test.tsx`** (N-1, CR-f).
+  - **The rename.** `CAUSE_SETTLING_MS` becomes `COMMIT_MARGIN_MS`, and `outlastTheSettlingFallback` becomes
+    `outlastTheCommitAndItsEffects`, at every use, including the two bounds at `:1203` and `:1236`. The values stay: 250, and
+    the helper's `+ 500`.
+  - **The constant's comment** (`:82-84`) says what it bounds now. A redirect that a case rules out would come from the effects
+    of the commit that carries the last change. For a failed renewal, that is the fallback, one microtask behind the cause.
+    The margin outlasts that commit and its effects on a loaded machine (ADR-0150). It is not a wait of the hook's.
+  - **`afterEach`'s comment** (`:449-450`). No timer of the hook's outlives the unmount any more. It says what the wait covers
+    now: the continuations of the requests ended just above it, which run while the test still owns its spies and storage.
+    The test-writer checks that this holds before writing it. If no reason holds, the wait still stays, because removing it
+    would not be comment-only. The commit body says so, and the lead decides.
+  - **`:787`** says the ladder's first attempt comes after the classification, not after "the settling fallback".
+  - **The header** (`:8-10`) describes the frozen file's harness, plus the stall in `WallStandIn` and the wrapped
+    `ReconnectingScreen`.
+  - **CR-f.** The comments at `:474`, `:640-642`, `:796-797` and `:886-887` drop `FR-002`, `spec 051 FR-014`,
+    `spec premise 3d(2)` and `FR-005's` and keep their why.
+  - **Proof.** Reverse the rename with `sed` on the new file, and diff it against the file at the commit's parent. Every
+    differing line is a comment line. The whole file is 75/75 before and after.
+- **T035, `app/useSessionExpiry.test.ts`** (I-1).
+  - `:309` says that the binding commits the cause with the `null`, and that `rerender` delivers it in the same commit as the
+    pending bump. It carries no assumption ID.
+  - `:320` either says what the 400 ms outlasts now (the fallback's commit and microtask), or goes. The
+    `setTimeout(…, 400)` line itself stays as it is.
+  - **Proof.** `git diff` shows only those comment lines. The file is 15/15 before and after.
+- **T043 to T045, production comments** (I-1, N-2, N-9, CR-e).
+  - **Proof.** `pnpm --filter @smart-sentinel-eye/kiosk-web build` at the commit's parent and at the commit gives `.js`
+    assets with the same hashed names and the same `shasum`. The minifier drops comments. Compare the `.js` files only, not
+    source maps. If they differ, the commit is not comment-only: stop and report.
+
+**R20 and G6**, in `apps/kiosk-web/src/app/useSessionExpiry.test.ts`, in a new `describe`: *A ladder attempt's rejection is
+classified like any other answer*.
+- Its own `beforeEach` clears both storages, silences `console.info`, and pins `Math.random` to 0.5, so the first wait is 2 s.
+  Its `afterEach` calls `vi.restoreAllMocks()`.
+- **A declared exception to the real-binding rule** (spec premise 4b). These cases use the file's hand-built `authWith` with a
+  `signinSilent` that rejects. The real binding never rejects, so this path is reachable only this way, and this is the shape
+  `App.test.tsx`'s doubles take. The commit body says so.
+
+| ID | Story | Test name | Setup → action → assertion | Colour at `c46db92a` |
+|---|---|---|---|---|
+| **R20** | US1 (FR-014) | `A ladder attempt rejected because the session ended asks a session-bound screen to sign in instead of shutting it out` | `authWith` with `scope: 'openid'`, not authenticated, `WAS_AUTHENTICATED_STORAGE_KEY` set. `signinSilent` rejects with `TypeError('Failed to fetch')` until switched, then with `new ErrorResponse({ error: 'invalid_grant', error_description: 'Token is not active' })`. Render the hook. Settle on `identityFailure` being `'recoverable'` (the restart attempt's outage). Switch the rejection. Settle on **either** `signinRedirect` having been called **or** `identityFailure` being `'refused'`. That condition holds before and after the fix, so the red is an assertion. Assert, in this order: `signinRedirect` called once; with `{ state: { returnTo: window.location.pathname } }`; `identityFailure` is `undefined`. | **Red**: `… to be called 1 times, but got 0 times` on `signinRedirect`. The ladder's `.catch` ruled it refused. |
+| **G6** | US1 (FR-002) | `A ladder attempt rejected for $answer still shuts the screen out` (`it.each`: *a wall whose grant ended*, scope `openid offline_access`, `Token is not active`; *a disabled account*, scope `openid`, `User disabled`) | As R20, with the row's scope and rejection, and the same either-or settle. Assert: `identityFailure` is `'refused'`; `signinRedirect` never called. | Green before and after. |
+
+**R21**, in `App.sessionExpiry.adversarial.test.tsx`, in a new `describe` inside the top-level block: *An answer is acted on
+once*. Real binding and library, as the whole file is.
+- A new file-scope constant is allowed: the age that puts the redirect guard past its 60 s window (60 s plus a margin), named,
+  with a one-line *why*. The hook's own constant is not exported, and exporting it would change production. Declare the
+  constant in the commit body.
+- The unrelated state change is a held renewal. `renewSession()` with the token answer set to `hold`, which ignores the abort
+  signal, so the request never ends while the case runs. The binding dispatches `NAVIGATOR_INIT` before it calls the manager.
+  That keeps `auth.error` and rebuilds `auth` (§Facts). Use `hold`, not `hang`: `hang` aborts at the 2 s bound, and its
+  `ErrorTimeout` would be a new answer inside the window.
+- The redirect being ruled out would come from the effects of `NAVIGATOR_INIT`'s commit. The case settles on the held request
+  existing, then outlasts T034's margin (ADR-0150's asserted absence).
+
+| ID | Story | Test name | Setup → action → assertion | Colour at `c46db92a` |
+|---|---|---|---|---|
+| **R21** | US1 (FR-015) | `A screen that showed Session expired is not sent to sign in by a later change that carries no new answer ($source)` (`it.each`: *its own renewal's answer*; *the library's renewal, reported twice*) | Non-wall. The first row uses `automaticSilentRenew: false` and `expiresInSeconds: 3600`; the second uses `true` and `61`. Token → `refusal(SESSION_ENDED)`. Set the redirect guard to now in `sessionStorage`. Render, and settle on the stand-in. First row only: `renewSession()` resolves `undefined`. Both rows: settle on the *Session expired* heading, then on `verdictsLogged()` reaching the row's count (1, or 2 for the library's raw and wrapped deliveries). Outlast the margin. Assert that `signinRedirect` has not been called, and note `verdictsLogged().length`. Then set the guard past its window; token → `hold`; call `void renewSession()`. Settle on one held request; outlast the margin. Assert, in this order: `signinRedirect` not called; `verdictsLogged().length` unchanged; the *Session expired* heading still shown. | **Red**: `expected "signinRedirect" to not be called at all, but actually been called 1 times`. The re-run classifies the same error again, finds the guard stale, and redirects. |
+
+- **After the case.** The top-level `afterEach` ends the held request while the app is still mounted. Its answer is a new
+  object, classified interactive, so it may redirect then, after every assertion. That is correct behaviour for a new answer
+  with a stale guard, and it touches no assertion.
+
+**R12 and R13 under option (a) only** (T038). In each of R12 and both R13 rows, the step that calls `renewSession()` after the
+refusal and then waits for its answer changes:
+- The wait for `renewal→recoverable` goes, and so does R12's later wait for a redirect or `renewal→interactive`.
+- In its place: `renewSession()` resolves `undefined`, and `requests()` is unchanged since the refusal.
+- Every final assertion stays as it is.
+- The names are corrected to say what the cases now drive. The two R13 rows stay, so no case is removed. Their `later` answer
+  is the one the provider would have given, and it is now never asked for.
+- At `c46db92a` all three are red on the request count, because a request is sent.
+
+**Expected counts.**
+
+| File | After T034 to T037, against `c46db92a`'s production code | After T039 to T045 |
+|---|---|---|
+| Adversarial file | 77 cases: 2 red (R21 ×2), 75 green | 77 green |
+| `useSessionExpiry.test.ts` | 18 cases: 1 red (R20), 17 green (G6 ×2 among them) | 18 green |
+| Frozen file | 15 green | 15 green |
+| `identityFailure.test.ts` | 34 green | 34 green |
+| Whole app | 587: 3 red, 584 green | 587 green |
+
+Under option (a), T038 adds no case. After it, the adversarial file has 5 red (R21 ×2, R12, R13 ×2); after T041, all 77 are
+green.
 
 ### Adversarial pass (test-adversary), new file `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`
 
@@ -802,6 +1060,13 @@ the PR with before and after observations where practical. No latency figure: no
 and that instrumentation would be R17 to R19 again. They discharge FR-013 against the real binding. If the lead re-runs T011's
 step 3 as a smoke check of the changed `null` branches, it goes on the PR as an addition to T011's note.
 
+*(Revision 6.)* No new step.
+- R20's path needs a `signinSilent` that rejects, which the pinned binding never produces in a browser.
+- R21 needs a redirect guard older than 60 s, then a state change that carries no new answer. It already drives the real
+  binding and the real library, and discharges FR-015.
+- Under option (a), R12 and R13 as amended discharge FR-016.
+- If the lead re-runs T011's step 3 as a smoke check of the changed effects, it goes on the PR as an addition to T011's note.
+
 ## Phase 6 reviewers
 
 - `frontend-reviewer`:
@@ -825,6 +1090,18 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
     replacing it, and touches neither top-level hook. R17 to R19 assert that the stall fired before anything else.
   - *(revision 5)* F-B: `describeCause` returns a string by construction, and its results for string, empty and missing names
     are unchanged.
+  - *(revision 6)* §2j: the ladder's `.catch` classifies with the grant, and its recoverable branch still only advances the
+    attempt. Refused and interactive go through `beginReauthentication`. The ladder's dependencies gained nothing that changes
+    with `auth`. The ref to `beginReauthentication` is written in an effect, not during render.
+  - *(revision 6)* §2k: the classified-object ref is written inside the microtask, not in the effect body. The cleanup, the
+    effect's order and the fallback effect are unchanged. The renew-error event's path does not consult the ref.
+  - *(revision 6)* N-7: `describeCause`'s non-object branch returns `typeof cause`, and nothing else in it moved.
+  - *(revision 6)* T034, T035 and T043 to T045 are rename-only or comment-only, as their stated proofs show. No comment names a
+    spec, requirement, task or issue number, or retells a defect's history.
+  - *(revision 6)* R20 and G6 are the only cases on a rejecting double, and say so in their commit. R21 settles on conditions
+    and outlasts the margin before asserting an absence (ADR-0150).
+  - *(revision 6, option (a) only)* §2l: the renewer's refused guard is its first step and touches no in-flight state. R12 and
+    R13's final assertions are unchanged, and only their post-refusal step moved.
 - `security-reviewer`:
   - no credential prompt can now reach a wall, or a disabled account's screen;
   - the description match fails toward today's behaviour (A1);
@@ -842,6 +1119,11 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
   - *(revision 5)* No route is left by which a cause-less fallback acts before a cause that was committed with its `null`, on the
     restart, gateway or expiry path, so a slow commit cannot send a refused or offline wall to sign-in. The ordering rests on
     spec A9; check that the reds drive the real binding, so a binding upgrade that broke it would fail them.
+  - *(revision 6)* No answer is acted on twice. A stale `auth.error` cannot redirect a screen once its loop guard has gone
+    stale, and a new failure is never mistaken for one already classified. Every classification uses the grant, so no path
+    shuts a spent session out.
+  - *(revision 6)* `describeCause` cannot write a caller's text into the log, whatever the cause's type.
+  - *(revision 6, option (a) only)* A refused screen sends the provider no `refresh_token` request on a late 401.
 
 ## Follow-ups (for the orchestrator to file; not part of this slice)
 
@@ -865,7 +1147,9 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
 - **F6** (refactor): remove the `.catch` branches of the renewer, the restart attempt and the ladder that the real binding never
   reaches, and move `useSessionExpiry.test.ts` off its rejecting double. *(Revision 4, review F5)* The ladder's `.catch` still
   classifies with `classifyIdentityFailure`, not `classifyRenewalFailure`, so a spent session reaching it would be called refused.
-  It is unreachable, which is why it goes here and is not fixed in this slice.
+  It is unreachable, which is why it goes here and is not fixed in this slice. *(Revision 6, review CR-a: fixed in this slice
+  after all (§2j, FR-014), because refused is now final and the hand-built doubles do reach it. F6 keeps the removal of the
+  unreachable branches and the move off the rejecting double.)*
 - **F7** (human; constitution): §Availability says a session-bound screen drops out "about twice a day". With today's realm it is hourly
   (premise 1e). Correcting the record is a constitution amendment the lane may not make.
 - **F8** (human; comment on #3391, the security side of the realm decision): past its refresh token, a disabled operator's non-wall
@@ -907,6 +1191,15 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
   Cases, the expiry renewal beside the library's). With `revokeRefreshToken` on, a renewal the client aborts at 10 s, after the
   provider has already rotated the token, leaves the device holding a spent refresh token. The device is then stranded. The realm
   does not rotate today. A human decides whether that stays a recorded constraint of the realm, alongside #3391.
+  *(Revision 6, review CR-c; filed as one follow-up with F15.)* At expiry, the expiry renewal can send a second `refresh_token`
+  request while the library's automatic renewal is pending without a bound (F2). Under rotation, the later answer is
+  `invalid_grant` for a spent token. It is ruled refused, and refused is final, so the device would be shut out.
+- **F16** *(revision 6; review CR-d / N-3)*: `renewal→recovered` is logged before the refused guard in the ladder's success
+  branch, so a refused screen's log can say "recovered". FR-010 keeps the line as it is today. Add the screen's state to it, so
+  that a reader of the log cannot take an ignored grant for a recovery.
+- **F17** *(revision 6; review N-8; filed only under option (b) of spec §Revision 6 item 3)*: on a refused screen, a 401 that
+  lands after the refusal runs the gateway renewer, which sends one `refresh_token` request whose answer is logged and ignored.
+  The fix is §2l (FR-016), with R12 and R13 rewritten as its reds, as specified in spec §Revision 6 item 3 (a).
 
 ## Complexity Tracking
 
