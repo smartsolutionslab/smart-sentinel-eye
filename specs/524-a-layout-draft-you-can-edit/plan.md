@@ -5,6 +5,10 @@
 **Revision 2** (phase-6 return, 2026-12-14). Revision 1 shipped the row action at `f542d86b`; phase 6 found it loses updates
 (spec *Revision 2*). Sections marked **(revision 2)** are new or replace revision 1's; the rest stands.
 
+**Revision 3** (second phase-6 return, 2026-12-14). Revision 2 closed the lost update; its phase 6 found no blocker. It found an
+unannounced notice, focus moved onto a blocked Save, and no busy state (spec *Revision 3*). Sections marked **Revision 3** are
+new; revision 2's stand, except the summary's D2 sentence, amended in place (marked).
+
 ## Summary
 
 **Revision 1** added an **Edit draft** button to the layout row whenever the chain holds a draft. It opens the existing
@@ -13,10 +17,19 @@ existing edit path: one `PATCH /layouts/{id}/revisions/{n}` with the chain versi
 on the overlay row, so the twin rows agree again (spec 038 FR-014).
 
 **Revision 2** closes the lost update revision 1 introduced. The dialog seeds the designer **once per open from its own first
-fresh read** of the target revision, so the tiles a save carries start from the same read as its version (spec 305 FR-003).
-Later reads update the version only. Save waits for the seed; the designer cannot be changed before it; a target that a fresh
-read shows is no longer a draft blocks Save with a notice; a not-a-draft refusal gets overlays' wording and Reload. Plus the
-phase-6 test and comment fixes. No backend, `apps/shared`, `GridDesigner` or overlay change.
+fresh read** of the target revision, so the designer's tiles and the version start from the same read (spec 305 FR-003; worded
+in revision 3, D2: revision 2 said "the tiles a save carries", which a later read falsifies). Later reads update the version
+only. Save waits for the seed; the designer cannot be changed before it; a target that a fresh read shows is no longer a draft
+blocks Save with a notice; a not-a-draft refusal gets overlays' wording and Reload. Plus the phase-6 test and comment fixes. No
+backend, `apps/shared`, `GridDesigner` or overlay change.
+
+**Revision 3** tells assistive technology what revision 2 shows on screen. All four changes are in `LayoutEditorDialog.tsx`:
+- the not-a-draft notice becomes a `role="status"` region mounted from the open;
+- Save is described by it while it blocks Save;
+- a Retry that recovers into "not a draft" focuses the notice instead of the blocked Save;
+- the designer is `aria-busy` while a seed can still come.
+
+Three files get comment-only corrections (D2, D7). No test file is edited; the tests are one new file.
 
 ## Technical context
 
@@ -27,7 +40,7 @@ phase-6 test and comment fixes. No backend, `apps/shared`, `GridDesigner` or ove
 | Bounded context | LayoutComposition, **UI only**. The service is not touched. |
 | Testing | Vitest + RTL (`pnpm --filter management-web test`), with real RTK Query where freshness is the subject (`createApiStore` + a `fetch` stub, as `LayoutEditorDialogChainRetention.test.tsx`); Playwright against the Aspire stack (`e2e/layouts.spec.ts`) |
 | Performance | Not on any latency path (§IV N/A) |
-| Constraints | No `src/**`, no `apps/shared/**`, no overlay file, no `GridDesigner.tsx`, no `test/layoutsPageHarness.tsx`; dialog changes limited to §Code change "Revision 2" |
+| Constraints | No `src/**`, no `apps/shared/**`, no overlay file, no `GridDesigner.tsx`, no `test/layoutsPageHarness.tsx`; dialog changes limited to §Code change "Revision 2" and "Revision 3". Revision 3: no existing test file and no `e2e/**` file changes |
 
 ## Constitution check
 
@@ -39,7 +52,7 @@ phase-6 test and comment fixes. No backend, `apps/shared`, `GridDesigner` or ove
 | §V Spec-driven | This spec. It references specs 038, 152, 266, 273 and 305, and ADR-0043, -0113, -0119, -0121, -0143, -0150 and -0151. |
 | §VII Observability | Unchanged. The `PATCH` and the chain read are already traced through the gateway. |
 | §VIII Trust boundaries | Unchanged. The same endpoint, scope (`sse.layouts.write`) and fab guard. The client adds no new input path; the grid and tiles go through the dialog's existing resolver and the server's existing validation. |
-| §Testing | Revision 1: red R1-R7, E1; characterisation C1, G1-G9. Revision 2: red R8-R14; characterisation C2, C3 and every fixture-edited suite (observed green on `0c125e91` before the fix). Every test edit is declared (§Tests "Declared test edits"). |
+| §Testing | Revision 1: red R1-R7, E1; characterisation C1, G1-G9. Revision 2: red R8-R14; characterisation C2, C3 and every fixture-edited suite (observed green on `0c125e91` before the fix). Revision 3: red R15-R19; characterisation C4 (observed green on `0bc8624c` before the fix); no test edits. Every test edit is declared (§Tests "Declared test edits"). |
 
 **No ADR is needed and none is written** (lane rule). If review concludes that Edit (new draft) should be suppressed while a
 draft is open (spec O1), that reverses spec 038 FR-003 and belongs to a human, not to this slice.
@@ -56,6 +69,14 @@ draft is open (spec O1), that reverses spec 038 FR-003 and belongs to a human, n
   - a not-a-draft read **after** the seed also blocks Save (spec [J8]; spec 305 plan step 5 refrained only because its notice
     replaces the editor);
   - a seed needs a **fresh** read, not merely a defined `currentData` (spec [J6]; R9 and R10 are the reasons).
+- **Revision 3 follows the repo's accessibility precedents** (spec *Governing decisions*):
+  - ADR-0166's `role="status"`, kept mounted as spec 156 requires (#2346);
+  - spec 429's script-only focus target after a recovered read;
+  - this dialog's own `aria-describedby` pattern for a conditional notice;
+  - the overlay twin's `aria-busy` while it waits for its seed.
+
+  One deliberate difference from the twin: `aria-busy` stops once no seed can come (spec [J13]), a state the twin's page never
+  reaches.
 
 ## Messaging
 
@@ -172,10 +193,103 @@ In the harness suites (G1, G2) the mocked read is `chain()`, which holds revisio
 draft) on revision 2 never seeds: it shows the notice, a disabled designer with the baseline's tiles, and Save unavailable. No
 harness test saves, and none reads the notice; G2 counts the pickers, which are still rendered. The harness is not edited.
 
+### Revision 3
+
+Items 12-15 are in `LayoutEditorDialog.tsx` only, in one commit (C3). Item 16 is comment-only, in a later commit (D3). Short
+*why* comments only; no spec, task or issue numbers in source.
+
+#### 12. The notice is a status region mounted from the open (FR-020, [J11])
+
+Replace `{isEdit && notDraft && <p className="text-sm text-fg-muted">This revision is no longer a draft.</p>}` with a region that
+exists for the whole edit-mode open, in the same place (after the fieldset, before `ChainRecoveryNotice`):
+
+```tsx
+const NOT_DRAFT_NOTICE_ID = 'layout-not-draft-notice';
+…
+{isEdit && (
+  <p
+    id={NOT_DRAFT_NOTICE_ID}
+    ref={notDraftNoticeRef}
+    role="status"
+    tabIndex={-1}
+    className={notDraft ? 'text-sm text-fg-muted focus:outline-none' : 'sr-only'}
+  >
+    {notDraft && 'This revision is no longer a draft.'}
+  </p>
+)}
+```
+
+- The id is fixed: R15-R17 read it (`document.getElementById`, as `LayoutEditorDialogCameraFilter.test.tsx:63`).
+- `isEdit` is constant within an open (the page passes `undefined` between opens, and Radix remounts the content per open), so
+  the region is mounted before the read can answer.
+- `sr-only` while empty: no extra `gap-4` row on every edit open, and still in the accessibility tree (never `hidden`).
+- `focus:outline-none` as `PageHeading.tsx:12`: a script-only focus target, not a control.
+- One short *why* comment: the region exists before its text because one inserted with its text is not reliably announced.
+
+#### 13. Save is described by the notice while it blocks Save (FR-021)
+
+`<Button ref={saveRef} … aria-describedby={notDraft ? NOT_DRAFT_NOTICE_ID : undefined}>`. `Button` spreads the rest of its props
+onto the element (`Button.tsx:148`), so no primitive changes. It is absent, not empty, otherwise, as
+`useCameraPicker.ts:84` does for the tile pickers.
+
+#### 14. A Retry that recovers into "not a draft" focuses the notice (FR-022, [J12])
+
+```tsx
+const notDraftNoticeRef = useRef<ComponentRef<'p'>>(null);
+…
+onReadRecovered={() => (notDraft ? notDraftNoticeRef.current?.focus() : saveRef.current?.focus())}
+```
+
+- `ComponentRef<'p'>`, not `HTMLParagraphElement`, for the reason `useSaveGate.ts:30-33` gives (`no-undef`).
+- **Why `notDraft` is current inside the callback**: `useDraftSeed` derives `notDraft` during the render in which the read
+  settles. `ChainRecoveryNotice`'s effect lists `onReadRecovered` as a dependency and runs after that commit, so the closure it
+  calls belongs to that render.
+- One short *why* comment, for example `// A Save blocked for good is no place to land; the reason is.`
+
+#### 15. The designer is busy while a seed can still come (FR-023, [J13])
+
+```tsx
+const awaitingSeed = isEdit && seed === undefined;
+…
+<fieldset disabled={awaitingSeed} aria-busy={(awaitingSeed && !notDraft) || undefined} className="min-w-0">
+```
+
+`disabled` is unchanged in meaning (FR-017): the designer stays unchangeable while it is not a draft and has no seed.
+
+#### 16. Comment-only corrections (D2, D7), commit D3
+
+All three edits change comments only; no code line changes.
+
+- **`layoutEditor/useDraftSeed.ts:21-24` (D2).** The doc comment says the tiles "match the version Save sends". That is true only
+  until a later read. Replace it with two or three lines, keeping the render-phase reason, for example:
+  ```ts
+  /**
+   * Seeds the designer once per open from the dialog's own first fresh read, so its tiles and the version start from one read.
+   * Later reads move the version only, never the tiles (ADR-0113). Adjusts state during render, as `OverlayEditPage`: an
+   * effect would commit one unseeded render.
+   */
+  ```
+- **`layoutEditor/useSaveGate.ts:26-29` (D7).** "Spec 156 (issue #2372). The chain read is the only thing blocking Save (FR-002,
+  …)" is history, and it is false: `isLoading`, the camera term and `draftReady` also block Save. Replace it with one or two
+  lines on why `saveRef` exists, for example: `// Retry is clicked in order to Save, so a read Retry recovers hands focus here —
+  // unless it shows the revision left draft (the dialog then focuses its notice).`
+- **`layoutEditor/useSaveGate.ts:79` (D7).** "`draftReady`: no seed yet, or the read shows the revision is no longer a draft."
+  describes the **negation**, and "shows" hides the latch. Replace it with
+  ``// `!draftReady`: no seed yet, or a read has shown the revision is no longer a draft.``
+  *Assumption, marked*: D7's verbatim text is not in the review record, only its line numbers. This is the drift those lines
+  show. If the reviewer meant something else, T033 says so.
+- **`LayoutsPage.tsx:183-185` (D7).** Reflow the ragged comment without changing its words:
+  ```
+  // Discard draft, Revert and Archive move behind one "More actions"
+  // trigger per row. Publish, Edit draft and Edit (new draft) stay
+  // inline, below.
+  ```
+
 ### What is deliberately not changed
 
 - `GridDesigner.tsx`, `TileSpanFields.tsx`, `tileView/**`: the designer is disabled from outside.
 - `apps/shared/**`: `problemCode`, `CONFLICT_FALLBACK`, `ChainRecoveryNotice` and `Dialog` are used as they are (O4, O6, O7).
+  Revision 3 checked whether `ChainRecoveryNotice` lets the dialog stop "Save is available." locally. It does not (spec [J15]).
 - `test/layoutsPageHarness.tsx` and the five suites that share it.
 - Overlays, including `OverlayEditPage`'s seed (O8).
 
@@ -191,7 +305,7 @@ harness test saves, and none reads the notice; G2 counts the pickers, which are 
 | Save before the seed | Blocked: `isEdit && (currentChain === undefined \|\| chainFetching \|\| chainFailed \|\| !draftReady)`. | `useSaveGate.ts` |
 | Retry | None: `PATCH` gets one attempt (ADR-0143). | |
 
-**Walk-throughs, two operators on one draft at version 4:**
+**Walk-throughs, two operators on one draft at version 4** (revision 3 adds nothing here; see the note after the table):
 
 | Case | Revision 1 (`f542d86b`) | Revision 2 |
 |---|---|---|
@@ -199,7 +313,9 @@ harness test saves, and none reads the notice; G2 counts the pickers, which are 
 | B saves before A clicks Edit draft; A's list still shows the pre-B tiles | A's designer shows the list's tiles; A's read answers version 5; A's save is accepted. **B's edit is lost.** | A's designer is disabled until its read answers version 5, then seeds from it, showing B's tiles. A's save carries them. **Fixed** (R8, procedure step 10). |
 | A saves, then re-clicks Edit draft while A's own post-save refetch is in flight | The designer seeds from the list (pre-save); the version comes from the post-save read. **A's own edit is reverted.** | The read in flight at the open seeds when it lands, with A's saved tiles. **Fixed** (R9). |
 | A opened and cancelled; B saves; A reopens within 60 s | The list (if behind) seeds; the version is fresh. **B's edit is lost.** | The cached read from A's previous open does not seed; the forced refetch does. **Fixed** (R10). |
-| After a `_STALE` refusal A clicks Reload, then Save | Version updated; A's tiles kept; the save reapplies A's change over B's. | Unchanged, by design (spec 305 FR-003; the server's advice "Re-read it and reapply the change"). |
+| After a `_STALE` refusal A clicks Reload, then Save | Version updated; A's tiles kept; the save reapplies A's change over B's. | Unchanged, by design (spec 305 FR-003; the server's advice "Re-read it and reapply the change"). Revision 3 files whether it should stay that way, for both twins (spec O9). |
+
+Revision 3 changes nothing in this table: it renders the same verdicts differently, and sends nothing new.
 
 ## Tests
 
@@ -316,6 +432,99 @@ without saying so in the PR.
 Revision 1's table (T007) stands for M1, M3-M7 as run on `f542d86b`; M4's actual reds there were R2, R3, R4 and R7's two rows,
 not R7 alone. Its M2 row is superseded by M2′.
 
+### Revision 3: one new file
+
+**New file** `apps/management-web/src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`, self-contained (spec [J14]). It
+imports no harness and edits no other suite. The fixture is built from these sources:
+
+- **`layouts.api`**: `useGetLayoutQuery` is a `useSyncExternalStore` over
+  `readState: { data: Layout | undefined; isError: boolean; isFetching: boolean }`, as
+  `LayoutEditorDialogChainRecovery.test.tsx:37-73`.
+  - It returns `{ data, currentData: data, isLoading: false, isError, isFetching, refetch: refetchMock }`, with **no
+    `requestId`**, so every settled read is fresh (spec [J6]'s test-double rule).
+  - `refetchMock` sets `{ ...readState, isError: false, isFetching: true }` and returns `Promise.resolve()`, as ChainRecovery's
+    `beginReRead`.
+  - `useEditDraftRevisionMutation` returns `[editDraftMock, { isLoading: false, error: undefined, reset: vi.fn() }]`, and
+    `useCreateLayoutDraftMutation` the same shape.
+- **`cameras.api`**: `useListAllCameraChoicesQuery` returns cameras A and B with `complete: true` (ChainRecovery `:92-120`).
+  The camera term then never blocks Save, so it cannot confound R16 or R17.
+- **`overlays.api`**: `useListOverlaysQuery` returns `{ data: { chains: [], published: [] }, isLoading: false }`.
+- **`EDIT_TARGET`**: layout L, revision 2, `Rolling Mill`, 1×2 [A, B].
+- **Reads**, as full `Layout` objects:
+  - `draftRead(v)`: published v1 (1×1, A) and draft v2 (1×2, A, B);
+  - `leftDraftRead(v)`: archived v1 and published v2 (1×2, A, B);
+  - `withoutRevision(v)`: published v1 only.
+- **`beforeEach`**: the read is in flight (`{ data: undefined, isError: false, isFetching: true }`), and the mocks are cleared.
+- **Render**: `<Provider store={store}><LayoutEditorDialog open onOpenChange={() => {}} editTarget={EDIT_TARGET} /></Provider>`.
+- **Handles**:
+  - `notice = () => document.getElementById('layout-not-draft-notice')`, as `LayoutEditorDialogCameraFilter.test.tsx:63`;
+  - `save = () => screen.getByRole('button', { name: /^save draft$/i })`;
+  - `gridChoice = () => screen.getByRole('radio', { name: '1×2' })`, as R14.
+- Read changes go inside `act`. Waits are on conditions (`waitFor`, `findBy…`, ADR-0150), never on a tick count.
+
+#### Revision 3: characterisation (observed green on `0bc8624c`, unmodified after)
+
+Written, run and committed (A3) **before** any red. It uses only queries that exist on `0bc8624c`: no id handle.
+
+| ID | Test (sentence name, ADR-0053) | Steps and asserts | Green on `0bc8624c` because | Guards against |
+|---|---|---|---|---|
+| C4 | `Counts a read without the revision as no longer a draft, and keeps Save blocked when a later read shows it as a draft` | `withoutRevision(7)` → `findByText('This revision is no longer a draft.')`; Save `aria-disabled="true"`; a click calls no `editDraftMock`. Then `draftRead(8)` → the text is still shown; Save still `aria-disabled="true"`; a click still calls nothing | `useDraftSeed.ts:44` latches `notDraft` for an absent target, and `draftReady` is `seed !== undefined && !notDraft` | M28, M29. D3: the latch fails safe, and O10 may change it deliberately, declaring the edit |
+
+#### Revision 3: red (must be observed failing on `0bc8624c` by assertion)
+
+Appended to the same file in commit B3, after A3.
+
+| ID | Test (sentence name, ADR-0053) | Steps | Asserts | Red on `0bc8624c` because |
+|---|---|---|---|---|
+| R15 | `Announces that the revision is no longer a draft from a status region that was there before the read answered` | Render with the read in flight; capture `region = notice()`. Then `leftDraftRead(7)` | `region` is not null, has `role="status"` and is `toBeEmptyDOMElement()`. After the read: `waitFor` `notice()` `toHaveTextContent('This revision is no longer a draft.')`, and `notice()` **`toBe(region)`**: the same node, so the text was inserted into a mounted region | `region` is null (`expect(region).not.toBeNull()`) |
+| R16 | `Describes Save by the notice while the revision is no longer a draft, and not while it is a draft` | `draftRead(7)`; `waitFor` Save `aria-disabled="false"`. Then `leftDraftRead(8)`; `waitFor` Save `aria-disabled="true"` | While a draft: Save `not.toHaveAttribute('aria-describedby')`. After: `toHaveAttribute('aria-describedby', 'layout-not-draft-notice')` and `toHaveAccessibleDescription('This revision is no longer a draft.')` | Save has no `aria-describedby` after the second read |
+| R17 | `Moves focus to the notice, not to the blocked Save, when a read the operator retried shows the revision is no longer a draft` | Start from a refused read (`{ data: undefined, isError: true, isFetching: false }`, set before render). Click **Retry**; it keeps focus. Then `{ data: leftDraftRead(7), isError: false, isFetching: false }` | In this order: Save `not.toHaveFocus()`; `notice()` `toHaveFocus()`; `notice()` `toHaveAttribute('tabindex', '-1')` | Save has focus: `onReadRecovered` focuses it (`LayoutEditorDialog.tsx:157`). The first assertion fails, naming Save |
+| R18 | `Marks the designer busy until the dialog's own read of the draft has seeded it` | Render with the read in flight. Then `draftRead(7)` | Before: `gridChoice().closest('[aria-busy="true"]')` not null, and `gridChoice()` `toBeDisabled()`. After: `waitFor` `gridChoice()` `toBeEnabled()`; `gridChoice().closest('[aria-busy]')` is null (the twin's assertions, `OverlayDraftFormHost.test.tsx:354-364`) | No ancestor carries `aria-busy`, so the first assertion fails |
+| R19 | `Stops marking the designer busy when the read shows the revision is no longer a draft, and keeps it unchangeable` | Render with the read in flight. Then `leftDraftRead(7)` | Before: `closest('[aria-busy="true"]')` not null. After: `findByText('This revision is no longer a draft.')`; `closest('[aria-busy]')` is null; `gridChoice()` still `toBeDisabled()` | As R18, at the first assertion |
+
+R18 and R19 fail at the same first assertion, but they differ after it. M26 separates them.
+
+### Declared test edits (revision 3)
+
+**None.** No existing test file and no `e2e/**` file changes. Checked against every suite that renders the edit dialog:
+- R11 and R12 find the text with `findByText`, which still matches the region's text node.
+- R13 reads the alert, and the region is not an alert.
+- No layout suite queries an unscoped `status` while the edit dialog is open (spec [J11]).
+- No layout suite asserts on Save's description, or on `aria-busy`.
+- Every focus assertion on a Retry recovery (`LayoutEditorDialogChainRecovery.test.tsx:224`,
+  `LayoutEditorDialogSaveGate.test.tsx:349`, `LayoutEditorDialogChainAnnouncement.test.tsx:276`, `:316`, `:328`) reads a Draft,
+  or concerns Retry itself.
+- `LayoutEditorDialog.test.tsx`'s banner test and `LayoutEditorDialogChainRead.test.tsx` reach "not a draft" but assert neither
+  focus nor the notice.
+
+The gate is literal: `git diff --name-status 0bc8624c..HEAD -- '*.test.ts' '*.test.tsx' e2e` prints exactly
+`A	apps/management-web/src/features/layouts/LayoutEditorDialogNotDraft.test.tsx`. After commit B3, the file is not touched again.
+
+### Counterfactuals (revision 3)
+
+Each mutant is applied to commit D3, one at a time, and run against `src/features/layouts` (36 files):
+`pnpm --filter management-web exec vitest run src/features/layouts`. Revert each with `git checkout -- <file>`. Every predicted
+test must go red **by assertion**. Record the **actual** red set, extras included.
+
+| ID | Mutant (file) | Predicted reds |
+|---|---|---|
+| M18 | `LayoutEditorDialog`: render the region only while `notDraft` (`{isEdit && notDraft && <p id=… role="status">…}`), the #2346 mistake | R15 |
+| M19 | `LayoutEditorDialog`: drop `role="status"` from the region | R15 |
+| M20 | `LayoutEditorDialog`: drop Save's `aria-describedby` | R16 |
+| M21 | `LayoutEditorDialog`: Save's `aria-describedby` always `'layout-not-draft-notice'` | R16, at the "while a draft" assertion |
+| M22 | `LayoutEditorDialog`: `onReadRecovered={() => saveRef.current?.focus()}` (revision 2's callback) | R17 |
+| M23 | `LayoutEditorDialog`: `onReadRecovered` always focuses the notice | `LayoutEditorDialogChainRecovery.test.tsx` `Retry keeps focus while the re-read is in flight, and hands it to Save when it succeeds` (at `:224`), and the `LayoutEditorDialogSaveGate.test.tsx` test whose Retry recovery asserts Save's focus (at `:349`). Both are unmodified, and they guard FR-022's other half. ChainAnnouncement's focus assertions concern Retry, not a recovery, and stay green |
+| M24 | `LayoutEditorDialog`: drop the region's `tabIndex={-1}` | R17 (`focus()` on a non-focusable `<p>` moves nothing) |
+| M25 | `LayoutEditorDialog`: drop the fieldset's `aria-busy` | R18, R19 |
+| M26 | `LayoutEditorDialog`: `aria-busy={awaitingSeed \|\| undefined}` (no `!notDraft`) | R19 |
+| M27 | `LayoutEditorDialog`: `aria-busy={isEdit \|\| undefined}` (never cleared) | R18, R19 |
+| M28 | `useDraftSeed`: un-latch: `notDraft = target?.state !== 'Draft'` on every fresh read | C4 (its second half) |
+| M29 | `useDraftSeed`: an absent revision is not "not a draft" (`target !== undefined && target.state !== 'Draft'`) | C4 (its first half) |
+| M30 | `LayoutEditorDialog`: `'hidden'` instead of `'sr-only'` while empty | **None, equivalent at unit level by construction**: jsdom applies no stylesheet. This is FR-020's half that only Chromium can show (procedure step 11c, T032). Run it and record that nothing goes red. If something does, report it. |
+
+M28 and M29 are also run in T026 against `0bc8624c` (C4 must already discriminate before any red exists, as T002 did with M6 for
+C1). In T030 they are re-run on D3.
+
 ### Existing e2e impact (checked, none breaks)
 
 | Spec | Interaction | Effect of revision 1 and 2 |
@@ -346,6 +555,39 @@ at a time, under the lane's stack lock. The **before** stack is a throwaway work
 
 The verification note quotes both halves and both probe runs. **§IV: N/A — console only.**
 
+### Revision 3: a phase-5 delta, after stack only (T032), recommended
+
+**Why the unit tests are not enough.**
+- jsdom has no accessibility tree and applies no stylesheet. R15-R19 pin the DOM contract: the region exists before its text,
+  the role, the `aria-describedby`, `document.activeElement` and `aria-busy`.
+- They cannot show FR-020's `sr-only` half: M30 is equivalent at unit level by construction.
+- They cannot show what Chromium exposes.
+- They cannot show the order of the focus move in a real browser. There Radix's FocusScope `MutationObserver` runs as a microtask
+  after Retry unmounts, *before* React's passive effect, and briefly focuses the dialog container. Under RTL's `act` the effect
+  is flushed first. The end state should be the same, the notice; only a browser shows that it is.
+
+**What to run.**
+- **One stack**, at D3, booted from a throwaway worktree. T030's mutants run in the branch worktree at the same time, and Vite
+  would serve them. Take the lane's stack lock. No before stack: the reds are pinned at unit level, and T009 recorded the before
+  behaviour of the left-draft paths.
+- **Warm the console first.** Load management-web once and wait out Vite's first dependency optimisation. This is the cold-start
+  failure T009 hit on both stacks (spec O11).
+- **One throwaway script**, `zz-verify3313-a11y.spec.ts`, written afresh: T009's scripts were lost in the reboot. Run it with
+  `--project=chromium --no-deps`. It covers spec procedure step 11 (a)-(c), reading the tree through
+  `page.context().newCDPSession(page)` and `Accessibility.getFullAXTree`, and logs:
+  - the `status` node's name or text and its `live` property;
+  - Save's `description`;
+  - the designer group's `busy`;
+  - the focused node after Retry.
+- (a) and (b) reuse T009's mechanisms: a list-URL `page.route` replay for A's held list, and B publishing from a second
+  context. (b) adds a `page.route` on A's `GET …/layouts/{id}` that answers 503 until A clicks Retry.
+- Screenshots: (a) the visible notice; (c) a normal open, with no gap above the buttons.
+- Then E1 once (the edit path with the region mounted), and stop the stack.
+
+**Cost.** About four minutes to boot and two to run, plus the lock wait (T009 waited 24 min). **Worth it**: it is the only
+observation of the change a screen-reader user gets, and the only evidence for FR-020's `sr-only` half. If the orchestrator
+declines it, the PR says `Phase 5 delta: skipped — <reason>`, and SC-006's "observed in Chromium" is recorded as not covered.
+
 ## Risks
 
 | Risk | Mitigation |
@@ -357,6 +599,10 @@ The verification note quotes both halves and both probe runs. **§IV: N/A — co
 | The overlay twin may keep the windows R9 and R10 close here | O8, suspected and recorded; overlays are out of scope (FR-012). |
 | `LayoutsPage.tsx` is past the 300-line advisory; `LayoutEditorDialog.tsx` grows by about 20 lines | Advisory only (ADR-0084). Not split here. |
 | The shape table edited blind (revision 1's `ACTION_LABELS` trap) | R7's gate was "exactly five rows red" (T004, met). M4 and M7. |
+| (Revision 3) Focusing a `role="status"` region can make some screen readers read its sentence twice: once as the announcement and once on focus | Accepted. Spec 429's recovered heading has the same shape alongside its own "Loaded." announcement; twice is better than silence, or than landing on a blocked Save. The Retry path is rare (a refused read, then a revision that left draft meanwhile). |
+| (Revision 3) The `sr-only` swap is invisible to jsdom (M30) | T032 reads Chromium's tree and takes a screenshot of a normal open. |
+| (Revision 3) On a Retry recovery into "not a draft", `ChainRecoveryNotice` still says "Save is available." | O7, filed at PR time. The notice is announced and focused, and Save's description states the truth ([J15]). |
+| (Revision 3) D7's `:79` correction rests on reading the line, not on the reviewer's verbatim text | Marked as an assumption in §Code change 16; T033's delta review confirms it. |
 
 ---
 
