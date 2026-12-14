@@ -26,7 +26,8 @@ request with a rule and one without for one event. **Security-sensitive**: no (s
 - the sweep (`VariableValueRequestDedupSweepHostedService.cs`) and its tests;
 - any `Log.cs`, AuditObservability, LayoutComposition, AppHost, Wolverine/outbox/listener settings, or shard filters;
 - a sequence number or `ON CONFLICT … DO UPDATE` (spec, *Out of scope*);
-- any existing assertion. The only existing-test edits allowed are E1-E3 (plan, *Declared edits*);
+- any existing assertion. The only existing-test edits allowed are E1-E3 (plan, *Declared edits*), and in revision 2, E4 and E5
+  (plan, *Revision 2*);
 - suppressions, thresholds, `.editorconfig` or analyzer changes, and `--no-verify`.
 
 Legend: `[P]` = owns files disjoint from the other `[P]` tasks of its phase (ADR-0109). **Foundational**: T006 (the contract member)
@@ -133,6 +134,125 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
       **If the two `xmin` differ**: record both values, file a separate **unlabelled** bug issue citing them and spec 528's *Is the
       reservation atomic*, and do not widen this PR. Depends on T010 and the PR.
+      *(Revision 2: the stack half ran, and the `xmin` criterion turned out to be confounded by EF Core's savepoint. The corrected
+      criterion is plan, *Verification*, step 5: one `%v` and one `COMMIT` per request, which `verification.md` observed. No issue is
+      filed. Only the CI run ids remain, and they come after the PR.)*
+
+## Phase 5: Revision 2 (phase-6 findings; plan, *Revision 2*)
+
+**Colour: characterisation, observed green.** No behaviour changes.
+- A red test other than a declared counterfactual is a regression: stop and report it.
+- An existing assertion that would need editing means behaviour moved: block.
+- E4 adds one assertion and edits none. E5 edits two comments. K5 is a new test.
+- None of the three can be observed red first, because each pins behaviour that is already correct. Each is shown able to fail by
+  its counterfactual instead.
+
+**Roles**:
+- **orchestrator**: T012 and T020 (T-PR), and T011's CI ids.
+- **test-writer**: T013-T015.
+- **backend-engineer** (one, on this branch): T016-T018. It receives T013 and T014's verbatim output as its brief, and may edit no
+  test.
+- **backend-reviewer**: T019, the phase-6 delta review.
+
+**Forbidden in revision 2**, in addition to the list at the top:
+- any Wolverine setting: a failure policy, `UseSyncRetryBlock`, or a sending mode. #3438 and #3439 own those.
+- any ADR, including the stale citation in `0185-…md:167`, and the constitution.
+- renaming the store overloads (N8 is accepted).
+- any assertion edit other than E4's addition.
+- spec, task or issue numbers in a code comment.
+
+**Lane SDK**: `~/.dotnet` (10.0.405). The SDKs under `/usr/local/share/dotnet` do not satisfy `global.json` (10.0.401,
+`latestPatch`).
+
+- [ ] **T012** [US1] (orchestrator) Baseline at `37c561ed`, with a clean tree:
+      - `dotnet build -c Release` with T010's command. Record the warning count (expected **71**).
+      - Run the five unit projects. Expected: 127 / 154 / 75 / 629 / 3316 (plan, *Gate*).
+      - Quote `git diff --stat f05bb8bb 37c561ed -- src tests`, which must be empty. That makes T009's integration run the *before*
+        for N3.
+
+      If anything differs, stop and report it.
+- [ ] **T013** [P] [US1] (test-writer; unit only, no stack lock) In
+      `tests/SystemVariables.Application.Tests/EventHandlers/SystemVariableValueRequestedV1HandlerTests.cs`:
+      1. **MR1-gap**: apply the handler swap (plan, *N4*) and run R1. Quote it **green**. Revert, and quote
+         `git diff --exit-code -- src`.
+      2. **E4**: add the tuple assertion to R1. `Count.ShouldBe(2)` stays as it is.
+      3. **E5**: make the two comment edits (plan, *N10*).
+      4. Run the project. Quote **154/154** green.
+      5. **MR1**: apply the swap again. Quote R1 red on the tuple assertion, with `Failed: 1, Passed: 153, Total: 154`. Revert, and
+         quote `git diff --exit-code -- src`.
+
+      Depends on T012.
+- [ ] **T014** [P] [US1] (test-writer; **stack lock**) Add **K5** to
+      `tests/Integration.Tests/SystemVariables/VariableValueRequestDedupStoreIntegrationTests.cs` (plan, *N4*). The class is already on
+      `shard-1.filter`, so do not edit the filter.
+      - Take the lane stack lock and stop any running AppHost.
+      - **Run A**: `dotnet test tests/Integration.Tests -c Release --filter "FullyQualifiedName~VariableValueRequestDedupStoreIntegrationTests"`.
+        Quote **7/7** green.
+      - **Run B**: apply **MK5** in the store's parameter array and run the same filter. Quote K5 red and the other six green
+        (`Failed: 1, Passed: 6, Total: 7`).
+      - Revert MK5, quote `git diff --exit-code -- src`, and release the lock.
+
+      Hold the lock across both runs. If the stack cannot boot, report it verbatim and stop; do not skip the run. Depends on T012.
+      T013 and T014 own different test projects.
+- [ ] **T015** [US1] (test-writer) Commit T013 and T014 together: `test(system-variables): pin which column the rule and the causing
+      event land in`. It must build, with 71 warnings. Depends on T013 and T014.
+- [ ] **T016** [US1] (backend-engineer) **N3 and N9** in `src/SystemVariables/Infrastructure/Persistence/VariableValueRequestDedupStore.cs`
+      only (plan, *N3 and N9*):
+      - fold the private `ReserveAsync` into the public rule member;
+      - the no-rule member calls it with `rule: NoRule, causingEventIdentifier: causingEventIdentifier`;
+      - one parameter per line in both signatures.
+
+      Run `SystemVariables.Infrastructure.Tests` and `Architecture.Tests` (75 / 3316). Build with T010's command: **70** warnings, and
+      no S107 left in this file. Commit `refactor(system-variables): fold the dedup store's reservation into its rule member`. T018
+      runs the integration net. Depends on T015.
+- [ ] **T017** [P] [US1] (backend-engineer) **N1, P2 and N2** (plan, *N1, P2 and N2*):
+      - the comment edits in `FabEventIngestedV1Handler.cs`, `SystemVariableValueRequestedV1Handler.cs` and
+        `IVariableValueRequestDedupStore.cs`;
+      - the twelve citations in `docs/domain/{README,automation,event-ingestion,layout-composition,system-variables}.md`.
+
+      Take each number from the final file with the plan's `grep`, and confirm that `SystemVariableValueRequestedV1Handler.cs:40` is
+      still `Handle`. Build: 70 warnings. Commit `docs: the dedup comments name the rule and drop the outbox, and the domain docs cite
+      the moved lines`. These files are disjoint from T016's, and the same engineer writes both, in sequence. Depends on T015.
+- [ ] **T018** [US1] (backend-engineer) The gate (plan, *Gate*). Stop any AppHost first, or MSB3027 masquerades as a broken build.
+      - `dotnet build -c Release` gives 70 warnings, and `dotnet format --verify-no-changes` passes on every touched project.
+      - **Per-commit build**: check out T015's, T016's and T017's commits in turn. Expect 71, 70 and 70 warnings, and no new
+        warning beyond 71 anywhere.
+      - The five unit projects pass at T012's counts.
+      - **Run C**, under the **stack lock**:
+        `FullyQualifiedName~VariableValueRequestDedupStoreIntegrationTests|FullyQualifiedName~EventReachesItsEffectsTests.Two_rules_setting_one_variable_from_one_event_both_apply_and_the_later_declared_rule_wins`.
+        Expect **8/8**: K4 ×3 and C3 ×3, unmodified since `37c561ed`, plus K5 and R2.
+      - `git diff 37c561ed -- tests` shows only E4, E5 and K5.
+
+      Never use `--no-verify`. Depends on T016 and T017.
+- [ ] **T019** [US1] (backend-reviewer) **Phase-6 delta review** of `git diff 37c561ed..HEAD -- src tests docs/domain` only. Check that:
+      - N3 preserves behaviour: the guards, the SQL, the parameter order and the named `Guid`s;
+      - E4 and K5 assert what they claim, and the counterfactual outputs match the plan;
+      - each comment is a short why, with no spec, task or issue number;
+      - the twelve citations resolve, and the three `:40` citations still hold;
+      - no Wolverine setting changed;
+      - the build has 70 warnings.
+
+      Every finding is resolved or accepted in writing before T020. Depends on T018.
+- [ ] **T020** (T-PR) [US1] (orchestrator) Record in the PR body:
+      - **N5**: quote M1 and M6 **separately**, from `_lane/green_3315.txt`.
+        - **M1**: two K4 tests went red, `Two_rules_reserve_the_same_variable_and_causing_event_independently` **and**
+          `A_request_naming_a_rule_and_one_naming_none_reserve_independently`, with `Failed: 2, Passed: 4, Total: 6`. The plan
+          predicted only the first. The second went red because `NoRule` collides with the no-rule key. The Shouldly values were
+          filtered out of the capture, and only `should be` / `but was` remain. Say so, and do not reconstruct them.
+        - **M6**: R2 red with `value should be "75" but was "50"`, `Last observed: version 2, value 50`.
+      - **N6**: declare that `FakeDedupStore` and `RecordingDedupStore` changed from `private` to `internal` in T002. Both are nested
+        test types, so the change is harmless. Give the T002 reason if its output records one; otherwise say that none was recorded.
+      - **CR-1**: accepted, citing spec *Deploy*, "Producer re-run across the deploy". **CR-2**: accepted, citing spec *Deploy*,
+        "Schema and binary change together". **N8**: accepted, because a rename would force K4 edits.
+      - **Follow-ups**: I1 is #3439, I2 is #3438 and P1 is #3440. P3 is `verification.md` step 5.
+      - **Revision-2 evidence**:
+        - the colour (characterisation);
+        - MR1-gap green, then MR1 red; K5 green, then MK5 red;
+        - N3's before (T009, with the empty diff) and after (T018);
+        - warnings 71 → 70.
+      - **The brief's correction**: a store-side swap is caught by K5, not R1.
+
+      Then complete T011 with the CI run ids.
 
 ## Dependencies
 
@@ -146,9 +266,25 @@ T001 ─┬─ T002 ─┐
 - T007 and T008 own disjoint contexts and both build on T006 alone. They are written in sequence by one engineer.
 - T006 is the foundational block. Nothing after it fans out beyond the T007/T008 pair.
 
+**Revision 2**:
+
+```
+T012 ─┬─ T013 ─┐
+      └─ T014 ─┴─ T015 ─┬─ T016 ─┬─ T018 ── T019 ── T020 (PR) ── T011 (CI ids)
+                         └─ T017 ─┘
+```
+
+- T013 (unit) and T014 (integration, under the stack lock) own different test projects.
+- T016 (the store) and T017 (comments and docs) own disjoint files. One engineer writes them in sequence.
+- **Stack-lock runs**: A and B in T014, held across both, and C in T018. Nothing else in revision 2 needs the stack.
+
 ## Noted, not in this issue
 
 - **R-replay / R-scale** (spec): a sequence number would be a design decision. Nothing asks for one while ADR-0124 and ADR-0153 hold.
 - **Spec 296 T122's unrecorded observation**: T011 step 5 records it for SystemVariables. The wall-switch store has the same shape and is
   not re-observed here.
 - **The dedup-hit line does not name the rule**: its text is characterised, so naming the rule would be its own change.
+- **R-send** (#3439), **pinning the failure policy** (#3438) and **the `CreatedAt` tie** (#3440) are already filed, and are not
+  re-filed.
+- **`docs/adr/0185-…md:167`** cites `FabEventIngestedV1Handler.cs:163, 179, 195`. It was stale before this branch, and the lane writes
+  no ADR.
