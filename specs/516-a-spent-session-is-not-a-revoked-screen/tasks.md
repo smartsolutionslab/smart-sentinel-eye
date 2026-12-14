@@ -858,7 +858,7 @@ arrives green is still a finding: stop and report.
 The engineer receives the verbatim output of T049, T050 and T053 as the brief. **No test file is edited** (the list under
 *Never touched by the engineer* stands).
 
-- [ ] **T054** [US2] (frontend-engineer) **The renewal the expiry starts is the restart's one attempt** (plan §2n; FR-017).
+- [x] **T054** [US2] (frontend-engineer) **The renewal the expiry starts is the restart's one attempt** (plan §2n; FR-017).
       **Colour: red, made green (R22 ×2).** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only. `renewOnExpiry` sets
       `silentAttempted.current = true` after its guard, beside the in-flight mark, with one line of *why*.
       - Move the ref's declaration only if lint objects (plan §2n).
@@ -869,7 +869,7 @@ The engineer receives the verbatim output of T049, T050 and T053 as the brief. *
       - SC-022's five cases, R17 to R19 and the frozen file green, unmodified.
 
       Commit as `fix(kiosk-web): …`. Depends on T049 to T053.
-- [ ] **T055** [US3] (frontend-engineer) **Only the newest ladder attempt acts on an answer** (plan §2o; FR-018). **Colour:
+- [x] **T055** [US3] (frontend-engineer) **Only the newest ladder attempt acts on an answer** (plan §2o; FR-018). **Colour:
       red, made green (R23 ×2); G7 green, unmodified.** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only:
       - a ref counts the attempts the ladder schedules. The effect moves it after its `recoverable` check, and keeps the value;
       - `.then` and `.catch` each return first if it has moved on;
@@ -884,7 +884,7 @@ The engineer receives the verbatim output of T049, T050 and T053 as the brief. *
       - R15 ×2 as amended **still red**, because the log line has not moved yet. That shows this task did not make it green.
 
       Commit as `fix(kiosk-web): …`. Depends on T054 (same file).
-- [ ] **T056** [US3] (frontend-engineer) **A refused screen logs no recovery** (plan §2p; FR-010 as amended). **Colour: red, made
+- [x] **T056** [US3] (frontend-engineer) **A refused screen logs no recovery** (plan §2p; FR-010 as amended). **Colour: red, made
       green (R15 ×2 as amended).** In `apps/kiosk-web/src/app/useSessionExpiry.ts` only. Move the `renewal→recovered` line in
       the ladder's success branch below the refused guard, and move nothing else.
 
@@ -894,7 +894,7 @@ The engineer receives the verbatim output of T049, T050 and T053 as the brief. *
         green, unmodified. That case still sees `renewal→recovered` on a screen that is not refused.
 
       Commit as `fix(kiosk-web): …`. Depends on T055 (same file).
-- [ ] **T057** (frontend-engineer) **Comments that say what holds now** (plan §2q and §3, *(Revision 7)*; reviews T047-2,
+- [x] **T057** (frontend-engineer) **Comments that say what holds now** (plan §2q and §3, *(Revision 7)*; reviews T047-2,
       T047-3, T047-9b, CR7-6). **Colour: characterisation (comment-only).** One commit:
       - in `apps/kiosk-web/src/app/useSessionExpiry.ts`: the renewer's `null` comment (`:202`); `lastClassifiedError`'s
         comment and ref moved above the error effect's docblock (`:270-271` above `:252-269`); and the docblock's last
@@ -908,7 +908,7 @@ The engineer receives the verbatim output of T049, T050 and T053 as the brief. *
 
 ### Gate and review
 
-- [ ] **T058** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
+- [x] **T058** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
       counterfactuals re-observe the revision's reds.
       - The full kiosk-web suite: **592/592** (587 + R22 ×2 + G7 + R23 ×2). `identityFailure.test.ts` is 34/34 within it.
       - `app/useSessionExpiry.test.ts`: 21/21.
