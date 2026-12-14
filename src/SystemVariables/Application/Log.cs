@@ -29,7 +29,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Debug, Message = "Reverse-index dropped overlay {Overlay} after archive.")]
     public static partial void ReverseIndexDroppedOverlay(this ILogger logger, Guid overlay);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Reverse-index kept overlay {Overlay}: the archive names revision {Revision}, which a later publish superseded.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reverse-index kept overlay {Overlay}: the archive names revision {Revision}, not the revision a publish recorded for it.")]
     public static partial void ReverseIndexKeptOverlay(this ILogger logger, Guid overlay, int revision);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Reverse-index upserted for overlay {Overlay} v{Revision}; {LabelCount} label(s).")]

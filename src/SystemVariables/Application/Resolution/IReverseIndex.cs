@@ -16,10 +16,8 @@ public interface IReverseIndex
     /// <summary>
     /// Re-parses every label in the overlay's set, replaces any previous
     /// references for that overlay with the union of all labels'
-    /// placeholders, and caches the label texts for resolution (spec 150,
-    /// #2345). The key stays per-overlay — only the cached value widens
-    /// from one string to a list. Records <paramref name="revisionNumber"/>
-    /// as the revision the overlay is held at.
+    /// placeholders, and caches the label texts for resolution.
+    /// Records <paramref name="revisionNumber"/> as the revision the overlay is held at.
     /// </summary>
     void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts);
 
