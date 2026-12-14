@@ -17,7 +17,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -290,6 +290,27 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_webhook_integrations_name");
 
                     b.ToTable("webhook_integrations", (string)null);
+                });
+
+            modelBuilder.Entity("SmartSentinelEye.EventIngestion.Infrastructure.Persistence.EventKey", b =>
+                {
+                    b.Property<string>("Fab")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("fab_id");
+
+                    b.Property<Guid>("Event")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("IngestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ingested_at");
+
+                    b.HasKey("Fab", "Event")
+                        .HasName("pk_event_keys");
+
+                    b.ToTable("event_keys", (string)null);
                 });
 
             modelBuilder.Entity("SmartSentinelEye.EventIngestion.Domain.RegisteredEventType.RegisteredEventType", b =>

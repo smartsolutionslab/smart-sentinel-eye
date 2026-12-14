@@ -12,14 +12,9 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
         {
             ArgumentNullException.ThrowIfNull(migrationBuilder);
 
-            // Partitioned `events` table (spec 006 FR-012). Postgres
-            // requires partition keys in the primary key, hence the
-            // composite (fab_id, event_id, ingested_at). Hybrid
-            // idempotency (FR-002) is backed by a separate UNIQUE
-            // (fab_id, event_id) index that excludes ingested_at —
-            // the migration creates it explicitly below since EF's
-            // model builder cannot express a unique index that
-            // ignores a PK column.
+            // Partitioned `events` table. Postgres requires partition keys
+            // in the primary key, hence the composite
+            // (fab_id, event_id, ingested_at).
             migrationBuilder.Sql(@"
                 CREATE TABLE events (
                     fab_id      VARCHAR(32)  NOT NULL,
@@ -55,9 +50,8 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
                     FOR VALUES FROM ('2026-06-01') TO ('2026-07-01');
             ");
 
-            // Hybrid-idempotency unique constraint (FR-002). Indexed
-            // on (fab_id, event_id) so MQTT redelivery hits the
-            // constraint at the leaf partition.
+            // Repeats the primary key and enforces nothing; the EventKeys
+            // migration replaced it.
             migrationBuilder.Sql(@"
                 CREATE UNIQUE INDEX ux_events_fab_eventid
                     ON events (fab_id, event_id, ingested_at);

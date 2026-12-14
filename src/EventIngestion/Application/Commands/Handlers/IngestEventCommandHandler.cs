@@ -36,10 +36,8 @@ public sealed class IngestEventCommandHandler(
         Ensure.That(command).IsNotNull();
         var envelope = command.Envelope;
 
-        // Hybrid-idempotency check (FR-002). The unique
-        // (fab_id, event_id) constraint in Postgres is the durable
-        // backstop; this round-trip avoids raising
-        // FabEventIngestedV1 twice on retry.
+        // Answers a redelivery without a failed insert. Two writers can both
+        // pass this check; event_keys refuses the second at commit.
         var exists = await events
             .ExistsAsync(envelope.Fab, envelope.Identifier, cancellationToken);
         if (exists)

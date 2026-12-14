@@ -22,6 +22,8 @@ public sealed class EventIngestionDbContext(DbContextOptions<EventIngestionDbCon
 {
     public DbSet<EventAggregate> Events => Set<EventAggregate>();
 
+    public DbSet<EventKey> EventKeys => Set<EventKey>();
+
     public DbSet<WebhookIntegration> WebhookIntegrations => Set<WebhookIntegration>();
 
     public DbSet<DeadLetter> DeadLetters => Set<DeadLetter>();

@@ -57,6 +57,7 @@ public sealed class EventRepository(
     {
         Ensure.That(@event).IsNotNull();
         dbContext.Events.Add(@event);
+        dbContext.EventKeys.Add(EventKey.For(@event));
     }
 
     /// <summary>

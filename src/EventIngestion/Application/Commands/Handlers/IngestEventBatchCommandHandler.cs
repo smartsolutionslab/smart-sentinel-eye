@@ -79,7 +79,7 @@ public sealed class IngestEventBatchCommandHandler(
         // Seeded with what is already stored, then grown as the batch is built,
         // so one check answers both "already here" and "already in this batch",
         // per (fab, identifier). Within a batch it is the only thing that stops a
-        // duplicate being stored twice: no database index rejects one.
+        // duplicate being stored twice; without it the insert would fail on event_keys.
         HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> seen = [.. already];
         Dictionary<Source, long> storedBySource = [];
         var refused = StoreOrRefuse(envelopes, verdicts, seen, storedBySource);
