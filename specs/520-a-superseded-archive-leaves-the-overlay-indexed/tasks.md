@@ -28,7 +28,7 @@ may run in parallel. T004-T006 are sequential.
 
 ## Phase 1: Foundational declarations (backend-engineer)
 
-- [ ] **T001** [US1] *Declarations only, behaviour-preserving.* This lets the red tests compile against the real names and fail on
+- [x] **T001** [US1] *Declarations only, behaviour-preserving.* This lets the red tests compile against the real names and fail on
       behaviour (spec 500 T001 precedent).
   - **Before editing**: run `dotnet test tests/SystemVariables.Application.Tests`, `dotnet test tests/SystemVariables.Infrastructure.Tests`
     and `dotnet test tests/Architecture.Tests`. Record each summary line verbatim. If anything is already red, stop and report.
@@ -64,12 +64,12 @@ may run in parallel. T004-T006 are sequential.
 
 ## Phase 2: Red first (test-writer; depends on T001)
 
-- [ ] **T002** [P] [US1] Append **R1-R3 and G1-G4** to `tests/SystemVariables.Infrastructure.Tests/Resolution/InMemoryReverseIndexTests.cs`,
+- [x] **T002** [P] [US1] Append **R1-R3 and G1-G4** to `tests/SystemVariables.Infrastructure.Tests/Resolution/InMemoryReverseIndexTests.cs`,
       exactly as plan *Tests → Index level* specifies.
   - Put them under a new section comment `// ---- an archive names its revision ----`.
   - Reuse `Label(...)`. Keep the assertion order the plan gives, so the first failure is the one named.
   - No spec, task or issue numbers in the file.
-- [ ] **T003** [P] [US1] Create `tests/SystemVariables.Infrastructure.Tests/Resolution/OverlayRevisionEventOrderTests.cs` with **H1-H3**,
+- [x] **T003** [P] [US1] Create `tests/SystemVariables.Infrastructure.Tests/Resolution/OverlayRevisionEventOrderTests.cs` with **H1-H3**,
       exactly as plan *Tests → Handler level* specifies.
   - Use the real handlers, one shipped `InMemoryReverseIndex`, and `NullLogger<T>.Instance`.
   - Build the messages the way `OverlayRevisionPublishedV3HandlerTests` does.
@@ -83,7 +83,7 @@ may run in parallel. T004-T006 are sequential.
 
 ## Phase 3: Fix (backend-engineer; receives the T002/T003 output as its brief; may edit no test file)
 
-- [ ] **T004** [US1] Implement plan *Where the change lives* item 1's XML docs and items 2, 4 and 5. Item 1's signatures and item 3
+- [x] **T004** [US1] Implement plan *Where the change lives* item 1's XML docs and items 2, 4 and 5. Item 1's signatures and item 3
       landed in T001.
   - **`InMemoryReverseIndex.cs`**:
     - `publishedRevisionByOverlay`, read and written only under `gate`, with one why-comment citing ADR-0088.
@@ -97,7 +97,7 @@ may run in parallel. T004-T006 are sequential.
   - Comments are a short *why* only, with no spec, task or issue numbers.
   - **Commit**: `fix(system-variables): an archive of a superseded revision leaves the overlay in the reverse index`. Depends on T002 and
     T003.
-- [ ] **T005** [US1] **Gates.**
+- [x] **T005** [US1] **Gates.**
   - `dotnet build -c Release` is clean.
   - `dotnet test` for `tests/SystemVariables.Application.Tests`, `tests/SystemVariables.Infrastructure.Tests` and `tests/Architecture.Tests`
     is all green: R1-R3 and H1 now green; G1-G4, H2, H3 and every pre-existing test green and unmodified since T001.
