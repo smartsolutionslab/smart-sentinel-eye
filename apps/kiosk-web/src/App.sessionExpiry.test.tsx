@@ -159,7 +159,7 @@ const startManager = async (options: { wall: boolean; automaticSilentRenew: bool
       expires_at: expiresAt,
     }),
   );
-  signinRedirect = vi.spyOn(manager, 'signinRedirect').mockResolvedValue();
+  signinRedirect = vi.spyOn(manager, 'signinRedirect').mockReturnValue(new Promise<void>(() => {}));
   Object.assign(authConfig.oidcConfig, { userManager: manager });
 };
 
@@ -180,8 +180,10 @@ const TEST_TIMEOUT = 45_000;
 const notAuthorized = () => screen.queryByTestId('identity-not-authorized');
 const redirected = () => signinRedirect.mock.calls.length > 0;
 
-const settleOnRedirectOrRefusal = () =>
-  waitFor(() => expect(redirected() || notAuthorized() !== null).toBe(true), SETTLE);
+const sessionExpired = () => screen.queryByRole('heading', { name: /session expired/i });
+
+const settleOnRedirectOrRefusalOrExpiry = () =>
+  waitFor(() => expect(redirected() || notAuthorized() !== null || sessionExpired() !== null).toBe(true), SETTLE);
 
 // Subscribed straight after render, never after an awaited link: a first render
 // slower than a one-second library timer must not leave the probe subscribed
@@ -242,7 +244,7 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
     await startManager({ wall: options.wall, automaticSilentRenew: true, expiresInSeconds: 61 });
     answers.token = refusal(options.description);
     renderApp();
-    await settleOnRedirectOrRefusal();
+    await settleOnRedirectOrRefusalOrExpiry();
   };
 
   const startRestart = async (options: { automaticSilentRenew?: boolean } = {}) => {
@@ -272,7 +274,7 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
       await screen.findByTestId('identity-reconnecting', undefined, SETTLE);
 
       answers.token = refusal('Token is not active');
-      await settleOnRedirectOrRefusal();
+      await settleOnRedirectOrRefusalOrExpiry();
 
       expect(signinRedirect).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('identity-reconnecting')).not.toBeInTheDocument();
