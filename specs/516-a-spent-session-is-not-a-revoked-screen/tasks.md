@@ -95,7 +95,7 @@ The engineer receives T004's, T005's and T015's output as its brief, and may not
 below is one commit that builds on its own. Tests owned by a later task stay red until that task lands; this is expected
 (CLAUDE.md, "Builds is not passes").
 
-- [ ] **T006** [US2, US3] (frontend-engineer) **The bounded renewal** (plan §2a, §2f; FR-004).
+- [x] **T006** [US2, US3] (frontend-engineer) **The bounded renewal** (plan §2a, §2f; FR-004).
       - In `useSessionExpiry.ts`, add one stable `useCallback` that calls `auth.signinSilent` with
         `silentRequestTimeoutInSeconds: auth.settings.silentRequestTimeoutInSeconds`.
       - Use it from the registered renewer, the restart attempt and the ladder.
@@ -103,7 +103,7 @@ below is one commit that builds on its own. Tests owned by a later task stay red
 
       Expected green: R6, R9. Commit as `fix(kiosk-web): …`. **Touches**: `apps/kiosk-web/src/app/useSessionExpiry.ts`. Depends on
       T015.
-- [ ] **T007** [US2] (frontend-engineer) **Expiry renews instead of redirecting** (plan §2d; FR-005).
+- [x] **T007** [US2] (frontend-engineer) **Expiry renews instead of redirecting** (plan §2d; FR-005).
       - The `addAccessTokenExpired` subscription runs one bounded renewal through T006's function. It is guarded by three
         conditions: no redirect started, no verdict, and no renewal of the hook's own in flight.
       - On `null`, it waits `CAUSE_SETTLING_MS` and falls back to the cause-less path, as the restart attempt does.
@@ -111,13 +111,13 @@ below is one commit that builds on its own. Tests owned by a later task stay red
 
       Expected green: R4, R5; G4 still green. Commit as `fix(kiosk-web): …`. **Touches**:
       `apps/kiosk-web/src/app/useSessionExpiry.ts`. Depends on T006.
-- [ ] **T008** [US3] (frontend-engineer) **The ladder backs off and never forks** (plan §2c recoverable branch, §2e; FR-006, FR-007).
+- [x] **T008** [US3] (frontend-engineer) **The ladder backs off and never forks** (plan §2c recoverable branch, §2e; FR-006, FR-007).
       - Call `setAttempt(1)` only when the previous verdict was not recoverable, reading it before it is overwritten.
       - The ladder effect's dependencies become `[identityFailure, attempt, <the bounded renewal>]`.
 
       Expected green: R7, R8, and the adversarial StrictMode probe (the guard for the dependency rule that R8 cannot see; plan
       §Revision 2). Commit as `fix(kiosk-web): …`. **Touches**: `apps/kiosk-web/src/app/useSessionExpiry.ts`. Depends on T007.
-- [ ] **T009** [US1] (frontend-engineer) **A spent session is interactive on a session-bound screen, and never overrides a refusal**
+- [x] **T009** [US1] (frontend-engineer) **A spent session is interactive on a session-bound screen, and never overrides a refusal**
       (plan §1, §2b, §2c; FR-001 to FR-003, FR-009, FR-010).
       - In `identityFailure.ts`, add the description reader and the new grant-aware function. Leave `classifyIdentityFailure`
         untouched, and correct the `interactive` doc comment.
@@ -131,7 +131,7 @@ below is one commit that builds on its own. Tests owned by a later task stay red
       Expected green: R1, R2, R3, and the adversarial interactive cases. These stay green: G1 to G3, and the `f01` guard, *A screen
       already shut out is not sent to sign in by a late answer that its session ended*. Commit as `fix(kiosk-web): …`. **Touches**:
       `apps/kiosk-web/src/app/identityFailure.ts` and `apps/kiosk-web/src/app/useSessionExpiry.ts`. Depends on T008.
-- [ ] **T016** [P] [US2, US3] (frontend-engineer) **The provider's timeout, once, and one retry ladder** (plan §3; FR-004, FR-011).
+- [x] **T016** [P] [US2, US3] (frontend-engineer) **The provider's timeout, once, and one retry ladder** (plan §3; FR-004, FR-011).
       In `oidcConfig` in `apps/kiosk-web/src/app/auth.ts`, add `requestTimeoutInSeconds: 10` and `maxSilentRenewTimeoutRetries: 0`,
       each with its one-line *why* from plan §3. **Leave `silentRequestTimeoutInSeconds` unset.** Change nothing else in the file.
       - Expected green: R10 and the four discovery probes. If a probe also needs T006, it goes green when the second of the two lands.
