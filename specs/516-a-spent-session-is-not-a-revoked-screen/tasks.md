@@ -825,7 +825,7 @@ arrives green is still a finding: stop and report.
 
         A row that arrives green, or one that fails on its settle, is a finding: stop and report.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file. Depends on T049 (same file).
-- [ ] **T051** [P] (test-writer) **The ladder's settle uses the workspace's wait** (plan §Tests, *T047-6*). **Colour:
+- [x] **T051** [P] (test-writer) **The ladder's settle uses the workspace's wait** (plan §Tests, *T047-6*). **Colour:
       characterisation (a declared edit, not an assertion edit).** In `apps/kiosk-web/src/app/useSessionExpiry.test.ts` only,
       remove `{ timeout: 8_000 }` from `ladderRejecting`'s settle (`:365-371`).
       - **Proof**: the three cases of *A ladder attempt's rejection is classified like any other answer* are green before

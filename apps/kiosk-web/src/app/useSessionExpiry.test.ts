@@ -362,12 +362,10 @@ describe("A ladder attempt's rejection is classified like any other answer", () 
 
     reject = rejection;
     // Either outcome ends the wait, so a failure below is an assertion and not a timeout.
-    await waitFor(
-      () =>
-        expect(
-          vi.mocked(auth.signinRedirect).mock.calls.length > 0 || result.current.identityFailure === 'refused',
-        ).toBe(true),
-      { timeout: 8_000 },
+    await waitFor(() =>
+      expect(vi.mocked(auth.signinRedirect).mock.calls.length > 0 || result.current.identityFailure === 'refused').toBe(
+        true,
+      ),
     );
     return { auth, result };
   };
