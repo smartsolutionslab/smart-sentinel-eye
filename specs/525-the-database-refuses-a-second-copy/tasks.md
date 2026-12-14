@@ -67,7 +67,7 @@ migration only make sense together, and each commit must build on its own (CLAUD
 
 ## Phase 3: Fix (backend-engineer; edits no test)
 
-- [ ] **T005** [US1] One commit, `fix(event-ingestion): the database refuses a second copy of an event`:
+- [x] **T005** [US1] One commit, `fix(event-ingestion): the database refuses a second copy of an event`:
       - `EventKey.cs`, `EventKeyConfiguration.cs` (with `PrimaryKeyName = "pk_event_keys"`), and the `DbSet` in
         `EventIngestionDbContext.cs` (plan §1-3);
       - the `EventKeys.Add(EventKey.For(@event))` line in `EventRepository.Add` (plan §4);
@@ -77,11 +77,11 @@ migration only make sense together, and each commit must build on its own (CLAUD
 
       Gate: `dotnet build -c Release` clean (no new warnings); I1, I2, I3, I4 and M1 green; T001's suites green and **unmodified**; L1 still
       red. Depends on T004.
-- [ ] **T006** [US1] One commit, `fix(event-ingestion): a raced single store is acknowledged as a redelivery`: `IsAnotherWritersCopy` and
+- [x] **T006** [US1] One commit, `fix(event-ingestion): a raced single store is acknowledged as a redelivery`: `IsAnotherWritersCopy` and
       the FR-005 branch in `PersistenceLoopHostedService.StoreOneAsync`, and the `EventStoredByAnotherWriter` `[LoggerMessage]` in
       `Log.cs` (plan §5-6).
       Gate: L1 and L2 green; all of `EventIngestion.Infrastructure.Tests` green. Depends on T005.
-- [ ] **T007** [US1] Run `dotnet format --verify-no-changes` on the touched projects and the full T001 set, including the Integration
+- [x] **T007** [US1] Run `dotnet format --verify-no-changes` on the touched projects and the full T001 set, including the Integration
       classes and the new class. Gate: all green; Release build has 0 errors and no new warnings. Depends on T006.
 
 ## Phase 4: Verify (orchestrator)
