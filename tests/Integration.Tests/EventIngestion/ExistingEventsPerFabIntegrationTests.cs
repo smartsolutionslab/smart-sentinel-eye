@@ -20,9 +20,9 @@ public class ExistingEventsPerFabIntegrationTests(AspireFixture aspire)
         var stored = EventIdentifier.New();
         await SeedAsync((Munich, stored));
 
-        var existing = await CountExistingAsync((Munich, EventIdentifier.New()), (Dresden, stored));
+        var existing = await ExistingAsync((Munich, EventIdentifier.New()), (Dresden, stored));
 
-        existing.ShouldBe(0);
+        existing.ShouldBeEmpty();
     }
 
     [Fact]
@@ -31,9 +31,9 @@ public class ExistingEventsPerFabIntegrationTests(AspireFixture aspire)
         var identifier = EventIdentifier.New();
         await SeedAsync((Munich, identifier), (Dresden, identifier));
 
-        var existing = await CountExistingAsync((Munich, identifier), (Dresden, identifier));
+        var existing = await ExistingAsync((Munich, identifier), (Dresden, identifier));
 
-        existing.ShouldBe(2);
+        existing.ShouldBe([(Munich, identifier), (Dresden, identifier)], ignoreOrder: true);
     }
 
     [Fact]
@@ -42,9 +42,9 @@ public class ExistingEventsPerFabIntegrationTests(AspireFixture aspire)
         var identifier = EventIdentifier.New();
         await SeedAsync((Munich, identifier));
 
-        var existing = await CountExistingAsync((Munich, identifier), (Munich, EventIdentifier.New()));
+        var existing = await ExistingAsync((Munich, identifier), (Munich, EventIdentifier.New()));
 
-        existing.ShouldBe(1);
+        existing.ShouldBe([(Munich, identifier)]);
     }
 
     private async Task SeedAsync(params (FabIdentifier Fab, EventIdentifier Identifier)[] pairs)
@@ -67,15 +67,13 @@ public class ExistingEventsPerFabIntegrationTests(AspireFixture aspire)
         await database.SaveChangesAsync();
     }
 
-    // Counted here so the file compiles whatever element type ExistingAsync returns.
-    private async Task<int> CountExistingAsync(
+    private async Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
         params (FabIdentifier Fab, EventIdentifier Identifier)[] candidates)
     {
         await using var database = await aspire.CreateEventIngestionDbContextAsync();
         EventRepository repository = new(database, new NotUsed(), new NotUsed());
 
-        var existing = await repository.ExistingAsync(candidates, CancellationToken.None);
-        return existing.Count;
+        return await repository.ExistingAsync(candidates, CancellationToken.None);
     }
 
     private sealed class NotUsed : ITransactionalCommit, IDomainEventDispatcher

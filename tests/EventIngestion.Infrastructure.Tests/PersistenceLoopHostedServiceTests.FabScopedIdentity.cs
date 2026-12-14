@@ -72,4 +72,31 @@ public partial class PersistenceLoopHostedServiceTests
         stored.Fab.ShouldBe(DresdenFab);
         stored.Id.ShouldBe(identifier);
     }
+
+    [Fact]
+    public async Task A_refusal_of_one_identifier_in_a_fab_leaves_that_fabs_other_identifier_stored()
+    {
+        var healthy = EventIdentifier.New();
+        var skewed = EventIdentifier.New();
+        RecordingCompletion healthyCompletion = new();
+        RecordingCompletion skewedCompletion = new();
+        Harness harness = new(
+            FabDelivery(MunichFab, healthy, healthyCompletion),
+            FabDelivery(MunichFab, skewed, skewedCompletion, Now.AddDays(30)))
+        {
+            Window = TimeSpan.FromMinutes(1),
+        };
+
+        await harness.RunUntilAsync(
+            () => healthyCompletion.Stored + healthyCompletion.Abandoned >= 1 && skewedCompletion.Abandoned == 1,
+            FabScopedTimeout);
+
+        healthyCompletion.Stored.ShouldBe(1);
+        healthyCompletion.Abandoned.ShouldBe(0);
+        skewedCompletion.Stored.ShouldBe(0);
+        harness.StoredEvents.ShouldHaveSingleItem().Id.ShouldBe(healthy);
+        var deadLetter = harness.DeadLetters.ShouldHaveSingleItem();
+        deadLetter.Fab.ShouldBe(MunichFab);
+        deadLetter.Error.Value.ShouldContain("EVENT_OCCURRED_AT_TOO_FAR_IN_FUTURE");
+    }
 }
