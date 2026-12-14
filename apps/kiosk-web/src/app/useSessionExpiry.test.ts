@@ -332,3 +332,69 @@ describe('The gateway reports an expired session straight after a renewal that r
     await waitFor(() => expect(auth.signinRedirect).toHaveBeenCalledTimes(1), { timeout: 2000 });
   });
 });
+
+describe("A ladder attempt's rejection is classified like any other answer", () => {
+  const SESSION_ENDED = new ErrorResponse({ error: 'invalid_grant', error_description: 'Token is not active' });
+  const DISABLED = new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' });
+  const LADDER_TEST_TIMEOUT = 20_000;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    // The first wait is 2 s with the jitter at its midpoint.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Fails like an absent provider until the test switches it to the rejection under test. */
+  const ladderRejecting = async (scope: string, rejection: ErrorResponse) => {
+    window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+    let reject: Error = new TypeError('Failed to fetch');
+    const auth = authWith({
+      settings: { scope, silentRequestTimeoutInSeconds: 10 },
+      signinSilent: vi.fn(() => Promise.reject(reject)),
+    } as unknown as Partial<AuthContextProps>);
+
+    const { result } = renderHook(() => useSessionExpiry(auth));
+    await waitFor(() => expect(result.current.identityFailure).toBe('recoverable'));
+
+    reject = rejection;
+    // Either outcome ends the wait, so a failure below is an assertion and not a timeout.
+    await waitFor(
+      () =>
+        expect(
+          vi.mocked(auth.signinRedirect).mock.calls.length > 0 || result.current.identityFailure === 'refused',
+        ).toBe(true),
+      { timeout: 8_000 },
+    );
+    return { auth, result };
+  };
+
+  it(
+    'A ladder attempt rejected because the session ended asks a session-bound screen to sign in instead of shutting it out',
+    async () => {
+      const { auth, result } = await ladderRejecting('openid', SESSION_ENDED);
+
+      expect(auth.signinRedirect).toHaveBeenCalledTimes(1);
+      expect(auth.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: window.location.pathname } });
+      expect(result.current.identityFailure).toBeUndefined();
+    },
+    LADDER_TEST_TIMEOUT,
+  );
+
+  it.each([
+    { answer: 'a wall whose grant ended', scope: 'openid offline_access', rejection: SESSION_ENDED },
+    { answer: 'a disabled account', scope: 'openid', rejection: DISABLED },
+  ])(
+    'A ladder attempt rejected for $answer still shuts the screen out',
+    async ({ scope, rejection }) => {
+      const { auth, result } = await ladderRejecting(scope, rejection);
+
+      expect(result.current.identityFailure).toBe('refused');
+      expect(auth.signinRedirect).not.toHaveBeenCalled();
+    },
+    LADDER_TEST_TIMEOUT,
+  );
+});
