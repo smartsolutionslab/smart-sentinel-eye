@@ -240,6 +240,7 @@ const asConfiguredForProduction = (options: ScreenOptions): UserManagerSettings 
   metadata: production.metadata === undefined ? undefined : SEEDED_METADATA,
   requestTimeoutInSeconds: production.requestTimeoutInSeconds,
   silentRequestTimeoutInSeconds: production.silentRequestTimeoutInSeconds,
+  maxSilentRenewTimeoutRetries: production.maxSilentRenewTimeoutRetries,
 });
 
 const seedGrant = async (target: UserManager, options: ScreenOptions) => {
@@ -980,6 +981,26 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         );
         expect(renewal.value).toBeUndefined();
         expect(stillOut()).toBe(0);
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'A wall whose automatic renewal meets a hanging discovery hands the timeout to the ladder instead of retrying every five seconds',
+      async () => {
+        await startAsConfiguredForProduction({ wall: true, automaticSilentRenew: true, expiresInSeconds: 61 });
+        const renewErrors = countEvents((handler) => manager.events.addSilentRenewError(handler));
+        renderApp();
+        await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+        await waitFor(() => expect(discoveries.list.length).toBeGreaterThan(0), SETTLE);
+
+        await waitFor(() => expect(renewErrors.count, 'silentRenewError within the bound').toBeGreaterThan(0), {
+          timeout: boundMs() + 3_000,
+        });
+        expect(manager.settings.maxSilentRenewTimeoutRetries).toBe(0);
+        expect(verdictsLogged()).toContain('renewal→recoverable');
+        expect(signinRedirect).not.toHaveBeenCalled();
+        expect(wall.mounted).toBe(1);
       },
       TEST_TIMEOUT,
     );
