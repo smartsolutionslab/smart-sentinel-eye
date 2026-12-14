@@ -118,7 +118,8 @@ export const oidcConfig: AuthProviderProps & UserManagerSettings = {
   // watching never passes through the expired state on its way back.
   automaticSilentRenew: true,
   // Bounds discovery and the sign-in code exchange; silentRequestTimeoutInSeconds is derived from it
-  // but reaches only callers that pass it, as the hook's renewals do. The library's automatic renewal stays unbounded.
+  // but reaches only callers that pass it, as the hook's renewals do. The library's automatic
+  // renewal's token request stays unbounded.
   requestTimeoutInSeconds: 10,
   // The retry ladder is the only retry; the library's own would repeat a timeout every five seconds.
   maxSilentRenewTimeoutRetries: 0,
