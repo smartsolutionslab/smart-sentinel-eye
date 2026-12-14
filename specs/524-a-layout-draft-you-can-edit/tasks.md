@@ -74,7 +74,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 2: Tests first (test-writer)
 
-- [ ] **T002** [P] [US1] **C1, characterisation.** Append one `it` to
+- [x] **T002** [P] [US1] **C1, characterisation.** Append one `it` to
   `apps/management-web/src/features/layouts/LayoutEditorDialogChainRetention.test.tsx`, inside its existing `describe` and using
   its existing helpers (`createStore`, `chainOf`, `targetFor`, `jsonResponse`, the `fetch` stub). Use the name and steps in plan
   §Tests "One new characterisation test":
@@ -88,7 +88,7 @@ No `Co-Authored-By`. Never `--no-verify`.
     - Then apply **M6** (remove `refetchOnMountOrArgChange` from `useLayoutChain.ts:37`), run again, quote C1's red, and revert.
       C1 must go red there. If it stays green it does not pin the mechanism: stop and report.
   - Commit 1. Depends on T001.
-- [ ] **T003** [P] [US1] **R1-R6, red.** Create `apps/management-web/src/features/layouts/LayoutsPageEditDraft.test.tsx`:
+- [x] **T003** [P] [US1] **R1-R6, red.** Create `apps/management-web/src/features/layouts/LayoutsPageEditDraft.test.tsx`:
   - Use self-contained mocks and fixtures exactly as plan §Tests "Red" describes. It must **not** import
     `test/layoutsPageHarness.tsx`: that harness leaves the dialog with no known camera, so Save can never fire. The list chain is
     at version 4; `useGetLayoutQuery` answers version 7.
@@ -103,7 +103,7 @@ No `Co-Authored-By`. Never `--no-verify`.
       element with the role "button" and name …`), at the first line that looks for it.
     - Any other failure (an import error, an unmocked hook reaching the network, a fixture type error) is a stop-and-fix of the
       test, not a pass.
-- [ ] **T004** [P] [US1] **R7, red.** In `LayoutsPageArchive.test.tsx`, make the table edit in plan §Tests "Changed file":
+- [x] **T004** [P] [US1] **R7, red.** In `LayoutsPageArchive.test.tsx`, make the table edit in plan §Tests "Changed file":
   - add `'Edit draft'` to `ACTION_LABELS` (`:385`);
   - add it to the expectations of `{D}`, `{P,D}`, `{A,D}`, `{D,D}` and `{P,D,D}` only.
 
@@ -111,7 +111,7 @@ No `Co-Authored-By`. Never `--no-verify`.
   - **Gate**: **exactly five** shape rows are red (the five draft-holding ones), each showing `Edit draft` missing from the
     offered set. `{P}`, `{A}` and `{P,A}` are green, and every other test in the file is green. Four or fewer red rows means the
     `ACTION_LABELS` trap was missed: fix the edit, not the expectation.
-- [ ] **T005** [P] [US1] **E1, red.** Append the Playwright test to `e2e/layouts.spec.ts`:
+- [x] **T005** [P] [US1] **E1, red.** Append the Playwright test to `e2e/layouts.spec.ts`:
   - name `operator edits a saved layout draft in place, onto the same revision`, with the steps in plan §Tests "Playwright";
   - reuse `signInAsOperator`, `registerCameraViaList`, `openSection`, `FIRST_WRITE_TEST_TIMEOUT_MS` and `FIRST_WRITE_TIMEOUT_MS`
     from the file's existing imports;
