@@ -41,7 +41,7 @@ public class GetOverlaySnapshotQueryHandlerTests
             .WithInitialValue(new VariableValue.NumberValue(82.5)).Build());
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
 
         // #2426 -- the version comes from the durable store, not the reverse
         // index. Seeded above the cutover floor, a value the retired
@@ -72,7 +72,7 @@ public class GetOverlaySnapshotQueryHandlerTests
         repo.Add(new VariableBuilder().Named("shift").OfType(VariableType.String).Build());
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["{{shift}} - {{unknown}}"]);
+        index.UpsertOverlayReferences(overlay, 1, ["{{shift}} - {{unknown}}"]);
 
         GetOverlaySnapshotQueryHandler handler = new(index, repo, new Resolver(), new FakeOverlayTextVersions());
 
@@ -98,7 +98,7 @@ public class GetOverlaySnapshotQueryHandlerTests
             .OfType(VariableType.Number).WithInitialValue(new VariableValue.NumberValue(7)).Build());
 
         InMemoryReverseIndex index = new();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
         GetOverlaySnapshotQueryHandler handler = new(index, repo, new Resolver(), new FakeOverlayTextVersions());
 
         var munich = await handler.HandleAsync(
@@ -122,7 +122,7 @@ public class GetOverlaySnapshotQueryHandlerTests
             .OfType(VariableType.Number).WithInitialValue(new VariableValue.NumberValue(41)).Build());
 
         InMemoryReverseIndex index = new();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
         GetOverlaySnapshotQueryHandler handler = new(index, repo, new Resolver(), new FakeOverlayTextVersions());
 
         var result = await handler.HandleAsync(
@@ -144,7 +144,7 @@ public class GetOverlaySnapshotQueryHandlerTests
             .WithInitialValue(new VariableValue.NumberValue(82.5)).Build());
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, ["OEE: {{oeeLine1}}%"]);
+        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oeeLine1}}%"]);
 
         FakeOverlayTextVersions versions = new() { CallOrder = callOrder };
         versions.Seed(overlay, FakeOverlayTextVersions.Floor);

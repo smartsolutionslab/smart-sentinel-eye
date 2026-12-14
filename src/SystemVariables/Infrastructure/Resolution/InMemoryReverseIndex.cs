@@ -30,7 +30,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     private readonly ConcurrentDictionary<Guid, byte> touchedByEvent = new();
     private readonly object gate = new();
 
-    public void UpsertOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
+    public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts)
     {
         Ensure.That(labelTexts).IsNotNull();
         lock (gate)
@@ -40,7 +40,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         }
     }
 
-    public void RemoveOverlay(Guid overlayIdentifier)
+    public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber)
     {
         lock (gate)
         {
@@ -48,6 +48,8 @@ public sealed class InMemoryReverseIndex : IReverseIndex
             RemoveOverlayInternal(overlayIdentifier);
             labelsByOverlay.TryRemove(overlayIdentifier, out _);
         }
+
+        return true;
     }
 
     public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)

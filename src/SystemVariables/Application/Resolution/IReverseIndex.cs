@@ -20,13 +20,14 @@ public interface IReverseIndex
     /// #2345). The key stays per-overlay — only the cached value widens
     /// from one string to a list.
     /// </summary>
-    void UpsertOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts);
+    void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts);
 
     /// <summary>
     /// Removes every reference from the given overlay and drops its
-    /// cached label text. Called on <c>OverlayRevisionArchivedV1</c>.
+    /// cached label text. Called on <c>OverlayRevisionArchivedV1</c>; always returns
+    /// <see langword="true"/> for now.
     /// </summary>
-    void RemoveOverlay(Guid overlayIdentifier);
+    bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber);
 
     /// <summary>
     /// Applies a listing entry only if no event has set or removed the overlay.

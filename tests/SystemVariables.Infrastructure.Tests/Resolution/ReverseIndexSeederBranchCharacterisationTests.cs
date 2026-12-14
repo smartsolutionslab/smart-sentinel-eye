@@ -235,7 +235,7 @@ public class ReverseIndexSeederBranchCharacterisationTests
     {
         public List<(Guid Overlay, IReadOnlyList<string> Texts)> Upserts { get; } = [];
 
-        public void UpsertOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts) =>
+        public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts) =>
             Upserts.Add((overlayIdentifier, labelTexts));
 
         public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
@@ -244,7 +244,7 @@ public class ReverseIndexSeederBranchCharacterisationTests
             return true;
         }
 
-        public void RemoveOverlay(Guid overlayIdentifier) => throw new NotSupportedException();
+        public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber) => throw new NotSupportedException();
 
         public IReadOnlyCollection<Guid> LookupOverlays(string variableName) => throw new NotSupportedException();
 

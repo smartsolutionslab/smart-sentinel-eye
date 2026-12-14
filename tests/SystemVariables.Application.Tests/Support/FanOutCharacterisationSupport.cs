@@ -34,10 +34,10 @@ internal sealed class ListedReverseIndex(
     public IReadOnlyList<string>? LookupLabelTexts(Guid overlayIdentifier) =>
         labelsByOverlay.TryGetValue(overlayIdentifier, out var texts) ? texts : null;
 
-    public void UpsertOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts) =>
+    public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts) =>
         throw new NotSupportedException();
 
-    public void RemoveOverlay(Guid overlayIdentifier) => throw new NotSupportedException();
+    public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber) => throw new NotSupportedException();
 
     public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts) =>
         throw new NotSupportedException();
