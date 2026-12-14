@@ -126,6 +126,15 @@ export function LayoutsPage() {
     });
   };
 
+  const onEditDraft = (chain: Layout, draft: LayoutRevision) =>
+    setEditTarget({
+      layoutIdentifier: chain.layoutIdentifier,
+      revisionNumber: draft.revisionNumber,
+      name: chain.name,
+      grid: { rows: draft.gridRows, cols: draft.gridCols },
+      tiles: draft.tiles,
+    });
+
   return (
     <section className="p-6">
       <header className="flex items-center justify-between mb-6">
@@ -173,8 +182,8 @@ export function LayoutsPage() {
 
           // Discard draft, Revert and Archive move behind one "More actions"
           // trigger per row (spec 266 Q4 default) — same condition and same
-          // handler body each has always had. Publish and Edit (new draft)
-          // stay inline, below.
+          // handler body each has always had. Publish, Edit draft and Edit
+          // (new draft) stay inline, below.
           const moreActions: MenuEntry[] = [];
           if (draft !== undefined) {
             moreActions.push({
@@ -245,6 +254,12 @@ export function LayoutsPage() {
                     }}
                   >
                     Publish
+                  </Button>
+                )}
+                {draft !== undefined && (
+                  // Native: it sends nothing, so it is never the control in flight (ADR-0151).
+                  <Button variant="secondary" disabled={disabled} onClick={() => onEditDraft(chain, draft)}>
+                    Edit draft
                   </Button>
                 )}
                 {/*
