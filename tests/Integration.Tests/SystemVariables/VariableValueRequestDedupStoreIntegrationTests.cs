@@ -93,4 +93,83 @@ public class VariableValueRequestDedupStoreIntegrationTests(AspireFixture aspire
         first.ShouldBeTrue();
         second.ShouldBeTrue();
     }
+
+    /// <summary>
+    /// Two rules setting one variable from one event share the fab, the name and
+    /// the causing event, so the rule has to discriminate.
+    /// </summary>
+    [Fact]
+    public async Task Two_rules_reserve_the_same_variable_and_causing_event_independently()
+    {
+        await using var context =
+            await aspire.CreateSystemVariablesDbContextAsync();
+        VariableValueRequestDedupStore store = new(context);
+
+        var causing = Guid.CreateVersion7();
+
+        var first = await store.TryReserveAsync(
+            FabIdentifier.From("munich"),
+            "oeeLine1",
+            rule: Guid.CreateVersion7(),
+            causingEventIdentifier: causing,
+            cancellationToken: CancellationToken.None);
+        var second = await store.TryReserveAsync(
+            FabIdentifier.From("munich"),
+            "oeeLine1",
+            rule: Guid.CreateVersion7(),
+            causingEventIdentifier: causing,
+            cancellationToken: CancellationToken.None);
+
+        first.ShouldBeTrue();
+        second.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_redelivery_from_one_rule_still_does_not_reserve()
+    {
+        await using var context =
+            await aspire.CreateSystemVariablesDbContextAsync();
+        VariableValueRequestDedupStore store = new(context);
+
+        var causing = Guid.CreateVersion7();
+        var rule = Guid.CreateVersion7();
+
+        var first = await store.TryReserveAsync(
+            FabIdentifier.From("munich"),
+            "oeeLine1",
+            rule: rule,
+            causingEventIdentifier: causing,
+            cancellationToken: CancellationToken.None);
+        var redelivery = await store.TryReserveAsync(
+            FabIdentifier.From("munich"),
+            "oeeLine1",
+            rule: rule,
+            causingEventIdentifier: causing,
+            cancellationToken: CancellationToken.None);
+
+        first.ShouldBeTrue();
+        redelivery.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_request_naming_a_rule_and_one_naming_none_reserve_independently()
+    {
+        await using var context =
+            await aspire.CreateSystemVariablesDbContextAsync();
+        VariableValueRequestDedupStore store = new(context);
+
+        var causing = Guid.CreateVersion7();
+
+        var named = await store.TryReserveAsync(
+            FabIdentifier.From("munich"),
+            "oeeLine1",
+            rule: Guid.CreateVersion7(),
+            causingEventIdentifier: causing,
+            cancellationToken: CancellationToken.None);
+        var unnamed = await store.TryReserveAsync(
+            FabIdentifier.From("munich"), "oeeLine1", causing, CancellationToken.None);
+
+        named.ShouldBeTrue();
+        unnamed.ShouldBeTrue();
+    }
 }

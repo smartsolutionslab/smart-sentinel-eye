@@ -127,7 +127,7 @@ public static class SystemVariablesInfrastructureModule
                 ArchiveVariableCommandHandler>();
 
     // Spec 007 bridge: subscribe to SystemVariableValueRequestedV1
-    // from Automation. Dedup on (fab, variableName, causingEventIdentifier).
+    // from Automation. Dedup on (fab, variableName, rule, causingEventIdentifier).
     private static IServiceCollection AddValueRequestBridge(this IServiceCollection services) =>
         services
             .AddScoped<IVariableValueRequestDedupStore, VariableValueRequestDedupStore>()
