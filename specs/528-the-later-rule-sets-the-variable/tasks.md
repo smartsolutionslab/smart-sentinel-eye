@@ -35,7 +35,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch with a clean tree, run `dotnet test -c Release` for `tests/Shared.Contracts.Tests`,
+- [x] **T001** [US1] On the branch with a clean tree, run `dotnet test -c Release` for `tests/Shared.Contracts.Tests`,
       `tests/Automation.Application.Tests` and `tests/SystemVariables.Application.Tests`. Record the pass counts of
       `SystemVariableValueRequestedV1HandlerTests`, `ValueRequestRefusalOrderCharacterisationTests`, `RuleEvaluatorTests`,
       `RuleEvaluatorEffectOrderCharacterisationTests` and `SystemVariableValueRequestedV1Tests`. If anything is already red, stop and
@@ -43,7 +43,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
 ## Phase 2: Red first (test-writer; production code untouched)
 
-- [ ] **T002** [P] [US1] In `tests/SystemVariables.Application.Tests/EventHandlers/SystemVariableValueRequestedV1HandlerTests.cs`:
+- [x] **T002** [P] [US1] In `tests/SystemVariables.Application.Tests/EventHandlers/SystemVariableValueRequestedV1HandlerTests.cs`:
       - **E2**: add to `FakeDedupStore` a `ReservedByRule` set and a public
         `TryReserveAsync(FabIdentifier, string, Guid rule, Guid causingEventIdentifier, CancellationToken)` that adds to it. Leave the
         existing member and `Reserved` alone.
@@ -55,7 +55,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
       Run the project. Capture **verbatim**: R1 red on `ShouldBe(75)` with `50`, C2 green, and every other test green at T001's count.
       Depends on T001.
-- [ ] **T003** [P] [US1] In `tests/Integration.Tests/Automation/EventReachesItsEffectsTests.cs` (already on `shard-3.filter`; **no
+- [x] **T003** [P] [US1] In `tests/Integration.Tests/Automation/EventReachesItsEffectsTests.cs` (already on `shard-3.filter`; **no
       filter edit**):
       - Give `ActivateRuleAsync` the trailing `valueExpression` parameter, defaulting to today's literal.
       - Add the version-and-value poll helper.
@@ -65,9 +65,9 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
       `dotnet test tests/Integration.Tests -c Release --filter "FullyQualifiedName~EventReachesItsEffectsTests"`. Capture **verbatim**: R2
       red on the version assertion (advanced by 1, last value `50`), and the four existing tests green. If the stack cannot boot, report
       that verbatim and stop; do not skip. Depends on T001.
-- [ ] **T004** [US1] Commit T002 and T003 as one commit: `test(system-variables): two rules setting one variable from one event both
+- [x] **T004** [US1] Commit T002 and T003 as one commit: `test(system-variables): two rules setting one variable from one event both
       apply (red)` (ADR-0030). It must **build**, and it leaves R1 and R2 red until T008's commit. Depends on T002 and T003.
-- [ ] **T005** [US1] Write **K1-K4** in the working tree (plan, *Tests*) and **do not commit them**:
+- [x] **T005** [US1] Write **K1-K4** in the working tree (plan, *Tests*) and **do not commit them**:
       - K1 in `tests/Shared.Contracts.Tests/SystemVariableValueRequestedV1Tests.cs`;
       - K2 in `RuleEvaluatorTests.cs`;
       - K3 in `FabEventIngestedV1HandlerTests.cs`;
