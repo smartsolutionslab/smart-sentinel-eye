@@ -77,10 +77,9 @@ public sealed class IngestEventBatchCommandHandler(
         var verdicts = await admission.AssessAsync(envelopes, cancellationToken);
 
         // Seeded with what is already stored, then grown as the batch is built,
-        // so the same check answers both "already here" and "already in this
-        // batch". Keyed on the fab too: an identifier is unique per fab, and
-        // without the second check a duplicate would violate the unique index
-        // and fail the whole batch.
+        // so one check answers both "already here" and "already in this batch",
+        // per (fab, identifier). Within a batch it is the only thing that stops a
+        // duplicate being stored twice: no database index rejects one.
         HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> seen = [.. already];
         Dictionary<Source, long> storedBySource = [];
         var refused = StoreOrRefuse(envelopes, verdicts, seen, storedBySource);
