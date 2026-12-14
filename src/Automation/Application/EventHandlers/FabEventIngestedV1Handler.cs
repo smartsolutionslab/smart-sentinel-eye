@@ -28,15 +28,8 @@ namespace SmartSentinelEye.Automation.Application.EventHandlers;
 /// </para>
 ///
 /// <para>
-/// The correct dedupe key for that redelivery is the contract's own
-/// <c>Metadata.EventIdentifier</c> — a fresh <see cref="Guid.CreateVersion7()"/>
-/// minted per published effect, below — and not
-/// <c>(OverlayIdentifier, CausingEventIdentifier)</c>. Two highlight rules
-/// firing on one overlay for one event produce two
-/// <see cref="OverlayHighlightRequestedV1"/> that share both of those and
-/// differ only in duration; a consumer keyed on that pair collapses them,
-/// and the kiosk never receives the second window to OR against the first
-/// (#2214).
+/// <c>Metadata.EventIdentifier</c> is minted on every run of this handler, so it cannot tell a re-run
+/// from a second rule. Consumers key a request on its rule and causing event instead.
 /// </para>
 /// </summary>
 public sealed class FabEventIngestedV1Handler(
@@ -166,7 +159,8 @@ public sealed class FabEventIngestedV1Handler(
                 setVariableValue.Value,
                 requestedAt,
                 eventIdentifier,
-                Metadata: metadata),
+                Metadata: metadata,
+                Rule: setVariableValue.Rule),
             cancellationToken);
     }
 
