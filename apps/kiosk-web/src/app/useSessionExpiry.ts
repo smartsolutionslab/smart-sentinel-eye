@@ -3,12 +3,7 @@ import type { AuthContextProps } from 'react-oidc-context';
 import { setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { recordRenewalAnswer } from './renewalAnswer';
-import {
-  classifyIdentityFailure,
-  classifyRenewalFailure,
-  codeOf,
-  type IdentityFailureVerdict,
-} from './identityFailure';
+import { classifyRenewalFailure, codeOf, type GrantKind, type IdentityFailureVerdict } from './identityFailure';
 import { delayForAttemptMs } from './retrySchedule';
 
 export const REDIRECT_GUARD_STORAGE_KEY = 'sse.auth.redirectGuard';
@@ -48,6 +43,9 @@ const describeCause = (cause: unknown): string => {
   const { name } = cause as { name?: unknown };
   return typeof name === 'string' && name !== '' ? name : 'unknown';
 };
+
+const grantOf = (scope: string | undefined): GrantKind =>
+  (scope ?? '').split(' ').includes('offline_access') ? 'outlives-session' : 'session-bound';
 
 export interface SessionExpiryResult {
   /** Interactive credentials are genuinely required (data-model §3 expired-final). */
@@ -150,10 +148,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
       };
 
       if (cause !== undefined) {
-        const grant = (auth.settings.scope ?? '').split(' ').includes('offline_access')
-          ? 'outlives-session'
-          : 'session-bound';
-        const classified = classifyRenewalFailure(cause, grant);
+        const classified = classifyRenewalFailure(cause, grantOf(auth.settings.scope));
         logResilienceEvent('session', 'renewal→' + classified, { cause: describeCause(cause) });
         // A refusal does not lift: nothing a later answer says can make the provider accept this screen.
         if (verdict.current === 'refused') {
@@ -183,6 +178,12 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
     },
     [auth],
   );
+
+  // The ladder's timer must not re-arm on every change of `auth`, so it reaches the latest callback through this ref.
+  const beginReauthenticationRef = useRef(beginReauthentication);
+  useEffect(() => {
+    beginReauthenticationRef.current = beginReauthentication;
+  }, [beginReauthentication]);
 
   // Registered during render for the same reason as setAccessTokenProvider in
   // AuthGate: an effect would race the first query's 401 renewal path.
@@ -418,23 +419,19 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
             setAttempt(0);
           })
           .catch((cause: unknown) => {
-            // A provider that came back only to refuse this screen stops the
-            // loop rather than continuing it: retrying cannot help, and a screen
-            // that keeps saying "reconnecting" would be lying to whoever reads it.
-            if (classifyIdentityFailure(cause) === 'refused') {
-              logResilienceEvent('session', 'renewal→refused', { cause: describeCause(cause) });
-              verdict.current = 'refused';
-              setIdentityFailure('refused');
+            // A rejection is an answer like any other and is classified by the same rule.
+            if (classifyRenewalFailure(cause, grantOf(settings.scope)) === 'recoverable') {
+              setAttempt((previous) => previous + 1);
               return;
             }
-            setAttempt((previous) => previous + 1);
+            beginReauthenticationRef.current(cause);
           });
       },
       attempt === 0 ? 0 : delayForAttemptMs(attempt),
     );
 
     return () => window.clearTimeout(timer);
-  }, [identityFailure, attempt, renew]);
+  }, [identityFailure, attempt, renew, settings]);
 
   /**
    * **A refused screen stops asking altogether**, not merely stops its own loop.
