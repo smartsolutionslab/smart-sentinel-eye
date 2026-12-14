@@ -181,8 +181,8 @@ export function LayoutsPage() {
           const disabled = publishing || archiving || branching || reverting;
 
           // Discard draft, Revert and Archive move behind one "More actions"
-          // trigger per row. Publish, Edit draft and Edit
-          // (new draft) stay inline, below.
+          // trigger per row. Publish, Edit draft and Edit (new draft) stay
+          // inline, below.
           const moreActions: MenuEntry[] = [];
           if (draft !== undefined) {
             moreActions.push({

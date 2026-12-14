@@ -19,8 +19,9 @@ interface OpenState {
 const NOT_OPEN = { seed: undefined, notDraft: false } as const;
 
 /**
- * The designer's tiles come from the dialog's own read of the draft, once per open, so they match the version
- * Save sends (ADR-0113). Adjusts state during render, as `OverlayEditPage`: an effect would commit one unseeded render.
+ * Seeds the designer once per open from the dialog's own first fresh read, so its tiles and the version start from one read.
+ * Later reads move the version only, never the tiles (ADR-0113). Adjusts state during render, as `OverlayEditPage`:
+ * an effect would commit one unseeded render.
  */
 export function useDraftSeed(editTarget: LayoutEditTarget | undefined, read: DraftRead) {
   const { currentChain, chainFetching, chainFailed, requestId } = read;

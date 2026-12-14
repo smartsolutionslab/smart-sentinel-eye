@@ -23,10 +23,8 @@ export function useSaveGate({
   draftReady,
   onSubmit,
 }: SaveGateInput) {
-  // Spec 156 (issue #2372). The chain read is the only thing blocking Save
-  // (FR-002, see useLayoutEditorForm), so an operator clicks Retry *in order to* Save — focus
-  // lands there, not restored to wherever it was, when the operator's own
-  // re-read succeeds.
+  // Retry is clicked in order to Save, so a read Retry recovers hands focus here,
+  // unless it shows the revision left draft (the dialog then focuses its notice).
   // `ComponentRef<'button'>`, not `HTMLButtonElement` (spec 154's own
   // `e2e/overlays.spec.ts` fix, bc30486f) — this app's eslint config has no
   // per-tag DOM lib globals, and naming the type literally trips `no-undef`;
@@ -76,7 +74,7 @@ export function useSaveGate({
   // Reload keeps its OWN arm mounted instead, and Reload itself is the way
   // out there (`ChainRecoveryNotice.tsx`'s `chainArmActive` definition).
   //
-  // `draftReady`: no seed yet, or the read shows the revision is no longer a draft.
+  // `!draftReady`: no seed yet, or a read has shown the revision is no longer a draft.
   const saveBlocked =
     isLoading ||
     knownCameras.size === 0 ||
