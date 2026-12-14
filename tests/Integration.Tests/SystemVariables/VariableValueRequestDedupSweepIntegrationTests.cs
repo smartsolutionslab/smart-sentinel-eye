@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -25,7 +27,8 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
         var causing = Guid.CreateVersion7();
         await ReserveAsync(name, causing);
         await BackdateAsync(name, causing, TimeSpan.FromDays(7) + TimeSpan.FromHours(1));
-        var sweep = await CreateSweepAsync();
+        using var provider = await CreateProviderAsync();
+        using var sweep = CreateSweep(provider);
 
         await sweep.RunOnceAsync(CancellationToken.None);
 
@@ -37,11 +40,28 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
     {
         var name = NewName();
         await SeedExpiredAsync(name, VariableValueRequestDedupSweepHostedService.BatchSize + 1, TimeSpan.FromDays(8));
-        var sweep = await CreateSweepAsync();
+        using var provider = await CreateProviderAsync();
+        using var sweep = CreateSweep(provider);
 
         await sweep.RunOnceAsync(CancellationToken.None);
 
         (await CountByNameAsync(name)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task No_delete_the_sweep_runs_affects_more_than_one_batch_and_a_larger_backlog_takes_several()
+    {
+        var name = NewName();
+        await SeedExpiredAsync(name, VariableValueRequestDedupSweepHostedService.BatchSize + 1, TimeSpan.FromDays(8));
+        DeleteRowCountRecorder recorder = new();
+        using var provider = await CreateProviderAsync(recorder);
+        using var sweep = CreateSweep(provider);
+
+        await sweep.RunOnceAsync(CancellationToken.None);
+
+        var rowsAffected = recorder.RowsAffectedPerDelete;
+        rowsAffected.ShouldAllBe(rows => rows <= VariableValueRequestDedupSweepHostedService.BatchSize);
+        rowsAffected.Length.ShouldBeGreaterThanOrEqualTo(2);
     }
 
     [Fact]
@@ -51,7 +71,8 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
         var causing = Guid.CreateVersion7();
         await ReserveAsync(name, causing);
         await BackdateAsync(name, causing, TimeSpan.FromDays(7) - TimeSpan.FromHours(1));
-        var sweep = await CreateSweepAsync();
+        using var provider = await CreateProviderAsync();
+        using var sweep = CreateSweep(provider);
 
         await sweep.RunOnceAsync(CancellationToken.None);
 
@@ -63,17 +84,17 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
 
     private async Task<bool> ReserveAsync(string name, Guid causing)
     {
-        await using var db = await aspire.CreateSystemVariablesDbContextAsync();
-        VariableValueRequestDedupStore store = new(db);
+        await using var context = await aspire.CreateSystemVariablesDbContextAsync();
+        VariableValueRequestDedupStore store = new(context);
 
         return await store.TryReserveAsync(Munich, name, causing, CancellationToken.None);
     }
 
     private async Task BackdateAsync(string name, Guid causing, TimeSpan age)
     {
-        await using var db = await aspire.CreateSystemVariablesDbContextAsync();
+        await using var context = await aspire.CreateSystemVariablesDbContextAsync();
 
-        await db.Database.ExecuteSqlRawAsync(
+        await context.Database.ExecuteSqlRawAsync(
             """
             UPDATE variable_value_request_dedup
                SET seen_at = NOW() - {3}
@@ -87,9 +108,9 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
 
     private async Task SeedExpiredAsync(string name, int count, TimeSpan age)
     {
-        await using var db = await aspire.CreateSystemVariablesDbContextAsync();
+        await using var context = await aspire.CreateSystemVariablesDbContextAsync();
 
-        await db.Database.ExecuteSqlRawAsync(
+        await context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO variable_value_request_dedup (fab, variable_name, causing_event_identifier, seen_at)
             SELECT {0}, {1}, gen_random_uuid(), NOW() - {3}
@@ -103,9 +124,9 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
 
     private async Task<int> CountAsync(string name, Guid causing)
     {
-        await using var db = await aspire.CreateSystemVariablesDbContextAsync();
+        await using var context = await aspire.CreateSystemVariablesDbContextAsync();
 
-        var rows = await db.Database
+        var rows = await context.Database
             .SqlQueryRaw<int>(
                 """
                 SELECT COUNT(*)::int AS "Value"
@@ -122,9 +143,9 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
 
     private async Task<int> CountByNameAsync(string name)
     {
-        await using var db = await aspire.CreateSystemVariablesDbContextAsync();
+        await using var context = await aspire.CreateSystemVariablesDbContextAsync();
 
-        var rows = await db.Database
+        var rows = await context.Database
             .SqlQueryRaw<int>(
                 """SELECT COUNT(*)::int AS "Value" FROM variable_value_request_dedup WHERE variable_name = {0};""",
                 name)
@@ -133,18 +154,55 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
         return rows.Single();
     }
 
-    private async Task<VariableValueRequestDedupSweepHostedService> CreateSweepAsync()
+    private async Task<ServiceProvider> CreateProviderAsync(params IInterceptor[] interceptors)
     {
         var connectionString =
             await aspire.App.GetConnectionStringAsync(AspireFixture.SystemVariablesConnectionName);
 
         ServiceCollection services = new();
-        services.AddDbContext<SystemVariablesDbContext>(options => options.UseNpgsql(connectionString));
-        var provider = services.BuildServiceProvider();
+        services.AddDbContext<SystemVariablesDbContext>(options => options
+            .UseNpgsql(connectionString)
+            .AddInterceptors(interceptors));
 
-        return new VariableValueRequestDedupSweepHostedService(
+        return services.BuildServiceProvider();
+    }
+
+    private static VariableValueRequestDedupSweepHostedService CreateSweep(ServiceProvider provider) =>
+        new(
             provider.GetRequiredService<IServiceScopeFactory>(),
             TimeProvider.System,
             NullLogger<VariableValueRequestDedupSweepHostedService>.Instance);
+
+    private sealed class DeleteRowCountRecorder : DbCommandInterceptor
+    {
+        private readonly List<int> rowsAffected = [];
+
+        public int[] RowsAffectedPerDelete
+        {
+            get
+            {
+                lock (rowsAffected)
+                {
+                    return [.. rowsAffected];
+                }
+            }
+        }
+
+        public override ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.TrimStart().StartsWith("DELETE", StringComparison.OrdinalIgnoreCase))
+            {
+                lock (rowsAffected)
+                {
+                    rowsAffected.Add(result);
+                }
+            }
+
+            return base.NonQueryExecutedAsync(command, eventData, result, cancellationToken);
+        }
     }
 }
