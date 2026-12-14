@@ -565,7 +565,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R3-7: Verify, the accessibility delta (phase 5, `/verify`), recommended
 
-- [ ] **T032** [P] [US1] **What a screen reader is given, in Chromium.**
+- [x] **T032** [P] [US1] **What a screen reader is given, in Chromium.**
   - **Role**: verify. **Files**: `specs/524-a-layout-draft-you-can-edit/verification.md`, appended as a new section "Fix half,
     revision 3 (accessibility delta)". Earlier sections are not edited. **Colour**: n/a.
   - Run plan §Verification "Revision 3": one stack at D3 under the lane's stack lock, with the console warmed first.
