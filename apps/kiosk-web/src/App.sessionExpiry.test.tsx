@@ -468,4 +468,39 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
     },
     TEST_TIMEOUT,
   );
+
+  it(
+    "A refused request during a ladder attempt sends no second request and is answered with the attempt's token",
+    async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      await startRestart();
+      answers.token = outage;
+      const signinSilent = vi.spyOn(manager, 'signinSilent');
+      renderApp();
+      await screen.findByTestId('identity-reconnecting', undefined, SETTLE);
+      const loaded = countEvents((handler) => {
+        manager.events.addUserLoaded(handler);
+        return () => manager.events.removeUserLoaded(handler);
+      });
+
+      answers.token = hold;
+      await waitFor(() => expect(pending.length).toBeGreaterThan(0), LADDER);
+      const requestsBefore = tokens.requests;
+      const callsBefore = signinSilent.mock.calls.length;
+
+      const renewal = renewSession();
+      const callsAfter = signinSilent.mock.calls.length;
+
+      answers.token = () => Promise.resolve(grant());
+      releaseEveryPendingRequest();
+      const token = await renewal;
+      await waitFor(() => expect(loaded.count).toBeGreaterThan(0), SETTLE);
+
+      expect(callsAfter, 'signinSilent calls the refused request started').toBe(callsBefore);
+      expect(token).toBe('NEW');
+      expect(tokens.requests - requestsBefore, 'token requests after the attempt began').toBe(1);
+      expect(tokens.maxInFlight).toBe(1);
+    },
+    TEST_TIMEOUT,
+  );
 });

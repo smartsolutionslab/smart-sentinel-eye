@@ -150,7 +150,7 @@ below is one commit that builds on its own. Tests owned by a later task stay red
       T015.
 ## Phase 3b: Revision 3, one renewal at a time
 
-- [ ] **T017** [US3] (test-writer) **R11, and FR-012's red on the fix as it stands** (plan §Revision 3).
+- [x] **T017** [US3] (test-writer) **R11, and FR-012's red on the fix as it stands** (plan §Revision 3).
       1. On `ac9fd6fb`, re-run the adversarial case *A wall whose token expires while discovery hangs ends the renewal its expiry
          starts within the bound* alone, three times. Capture the output verbatim. Expected every time: `requests the expiry started
          still out after the bound: expected 1 to be +0`.
