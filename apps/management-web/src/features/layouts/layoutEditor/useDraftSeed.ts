@@ -19,9 +19,9 @@ interface OpenState {
 const NOT_OPEN = { seed: undefined, notDraft: false } as const;
 
 /**
- * Seeds the designer once per open from the dialog's own first fresh read, so its tiles and the version start from one read.
- * Later reads move the version only, never the tiles (ADR-0113). Adjusts state during render, as `OverlayEditPage`:
- * an effect would commit one unseeded render.
+ * Seeds the designer once per open, from the dialog's first fresh read that holds the revision as a draft. No later
+ * read re-seeds it, and any fresh read can latch `notDraft`. The version Save sends follows every read, outside this
+ * hook (ADR-0113). Adjusts state during render, as `OverlayEditPage`: an effect would commit one unseeded render.
  */
 export function useDraftSeed(editTarget: LayoutEditTarget | undefined, read: DraftRead) {
   const { currentChain, chainFetching, chainFailed, requestId } = read;
@@ -34,7 +34,8 @@ export function useDraftSeed(editTarget: LayoutEditTarget | undefined, read: Dra
 
   const key = `${editTarget.layoutIdentifier}/${editTarget.revisionNumber}`;
   const settled = currentChain !== undefined && !chainFetching && !chainFailed;
-  // A warm reopen renders the cached read once, settled, before the forced re-read starts: that read is not the dialog's own.
+  // A warm reopen renders the cached read once, settled, before the forced re-read starts:
+  // that read is not the dialog's own.
   const current: OpenState =
     state?.key === key ? state : { key, openedOn: settled ? requestId : undefined, seed: undefined, notDraft: false };
 

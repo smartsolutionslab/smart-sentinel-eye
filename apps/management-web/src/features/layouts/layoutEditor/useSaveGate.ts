@@ -23,8 +23,8 @@ export function useSaveGate({
   draftReady,
   onSubmit,
 }: SaveGateInput) {
-  // Retry is clicked in order to Save, so a read Retry recovers hands focus here,
-  // unless it shows the revision left draft (the dialog then focuses its notice).
+  // Retry is clicked in order to Save, so a read Retry recovers hands focus here, unless
+  // a read has shown the revision is no longer a draft (the dialog then focuses its notice).
   // `ComponentRef<'button'>`, not `HTMLButtonElement` (spec 154's own
   // `e2e/overlays.spec.ts` fix, bc30486f) — this app's eslint config has no
   // per-tag DOM lib globals, and naming the type literally trips `no-undef`;
