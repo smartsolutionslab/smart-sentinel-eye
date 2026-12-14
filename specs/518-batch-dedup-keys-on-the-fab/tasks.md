@@ -115,13 +115,13 @@ every implementer until all of them change, and each commit must build on its ow
       - **C3**: key `refused` on the identifier. L2 goes red and L1 stays green.
 
       Depends on T007.
-- [ ] **T009** [US1] Stop the Aspire stack first, or MSB3027 masquerades as a broken build. Run `dotnet build -c Release`, then
+- [x] **T009** [US1] Stop the Aspire stack first, or MSB3027 masquerades as a broken build. Run `dotnet build -c Release`, then
       `dotnet format --verify-no-changes` on the four touched projects plus the three test projects. Both must be clean. Never use
       `--no-verify`. Check that each commit builds on its own. Depends on T008.
 
 ## Phase 4: Verify (orchestrator)
 
-- [ ] **T010** [US1] Write the phase-5 verification note:
+- [x] **T010** [US1] Write the phase-5 verification note:
       - the §IV line from plan §IV;
       - the C1-C3 outputs;
       - optionally, the `EXPLAIN (ANALYZE, BUFFERS)` comparison of the old and new statement shapes on the dev stack, and an
