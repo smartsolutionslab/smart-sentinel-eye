@@ -199,4 +199,39 @@ describe('LayoutGrid — a re-read that a frame asked for and that failed', () =
 
     expect(refetch).toHaveBeenCalledTimes(1);
   });
+
+  it('Keeps owing the re-read after a folded one is re-issued, so its failure is retried on the ladder', async () => {
+    serve({ data: published(), fulfilledTimeStamp: 1 });
+    const view = render(page());
+    refetch.mockReturnValueOnce(refetchResult('q1', { requestId: 'q0', fulfilledTimeStamp: 2 }));
+
+    await act(async () => {
+      h.lifecycle?.onArchived?.(archivedFrame('cam-1', 1));
+    });
+    expect(refetch).toHaveBeenCalledTimes(2);
+
+    serve({ data: published(), error: failed(), fulfilledTimeStamp: 2 });
+    view.rerender(page());
+    await advance(0);
+
+    expect(refetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('Retries the frame’s re-read when the frame landed after the store fulfilled but before the render that shows it', async () => {
+    serve({ data: published(), fulfilledTimeStamp: 1 });
+    const view = render(page());
+    const staleLifecycle = h.lifecycle;
+
+    serve({ data: published(), fulfilledTimeStamp: 2 });
+    act(() => {
+      staleLifecycle?.onArchived?.(archivedFrame('cam-1', 1));
+    });
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    serve({ data: published(), error: failed(), fulfilledTimeStamp: 2 });
+    view.rerender(page());
+    await advance(120_000);
+
+    expect(refetch.mock.calls.length).toBeGreaterThan(1);
+  });
 });
