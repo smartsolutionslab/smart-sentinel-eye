@@ -60,7 +60,7 @@ states per test, and the output is quoted verbatim in the PR.
 
 ## Phase 4: Verify (orchestrator, phase 5)
 
-- [ ] **T008** *(after T007)* Run plan *Verification* steps 1-2 on the stack (step 3 optional) and write the verification note on the
+- [x] **T008** *(after T007)* Run plan *Verification* steps 1-2 on the stack (step 3 optional) and write the verification note on the
   PR, citing leg *Event → overlay state* with "no figure moves; not re-measured".
 
 ## Dependencies
