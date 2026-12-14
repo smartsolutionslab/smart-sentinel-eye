@@ -1,0 +1,154 @@
+# Tasks 528: Two rules setting one variable from one event both apply, and the later one stays
+
+**Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Issue**: #3315 (feature-level; no per-task issues).
+
+**Board**: the lane picked #3315 from Project #13 (Todo, `agent:ready`), and that pick presupposes the issue is on the board. This agent's
+`gh` token lacks `read:project`, so it could not confirm the card. The orchestrator holds it (spec A2).
+
+**Phase 4a colour: RED** (behaviour-changing: a second rule's value request on one event is now applied).
+- R1 and R2 must each be observed failing on unchanged production code **by assertion**, not by a build error, and quoted verbatim in the
+  PR. A red test that arrives green is a phase-4 failure: stop and report it, do not adjust it.
+- K1-K4 cannot compile until their members exist. They are written in the working tree, their compile errors are quoted, and they are
+  committed with their fix. They are never offered as red evidence.
+- C2 is a characterisation test, green on arrival by nature and declared as such. Its counterfactual (M3) is run after green.
+
+**Adversarial pass**: optional. If run, its seams are a nil `Rule` on the wire, the casing of `rule` in the JSON, and a mixed pair of one
+request with a rule and one without for one event. **Security-sensitive**: no (spec, *Auth*). `/code-review` at phase 6.
+
+**Roles**:
+- **test-writer**: T002-T005.
+- **backend-engineer** (one, on one branch): T006-T010. It receives T002, T003 and T005's verbatim output as its brief, and may edit no
+  test beyond E1.
+- **orchestrator**: T001 and T011.
+
+**Forbidden in every task**:
+- a `V2` of the contract, any ADR, the constitution, or CLAUDE.md;
+- the sweep (`VariableValueRequestDedupSweepHostedService.cs`) and its tests;
+- any `Log.cs`, AuditObservability, LayoutComposition, AppHost, Wolverine/outbox/listener settings, or shard filters;
+- a sequence number or `ON CONFLICT … DO UPDATE` (spec, *Out of scope*);
+- any existing assertion. The only existing-test edits allowed are E1-E3 (plan, *Declared edits*);
+- suppressions, thresholds, `.editorconfig` or analyzer changes, and `--no-verify`.
+
+Legend: `[P]` = owns files disjoint from the other `[P]` tasks of its phase (ADR-0109). **Foundational**: T006 (the contract member)
+blocks T007, T008 and K1-K4. After T006, the Automation task (T007) and the SystemVariables task (T008) own disjoint files. One engineer
+writes both in sequence: the marker is file-disjointness, not a licence for two writers on one index.
+
+## Phase 1: Baseline (orchestrator)
+
+- [ ] **T001** [US1] On the branch with a clean tree, run `dotnet test -c Release` for `tests/Shared.Contracts.Tests`,
+      `tests/Automation.Application.Tests` and `tests/SystemVariables.Application.Tests`. Record the pass counts of
+      `SystemVariableValueRequestedV1HandlerTests`, `ValueRequestRefusalOrderCharacterisationTests`, `RuleEvaluatorTests`,
+      `RuleEvaluatorEffectOrderCharacterisationTests` and `SystemVariableValueRequestedV1Tests`. If anything is already red, stop and
+      report it.
+
+## Phase 2: Red first (test-writer; production code untouched)
+
+- [ ] **T002** [P] [US1] In `tests/SystemVariables.Application.Tests/EventHandlers/SystemVariableValueRequestedV1HandlerTests.cs`:
+      - **E2**: add to `FakeDedupStore` a `ReservedByRule` set and a public
+        `TryReserveAsync(FabIdentifier, string, Guid rule, Guid causingEventIdentifier, CancellationToken)` that adds to it. Leave the
+        existing member and `Reserved` alone.
+      - Add the private `FromWire(name, value, causing, rule, metadata)` helper (plan, *Tests*: Web options both ways).
+      - Add **R1** `Two_rules_setting_one_variable_from_one_event_both_apply_and_the_second_value_stays` and **C2**
+        `A_redelivery_of_one_rules_request_is_a_no_op_even_under_a_new_message_identifier`.
+
+      In `ValueRequestRefusalOrderCharacterisationTests.cs`, apply **E3**: add the same public method to `RecordingDedupStore`.
+
+      Run the project. Capture **verbatim**: R1 red on `ShouldBe(75)` with `50`, C2 green, and every other test green at T001's count.
+      Depends on T001.
+- [ ] **T003** [P] [US1] In `tests/Integration.Tests/Automation/EventReachesItsEffectsTests.cs` (already on `shard-3.filter`; **no
+      filter edit**):
+      - Give `ActivateRuleAsync` the trailing `valueExpression` parameter, defaulting to today's literal.
+      - Add the version-and-value poll helper.
+      - Add **R2** `Two_rules_setting_one_variable_from_one_event_both_apply_and_the_later_declared_rule_wins` (plan, *Tests*).
+
+      Take the lane stack lock and stop any running AppHost first. Run
+      `dotnet test tests/Integration.Tests -c Release --filter "FullyQualifiedName~EventReachesItsEffectsTests"`. Capture **verbatim**: R2
+      red on the version assertion (advanced by 1, last value `50`), and the four existing tests green. If the stack cannot boot, report
+      that verbatim and stop; do not skip. Depends on T001.
+- [ ] **T004** [US1] Commit T002 and T003 as one commit: `test(system-variables): two rules setting one variable from one event both
+      apply (red)` (ADR-0030). It must **build**, and it leaves R1 and R2 red until T008's commit. Depends on T002 and T003.
+- [ ] **T005** [US1] Write **K1-K4** in the working tree (plan, *Tests*) and **do not commit them**:
+      - K1 in `tests/Shared.Contracts.Tests/SystemVariableValueRequestedV1Tests.cs`;
+      - K2 in `RuleEvaluatorTests.cs`;
+      - K3 in `FabEventIngestedV1HandlerTests.cs`;
+      - K4 in `tests/Integration.Tests/SystemVariables/VariableValueRequestDedupStoreIntegrationTests.cs`, which is already on
+        `shard-1.filter`.
+
+      Build the three test projects and quote the compile errors verbatim: missing `Rule` member, missing constructor argument, missing
+      store overload. Hand T002, T003 and T005's outputs to the engineer as its brief. Depends on T004.
+
+## Phase 3: Fix (backend-engineer; may not edit T002-T005's tests, beyond E1)
+
+- [ ] **T006** [US1] **Foundational**. `src/Shared.Contracts/SystemVariables/SystemVariableValueRequestedV1.cs`:
+      - add the trailing `Guid? Rule = null` and its short-why doc (plan §1);
+      - in `SystemVariableValueRequestedV1Handler.cs:44`, add one discard so the deconstruction compiles, and nothing else.
+
+      K1 green. Commit `feat(contracts): a value request names the rule that produced it`, with K1. Depends on T005.
+- [ ] **T007** [P] [US1] Automation (plan §2):
+      - `RuleActionEffect.SetVariableValue` gains `Guid Rule`, and the `SwitchWallScene` doc sentence is corrected;
+      - `RuleEvaluator.cs:60-62` passes `rule.Identifier.Value`;
+      - `FabEventIngestedV1Handler.PublishVariableAsync` passes `Rule: setVariableValue.Rule`;
+      - the header's `Metadata.EventIdentifier` paragraph (`:29-39`) is replaced by at most two lines;
+      - apply **E1** (`RuleEvaluatorEffectOrderCharacterisationTests.cs:95,98`).
+
+      K2 and K3 green, and every other Automation test unchanged and green. Commit `feat(automation): publish the firing rule on a value
+      request`, with K2, K3 and E1. Depends on T006.
+- [ ] **T008** [P] [US1] SystemVariables (plan §3-4):
+      - the second `IVariableValueRequestDedupStore` member;
+      - the store's shared private reservation with `NoRule`, and the four-column `ON CONFLICT`;
+      - the `RuleScopeVariableValueRequestDedup` migration, scaffolded with `dotnet ef` and with a hand-written body (Up and Down as plan
+        §4);
+      - in the handler, the six-field deconstruction and the `ReserveAsync` branch, with named `Guid` arguments;
+      - the comments in the interface, store, handler and module (`:129-130`).
+
+      R1 and K4 green, and C1, C3, C4 and C6 green and unmodified. Commit `fix(system-variables): dedup a value request per rule, so the
+      later rule's value stays`, with K4. Depends on T006; independent of T007.
+- [ ] **T009** [US1] Run in Release:
+      - the three unit projects, `tests/SystemVariables.Infrastructure.Tests` and `tests/Architecture.Tests`;
+      - the integration filter
+        `FullyQualifiedName~VariableValueRequestDedupStoreIntegrationTests|FullyQualifiedName~VariableValueRequestDedupSweepIntegrationTests|FullyQualifiedName~EventReachesItsEffectsTests`,
+        under the stack lock.
+
+      R1, R2 and K1-K4 must be green. C1-C7 must be green and unmodified: `git diff origin/develop -- tests` shows only the new tests,
+      E1-E3 and R2's helper changes.
+
+      Then run counterfactuals **M1-M4 and M6** (plan), quote each output, and revert each. M5 is optional. M1 and M6 need the stack.
+      Depends on T007 and T008.
+- [ ] **T010** [US1] Stop the Aspire stack first, or MSB3027 masquerades as a broken build. Then:
+      - run `dotnet build -c Release`, and `dotnet format --verify-no-changes` on every touched project. Both must be clean.
+      - check that each commit builds on its own: check out T004, T006, T007 and T008's commits in turn and `dotnet build -c Release`.
+      - check that the T008 commit builds without T007's: rebase it onto T006 in a scratch branch, build, and discard the scratch branch.
+
+      Never use `--no-verify`. Depends on T009.
+
+## Phase 4: Verify (orchestrator)
+
+- [ ] **T011** [US1] Phase 5 per plan, *Verification*, steps 1-7, into
+      `specs/528-the-later-rule-sets-the-variable/verification.md`:
+      - the value, `75` at `v0 + 2`;
+      - the two dedup rows naming both rules and one event;
+      - the **`xmin` comparison** that answers #3315's *Notes*;
+      - the §IV line;
+      - CI run ids for shard-1 and shard-3.
+
+      **If the two `xmin` differ**: record both values, file a separate **unlabelled** bug issue citing them and spec 528's *Is the
+      reservation atomic*, and do not widen this PR. Depends on T010 and the PR.
+
+## Dependencies
+
+```
+T001 ─┬─ T002 ─┐
+      └─ T003 ─┴─ T004 ── T005 ── T006 ─┬─ T007 ─┬─ T009 ── T010 ── (PR) ── T011
+                                         └─ T008 ─┘
+```
+
+- T002 and T003 can run in parallel: different test projects.
+- T007 and T008 own disjoint contexts and both build on T006 alone. They are written in sequence by one engineer.
+- T006 is the foundational block. Nothing after it fans out beyond the T007/T008 pair.
+
+## Noted, not in this issue
+
+- **R-replay / R-scale** (spec): a sequence number would be a design decision. Nothing asks for one while ADR-0124 and ADR-0153 hold.
+- **Spec 296 T122's unrecorded observation**: T011 step 5 records it for SystemVariables. The wall-switch store has the same shape and is
+  not re-observed here.
+- **The dedup-hit line does not name the rule**: its text is characterised, so naming the rule would be its own change.
