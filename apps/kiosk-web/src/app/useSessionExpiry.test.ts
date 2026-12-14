@@ -395,4 +395,24 @@ describe("A ladder attempt's rejection is classified like any other answer", () 
     },
     LADDER_TEST_TIMEOUT,
   );
+
+  // Hand-built rejecting double: only a rejecting signinSilent reaches the ladder's catch.
+  it(
+    'A ladder attempt rejected because the provider is away advances the attempt and sends nobody to sign in',
+    async () => {
+      window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+      const auth = authWith({
+        settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
+        signinSilent: vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+      } as unknown as Partial<AuthContextProps>);
+
+      const { result } = renderHook(() => useSessionExpiry(auth));
+      await waitFor(() => expect(result.current.attempt).toBe(1));
+      await waitFor(() => expect(result.current.attempt).toBe(2));
+
+      expect(result.current.identityFailure).toBe('recoverable');
+      expect(auth.signinRedirect).not.toHaveBeenCalled();
+    },
+    LADDER_TEST_TIMEOUT,
+  );
 });
