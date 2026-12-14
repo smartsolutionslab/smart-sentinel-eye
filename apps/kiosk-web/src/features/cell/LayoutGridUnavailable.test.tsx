@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle';
 import { store } from '../../app/store';
 import { layoutOf, tileAt } from './layoutGridGapFixtures';
+import { archivedFrame, refetchResult } from './layoutFrameFixtures';
 
 /**
  * Spec 480: what `LayoutGrid` does when its layout becomes unavailable (archived
@@ -94,27 +95,38 @@ describe('LayoutGrid — leaving an unavailable layout', () => {
     expect(h.navigate).not.toHaveBeenCalled();
   });
 
-  it('does the same when a pushed archive frame names this layout', () => {
+  it('does the same once the re-read a pushed archive frame asked for finds no Published revision', () => {
     const onUnavailable = vi.fn();
+    refetch.mockReturnValueOnce(refetchResult('q1'));
     serve({ data: published() });
-    render(page({ onUnavailable }));
+    const view = render(page({ onUnavailable }));
     expect(onUnavailable).not.toHaveBeenCalled();
 
     act(() => {
-      h.lifecycle?.onArchived?.({ layout: 'cam-1' } as never);
+      h.lifecycle?.onArchived?.(archivedFrame('cam-1', 1));
     });
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    serve({ data: archived() });
+    view.rerender(page({ onUnavailable }));
 
     expect(onUnavailable).toHaveBeenCalledTimes(1);
     expect(h.navigate).not.toHaveBeenCalled();
   });
 
-  it('replaces the history entry with the picker when a pushed archive frame names this layout and no callback is given', () => {
+  it('replaces the history entry with the picker once the re-read a pushed archive frame asked for finds no Published revision and no callback is given', () => {
+    refetch.mockReturnValueOnce(refetchResult('q1'));
     serve({ data: published() });
-    render(page());
+    const view = render(page());
 
     act(() => {
-      h.lifecycle?.onArchived?.({ layout: 'cam-1' } as never);
+      h.lifecycle?.onArchived?.(archivedFrame('cam-1', 1));
     });
+    expect(h.navigate).not.toHaveBeenCalled();
+
+    serve({ data: archived() });
+    view.rerender(page());
 
     expect(h.navigate).toHaveBeenCalledTimes(1);
     expect(h.navigate).toHaveBeenCalledWith('/', { replace: true });
@@ -173,13 +185,18 @@ describe('LayoutGrid — leaving an unavailable layout', () => {
   it('routes a later archive frame to the callback it holds now, not the one it mounted with', () => {
     const first = vi.fn();
     const second = vi.fn();
+    refetch.mockReturnValueOnce(refetchResult('q1'));
     serve({ data: published() });
     const view = render(page({ onUnavailable: first }));
     view.rerender(page({ onUnavailable: second }));
 
     act(() => {
-      h.lifecycle?.onArchived?.({ layout: 'cam-1' } as never);
+      h.lifecycle?.onArchived?.(archivedFrame('cam-1', 1));
     });
+    expect(second).not.toHaveBeenCalled();
+
+    serve({ data: archived() });
+    view.rerender(page({ onUnavailable: second }));
 
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();

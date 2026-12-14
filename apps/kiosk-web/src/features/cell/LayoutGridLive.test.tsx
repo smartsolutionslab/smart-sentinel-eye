@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle';
 import { store } from '../../app/store';
 import { layoutOf, tileAt } from './layoutGridGapFixtures';
+import { archivedFrame, refetchResult } from './layoutFrameFixtures';
 
 /**
  * Spec 480: how `LayoutGrid` wires the live-update hub and the wall alignment
@@ -86,16 +87,29 @@ describe('LayoutGrid — live updates and alignment wiring', () => {
 
   it('ignores an archive frame that names another layout, and acts on one that names this layout', () => {
     const onUnavailable = vi.fn();
-    render(page(onUnavailable));
+    refetch.mockReturnValueOnce(refetchResult('q1'));
+    const view = render(page(onUnavailable));
 
     act(() => {
-      h.lifecycle?.onArchived?.({ layout: 'some-other-layout' } as never);
+      h.lifecycle?.onArchived?.(archivedFrame('some-other-layout', 1));
     });
+    expect(refetch).not.toHaveBeenCalled();
     expect(onUnavailable).not.toHaveBeenCalled();
 
     act(() => {
-      h.lifecycle?.onArchived?.({ layout: 'cam-1' } as never);
+      h.lifecycle?.onArchived?.(archivedFrame('cam-1', 1));
     });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(onUnavailable).not.toHaveBeenCalled();
+
+    h.layoutQuery.mockReturnValue({
+      data: layoutOf([tileAt(0, 0), tileAt(1, 1)], { rows: 2, cols: 2, state: 'Archived' }),
+      isLoading: false,
+      error: undefined,
+      refetch,
+    });
+    view.rerender(page(onUnavailable));
+
     expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
 
