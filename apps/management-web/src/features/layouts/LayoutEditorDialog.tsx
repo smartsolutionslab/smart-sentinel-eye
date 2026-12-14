@@ -1,7 +1,12 @@
 import { useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateLayoutDraftMutation, useEditDraftRevisionMutation } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
-import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
+import {
+  CONFLICT_FALLBACK,
+  isStaleConflict,
+  problemCode,
+  problemDetail,
+} from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
@@ -13,6 +18,7 @@ import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
 import type { LayoutEditTarget } from './layoutEditor/layoutEditTarget';
+import { useDraftSeed } from './layoutEditor/useDraftSeed';
 import { useLayoutChain } from './layoutEditor/useLayoutChain';
 import { useLayoutEditorForm } from './layoutEditor/useLayoutEditorForm';
 import { useSaveGate } from './layoutEditor/useSaveGate';
@@ -34,7 +40,10 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
   const [createLayoutDraft, createState] = useCreateLayoutDraftMutation();
   const [editDraftRevision, editState] = useEditDraftRevisionMutation();
 
-  const { currentChain, chainFailed, chainFetching, refetchChain } = useLayoutChain(editTarget?.layoutIdentifier);
+  const { currentChain, chainFailed, chainFetching, requestId, refetchChain } = useLayoutChain(
+    editTarget?.layoutIdentifier,
+  );
+  const { seed, notDraft } = useDraftSeed(editTarget, { currentChain, chainFetching, chainFailed, requestId });
   const { isLoading, error } = isEdit ? editState : createState;
 
   useResetMutationsOnClose(open, createState, editState);
@@ -57,6 +66,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
   const { form, register, errors, reset, defaultValues, onSubmit } = useLayoutEditorForm({
     editTarget,
     currentChain,
+    seed,
     createLayoutDraft,
     editDraftRevision,
     onOpenChange,
@@ -66,11 +76,13 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
   // the same stale intent over whoever wrote in between, which is the overwrite
   // this whole mechanism exists to prevent. A name collision keeps it, because
   // there retrying with a different name is exactly what the operator should do.
+  // A revision that has left draft is the same: only a re-read shows the way forward.
   const staleConflict = isStaleConflict(error);
-  const backendError = problemDetail(
-    error,
-    staleConflict ? CONFLICT_FALLBACK : 'Could not save the layout. Try again.',
-  );
+  const notDraftRefusal = problemCode(error) === 'LAYOUT_REVISION_NOT_DRAFT';
+  let fallback = 'Could not save the layout. Try again.';
+  if (staleConflict) fallback = CONFLICT_FALLBACK;
+  else if (notDraftRefusal) fallback = 'This revision is no longer a draft. Reload to see its current state.';
+  const backendError = problemDetail(error, fallback);
 
   const { saveRef, saveBlocked, handleFormSubmit } = useSaveGate({
     isLoading,
@@ -79,6 +91,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
     currentChain,
     chainFetching,
     chainFailed,
+    draftReady: seed !== undefined && !notDraft,
     onSubmit,
   });
 
@@ -119,25 +132,28 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
           cameraNoticeId={cameraNoticeId}
           cameraFilterStatus={cameraFilterStatus}
         />
-        <GridDesigner
-          form={form}
-          cameras={cameraItems}
-          knownCameras={knownCameras}
-          overlays={overlayItems}
-          camerasLoading={camerasLoading}
-          overlaysLoading={overlaysLoading}
-          camerasFailed={camerasFailed}
-          cameraFilterActive={filtering}
-          cameraNoticeId={cameraNoticeId}
-          onOpenTileView={setTileViewIndex}
-        />
+        <fieldset disabled={isEdit && seed === undefined} className="min-w-0">
+          <GridDesigner
+            form={form}
+            cameras={cameraItems}
+            knownCameras={knownCameras}
+            overlays={overlayItems}
+            camerasLoading={camerasLoading}
+            overlaysLoading={overlaysLoading}
+            camerasFailed={camerasFailed}
+            cameraFilterActive={filtering}
+            cameraNoticeId={cameraNoticeId}
+            onOpenTileView={setTileViewIndex}
+          />
+        </fieldset>
+        {isEdit && notDraft && <p className="text-sm text-fg-muted">This revision is no longer a draft.</p>}
         <ChainRecoveryNotice
           noun="layout"
           readFailed={chainFailed}
           reReading={chainFetching}
           onReRead={() => void refetchChain()}
           backendError={backendError}
-          offerReload={staleConflict}
+          offerReload={staleConflict || notDraftRefusal}
           onReadRecovered={() => saveRef.current?.focus()}
         />
         <div className="flex justify-end gap-2">
