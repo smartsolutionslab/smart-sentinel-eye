@@ -115,7 +115,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 4: Verify (phase 5, `/verify`)
 
-- [ ] **T006** [P] [US1] **The develop half.** On `origin/develop` (`a022312c`, or the parent of commit 1) in a throwaway worktree,
+- [x] **T006** [P] [US1] **The develop half.** On `origin/develop` (`a022312c`, or the parent of commit 1) in a throwaway worktree,
   run plan §Verification steps 1-7.
   - Record the state log around the restart, the two audit counts and the authorize status during the window.
   - **Expected (the defect)**: Degraded within one or two sweeps of T_restart, Offline again at about T_restart + 5:00-5:02, N0 + 2
@@ -123,7 +123,7 @@ No `Co-Authored-By`. Never `--no-verify`.
   - If develop does **not** show the flip, stop: the premise is wrong, and the fix must not be argued from the unit tests alone.
   - Run one Aspire stack at a time (`docker ps` first; take the lane's stack lock), and stop the stack afterwards.
   - Can start as soon as T001 is done.
-- [ ] **T007** [US1] **The fix half.** On the branch at commit 3, run plan §Verification steps 1-7 again.
+- [x] **T007** [US1] **The fix half.** On the branch at commit 3, run plan §Verification steps 1-7 again.
   - **Gate**:
     - D is `Offline` on every 2-second sample from T_restart to T_restart + 5 min 30 s.
     - The audit count is unchanged (N0) for D.
