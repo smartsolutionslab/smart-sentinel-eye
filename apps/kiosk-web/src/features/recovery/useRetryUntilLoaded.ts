@@ -15,10 +15,19 @@ export interface UseRetryUntilLoadedOptions {
   error: unknown;
   data: unknown;
   refetch: () => unknown;
+  /** A re-read was asked for and has not been answered: retry its failure even while data is held. */
+  owed?: boolean;
 }
 
 /** Re-reads a query that failed with nothing to show, on the hub's ladder, until it has data or unmounts. */
-export function useRetryUntilLoaded({ query, identifier, error, data, refetch }: UseRetryUntilLoadedOptions): void {
+export function useRetryUntilLoaded({
+  query,
+  identifier,
+  error,
+  data,
+  refetch,
+  owed = false,
+}: UseRetryUntilLoadedOptions): void {
   const latestRefetchRef = useRef(refetch);
   // eslint-disable-next-line react-hooks/refs -- the timer reads the latest refetch without restarting on its identity
   latestRefetchRef.current = refetch;
@@ -31,8 +40,8 @@ export function useRetryUntilLoaded({ query, identifier, error, data, refetch }:
   // The refetch still awaiting its answer; no attempt may start while it is pending.
   const inFlightRef = useRef<Promise<void> | undefined>(undefined);
 
-  const failing = error !== undefined && data === undefined;
-  const loaded = data !== undefined;
+  const failing = error !== undefined && (data === undefined || owed);
+  const loaded = data !== undefined && !owed;
 
   // Declared first so it runs before the effects below when the identifier changes: a new identifier is a new episode.
   useEffect(() => {
