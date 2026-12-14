@@ -157,6 +157,8 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
             id={NOT_DRAFT_NOTICE_ID}
             ref={notDraftNoticeRef}
             role="status"
+            // A status is not named by its content, so it names itself: focus on it then carries the sentence.
+            aria-labelledby={NOT_DRAFT_NOTICE_ID}
             tabIndex={-1}
             className={notDraft ? 'text-sm text-fg-muted focus:outline-none' : 'sr-only'}
           >
