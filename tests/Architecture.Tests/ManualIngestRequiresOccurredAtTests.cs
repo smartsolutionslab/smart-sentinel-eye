@@ -21,7 +21,10 @@ public class ManualIngestRequiresOccurredAtTests
         await using var host = new EventIngestionEndpointHost();
 
         var response = await host.SendAsync(
-            "POST", Manual, Caller("dresden"), bodyJson: """{"deviceId":"press-4","kind":"DoorOpened","payload":{"a":1}}""");
+            "POST",
+            Manual,
+            Caller("dresden"),
+            bodyJson: """{"deviceId":"press-4","kind":"DoorOpened","payload":{"a":1}}""");
 
         response.Status.ShouldBe(400);
         response.Body.ShouldBe(Refusal());
