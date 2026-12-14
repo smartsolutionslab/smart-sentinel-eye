@@ -159,7 +159,8 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
           : 'session-bound';
         const classified = classifyRenewalFailure(cause, grant);
         logResilienceEvent('session', 'renewal→' + classified, { cause: describeCause(cause) });
-        if (classified === 'interactive' && verdict.current === 'refused') {
+        // A refusal does not lift: nothing a later answer says can make the provider accept this screen.
+        if (verdict.current === 'refused') {
           return;
         }
         if (classified === 'interactive') {
@@ -415,6 +416,8 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
               return;
             }
             logResilienceEvent('session', 'renewal→recovered', { attempt });
+            // A renewal that started before the refusal can still land after it.
+            if (verdict.current === 'refused') return;
             verdict.current = undefined;
             setIdentityFailure(undefined);
             setAttempt(0);
