@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { Provider } from 'react-redux';
@@ -125,8 +126,13 @@ function layoutRead(version: number, revisions: Layout['revisions']): Layout {
 const publishedV1 = { revisionNumber: 1, state: 'Published', gridRows: 1, gridCols: 1, tiles: [tileA] };
 const draftV2 = { revisionNumber: 2, state: 'Draft', gridRows: 1, gridCols: 2, tiles: [tileA, tileB] };
 
+const archivedV1 = { ...publishedV1, state: 'Archived' };
+const publishedV2 = { ...draftV2, state: 'Published' };
+
 /** Published v1 and draft v2: the revision the dialog edits is still a draft. */
 const draftRead = (version: number) => layoutRead(version, [publishedV1, draftV2] as Layout['revisions']);
+/** Archived v1 and published v2: the revision the dialog edits has left draft. */
+const leftDraftRead = (version: number) => layoutRead(version, [archivedV1, publishedV2] as Layout['revisions']);
 /** Published v1 only: the revision the dialog edits is absent. */
 const withoutRevision = (version: number) => layoutRead(version, [publishedV1] as Layout['revisions']);
 
@@ -136,7 +142,9 @@ function readSettles(data: Layout) {
   });
 }
 
+const notice = () => document.getElementById('layout-not-draft-notice');
 const save = () => screen.getByRole('button', { name: /^save draft$/i });
+const gridChoice = () => screen.getByRole('radio', { name: '1×2' });
 
 function renderDialog() {
   return render(
@@ -179,5 +187,73 @@ describe('LayoutEditorDialog - a revision that has left draft', () => {
     expect(save()).toHaveAttribute('aria-disabled', 'true');
     await user.click(save());
     expect(editDraftMock).not.toHaveBeenCalled();
+  });
+
+  it('Announces that the revision is no longer a draft from a status region that was there before the read answered', async () => {
+    renderDialog();
+
+    const region = notice();
+    expect(region).not.toBeNull();
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region).toBeEmptyDOMElement();
+
+    await readSettles(leftDraftRead(7));
+
+    await waitFor(() => expect(notice()).toHaveTextContent('This revision is no longer a draft.'));
+    expect(notice()).toBe(region);
+  });
+
+  it('Describes Save by the notice while the revision is no longer a draft, and not while it is a draft', async () => {
+    renderDialog();
+
+    await readSettles(draftRead(7));
+    await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+    expect(save()).not.toHaveAttribute('aria-describedby');
+
+    await readSettles(leftDraftRead(8));
+    await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'true'));
+
+    expect(save()).toHaveAttribute('aria-describedby', 'layout-not-draft-notice');
+    expect(save()).toHaveAccessibleDescription('This revision is no longer a draft.');
+  });
+
+  it('Moves focus to the notice, not to the blocked Save, when a read the operator retried shows the revision is no longer a draft', async () => {
+    const user = userEvent.setup();
+    readState = { data: undefined, isError: true, isFetching: false };
+    renderDialog();
+
+    const retry = screen.getByRole('button', { name: /retry/i });
+    await user.click(retry);
+    expect(retry).toHaveFocus();
+
+    await readSettles(leftDraftRead(7));
+
+    expect(save()).not.toHaveFocus();
+    expect(notice()).toHaveFocus();
+    expect(notice()).toHaveAttribute('tabindex', '-1');
+  });
+
+  it("Marks the designer busy until the dialog's own read of the draft has seeded it", async () => {
+    renderDialog();
+
+    expect(gridChoice().closest('[aria-busy="true"]')).not.toBeNull();
+    expect(gridChoice()).toBeDisabled();
+
+    await readSettles(draftRead(7));
+
+    await waitFor(() => expect(gridChoice()).toBeEnabled());
+    expect(gridChoice().closest('[aria-busy]')).toBeNull();
+  });
+
+  it('Stops marking the designer busy when the read shows the revision is no longer a draft, and keeps it unchangeable', async () => {
+    renderDialog();
+
+    expect(gridChoice().closest('[aria-busy="true"]')).not.toBeNull();
+
+    await readSettles(leftDraftRead(7));
+
+    expect(await screen.findByText('This revision is no longer a draft.')).toBeInTheDocument();
+    expect(gridChoice().closest('[aria-busy]')).toBeNull();
+    expect(gridChoice()).toBeDisabled();
   });
 });
