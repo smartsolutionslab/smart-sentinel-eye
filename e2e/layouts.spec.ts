@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Request } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
 import { registerCameraViaList } from './support/management-cameras';
 import { clickSidebarLink, openSection } from './support/management-navigation';
@@ -149,8 +149,6 @@ test('a second operator publishing the same revision is refused, not silently ap
   }
 });
 
-// The only e2e that sends a layout PATCH: component tests mock every hook, so only this proves the edit
-// leaves the browser with If-Match, crosses the gateway and is answered, on the same revision.
 test('operator edits a saved layout draft in place, onto the same revision', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
@@ -177,19 +175,18 @@ test('operator edits a saved layout draft in place, onto the same revision', asy
   await expect(row.getByText('v1 · Draft')).toBeVisible();
   await expect(row.getByText('1 tile, 1×1')).toBeVisible();
 
-  const patches: { url: string; headers: Record<string, string> }[] = [];
+  const patches: Request[] = [];
   const branches: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
     if (request.method() === 'PATCH' && /\/layouts\/[^/]+\/revisions\/\d+$/.test(url)) {
-      void request.allHeaders().then((headers) => patches.push({ url, headers }));
+      patches.push(request);
     }
     if (request.method() === 'POST' && /\/layouts\/[^/]+\/draft$/.test(url)) {
       branches.push(url);
     }
   });
 
-  // The row offers no way back into the designer on develop; this click is what fails there.
   await row.getByRole('button', { name: /^edit draft$/i }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('#layout-name')).toHaveCount(0);
@@ -209,10 +206,12 @@ test('operator edits a saved layout draft in place, onto the same revision', asy
   await expect(row.getByText('v1 · Draft')).toBeVisible();
 
   expect(patches).toHaveLength(1);
-  expect(patches[0]!.url).toMatch(/\/revisions\/1$/);
-  expect(patches[0]!.headers['if-match']).toBeTruthy();
+  expect(patches[0]!.url()).toMatch(/\/revisions\/1$/);
+  expect((await patches[0]!.allHeaders())['if-match']).toMatch(/^"\d+"$/);
   expect(branches).toHaveLength(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
 
   await page.reload();
   await expect(row.getByText('2 tiles, 1×2')).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
