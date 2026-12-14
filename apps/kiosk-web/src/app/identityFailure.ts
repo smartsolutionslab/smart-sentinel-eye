@@ -56,6 +56,26 @@ const REFUSED_CODES: readonly string[] = [
   'not_allowed',
 ];
 
+const fieldOf = (cause: unknown, field: 'error' | 'error_description'): string | undefined => {
+  // **Unwrapped, because the code is not where the error is.** The React
+  // binding does not hand over what the identity library threw: it normalises
+  // it into a fresh object carrying `name`, `message` and `stack`, and keeps
+  // the original — the only thing holding the OAuth code — under `innerError`.
+  // So `auth.error.error` is always undefined, and a classifier reading it
+  // calls every refusal recoverable. Read in the binding's source after an
+  // end-to-end test disagreed with a passing unit test.
+  for (let level: unknown = cause, depth = 0; depth < MAXIMUM_WRAPPING; depth += 1) {
+    if (typeof level !== 'object' || level === null) return undefined;
+
+    const value = (level as Record<string, unknown>)[field];
+    if (typeof value === 'string' && value.length > 0) return value;
+
+    level = (level as { innerError?: unknown }).innerError;
+  }
+
+  return undefined;
+};
+
 /**
  * The OAuth error code a failure carries, if it carries one.
  *
@@ -67,25 +87,7 @@ const REFUSED_CODES: readonly string[] = [
  * {@link classifyIdentityFailure}.
  * </p>
  */
-export const codeOf = (cause: unknown): string | undefined => {
-  // **Unwrapped, because the code is not where the error is.** The React
-  // binding does not hand over what the identity library threw: it normalises
-  // it into a fresh object carrying `name`, `message` and `stack`, and keeps
-  // the original — the only thing holding the OAuth code — under `innerError`.
-  // So `auth.error.error` is always undefined, and a classifier reading it
-  // calls every refusal recoverable. Read in the binding's source after an
-  // end-to-end test disagreed with a passing unit test.
-  for (let level: unknown = cause, depth = 0; depth < MAXIMUM_WRAPPING; depth += 1) {
-    if (typeof level !== 'object' || level === null) return undefined;
-
-    const code = (level as { error?: unknown }).error;
-    if (typeof code === 'string' && code.length > 0) return code;
-
-    level = (level as { innerError?: unknown }).innerError;
-  }
-
-  return undefined;
-};
+export const codeOf = (cause: unknown): string | undefined => fieldOf(cause, 'error');
 
 /** How far to look for the code. Two levels covers the binding's one wrap, with room. */
 const MAXIMUM_WRAPPING = 4;
@@ -115,18 +117,7 @@ export const classifyIdentityFailure = (cause: unknown): Exclude<IdentityFailure
   return code !== undefined && REFUSED_CODES.includes(code) ? 'refused' : 'recoverable';
 };
 
-const descriptionOf = (cause: unknown): string | undefined => {
-  for (let level: unknown = cause, depth = 0; depth < MAXIMUM_WRAPPING; depth += 1) {
-    if (typeof level !== 'object' || level === null) return undefined;
-
-    const description = (level as { error_description?: unknown }).error_description;
-    if (typeof description === 'string' && description.length > 0) return description;
-
-    level = (level as { innerError?: unknown }).innerError;
-  }
-
-  return undefined;
-};
+const descriptionOf = (cause: unknown): string | undefined => fieldOf(cause, 'error_description');
 
 // A spent session is answered this way; the code alone is also what a disabled account gets.
 const SESSION_ENDED_DESCRIPTION = 'Token is not active';
