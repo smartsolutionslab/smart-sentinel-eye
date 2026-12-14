@@ -3,7 +3,12 @@ import type { AuthContextProps } from 'react-oidc-context';
 import { setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { recordRenewalAnswer } from './renewalAnswer';
-import { classifyIdentityFailure, classifyRenewalFailure, type IdentityFailureVerdict } from './identityFailure';
+import {
+  classifyIdentityFailure,
+  classifyRenewalFailure,
+  codeOf,
+  type IdentityFailureVerdict,
+} from './identityFailure';
 import { delayForAttemptMs } from './retrySchedule';
 
 export const REDIRECT_GUARD_STORAGE_KEY = 'sse.auth.redirectGuard';
@@ -49,8 +54,8 @@ export const hasBeenAuthenticated = (): boolean => window.localStorage.getItem(W
 const describeCause = (cause: unknown): string => {
   if (typeof cause !== 'object' || cause === null) return String(cause);
 
-  const code = (cause as { error?: unknown }).error;
-  if (typeof code === 'string' && code.length > 0) return code;
+  const code = codeOf(cause);
+  if (code !== undefined) return code;
 
   return (cause as Error).name || 'unknown';
 };
