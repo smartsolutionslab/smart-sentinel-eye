@@ -589,7 +589,7 @@ premise, task or issue number (CLAUDE.md comments rule).
 
         An R20 that arrives green, or a G6 that arrives red, is a finding: stop and report, and do not adjust it.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file. Depends on T035 (same file).
-- [ ] **T037** [US1] (test-writer) **Red: an answer is acted on once** (plan §Tests, R21; FR-015). **Colour: red.** In
+- [x] **T037** [US1] (test-writer) **Red: an answer is acted on once** (plan §Tests, R21; FR-015). **Colour: red.** In
       `apps/kiosk-web/src/App.sessionExpiry.adversarial.test.tsx`, a new `describe` inside the top-level block, *An answer is
       acted on once*, with R21 ×2 as plan §Tests specifies.
       - The one new file-scope constant is the guard's stale age. Name it, give it a one-line why, and declare it in the commit
