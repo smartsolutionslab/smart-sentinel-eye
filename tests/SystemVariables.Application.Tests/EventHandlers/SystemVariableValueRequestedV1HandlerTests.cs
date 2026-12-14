@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Shared.Contracts;
@@ -43,9 +44,11 @@ public class SystemVariableValueRequestedV1HandlerTests
     private static readonly DateTimeOffset Accepted =
         DateTimeOffset.Parse("2026-05-28T08:14:32.250Z", CultureInfo.InvariantCulture);
 
-    private sealed class FakeDedupStore : IVariableValueRequestDedupStore
+    internal sealed class FakeDedupStore : IVariableValueRequestDedupStore
     {
         public HashSet<(string, string, Guid)> Reserved { get; } = [];
+
+        public HashSet<(string, string, Guid, Guid)> ReservedByRule { get; } = [];
 
         // The fab is part of the key here exactly as in production. Keyed on
         // the pair alone, two fabs reacting to one ingested event would look
@@ -54,6 +57,17 @@ public class SystemVariableValueRequestedV1HandlerTests
         public Task<bool> TryReserveAsync(
             FabIdentifier fab, string variableName, Guid causingEventIdentifier, CancellationToken cancellationToken) =>
             Task.FromResult(Reserved.Add((fab.Value, variableName, causingEventIdentifier)));
+
+        public Task<bool> TryReserveAsync(
+            FabIdentifier fab,
+            string variableName,
+            Guid rule,
+            Guid causingEventIdentifier,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(ReservedByRule.Add((fab.Value, variableName, rule, causingEventIdentifier)));
+        }
     }
 
     private static SetVariableValueCommandHandler BuildSetHandler(InMemoryVariableRepository repo) =>
@@ -289,6 +303,75 @@ public class SystemVariableValueRequestedV1HandlerTests
         noFab.Entries.ShouldHaveSingleItem().Message
             .ShouldNotBe(badName.Entries.ShouldHaveSingleItem().Message);
     }
+
+    // ---- spec 528: the dedup key names the rule ----
+
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    // Built from the wire shape so it compiles before the contract has a Rule member.
+    private static SystemVariableValueRequestedV1 FromWire(
+        string name, string value, Guid causing, Guid rule, EventMetadata metadata) =>
+        JsonSerializer.Deserialize<SystemVariableValueRequestedV1>(
+            JsonSerializer.Serialize(
+                new
+                {
+                    name,
+                    value,
+                    requestedAt = Moment,
+                    causingEventIdentifier = causing,
+                    metadata,
+                    rule,
+                },
+                Web),
+            Web)!;
+
+    [Fact]
+    public async Task Two_rules_setting_one_variable_from_one_event_both_apply_and_the_second_value_stays()
+    {
+        InMemoryVariableRepository repo = new();
+        var munich = Seed(repo, "munich", 1);
+        FakeDedupStore dedup = new();
+        SystemVariableValueRequestedV1Handler handler = new(
+            dedup, BuildSetHandler(repo),
+            NullLogger<SystemVariableValueRequestedV1Handler>.Instance);
+        var causing = Guid.CreateVersion7();
+        var ruleA = Guid.CreateVersion7();
+        var ruleB = Guid.CreateVersion7();
+
+        await handler.Handle(
+            FromWire("oeeLine1", "50", causing, ruleA, MetadataFor("munich")), CancellationToken.None);
+        await handler.Handle(
+            FromWire("oeeLine1", "75", causing, ruleB, MetadataFor("munich")), CancellationToken.None);
+
+        munich.Value.ShouldBeOfType<VariableValue.NumberValue>().Value.ShouldBe(75);
+        dedup.ReservedByRule.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_redelivery_of_one_rules_request_is_a_no_op_even_under_a_new_message_identifier()
+    {
+        InMemoryVariableRepository repo = new();
+        var munich = Seed(repo, "munich", 1);
+        var handler = BuildHandler(repo);
+        var causing = Guid.CreateVersion7();
+        var rule = Guid.CreateVersion7();
+
+        await handler.Handle(
+            FromWire("oeeLine1", "82.5", causing, rule, MetadataWithIdentifier(Guid.CreateVersion7())),
+            CancellationToken.None);
+        await handler.Handle(
+            FromWire("oeeLine1", "999", causing, rule, MetadataWithIdentifier(Guid.CreateVersion7())),
+            CancellationToken.None);
+
+        munich.Value.ShouldBeOfType<VariableValue.NumberValue>().Value.ShouldBe(82.5);
+    }
+
+    private static EventMetadata MetadataWithIdentifier(Guid eventIdentifier) => new(
+        eventIdentifier,
+        DateTimeOffset.Parse("2026-05-29T08:00:00Z", CultureInfo.InvariantCulture),
+        "munich",
+        null,
+        null);
 
     private static Variable Seed(InMemoryVariableRepository repo, string fab, double value)
     {
