@@ -89,13 +89,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // Whether a renewal is in flight. While one is, the cause it will produce is
   // the better answer than anything a cause-less event could say.
   const renewalInFlight = useRef(false);
-  // **The verdict, mirrored where a stale closure cannot miss it.** Deferred
-  // callers — the deferred fallback, the library's own events — capture whatever
-  // this callback was when they were scheduled. Reading the state variable meant
-  // reading it as it was *then*, so a screen already ruled refused was redirected
-  // a moment later by a closure that had never heard of the verdict, and
-  // the wall went to the provider's login form after all. The screen was correct
-  // throughout; only the redirect gave it away.
+  // The verdict, mirrored: a deferred caller reads the current one, not the one its closure captured.
   const verdict = useRef<IdentityFailureVerdict | undefined>(undefined);
   const [nullRenewals, setNullRenewals] = useState(0);
   const nullRenewalsSettled = useRef(0);
@@ -150,7 +144,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
       if (cause !== undefined) {
         const classified = classifyRenewalFailure(cause, grantOf(auth.settings.scope));
         logResilienceEvent('session', 'renewal→' + classified, { cause: describeCause(cause) });
-        // A refusal does not lift: nothing a later answer says can make the provider accept this screen.
+        // Refused is terminal for the page; a later answer is logged, not acted on.
         if (verdict.current === 'refused') {
           return;
         }
@@ -205,7 +199,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
       .then((user) => {
         recordRenewalAnswer(user !== null && !user.access_token);
         if (user === null) {
-          // Null carries its cause on auth.error one commit later; the guard stays held until that commit.
+          // Null carries its cause on auth.error, committed with the bump; the guard stays held until the error effect has ruled.
           setNullRenewals((count) => count + 1);
           return undefined;
         }
@@ -345,15 +339,9 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
           renewalInFlight.current = false;
           return;
         }
-        // **Null is how this library reports a failed renewal**, and the cause
-        // lands on auth.error one commit later — so reading it here gets
-        // undefined, falls through to a redirect, and hands the wall to the
-        // provider's login form. That is the defect, reproduced by the very
-        // change meant to remove it.
-        //
-        // So the cause-less fallback waits for that commit. If a cause arrives, the
-        // error effect classifies it and this stands down; if none ever does,
-        // the grant is simply spent and a person is genuinely needed.
+        // Null is how this library reports a failed renewal. The binding dispatches the cause
+        // first, so it is committed with this bump and the error effect rules on it before the
+        // cause-less fallback runs. If none ever arrives, the grant is spent and a person is needed.
         setNullRenewals((count) => count + 1);
       })
       .catch((cause: unknown) => {
