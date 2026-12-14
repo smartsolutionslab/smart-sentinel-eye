@@ -7,9 +7,10 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 
 /// <summary>
 /// Wolverine subscriber that drops the overlay from the reverse-index
-/// when its revision is Archived. Subsequent variable changes will
-/// not fan out to this overlay until a new <c>OverlayRevisionPublishedV3</c>
-/// re-establishes its references.
+/// when the revision the index holds is Archived. An archive of a superseded
+/// revision is ignored. Once dropped, variable changes do not fan out to the
+/// overlay until a new <c>OverlayRevisionPublishedV3</c> re-establishes its
+/// references.
 /// </summary>
 public sealed class OverlayRevisionArchivedV1Handler(
     IReverseIndex reverseIndex,
@@ -20,7 +21,12 @@ public sealed class OverlayRevisionArchivedV1Handler(
         Ensure.That(message).IsNotNull();
 
         var (overlay, revisionNumber, _, _, _) = message;
-        reverseIndex.TryRemoveOverlay(overlay, revisionNumber);
+        if (!reverseIndex.TryRemoveOverlay(overlay, revisionNumber))
+        {
+            logger.ReverseIndexKeptOverlay(overlay, revisionNumber);
+            return Task.CompletedTask;
+        }
+
         logger.ReverseIndexDroppedOverlay(overlay);
         return Task.CompletedTask;
     }

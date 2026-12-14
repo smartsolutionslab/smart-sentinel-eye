@@ -30,6 +30,10 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     private readonly ConcurrentDictionary<Guid, byte> touchedByEvent = new();
     private readonly object gate = new();
 
+    // An archive naming another revision is a superseded one: its successor's publish
+    // travels on a separate queue (ADR-0088). Entries the seed wrote have no revision.
+    private readonly ConcurrentDictionary<Guid, int> publishedRevisionByOverlay = new();
+
     public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts)
     {
         Ensure.That(labelTexts).IsNotNull();
@@ -37,6 +41,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         {
             touchedByEvent[overlayIdentifier] = 0;
             Write(overlayIdentifier, labelTexts);
+            publishedRevisionByOverlay[overlayIdentifier] = revisionNumber;
         }
     }
 
@@ -44,12 +49,17 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     {
         lock (gate)
         {
+            if (publishedRevisionByOverlay.TryGetValue(overlayIdentifier, out var held) && held != revisionNumber)
+            {
+                return false;
+            }
+
             touchedByEvent[overlayIdentifier] = 0;
             RemoveOverlayInternal(overlayIdentifier);
             labelsByOverlay.TryRemove(overlayIdentifier, out _);
+            publishedRevisionByOverlay.TryRemove(overlayIdentifier, out _);
+            return true;
         }
-
-        return true;
     }
 
     public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)

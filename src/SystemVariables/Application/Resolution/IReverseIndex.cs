@@ -18,14 +18,18 @@ public interface IReverseIndex
     /// references for that overlay with the union of all labels'
     /// placeholders, and caches the label texts for resolution (spec 150,
     /// #2345). The key stays per-overlay — only the cached value widens
-    /// from one string to a list.
+    /// from one string to a list. Records <paramref name="revisionNumber"/>
+    /// as the revision the overlay is held at.
     /// </summary>
     void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts);
 
     /// <summary>
     /// Removes every reference from the given overlay and drops its
-    /// cached label text. Called on <c>OverlayRevisionArchivedV1</c>; always returns
-    /// <see langword="true"/> for now.
+    /// cached label text, unless the index holds the overlay at a different
+    /// revision recorded by a publish. That is a superseded revision's archive,
+    /// which can arrive after its successor's publish. Returns
+    /// <see langword="false"/> only in that case and then changes nothing;
+    /// otherwise it removes and returns <see langword="true"/>.
     /// </summary>
     bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber);
 
