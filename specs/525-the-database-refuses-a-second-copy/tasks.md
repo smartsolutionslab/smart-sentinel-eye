@@ -86,11 +86,21 @@ migration only make sense together, and each commit must build on its own (CLAUD
 
 ## Phase 4: Verify (orchestrator)
 
-- [ ] **T008** [US1] Counterfactuals. Apply each mutant in plan §Counterfactuals on a scratch copy of T006's tree, run the named tests,
+- [x] **T008** [US1] Counterfactuals. Apply each mutant in plan §Counterfactuals on a scratch copy of T006's tree, run the named tests,
       record that exactly the expected ones go red, then revert. Gate: M-none → I1-I3; M-upsert → I1-I3; M-reserve → I4; M-broad → L2;
       M-narrow → L1. Depends on T007.
-- [ ] **T009** [US1] Check each commit on its own: `git rebase --exec "dotnet build -c Release" origin/develop`. The test commit is
+      **Result (backend-engineer, scratch worktree at `ba163b56`):**
+      - M-none: I1, I2 and I3 red; I4 green.
+      - M-upsert: I1, I2 and I3 red; I4 green.
+      - M-broad: L2 only.
+      - M-narrow: L1 only.
+      - **M-reserve: I4 red, as the gate requires, plus I1, I2 and I3.** The mutant was an autocommit `INSERT` of the key in
+        `Add`. That breaks the shared unit of work the race tests rely on, so the extra reds are a property of the mutant. They
+        do not mean I4 fails to discriminate. Disclosed in the PR.
+- [x] **T009** [US1] Check each commit on its own: `git rebase --exec "dotnet build -c Release" origin/develop`. The test commit is
       expected red on I1-I3, L1 and M1 (ADR-0087's accepted red/green pair). Gate: every commit builds. Depends on T007.
+      **Result:** `d2d16f71`, `04e3f73c` and `ba163b56` each build in Release with 0 errors and 68 warnings, the baseline. An
+      interim T006 draft added S104 and S138 and was amended before it was committed.
 - [ ] **T010** [US1] Phase 5 on the stack, plan §Verification steps 1-5 (schema and backfill; a sequential redelivery; a forced race where
       the winner commits; one where it rolls back; `IngestThroughputMeasurementTests` p95 on `develop` and on the fix). Write
       `verify_3316.md` in the lane folder. Gate: every step's expectation observed, and p95 regression ≤ 5 ms (SC-005). Depends on T008.
