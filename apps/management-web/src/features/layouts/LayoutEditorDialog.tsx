@@ -1,3 +1,4 @@
+import { useRef, type ComponentRef } from 'react';
 import { useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateLayoutDraftMutation, useEditDraftRevisionMutation } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
@@ -28,6 +29,8 @@ import { useResetMutationsOnClose } from './layoutEditor/useResetMutationsOnClos
 
 export type { LayoutEditTarget };
 
+const NOT_DRAFT_NOTICE_ID = 'layout-not-draft-notice';
+
 export interface LayoutEditorDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,6 +48,8 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
   );
   const { seed, notDraft } = useDraftSeed(editTarget, { currentChain, chainFetching, chainFailed, requestId });
   const { isLoading, error } = isEdit ? editState : createState;
+  const notDraftNoticeRef = useRef<ComponentRef<'p'>>(null);
+  const awaitingSeed = isEdit && seed === undefined;
 
   useResetMutationsOnClose(open, createState, editState);
 
@@ -132,7 +137,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
           cameraNoticeId={cameraNoticeId}
           cameraFilterStatus={cameraFilterStatus}
         />
-        <fieldset disabled={isEdit && seed === undefined} className="min-w-0">
+        <fieldset disabled={awaitingSeed} aria-busy={(awaitingSeed && !notDraft) || undefined} className="min-w-0">
           <GridDesigner
             form={form}
             cameras={cameraItems}
@@ -146,7 +151,18 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
             onOpenTileView={setTileViewIndex}
           />
         </fieldset>
-        {isEdit && notDraft && <p className="text-sm text-fg-muted">This revision is no longer a draft.</p>}
+        {/* Mounted before its text: a live region inserted together with its text is not reliably announced. */}
+        {isEdit && (
+          <p
+            id={NOT_DRAFT_NOTICE_ID}
+            ref={notDraftNoticeRef}
+            role="status"
+            tabIndex={-1}
+            className={notDraft ? 'text-sm text-fg-muted focus:outline-none' : 'sr-only'}
+          >
+            {notDraft && 'This revision is no longer a draft.'}
+          </p>
+        )}
         <ChainRecoveryNotice
           noun="layout"
           readFailed={chainFailed}
@@ -154,7 +170,8 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
           onReRead={() => void refetchChain()}
           backendError={backendError}
           offerReload={staleConflict || notDraftRefusal}
-          onReadRecovered={() => saveRef.current?.focus()}
+          // A Save blocked for good is no place to land; the reason is.
+          onReadRecovered={() => (notDraft ? notDraftNoticeRef.current?.focus() : saveRef.current?.focus())}
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
@@ -169,7 +186,13 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
             what defines the gate; `handleFormSubmit` on the form is what
             actually enforces it now that the button stays clickable.
           */}
-          <Button ref={saveRef} type="submit" unavailable={saveBlocked} className="aria-disabled:cursor-progress">
+          <Button
+            ref={saveRef}
+            type="submit"
+            unavailable={saveBlocked}
+            aria-describedby={notDraft ? NOT_DRAFT_NOTICE_ID : undefined}
+            className="aria-disabled:cursor-progress"
+          >
             {isLoading ? 'Saving…' : isEdit ? 'Save draft' : 'Save as draft'}
           </Button>
         </div>
