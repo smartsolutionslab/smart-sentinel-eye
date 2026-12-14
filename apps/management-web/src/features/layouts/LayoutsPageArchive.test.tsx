@@ -323,23 +323,23 @@ describe('LayoutsPage — archive confirmation', () => {
     }
 
     const shapes: ReadonlyArray<[string, ReturnType<typeof rev>[], string[]]> = [
-      ['{D}', [rev(1, 'Draft')], ['Publish', 'Discard draft']],
+      ['{D}', [rev(1, 'Draft')], ['Publish', 'Edit draft', 'Discard draft']],
       ['{P}', [rev(1, 'Published')], ['Edit (new draft)', 'Revert', 'Archive']],
       ['{A}', [rev(1, 'Archived')], ['Edit (new draft)']],
       [
         '{P,D}',
         [rev(1, 'Published'), rev(2, 'Draft')],
-        ['Publish', 'Discard draft', 'Edit (new draft)', 'Revert', 'Archive'],
+        ['Publish', 'Edit draft', 'Discard draft', 'Edit (new draft)', 'Revert', 'Archive'],
       ],
       // The shape issue 1879 filed: this row used to offer nothing at all.
       ['{P,A}', [rev(1, 'Published'), rev(2, 'Archived')], ['Edit (new draft)', 'Revert', 'Archive']],
-      ['{A,D}', [rev(1, 'Archived'), rev(2, 'Draft')], ['Publish', 'Discard draft']],
+      ['{A,D}', [rev(1, 'Archived'), rev(2, 'Draft')], ['Publish', 'Edit draft', 'Discard draft']],
       // Two open drafts: branch off a published revision, then revert it.
-      ['{D,D}', [rev(1, 'Draft'), rev(2, 'Draft')], ['Publish', 'Discard draft']],
+      ['{D,D}', [rev(1, 'Draft'), rev(2, 'Draft')], ['Publish', 'Edit draft', 'Discard draft']],
       [
         '{P,D,D}',
         [rev(1, 'Draft'), rev(2, 'Draft'), rev(3, 'Published')],
-        ['Publish', 'Discard draft', 'Edit (new draft)', 'Revert', 'Archive'],
+        ['Publish', 'Edit draft', 'Discard draft', 'Edit (new draft)', 'Revert', 'Archive'],
       ],
     ];
 
@@ -382,4 +382,4 @@ describe('LayoutsPage — archive confirmation', () => {
 });
 
 /** Every action a row can offer, so a shape test can assert the exact set. */
-const ACTION_LABELS = ['Publish', 'Discard draft', 'Edit (new draft)', 'Revert', 'Archive'];
+const ACTION_LABELS = ['Publish', 'Edit draft', 'Discard draft', 'Edit (new draft)', 'Revert', 'Archive'];
