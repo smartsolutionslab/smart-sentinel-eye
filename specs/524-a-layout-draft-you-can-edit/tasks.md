@@ -147,7 +147,7 @@ No `Co-Authored-By`. Never `--no-verify`.
 
 ## Phase 4: Verify (phase 5, `/verify`)
 
-- [ ] **T008** [P] [US1] **The develop half.** On commit 2 (tests present, fix absent), take the lane's stack lock, boot the
+- [x] **T008** [P] [US1] (E1 red at the `Edit draft` click, `layouts.spec.ts:193`; claims 3 and 5 observed; see verification.md) **The develop half.** On commit 2 (tests present, fix absent), take the lane's stack lock, boot the
   AppHost and run:
   ```sh
   pnpm exec playwright test e2e/layouts.spec.ts -g "edits a saved layout draft"
