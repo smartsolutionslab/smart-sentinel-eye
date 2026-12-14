@@ -39,7 +39,7 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
 
 ## Phase 2: The shell (the one place 4a and 4b interleave, as spec 201's T014)
 
-- [ ] **T002** [US1] Create `src/SystemVariables/Infrastructure/Persistence/VariableValueRequestDedupSweepHostedService.cs` with
+- [x] **T002** [US1] Create `src/SystemVariables/Infrastructure/Persistence/VariableValueRequestDedupSweepHostedService.cs` with
   **declarations only**:
   - the primary constructor `(IServiceScopeFactory, TimeProvider, ILogger<…>)`;
   - `public const int BatchSize = 1_000;`;
@@ -51,18 +51,18 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
 
 ## Phase 3: Red first (test-writer; tests only)
 
-- [ ] **T003** [P] [US1] Create `tests/Integration.Tests/SystemVariables/VariableValueRequestDedupSweepIntegrationTests.cs`
+- [x] **T003** [P] [US1] Create `tests/Integration.Tests/SystemVariables/VariableValueRequestDedupSweepIntegrationTests.cs`
   (`[Collection(AspireCollection.Name)]`) with R1, R2 and G1 exactly as plan *Tests* specifies.
   - Helpers: `CreateSweepAsync` (mirroring `StaleIdempotencyReservationIntegrationTests.cs:593-607`), `BackdateAsync(fab, name, causing,
     age)`, `CountAsync(fab, name, causing)`, `CountByNameAsync(name)`, and `SeedExpiredAsync(name, count, age)` using `generate_series`.
   - R1 and G1 reserve through `VariableValueRequestDedupStore`. R2 inserts `BatchSize + 1` rows, reading `BatchSize` from the class.
   - Write the 7-day window as a literal in the test.
   - Role: test-writer. Depends on: T002.
-- [ ] **T004** [P] [US1] Append
+- [x] **T004** [P] [US1] Append
   `|FullyQualifiedName~SmartSentinelEye.Integration.Tests.SystemVariables.VariableValueRequestDedupSweepIntegrationTests.` to
   `tests/Integration.Tests/ci-shards/shard-1.filter`. The file stays one line.
   Role: test-writer. Depends on: T001 (the class name is fixed by the plan).
-- [ ] **T005** [P] [US1] Create `tests/SystemVariables.Infrastructure.Tests/Persistence/VariableValueRequestDedupSweepFailureTests.cs`
+- [x] **T005** [P] [US1] Create `tests/SystemVariables.Infrastructure.Tests/Persistence/VariableValueRequestDedupSweepFailureTests.cs`
   with R3:
   - a `ServiceCollection` whose `SystemVariablesDbContext` uses
     `Host=127.0.0.1;Port=1;Database=unused;Username=unused;Password=unused`;
@@ -71,11 +71,11 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
   - then assert `ExecuteTask` is not completed, `StopAsync` returns, and there is no entry at Error or above.
 
   Role: test-writer. Depends on: T002.
-- [ ] **T006** [P] [US1] In `tests/Architecture.Tests/Persistence/SystemVariablesRegistrationCharacterisationTests.cs`, insert
+- [x] **T006** [P] [US1] In `tests/Architecture.Tests/Persistence/SystemVariablesRegistrationCharacterisationTests.cs`, insert
   `"Singleton IHostedService -> VariableValueRequestDedupSweepHostedService",` into `ExpectedRegistrations` immediately after
   `"Scoped SystemVariableValueRequestedV1Handler -> SystemVariableValueRequestedV1Handler",`. Change nothing else in the file (R4).
   Role: test-writer. Depends on: T001.
-- [ ] **T007** [US1] Run the red set and capture the **verbatim output**:
+- [x] **T007** [US1] Run the red set and capture the **verbatim output**:
   - `dotnet test tests/Architecture.Tests --filter "FullyQualifiedName~SystemVariablesRegistrationCharacterisationTests"`
   - `dotnet test tests/SystemVariables.Infrastructure.Tests`
   - `dotnet test tests/Integration.Tests --filter "FullyQualifiedName~VariableValueRequestDedup"`. This boots the Aspire stack, so take the
