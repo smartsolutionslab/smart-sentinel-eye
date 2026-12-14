@@ -126,7 +126,8 @@ public static partial class EventsEndpoints
             Source.Manual,
             DeviceIdentifier.From(body.DeviceId),
             Kind.From(body.Kind),
-            OccurredAt.From(body.OccurredAt),
+            OccurredAt.From(
+                body.OccurredAt ?? throw new ArgumentException("occurredAt is required and was absent or null.")),
             Payload.From(body.Payload));
 
     private static Option<IdempotencyScope> ManualScope(
