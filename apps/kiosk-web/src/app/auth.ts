@@ -117,6 +117,10 @@ export const oidcConfig: AuthProviderProps & UserManagerSettings = {
   // Renew before expiry rather than after it, so a screen that nobody is
   // watching never passes through the expired state on its way back.
   automaticSilentRenew: true,
+  // Bounds the discovery fetch, which the silent-renew timeout does not cover.
+  requestTimeoutInSeconds: 10,
+  // The retry ladder is the only retry; the library's own would repeat a timeout every five seconds.
+  maxSilentRenewTimeoutRetries: 0,
   // Spec 011 FR-013: a completed sign-in ends any expiry flow — drop the loop
   // guard and land back on the layout the kiosk was showing (deep-link
   // restoration through the OIDC state round-trip).
