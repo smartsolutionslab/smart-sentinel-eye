@@ -49,13 +49,13 @@ every implementer until all of them change, and each commit must build on its ow
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [US1] Extend the nested fakes in `tests/EventIngestion.Infrastructure.Tests/PersistenceLoopHostedServiceTests.cs`, as plan
+- [x] **T002** [US1] Extend the nested fakes in `tests/EventIngestion.Infrastructure.Tests/PersistenceLoopHostedServiceTests.cs`, as plan
       §Tests "Fake extension" describes:
       - `ScriptedEventRepository.Stored`, an `IReadOnlyList<EventAggregate>` over its existing `stored` list;
       - `Harness.StoredEvents`.
 
       Change no existing assertion. Re-run T001's Infrastructure filter: the pass count must be the same, all green. Depends on T001.
-- [ ] **T003** [P] [US1] Create `tests/EventIngestion.Application.Tests/Commands/IngestEventBatchFabScopedIdentityTests.cs` with
+- [x] **T003** [P] [US1] Create `tests/EventIngestion.Application.Tests/Commands/IngestEventBatchFabScopedIdentityTests.cs` with
       `[Collection(IngestVolumeCollection.Name)]` and an envelope builder that takes the fab, the identifier and `occurredAt`. Add A1-A4
       from plan §Tests:
       - `The_same_identifier_in_two_fabs_in_one_batch_is_stored_once_for_each_fab`
@@ -65,7 +65,7 @@ every implementer until all of them change, and each commit must build on its ow
 
       Run them and capture the **verbatim red output**. Each must fail on its Shouldly assertion for the reason the plan's table gives.
       Depends on T001.
-- [ ] **T004** [P] [US1] Create `tests/EventIngestion.Infrastructure.Tests/PersistenceLoopHostedServiceTests.FabScopedIdentity.cs` (a
+- [x] **T004** [P] [US1] Create `tests/EventIngestion.Infrastructure.Tests/PersistenceLoopHostedServiceTests.FabScopedIdentity.cs` (a
       `partial` of the existing class). Add a private builder for a delivery with a given fab, identifier and `occurredAt`, and set
       `Window = TimeSpan.FromMinutes(1)` in each harness. Add L1-L2 from plan §Tests:
       - `Two_fabs_sharing_an_identifier_in_one_batch_are_both_stored_before_either_is_acknowledged`
@@ -73,7 +73,7 @@ every implementer until all of them change, and each commit must build on its ow
 
       Use a harness timeout of about 5 s, so a red run does not sit out the default. Run them and capture the **verbatim red output**.
       Depends on T002.
-- [ ] **T005** [P] [US1] Create `tests/Integration.Tests/EventIngestion/ExistingEventsPerFabIntegrationTests.cs` with
+- [x] **T005** [P] [US1] Create `tests/Integration.Tests/EventIngestion/ExistingEventsPerFabIntegrationTests.cs` with
       `[Collection(AspireCollection.Name)]` and no category trait. Seed through `aspire.CreateEventIngestionDbContextAsync()`, and query
       through `new EventRepository(context, notUsed, notUsed)` with a nested fake that throws if called. Use fabs `munich` and `dresden`
       only, fresh v7 identifiers, and the device `existing-pairs-probe`. Add I1-I3 from plan §Tests:
@@ -87,7 +87,7 @@ every implementer until all of them change, and each commit must build on its ow
       `dotnet test tests/Integration.Tests -c Release --filter "FullyQualifiedName~ExistingEventsPerFabIntegrationTests"` and capture the
       verbatim output: I1 and I2 red, I3 green. If the stack cannot boot locally, report that verbatim and stop; do not skip.
       Depends on T001.
-- [ ] **T006** [US1] Commit T002-T005 as one test commit (`test(event-ingestion): …`, ADR-0030). It must **build**, and it is expected to
+- [x] **T006** [US1] Commit T002-T005 as one test commit (`test(event-ingestion): …`, ADR-0030). It must **build**, and it is expected to
       leave A1-A4, L1-L2, I1 and I2 red until the fix commit (CLAUDE.md, "Builds is not passes"). Hand the verbatim outputs of T003, T004
       and T005 to the engineer as its brief. Depends on T003, T004 and T005.
 

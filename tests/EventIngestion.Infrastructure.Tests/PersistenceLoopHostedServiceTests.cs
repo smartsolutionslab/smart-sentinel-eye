@@ -535,6 +535,8 @@ public partial class PersistenceLoopHostedServiceTests
 
         public int Attempts => repository.Attempts;
 
+        public IReadOnlyList<EventAggregate> StoredEvents => repository.Stored;
+
         public IReadOnlyList<DeadLetter> SavedDeadLetters => deadLetters.SavedLetters;
 
         public IReadOnlyList<DeadLetter> DeadLetters => deadLetters.Captured;
@@ -662,6 +664,8 @@ public partial class PersistenceLoopHostedServiceTests
         private int attempts;
 
         public int Attempts => Volatile.Read(ref attempts);
+
+        public IReadOnlyList<EventAggregate> Stored => stored;
 
         public int FailuresBeforeSuccess { get; set; }
 
