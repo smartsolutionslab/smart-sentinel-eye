@@ -2,8 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Issue**: #3316. No per-task issues.
 
-**Blocked on spec Q1.** These tasks are drafted for **A1**. Do not start T001 until a human has answered Q1. Answer A2 adds plan
-§Variant A2 to these tasks (one sweep task and one red task, with spec 522's shape). Answer B replaces them with §If Q1 = B at the end.
+**Q1 answered A1** (maintainer, 2026-12-14). These tasks apply as written; §If Q1 = A2 and §If Q1 = B below are not taken.
 
 **Board**: the lane picked #3316 from Project #13 (Todo, `agent:ready`). The orchestrator holds the card, so this phase adds nothing to
 the board.

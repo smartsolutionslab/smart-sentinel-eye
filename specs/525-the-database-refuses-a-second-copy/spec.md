@@ -4,9 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: **Blocked at the phase-1 gate on Q1**, a design decision that touches partition maintenance and retention. Q1 carries the one
-`[NEEDS CLARIFICATION]` marker in this spec. The plan and tasks are drafted for answer **A1**, so the lane can resume at phase 4 once Q1 is
-answered A1. Answer A2 adds the delta in plan §Variant A2. Answer B replaces the tasks with the three in tasks §If Q1 = B. Assumptions are
+**Status**: Q1 answered **A1** by the maintainer (2026-12-14). The plan and tasks were drafted for A1 and stand as written. Assumptions are
 marked **[ASSUMPTION]**.
 
 **Issue**: #3316. **Lane**: autonomous (ADR-0144), `agent:ready`.
@@ -72,7 +70,7 @@ which happens only when two processes store the same event. Plan §IV has the nu
   dropping a partition. It grows by about 100 bytes per stored event (heap plus primary key, measured on PG17 with 1 M keys: 100.9 B for
   time-ordered identifiers, 112.5 B for random ones). At spec 006 NFR-002's 1 000 events/s per fab, that is about 8.7 GB a day per fab.
 
-## Q1: How is `(fab, eventId)` made unique, and who prunes it? [NEEDS CLARIFICATION: design decision; it fixes the key table's partitioning and couples its pruning to an event retention nothing implements]
+## Q1: How is `(fab, eventId)` made unique, and who prunes it? **Answered: A1** (maintainer, 2026-12-14)
 
 **Why the lane cannot settle it.** Spec 006 decided *that* the database enforces the key. The index it planned cannot exist (premise 4).
 Every shape that can exist is a storage or retention commitment no spec or ADR states:
