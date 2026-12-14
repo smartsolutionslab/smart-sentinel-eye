@@ -18,7 +18,12 @@ public sealed class CapturingLogger<T> : ILogger<T>
 {
     private readonly List<(LogLevel Level, string Message, Exception? Exception)> entries = [];
 
+    private readonly List<(EventId EventId, IReadOnlyDictionary<string, object?> State)> structured = [];
+
     public IReadOnlyList<(LogLevel Level, string Message, Exception? Exception)> Entries => entries;
+
+    // Same order as Entries; lets a test match on the event and its fields, not the wording.
+    public IReadOnlyList<(EventId EventId, IReadOnlyDictionary<string, object?> State)> Structured => structured;
 
     public IDisposable BeginScope<TState>(TState state)
         where TState : notnull => NullScope.Instance;
@@ -34,6 +39,10 @@ public sealed class CapturingLogger<T> : ILogger<T>
     {
         Ensure.That(formatter).IsNotNull();
         entries.Add((logLevel, formatter(state, exception), exception));
+        var fields = state is IEnumerable<KeyValuePair<string, object?>> pairs
+            ? pairs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+            : [];
+        structured.Add((eventId, fields));
     }
 }
 

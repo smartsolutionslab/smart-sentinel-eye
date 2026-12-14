@@ -1,9 +1,11 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.OverlayDesigner;
 using SmartSentinelEye.SystemVariables.Application.EventHandlers;
 using SmartSentinelEye.SystemVariables.Infrastructure.Resolution;
+using SmartSentinelEye.SystemVariables.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Tests.Resolution;
 
@@ -89,5 +91,33 @@ public class OverlayRevisionEventOrderTests
 
         index.LookupOverlays("oee").ShouldBe([overlay]);
         index.LookupLabelTexts(overlay).ShouldBe(["OEE now {{oee}}"]);
+    }
+
+    [Fact]
+    public async Task An_ignored_archive_is_logged_as_kept_and_not_as_dropped()
+    {
+        var overlay = Guid.CreateVersion7();
+        CapturingLogger<OverlayRevisionArchivedV1Handler> logger = new();
+        OverlayRevisionArchivedV1Handler capturingHandler = new(index, logger);
+
+        await Publish(overlay, 1, "OEE {{oee}}");
+        await Publish(overlay, 2, "OEE now {{oee}}");
+        OverlayRevisionArchivedV1 archive = new(
+            overlay,
+            1,
+            DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(),
+            TestMetadata);
+        await capturingHandler.Handle(archive);
+
+        var information = logger.Entries
+            .Select((entry, position) => (entry.Level, Event: logger.Structured[position]))
+            .Where(entry => entry.Level == LogLevel.Information)
+            .ToList();
+        var kept = information.ShouldHaveSingleItem().Event;
+        kept.EventId.Name.ShouldBe("ReverseIndexKeptOverlay");
+        kept.State["Overlay"].ShouldBe(overlay);
+        kept.State["Revision"].ShouldBe(1);
+        logger.Structured.ShouldNotContain(entry => entry.EventId.Name == "ReverseIndexDroppedOverlay");
     }
 }
