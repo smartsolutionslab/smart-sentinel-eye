@@ -7,7 +7,8 @@ import { delayForAttemptMs, FIRST_DELAY_MS, JITTER_FRACTION } from './app/retryS
 
 // Same harness as App.sessionExpiry.test.tsx: the real react-oidc-context and
 // oidc-client-ts, a real UserManager injected by mocking `./app/auth`, and the
-// router replaced by a stand-in wall that counts its mounts.
+// router replaced by a stand-in wall that counts its mounts. The stand-in and the
+// ReconnectingScreen wrapper can also stall the render of the commit that carries a failure.
 
 const wall = vi.hoisted(() => ({ mounted: 0, unmounted: 0 }));
 // A long task in the render of the commit that carries a failure; inert unless a block sets `ms`.
@@ -79,9 +80,9 @@ const WAS_AUTHENTICATED = 'sse.auth.wasAuthenticated';
 const LAYOUT_PATH = '/layouts/7';
 const SESSION_ENDED = 'Token is not active';
 const TIMEOUT_SECONDS = 2;
-// The hook's own wait for a cause after a null renewal; a redirect it makes
-// without a cause comes this long after the renewal ends.
-const CAUSE_SETTLING_MS = 250;
+// What a case that rules out a redirect waits past: the commit that carries the last
+// change, and the effects it runs, on a loaded machine. Not a wait of the hook's.
+const COMMIT_MARGIN_MS = 250;
 
 const nowEpoch = () => Math.floor(Date.now() / 1000);
 
@@ -382,7 +383,7 @@ const settleOnAnOutcome = () =>
 // ADR-0150's asserted absence: nothing positive follows, so the wait is bounded
 // by the latest moment the thing being ruled out could still happen.
 const outlast = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
-const outlastTheSettlingFallback = () => outlast(CAUSE_SETTLING_MS + 500);
+const outlastTheCommitAndItsEffects = () => outlast(COMMIT_MARGIN_MS + 500);
 
 // Listeners never remove themselves: the library's Event.raise iterates the
 // live array, so a self-removing listener makes the next one skip.
@@ -446,9 +447,9 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
     manager.stopSilentRenew();
     await manager.events.unload();
     cleanup();
-    // The hook's settling timers outlive the unmount; let them fire while this
-    // test still owns the spies and the storage they write the guard to.
-    await outlastTheSettlingFallback();
+    // The continuations of the requests ended above run after the unmount; let them
+    // finish while this test still owns the spies and the storage they write to.
+    await outlastTheCommitAndItsEffects();
     endEveryPendingRequest();
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -471,7 +472,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
   };
 
   describe('The session-ended answer is matched exactly, on the code and the description', () => {
-    // Guards: green before and after. FR-002: any other description stays refused.
+    // Guards: green before and after. Any other description stays refused.
     it.each([
       { name: 'lower case', description: 'token is not active' },
       { name: 'upper case', description: 'TOKEN IS NOT ACTIVE' },
@@ -553,7 +554,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         { wall: false, automaticSilentRenew: true, expiresInSeconds: 61, grantScope: 'openid offline_access' },
         refusal(SESSION_ENDED),
       );
-      await outlastTheSettlingFallback();
+      await outlastTheCommitAndItsEffects();
 
       expect(signinRedirect).toHaveBeenCalledTimes(1);
       expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
@@ -578,7 +579,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         answers.token = refusal(description);
         renderApp();
         await settleOnAnOutcome();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectNeverRedirectedAndStillRefused();
       },
@@ -595,7 +596,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         answers.token = refusal(description);
         await waitFor(() => expect(redirected() || notAuthorized() !== null).toBe(true), LADDER);
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectNeverRedirectedAndStillRefused();
       },
@@ -612,7 +613,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         await expect(renewSession()).resolves.toBeUndefined();
         await settleOnAnOutcome();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectNeverRedirectedAndStillRefused();
       },
@@ -630,14 +631,14 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         await waitFor(() => expect(expired.count).toBeGreaterThan(0), SETTLE);
         await waitFor(() => expect(redirected() || notAuthorized() !== null).toBe(true), SETTLE);
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectNeverRedirectedAndStillRefused();
       },
       TEST_TIMEOUT,
     );
 
-    // Guard: green on unfixed. A refused verdict is terminal (spec 051 FR-014);
+    // Guard: green on unfixed. A refused verdict is terminal;
     // a later answer that the session ended must not turn a shut-out screen
     // into a sign-in form.
     it('A screen already shut out is not sent to sign in by a late answer that its session ended', async () => {
@@ -662,7 +663,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       await waitFor(() => expect(renewErrors.count).toBeGreaterThan(0), SETTLE);
       // The gateway's refusal, then the late answer from the event and from auth.error.
       await waitFor(() => expect(redirected() || verdictsLogged().length >= 3).toBe(true), SETTLE);
-      await outlastTheSettlingFallback();
+      await outlastTheCommitAndItsEffects();
 
       expect(signinRedirect).not.toHaveBeenCalled();
       expect(transitions()).not.toContain('expired→redirecting');
@@ -711,7 +712,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       async ({ start }) => {
         await start();
         await settleOnAnOutcome();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expect(signinRedirect).toHaveBeenCalledTimes(1);
         expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
@@ -731,7 +732,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         window.sessionStorage.setItem(REDIRECT_GUARD, String(Date.now()));
         await start();
         await settleOnAnOutcome();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expect(sessionExpiredHeading()).toBeInTheDocument();
         expect(signinRedirect).not.toHaveBeenCalled();
@@ -748,7 +749,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       answers.token = refusal(SESSION_ENDED);
       renderApp({ strict: true });
       await settleOnAnOutcome();
-      await outlastTheSettlingFallback();
+      await outlastTheCommitAndItsEffects();
 
       expect(signinRedirect).toHaveBeenCalledTimes(1);
       expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
@@ -784,7 +785,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
           await renewal;
         }
 
-        // The renewal ended for an outage; the ladder's first attempt comes after the settling fallback.
+        // The renewal ended for an outage; the ladder's first attempt comes after the renewal's failure is classified.
         await waitFor(() => expect(requests()).toBeGreaterThanOrEqual(2), SETTLE);
         expect(signinRedirect).not.toHaveBeenCalled();
         expect(wall.unmounted).toBe(0);
@@ -793,7 +794,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
     );
 
     // Guard: green before and after. The in-flight mark also covers the
-    // restart attempt, the renewal the expired event raced in spec premise 3d(2).
+    // restart attempt, the renewal the expired event raced.
     it('A token that expires while the restart attempt is out makes no second request and sends nobody away', async () => {
       await startManager({ wall: false, automaticSilentRenew: true, expiresInSeconds: -100 });
       window.localStorage.setItem(WAS_AUTHENTICATED, 'true');
@@ -819,7 +820,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         answers.token = answer;
         renderApp();
         await settleOnAnOutcome();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         for (const redirect of redirects) {
           expect(redirect.settled, 'a redirect before any answer was classified').toBeGreaterThanOrEqual(1);
@@ -884,7 +885,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
     );
 
     // Guard: green before and after. A refused verdict stands through expiry
-    // and makes no further request (FR-005's verdict guard).
+    // and makes no further request (the verdict guard).
     it('A wall already refused makes no request and no redirect when its token then expires', async () => {
       await startManager({ wall: true, automaticSilentRenew: true, expiresInSeconds: 3 });
       answers.token = refusal('User disabled');
@@ -894,7 +895,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
       expect(requests()).toBe(1);
 
       await waitFor(() => expect(expired.count).toBeGreaterThan(0), SETTLE);
-      await outlastTheSettlingFallback();
+      await outlastTheCommitAndItsEffects();
 
       expect(requests()).toBe(1);
       expectNeverRedirectedAndStillRefused();
@@ -1170,7 +1171,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
           () => expect(redirected() || verdictsLogged().includes('renewal→interactive')).toBe(true),
           LADDER,
         );
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expect(signinRedirect).not.toHaveBeenCalled();
         expect(transitions()).not.toContain('expired→redirecting');
@@ -1200,7 +1201,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         const requestsAfterLater = requests();
 
         answers.token = revokedClient;
-        await outlast(delayForAttemptMs(1, () => 0.5) + CAUSE_SETTLING_MS + 1_000);
+        await outlast(delayForAttemptMs(1, () => 0.5) + COMMIT_MARGIN_MS + 1_000);
 
         expect(wall.mounted).toBe(mountsWhenRefused);
         expect(requests()).toBe(requestsAfterLater);
@@ -1233,7 +1234,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         endEveryPendingRequest();
         await waitFor(() => expect(renewErrors.count).toBeGreaterThanOrEqual(1), SETTLE);
         await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
-        await outlast(delayForAttemptMs(1, () => 0.5) + CAUSE_SETTLING_MS + 1_000);
+        await outlast(delayForAttemptMs(1, () => 0.5) + COMMIT_MARGIN_MS + 1_000);
 
         expect(notAuthorized()).toBeInTheDocument();
         expect(wall.mounted).toBe(mountsWhenRefused);
@@ -1280,7 +1281,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         for (const request of pending.splice(0)) if (request !== libraryRenewal) request.release(() => grantBody(3600));
         await ladderJoined;
         await waitFor(() => expect(verdictsLogged()).toContain('renewal→recovered'), SETTLE);
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expect(notAuthorized()).toBeInTheDocument();
         expect(wall.mounted).toBe(mountsWhenRefused);
@@ -1325,7 +1326,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         await screen.findByTestId('wall-stand-in', undefined, SETTLE);
         await expect(renewSession()).resolves.toBeUndefined();
         await settle();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         const logged = loggedCauses();
         expect(logged.length).toBeGreaterThan(0);
@@ -1342,7 +1343,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
         answers.token = revokedClient;
         renderApp();
         await waitFor(() => expect(verdictsLogged().length).toBeGreaterThanOrEqual(2), SETTLE);
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         const logged = loggedCauses();
         expect(logged.length).toBeGreaterThanOrEqual(2);
@@ -1426,7 +1427,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         await expect(renewSession()).resolves.toBeUndefined();
         await waitFor(() => expect(redirected() || verdictsLogged().length >= 1).toBe(true), SETTLE);
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectOutcome();
       },
@@ -1454,7 +1455,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         renderApp();
         await settleOnAnOutcome();
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectOutcome();
       },
@@ -1473,7 +1474,7 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         await waitFor(() => expect(expired.count).toBeGreaterThan(0), SETTLE);
         await waitFor(() => expect(redirected() || notAuthorized() !== null).toBe(true), SETTLE);
-        await outlastTheSettlingFallback();
+        await outlastTheCommitAndItsEffects();
 
         expectStillRefused();
       },
