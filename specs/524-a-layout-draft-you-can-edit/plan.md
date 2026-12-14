@@ -2,13 +2,21 @@
 
 **Spec**: [spec.md](./spec.md) | **Tasks**: [tasks.md](./tasks.md) | **Issue**: #3313 | **Branch**: `fix/3313-layout-edit-draft`
 
+**Revision 2** (phase-6 return, 2026-12-14). Revision 1 shipped the row action at `f542d86b`; phase 6 found it loses updates
+(spec *Revision 2*). Sections marked **(revision 2)** are new or replace revision 1's; the rest stands.
+
 ## Summary
 
-Add an **Edit draft** button to the layout row whenever the chain holds a draft. It opens the existing `LayoutEditorDialog` in
-edit mode on that draft's revision number, grid and tiles, without branching. Save then runs the dialog's existing edit path: one
-`PATCH /layouts/{id}/revisions/{n}` with the chain version the dialog re-reads. The change is about twenty lines in one file. It
-mirrors spec 152 US1 on the overlay row, so the twin rows agree again (spec 038 FR-014). No backend, shared-package or
-dialog-behaviour change.
+**Revision 1** added an **Edit draft** button to the layout row whenever the chain holds a draft. It opens the existing
+`LayoutEditorDialog` in edit mode on that draft's revision number, grid and tiles, without branching. Save runs the dialog's
+existing edit path: one `PATCH /layouts/{id}/revisions/{n}` with the chain version the dialog re-reads. It mirrors spec 152 US1
+on the overlay row, so the twin rows agree again (spec 038 FR-014).
+
+**Revision 2** closes the lost update revision 1 introduced. The dialog seeds the designer **once per open from its own first
+fresh read** of the target revision, so the tiles a save carries start from the same read as its version (spec 305 FR-003).
+Later reads update the version only. Save waits for the seed; the designer cannot be changed before it; a target that a fresh
+read shows is no longer a draft blocks Save with a notice; a not-a-draft refusal gets overlays' wording and Reload. Plus the
+phase-6 test and comment fixes. No backend, `apps/shared`, `GridDesigner` or overlay change.
 
 ## Technical context
 
@@ -17,9 +25,9 @@ dialog-behaviour change.
 | Language / framework | TypeScript 5, React 19, Redux Toolkit 2.14 / RTK Query (ADR-0074, ADR-0075) |
 | App | `apps/management-web` (operator console) |
 | Bounded context | LayoutComposition, **UI only**. The service is not touched. |
-| Testing | Vitest + RTL (`pnpm --filter management-web test`); Playwright against the Aspire stack (`e2e/layouts.spec.ts`) |
+| Testing | Vitest + RTL (`pnpm --filter management-web test`), with real RTK Query where freshness is the subject (`createApiStore` + a `fetch` stub, as `LayoutEditorDialogChainRetention.test.tsx`); Playwright against the Aspire stack (`e2e/layouts.spec.ts`) |
 | Performance | Not on any latency path (§IV N/A) |
-| Constraints | No `src/**`, no `apps/shared/**`, no `OverlaysPage` change; `LayoutEditorDialog` behaviour unchanged |
+| Constraints | No `src/**`, no `apps/shared/**`, no overlay file, no `GridDesigner.tsx`, no `test/layoutsPageHarness.tsx`; dialog changes limited to §Code change "Revision 2" |
 
 ## Constitution check
 
@@ -28,10 +36,10 @@ dialog-behaviour change.
 | §II DDD and value objects | N/A. No domain code. |
 | §III Bounded-context isolation | Holds. One app talks to one context's API through the gateway. No project reference changes. |
 | §IV Latency budget | **N/A.** The change is console only: no kiosk-web or shared render code, no service, no message. A draft reaches no wall until it is published, and publishing is unchanged. |
-| §V Spec-driven | This spec. It references spec 038, spec 152, spec 266, spec 273 and ADR-0043, -0113, -0119, -0121, -0143 and -0151. |
-| §VII Observability | Unchanged. The `PATCH` is already traced through the gateway. |
+| §V Spec-driven | This spec. It references specs 038, 152, 266, 273 and 305, and ADR-0043, -0113, -0119, -0121, -0143, -0150 and -0151. |
+| §VII Observability | Unchanged. The `PATCH` and the chain read are already traced through the gateway. |
 | §VIII Trust boundaries | Unchanged. The same endpoint, scope (`sse.layouts.write`) and fab guard. The client adds no new input path; the grid and tiles go through the dialog's existing resolver and the server's existing validation. |
-| §Testing | Red for the new action (R1-R7, E1). Characterisation for what must not move (G1-G9, C1). |
+| §Testing | Revision 1: red R1-R7, E1; characterisation C1, G1-G9. Revision 2: red R8-R14; characterisation C2, C3 and every fixture-edited suite (observed green on `0c125e91` before the fix). Every test edit is declared (§Tests "Declared test edits"). |
 
 **No ADR is needed and none is written** (lane rule). If review concludes that Edit (new draft) should be suppressed while a
 draft is open (spec O1), that reverses spec 038 FR-003 and belongs to a human, not to this slice.
@@ -41,10 +49,13 @@ draft is open (spec O1), that reverses spec 038 FR-003 and belongs to a human, n
 - **Spec 038 `contracts/row-actions.md`** still lists five actions per row. Spec 152 added a sixth to overlays without amending
   it. This spec adds the same sixth to layouts, which restores the twin rule (FR-014) the overlay change had broken. The
   contract's targets, confirmations and badge rules are all unchanged. The contract file is not edited (spec O5).
-- **The precedent is spec 152, not spec 305.** Spec 152 is the change that added Edit draft. On a dialog (which the layout
-  designer still is), it opened the editor with no write and saved through the existing `PATCH` with the version re-read
-  (FR-001, FR-002, FR-011, FR-012). Spec 305 later moved the overlay editor to a route and, with it, seeded from the route's own
-  read. That second step is O2/R1 here and is not taken.
+- **Spec 152 is the precedent for the row action; spec 305 is the precedent for the seed (revision 2).** Revision 1 took spec 152
+  alone and deferred spec 305's seed rule as O2. Phase 6 showed the deferral loses updates, so revision 2 takes it: FR-003 (seed
+  once from the read; later reads update the version only), FR-007 / plan step 3 (a non-draft target: notice, no Save), and
+  should-fix 4 (no editing before the seed). Two deliberate differences, both because a dialog is not a route:
+  - a not-a-draft read **after** the seed also blocks Save (spec [J8]; spec 305 plan step 5 refrained only because its notice
+    replaces the editor);
+  - a seed needs a **fresh** read, not merely a defined `currentData` (spec [J6]; R9 and R10 are the reasons).
 
 ## Messaging
 
@@ -52,6 +63,307 @@ None. `Layout.EditDraft` raises no domain event (`Layout.cs:203-213`), so no int
 invisible to walls until `Publish`, which is unchanged.
 
 ## Code change
+
+### Revision 1 (`72ebd81a` and `0c2f7f6d`, reviewed at `f542d86b`; unchanged by revision 2)
+
+1. **`LayoutsPage.tsx`**: `onEditDraft` beside `onEdit` (`:129-136`), writing nothing; an inline **Edit draft** button between
+   Publish and Edit (new draft) (`:259-264`), `disabled={disabled}` ([J2]); the inline-actions comment covers both edits. The
+   target is captured in state **at click time**, so a background list refetch never changes it. `onEdit` is not refactored.
+2. Not changed: `apps/shared/src/api/layouts.api.ts` (`editDraftRevision` already sends `If-Match`); `onEdit`, the Edit (new
+   draft) gate and its comment (FR-006).
+3. **`layoutEditTarget.ts`**: comment only.
+4. **`useLayoutChain.ts`**: comment only. `refetchOnMountOrArgChange` is load-bearing (C1 pins it).
+
+Detail: Appendix A.
+
+### Revision 2
+
+All in `apps/management-web/src/features/layouts/`. Short *why* comments only; no spec, task or issue numbers in source.
+
+#### 5. `layoutEditor/useDraftSeed.ts` (new): the seed and the not-a-draft verdict
+
+```ts
+export function useDraftSeed(
+  editTarget: LayoutEditTarget | undefined,
+  read: { currentChain: Layout | undefined; chainFetching: boolean; chainFailed: boolean; requestId: string | undefined },
+): { seed: LayoutRevision | undefined; notDraft: boolean };
+```
+
+Invariants (each has a red test and a mutant, §Tests):
+
+1. **Per open.** State is keyed on `` `${layoutIdentifier}/${revisionNumber}` ``; `editTarget === undefined` is no open. A key
+   change resets everything (FR-019). The page always passes through `undefined` between opens.
+2. **Settled** = `currentChain !== undefined && !chainFetching && !chainFailed`.
+3. **The read at the open does not count.** On the render a key becomes current, record `openedOn = settled ? requestId :
+   undefined`. A warm reopen renders the cached read once, settled, before RTK dispatches the forced refetch (`initiate` runs in
+   an effect, `@reduxjs/toolkit` 2.14 `dist/query/react/rtk-query-react.modern.mjs:94`, `:217-238`; `requestId` is set when a
+   request starts, `dist/query/rtk-query.modern.mjs:1000`). A read in flight at the open is not settled, so `openedOn` stays
+   `undefined` and that read counts when it lands (a pending request is never duplicated, `:886`).
+4. **Fresh** = `settled && (openedOn === undefined || requestId !== openedOn)`. A test double with no `requestId` is fresh at its
+   first settled render, which keeps every mocked suite's meaning.
+5. **On a fresh read**, `target = currentChain.revisions.find((r) => r.revisionNumber === editTarget.revisionNumber)`:
+   - `target?.state !== 'Draft'` → `notDraft = true`, latched for the open (a revision never returns to Draft; an absent revision
+     counts, spec [J8]);
+   - otherwise, if there is no seed yet → `seed = target`, latched for the open. Never replaced (FR-015).
+6. **Adjusted during render**, with `useState` and a `setState` only when the state differs: React's "adjusting state when a prop
+   changes" pattern, as `OverlayEditPage.tsx:100-113`. Not a ref (`react-hooks/refs` forbids reading one in render); not an
+   effect (one render would commit the unseeded state, and `react-hooks/set-state-in-effect` would need a suppression, which
+   the lane may not add). Pure: no I/O, no `Date.now()`.
+
+One short *why* comment is warranted at `openedOn` (the warm-reopen render), and nothing else.
+
+#### 6. `layoutEditor/useLayoutChain.ts`
+
+- Also return `requestId`, from the same `useGetLayoutQuery` result (it is the query sub-state's own field; `LayoutsPage.tsx:72`
+  already reads it from `useListLayoutsQuery`). No other code change.
+- **Comment (FR7)**: `:5-9` says the re-read is needed because "the list may simply be behind", which is the premise that let the
+  tiles come from the list. Replace with a line or two: this read is both the seed and the `If-Match` version, because tiles from
+  anywhere else, under a version from here, overwrite whatever that source had missed (ADR-0113). The `currentData` and
+  `refetchOnMountOrArgChange` paragraphs stay.
+
+#### 7. `layoutEditor/useLayoutEditorForm.ts`
+
+- New input `seed: LayoutRevision | undefined`.
+- Edit-mode `defaultValues`: grid and tiles from `seed` when defined (`{ rows: seed.gridRows, cols: seed.gridCols }`,
+  `seed.tiles`), otherwise from `editTarget`; the name from `editTarget`. Memo dependencies `[editTarget, seed]`.
+- The existing reset effect (`:60-62`) then resets the form once per open, when the seed lands, and never on a later read. Correct its
+  comment in the same line.
+- Submit unchanged: `version: currentChain.version` is the latest read (FR-015).
+
+#### 8. `layoutEditor/useSaveGate.ts`
+
+- New **required** input `draftReady: boolean` (the name is fixed: T016 writes it into `LayoutEditorDialogSubmitGuard.test.tsx`'s
+  fixture before the fix).
+- `saveBlocked = isLoading || knownCameras.size === 0 || (isEdit && (currentChain === undefined || chainFetching || chainFailed ||
+  !draftReady))`. One short comment line for the new term. The long existing comment is not rewritten.
+
+#### 9. `LayoutEditorDialog.tsx`
+
+- Destructure `requestId` from `useLayoutChain`; call `useDraftSeed(editTarget, { currentChain, chainFetching, chainFailed,
+  requestId })`.
+- Pass `seed` to `useLayoutEditorForm`, and `draftReady: seed !== undefined && !notDraft` to `useSaveGate`.
+- **FR-017**: wrap `<GridDesigner …/>` in `<fieldset disabled={isEdit && seed === undefined} className="min-w-0">` (Tailwind's
+  preflight already removes the border, margin and padding). `CameraFilterField` and the buttons stay outside it ([J7]).
+- **FR-016**: render `{isEdit && notDraft && <p className="text-sm text-fg-muted">This revision is no longer a draft.</p>}` beside
+  `ChainRecoveryNotice`. A plain paragraph, as `OverlayEditPage.tsx:235-243`. Not `role="alert"`: the four dialog suites query
+  `getByRole('alert')` / `queryByRole('alert')` fourteen times, and the recovery notice owns the dialog's alert.
+- **FR-018**, inline (spec [J9]): `const notDraftRefusal = problemCode(error) === 'LAYOUT_REVISION_NOT_DRAFT';` The fallback is
+  `CONFLICT_FALLBACK` when `staleConflict`, `'This revision is no longer a draft. Reload to see its current state.'` when
+  `notDraftRefusal`, else `'Could not save the layout. Try again.'`; `offerReload={staleConflict || notDraftRefusal}`. Adjust the
+  comment at `:64-67` by one line to cover the not-a-draft case.
+
+#### 10. `LayoutsPage.tsx` (comment only, CR6)
+
+Drop `(spec 266 Q4 default)` from the comment at `:183-186`. `onEditDraft` is unchanged: its grid and tiles are now what the
+disabled designer shows until the read seeds it.
+
+#### 11. `layoutEditor/layoutEditTarget.ts` (comment only)
+
+The grid and tiles are what the designer shows until the dialog's own read seeds it.
+
+#### Edit (new draft) under revision 2
+
+`onEdit` branches, then sets the target with the branch's revision number and the baseline's grid and tiles. The dialog's read is
+cold: the branch's invalidation lands while nobody subscribes, which evicts the entry, and `refetchOnMountOrArgChange` forces a
+read regardless. That read holds the new draft, which the server copied verbatim from the baseline (`Layout.cs:175-183`), so the
+seed equals what the designer already showed. The operator sees no change; the designer is disabled for one read.
+
+In the harness suites (G1, G2) the mocked read is `chain()`, which holds revision 1 only, so a dialog opened through Edit (new
+draft) on revision 2 never seeds: it shows the notice, a disabled designer with the baseline's tiles, and Save unavailable. No
+harness test saves, and none reads the notice; G2 counts the pickers, which are still rendered. The harness is not edited.
+
+### What is deliberately not changed
+
+- `GridDesigner.tsx`, `TileSpanFields.tsx`, `tileView/**`: the designer is disabled from outside.
+- `apps/shared/**`: `problemCode`, `CONFLICT_FALLBACK`, `ChainRecoveryNotice` and `Dialog` are used as they are (O4, O6, O7).
+- `test/layoutsPageHarness.tsx` and the five suites that share it.
+- Overlays, including `OverlayEditPage`'s seed (O8).
+
+## Concurrency (ADR-0043, ADR-0113)
+
+| Layer | What happens on the edit path (revision 2) | Where |
+|---|---|---|
+| Seed | The first fresh read of the target revision, once per open. The version at that moment comes from the same read. | `useDraftSeed` (new), `useLayoutEditorForm` |
+| Cross-request (`If-Match`) | The dialog reads `GET /layouts/{id}` (`refetchOnMountOrArgChange`, `currentData`). Save sends `ifMatch(currentChain.version)`, the latest read. The handler refuses `layout.Version != expectedVersion` with `LAYOUT_REVISION_STALE` (409). | `useLayoutChain.ts`, `useLayoutEditorForm.ts:76`, `layouts.api.ts:149`, `EditDraftRevisionCommandHandler.cs:88-91` |
+| In-transaction (EF token) | Unchanged server-side backstop. | ADR-0113 |
+| Not a draft | A fresh read showing it: notice, Save blocked. A refusal (`LAYOUT_REVISION_NOT_DRAFT`, 409): Reload offered, and the refusal's own refetch then shows the notice. | `useDraftSeed`, `LayoutEditorDialog.tsx`; `EditDraftRevisionCommandHandler.cs:101-103` |
+| Client arithmetic | None. The row's `chain.version` is **not** passed to the dialog (spec 152 FR-012). | |
+| Save before the seed | Blocked: `isEdit && (currentChain === undefined \|\| chainFetching \|\| chainFailed \|\| !draftReady)`. | `useSaveGate.ts` |
+| Retry | None: `PATCH` gets one attempt (ADR-0143). | |
+
+**Walk-throughs, two operators on one draft at version 4:**
+
+| Case | Revision 1 (`f542d86b`) | Revision 2 |
+|---|---|---|
+| A and B both have the designer open; B saves (version 5); A saves | A sends `If-Match 4` → 409 `_STALE`, Reload, grid kept. **Correct.** | Unchanged. |
+| B saves before A clicks Edit draft; A's list still shows the pre-B tiles | A's designer shows the list's tiles; A's read answers version 5; A's save is accepted. **B's edit is lost.** | A's designer is disabled until its read answers version 5, then seeds from it, showing B's tiles. A's save carries them. **Fixed** (R8, procedure step 10). |
+| A saves, then re-clicks Edit draft while A's own post-save refetch is in flight | The designer seeds from the list (pre-save); the version comes from the post-save read. **A's own edit is reverted.** | The read in flight at the open seeds when it lands, with A's saved tiles. **Fixed** (R9). |
+| A opened and cancelled; B saves; A reopens within 60 s | The list (if behind) seeds; the version is fresh. **B's edit is lost.** | The cached read from A's previous open does not seed; the forced refetch does. **Fixed** (R10). |
+| After a `_STALE` refusal A clicks Reload, then Save | Version updated; A's tiles kept; the save reapplies A's change over B's. | Unchanged, by design (spec 305 FR-003; the server's advice "Re-read it and reapply the change"). |
+
+## Tests
+
+Phase 4a colour: **red** for new behaviour; **characterisation (green)** for everything it must not move. The test-writer writes
+all of them first and runs them on the unfixed code. The engineer receives the verbatim output and may not edit any test.
+
+### Revision 1 (C1 at `cab46d05`; R1-R7 and E1 at `03fb1a72`; fix at `72ebd81a`, comments `0c2f7f6d`)
+
+Fixtures, steps and the trap in R7's table: Appendix B.
+
+| ID | File | Test | Colour |
+|---|---|---|---|
+| R1 | `LayoutsPageEditDraft.test.tsx` | `Offers Edit draft on a layout whose only revision is an open draft` | red on `develop` |
+| R2 | same | `Opens the designer on the draft's grid and tiles, not the live revision's` | red on `develop` |
+| R3 | same | renamed in revision 2 (below) | red on `develop` |
+| R4 | same | `Saves onto the same draft once, with the version read back from the server, and never branches` | red on `develop` |
+| R5 | same | `Edits the newest of two open drafts` | red on `develop` |
+| R6 | same | renamed in revision 2 (below) | red on `develop` |
+| R7 | `LayoutsPageArchive.test.tsx` | the shape table: `ACTION_LABELS` gains `'Edit draft'`; `{D}`, `{P,D}`, `{A,D}`, `{D,D}`, `{P,D,D}` gain it | five rows red on `develop` |
+| E1 | `e2e/layouts.spec.ts` | `operator edits a saved layout draft in place, onto the same revision` | red on `develop` (T008, observed) |
+| C1 | `LayoutEditorDialogChainRetention.test.tsx` | `Re-reads the version when reopened on the same layout with nothing invalidated, and keeps Save unavailable until it answers` | characterisation; M6 red |
+| G1-G9 | `LayoutsPage.test.tsx`; `LayoutsPageArchive.test.tsx` outside the table; `LayoutsPageOneChain`, `LayoutsPageUnavailable`, `LayoutsPageRefusals`, `LayoutsPageRetryRecovery`, `LayoutsPageFocusRefetch`; the 13 `LayoutEditorDialog*.test.tsx`; `GridDesigner*`, `gridDesignerModel`, `tileView/*`; `features/overlays/**`; `e2e/layouts.spec.ts` (existing three), `e2e/in-flight-focus.spec.ts` L1/L3, `e2e/kiosk-overlay-tile-view-matches-the-wall.spec.ts` | characterisation |
+
+### Revision 2: red (must be observed failing on `0c125e91` by assertion)
+
+`0c125e91` carries revision 1's fix (`f542d86b`) plus documents only. Every fixture these tests rely on is the one commit A1
+puts in place (below).
+
+| ID | File | Test (sentence name, ADR-0053) | Fixture and steps | Asserts | Red on `0c125e91` because |
+|---|---|---|---|---|---|
+| R8 | `LayoutsPageEditDraft.test.tsx` | `Opens the designer on the draft as the dialog reads it, and saves those tiles, when the list is behind` | list `liveWithDraft` at v4 (draft v2: A, B); read: published v1 + draft v2 **B, A** at v7. Click Edit draft, then Save draft | tile pickers hold B then A; `editDraftMock` called once with `{ L, revisionNumber: 2, version: 7, grid: 1×2, tiles: [B@0,0, A@0,1] }` | the designer seeds from the row: the first picker holds A (`toHaveValue`) |
+| R9 | `LayoutEditorDialogChainRetention.test.tsx` | `Seeds from the re-read, not the cached chain, when the designer is reopened while its own save is still being read back` | GET #1: v7, draft 1 at 1×1. Open on `targetFor(A)`; wait for Save; choose `1×2`, put the camera in tile 1, Save; PATCH #1 answers. `waitFor` GET #2 (the invalidation's refetch), **held**. Close; reopen on a fresh 1×1 `targetFor(A)` (the list is behind). Save is `aria-disabled="true"`. Resolve GET #2: v8, draft 1 at 1×2 | `waitFor` two tile pickers; Save available; its PATCH carries `If-Match: "8"` and `grid: { rows: 1, cols: 2 }` | the reopen seeds from the 1×1 target: one picker |
+| R10 | same | `Seeds from the re-read, not the chain cached at the last open, when the designer is reopened on the same draft` | GET #1: v7, draft 1 at 1×1. Open, wait for Save, close with nothing written and nothing invalidated. Reopen on a 1×1 target; GET #2 (the forced refetch) **held**, then resolved: v8, draft 1 at 1×2 | `waitFor` two tile pickers; PATCH carries `"8"` and grid 1×2 | one picker |
+| R11 | `LayoutsPageEditDraft.test.tsx` | `Blocks Save and says so when the dialog's read shows the draft has already left draft` | list `liveWithDraft` at v4; read: published v1 + **archived** v2 at v7. Click Edit draft | "This revision is no longer a draft." is shown; Save draft is `aria-disabled="true"`; a click calls no mutation | no such text (`getByText` cannot find it) |
+| R12 | same | `Blocks Save and says so when a later read shows the draft left draft while the designer was open, keeping the operator's edits` | read: published v1 + draft v2 (A, B) at v7. Click Edit draft; put A in tile 1. The read becomes archived v1 + **published** v2 at v8 | the notice is shown; Save `aria-disabled="true"`; tile 1 still holds A; a click calls no mutation | no such text |
+| R13 | `LayoutEditorDialogGaps.test.tsx` | `Offers Reload, and does not say Try again, when a save is refused because the revision is no longer a draft` | `editError = { status: 409, data: { title: 'LAYOUT_REVISION_NOT_DRAFT' } }` (no detail); `renderDialog(EDIT_TARGET)` | the alert contains `This revision is no longer a draft. Reload to see its current state.`, a `Reload` button inside it, and no `Try again` | the alert reads `Could not save the layout. Try again.` |
+| R14 | `LayoutEditorDialogChainRetention.test.tsx` | `Keeps the designer unchangeable until the dialog's own read of the draft has answered` | open on `targetFor(A)` with GET #1 **held** | every tile picker and the `1×2` radio are `toBeDisabled()`; resolve GET #1 (v7, draft 1 at 1×1); `waitFor` them `toBeEnabled()`, the picker holding the camera | they are enabled at once |
+
+Notes for the test-writer:
+- R8, R11, R12 and C2 need the page suite's read to change per test and, for R12 and C2, mid-test. Make the read mock a small
+  subscribable state (`useSyncExternalStore`, as `LayoutEditorDialogChainRecovery.test.tsx:37-50`), changed inside `act`.
+- R9 and R10 drive the **real** `useGetLayoutQuery`: the windows they pin are RTK behaviour (a pending refetch keeps
+  `currentData`; a warm reopen renders the cached read once). A mock would only restate the assumption.
+- "Tile pickers" are `getAllByRole('combobox', { name: /camera/i })`, as the file's existing assertions count them; the camera
+  filter is not a combobox. `ChainRetention`'s camera mock has one camera; a 1×2 grid holds it twice (E1 does the same).
+- Read a PATCH's body in the `fetch` stub (`await request.clone().json()`), and its `If-Match` as the file already does.
+- Wait on conditions (`waitFor`, `findBy…`), never on a count of ticks (ADR-0150).
+
+### Revision 2: characterisation (observed green on `0c125e91`, unmodified after)
+
+| ID | File | Test | Asserts | Guards against |
+|---|---|---|---|---|
+| C2 | `LayoutsPageEditDraft.test.tsx` | `Keeps the operator's edits when the chain is read again after the designer has seeded, and saves them under the newer version` | read v7 (draft v2: A, B); click Edit draft; put A in tile 1; the read becomes v8 (draft v2: B, B); pickers hold A, A; Save sends `{ revisionNumber: 2, version: 8, grid 1×2, tiles [A, A] }` | M8 (re-seed on a later read). Green on `0c125e91` because revision 1 never seeds from any read. |
+| C3 | same | `Lays out a live layout with a draft as Publish, Edit draft, Edit (new draft), More actions` | the `{P,D}` row's buttons, by accessible name in DOM order: `['Publish', 'Edit draft', 'Edit (new draft)', 'More actions for Line-1']` | M17. FR4: R7 cannot, because the table sorts. |
+
+### Declared test edits (revision 2)
+
+Made in commit A1 (or A2 for E1), **before** any red test and before the fix, and observed green on `0c125e91`. After that,
+every one passes unmodified. A reviewer checks commit A1's diff against this table hunk by hunk. Nothing outside it changes.
+
+| File | Where | Edit | Kind | Why |
+|---|---|---|---|---|
+| `LayoutsPageEditDraft.test.tsx` | `useGetLayoutQuery` mock; `showing` | The read becomes a subscribable state. `showing(revisions)` sets the list (v4) and the read (v7) to the same revisions; a test may then replace the read. | fixture | The dialog seeds from its read; `layout([], READ_VERSION)` could never seed. |
+| same | R4 | Body and assertion unchanged; its read now carries draft v2 (through `showing`). | fixture, **CR2's rewrite** | R4 asserted the list's tiles under the read's version with a read that knew no revision: the defect. It now asserts the read's tiles, which equal the list's. The case where they differ is R8. |
+| same | R2, R3, R5 | Bodies unchanged; reads through `showing`. | fixture | R5's read must hold both drafts. |
+| same | R3 | Renamed `Opening the designer from Edit draft sends no branch, edit or publish`. | rename (FR7) | The dialog does send its chain read. |
+| same | R6 | Renamed `Edit draft is natively disabled, not aria-disabled, while a publish is in flight on the page`. | rename (FR7) | `disabled` is page-wide; the mutation in flight is a publish. |
+| `LayoutEditorDialogChainRetention.test.tsx` | `chainOf` | Carries the target's draft (revision 1, Draft, 1×1, `CAMERA_ID`) by default, with an optional grid-and-tiles parameter for R9, R10, R14. Existing call sites unchanged. | fixture | The cross-layout test and C1 save after the read. |
+| same | C1 | `await act(async () => { await Promise.resolve(); })` becomes `await waitFor(() => expect(layoutACalls).toBe(2))`. Every assertion unchanged. | wait mechanism (FR6, ADR-0150) | |
+| `LayoutEditorDialogGaps.test.tsx` | `useGetLayoutQuery` mock | `currentData` gains `revisions: [revision 2, Draft, 1×1, CAMERA]` (`EDIT_TARGET`'s draft). | fixture | Two edit-mode tests read the chain; without `revisions` the seed's lookup throws. |
+| `LayoutEditorDialog.test.tsx` | `useGetLayoutQuery` mock | `data` and `currentData` gain `revisions: [revision 2, Draft, 1×2, A with OVERLAY_X, B]` (the `edit` describe's target). | fixture | Two edit tests save. The mock ignores its argument: the `Conflict copy` target (1×1) then seeds 1×2, and the banner test's `OTHER_TARGET` (revision 4) finds no revision and shows the notice with its 1×1 placeholder. Neither reads the designer beyond what still holds (one picker holding `CAMERA_B`; no `role="alert"` from the notice). |
+| `LayoutEditorDialogChainRecovery.test.tsx` | mock factory | The read carries `revisions: [the target's draft]`, mapped in the factory (`state.data && { ...state.data, revisions: [...] }`). `ChainQueryState`, the data literals and the `toStrictEqual` on `chainQueryState.data` stay as they are. | fixture | Retry and Reload tests save after the read. |
+| `LayoutEditorDialogSaveGate.test.tsx` | mock factory | Same mapping. | fixture | Its tests save. |
+| `LayoutEditorDialogChainAnnouncement.test.tsx` | mock factory | Same mapping. | fixture | No test here saves, but every read must carry `revisions`. |
+| `LayoutEditorDialogSubmitGuard.test.tsx` | `open` | Gains `draftReady: true`. Compiles before the fix (a spread property is not excess-checked) and satisfies the new required input after it. | fixture (type) | `useSaveGate`'s new input (§Code change 8). |
+| `e2e/layouts.spec.ts` | E1 | The handler pushes the `PATCH` **request object** synchronously; headers are read after the save with `await patches[0]!.allHeaders()`. | wait mechanism (CR4, FR5) | The asynchronous push raced `toHaveLength(1)`. |
+| same | E1 | `if-match` truthy → `toMatch(/^"\d+"$/)`. | assertion strengthened (FR5) | |
+| same | E1 | `await expect(page.getByRole('alert')).toHaveCount(0)` after the save and after the reload. | assertion added (FR5) | |
+| same | E1 | Remove `// The only e2e that sends a layout PATCH: …` (a claim about the suite) and `// The row offers no way back into the designer on develop; …` (history). The `aria-disabled` *why* comment stays. | comment only (CR5, FR5) | CLAUDE.md comment rule. |
+
+**Not edited, checked**: `LayoutEditorDialogChainRead.test.tsx` (its read is `revisions: []`; the dialog shows the notice; the
+test counts GETs only); `LayoutEditorDialogCameraFilter`, `…Retention`, `…TileView`, `…Token`, `…TokenIdentity` (create mode:
+no seed, no gate, no disabled designer); `test/layoutsPageHarness.tsx` and its five suites (see §Code change, "Edit (new draft)
+under revision 2"); R1, R7; everything in G1-G9 not named above.
+
+### Counterfactuals (revision 2)
+
+Applied to commit C one at a time, run against `LayoutsPageEditDraft`, `LayoutsPageArchive`, the 13 `LayoutEditorDialog*`
+suites, then reverted with `git checkout -- <file>`. Each must turn **at least** its predicted tests red, by assertion. Record the
+**actual** set, extras included. A predicted test that stays green: stop and report; do not strengthen a test after the fact
+without saying so in the PR.
+
+| ID | Mutant | Predicted reds |
+|---|---|---|
+| M1 | `LayoutsPage`: Edit draft calls `onEdit(chain, draft)` (branch, then open) | R3, R4 |
+| M2 | `LayoutsPage`, at the call site: `onEditDraft(chain, { ...(live ?? draft), revisionNumber: draft.revisionNumber })` | **none: equivalent by design** ([J10]). A red here means the row's tiles still reach what is saved or seen after the read: report it. |
+| M2′ | The same call-site mutant on **`f542d86b`** (throwaway worktree, revision 1's tests) | R2 and R4, by assertion; R5 green. Corrects T007's record (FR2: it ran as a `ReferenceError`). |
+| M3 | `LayoutsPage`: target `chain.revisions.find((r) => r.state === 'Draft')` | R5 |
+| M4 | `LayoutsPage`: gate `draft !== undefined && live === undefined` | every page test on a `{P,D}` fixture (R2, R3, R4, R8, R11, R12, C2, C3), R7 `{P,D}` and `{P,D,D}` |
+| M5 | `LayoutsPage`: `unavailable={disabled}` for Edit draft | R6 |
+| M6 | `useLayoutChain`: drop `refetchOnMountOrArgChange` | C1, R10, `LayoutEditorDialogChainRead`'s reopen test |
+| M7 | `LayoutsPage`: gate `draft !== undefined \|\| live !== undefined` | R7 `{P}`, `{P,A}` |
+| M8 | `useDraftSeed`: seed from every fresh Draft read (no latch) | C2 |
+| M9 | `useLayoutEditorForm`: ignore `seed` (grid and tiles from `editTarget` only) | R8, R9, R10 |
+| M10 | `useDraftSeed`: `openedOn` always `undefined` | R10 |
+| M11 | `useDraftSeed`: drop `settled` from *fresh* | R9, R10 |
+| M12 | `useSaveGate`: drop `!draftReady` | R11, R12 |
+| M13 | `LayoutEditorDialog`: drop the not-a-draft notice | R11, R12 |
+| M14 | `useDraftSeed`: set `notDraft` only while there is no seed | R12 |
+| M15 | `LayoutEditorDialog`: drop the fieldset's `disabled` | R14 |
+| M16 | `LayoutEditorDialog`: revert FR-018 (`offerReload={staleConflict}`; the old fallback) | R13 |
+| M17 | `LayoutsPage`: render Edit draft after Edit (new draft) | C3. R7 stays green: FR4's finding, demonstrated. |
+
+Revision 1's table (T007) stands for M1, M3-M7 as run on `f542d86b`; M4's actual reds there were R2, R3, R4 and R7's two rows,
+not R7 alone. Its M2 row is superseded by M2′.
+
+### Existing e2e impact (checked, none breaks)
+
+| Spec | Interaction | Effect of revision 1 and 2 |
+|---|---|---|
+| `in-flight-focus.spec.ts:508-556` (L1) | `{D}` row; Publish held in flight; Publish keeps focus and `aria-disabled` | Edit draft goes natively `disabled` during the hold; focus is on Publish. After the publish the row is `{P}`. **Unaffected.** |
+| `in-flight-focus.spec.ts:558-616` (L3) | `{P}` row; More actions → Revert | No draft, no Edit draft. **Unaffected.** |
+| `kiosk-overlay-tile-view-matches-the-wall.spec.ts:104` | Edit (new draft), then **Open tile view** inside the designer | The designer is disabled until its read answers; Playwright's actionability check waits for the button to be enabled. **Unaffected.** |
+| `layouts.spec.ts` (3 tests) | Publish, `/Published/` badge, race refusal | Never opens an edit. **Unaffected.** |
+| `layouts.spec.ts` E1 | Edit draft, radio, pickers, Save | Click and `selectOption` wait for enabled. Step 1's checked-option text is the same before and after the seed. |
+| `archive-e2e-layouts.teardown.ts` | More actions → Archive | **Unaffected.** |
+
+## Verification (phase 5)
+
+T008 (the develop half) is done and recorded in [verification.md](./verification.md). T009 (the fix half) runs two stacks, one
+at a time, under the lane's stack lock. The **before** stack is a throwaway worktree at commit B: its `apps/` and `src/` equal
+`f542d86b`'s apart from test files, so it is revision 1's code with revision 2's tests. The **after** stack is commit C.
+
+0. On the before stack: E1 green (its revision-2 edits are characterisation), and step 4's probe.
+1. On C: E1 green, and the whole of `e2e/layouts.spec.ts`.
+2. Spec procedure steps 1-9 by hand; step 8's trace from the dashboard (one `PATCH …/revisions/1`, `If-Match` `"N"`, 200; no
+   `POST …/draft`).
+3. Two contexts editing one open draft: the second save is refused `LAYOUT_REVISION_STALE` with Reload and keeps its grid. Then
+   Reload and Save: the reapply is accepted (the designed outcome; recorded, not a finding).
+4. **Spec procedure step 10, the lost-update probe, on C and on the before stack (`f542d86b`'s code).** A's list is held at its pre-B view by
+   replaying A's own list response for later list GETs (`page.route` on the list URL only; the dialog's `GET …/layouts/{id}`
+   passes through), and the probe asserts A's row still reads the pre-B summary before A clicks Edit draft. On C, A's designer
+   shows B's grid and the layout keeps it. On `f542d86b`, A's designer shows the stale grid and B's edit is lost, with no 409.
+
+The verification note quotes both halves and both probe runs. **§IV: N/A — console only.**
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| The freshness rule leans on two RTK 2.14 behaviours (a request id per request; the forced refetch dispatched in an effect) | R9 and R10 drive real RTK, and M10/M11 prove they discriminate. An upgrade that changes either turns them red instead of reopening the window. |
+| Fixture edits blur "unmodified" | Every edit is in the declared table; commit A1 carries them alone and is observed green on `0c125e91` before any red or fix; T023 checks its diff against the table. |
+| The harness's Edit (new draft) dialogs now show the not-a-draft notice (the mock never holds the branched revision) | Recorded (§Code change). No harness assertion reads it; editing the shared harness would touch five guard suites. |
+| `ChainRecoveryNotice` announces "Save is available" after a read that shows the target is not a draft | Pre-existing shared wording, already false when no camera is known. O7. |
+| The overlay twin may keep the windows R9 and R10 close here | O8, suspected and recorded; overlays are out of scope (FR-012). |
+| `LayoutsPage.tsx` is past the 300-line advisory; `LayoutEditorDialog.tsx` grows by about 20 lines | Advisory only (ADR-0084). Not split here. |
+| The shape table edited blind (revision 1's `ACTION_LABELS` trap) | R7's gate was "exactly five rows red" (T004, met). M4 and M7. |
+
+---
+
+## Appendix A: revision 1's code change, as executed in T006
+
+Kept verbatim from revision 1 so T002-T007 stay resolvable. Superseded where §Code change "Revision 2" says so (item 4's comment is
+rewritten by item 6).
 
 ### 1. `apps/management-web/src/features/layouts/LayoutsPage.tsx` (the behaviour)
 
@@ -122,28 +434,11 @@ Two sentences become false:
 
 No code change in either file.
 
-## Concurrency (ADR-0043, ADR-0113)
 
-| Layer | What happens on the new path | Where |
-|---|---|---|
-| Cross-request (`If-Match`) | The dialog reads `GET /layouts/{id}` (`refetchOnMountOrArgChange`, `currentData`). Save sends `ifMatch(currentChain.version)`. The handler refuses `layout.Version != expectedVersion` with `LAYOUT_REVISION_STALE` (409). | `useLayoutChain.ts:37`, `useLayoutEditorForm.ts:76`, `layouts.api.ts:149`, `EditDraftRevisionCommandHandler.cs:88-91` |
-| In-transaction (EF token) | Unchanged server-side backstop. | ADR-0113 |
-| Not a draft any more | `LAYOUT_REVISION_NOT_DRAFT` (409). The dialog shows the server's detail. | `EditDraftRevisionCommandHandler.cs:101-103` |
-| Client arithmetic | None. The row's `chain.version` is **not** passed to the dialog (spec 152 FR-012). | |
-| Save before the read | Blocked: `isEdit && (currentChain === undefined \|\| chainFetching \|\| chainFailed)`. | `useSaveGate.ts:76-77` |
-| Retry | None: `PATCH` gets one attempt (ADR-0143). | |
+## Appendix B: revision 1's test design, as executed in T002-T005 and T007
 
-**Walk-through, two operators on one draft**: A and B both open Edit draft on v2 at chain version 4. B saves (version 5). A
-saves with If-Match 4 and gets 409 `LAYOUT_REVISION_STALE`, with Reload, "Try again" absent, and A's grid kept. **Correct.**
-
-**The residual (spec R1)**: B saves *before A opens the dialog*, while A's list still shows the pre-B tiles. A's dialog reads
-version 5, seeds from the stale row, and A's Save is accepted. The shipped Edit (new draft) path has the same window (its seed is
-the list's live revision). Spec O2 closes it for both. It is recorded for review, not absorbed.
-
-## Tests
-
-Phase 4a colour: **red** for new behaviour; **characterisation (green)** for everything it must not move. The test-writer writes
-all of them first and runs them on the unfixed code. The engineer receives the verbatim output and may not edit them.
+Kept verbatim from revision 1. R3 and R6 are renamed, and R2-R5's read fixture is replaced, by §Tests "Declared test edits".
+The counterfactual table's M2 row is superseded by M2'; M4's actual reds were R2, R3, R4 and R7's two rows.
 
 ### Red: new behaviour (must be observed failing on the unfixed code, by assertion)
 
@@ -254,43 +549,3 @@ invalidated entry was evicted, not because of `refetchOnMountOrArgChange`". So n
 A mutant that turns nothing red means its guard is too weak: stop and report it. Do not strengthen the test after the fact
 without saying so in the PR.
 
-### Existing e2e impact (checked, none breaks)
-
-| Spec | Interaction with a layout row | Effect of an extra inline `Edit draft` |
-|---|---|---|
-| `in-flight-focus.spec.ts:508-556` (L1) | `{D}` row; Publish is held in flight; asserts Publish keeps focus and `aria-disabled` | Edit draft goes natively `disabled` during the hold. Focus is on Publish, not on it, so nothing blurs. After the publish the row is `{P}` and Edit draft unmounts. **Unaffected.** |
-| `in-flight-focus.spec.ts:558-616` (L3) | `{P}` row; More actions → Revert | No draft, so no Edit draft. **Unaffected.** |
-| `kiosk-overlay-tile-view-matches-the-wall.spec.ts:104` | clicks `/edit \(new draft\)/i` on a published wall | The regex does not match "Edit draft". **Unaffected**, even if a leftover draft adds the button. |
-| `layouts.spec.ts` (3 tests) | Publish, `/Published/` badge, race refusal | Never clicks an edit control. **Unaffected.** |
-| `archive-e2e-layouts.teardown.ts` | More actions → Archive menu items | No inline-button lookup. **Unaffected.** |
-| `kiosk-content-security-policy.spec.ts:31`, `kiosk-overlay-tile-view…:85` | `listitem … getByRole('button').click()` | The **kiosk** picker's list, not `LayoutsPage`. **Unaffected.** |
-
-`grep -rn "edit" e2e/layouts.spec.ts` returns nothing, and no e2e locator anywhere matches a bare `/edit/i` on a layout row. The
-Revert-style trap (an e2e encoding the old behaviour, as `in-flight-focus.spec.ts` would have for #3322) does not arise: no e2e
-asserts that a draft row lacks an edit action.
-
-## Verification (phase 5)
-
-Run the spec's *Independent end-to-end test procedure* twice, one Aspire stack at a time (take the lane's stack lock; `docker ps`
-first):
-
-1. **Develop half**: on the tests-only commit (or `origin/develop`), run E1 and quote its red (the `Edit draft` locator timeout).
-   By hand, observe claims 3 and 5: a `{D}` row offers Publish and More actions only; Edit (new draft) → Cancel leaves `{P, D}`
-   with no route back into the designer.
-2. **Fix half**: on the fix commit, run E1 green, then procedure steps 1-9 by hand.
-3. From the Aspire dashboard, record the trace of step 8: one `PATCH /layout-composition/layouts/{id}/revisions/1`, with
-   `If-Match`, answered 200; no `POST …/draft`.
-4. **Conflict, by hand**: two browser contexts open Edit draft on the same draft. The first saves. The second's save is refused
-   `LAYOUT_REVISION_STALE`, with Reload, and its grid is kept.
-
-The verification note quotes both halves. **§IV: N/A — console only.** Not covered: residual R1, which is the subject of O2.
-
-## Risks
-
-| Risk | Mitigation |
-|---|---|
-| R1 stale-seed window | Recorded and scoped (spec). Same as the shipped branch path. Follow-up O2. |
-| The shape table edited blind (the `ACTION_LABELS` trap) | The R7 gate is "exactly five rows red". M4 and M7. |
-| `refetchOnMountOrArgChange` removed later as "redundant" (its comment said so) | Comment corrected (item 4), C1 pins it, M6 proves C1 discriminates. |
-| A test-writer reuses `layoutsPageHarness` and gets a permanently blocked Save | Stated above, with the reason. R4's gate is that `editDraftMock` is **called**, so a blocked Save fails R4 for the wrong reason, visibly. |
-| `LayoutsPage.tsx` is already past the 300-line advisory (ADR-0084) | Advisory only; about 20 lines added. Not split here (that would be a refactor mixed into a fix). |
