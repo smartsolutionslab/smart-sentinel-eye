@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { CONFLICT_FALLBACK } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { store } from '../../app/store';
@@ -139,5 +139,17 @@ describe('LayoutEditorDialog — behaviours the family left unpinned', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not save the layout. Try again.');
+  });
+
+  it('Offers Reload, and does not say Try again, when a save is refused because the revision is no longer a draft', async () => {
+    state.cameras = [CAMERA];
+    state.editError = { status: 409, data: { title: 'LAYOUT_REVISION_NOT_DRAFT' } };
+
+    renderDialog(EDIT_TARGET);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('This revision is no longer a draft. Reload to see its current state.');
+    expect(within(alert).getByRole('button', { name: /reload/i })).toBeInTheDocument();
+    expect(alert.textContent).not.toContain('Try again');
   });
 });
