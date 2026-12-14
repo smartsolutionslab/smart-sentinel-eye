@@ -274,7 +274,7 @@ T018-T020 own disjoint files and are `[P]`. Each appends to a file its A1 task a
 
 ### Phase R2-4: Fix, commit C (frontend-engineer)
 
-- [ ] **T021** [US1] **Seed once from the dialog's own read; block Save on a revision that left draft.**
+- [x] **T021** [US1] **Seed once from the dialog's own read; block Save on a revision that left draft.**
   - **Role**: frontend-engineer. **Colour**: n/a (turns the reds green; characterisation must hold).
   - **Files**: `layoutEditor/useDraftSeed.ts` (new), `LayoutEditorDialog.tsx`, `layoutEditor/useLayoutChain.ts`,
     `layoutEditor/useLayoutEditorForm.ts`, `layoutEditor/useSaveGate.ts`; comment only in `LayoutsPage.tsx` and
@@ -291,7 +291,7 @@ T018-T020 own disjoint files and are `[P]`. Each appends to a file its A1 task a
 
 ### Phase R2-5: Counterfactuals and the branch gate
 
-- [ ] **T022** [P] [US1] **Counterfactuals M1-M17 and M2′.**
+- [x] **T022** [P] [US1] **Counterfactuals M1-M17 and M2′.**
   - **Role**: test-writer. **Files**: none committed. **Colour**: n/a.
   - Apply each mutant in plan §Tests "Counterfactuals (revision 2)" to commit C, one at a time. Run `LayoutsPageEditDraft`,
     `LayoutsPageArchive` and the 13 `LayoutEditorDialog*` suites. Record the **actual** red set, extras included, as one row per
@@ -306,7 +306,7 @@ T018-T020 own disjoint files and are `[P]`. Each appends to a file its A1 task a
     - M2′ turns R2 and R4 red by assertion, and R5 stays green.
     - `git status` is clean afterwards, and the throwaway worktree is gone.
   - **Depends on**: T021.
-- [ ] **T023** [P] [US1] **Branch gate.**
+- [x] **T023** [P] [US1] **Branch gate.**
   - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
   - **Per commit**: in a throwaway worktree, check out A1, A2, B and C in turn. On each, run `pnpm --filter management-web
     typecheck` and `lint`; on A2 also `pnpm typecheck:e2e` and `lint:e2e`; and the test suite. Expected colours: A1, A2 and C
