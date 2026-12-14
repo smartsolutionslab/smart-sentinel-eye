@@ -575,7 +575,7 @@ premise, task or issue number (CLAUDE.md comments rule).
       - `:320`: say what the 400 ms outlasts now, or remove the comment. The wait itself stays as it is.
       - **Proof**: `git diff` shows comment lines only, and the file is 15/15 before and after.
       - Commit as `test(kiosk-web): …`. **Touches**: that one file.
-- [ ] **T036** [US1] (test-writer) **Red: a ladder attempt's rejection is classified with the grant** (plan §Tests, R20 and
+- [x] **T036** [US1] (test-writer) **Red: a ladder attempt's rejection is classified with the grant** (plan §Tests, R20 and
       G6; FR-014). **Colour: red (R20); characterisation (G6 ×2).** In `apps/kiosk-web/src/app/useSessionExpiry.test.ts`, a new
       `describe`, *A ladder attempt's rejection is classified like any other answer*, with R20 and G6 as plan §Tests specifies.
       - The hand-built rejecting double is a **declared exception** to the real-binding rule (spec premise 4b). It is the only
