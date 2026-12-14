@@ -31,7 +31,7 @@ Format: `[ID] [P?] [Story] Description — role. Depends on …`
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] Baseline. Work on a clean tree at the branch tip.
+- [x] **T001** [US1] Baseline. Work on a clean tree at the branch tip.
   - Run `dotnet build -c Release`.
   - Run `dotnet test tests/SystemVariables.Infrastructure.Tests` and `dotnet test tests/Architecture.Tests`, and record the pass counts.
   - If anything is already red, stop and report it.
