@@ -124,6 +124,7 @@ describe('LayoutGrid — leaving an unavailable layout', () => {
       h.lifecycle?.onArchived?.(archivedFrame('cam-1', 1));
     });
     expect(h.navigate).not.toHaveBeenCalled();
+    expect(refetch).toHaveBeenCalledTimes(1);
 
     serve({ data: archived() });
     view.rerender(page());
