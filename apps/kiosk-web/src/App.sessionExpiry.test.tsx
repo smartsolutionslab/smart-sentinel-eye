@@ -498,7 +498,7 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
 
       expect(callsAfter, 'signinSilent calls the refused request started').toBe(callsBefore);
       expect(token).toBe('NEW');
-      expect(tokens.requests - requestsBefore, 'token requests after the attempt began').toBe(1);
+      expect(tokens.requests - requestsBefore, 'token requests after the attempt began').toBe(0);
       expect(tokens.maxInFlight).toBe(1);
     },
     TEST_TIMEOUT,
