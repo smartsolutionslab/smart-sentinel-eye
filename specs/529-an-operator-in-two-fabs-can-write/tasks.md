@@ -86,7 +86,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
   - **Gate**: R1 and C1 are green. The full `shared`, `management-cameras` and `management-web` suites are at T001's counts plus
     commit 1's tests, with only R2-R9 still red.
   - Commit 2: `fix(shared): useAssignedFabs answers no fabs outside an AuthProvider`. Depends on T002.
-- [ ] **T004** [US2] [US3] (test-writer) **T1** into `layouts.fab.test.ts`, and **T2** into `walls.fab.test.ts` (plan, *Type-red*).
+- [x] **T004** [US2] [US3] (test-writer) **T1** into `layouts.fab.test.ts`, and **T2** into `walls.fab.test.ts` (plan, *Type-red*). *(done: T1 and T2 red by assertion ×3, and tsc gives exactly the two excess-`fabId` errors; committed with T005, unmodified; `_lane/red_3310.txt` § T004)*
   Run both files under Vitest on unchanged API code, and run `pnpm --filter @smart-sentinel-eye/shared typecheck`. Do **not**
   commit.
   - **Gate**: T1 and T2 red by assertion (`fabId` is `null`), and C2 and C3 green. `tsc` reports the excess `fabId` property at
@@ -115,7 +115,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
     - `typecheck` and `lint` are clean.
     - The diff touches only `WallForm.tsx`.
   - Commit 5: `fix(management-web): an operator in two fabs chooses the fab of a new wall`. Depends on T003 and T005.
-- [ ] **T008** [US1] [US2] (orchestrator) **Counterfactuals M1-M5 and M7** (plan). Apply each to the fixed code, run the named
+- [x] **T008** [US1] [US2] (orchestrator) **Counterfactuals M1-M5 and M7** (plan). Apply each to the fixed code, run the named *(done: M1, M2, M3, M4 (non-layout half), M5 and M7, each red as predicted; M4's layout half is re-checked with T015; `_lane/green_3310.txt`)*
   files, quote the red, and revert with `git checkout -- <file>`. M4 also runs `WallForm.test.tsx` and `LayoutEditorDialog.test.tsx`,
   to show the crash [J3] prevents.
   - **Gate**: each mutant turns exactly its named tests red (M3: R4 red and R5 green), and `git status` is clean afterwards. A
@@ -133,13 +133,13 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 - [ ] **T010** [US1] [US2] Release-mode check: stop any running AppHost first, or MSB3027 masquerades as a broken build. Then run
   `dotnet build -c Release` on `tests/Integration.Tests`. Also check each of commits 1-6 in turn: `typecheck` and `lint` for the
   three apps (commits 1-5), and the integration build (commit 6). Never use `--no-verify`. Depends on T008 and T009.
-- [ ] **T011** [US1] [US2] *(optional; for when #3465 stalls)* If #3465 has not merged when T010 is done, the orchestrator may
+- [x] **T011** [US1] [US2] *(optional; for when #3465 stalls)* If #3465 has not merged when T010 is done, the orchestrator may *(skipped: #3465 merged at 2026-12-15T03:45Z, so no split PR is needed)*
   open a PR for commits 1-6 alone ("Part of #3310: cameras and walls"). US3 then follows as its own PR. Otherwise skip, and continue
   on one branch.
 
 ## Phase 6: US3, after #3465 (gate, then red, then fix)
 
-- [ ] **T012** [US3] (orchestrator) **Gate: PR #3465 has merged.** Check with `gh pr view 3465 --json state`.
+- [x] **T012** [US3] (orchestrator) **Gate: PR #3465 has merged.** Check with `gh pr view 3465 --json state`. *(met: #3465 MERGED 2026-12-15T03:45Z; the branch was rebased onto develop after #3458, clean)*
   - Run `git fetch origin && git rebase origin/develop`.
   - Re-run T001's three app suites. They must be at the new develop's counts plus this branch's tests, all green.
   - Read the merged `LayoutEditorDialog.tsx`, `useLayoutEditorForm.ts` and `LayoutEditorDialog.test.tsx`. Confirm the Name block
