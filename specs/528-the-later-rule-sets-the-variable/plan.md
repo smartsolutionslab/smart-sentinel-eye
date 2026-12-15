@@ -307,7 +307,7 @@ Before the fix, steps 3 and 4 show `50`, `v0 + 1` and one row. The red tests alr
 
 - **R-tie, R-replay, R-scale, R-deploy**: see the spec. Each is residual and named, and none needs a decision now.
 - **Primary-key rebuild.** *(Corrected in revision 2, N7.)* It holds an `ACCESS EXCLUSIVE` lock for one index build. MigrationRunner
-  runs before `system-variables` starts (ADR-0067, Aspire `WaitFor`).
+  runs before `system-variables` starts (ADR-0067, Aspire `WaitForCompletion`).
   - **The bound comes from the sweep.** Spec 522 bounds the table to about a week of firings, but only once its sweep has run on that
     volume. The sweep runs inside `system-variables` (`VariableValueRequestDedupSweepHostedService`), once at start and then hourly.
     That service starts *after* this migration.

@@ -61,7 +61,7 @@ arrival order. Arrival order equals `createdAt` order because of decisions and d
 succeeds the first time (*R-send*):
 
 1. **Emission order.** The cache sorts each bucket by `CreatedAt` (`InMemoryRuleCache.cs:68`). The producer publishes effects
-   sequentially in that order (`FabEventIngestedV1Handler.cs:62-72`). Wolverine flushes a handler's outgoing envelopes in insertion
+   sequentially in that order (`FabEventIngestedV1Handler.cs:55-65`). Wolverine flushes a handler's outgoing envelopes in insertion
    order, one awaited send at a time (`MessageContext.flushOutgoingMessagesAsync`, decompiled from WolverineFx 6.60.0). That holds
    while each send succeeds. A send that fails is retried in the background (*R-send*).
 2. **One queue.** Both requests go to the one `system-variables.…SystemVariableValueRequestedV1` queue (ADR-0088 queue isolation).
@@ -113,7 +113,8 @@ records one virtual transaction id and one `COMMIT` per request, covering the re
 - Spec 296 T122 asked for this to be observed and recorded, and PR #2707 recorded nothing. Spec 522 left it open. Phase 5 recorded it.
   It also showed that comparing `xmin` cannot decide the question. `SaveChanges` runs inside the transaction that Wolverine's Eager
   middleware began, so EF Core wraps the `UPDATE` in its automatic savepoint (`__EFSavePoint`). The value tuple then carries the
-  subtransaction's xid, which is one or two above the dedup row's, even though both commit together. The criterion that decides is the
+  subtransaction's xid, which differs from the dedup row's (one or two above it in phase 5; xids are cluster-wide, so the gap means
+  nothing), even though both commit together. The criterion that decides is the
   statement log: the dedup `INSERT` and the `UPDATE` share one virtual transaction id, and one `COMMIT` ends it (plan,
   *Verification*, step 5).
 
@@ -129,11 +130,15 @@ records one virtual transaction id and one `COMMIT` per request, covering the re
     every value request fails with `42P10`. This happens on an image-only rollback that skips `Down`, or when an old instance overlaps
     the MigrationRunner.
   - **New binary, old schema.** The `INSERT` names `rule_identifier`, which does not exist, so every value request fails with `42703`.
-  - **Rollback.** An application rollback runs this migration's `Down` first, then starts the old binary.
+  - **Rollback.** *(Corrected after T019.)* The MigrationRunner only migrates forward (`MigrateAsync` with no target), and an old
+    image's runner does not contain this migration, so redeploying old images does not revert it. That is the `42P10` case above.
+    A rollback must stop `system-variables`, run `Down` out of band from the new build (`dotnet ef database update
+    20261025071806_AddIdempotencyResourceVersion` against `system-variables-db`), and only then start the old binary. A `Down` run
+    while the new binary is still up fails every request in between with `42703`.
   - **Both failures are loud, not silent corruption.** Each failing request is logged, and under Wolverine's inherited default it moves
     to the error queue (premise 4, #3438).
   - **Ordering.** The MigrationRunner completes before `system-variables` starts in every environment that exists today: Aspire's
-    `WaitFor` and one instance (ADR-0153). No production deployment exists. No rollback policy exists in the ADRs or the constitution,
+    `WaitForCompletion` (`ServiceDependencies.cs`, via `GateOnMigrations`) and one instance (ADR-0153). No production deployment exists. No rollback policy exists in the ADRs or the constitution,
     and this spec does not write one.
 - **In flight.** The type is sent Inline (ADR-0185), so no outbox copy survives a restart. "In flight" means what the broker holds for
   `system-variables` at the deploy, plus dead letters (≤ 14 days, ADR-0189). Such a request keeps today's key (FR-004), with today's
