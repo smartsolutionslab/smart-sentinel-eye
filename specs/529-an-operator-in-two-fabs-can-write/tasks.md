@@ -81,7 +81,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
 ## Phase 3: Fix, foundational (frontend-engineer; may not edit any test)
 
-- [ ] **T003** [US1-US3] **Foundational.** In `apps/shared/src/hooks/useAssignedFabs.ts`, `auth?.user?.profile?.['groups']` (plan §0),
+- [x] **T003** [US1-US3] **Foundational.** In `apps/shared/src/hooks/useAssignedFabs.ts`, `auth?.user?.profile?.['groups']` (plan §0),
   plus a one-line why. Nothing else.
   - **Gate**: R1 and C1 are green. The full `shared`, `management-cameras` and `management-web` suites are at T001's counts plus
     commit 1's tests, with only R2-R9 still red.

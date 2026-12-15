@@ -16,8 +16,9 @@ const FAB_GROUP_PREFIX = '/fabs/';
  * the result is sorted so a rendered list does not reorder between sign-ins.
  */
 export function useAssignedFabs(): readonly string[] {
+  // `useAuth()` is undefined outside an AuthProvider, which is how most tests mount.
   const auth = useAuth();
-  const claim = auth.user?.profile?.['groups'];
+  const claim = auth?.user?.profile?.['groups'];
 
   return useMemo(() => {
     const groups = Array.isArray(claim) ? claim : typeof claim === 'string' ? claim.split(' ') : [];
