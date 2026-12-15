@@ -577,7 +577,7 @@ older than its version. That is spec 305 FR-003's behaviour on both twins, and c
 | O7 | The shared `ChainRecoveryNotice` announces "The layout was read. Save is available." after a recovered read, whatever else blocks Save. *(Widened in revision 4.)* The recovered read can be a Retry's, an unrequested re-read's (such as a refused Save's own refetch) or Reload's. T032 heard it in Chromium on path (a1), after a refused Save's re-read and after Reload, and on path (b), after Retry (`verification.md`, *Revision 3 delta*). It was already false when no camera is known. From revision 2 it is also false after a read that shows the target is not a draft. After revision 3 a screen reader on these paths hears the notice (status and focus, FR-020, FR-022) **and** this sentence. From revision 4 the focus move itself carries the true sentence (FR-024). Two related findings are folded in: on the refusal path the not-a-draft sentence is announced twice, by the refusal alert and by the notice (E3-6); and the component calls `onReadRecovered` without `RetryBanner`'s `focusIsFree` guard (E3-8). | `apps/shared/src/ui/composites/ChainRecoveryNotice.tsx:200-203`, `:239-242`. **Checked in revision 3: the dialog cannot fix it locally** ([J15]). | Follow-up, `apps/shared`, **filed at PR time**. |
 | O8 | (Suspected, not verified) `OverlayEditPage` seeds from the first defined `currentData` (`OverlayEditPage.tsx:107`), with no settled or fresh check. On a warm or in-flight cache entry that is a previous read: the variants R9 and R10 pin here. | FR-012: overlays do not change in this slice. | Candidate follow-up for the twin (spec 038 FR-014 asks the twins to agree). |
 | O9 | **The twins' later-read lost update** (CR2-2, D2). After the seed, every later read advances the version and keeps the tiles (FR-015, spec 305 FR-003). After `LAYOUT_REVISION_STALE` and Reload (or the overlay twin's equivalent), Save then replaces the other writer's change with no 409. Two operators can now share one layout draft, so the path is more common than when spec 305 accepted it. | It needs a product choice that the specs have not made. Options include: re-seed on Reload and discard the operator's edits; block Save until the operator has seen the other writer's version; or show both. Spec 038 FR-014 requires one answer for both twins. | **Follow-up issue, filed without `agent:ready`.** |
-| O10 | **Seed timing** (CR2-3, CR2-4) and **D3's stale-read race**. `reset(seed)` runs in a passive effect after the commit that unlocks the fieldset (`useLayoutEditorForm.ts:61`), so an input made in between is overwritten. E1 checks `#tile-0-camera` before the seed lands. A first fresh read that predates the target revision latches "not a draft" for the open, which fails safe (C4 pins it). In that race a later read that holds the draft still seeds the designer (`useDraftSeed.ts:45-46`), which then unlocks while Save stays blocked *(found in revision 4, [J17])*. | jsdom's `act` flushes passive effects, so the first cannot be observed red at unit level. The third is the latch C4 characterises; a fix declares an edit to C4. | **One follow-up issue, filed at PR time.** |
+| O10 | **Seed timing** (CR2-3, CR2-4) and **D3's stale-read race**. `reset(seed)` runs in a passive effect after the commit that unlocks the fieldset (`useLayoutEditorForm.ts:61`), so an input made in between is overwritten. E1 checks `#tile-0-camera` before the seed lands. A first fresh read that predates the target revision latches "not a draft" for the open, which fails safe (C4 pins it). In that race a later read that holds the draft still seeds the designer (`useDraftSeed.ts:45-47`), which then unlocks while Save stays blocked *(found in revision 4, [J17])*. | jsdom's `act` flushes passive effects, so the first cannot be observed red at unit level. The third is the latch C4 characterises; a fix declares an edit to C4. | **One follow-up issue, filed at PR time.** |
 | O11 | **E1 fails at sign-in on a cold console.** On a fresh worktree, Vite's dependency optimizer took 3.5 min, logged "optimized dependencies changed. reloading", then "Failed to fetch dynamically imported module …virtual:mf:__mfe_internal__shell__…". E1's first run failed at sign-in on both T009 stacks; the reruns passed (`verification.md`, *Deviations (fix half)*). | The e2e harness or the Vite config (dependency pre-bundling or warm-up), not this slice. | **Follow-up issue, filed at PR time** (no `agent:ready` until someone reproduces it on purpose). |
 
 ### Residual R1, rewritten on the true premise
@@ -774,8 +774,9 @@ component tests in this area mock or stub the API.
       drift apart.
     - Moving focus to a different element changes revision 3's [J12] target, and R15 and R17 pin that target. It is a larger
       change for the same result.
-    - Dropping `role="status"` for a bare `aria-live` would reverse [J11]. It would not help either: a `<p>` without a role is a
-      `paragraph`, on which ARIA 1.2 prohibits naming.
+    - Dropping `role="status"` for a bare `aria-live` would reverse [J11], and that is the reason against it. (A focused `<p>`
+      without a role is usually read by its content, so the name is not what it would lose. ARIA 1.2 also prohibits naming a
+      `paragraph`.) *(Corrected after T042, E4-3.)*
     - The self-reference is one attribute and keeps one source for the text. Setting it only while `notDraft` is equivalent,
       because an empty region's name is empty either way. It is set unconditionally, because the condition adds nothing.
   - **Observed before choosing** (plan §Code change 17 quotes the outputs), on the notice's markup with and without the
@@ -796,6 +797,10 @@ component tests in this area mock or stub the API.
       the target. Accepted: a sentence read twice is the kind of double reading plan §Risks already accepts for focus, and it
       is better than focus on an unnamed "status". Not observable in the tree, and no real screen reader is run (T041,
       *Not covered*).
+    - **On the Retry path the double readings coincide** (T042, E4-3). In one effect pass the text is inserted, which is
+      announced. The notice is focused, which is announced by name and role. And the shared notice queues O7's "The layout
+      was read. Save is available." So a screen reader may say the sentence up to three times and then O7's false line.
+      Accepted for the same reasons, on a path that is rare. O7's own follow-up is where the last line is fixed.
     - Save's description does not double. A node reached through `aria-describedby` is already in a traversal, so its own
       `aria-labelledby` is not followed again. Observed in both engines above; R16 pins it, unmodified.
     - No test or e2e queries a `status` by name (`grep`: only unscoped `getByRole('status')` in suites that do not render this
@@ -803,7 +808,7 @@ component tests in this area mock or stub the API.
 - **[J17] (revision 4) The `useDraftSeed` comment does not use the disposition's wording.** E3-4 asked for "later reads never
   re-seed, they can only latch `notDraft`". That is false in the case C4 exercises. A first fresh read without the revision
   latches `notDraft`, and a later read that holds the draft then **seeds** the designer (`seed ??= target`,
-  `useDraftSeed.ts:46`). That is the first seed, not a re-seed. The comment therefore says the seed comes from the first fresh
+  `useDraftSeed.ts:47`). That is the first seed, not a re-seed. The comment therefore says the seed comes from the first fresh
   read that holds the revision as a draft, that no later read re-seeds it, and that any fresh read can latch `notDraft`. The
   consequence (the designer unlocks while Save stays blocked) belongs to D3's race and is added to O10, not fixed here. The
   same file's `:37` comment also runs past 120 columns (126) and was added on this branch (revision 2), so D4 reflows it

@@ -319,7 +319,7 @@ the file changes:
 >
 ```
 
-- A line comment between JSX attributes has a precedent in the same file (`:173`, on `onReadRecovered`). The comment line is
+- A line comment between JSX attributes has a precedent in the same file (`:175`, on `onReadRecovered`). The comment line is
   111 columns at its indentation.
 - It is unconditional. Setting it only while `notDraft` is equivalent, because an empty region's name is empty either way
   ([J16]).
@@ -792,7 +792,7 @@ as the app's tree.
 | (Revision 3) Focusing a `role="status"` region can make some screen readers read its sentence twice: once as the announcement and once on focus | Accepted. Spec 429's recovered heading has the same shape alongside its own "Loaded." announcement; twice is better than silence, or than landing on a blocked Save. The Retry path is rare (a refused read, then a revision that left draft meanwhile). |
 | (Revision 3) The `sr-only` swap is invisible to jsdom (M30) | T032 reads Chromium's tree and takes a screenshot of a normal open. |
 | (Revision 3; *widened in revision 4*) `ChainRecoveryNotice` still says "Save is available." while "not a draft" blocks Save. That happens on a Retry recovery (path (b)) and, as T032 observed, on path (a1): after a refused Save's own re-read and after Reload | O7, filed at PR time, with E3-6 and E3-8 folded in. The notice is announced and focused, and Save's description states the truth ([J15]). From revision 4 the focus move itself carries the sentence (FR-024) |
-| (Revision 4) A screen reader may speak the notice's name as well as its content when the region announces, reading the sentence twice. ARIA 1.2's `aria-atomic` presents an atomic region "including the author-defined live region label if one exists", and `status` is atomic by default | Accepted, as the focus double reading above is (spec [J16]). Any fix that names the region has this property; only a different, non-live focus target would avoid it, and [J12] pins the target. Not observable in the tree; no real screen reader is run (T041, *Not covered*) |
+| (Revision 4) A screen reader may speak the notice's name as well as its content when the region announces, reading the sentence twice. ARIA 1.2's `aria-atomic` presents an atomic region "including the author-defined live region label if one exists", and `status` is atomic by default | Accepted, as the focus double reading above is (spec [J16]). Any fix that names the region has this property; only a different, non-live focus target would avoid it, and [J12] pins the target. Not observable in the tree; no real screen reader is run (T041, *Not covered*). On the Retry path the two double readings coincide with O7's queued line, so the sentence may be said up to three times and then O7's false line (T042, E4-3) |
 | (Revision 4) The self-reference is the repo's first, and a later edit could drop `role="status"` and leave a name on a `paragraph`, which ARIA prohibits | R15 goes red if the role is dropped (M19), and R20 goes red if the name is (M31). A comment on the attribute says why it is there |
 | (Revision 4) Only Chromium is observed; WebKit and Gecko may treat the `sr-only` toggle differently (E3-5) | Accepted in phase 6. Recorded as not covered |
 | (Revision 3) D7's `:79` correction rests on reading the line, not on the reviewer's verbatim text | Marked as an assumption in §Code change 16; T033's delta review confirms it. |
