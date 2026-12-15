@@ -333,7 +333,7 @@ function, and T009's interactive branch relies on T008's transition-aware recove
 
 ## Phase 5: QA (phase 6)
 
-- [ ] **T012** [US1, US2, US3] (frontend-reviewer, security-reviewer) Review the diff, the two test files, T002's harness completion
+- [x] **T012** [US1, US2, US3] (frontend-reviewer, security-reviewer) Review the diff, the two test files, T002's harness completion
       and T013's and T014's harness changes, against plan §Phase 6 reviewers, including A7, A8 and §2g's single flight. Resolve every finding, or accept it
       in writing. Depends on T010. Can run alongside T011.
       - **Ran at `2d86eb9f`** (`.claude/worktrees/_lane/review_3304.md`): no blocker. Its dispositions are revision 4, T019 to T028.
@@ -354,6 +354,9 @@ function, and T009's interactive branch relies on T008's transition-aware recove
         revision 7, T049 to T060. Some findings are accepted in writing; the rest are resolved only once revision 7 lands.
       - **Before ticking**: T059 (frontend, revision-7 delta) and T060 (security, T055 alone), with every finding resolved or
         accepted in writing. Depends on T059 and T060.
+      - **T059 and T060 ran at `d29d41a8`.** Neither found a blocker. T059's I-1 is resolved by T058's recorded result, and its
+        nits are accepted in writing or carried to F19 and F20. T060 passed; its SEC7-N1 is carried to F20. The dispositions are
+        in `_lane/review_3304.md`.
 
 ## Phase 6 return: revision 4
 
@@ -996,10 +999,10 @@ The engineer receives the verbatim output of T049, T050 and T053 as the brief. *
         - the wording of plan §Follow-ups, *PR wording* (CR7-5, SEC-2).
 
       Depends on T057.
-- [ ] **T059** [US2, US3] (frontend-reviewer) **Delta review of revision 7 only** (plan §Phase 6 reviewers, `frontend-reviewer`,
+- [x] **T059** [US2, US3] (frontend-reviewer) **Delta review of revision 7 only** (plan §Phase 6 reviewers, `frontend-reviewer`,
       *(revision 7)* items). Review the diff from `54c9639c` to T058's head, and nothing before it. Resolve every finding, or
       accept it in writing in `_lane/review_3304.md`. Depends on T058. Can run alongside T060.
-- [ ] **T060** [US3] (security-reviewer) **One narrow item: T055** (plan §Phase 6 reviewers, `security-reviewer`, *(revision 7)*).
+- [x] **T060** [US3] (security-reviewer) **One narrow item: T055** (plan §Phase 6 reviewers, `security-reviewer`, *(revision 7)*).
       T055 gates the ladder's `.catch` hand-off to `beginReauthentication`, and the success branch's verdict clear. Check that:
       - a dropped answer is one the newer attempt also receives, or asks for again;
       - a refusal still reaches FR-010's guard;
