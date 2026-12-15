@@ -736,7 +736,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-4: Fix, commit C4 (frontend-engineer)
 
-- [ ] **T037** [US1] **The notice names itself.**
+- [x] **T037** [US1] **The notice names itself.**
   - **Role**: frontend-engineer. **Colour**: n/a (it turns R20 green; everything else must hold).
   - **Files**: `LayoutEditorDialog.tsx` only.
   - Implement plan §Code change 17 exactly, and nothing else: `aria-labelledby={NOT_DRAFT_NOTICE_ID}` on the notice, with its
@@ -753,7 +753,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-5: Comments, commit D4 (frontend-engineer)
 
-- [ ] **T038** [US1] **E3-3 and E3-4: comments that describe the latch.**
+- [x] **T038** [US1] **E3-3 and E3-4: comments that describe the latch.**
   - **Role**: frontend-engineer. **Colour**: n/a (comment only).
   - **Files**: `layoutEditor/useSaveGate.ts`, `layoutEditor/useDraftSeed.ts`.
   - Make exactly the three edits in plan §Code change 18, with the text given there. Every changed line is a comment line,
@@ -771,7 +771,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-6: Counterfactuals and the branch gate
 
-- [ ] **T039** [P] [US1] **Counterfactuals M31 and M32.**
+- [x] **T039** [P] [US1] **Counterfactuals M31 and M32.**
   - **Role**: test-writer. **Files**: none committed. **Colour**: n/a.
   - Apply each mutant in plan §Tests "Counterfactuals (revision 4)" to D4, one at a time. Run
     `pnpm --filter management-web exec vitest run src/features/layouts` (36 files, 236 tests), and record the **actual** red
@@ -783,7 +783,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
       PR.
     - `git status` is clean afterwards.
   - **Depends on**: T038.
-- [ ] **T040** [P] [US1] **Branch gate.**
+- [x] **T040** [P] [US1] **Branch gate.**
   - **Role**: orchestrator. **Files**: none. **Colour**: n/a.
   - **Per commit**, in a throwaway worktree: check out A4, B4, C4 and D4 in turn. On each, run `pnpm --filter management-web
     typecheck`, `lint` and `test`. The expected colours and counts are the table above: A4, C4 and D4 green, and B4 with
