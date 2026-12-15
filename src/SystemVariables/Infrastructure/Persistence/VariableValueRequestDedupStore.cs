@@ -20,15 +20,18 @@ public sealed class VariableValueRequestDedupStore(
     private static readonly Guid NoRule = Guid.Empty;
 
     public Task<bool> TryReserveAsync(
-        FabIdentifier fab, string variableName, Guid causingEventIdentifier, CancellationToken cancellationToken) =>
-        ReserveAsync(fab, variableName, NoRule, causingEventIdentifier, cancellationToken);
+        FabIdentifier fab,
+        string variableName,
+        Guid causingEventIdentifier,
+        CancellationToken cancellationToken) =>
+        TryReserveAsync(fab, variableName, rule: NoRule, causingEventIdentifier: causingEventIdentifier, cancellationToken);
 
-    public Task<bool> TryReserveAsync(
-        FabIdentifier fab, string variableName, Guid rule, Guid causingEventIdentifier, CancellationToken cancellationToken) =>
-        ReserveAsync(fab, variableName, rule, causingEventIdentifier, cancellationToken);
-
-    private async Task<bool> ReserveAsync(
-        FabIdentifier fab, string variableName, Guid rule, Guid causingEventIdentifier, CancellationToken cancellationToken)
+    public async Task<bool> TryReserveAsync(
+        FabIdentifier fab,
+        string variableName,
+        Guid rule,
+        Guid causingEventIdentifier,
+        CancellationToken cancellationToken)
     {
         Ensure.That(fab).IsNotNull();
         Ensure.That(variableName).IsNotNull().IsNotNullOrWhiteSpace();
