@@ -90,9 +90,9 @@ Automation has no folder under `src/Shared.Contracts`. The three request contrac
 
 | Event | Contract file | Publishing code |
 |---|---|---|
-| `SystemVariableValueRequestedV1` | `src/Shared.Contracts/SystemVariables/SystemVariableValueRequestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:164` |
-| `OverlayHighlightRequestedV1` | `src/Shared.Contracts/LayoutComposition/OverlayHighlightRequestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:180` |
-| `WallSceneSwitchRequestedV1` | `src/Shared.Contracts/LayoutComposition/WallSceneSwitchRequestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:196` |
+| `SystemVariableValueRequestedV1` | `src/Shared.Contracts/SystemVariables/SystemVariableValueRequestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:157` |
+| `OverlayHighlightRequestedV1` | `src/Shared.Contracts/LayoutComposition/OverlayHighlightRequestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:174` |
+| `WallSceneSwitchRequestedV1` | `src/Shared.Contracts/LayoutComposition/WallSceneSwitchRequestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:190` |
 
 For orientation (outside Automation), their handlers are `src/SystemVariables/Application/EventHandlers/SystemVariableValueRequestedV1Handler.cs:40`, `src/LayoutComposition/Application/EventHandlers/OverlayHighlightRequestedV1Handler.cs:21` and `src/LayoutComposition/Application/EventHandlers/WallSceneSwitchRequestedV1Handler.cs:37`. `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:55` also handles the first, `:48` the second and `:60` the third.
 
@@ -100,7 +100,7 @@ For orientation (outside Automation), their handlers are `src/SystemVariables/Ap
 
 | Event | Contract file | Handler |
 |---|---|---|
-| `FabEventIngestedV1` | `src/Shared.Contracts/EventIngestion/FabEventIngestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:48` |
+| `FabEventIngestedV1` | `src/Shared.Contracts/EventIngestion/FabEventIngestedV1.cs` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:41` |
 
 ## Repositories and services
 
