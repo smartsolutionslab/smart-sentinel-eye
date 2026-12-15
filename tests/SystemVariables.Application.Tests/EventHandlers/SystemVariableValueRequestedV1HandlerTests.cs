@@ -304,11 +304,11 @@ public class SystemVariableValueRequestedV1HandlerTests
             .ShouldNotBe(badName.Entries.ShouldHaveSingleItem().Message);
     }
 
-    // ---- spec 528: the dedup key names the rule ----
+    // ---- the dedup key names the rule ----
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    // Built from the wire shape so it compiles before the contract has a Rule member.
+    // Built from the wire shape, so the test crosses the JSON join the rule travels over.
     private static SystemVariableValueRequestedV1 FromWire(
         string name, string value, Guid causing, Guid rule, EventMetadata metadata) =>
         JsonSerializer.Deserialize<SystemVariableValueRequestedV1>(
@@ -345,6 +345,9 @@ public class SystemVariableValueRequestedV1HandlerTests
 
         munich.Value.ShouldBeOfType<VariableValue.NumberValue>().Value.ShouldBe(75);
         dedup.ReservedByRule.Count.ShouldBe(2);
+        dedup.ReservedByRule.ShouldBe(
+            [("munich", "oeeLine1", ruleA, causing), ("munich", "oeeLine1", ruleB, causing)],
+            ignoreOrder: true);
     }
 
     [Fact]
