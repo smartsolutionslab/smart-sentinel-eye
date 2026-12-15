@@ -370,6 +370,40 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         switchRefused.StatusCode.ShouldBe(HttpStatusCode.NotFound, await BodyAsync(switchRefused));
     }
 
+    // ---- a multi-fab operator names the fab of a new wall ---------------------
+
+    [Fact]
+    public async Task A_multi_fab_operator_naming_one_of_their_fabs_creates_a_wall_in_it()
+    {
+        using var layouts = await aspire.CreateAuthenticatedClientAsync(
+            "layout-composition", MultiFabOperator, MultiFabOperatorPassword);
+        var a = await PublishedLayoutAsync(layouts, "dresden");
+        var b = await PublishedLayoutAsync(layouts, "dresden");
+
+        var created = await layouts.PostAsJsonAsync("/walls?fabId=dresden", new { name = UniqueName(), scenes = new[] { a, b } });
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
+        var wall = await created.Content.ReadFromJsonAsync<Guid>();
+        var fetched = await layouts.GetAsync($"/walls/{wall}");
+        fetched.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(fetched));
+        (await fetched.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fab").GetString().ShouldBe("dresden");
+    }
+
+    [Fact]
+    public async Task A_multi_fab_operator_naming_no_fab_cannot_create_a_wall()
+    {
+        using var layouts = await aspire.CreateAuthenticatedClientAsync(
+            "layout-composition", MultiFabOperator, MultiFabOperatorPassword);
+        var a = await PublishedLayoutAsync(layouts, "dresden");
+        var b = await PublishedLayoutAsync(layouts, "dresden");
+
+        var refused = await CreateWallAsync(layouts, UniqueName(), [a, b]);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
+        (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("title").GetString()
+            .ShouldBe("LAYOUT_FAB_REQUIRED");
+    }
+
     // ---- US1-15: editing scenes moves the pointer -----------------------------
 
     [Fact]
