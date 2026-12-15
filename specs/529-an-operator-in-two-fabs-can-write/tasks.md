@@ -130,7 +130,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
     --verify-no-changes` passes. **Running** them is T016's, on the stack. CI shard-1 and shard-2 run them too.
   - Commit 6: `test(integration): an operator in two fabs names the fab on camera corrections and wall creation`. Depends on T001
     and is independent of T002-T008.
-- [ ] **T010** [US1] [US2] Release-mode check: stop any running AppHost first, or MSB3027 masquerades as a broken build. Then run
+- [x] **T010** [US1] [US2] Release-mode check: stop any running AppHost first, or MSB3027 masquerades as a broken build. Then run *(done: Release build of tests/Integration.Tests 0 errors, 70 advisory warnings (S107/S138/S104 only); commits 1-5 and 7 pass typecheck and lint for the three apps)*
   `dotnet build -c Release` on `tests/Integration.Tests`. Also check each of commits 1-6 in turn: `typecheck` and `lint` for the
   three apps (commits 1-5), and the integration build (commit 6). Never use `--no-verify`. Depends on T008 and T009.
 - [x] **T011** [US1] [US2] *(optional; for when #3465 stalls)* If #3465 has not merged when T010 is done, the orchestrator may *(skipped: #3465 merged at 2026-12-15T03:45Z, so no split PR is needed)*
@@ -153,7 +153,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
     - C7 and C8 are green.
     - `typecheck` and `lint` are clean.
   - Commit 7: `test(management-web): an operator in two fabs names the fab of a new layout (red)`. Depends on T012.
-- [ ] **T014** [US3] Create `layoutEditor/useNewLayoutFab.ts` and `layoutEditor/NewLayoutFabField.tsx`. Make the three edits to
+- [x] **T014** [US3] Create `layoutEditor/useNewLayoutFab.ts` and `layoutEditor/NewLayoutFabField.tsx`. Make the three edits to *(done: 031f1f35)*
   `LayoutEditorDialog.tsx`, and the create-branch edit to `useLayoutEditorForm.ts`, per plan §4.
   - **Gate**:
     - R10-R14, C7 and C8 are green.
@@ -161,7 +161,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
     - The full `management-web` suite is green, and `typecheck` and `lint` are clean.
     - The diff outside the four named files is empty.
   - Commit 8: `fix(management-web): an operator in two fabs chooses the fab of a new layout`. Depends on T013.
-- [ ] **T015** [US3] (frontend-engineer) **Counterfactuals M6, M8 and M9** (plan), quoted and reverted. M6 was already observed as
+- [x] **T015** [US3] (frontend-engineer) **Counterfactuals M6, M8 and M9** (plan), quoted and reverted. M6 was already observed as *(done: M4, M6, M8, M9 red as predicted; `_lane/green_3310.txt`)*
   T1 in T004, so re-running it is optional.
   - **Gate**: as in T008. Then confirm that each of commits 7 and 8 passes `typecheck` and `lint` on its own. Depends on T014.
 
