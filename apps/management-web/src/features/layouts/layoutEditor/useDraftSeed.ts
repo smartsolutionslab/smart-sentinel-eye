@@ -20,8 +20,9 @@ const NOT_OPEN = { seed: undefined, notDraft: false } as const;
 
 /**
  * Seeds the designer once per open, from the dialog's first fresh read that holds the revision as a draft. No later
- * read re-seeds it, and any fresh read can latch `notDraft`. The version Save sends follows every read, outside this
- * hook (ADR-0113). Adjusts state during render, as `OverlayEditPage`: an effect would commit one unseeded render.
+ * read re-seeds it, and any fresh read can latch `notDraft`. The version Save sends follows every successful read,
+ * outside this hook (ADR-0113). Adjusts state during render, as `OverlayEditPage`: an effect would commit one unseeded
+ * render.
  */
 export function useDraftSeed(editTarget: LayoutEditTarget | undefined, read: DraftRead) {
   const { currentChain, chainFetching, chainFailed, requestId } = read;
