@@ -934,3 +934,251 @@ survive a reboot**: T009's scripts were lost that way.
   `ignored: true` is not observed.
 - **Chromium only.**
 - **Latency.** None was measured or claimed: §IV N/A, console only.
+
+---
+
+## Revision 4 delta: the notice's name (T041)
+
+**PASS.** One stack at D4 (`d7e33ed0`), booted from a throwaway worktree. T032's probe was rerun once with the two soft
+expects plan §Verification "Revision 4" adds, and all five cases are green. The notice Retry focuses is now named by its own
+sentence, through `aria-labelledby`. While it is empty its name is `""` and it stays in the tree. Save's description is the
+sentence once.
+
+**§IV: N/A — console only.**
+
+| | Gate (T041) | Observed | |
+|---|---|---|---|
+| Probe | all five cases green | `5 passed (33.0s)`, exit 0 | **PASS** |
+| (b) A Retry that recovers into a revision that left draft | the focused node is the notice; its name is "This revision is no longer a draft."; its `name.sources` show `aria-labelledby` | focused: `role: status`, **`name: "This revision is no longer a draft."`**. The first source is `relatedElement`, `attribute: aria-labelledby`, `attributeValue` `layout-not-draft-notice`; `aria-label` and `title` are `superseded`. T032 recorded `name: ""` here | **PASS** |
+| (c) a normal Edit draft open | the empty notice's name is `""`; still `ignored: false` | `name: ""`, `ignored: false`, in `getFullAXTree`, `live: polite`; no `StaticText` children; Save has no description | **PASS** |
+| (a1) a refused Save, then Reload | Save's description is the sentence, once | `description: "This revision is no longer a draft."` after the refusal and again after Reload. The notice is named by the sentence too | **PASS** |
+| (a2) Edit draft from a held list | the same | the same | **PASS** |
+| (b), Save | the same | the same | **PASS** |
+| (b-control) the same Retry, nothing published | (T032's control, unchanged) focus lands on Save | focused: `button` "Save draft"; the notice's name is `""` | **PASS** |
+| (c-busy) (T032's, unchanged) | `busy` while the seed is awaited, gone after | `busy: {"type":"boolean","value":1}` while waiting; absent once seeded | **PASS** |
+
+### Findings
+
+- **The latched notice also exposes a `labelledby` relation, to itself.** Its property list gains
+  `{"name":"labelledby","value":{"type":"nodeList","relatedNodes":[{"backendDOMNodeId":…,"idref":"layout-not-draft-notice","text":"This revision is no longer a draft."}]}}`
+  in (a1), (a2) and (b). The empty notice in (c), (c-busy) and (b-control) lists no `labelledby` property. `live`, `atomic`
+  and `relevant` are as T032 recorded them in every case.
+- **O7 still sounds.** "The layout was read. Save is available." is the recovery region's text on (a1), after the refused Save
+  and after Reload, and on (b), while Save is blocked. On (a2) it is empty. This is unchanged from T032 and not in revision 4's
+  scope.
+- **Focus order on (b) is unchanged.** Retry, then the notice, 0.6 ms apart, with nothing in between (excerpt below).
+- **Both Retry captures are scrolled sideways; the cause is not established.** In `b-retry-left-draft-dialog.png` and
+  `b-control-retry-draft-dialog.png`, the dialog's content is scrolled about 100 px to the left. The left edge of the heading,
+  the inputs and the `1×1` grid button is cut off, and `3×3` is in view. T032's two captures of the same cases are not
+  scrolled, and neither are this run's (a1), (a2) and (c).
+  - (b-control) never latches the notice: it is empty and `sr-only` there, and focus goes to Save. So the scroll goes with
+    the Retry path, not with the notice's new attribute.
+  - No probe case asserts horizontal scroll, and no stack was left to investigate it. It is recorded, not attributed.
+
+### How
+
+**Code under test.** A throwaway worktree at D4, with packages installed and a Debug build of the AppHost. It was removed at
+01:45:58Z (`git worktree remove --force`).
+
+```sh
+git worktree add .claude/worktrees/3313-after4 d7e33ed0 --detach
+pnpm install --frozen-lockfile
+dotnet build src/AppHost/SmartSentinelEye.AppHost.csproj -c Debug   # with ~/.dotnet first on PATH (see Deviations)
+```
+
+D4 carries C4's attribute (`LayoutEditorDialog.tsx:161`, `aria-labelledby={NOT_DRAFT_NOTICE_ID}`).
+`git diff --stat 1c6ad565 d7e33ed0 -- src/ deploy/` is empty, so the services are the ones T032 booted.
+
+**Stack.** Each boot used T032's command, on fresh containers:
+`ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true dotnet run --no-build --project src/AppHost/SmartSentinelEye.AppHost.csproj -- PersistentStack=false ScenarioSimulator=false`.
+
+| Boot | Started | Healthy (Aspire MCP `wait_for_resources`: keycloak, rabbitmq, identity, camera-catalog, overlay-designer, layout-composition, api-gateway, management-web) | PIDs (`dotnet run` / AppHost) | SIGTERM to AppHost | Gone |
+|---|---|---|---|---|---|
+| 1 | 01:09:22Z | never: `migrations` exited 1, and every service waiting on it went `FailedToStart`, identity, camera-catalog, overlay-designer and layout-composition among them (see *Deviations*) | 10264 / 10299 | 01:42:00Z | 01:42:13Z: no `3313-after4` process, none of its containers |
+| 2 (warm-up, probe) | 01:42:22Z | before 01:42:57Z | 16050 / 16086 | 01:44:21Z | 01:44:36Z: no `3313-after4` process, no `usvc-dev` container, nothing listening on 5180 |
+
+Only boot 2 produced a probe run. Neither boot's containers were left afterwards (`docker ps -a`). The one remaining exited
+container, `tunnel-proxy-4d4eeb46-…` ("Exited (255) 9 hours ago"), predates both boots and was not touched.
+
+**Lane lock.**
+- Taken on the first try at 01:09:13Z: `mkdir _lane/stack.lock`, owner `3313-verify-r4 2026-12-15T01:09:13Z`. Nobody held it.
+- Released at 01:44:40Z, with the owner still mine.
+- That makes the window 01:09:13Z-01:44:40Z, of which boot 1 and the host's sleep took 01:09:22Z-01:42:13Z.
+
+**Warm-up.** T032's throwaway warm-up spec loaded the console, signed in and opened the layout dialog
+(01:42:57Z-01:43:32Z, passed). Vite's optimizer reloaded during it, as spec O11 records. management-web's console log, local
+time (UTC+1):
+
+```
+2:43:03 AM [vite] (client) dependencies optimized: @microsoft/signalr, @radix-ui/react-alert-dialog, @radix-ui/react-dialog, @radix-ui/react-dropdown-menu, @radix-ui/react-select, @radix-ui/react-slot, clsx, react-rnd, zod
+2:43:03 AM [vite] (client) optimized dependencies changed. reloading
+```
+
+Nothing was optimised after that.
+
+**Probe.** T032's `zz-verify3313-a11y.spec.ts`, from
+`/private/tmp/claude-502/s/913320375710/scratchpad/verify3313r3/scripts/`. It survived, so it was reused rather than rewritten,
+and copied to `…/verify3313r4/scripts/` and from there into the worktree's `e2e/`. It was never committed. The diff against
+T032's copy:
+
+```diff
+9c9
+< const OUT = '/private/tmp/claude-502/s/913320375710/scratchpad/verify3313r3';
+---
+> const OUT = '/private/tmp/claude-502/s/913320375710/scratchpad/verify3313r4';
+264a265
+>   expect.soft(s.notice?.name?.value).toBe('');
+458a460
+>   expect.soft(focusedNotice?.name?.value).toBe(NOTICE);
+```
+
+- Line 265 is in (c), and line 460 is in (b).
+- `name.sources` for every focused node was already logged by T032's snapshot. It needed no new line.
+- The existing `toBe(NOTICE)` on Save's description in (a1), (a2) and (b) is what would catch a doubled description.
+
+```sh
+VERIFY_RUN=d4 pnpm exec playwright test e2e/zz-verify3313-a11y.spec.ts --project=chromium --no-deps   # 01:43:41Z-01:44:15Z, exit 0
+```
+
+```
+Running 5 tests using 1 worker
+  ✓  1 [chromium] › e2e/zz-verify3313-a11y.spec.ts:243:5 › (c) a normal Edit draft open: an empty status node, no description on Save, no busy once Save is available (8.4s)
+  ✓  2 [chromium] › e2e/zz-verify3313-a11y.spec.ts:294:5 › (a1) designer open, B publishes, A saves: refused, then Reload; the notice is a status node and describes Save (6.4s)
+  ✓  3 [chromium] › e2e/zz-verify3313-a11y.spec.ts:347:5 › (a2) spec step 11(a): A list held, B publishes, A opens Edit draft; the notice is announced and no busy (6.7s)
+  ✓  4 [chromium] › e2e/zz-verify3313-a11y.spec.ts:452:5 › (b) a Retry that recovers into a revision that left draft focuses the notice, not Save (6.6s)
+  ✓  5 [chromium] › e2e/zz-verify3313-a11y.spec.ts:466:5 › (b-control) the same Retry into a read that is still a draft focuses Save (4.2s)
+  5 passed (33.0s)
+```
+
+Two of the probe's own log lines, interleaved with the reporter's output, are left out above. Every assertion is a soft
+`expect`, so a red would have named the value.
+
+### AX-tree excerpts (revision 4)
+
+**Excerpts, not whole trees.** Each line is one AX node as CDP returned it, with `childIds`, `parentId`, `frameId` and
+`name.sources` dropped for length, except on the `name (with sources)` lines. The DOM label in front of each is the probe's own,
+with `class` elided as `"…"` on buttons and fieldsets. The run's timestamp prefix is dropped. The full log is
+`/private/tmp/claude-502/s/913320375710/scratchpad/verify3313r4/d4.log`.
+
+**(b) A Retry that recovers into a revision that left draft.** The focus events are relative to the listener's installation:
+
+```
+(b) A dialog GET answered 503 by the route
+(b) A read refused; alert: "The layout could not be read. Retry"
+(b) A dialog GET passed through
+(b) A clicked Retry
+(b) activeElement matches #layout-not-draft-notice: true
+(b) focus event +266.9ms focusout input#layout-camera-filter ""
+(b) focus event +267.0ms focusin button "Retry"
+(b) focus event +316.8ms focusout button "Retry"
+(b) focus event +317.4ms focusin p#layout-not-draft-notice[role=status] "This revision is no longer a draft."
+(b) after Retry | focused AX node <p id="layout-not-draft-notice" role="status" tabindex="-1" class="text-sm text-fg-muted focus:outline-none">: {"nodeId":"60","ignored":false,"role":{"type":"role","value":"status"},"chromeRole":{"type":"internalRole","value":159},"name":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"live","value":{"type":"token","value":"polite"}},{"name":"atomic","value":{"type":"boolean","value":true}},{"name":"relevant","value":{"type":"tokenList","value":"additions text"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"focused","value":{"type":"booleanOrUndefined","value":true}},{"name":"labelledby","value":{"type":"nodeList","relatedNodes":[{"backendDOMNodeId":60,"idref":"layout-not-draft-notice","text":"This revision is no longer a draft."}]}}],"backendDOMNodeId":60}
+(b) after Retry | focused AX node role={"type":"role","value":"status"} name (with sources)={"type":"computedString","value":"This revision is no longer a draft.","sources":[{"type":"relatedElement","value":{"type":"computedString","value":"This revision is no longer a draft."},"attribute":"aria-labelledby","attributeValue":{"type":"idrefList","value":"layout-not-draft-notice","relatedNodes":[{"backendDOMNodeId":60,"idref":"layout-not-draft-notice","text":"This revision is no longer a draft."}]}},{"type":"attribute","attribute":"aria-label","superseded":true},{"type":"attribute","attribute":"title","superseded":true}]}
+(b) after Retry |   child: {"nodeId":"305","ignored":false,"role":{"type":"internalRole","value":"StaticText"},"chromeRole":{"type":"internalRole","value":158},"name":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[],"backendDOMNodeId":305}
+(b) after Retry | notice in getFullAXTree: true; ignored=false; live="polite"; partial-tree ignored=false ignoredReasons=undefined
+(b) after Retry | Save <button aria-disabled="true" class="…" aria-describedby="layout-not-draft-notice">: {"nodeId":"239","ignored":false,"role":{"type":"role","value":"button"},"chromeRole":{"type":"internalRole","value":9},"name":{"type":"computedString","value":"Save draft"},"description":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"disabled","value":{"type":"boolean","value":true}},{"name":"invalid","value":{"type":"token","value":"false"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"describedby","value":{"type":"idrefList","value":"layout-not-draft-notice","relatedNodes":[{"backendDOMNodeId":60,"idref":"layout-not-draft-notice"}]}}],"backendDOMNodeId":239}
+(b) after Retry | document.activeElement: p#layout-not-draft-notice role=status text="This revision is no longer a draft."
+(b) after Retry | layout-chain-recovery-status text: "The layout was read. Save is available."
+(b) focused notice: role="status" name="This revision is no longer a draft."
+```
+
+- T032's line for the same node read `"name":{"type":"computedString","value":""}`. Its sources then carried no value:
+  `[{"type":"relatedElement","attribute":"aria-labelledby"},{"type":"attribute","attribute":"aria-label"},{"type":"attribute","attribute":"title"}]`.
+- The other focused node in the tree is `RootWebArea` ("Smart Sentinel Eye — Management"), as at T032. It is left out above.
+
+**(c) A normal Edit draft open, once Save is available:**
+
+```
+(c) normal open | status node <p id="layout-not-draft-notice" role="status" tabindex="-1" class="sr-only">: {"nodeId":"181","ignored":false,"role":{"type":"role","value":"status"},"chromeRole":{"type":"internalRole","value":159},"name":{"type":"computedString","value":""},"properties":[{"name":"live","value":{"type":"token","value":"polite"}},{"name":"atomic","value":{"type":"boolean","value":true}},{"name":"relevant","value":{"type":"tokenList","value":"additions text"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}}],"backendDOMNodeId":181}
+(c) normal open | notice in getFullAXTree: true; ignored=false; live="polite"; partial-tree ignored=false ignoredReasons=undefined
+(c) normal open | notice StaticText children joined: ""
+(c) normal open | Save <button aria-disabled="false" class="…">: {"nodeId":"186","ignored":false,"role":{"type":"role","value":"button"},"chromeRole":{"type":"internalRole","value":9},"name":{"type":"computedString","value":"Save draft"},"properties":[{"name":"invalid","value":{"type":"token","value":"false"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}}],"backendDOMNodeId":186}
+(c) normal open | geometry: {"formRowGap":"16px","fieldsetBottom":744.6444702148438,"buttonsTop":760.629638671875,"gap":15.98516845703125,"notice":{"position":"absolute","width":"1px","height":"1px","clip":"auto","overflow":"hidden"},"children":["div position=static top=270.1 height=61.9","p#layout-camera-filter-status position=static top=348.0 height=20.0","fieldset position=static top=384.0 height=360.7","p#layout-not-draft-notice position=absolute top=269.1 height=1.0","p[data-testid=layout-chain-recovery-status] position=absolute top=269.1 height=1.0","div position=static top=760.6 height=38.0"]}
+```
+
+**(a1) After the refused Save** (`PATCH …/layouts/01a2775e-d910-756e-9c0b-fd708b9ccf78/revisions/1 -> 409`, then the re-read
+`-> 200`):
+
+```
+(a1) after the refused Save | notice #layout-not-draft-notice <p id="layout-not-draft-notice" role="status" tabindex="-1" class="text-sm text-fg-muted focus:outline-none">: {"nodeId":"201","ignored":false,"role":{"type":"role","value":"status"},"chromeRole":{"type":"internalRole","value":159},"name":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"live","value":{"type":"token","value":"polite"}},{"name":"atomic","value":{"type":"boolean","value":true}},{"name":"relevant","value":{"type":"tokenList","value":"additions text"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"labelledby","value":{"type":"nodeList","relatedNodes":[{"backendDOMNodeId":201,"idref":"layout-not-draft-notice","text":"This revision is no longer a draft."}]}}],"backendDOMNodeId":201}
+(a1) after the refused Save | notice StaticText children joined: "This revision is no longer a draft."
+(a1) after the refused Save | Save <button aria-disabled="true" class="…" aria-describedby="layout-not-draft-notice">: {"nodeId":"48","ignored":false,"role":{"type":"role","value":"button"},"chromeRole":{"type":"internalRole","value":9},"name":{"type":"computedString","value":"Save draft"},"description":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"disabled","value":{"type":"boolean","value":true}},{"name":"invalid","value":{"type":"token","value":"false"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"focused","value":{"type":"booleanOrUndefined","value":true}},{"name":"describedby","value":{"type":"idrefList","value":"layout-not-draft-notice","relatedNodes":[{"backendDOMNodeId":201,"idref":"layout-not-draft-notice"}]}}],"backendDOMNodeId":48}
+(a1) after the refused Save | layout-chain-recovery-status text: "The layout was read. Save is available."
+```
+
+**(a1) After Reload** (`GET …/layouts/{id}` → 200). The notice is node 201 again, with the same name and properties:
+
+```
+(a1) after Reload | Save <button aria-disabled="true" class="…" aria-describedby="layout-not-draft-notice">: {"nodeId":"48","ignored":false,"role":{"type":"role","value":"button"},"chromeRole":{"type":"internalRole","value":9},"name":{"type":"computedString","value":"Save draft"},"description":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"disabled","value":{"type":"boolean","value":true}},{"name":"invalid","value":{"type":"token","value":"false"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"describedby","value":{"type":"idrefList","value":"layout-not-draft-notice","relatedNodes":[{"backendDOMNodeId":201,"idref":"layout-not-draft-notice"}]}}],"backendDOMNodeId":48}
+(a1) after Reload | layout-chain-recovery-status text: "The layout was read. Save is available."
+```
+
+**(a2) Edit draft from the held list.** B had published first:
+
+```
+(a2) Edit draft from the held list | notice #layout-not-draft-notice <p id="layout-not-draft-notice" role="status" tabindex="-1" class="text-sm text-fg-muted focus:outline-none">: {"nodeId":"216","ignored":false,"role":{"type":"role","value":"status"},"chromeRole":{"type":"internalRole","value":159},"name":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"live","value":{"type":"token","value":"polite"}},{"name":"atomic","value":{"type":"boolean","value":true}},{"name":"relevant","value":{"type":"tokenList","value":"additions text"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"labelledby","value":{"type":"nodeList","relatedNodes":[{"backendDOMNodeId":216,"idref":"layout-not-draft-notice","text":"This revision is no longer a draft."}]}}],"backendDOMNodeId":216}
+(a2) Edit draft from the held list | Save <button aria-disabled="true" class="…" aria-describedby="layout-not-draft-notice">: {"nodeId":"221","ignored":false,"role":{"type":"role","value":"button"},"chromeRole":{"type":"internalRole","value":9},"name":{"type":"computedString","value":"Save draft"},"description":{"type":"computedString","value":"This revision is no longer a draft."},"properties":[{"name":"disabled","value":{"type":"boolean","value":true}},{"name":"invalid","value":{"type":"token","value":"false"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"describedby","value":{"type":"idrefList","value":"layout-not-draft-notice","relatedNodes":[{"backendDOMNodeId":216,"idref":"layout-not-draft-notice"}]}}],"backendDOMNodeId":221}
+(a2) Edit draft from the held list | layout-chain-recovery-status text: ""
+```
+
+**(b-control) The same Retry, nothing published:**
+
+```
+(b-control) focus event +299.4ms focusin button "Retry"
+(b-control) focus event +350.7ms focusout button "Retry"
+(b-control) focus event +351.5ms focusin button "Save draft"
+(b-control) after Retry | focused AX node <button aria-disabled="false" class="…">: {"nodeId":"64","ignored":false,"role":{"type":"role","value":"button"},"chromeRole":{"type":"internalRole","value":9},"name":{"type":"computedString","value":"Save draft"},"properties":[{"name":"invalid","value":{"type":"token","value":"false"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}},{"name":"focused","value":{"type":"booleanOrUndefined","value":true}}],"backendDOMNodeId":64}
+(b-control) after Retry | notice #layout-not-draft-notice <p id="layout-not-draft-notice" role="status" tabindex="-1" class="sr-only">: {"nodeId":"251","ignored":false,"role":{"type":"role","value":"status"},"chromeRole":{"type":"internalRole","value":159},"name":{"type":"computedString","value":""},"properties":[{"name":"live","value":{"type":"token","value":"polite"}},{"name":"atomic","value":{"type":"boolean","value":true}},{"name":"relevant","value":{"type":"tokenList","value":"additions text"}},{"name":"focusable","value":{"type":"booleanOrUndefined","value":true}}],"backendDOMNodeId":251}
+```
+
+### Screenshots (revision 4)
+
+All are in `/private/tmp/claude-502/s/913320375710/scratchpad/verify3313r4/`, from the run of record. **The scratchpad does not
+survive a reboot.**
+
+| File | Shows |
+|---|---|
+| `d4-c-normal-open-dialog.png` | (c): the designer, then the Cancel/Save draft row one gap below it |
+| `c-normal-open-page.png` | (c), the whole page |
+| `a1-after-reload-dialog.png` | (a1) after Reload: "This revision is no longer a draft." under the designer, the stale-revision alert with Reload, Save dimmed |
+| `a2-stale-list-dialog.png` | (a2): "This revision is no longer a draft." above the buttons, the designer disabled, Save dimmed |
+| `b-retry-left-draft-dialog.png` | (b): "…is no longer a draft." above Cancel and a dimmed Save draft, with no focus ring. The content is scrolled sideways (see *Findings*) |
+| `b-control-retry-draft-dialog.png` | (b-control): Save available, no notice text. Scrolled sideways like (b) |
+
+### Deviations (revision 4)
+
+- **Boot 1 produced no stack.** Its migration runner was refused by Keycloak, and the host was asleep for most of the boot.
+  - `migrations` logged `Migrations failed at Identity realm default privileges. MigrationRunner is exiting non-zero` after
+    `KeycloakAdminTokenRefusedException: Keycloak's token endpoint refused the admin client's credential (400)`.
+  - Keycloak logged
+    `type="CLIENT_LOGIN_ERROR", … clientId="migration-runner", … error="invalid_client_credentials", … grant_type="client_credentials"`
+    four times, 01:25:20Z-01:25:30Z.
+  - `pmset -g log` shows the host in Maintenance Sleep from 01:09:44Z, 22 s after the boot started, for 906 s. It dark-woke
+    at 01:24:50Z, slept again at 01:25:10Z, and dark-woke at 01:40:12Z. The refusals fall in that first dark wake.
+  - **The containers were not removed from outside.** All eight were up at 01:40:36Z. Host and container clocks agreed at
+    01:41:23Z.
+  - No user secret overrides `MigrationRunnerClientPrivateKey`. Keycloak had no volume mounted, and `src/` is unchanged from
+    D3, which T032 booted without this error.
+  - The refusal is attributed to the sleep. The mechanism, whether clock or timing across the sleep, is not established.
+- **Boot 2 ran under `caffeinate -i -s -t 2700`.** It was started at 01:42:21Z and stopped through its own background task
+  just before the lock was released at 01:44:40Z. It held off idle sleep for this run only, changed no setting, and had a
+  45-minute cap in case it was never stopped. A separate `caffeinate -i -t 300` that I did not start was running afterwards
+  and was left alone.
+- **SDK.** `global.json` asks for `10.0.401` with `latestPatch`, and the system `dotnet` in `/usr/local/share/dotnet` has only
+  `10.0.300` in that band. The build and both boots used `~/.dotnet` (`10.0.405`) via `DOTNET_ROOT` and `PATH`.
+- **The probe's `OUT` moved to `verify3313r4/`**, so T032's run-of-record logs and screenshots in `verify3313r3/` were not
+  overwritten. No expectation other than the two soft expects changed.
+- **No E1 and no before stack**, as T041 directs. T032 recorded the before state, `name: ""`.
+
+### Not covered (revision 4)
+
+- **No real screen reader was run.** Chromium's tree now gives the focused notice its sentence as a name, but whether a screen
+  reader also speaks that name when the region announces is unknown. ARIA 1.2's `aria-atomic` clause may make one read the
+  label and then the content, the sentence twice (plan §Risks, revision 4). Nothing was heard.
+- **Chromium only (E3-5).** No other engine's tree was read.
+- **O7 still sounds on (a1) and (b).** "The layout was read. Save is available." is announced there while Save is blocked. It is
+  recorded, not fixed here.
+- **M30 in the app.** That a `hidden` empty notice would drop out of the tree is shown only by plan §Code change 17's markup
+  check, which is hand-written markup and not the app. It was not rerun here.
+- **The sideways scroll of the two Retry captures.** Its cause is not investigated.
+- **Latency.** None was measured or claimed: §IV N/A, console only.

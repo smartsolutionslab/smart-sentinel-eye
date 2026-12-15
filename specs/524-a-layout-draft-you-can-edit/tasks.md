@@ -806,7 +806,7 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-7: Verify, the notice's name (phase 5, `/verify`), recommended
 
-- [ ] **T041** [P] [US1] **The focused notice's name, in Chromium.**
+- [x] **T041** [P] [US1] **The focused notice's name, in Chromium.**
   - **Role**: verify. **Files**: `specs/524-a-layout-draft-you-can-edit/verification.md`, appended as a new section "Revision 4
     delta: the notice's name (T041)". Earlier sections are not edited. **Colour**: n/a.
   - Run plan §Verification "Revision 4": one stack at D4 under the lane's stack lock, with the console warmed first.
