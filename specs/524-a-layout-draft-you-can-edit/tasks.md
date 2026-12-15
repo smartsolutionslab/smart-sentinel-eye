@@ -849,6 +849,11 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
     - E4-4: the comment says "successful read", `4c17fe69`, bundle hash unchanged (`ba5418cb…`).
     - E4-6: pre-existing; no action.
   - **T041 added O12**: an unexplained sideways scroll in the Retry screenshots. It is filed at PR time.
+  - **Correction: every bundle hash cited as proof on this branch was vacuous.** This covers T038's two hashes, revision 3's
+    C3 = D3, and E4's. Without `VITE_KEYCLOAK_URL`, the production build throws at `auth.ts`'s top-level guard, and Rollup drops
+    the application code. All five comment-only commits were re-proved with the URL set, on the post-rebase SHAs, and each was
+    identical to its parent. The positive control (C4) differs. The record is `_lane/bundle_reproof.txt`; the lane method is
+    #3456.
   - **Role**: `frontend-reviewer`, on `2dbb7782..HEAD` (the revision-4 delta), with spec *Revision 4*'s table as the
     checklist. **Files**: none. **Colour**: n/a.
   - `/code-review` is not required: the delta is one attribute, two comments and one test, with no request, state or wiring
