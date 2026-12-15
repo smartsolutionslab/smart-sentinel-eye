@@ -123,7 +123,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
 ## Phase 5: Integration characterisation (test-writer)
 
-- [ ] **T009** [P] [US1] [US2] Add **I1** and **I2** to `tests/Integration.Tests/CameraCatalog/CameraFabResolutionIntegrationTests.cs`,
+- [x] **T009** [P] [US1] [US2] Add **I1** and **I2** to `tests/Integration.Tests/CameraCatalog/CameraFabResolutionIntegrationTests.cs`,
   and **I3** and **I4** to `tests/Integration.Tests/LayoutComposition/WallEndpointsTests.cs`, per plan §Tests. Reuse each class's
   clients and helpers, and edit no shard filter.
   - **Gate**: `dotnet build tests/Integration.Tests -c Release` is clean, and `dotnet format tests/Integration.Tests
@@ -145,7 +145,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
   - Read the merged `LayoutEditorDialog.tsx`, `useLayoutEditorForm.ts` and `LayoutEditorDialog.test.tsx`. Confirm the Name block
     and the create branch are where plan §4 expects them, and record any move in the PR.
   - Depends on T010.
-- [ ] **T013** [US3] (test-writer) Create `apps/management-web/src/features/layouts/LayoutEditorDialogFab.test.tsx`: **R10-R14**,
+- [x] **T013** [US3] (test-writer) Create `apps/management-web/src/features/layouts/LayoutEditorDialogFab.test.tsx`: **R10-R14**,
   **C7**, **C8**, modelled on the **merged** `LayoutEditorDialog.test.tsx` harness (plan, *Harness rules*). Run it on the unfixed
   dialog.
   - **Gate**:
