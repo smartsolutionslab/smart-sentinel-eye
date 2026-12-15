@@ -839,7 +839,16 @@ No `Co-Authored-By`. Never `--no-verify`. No spec, task or issue numbers in `app
 
 ### Phase R4-8: Review and PR
 
-- [ ] **T042** [US1] **Phase 6, a short frontend delta review of revision 4.**
+- [x] **T042** [US1] **Phase 6, a short frontend delta review of revision 4.**
+  - **Ran at `5e2c2bd8`.** No blocker. [J16]'s self-reference was confirmed, with Save's description, focus and `aria-busy`
+    unaffected. R20 pins the name without over-specifying it, and M31 and M32 are red for the right reasons. The dispositions
+    are in `_lane/review_3313.md`:
+    - E4-1: C4 was never observed green. Closed by a fresh run at C4, 107/798 at 01:52Z.
+    - E4-2: true per-commit counts, recorded in `green_3313_rev4.txt`.
+    - E4-3 and E4-5: docs, `69fd2f93`.
+    - E4-4: the comment says "successful read", `4c17fe69`, bundle hash unchanged (`ba5418cb…`).
+    - E4-6: pre-existing; no action.
+  - **T041 added O12**: an unexplained sideways scroll in the Retry screenshots. It is filed at PR time.
   - **Role**: `frontend-reviewer`, on `2dbb7782..HEAD` (the revision-4 delta), with spec *Revision 4*'s table as the
     checklist. **Files**: none. **Colour**: n/a.
   - `/code-review` is not required: the delta is one attribute, two comments and one test, with no request, state or wiring
