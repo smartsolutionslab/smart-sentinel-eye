@@ -23,6 +23,8 @@ export interface RenameCameraDialogProps {
   /** The version the operator was shown. Echoed via `If-Match` (ADR-0113). */
   version: number;
   currentName: string;
+  /** Named only when the server cannot infer the fab. */
+  fabId?: string;
 }
 
 /**
@@ -47,6 +49,7 @@ export function RenameCameraDialog({
   cameraIdentifier,
   version,
   currentName,
+  fabId,
 }: RenameCameraDialogProps) {
   const [renameCamera, { isLoading, error, reset: resetMutationState }] = useRenameCameraMutation();
 
@@ -79,7 +82,8 @@ export function RenameCameraDialog({
     // ever. `Line-4-Inlet` and `line-4-inlet` normalise identically, so
     // normalising here would turn a real correction into a silent no-op, which
     // is the trap spec 033 found in three separate server-side layers.
-    const result = await renameCamera({ cameraIdentifier, name: input.name, version });
+    const rename = { cameraIdentifier, name: input.name, version };
+    const result = await renameCamera(fabId === undefined ? rename : { ...rename, fabId });
 
     // Left open on failure, deliberately. What the operator typed stays in the
     // field so they are not made to retype it, and the refusal is next to the

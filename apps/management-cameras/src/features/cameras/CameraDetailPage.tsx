@@ -1,7 +1,7 @@
 import { camerasApi, useGetCameraQuery } from '@smart-sentinel-eye/shared/api/cameras.api';
 import { Badge } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
-import { useLatestAccessToken, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
+import { useAssignedFabs, useLatestAccessToken, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { type ComponentRef, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { Link, useParams } from 'react-router-dom';
@@ -21,6 +21,7 @@ export function CameraDetailPage() {
   const headingRef = useRef<ComponentRef<'h1'>>(null);
   const { cameraIdentifier = '' } = useParams();
   const auth = useAuth();
+  const fabs = useAssignedFabs();
   // `CameraViewer` puts this into the dependency array of its decode sampler, so
   // the identity matters here (issue 1889); the hook says why. `useWhepSession`
   // guards its own use of the prop behind a ref, so the peer connection survives
@@ -111,6 +112,8 @@ export function CameraDetailPage() {
   }
 
   const retired = record.status === RETIRED;
+  // The server infers a single fab and refuses to guess between two.
+  const fabId = fabs.length > 1 ? record.fab : undefined;
 
   return (
     <Surface>
@@ -172,7 +175,12 @@ export function CameraDetailPage() {
         </div>
       )}
 
-      <EditCameraAddressDialog open={editing} onOpenChange={setEditing} cameraIdentifier={record.cameraIdentifier} />
+      <EditCameraAddressDialog
+        open={editing}
+        onOpenChange={setEditing}
+        cameraIdentifier={record.cameraIdentifier}
+        fabId={fabId}
+      />
 
       <RenameCameraDialog
         open={renaming}
@@ -180,6 +188,7 @@ export function CameraDetailPage() {
         cameraIdentifier={record.cameraIdentifier}
         version={record.version}
         currentName={record.name}
+        fabId={fabId}
       />
 
       <RetireCameraDialog
@@ -187,6 +196,7 @@ export function CameraDetailPage() {
         onOpenChange={setRetiring}
         cameraIdentifier={record.cameraIdentifier}
         name={record.name}
+        fabId={fabId}
       />
 
       {/* FR-007. A retired camera opens and says so — the record outlives the

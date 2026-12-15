@@ -26,6 +26,8 @@ export interface EditCameraAddressDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   cameraIdentifier: string;
+  /** Named only when the server cannot infer the fab. */
+  fabId?: string;
 }
 
 /**
@@ -36,14 +38,17 @@ export interface EditCameraAddressDialogProps {
  * #1850), so offering it would fail on submit.
  * </p>
  */
-export function EditCameraAddressDialog({ open, onOpenChange, cameraIdentifier }: EditCameraAddressDialogProps) {
+export function EditCameraAddressDialog({ open, onOpenChange, cameraIdentifier, fabId }: EditCameraAddressDialogProps) {
   // Spec 438 / ADR-0179: the listing and detail carry only the address's origin, so the dialog reads the
   // full address itself, on open, and quotes the version of that read (ADR-0113) rather than the page's.
   const {
     currentData: address,
     isError,
     error: readError,
-  } = useGetCameraAddressQuery({ cameraIdentifier }, { skip: !open, refetchOnMountOrArgChange: true });
+  } = useGetCameraAddressQuery(fabId === undefined ? { cameraIdentifier } : { cameraIdentifier, fabId }, {
+    skip: !open,
+    refetchOnMountOrArgChange: true,
+  });
 
   return (
     <Dialog
@@ -73,6 +78,7 @@ export function EditCameraAddressDialog({ open, onOpenChange, cameraIdentifier }
           open={open}
           onOpenChange={onOpenChange}
           cameraIdentifier={cameraIdentifier}
+          fabId={fabId}
           address={address}
         />
       )}
@@ -84,10 +90,11 @@ interface AddressFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   cameraIdentifier: string;
+  fabId?: string;
   address: CameraAddress;
 }
 
-function AddressForm({ open, onOpenChange, cameraIdentifier, address }: AddressFormProps) {
+function AddressForm({ open, onOpenChange, cameraIdentifier, fabId, address }: AddressFormProps) {
   const [changeAddress, { isLoading, error, reset: resetMutationState }] = useChangeCameraAddressMutation();
 
   const {
@@ -108,7 +115,8 @@ function AddressForm({ open, onOpenChange, cameraIdentifier, address }: AddressF
   });
 
   const onSubmit = handleSubmit(async (input) => {
-    const result = await changeAddress({ cameraIdentifier, rtspUrl: input.rtspUrl, version: address.version });
+    const change = { cameraIdentifier, rtspUrl: input.rtspUrl, version: address.version };
+    const result = await changeAddress(fabId === undefined ? change : { ...change, fabId });
 
     // Left open on failure, deliberately. What the operator typed stays in the
     // field so they are not made to retype it, and the refusal is next to the
