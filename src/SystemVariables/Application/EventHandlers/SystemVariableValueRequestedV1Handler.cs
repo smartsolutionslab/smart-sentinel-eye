@@ -14,7 +14,7 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 /// (spec 007 → 005 bridge). Dispatches the existing
 /// <see cref="SetVariableValueCommand"/> if the
 /// <c>(fab, variableName, rule, causingEventIdentifier)</c> dedup row reserves
-/// fresh. Wolverine outbox redelivery becomes a no-op.
+/// fresh, so a redelivery or a re-run of the producer becomes a no-op.
 ///
 /// <para>
 /// Malformed inputs (invalid VariableName) are logged + dropped;

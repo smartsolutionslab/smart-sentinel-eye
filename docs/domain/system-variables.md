@@ -86,7 +86,7 @@ Declarations: `src/SystemVariables/Domain/Variable/Events/VariableDefinedDomainE
 | `OverlayRevisionArchivedV1` | `src/Shared.Contracts/OverlayDesigner/OverlayRevisionArchivedV1.cs` | `src/SystemVariables/Application/EventHandlers/OverlayRevisionArchivedV1Handler.cs:18` (removes the overlay from the reverse index) |
 | `SystemVariableValueRequestedV1` | `src/Shared.Contracts/SystemVariables/SystemVariableValueRequestedV1.cs` | `src/SystemVariables/Application/EventHandlers/SystemVariableValueRequestedV1Handler.cs:40` (de-duplicates, then sets the variable value through `SetVariableValueCommandHandler`) |
 
-Publisher of `SystemVariableValueRequestedV1`: Automation, in `PublishVariableAsync` (`src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:163`). The contract file sits in the SystemVariables folder, which is the consuming side.
+Publisher of `SystemVariableValueRequestedV1`: Automation, in `PublishVariableAsync` (`src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:156`). The contract file sits in the SystemVariables folder, which is the consuming side.
 
 Downstream consumers of this context's events, read from `Handle(...)` methods: `ResolvedOverlayTextChangedV3` by `src/LayoutComposition/Application/EventHandlers/ResolvedOverlayTextChangedV3Handler.cs:24`; all four published events by AuditObservability (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:52`, `:53`, `:54`, `:56`). AuditObservability also handles `SystemVariableValueRequestedV1` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:55`).
 

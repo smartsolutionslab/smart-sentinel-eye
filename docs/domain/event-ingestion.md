@@ -159,7 +159,7 @@ Consumers found by reading their `Handle` methods (outside this context, for ori
 
 | Event | Consumer handler |
 |---|---|
-| `FabEventIngestedV1` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:48`, `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:40` |
+| `FabEventIngestedV1` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:41`, `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:40` |
 | `WebhookIntegrationRegisteredV1` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:44` |
 | `WebhookIntegrationRevokedV1` | `src/Identity/Application/EventHandlers/WebhookIntegrationRevokedIntegrationEventHandler.cs:26`, `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:45` |
 

@@ -23,13 +23,13 @@ namespace SmartSentinelEye.Automation.Application.EventHandlers;
 /// <para>
 /// The three downstream V1 contracts (<see cref="SystemVariableValueRequestedV1"/>,
 /// <see cref="OverlayHighlightRequestedV1"/> and <see cref="WallSceneSwitchRequestedV1"/>)
-/// all carry the <c>CausingEventIdentifier</c> so consumers can dedup against
-/// Wolverine outbox redelivery.
+/// all carry the <c>CausingEventIdentifier</c>, so a consumer can recognise a request it has already applied.
 /// </para>
 ///
 /// <para>
 /// <c>Metadata.EventIdentifier</c> is minted on every run of this handler, so it cannot tell a re-run
-/// from a second rule. Consumers key a request on its rule and causing event instead.
+/// from a second rule: a consumer that dedups keys on the rule and the causing event. A highlight
+/// consumer keyed on the overlay and the causing event alone would drop a second rule's window.
 /// </para>
 /// </summary>
 public sealed class FabEventIngestedV1Handler(
