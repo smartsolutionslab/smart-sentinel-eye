@@ -167,7 +167,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
 ## Phase 7: Verify, review, PR (orchestrator)
 
-- [ ] **T016** [US1-US3] Phase 5, per plan, *Verification*, steps 1-7, into
+- [x] **T016** [US1-US3] Phase 5, per plan, *Verification*, steps 1-7, into *(done: PASS at bcd1bc1e; I1-I4 green 10/10; operator 0 of 34 requests carry fabId; op-multi every in-scope call ?fabId=dresden, read back in dresden; refusal before a choice sends nothing; before stack f669e72c refuses LAYOUT_/CAMERA_FAB_REQUIRED; lock 05:39:57Z-06:30:22Z; `verification.md`)*
   `specs/529-an-operator-in-two-fabs-can-write/verification.md`:
   - I1-I4 green on the fixture;
   - `operator`: no `fabId` on any request;
