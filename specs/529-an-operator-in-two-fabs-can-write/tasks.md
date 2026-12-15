@@ -177,9 +177,21 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
   Take the lane stack lock. If Yumney's fixture removes the containers (plan, *Verification*), follow the re-boot-once rule and
   record any step not observed as such. Depends on T015, or on T010 if T011 split the PR.
-- [ ] **T017** [US1-US3] Phase 6: `/code-review`, plus a frontend review (frontend-reviewer) of commits 2-5, 7 and 8. Address the
+- [x] **T017** [US1-US3] Phase 6: `/code-review`, plus a frontend review (frontend-reviewer) of commits 2-5, 7 and 8. Address the
   findings, or accept them in writing. Depends on T016.
-- [ ] **T018** [US1-US3] Phase 7: `gh pr create --base develop` with the template. The body must carry:
+  *(done. Both reviews approve, with no blockers. Dispositions:*
+  - *`/code-review`'s one finding: camera writes name the fab only when the **ID token** lists more than one fab, while the server
+    counts the **access token**. A2 was observed in T016 (`op-multi` ID-token groups `["/fabs/dresden","/fabs/munich"]`), so
+    the design stands, for plan §Mechanism's reasons. A stale ID token after a group change (R-token) is accepted in writing:
+    a fresh sign-in corrects it, as it does for the existing register, rule and variable pickers. The PR discloses it.*
+  - *Frontend review:*
+    - *FR-1, New wall gives no way to tell which fab a scene is in: carried into PD-1.*
+    - *FR-2 and FR-3: counterfactuals M10a, M10b and M11 observed red at the intended assertion.*
+    - *FR-10: the integration call was reflowed (`753cb72f`).*
+    - *FR-11: this status line.*
+    - *FR-13, a pre-existing gap: `FormField` errors are not tied to their control. Filed as #3466.*
+    - *The remaining nits are accepted in writing in the PR.)*
+- [x] **T018** [US1-US3] Phase 7: `gh pr create --base develop` with the template. The body must carry:
   - the verbatim reds (T002, T004, T013) and the counterfactuals (T008, T015);
   - the list of files shared with #3465;
   - **PD-1 as an open decision**, and the ADR-0114 record question (spec, *Out of scope*, item 3);
