@@ -45,7 +45,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1-US3] On the branch with a clean tree, rebase onto `origin/develop` (it has moved past `d5c956aa`), then run:
+- [x] **T001** [US1-US3] On the branch with a clean tree, rebase onto `origin/develop` (it has moved past `d5c956aa`), then run:
   ```sh
   pnpm install --frozen-lockfile
   pnpm --filter @smart-sentinel-eye/shared typecheck && pnpm --filter @smart-sentinel-eye/shared lint && pnpm --filter @smart-sentinel-eye/shared test
@@ -58,7 +58,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
 ## Phase 2: Red first, US1 + US2 + shared (test-writer; production code untouched)
 
-- [ ] **T002** [P] [US1] [US2] Create six files with the names, harnesses and assertions in plan §Tests:
+- [x] **T002** [P] [US1] [US2] Create six files with the names, harnesses and assertions in plan §Tests:
   - `apps/shared/src/hooks/useAssignedFabs.test.tsx`: **R1**, **C1**.
   - `apps/shared/src/api/layouts.fab.test.ts`: **C2** only. T1 comes in T004.
   - `apps/shared/src/api/walls.fab.test.ts`: **C3** only. T2 comes in T004.
