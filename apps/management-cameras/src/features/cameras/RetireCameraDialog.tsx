@@ -8,6 +8,8 @@ export interface RetireCameraDialogProps {
   cameraIdentifier: string;
   /** Named in the confirmation (FR-003) — not "this camera". */
   name: string;
+  /** Named only when the server cannot infer the fab. */
+  fabId?: string;
 }
 
 /**
@@ -28,11 +30,11 @@ export interface RetireCameraDialogProps {
  * here or on the page afterwards says the camera *was* retired by this
  * operator, because the endpoint answers `204` whether or not it was (FR-012).
  */
-export function RetireCameraDialog({ open, onOpenChange, cameraIdentifier, name }: RetireCameraDialogProps) {
+export function RetireCameraDialog({ open, onOpenChange, cameraIdentifier, name, fabId }: RetireCameraDialogProps) {
   const [retireCamera, { isLoading, error, reset }] = useRetireCameraMutation();
 
   async function confirm() {
-    const outcome = await retireCamera({ cameraIdentifier });
+    const outcome = await retireCamera(fabId === undefined ? { cameraIdentifier } : { cameraIdentifier, fabId });
 
     // Closing only on success leaves the refusal visible where the operator is
     // looking. A dialog that closes either way reports failure to an empty

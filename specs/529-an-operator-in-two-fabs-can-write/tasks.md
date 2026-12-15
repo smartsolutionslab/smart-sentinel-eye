@@ -98,7 +98,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
 
 ## Phase 4: Fix, US1 and US2 (frontend-engineer)
 
-- [ ] **T006** [P] [US1] `CameraDetailPage.tsx`, `EditCameraAddressDialog.tsx`, `RenameCameraDialog.tsx` and
+- [x] **T006** [P] [US1] `CameraDetailPage.tsx`, `EditCameraAddressDialog.tsx`, `RenameCameraDialog.tsx` and
   `RetireCameraDialog.tsx`, per plan §2. Comments are a short why only.
   - **Gate**:
     - R2-R5 and C5 are green.
