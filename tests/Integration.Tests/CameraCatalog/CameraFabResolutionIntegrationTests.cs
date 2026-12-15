@@ -154,8 +154,7 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         var camera = await RegisterInAsync(cameras, "dresden", UniqueName());
 
         var rename = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { name = UniqueName() }, null);
-        var correct = await SendCorrectionAsync(
-            cameras, camera, HttpMethod.Patch, new { rtspUrl = "rtsp://10.0.5.45/h264" }, null);
+        var correct = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { rtspUrl = "rtsp://10.0.5.45/h264" }, null);
         var retire = await SendCorrectionAsync(cameras, camera, HttpMethod.Post, null, null, "/retire");
 
         foreach (var refused in new[] { rename, correct, retire })
