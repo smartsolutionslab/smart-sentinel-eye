@@ -910,6 +910,52 @@ The engineer receives the verbatim output of T049, T050 and T053 as the brief. *
 
 - [x] **T058** (frontend-engineer; the lead checks) **The gate** (plan §Runs). **Colour: none of its own.** It verifies, and its
       counterfactuals re-observe the revision's reds.
+      **Result: SC-031 met as written.** The five designated stability runs were consecutive, none was chosen from a larger
+      set, and all had zero failures. The lane's retry was **not** used.
+      - **Gate runs (engineer, head `ab463697`):**
+        - per-commit tsc 0 and lint 0, from `37d298f7` to `ab463697`;
+        - the whole suite 592/592 at load 6.31 (20:42 CET);
+        - the adversarial file 79/79 ×5 at 20:15–20:37 CET, loads (1 min) 72.49, 40.43, 45.49, 106.08, 35.91;
+        - unit file 21/21;
+        - frozen file 15/15 ×3;
+        - the bundle byte-identical across T057 (`1a64894d…`, `index-CSVss8QE.js`);
+        - the test files unchanged since `3642bd7e`.
+      - **Counterfactuals (working tree only, restored and clean after each):**
+        - T054 reversed: R22 ×2 red, `expected 2 to be 1`;
+        - T055 reversed: R23 ×2 red, `expected 2 to be 1`, and G7 green;
+        - T056 reversed: R15 ×2 red, `expected [ Array(6) ] to not include 'renewal→recovered'` (own attempt) and
+          `… [ Array(8) ] …` (joined gateway renewal).
+      - **Disclosed: failures under load before the five runs.** These were per-task gate runs on the same production code as the
+        gate (T057 changes comments only). They are outside SC-031's run set. **The full failure blocks were not kept:** the
+        engineer's log filter kept only titles and some messages, so what follows is all that exists.
+        - At T056, the whole suite, load 28–240, 869 s, gave 5 failed / 587 passed, all in the adversarial file:
+          - "A non-wall screen whose session ended, heard by the renewal an expiry starts, is sent to sign in once", with no
+            assertion line;
+          - "A token that expires while the gateway's renewal is out makes no second request and sends nobody away (wall
+            display)", with no assertion line;
+          - R15 "the ladder's own attempt", `expected 1 to be 2`;
+          - "An automatic renewal that was refused by its code, on both lines it logs", `expected 0 to be greater than or
+            equal to 2`;
+          - "A wall whose expiry renewal is refused stays not authorized when the commit that carries the cause is slow",
+            `expected 0 to be greater than 0`.
+        - At T056, the adversarial file alone gave 77/79. The failures were the invalid_grant rows "upper case" and "an
+          empty description", both `expected false to be true`.
+        - **Static ruling (T059 and its follow-up), high confidence on each of the seven: none can come from T054, T055 or
+          T056.**
+          - Four tests never reach a revision-7 line before their failing wait.
+          - Three do reach one, but nothing there changes the outcome: a ref write that nothing reads afterwards, a guard
+            return, and a counter that only filters answers. None of the three adds a wait, a render or a loop.
+          - The R15 count comes from requests sent. T055 gates only answers, so it cannot hold that count at 1.
+          - The two failures without an assertion line match a test or hook time limit. Probe 1's four 10 s waits add up to
+            nearly its 45 s limit.
+        - Revision 6's attempt 1 (T046) failed the same way, on the base code at load 84.67. The sensitivity to load predates
+          this revision.
+      - **Follow-ups at the PR:**
+        - F19 widened to the settle bounds that failed under load: `:473`, `:703`, `:1376` and `:1506` (10 s each), `:1303`
+          (LADDER, 15 s), and the test limits that fall below the sum of a test's own waits (Probe 1 `:767-797`). Proposed
+          fix: set `TEST_TIMEOUT` above that sum, so every failure names its wait.
+        - F20: a characterisation case for FR-018's "asks again" branch, R23's repeated call count after settling, and the
+          `(spec 011 FR-013)` comment trim.
       - The full kiosk-web suite: **592/592** (587 + R22 ×2 + G7 + R23 ×2). `identityFailure.test.ts` is 34/34 within it.
       - `app/useSessionExpiry.test.ts`: 21/21.
       - Frozen file (`App.sessionExpiry.test.tsx`), three runs: 15/15 each.
