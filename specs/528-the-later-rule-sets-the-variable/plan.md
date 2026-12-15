@@ -317,7 +317,7 @@ Before the fix, steps 3 and 4 show `50`, `v0 + 1` and one row. The red tests alr
   - **Measured only empty.** Phase 5 measured count 0 and 8.5 ms on a fresh database. The populated case is not measured. No production
     volume exists.
 - **Schema and binary coupling** (spec, *Deploy*; CR-2): an old binary against the new key fails every request with `42P10`. A new
-  binary against the old table fails with `42703`. Both are loud. An application rollback runs `Down` first. Accepted.
+  binary against the old table fails with `42703`. Both are loud. The MigrationRunner only migrates forward, so a rollback stops `system-variables`, runs `Down` out of band, then starts the old binary (spec *Deploy*, corrected after T019). Accepted.
 - **A swapped `Guid` pair** compiles. The handler passes both by name. *(Corrected in revision 2, N4.)* R1, K4 and C2 pin the
   behaviour around them, but none pins *which* column each `Guid` lands in. A swap keeps every key distinct, so every revision-1 test
   stays green under it. Revision 2's E4 (handler) and K5 (store) pin the mapping.
@@ -341,7 +341,7 @@ P1–P3. Also `verification.md`.
 | I1 | Spec: R-send named. "Absent a transient send failure", and A1 corrected. Follow-up **#3439**. | done in this revision |
 | I2 | Spec: "none is registered for SystemVariables", and the three existing policies named. Follow-up **#3438**. | done |
 | CR-1 | **Accepted** as R-deploy. The PR cites spec *Deploy*, "Producer re-run across the deploy". | T020 |
-| CR-2, N7 | Spec *Deploy*: the schema and the binary change together, and a rollback runs `Down` first. Plan *Risks* corrected for an existing volume. | done |
+| CR-2, N7 | Spec *Deploy*: the schema and the binary change together, and a rollback runs `Down` out of band before the old binary starts (corrected after T019). Plan *Risks* corrected for an existing volume. | done |
 | N4 | E4 (handler mapping) and K5 (store mapping). | T013, T014 |
 | N10 | E5. | T013 |
 | N1, P2 | Comment edits in `src`. | T017 |
