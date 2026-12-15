@@ -62,7 +62,7 @@ Postgres container's clock. Raw output stayed in the session scratchpad. **No to
 | 4 | Two dedup rows: p528-a's then p528-b's rule, one causing event | exactly that | **PASS** |
 | 5 | `xmin` of `system_variables` = `xmin` of p528-b's dedup row | **1208 ≠ 1207**; the criterion is confounded by EF's savepoint, and one transaction per request was observed directly | **PASS** (atomicity); criterion flagged |
 | 6 | `\d variable_value_request_dedup`: four-column key, nil default | exactly that; migration applied in 8.5 ms on an empty table | **PASS** |
-| 7 | §IV line; CI shard-1 / shard-3 run ids | §IV below; CI ids **pending** (placeholder) | §IV done; CI pending |
+| 7 | §IV line; CI shard-1 / shard-3 run ids | §IV below; CI run `49448930386` | PASS |
 | R | (beyond the plan) redelivery of one rule's request is a no-op | `999` redelivery: reservation `DO NOTHING`, no `UPDATE`, value stays `75` at version 4 | **PASS** |
 
 ### Step 2: arrange (19:52:09Z to 19:52:40Z)
@@ -293,7 +293,12 @@ What was observed is a sub-path, measured on two warm events (the cold first eve
 - CI's `AcceptToDecideLatencyTests` and `EventReachesItsEffectsTests` run unmodified (plan §IV). Their runs are cited below once the
   PR has them.
 
-**CI run ids, shard-1 and shard-3 (K4, C3, C4, R2):** `<PENDING: orchestrator adds after the PR>`
+**CI run ids, shard-1 and shard-3 (K4, C3, C4, R2):** run [`49448930386`](https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/49448930386), PR #3458 at `408d84fe`
+(the branch on develop after #3457), all 16 checks passed.
+- Shard 1/4: job `152223839909`. It also runs `VariableValueRequestDedupSweepIntegrationTests`, part of N3's after-net (T019-2).
+- Shard 3/4: job `152223839962`.
+
+These are the jobs' pass results; their per-test lines were not copied here.
 
 ## Stop
 
@@ -325,7 +330,7 @@ What was observed is a sub-path, measured on two warm events (the cold first eve
   duration **8.5 ms**, on a fresh database (`PersistentStack=false`). The primary-key rebuild under `ACCESS EXCLUSIVE`, against
   Npgsql's default 30 s command timeout, was **not** exercised at realistic size (spec 522 bounds the table to about a week of
   firings).
-- **CI shard-1 and shard-3 run ids:** pending (placeholder above).
+- **CI shard-1 and shard-3 run ids:** recorded above (run `49448930386`).
 - **The dedup-hit log line.** It is Debug, and the dev stack exports Information. The redelivery was observed through the statement
   log and the unchanged value instead.
 - **A request that names no rule (deploy window, FR-004)**, live. Every request here carried a rule. It is covered by the integration
