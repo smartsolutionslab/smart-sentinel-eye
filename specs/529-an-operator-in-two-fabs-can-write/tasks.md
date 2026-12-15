@@ -91,7 +91,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
   commit.
   - **Gate**: T1 and T2 red by assertion (`fabId` is `null`), and C2 and C3 green. `tsc` reports the excess `fabId` property at
     the two call sites, and nothing else. Quote both outputs, and hand them to the engineer. Depends on T003.
-- [ ] **T005** [US2] [US3] **Foundational.** `layouts.api.ts:88-99` and `walls.api.ts:100-107`, per plan §1: `CreateLayoutDraftArgs`
+- [x] **T005** [US2] [US3] **Foundational.** `layouts.api.ts:88-99` and `walls.api.ts:100-107`, per plan §1: `CreateLayoutDraftArgs`
   and `CreateWallArgs`, `fabId` destructured into `params` only when non-empty, and the body built from named fields as now.
   - **Gate**: T1, T2, C2 and C3 green. The `shared` typecheck and lint are clean.
   - Commit 3, **with T1 and T2**: `feat(shared): layout and wall creates name a chosen fab on the query string`. Depends on T004.

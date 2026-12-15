@@ -5,6 +5,9 @@ import type { CreateWallInput } from './walls.schema';
 
 export type { CreateWallInput };
 
+/** `fabId` rides the query string; everything else is the body. */
+export type CreateWallArgs = CreateWallInput & { fabId?: string };
+
 /**
  * Spec 258 PD-2. `Showing` is a `LayoutIdentifier`, resolved at display time
  * to that chain's current Published revision (PD-3) — never a pinned
@@ -97,10 +100,11 @@ const wallsApiBase = createApi({
   baseQuery: gatewayBaseQuery('layout-composition/walls'),
   tagTypes: ['Wall', 'WallList'],
   endpoints: (build) => ({
-    createWall: build.mutation<string, CreateWallInput>({
-      query: (body) => ({
+    createWall: build.mutation<string, CreateWallArgs>({
+      query: ({ fabId, ...body }) => ({
         url: '',
         method: 'POST',
+        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
         body: { name: body.name, scenes: body.scenes },
       }),
       invalidatesTags: [{ type: 'WallList', id: 'ALL' }],

@@ -80,15 +80,19 @@ export interface ChainRouteInput {
   version: number;
 }
 
+/** `fabId` rides the query string; everything else is the body. */
+export type CreateLayoutDraftArgs = CreateLayoutDraftInput & { fabId?: string };
+
 export const layoutsApi = createApi({
   reducerPath: 'layoutsApi',
   baseQuery: gatewayBaseQuery('layout-composition/layouts'),
   tagTypes: ['Layout', 'LayoutList'],
   endpoints: (build) => ({
-    createLayoutDraft: build.mutation<string, CreateLayoutDraftInput>({
-      query: (body) => ({
+    createLayoutDraft: build.mutation<string, CreateLayoutDraftArgs>({
+      query: ({ fabId, ...body }) => ({
         url: '',
         method: 'POST',
+        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
         body: {
           name: body.name,
           grid: body.grid,
