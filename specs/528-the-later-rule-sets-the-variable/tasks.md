@@ -196,7 +196,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
       T013 and T014 own different test projects.
 - [x] **T015** [US1] (test-writer) Commit T013 and T014 together: `test(system-variables): pin which column the rule and the causing
       event land in`. It must build, with 71 warnings. Depends on T013 and T014.
-- [ ] **T016** [US1] (backend-engineer) **N3 and N9** in `src/SystemVariables/Infrastructure/Persistence/VariableValueRequestDedupStore.cs`
+- [x] **T016** [US1] (backend-engineer) **N3 and N9** in `src/SystemVariables/Infrastructure/Persistence/VariableValueRequestDedupStore.cs`
       only (plan, *N3 and N9*):
       - fold the private `ReserveAsync` into the public rule member;
       - the no-rule member calls it with `rule: NoRule, causingEventIdentifier: causingEventIdentifier`;
@@ -205,7 +205,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
       Run `SystemVariables.Infrastructure.Tests` and `Architecture.Tests` (75 / 3316). Build with T010's command: **70** warnings, and
       no S107 left in this file. Commit `refactor(system-variables): fold the dedup store's reservation into its rule member`. T018
       runs the integration net. Depends on T015.
-- [ ] **T017** [P] [US1] (backend-engineer) **N1, P2 and N2** (plan, *N1, P2 and N2*):
+- [x] **T017** [P] [US1] (backend-engineer) **N1, P2 and N2** (plan, *N1, P2 and N2*):
       - the comment edits in `FabEventIngestedV1Handler.cs`, `SystemVariableValueRequestedV1Handler.cs` and
         `IVariableValueRequestDedupStore.cs`;
       - the twelve citations in `docs/domain/{README,automation,event-ingestion,layout-composition,system-variables}.md`.
@@ -213,7 +213,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
       Take each number from the final file with the plan's `grep`, and confirm that `SystemVariableValueRequestedV1Handler.cs:40` is
       still `Handle`. Build: 70 warnings. Commit `docs: the dedup comments name the rule and drop the outbox, and the domain docs cite
       the moved lines`. These files are disjoint from T016's, and the same engineer writes both, in sequence. Depends on T015.
-- [ ] **T018** [US1] (backend-engineer) The gate (plan, *Gate*). Stop any AppHost first, or MSB3027 masquerades as a broken build.
+- [x] **T018** [US1] (backend-engineer) The gate (plan, *Gate*). Stop any AppHost first, or MSB3027 masquerades as a broken build.
       - `dotnet build -c Release` gives 70 warnings, and `dotnet format --verify-no-changes` passes on every touched project.
       - **Per-commit build**: check out T015's, T016's and T017's commits in turn. Expect 71, 70 and 70 warnings, and no new
         warning beyond 71 anywhere.
