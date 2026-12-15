@@ -108,7 +108,7 @@ disjoint files. One engineer writes them in sequence: the marker is file-disjoin
     - The diff touches only those four files.
   - Commit 4: `fix(management-cameras): camera corrections and retirement name the camera's fab for an operator in two fabs`.
     Depends on T003.
-- [ ] **T007** [P] [US2] `WallForm.tsx`, per plan §3. It mirrors `RegisterCameraDialog.tsx:21-28, 66-82, 102-121`.
+- [x] **T007** [P] [US2] `WallForm.tsx`, per plan §3. It mirrors `RegisterCameraDialog.tsx:21-28, 66-82, 102-121`.
   - **Gate**:
     - R6-R9 and C6 are green.
     - `WallForm.test.tsx`, `WallsPage*.test.tsx` and `WallDetailPage.test.tsx` are green and unmodified.
