@@ -1,4 +1,4 @@
-import { useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useAssignedFabs, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateWallMutation, type CreateWallInput } from '@smart-sentinel-eye/shared/api/walls.api';
 import { createWallSchema, MIN_SCENES } from '@smart-sentinel-eye/shared/api/walls.schema';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
@@ -7,6 +7,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { PublishedLayout } from '@smart-sentinel-eye/shared/api/layouts.api';
 
@@ -29,6 +30,13 @@ const EMPTY: CreateWallInput = { name: '', scenes: [] };
  */
 export function WallForm({ onSaved }: WallFormProps) {
   const [createWall, { isLoading, error }] = useCreateWallMutation();
+
+  // An operator in one fab has it inferred; one in several must choose, because the server refuses to guess.
+  // `fabId` is not a form field: it travels on the query string, not in the body.
+  const fabs = useAssignedFabs();
+  const mustChooseFab = fabs.length > 1;
+  const [fabId, setFabId] = useState('');
+  const [fabError, setFabError] = useState<string | null>(null);
   const { data, isLoading: layoutsLoading } = useListLayoutsQuery('Published');
   const published = data?.published ?? [];
   const nameFor = (layoutIdentifier: string): string =>
@@ -75,9 +83,16 @@ export function WallForm({ onSaved }: WallFormProps) {
   };
 
   const onSubmit = handleSubmit(async (value) => {
-    const result = await createWall(value);
+    if (mustChooseFab && fabId === '') {
+      setFabError('Choose which fab this wall belongs to.');
+      return;
+    }
+    setFabError(null);
+
+    const result = await createWall(mustChooseFab ? { ...value, fabId } : value);
     if (!('error' in result)) {
       reset(EMPTY);
+      setFabId('');
       onSaved?.(result.data);
     }
   });
@@ -92,6 +107,27 @@ export function WallForm({ onSaved }: WallFormProps) {
       <FormField label="Name" htmlFor="wall-name" error={errors.name?.message}>
         <Input id="wall-name" autoFocus {...register('name')} />
       </FormField>
+
+      {mustChooseFab && (
+        <FormField label="Fab" htmlFor="wall-fab-id" error={fabError ?? undefined}>
+          <select
+            id="wall-fab-id"
+            className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
+            value={fabId}
+            onChange={(event) => {
+              setFabId(event.target.value);
+              setFabError(null);
+            }}
+          >
+            <option value="">Choose a fab…</option>
+            {fabs.map((fab) => (
+              <option key={fab} value={fab}>
+                {fab}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-fg-primary">Scenes</legend>
