@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-15
 
-**Status**: Ready for plan. No `[NEEDS CLARIFICATION]` markers remain. One product decision is open, **PD-1**, and it does not
+**Status**: Implemented and verified (`verification.md`). No `[NEEDS CLARIFICATION]` markers remain. One product decision is open, **PD-1**, and it does not
 block this slice: the slice is the recommended option, and the other options only add work to it (*PD-1*). Judgement calls are
 marked **[J1]**-**[J6]**. Assumptions are marked **[ASSUMPTION]**.
 
