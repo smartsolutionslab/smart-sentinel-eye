@@ -224,7 +224,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
       - `git diff 37c561ed -- tests` shows only E4, E5 and K5.
 
       Never use `--no-verify`. Depends on T016 and T017.
-- [ ] **T019** [US1] (backend-reviewer) **Phase-6 delta review** of `git diff 37c561ed..HEAD -- src tests docs/domain` only. Check that:
+- [x] **T019** [US1] (backend-reviewer) **Phase-6 delta review** of `git diff 37c561ed..HEAD -- src tests docs/domain` only. Check that:
       - N3 preserves behaviour: the guards, the SQL, the parameter order and the named `Guid`s;
       - E4 and K5 assert what they claim, and the counterfactual outputs match the plan;
       - each comment is a short why, with no spec, task or issue number;
