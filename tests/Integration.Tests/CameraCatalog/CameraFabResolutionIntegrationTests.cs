@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -122,6 +123,49 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         (await NamesAsync(outsider)).ShouldNotContain(inMunich);
     }
 
+    [Fact]
+    public async Task A_multi_fab_operator_naming_the_cameras_fab_renames_corrects_and_retires_it()
+    {
+        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        var camera = await RegisterInAsync(cameras, "dresden", UniqueName());
+        var renamed = UniqueName();
+        const string corrected = "rtsp://10.0.5.44:8554/h264";
+
+        (await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { name = renamed }, "dresden"))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { rtspUrl = corrected }, "dresden"))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await SendCorrectionAsync(cameras, camera, HttpMethod.Post, null, "dresden", "/retire"))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var read = await cameras.GetAsync($"/cameras/{camera}");
+        read.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(read));
+        var body = await read.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("name").GetString().ShouldBe(renamed);
+        body.GetProperty("rtspUrl").GetString().ShouldBe("rtsp://10.0.5.44:8554");
+        body.GetProperty("status").GetString().ShouldBe("Decommissioned");
+        body.GetProperty("fab").GetString().ShouldBe("dresden");
+    }
+
+    [Fact]
+    public async Task A_multi_fab_operator_naming_no_fab_cannot_rename_correct_or_retire_a_camera()
+    {
+        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        var camera = await RegisterInAsync(cameras, "dresden", UniqueName());
+
+        var rename = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { name = UniqueName() }, null);
+        var correct = await SendCorrectionAsync(
+            cameras, camera, HttpMethod.Patch, new { rtspUrl = "rtsp://10.0.5.45/h264" }, null);
+        var retire = await SendCorrectionAsync(cameras, camera, HttpMethod.Post, null, null, "/retire");
+
+        foreach (var refused in new[] { rename, correct, retire })
+        {
+            refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
+            var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+            problem.GetProperty("title").GetString().ShouldBe("CAMERA_FAB_REQUIRED");
+        }
+    }
+
     private async Task<HttpClient> ClientFor(string username, string password) =>
         await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, password);
 
@@ -154,6 +198,40 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         return page.GetProperty("items").EnumerateArray()
             .Single(row => row.GetProperty("name").GetString() == name)
             .GetProperty("fab").GetString()!;
+    }
+
+    private static async Task<Guid> RegisterInAsync(HttpClient cameras, string fab, string name)
+    {
+        var created = await cameras.PostAsJsonAsync($"/cameras?fabId={fab}", Body(name));
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+
+        return await created.Content.ReadFromJsonAsync<Guid>();
+    }
+
+    /// <summary>
+    /// PATCH carries the version read from the camera in If-Match (ADR-0113);
+    /// retire takes none. The fab rides the query string, or is absent.
+    /// </summary>
+    private static async Task<HttpResponseMessage> SendCorrectionAsync(
+        HttpClient cameras,
+        Guid camera,
+        HttpMethod method,
+        object? body,
+        string? fab,
+        string suffix = "")
+    {
+        var query = fab is null ? string.Empty : $"?fabId={fab}";
+        HttpRequestMessage request = new(method, $"/cameras/{camera}{suffix}{query}");
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+            var current = await cameras.GetAsync($"/cameras/{camera}");
+            current.EnsureSuccessStatusCode();
+            var version = (await current.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("version").GetInt32();
+            request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
+        }
+
+        return await cameras.SendAsync(request);
     }
 
     private static string UniqueName() => $"Cam-{Guid.NewGuid():N}"[..12];
