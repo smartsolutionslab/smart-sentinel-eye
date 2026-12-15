@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
 using SmartSentinelEye.SystemVariables.Infrastructure.Persistence;
@@ -171,5 +172,38 @@ public class VariableValueRequestDedupStoreIntegrationTests(AspireFixture aspire
 
         named.ShouldBeTrue();
         unnamed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_rule_request_is_stored_under_its_rule_and_its_causing_event()
+    {
+        await using var context =
+            await aspire.CreateSystemVariablesDbContextAsync();
+        VariableValueRequestDedupStore store = new(context);
+
+        var causing = Guid.CreateVersion7();
+        var rule = Guid.CreateVersion7();
+        var fab = FabIdentifier.From("munich");
+
+        await store.TryReserveAsync(
+            fab,
+            "oeeLine1",
+            rule: rule,
+            causingEventIdentifier: causing,
+            cancellationToken: CancellationToken.None);
+
+        var rules = await context.Database
+            .SqlQueryRaw<Guid>(
+                """
+                SELECT rule_identifier AS "Value"
+                  FROM variable_value_request_dedup
+                 WHERE fab = {0} AND variable_name = {1} AND causing_event_identifier = {2};
+                """,
+                fab.Value,
+                "oeeLine1",
+                causing)
+            .ToArrayAsync();
+
+        rules.ShouldHaveSingleItem().ShouldBe(rule);
     }
 }

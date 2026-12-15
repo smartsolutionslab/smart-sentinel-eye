@@ -164,14 +164,14 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 **Lane SDK**: `~/.dotnet` (10.0.405). The SDKs under `/usr/local/share/dotnet` do not satisfy `global.json` (10.0.401,
 `latestPatch`).
 
-- [ ] **T012** [US1] (orchestrator) Baseline at `37c561ed`, with a clean tree:
+- [x] **T012** [US1] (orchestrator) Baseline at `37c561ed`, with a clean tree:
       - `dotnet build -c Release` with T010's command. Record the warning count (expected **71**).
       - Run the five unit projects. Expected: 127 / 154 / 75 / 629 / 3316 (plan, *Gate*).
       - Quote `git diff --stat f05bb8bb 37c561ed -- src tests`, which must be empty. That makes T009's integration run the *before*
         for N3.
 
       If anything differs, stop and report it.
-- [ ] **T013** [P] [US1] (test-writer; unit only, no stack lock) In
+- [x] **T013** [P] [US1] (test-writer; unit only, no stack lock) In
       `tests/SystemVariables.Application.Tests/EventHandlers/SystemVariableValueRequestedV1HandlerTests.cs`:
       1. **MR1-gap**: apply the handler swap (plan, *N4*) and run R1. Quote it **green**. Revert, and quote
          `git diff --exit-code -- src`.
@@ -182,7 +182,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
          quote `git diff --exit-code -- src`.
 
       Depends on T012.
-- [ ] **T014** [P] [US1] (test-writer; **stack lock**) Add **K5** to
+- [x] **T014** [P] [US1] (test-writer; **stack lock**) Add **K5** to
       `tests/Integration.Tests/SystemVariables/VariableValueRequestDedupStoreIntegrationTests.cs` (plan, *N4*). The class is already on
       `shard-1.filter`, so do not edit the filter.
       - Take the lane stack lock and stop any running AppHost.
@@ -194,7 +194,7 @@ writes both in sequence: the marker is file-disjointness, not a licence for two 
 
       Hold the lock across both runs. If the stack cannot boot, report it verbatim and stop; do not skip the run. Depends on T012.
       T013 and T014 own different test projects.
-- [ ] **T015** [US1] (test-writer) Commit T013 and T014 together: `test(system-variables): pin which column the rule and the causing
+- [x] **T015** [US1] (test-writer) Commit T013 and T014 together: `test(system-variables): pin which column the rule and the causing
       event land in`. It must build, with 71 warnings. Depends on T013 and T014.
 - [ ] **T016** [US1] (backend-engineer) **N3 and N9** in `src/SystemVariables/Infrastructure/Persistence/VariableValueRequestDedupStore.cs`
       only (plan, *N3 and N9*):
