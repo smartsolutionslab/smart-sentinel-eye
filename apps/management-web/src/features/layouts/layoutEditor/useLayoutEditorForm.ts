@@ -14,6 +14,7 @@ import {
   type GridDesignerValue,
 } from '../gridDesignerModel';
 import type { LayoutEditTarget } from './layoutEditTarget';
+import type { NewLayoutFab } from './useNewLayoutFab';
 
 const EMPTY_CREATE: GridDesignerValue = {
   name: '',
@@ -27,6 +28,7 @@ interface LayoutEditorFormInput {
   seed: LayoutRevision | undefined;
   createLayoutDraft: ReturnType<typeof useCreateLayoutDraftMutation>[0];
   editDraftRevision: ReturnType<typeof useEditDraftRevisionMutation>[0];
+  newLayoutFab: NewLayoutFab;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -36,6 +38,7 @@ export function useLayoutEditorForm({
   seed,
   createLayoutDraft,
   editDraftRevision,
+  newLayoutFab,
   onOpenChange,
 }: LayoutEditorFormInput) {
   const isEdit = editTarget !== undefined;
@@ -84,9 +87,16 @@ export function useLayoutEditorForm({
       }
       return;
     }
-    const result = await createLayoutDraft({ name: value.name, grid: value.grid, tiles });
+    if (!newLayoutFab.confirm()) return;
+    const result = await createLayoutDraft({
+      name: value.name,
+      grid: value.grid,
+      tiles,
+      ...newLayoutFab.fabArgument(),
+    });
     if (!('error' in result)) {
       reset(EMPTY_CREATE);
+      newLayoutFab.clear();
       onOpenChange(false);
     }
   });

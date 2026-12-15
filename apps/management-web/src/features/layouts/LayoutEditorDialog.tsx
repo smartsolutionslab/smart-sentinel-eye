@@ -18,10 +18,12 @@ import { GridDesigner } from './GridDesigner';
 import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
+import { NewLayoutFabField } from './layoutEditor/NewLayoutFabField';
 import type { LayoutEditTarget } from './layoutEditor/layoutEditTarget';
 import { useDraftSeed } from './layoutEditor/useDraftSeed';
 import { useLayoutChain } from './layoutEditor/useLayoutChain';
 import { useLayoutEditorForm } from './layoutEditor/useLayoutEditorForm';
+import { useNewLayoutFab } from './layoutEditor/useNewLayoutFab';
 import { useSaveGate } from './layoutEditor/useSaveGate';
 import { useTileView } from './layoutEditor/useTileView';
 import { useCameraPicker } from './layoutEditor/useCameraPicker';
@@ -52,6 +54,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
   const awaitingSeed = isEdit && seed === undefined;
 
   useResetMutationsOnClose(open, createState, editState);
+  const newLayoutFab = useNewLayoutFab(open);
 
   const {
     cameraFilter,
@@ -74,6 +77,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
     seed,
     createLayoutDraft,
     editDraftRevision,
+    newLayoutFab,
     onOpenChange,
   });
 
@@ -128,6 +132,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
             <Input id="layout-name" autoFocus {...register('name')} />
           </FormField>
         )}
+        {!isEdit && <NewLayoutFabField {...newLayoutFab} />}
         <CameraFilterField
           cameraFilter={cameraFilter}
           setCameraFilter={setCameraFilter}
