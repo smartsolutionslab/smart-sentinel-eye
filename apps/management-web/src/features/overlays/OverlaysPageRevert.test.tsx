@@ -1,0 +1,153 @@
+import {
+  listOverlaysMock,
+  archiveMock,
+  revertMock,
+  mutationState,
+  chain,
+  response,
+  renderPage,
+} from '../../test/overlaysPageHarness';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, within, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+/** Chain {P, D}: revision 4 is live, revision 5 is an open draft, so a swapped target changes the request. */
+function liveWithDraft() {
+  const revision = {
+    elements: [
+      {
+        kind: 'Text' as const,
+        color: '#9F9F9FD9',
+        text: 'Production Line 1',
+        normalizedX: 0.1,
+        normalizedY: 0.1,
+        normalizedWidth: 0.3,
+        normalizedHeight: 0.08,
+        fontSizePx: 32,
+      },
+    ],
+    createdAt: '2026-05-27T10:00:00Z',
+    createdBy: '22222222-2222-2222-2222-222222222222',
+    archivedAt: null,
+  };
+  return chain({
+    revisions: [
+      {
+        ...revision,
+        revisionIdentifier: '33333333-3333-3333-3333-333333333333',
+        revisionNumber: 4,
+        state: 'Published',
+        publishedAt: '2026-05-28T10:00:00Z',
+      },
+      {
+        ...revision,
+        revisionIdentifier: '44444444-4444-4444-4444-444444444444',
+        revisionNumber: 5,
+        state: 'Draft',
+        publishedAt: null,
+      },
+    ],
+  });
+}
+
+describe('OverlaysPage — revert confirmation', () => {
+  beforeEach(() => {
+    revertMock.mockClear();
+    archiveMock.mockClear();
+    mutationState.publish = { isLoading: false };
+    listOverlaysMock.mockReset();
+    listOverlaysMock.mockReturnValue({
+      data: response([liveWithDraft()]),
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
+    });
+  });
+
+  async function clickRevert(user: ReturnType<typeof userEvent.setup>) {
+    const button = screen.getByRole('button', { name: /^revert$/i });
+    await user.click(button);
+    return button;
+  }
+
+  it('Clicking Revert asks first and sends nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await clickRevert(user);
+
+    expect(revertMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Revert revision 4 of Line-1 Title?');
+  });
+
+  it('Cancelling the revert confirmation sends nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await clickRevert(user);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /cancel/i }));
+
+    expect(revertMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('Confirming sends the revert once, for the live revision, and archives nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await clickRevert(user);
+    const confirmation = screen.getByRole('alertdialog');
+    expect(revertMock).not.toHaveBeenCalled();
+    await user.click(within(confirmation).getByRole('button', { name: /^revert$/i }));
+
+    expect(revertMock).toHaveBeenCalledTimes(1);
+    expect(revertMock).toHaveBeenCalledWith({
+      overlayIdentifier: '11111111-1111-1111-1111-111111111111',
+      revisionNumber: 4,
+      version: 0,
+    });
+    expect(archiveMock).not.toHaveBeenCalled();
+  });
+
+  it('The revert confirmation says the overlay leaves the walls and claims nothing that does not apply', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await clickRevert(user);
+    const confirmation = screen.getByRole('alertdialog');
+
+    expect(confirmation).toHaveTextContent(/out of service/i);
+    expect(confirmation).toHaveTextContent(/becomes a draft/i);
+    expect(confirmation).toHaveTextContent(/label is kept/i);
+    expect(confirmation).toHaveTextContent(/kiosks using this overlay will stop showing it/i);
+    expect(confirmation).not.toHaveTextContent(/archive/i);
+    expect(confirmation).not.toHaveTextContent(/cannot be undone/i);
+    expect(confirmation).not.toHaveTextContent(/by editing it/i);
+    expect(confirmation).not.toHaveTextContent('11111111-1111-1111-1111-111111111111');
+  });
+
+  it('Escape on the revert confirmation sends nothing and returns focus to Revert', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const button = await clickRevert(user);
+    const confirmation = screen.getByRole('alertdialog');
+    await waitFor(() => expect(within(confirmation).getByRole('button', { name: /cancel/i })).toHaveFocus());
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(revertMock).not.toHaveBeenCalled();
+  });
+
+  it('Clicking Revert while another change is in flight opens no confirmation and sends nothing', () => {
+    mutationState.publish = { isLoading: true };
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /^revert$/i }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(revertMock).not.toHaveBeenCalled();
+  });
+});

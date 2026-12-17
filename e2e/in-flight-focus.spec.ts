@@ -593,6 +593,10 @@ test.describe('US2 — an operator reverting a layout through More actions keeps
       await expect(menu).toBeVisible();
       await menu.getByRole('menuitem', { name: /^revert$/i }).click();
 
+      const confirmation = page.getByRole('alertdialog');
+      await expect(confirmation).toBeVisible();
+      await confirmation.getByRole('button', { name: /^revert$/i }).click();
+
       await expect.poll(() => count()).toBe(1);
 
       // The red assertion: the trigger, not the menu, must hold focus.
