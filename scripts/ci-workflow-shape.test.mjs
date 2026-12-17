@@ -273,8 +273,16 @@ const needsOf = (text, job) =>
     .sort();
 const sameSet = (actual, expected) => JSON.stringify(actual) === JSON.stringify([...expected].sort());
 const jobKeys = (text) => [...text.slice(text.search(/^jobs:/m)).matchAll(/^ {2}([A-Za-z0-9_-]+):\s*$/gm)].map((match) => match[1]);
-const cancelIf = "failure() && github.event_name == 'pull_request' && github.base_ref != 'main'";
 const tokenPattern = /GH_TOKEN|github\.token|secrets\.GITHUB_TOKEN/;
+
+// The permissions a job really runs with: its own block, otherwise the workflow's.
+const effectivePermissions = (text, job) => {
+  const block = jobBlock(text, job);
+  if (/^ {4}permissions:[ \t]*[^\s#]/m.test(block)) return ['<inline permissions>'];
+  const own = /^ {4}permissions:\s*\n((?: {6}.*\n)+)/m.exec(block)?.[1];
+  const lines = own ? own.split('\n') : contentLines(topLevelBlock(text, 'permissions')).slice(1);
+  return lines.map((line) => line.replace(/#.*$/, '').trim()).filter(Boolean).sort();
+};
 
 const graphChecks = {
   theShardJobsNeedOnlyChanges(text) {
@@ -313,34 +321,22 @@ const graphChecks = {
     return problems;
   },
 
-  everyTestJobEndsWithTheCancelStep(text) {
-    return testJobs.flatMap((job) => {
-      const last = stepsOf(text, job).at(-1);
-      if (!last) return [`${job} has no steps`];
-      const problems = [];
-      if (!/gh run cancel "\$GITHUB_RUN_ID"/.test(last.run)) problems.push(`${job}: the last step must run gh run cancel "$GITHUB_RUN_ID"`);
-      if (!new RegExp(`^ {8}if: ${cancelIf.replace(/[()&|.]/g, '\\$&')} *$`, 'm').test(last.text)) problems.push(`${job}: the last step must carry if: ${cancelIf}`);
-      return problems;
-    });
-  },
-
-  theTestJobsHoldContentsReadAndActionsWriteOnly(text) {
+  theTestJobsHoldContentsReadOnly(text) {
     return testJobs
-      .filter((job) => {
-        const lines = /^ {4}permissions:\s*\n((?: {6}.*\n)+)/m.exec(jobBlock(text, job))?.[1].split('\n').map((line) => line.trim()).filter(Boolean).sort() ?? [];
-        return !sameSet(lines, ['actions: write', 'contents: read']);
-      })
-      .map((job) => `${job} must hold exactly contents: read and actions: write`);
+      .filter((job) => !sameSet(effectivePermissions(text, job), ['contents: read']))
+      .map((job) => `${job} must hold exactly contents: read, got [${effectivePermissions(text, job)}]`);
   },
 
-  theTokenAppearsOnlyInTheCancelStepEnv(text) {
-    return testJobs.flatMap((job) => {
+  theTokenAppearsOnlyInTheCancelJobsAndTheVerdictLookups(text) {
+    const tokenLines = (value) => contentLines(value).filter((line) => tokenPattern.test(line)).length;
+    return jobKeys(text).flatMap((job) => {
       const steps = stepsOf(text, job);
-      const last = steps.at(-1);
-      const problems = steps.slice(0, -1).filter((step) => tokenPattern.test(step.text)).map(() => `${job}: the token must not appear before the cancel step`);
-      if (!last || !/^ {8}env:\s*\n(?: {10}.*\n)*? {10}GH_TOKEN: .*(github\.token|secrets\.GITHUB_TOKEN)/m.test(last.text)) problems.push(`${job}: the cancel step must take the token through env:`);
-      if (last && tokenPattern.test(last.run)) problems.push(`${job}: the token must not appear in a run body`);
-      return problems;
+      const problems = steps.filter((step) => tokenPattern.test(step.run)).map(() => `${job}: the token must not appear in a run body`);
+      if (job.startsWith('cancel-')) return problems;
+      const inSteps = steps.reduce((sum, step) => sum + tokenLines(step.text), 0);
+      if (tokenLines(jobBlock(text, job)) !== inSteps) problems.push(`${job}: the token appears outside a step env`);
+      const allowed = (step) => job === 'verdict' && (/^ {8}id: failed *$/m.test(step.text) || step.run.includes('scripts/ci-commit-range.mjs'));
+      return problems.concat(steps.filter((step) => tokenPattern.test(step.text) && !allowed(step)).map(() => `${job}: the token may appear only in a cancel job, the verdict's failed step and its commit-range step`));
     });
   },
 
@@ -361,25 +357,15 @@ const graphChecks = {
   },
 };
 
-const graphStep = (job, withCancel = true) => `  ${job}:
+const graphStep = (job) => `  ${job}:
     needs: [changes]
     if: needs.changes.outputs.bucket != 'backend'
     permissions:
       contents: read
-      actions: write
     steps:
       - name: Work
         run: echo work
-${
-  withCancel
-    ? `      - name: Cancel the run on a selective failure
-        if: ${cancelIf}
-        env:
-          GH_TOKEN: \${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
-`
-    : ''
-}`;
+`;
 
 const graphKnownGood = `jobs:
   changes:
@@ -410,9 +396,8 @@ const graphMutations = {
   theVerdictJobIsNamedAndAlwaysRuns: (text) => text.replace('    if: always()\n    steps:\n      - name: Decide', "    if: always() && needs.changes.result == 'success'\n    steps:\n      - name: Decide"),
   theVerdictNeedsChangesAndTheSixTestJobsOnly: (text) => text.replace('needs: [changes, backend,', 'needs: [changes, render-leg-gate, backend,'),
   theVerdictReadsEveryNeedThroughTheScript: (text) => text.replace('run: node scripts/ci-verdict.mjs', "run: test \"${{ needs.backend.result }}\" != failure\n        # .result"),
-  everyTestJobEndsWithTheCancelStep: (text) => text.replace(`        if: ${cancelIf}\n`, `        if: failure()\n`),
-  theTestJobsHoldContentsReadAndActionsWriteOnly: (text) => text.replace('      contents: read\n      actions: write\n    steps:\n      - name: Work', '      contents: read\n    steps:\n      - name: Work'),
-  theTokenAppearsOnlyInTheCancelStepEnv: (text) => text.replace('        run: echo work', '        env:\n          GH_TOKEN: ${{ github.token }}\n        run: echo work'),
+  theTestJobsHoldContentsReadOnly: (text) => text.replace('      contents: read\n    steps:\n      - name: Work', '      contents: read\n      actions: write\n    steps:\n      - name: Work'),
+  theTokenAppearsOnlyInTheCancelJobsAndTheVerdictLookups: (text) => text.replace('        run: echo work', '        env:\n          GH_TOKEN: ${{ github.token }}\n        run: echo work'),
   theRenderLegGateIsReportOnlyAndGatedOnTheFullBucket: (text) => text.replace('needs: [e2e-shards, changes]', 'needs: [e2e-shards]'),
   noRunBodyInterpolatesNeedsEventOrStepsContext: (text) => text.replace('run: echo report', 'run: echo "${{ github.event.pull_request.title }}"'),
 };
@@ -441,6 +426,7 @@ for (const name of Object.keys(graphChecks)) {
 
 const changesBaseSha = (text) => /^ {10}BASE_SHA: (.*)$/m.exec(jobBlock(text, 'changes'))?.[1].trim() ?? '';
 const isolatedJobs = new Set(['changes', 'verdict', 'render-leg-gate']);
+const isIsolated = (job) => isolatedJobs.has(job) || job.startsWith('cancel-');
 
 const phase6Checks = {
   baseShaIsEmptyUnlessAPullRequestIntoANonMainBase(text) {
@@ -457,21 +443,11 @@ const phase6Checks = {
   },
 
   theVerdictNeedsEveryJobExceptTheIsolatedOnes(text) {
-    const expected = jobKeys(text).filter((job) => !isolatedJobs.has(job));
+    const expected = jobKeys(text).filter((job) => !isIsolated(job));
     const actual = needsOf(text, 'verdict').filter((job) => job !== 'changes');
     return sameSet(actual, expected)
       ? []
       : [`verdict needs [${actual}] but the jobs besides changes, verdict and render-leg-gate are [${[...expected].sort()}]`];
-  },
-
-  everyCancelStepNamesItsJobInAnErrorAnnotationFirst(text) {
-    return testJobs.flatMap((job) => {
-      const run = stepsOf(text, job).at(-1)?.run ?? '';
-      const annotation = run.search(new RegExp(`::error[^\\n]*\\b${job}\\b[^\\n]*failed`));
-      const cancel = run.indexOf('gh run cancel');
-      if (annotation === -1) return [`${job}: the cancel step must emit an ::error annotation naming ${job} and saying it failed`];
-      return annotation < cancel ? [] : [`${job}: the ::error annotation must come before gh run cancel`];
-    });
   },
 
   theVerdictIsToldWhichJobsFailed(text) {
@@ -503,12 +479,6 @@ const phase6KnownGood = graphKnownGood
           BASE_SHA: \${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || '' }}
         run: echo changes
 `)
-  .replaceAll('        run: gh run cancel "$GITHUB_RUN_ID"\n', (match, offset, text) => {
-    const job = /^ {2}([A-Za-z0-9_-]+):\s*$/gm;
-    let name;
-    for (const found of text.slice(0, offset).matchAll(job)) name = found[1];
-    return `        run: |\n          echo "::error title=${name} failed; cancelling the run::${name} failed"\n          gh run cancel "$GITHUB_RUN_ID"\n`;
-  })
   .replace(
     '        env:\n          NEEDS_JSON: ${{ toJSON(needs) }}\n        run: node scripts/ci-verdict.mjs\n',
     `      - name: Commit range
@@ -530,7 +500,6 @@ const phase6Mutations = {
   baseShaIsEmptyUnlessAPullRequestIntoANonMainBase: (text) =>
     text.replace("github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || ''", "github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || ''"),
   theVerdictNeedsEveryJobExceptTheIsolatedOnes: (text) => `${text}  a-job-added-later:\n    needs: [changes]\n    steps:\n      - run: echo new\n`,
-  everyCancelStepNamesItsJobInAnErrorAnnotationFirst: (text) => text.replace(/ {10}echo "::error[^\n]*\n/, ''),
   theVerdictIsToldWhichJobsFailed: (text) => text.replace('          FAILED_JOBS: ${{ steps.failed.outputs.jobs }}\n', ''),
   theCommitRangeLookupIsBestEffortAndOnlyOnPushAndSchedule: (text) => text.replace('        continue-on-error: true\n', ''),
 };
@@ -644,5 +613,202 @@ for (const name of Object.keys(guardChecks)) {
 
   test(`ci_yml_satisfies_${name}`, () => {
     assert.deepEqual(guardChecks[name](workflow), []);
+  });
+}
+
+// Token isolation. The token that can cancel a run lives in six small jobs that run no repository code;
+// the six gated jobs that run it are read-only (SR-1), and every job's permissions are pinned (SR-5).
+
+const cancelKey = (job) => `cancel-${job}`;
+const selectiveOnly = "github.event_name == 'pull_request' && github.base_ref != 'main'";
+const cancelCondition = (job) => `failure() && needs.${job}.result == 'failure' && ${selectiveOnly}`;
+const failFastExpression = '${{ github.event_name == \'pull_request\' && github.base_ref != \'main\' }}';
+const matrixJobs = ['integration-shards', 'e2e-shards'];
+const pinnedPermissions = {
+  changes: ['contents: read'],
+  'render-leg-gate': ['contents: read'],
+  ...Object.fromEntries(testJobs.map((job) => [job, ['contents: read']])),
+  ...Object.fromEntries(testJobs.map((job) => [cancelKey(job), ['actions: write']])),
+  verdict: ['actions: read', 'contents: read'],
+};
+const failedJobPrefixes = ['backend', 'frontend', 'integration tests', 'integration shard coverage', 'e2e (Playwright', 'e2e shard coverage'];
+
+const stepEnv = (step) =>
+  Object.fromEntries(
+    (/^ {8}env:\s*\n((?: {10}.*\n?)*)/m.exec(step?.text ?? '')?.[1] ?? '')
+      .split('\n')
+      .map((line) => /^ {10}([A-Z_]+): (.*)$/.exec(line))
+      .filter(Boolean)
+      .map((match) => [match[1], match[2].trim()]),
+  );
+
+const isolationChecks = {
+  noGatedJobHoldsTheTokenOrCancels(text) {
+    return testJobs
+      .filter((job) => /GH_TOKEN|github\.token|secrets\.GITHUB_TOKEN|gh run cancel/.test(contentLines(jobBlock(text, job)).join('\n')))
+      .map((job) => `${job} must not use the token or call gh run cancel; cancel-${job} does`);
+  },
+
+  everyGatedJobHasExactlyOneCancelJobThatFiresOnlyForIt(text) {
+    const actual = jobKeys(text).filter((job) => job.startsWith('cancel-')).sort();
+    const problems = sameSet(actual, testJobs.map(cancelKey)) ? [] : [`the cancel jobs must be exactly [${testJobs.map(cancelKey).sort()}], got [${actual}]`];
+    for (const job of testJobs.filter((candidate) => actual.includes(cancelKey(candidate)))) {
+      const cancel = cancelKey(job);
+      if (!sameSet(needsOf(text, cancel), [job])) problems.push(`${cancel} must have needs: [${job}] and nothing else, got [${needsOf(text, cancel)}]`);
+      if (jobField(text, cancel, 'if') !== cancelCondition(job)) problems.push(`${cancel} if: must be exactly ${cancelCondition(job)}, got: ${jobField(text, cancel, 'if')}`);
+    }
+    return problems;
+  },
+
+  eachCancelJobHoldsActionsWriteAloneAndRunsNoRepositoryCode(text) {
+    return testJobs.map(cancelKey).flatMap((cancel) => {
+      if (!jobBlock(text, cancel)) return [`${cancel} is missing`];
+      const steps = stepsOf(text, cancel);
+      const problems = [];
+      if (!sameSet(effectivePermissions(text, cancel), ['actions: write'])) problems.push(`${cancel} must hold exactly actions: write, got [${effectivePermissions(text, cancel)}]`);
+      if (steps.some((step) => /^\s*uses:/m.test(step.text))) problems.push(`${cancel} must have no uses: step (no checkout, no setup)`);
+      if (steps.length !== 1 || !steps[0].run) problems.push(`${cancel} must have exactly one run: step, got ${steps.length} steps`);
+      const timeout = Number(/^ {4}timeout-minutes: (\d+)\s*$/m.exec(jobBlock(text, cancel))?.[1]);
+      if (!(timeout > 0 && timeout <= 5)) problems.push(`${cancel} must set timeout-minutes of at most 5, got ${timeout}`);
+      return problems;
+    });
+  },
+
+  eachCancelStepTakesTheTokenThroughEnvAnnouncesAndThenCancels(text) {
+    return testJobs.flatMap((job) => {
+      const cancel = cancelKey(job);
+      if (!jobBlock(text, cancel)) return [`${cancel} is missing`];
+      const step = stepsOf(text, cancel)[0];
+      const env = stepEnv(step);
+      const lines = (step?.run ?? '').split('\n').map((line) => line.trim()).filter((line) => line && !/^run:/.test(line));
+      const problems = [];
+      if (env.GH_TOKEN !== '${{ github.token }}') problems.push(`${cancel}: GH_TOKEN must be \${{ github.token }} in the step env, got: ${env.GH_TOKEN}`);
+      if (env.GH_REPO !== '${{ github.repository }}') problems.push(`${cancel}: GH_REPO must be \${{ github.repository }} in the step env, got: ${env.GH_REPO}`);
+      if (lines[0] !== `echo "::error title=${job} failed; cancelling the run::${job} failed"`) problems.push(`${cancel}: the first line must be the ::error annotation for ${job}, got: ${lines[0]}`);
+      if (lines[1] !== '/usr/bin/gh run cancel "$GITHUB_RUN_ID"' || lines.length !== 2) problems.push(`${cancel}: the run body must end with exactly /usr/bin/gh run cancel "$GITHUB_RUN_ID", got: ${lines.join(' | ')}`);
+      return problems;
+    });
+  },
+
+  noCancelJobNameCanBeMistakenForAGatedJob(text) {
+    const prefixes = failedStepMap(text).map(({ prefix }) => prefix);
+    return testJobs.flatMap((job) => {
+      if (!jobBlock(text, cancelKey(job))) return [`${cancelKey(job)} is missing`];
+      const name = jobField(text, cancelKey(job), 'name');
+      if (!name) return [`${cancelKey(job)} must have a name:`];
+      return prefixes.filter((prefix) => name.startsWith(prefix)).map((prefix) => `${cancelKey(job)}: name "${name}" starts with the failed-job prefix "${prefix}"`);
+    });
+  },
+
+  theMatrixJobsFailFastOnlyOnASelectivePullRequest(text) {
+    return matrixJobs
+      .filter((job) => (/^ {6}fail-fast:(.*)$/m.exec(jobBlock(text, job))?.[1].trim() ?? '') !== failFastExpression)
+      .map((job) => `${job} strategy.fail-fast must be exactly ${failFastExpression}`);
+  },
+
+  everyJobHoldsExactlyItsPinnedPermissions(text) {
+    return jobKeys(text).flatMap((job) => {
+      if (!(job in pinnedPermissions)) return [`${job} has no row in the pinned-permissions table; add it deliberately`];
+      return sameSet(effectivePermissions(text, job), pinnedPermissions[job]) ? [] : [`${job} must hold exactly [${pinnedPermissions[job]}], got [${effectivePermissions(text, job)}]`];
+    });
+  },
+};
+
+const isolationGatedJob = (job) => `  ${job}:
+    name: ${job} job
+    needs: [changes]
+    permissions:
+      contents: read
+${matrixJobs.includes(job) ? `    strategy:\n      fail-fast: ${failFastExpression}\n` : ''}    steps:
+      - name: Work
+        run: echo work
+`;
+
+const isolationCancelJob = (job) => `  ${cancelKey(job)}:
+    name: cancel the run (${job})
+    needs: [${job}]
+    if: ${cancelCondition(job)}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    timeout-minutes: 2
+    steps:
+      - name: Cancel the run
+        env:
+          GH_TOKEN: \${{ github.token }}
+          GH_REPO: \${{ github.repository }}
+        run: |
+          echo "::error title=${job} failed; cancelling the run::${job} failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
+`;
+
+const isolationKnownGood = `permissions:
+  contents: read
+
+jobs:
+  changes:
+    steps:
+      - name: Classify
+        run: echo changes
+${testJobs.map(isolationGatedJob).join('')}${testJobs.map(isolationCancelJob).join('')}  render-leg-gate:
+    needs: [e2e-shards, changes]
+    steps:
+      - name: Report
+        run: echo report
+  verdict:
+    name: verdict
+    needs: [changes, ${testJobs.join(', ')}]
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Find the jobs that failed a step
+        id: failed
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          jobs="$(gh api x --jq '
+            .jobs[] | .name
+            | if startswith("backend") then "backend"
+              elif startswith("frontend") then "frontend"
+              elif startswith("integration tests") then "integration-shards"
+              elif startswith("integration shard coverage") then "integration-shard-coverage"
+              elif startswith("e2e (Playwright") then "e2e-shards"
+              elif startswith("e2e shard coverage") then "e2e-shard-coverage"
+              else empty end')"
+`;
+
+const dropJob = (text, job) => text.replace(new RegExp(`^ {2}${job}:\\s*\\n(?: {4,}.*\\n)+`, 'm'), '');
+
+const isolationMutations = {
+  noGatedJobHoldsTheTokenOrCancels: (text) => text.replace('      - name: Work\n        run: echo work', '      - name: Work\n        run: gh run cancel "$GITHUB_RUN_ID"'),
+  everyGatedJobHasExactlyOneCancelJobThatFiresOnlyForIt: (text) => text.replace(` && needs.backend.result == 'failure'`, ''),
+  eachCancelJobHoldsActionsWriteAloneAndRunsNoRepositoryCode: (text) =>
+    text.replace('  cancel-backend:\n    name: cancel the run (backend)\n    needs: [backend]', '  cancel-backend:\n    name: cancel the run (backend)\n    needs: [backend]\n    steps-ignored: true').replace('    steps:\n      - name: Cancel the run\n        env:', '    steps:\n      - uses: actions/checkout@abc # v4\n      - name: Cancel the run\n        env:'),
+  eachCancelStepTakesTheTokenThroughEnvAnnouncesAndThenCancels: (text) => text.replace('          /usr/bin/gh run cancel "$GITHUB_RUN_ID"', '          gh run cancel "$GITHUB_RUN_ID"'),
+  noCancelJobNameCanBeMistakenForAGatedJob: (text) => text.replace('name: cancel the run (backend)', 'name: backend — cancel'),
+  theMatrixJobsFailFastOnlyOnASelectivePullRequest: (text) => text.replace(`fail-fast: ${failFastExpression}`, 'fail-fast: false'),
+  everyJobHoldsExactlyItsPinnedPermissions: (text) => `${text}  stray-job:\n    permissions:\n      contents: read\n    steps:\n      - run: echo new\n`,
+};
+
+test('the_isolation_known_good_fixture_passes_every_check', () => {
+  for (const [name, check] of Object.entries(isolationChecks)) {
+    assert.deepEqual(check(isolationKnownGood), [], `${name} must pass on the known-good fixture`);
+  }
+});
+
+test('a_missing_cancel_job_fails_the_cancel_set_check', () => {
+  assert.notDeepEqual(isolationChecks.everyGatedJobHasExactlyOneCancelJobThatFiresOnlyForIt(dropJob(isolationKnownGood, 'cancel-e2e-shards')), []);
+});
+
+for (const name of Object.keys(isolationChecks)) {
+  test(`${name}_fails_on_a_mutated_copy`, () => {
+    const mutated = isolationMutations[name](isolationKnownGood);
+    assert.notEqual(mutated, isolationKnownGood, `the ${name} mutation must change the fixture`);
+    assert.notDeepEqual(isolationChecks[name](mutated), [], `${name} must fail on its mutation`);
+  });
+
+  test(`ci_yml_satisfies_${name}`, () => {
+    assert.deepEqual(isolationChecks[name](workflow), []);
   });
 }
