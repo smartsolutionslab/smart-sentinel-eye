@@ -280,3 +280,11 @@ test('ci_yml_maps_the_changes_bucket_output_to_the_classify_step_id', () => {
 test('a_non_ascii_path_is_classified_by_its_real_path', options, () => {
   expectBucket(classify({ change: touching('docs/adr/0161-ü.md') }), 'backend');
 });
+
+// Spec 506 phase 6, IR-1: only a pull request is ever classified selectively. A push, a schedule and a
+// manual run cover the whole tip, so a docs-only diff against a real base is still `full`.
+for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+  test(`a_${event}_run_with_a_real_base_and_a_docs_only_diff_is_full`, options, () => {
+    expectBucket(classify({ event, base: 'real', change: touching('docs/adr/0160-x.md') }), 'full');
+  });
+}
