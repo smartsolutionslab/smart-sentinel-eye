@@ -552,3 +552,97 @@ for (const name of Object.keys(phase6Checks)) {
     assert.deepEqual(phase6Checks[name](workflow), []);
   });
 }
+
+// Phase 6 guards. A run body may interpolate only a context a pull request cannot write: the matrix,
+// the runner and hashFiles. The earlier check bans three named contexts; this one is an allowlist, so
+// github.head_ref, the usual way a branch name is injected into a shell, fails too. And the verdict's
+// name-to-key map must cover every gated job, because renaming a job's name: would drop it from
+// FAILED_JOBS without any other check noticing.
+
+const allowedRunInterpolation = /^(matrix\.[A-Za-z0-9_-]+|runner\.[A-Za-z0-9_]+|hashFiles\('[^']*'(?:, *'[^']*')*\))$/;
+
+const failedStepMap = (text) => {
+  const run = stepsOf(text, 'verdict').find((step) => /startswith\("/.test(step.run))?.run ?? '';
+  return [...run.matchAll(/startswith\("([^"]+)"\)\s*then\s*"([^"]+)"/g)].map((match) => ({ prefix: match[1], key: match[2] }));
+};
+
+const guardChecks = {
+  everyRunBodyInterpolatesOnlyAllowedContexts(text) {
+    return jobKeys(text).flatMap((job) =>
+      stepsOf(text, job).flatMap((step) =>
+        [...step.run.matchAll(/\$\{\{([^}]*)\}\}/g)]
+          .map((match) => match[1].trim())
+          .filter((expression) => !allowedRunInterpolation.test(expression))
+          .map((expression) => `${job}: a run body interpolates \${{ ${expression} }}, which is not matrix, runner or hashFiles`),
+      ),
+    );
+  },
+
+  theFailedJobMapCoversEveryGatedJob(text) {
+    const map = failedStepMap(text);
+    if (map.length === 0) return ['the verdict job has no startswith("...") then "..." map in its failed step'];
+    const keys = new Set(jobKeys(text));
+    const problems = map.filter(({ key }) => !keys.has(key)).map(({ key }) => `the failed step maps to ${key}, which is not a job`);
+    for (const job of needsOf(text, 'verdict').filter((need) => need !== 'changes')) {
+      const name = jobField(text, job, 'name');
+      const mapped = map.filter(({ key }) => key === job);
+      if (mapped.length === 0) problems.push(`${job}: the failed step has no prefix for it`);
+      else if (!mapped.some(({ prefix }) => name.startsWith(prefix))) problems.push(`${job}: name "${name}" does not start with its failed-step prefix ${mapped.map(({ prefix }) => `"${prefix}"`).join(', ')}`);
+    }
+    return problems;
+  },
+};
+
+const guardKnownGood = `jobs:
+  backend:
+    name: backend — build
+    steps:
+      - name: Shard
+        run: echo "\${{ matrix.shard }} \${{ runner.temp }} \${{ hashFiles('a/**', 'b') }}"
+  frontend:
+    name: frontend — lint
+    steps:
+      - run: echo ok
+  verdict:
+    name: verdict
+    needs: [changes, backend, frontend]
+    steps:
+      - name: Find the jobs that failed a step
+        run: |
+          jobs="$(gh api x --jq '
+            .jobs[] | .name
+            | if startswith("backend") then "backend"
+              elif startswith("frontend") then "frontend"
+              else empty end')"
+`;
+
+const guardMutations = {
+  everyRunBodyInterpolatesOnlyAllowedContexts: (text) => text.replace('echo "${{ matrix.shard }}', 'echo ${{ github.head_ref }} "${{ matrix.shard }}'),
+  theFailedJobMapCoversEveryGatedJob: (text) => text.replace('name: backend — build', 'name: unit tests'),
+};
+
+test('the_guard_known_good_fixture_passes_every_check', () => {
+  for (const [name, check] of Object.entries(guardChecks)) {
+    assert.deepEqual(check(guardKnownGood), [], `${name} must pass on the known-good fixture`);
+  }
+});
+
+for (const name of Object.keys(guardChecks)) {
+  test(`${name}_fails_on_a_mutated_copy`, () => {
+    const mutated = guardMutations[name](guardKnownGood);
+    assert.notEqual(mutated, guardKnownGood, `the ${name} mutation must change the fixture`);
+    assert.notDeepEqual(guardChecks[name](mutated), [], `${name} must fail on its mutation`);
+  });
+
+  test(`${name}_fails_on_a_mutated_ci_yml`, () => {
+    const real = name === 'theFailedJobMapCoversEveryGatedJob'
+      ? workflow.replace(/^ {4}name: backend — .*$/m, '    name: unit tests')
+      : workflow.replace('shard-${{ matrix.shard }}.filter', 'shard-${{ github.head_ref }}.filter');
+    assert.notEqual(real, workflow, `the ${name} mutation must change ci.yml`);
+    assert.notDeepEqual(guardChecks[name](real), [], `${name} must fail on a mutated ci.yml`);
+  });
+
+  test(`ci_yml_satisfies_${name}`, () => {
+    assert.deepEqual(guardChecks[name](workflow), []);
+  });
+}
