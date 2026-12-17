@@ -11,7 +11,7 @@ namespace SmartSentinelEye.StreamDistribution.Application.Tests.EventHandlers;
 
 /// <summary>
 /// Characterisation: a registration redelivered after a later address change or retire follows the row, not the
-/// stale message. Green on the unchanged tree and never edited.
+/// stale message.
 /// </summary>
 public class CameraRegistrationRedeliveryCharacterisationTests
 {
@@ -72,12 +72,13 @@ public class CameraRegistrationRedeliveryCharacterisationTests
         stream.State.ShouldBe(StreamState.Retired);
 
         harness.Gateway.OnAddPath = (_, _) => { };
+        var removesBefore = harness.Gateway.RemoveCalls.Count;
 
         await harness.Registration.Handle(registered);
 
         harness.Gateway.AddCalls.ShouldBeEmpty();
         harness.Streams.Streams.ShouldHaveSingleItem().State.ShouldBe(StreamState.Retired);
-        harness.Gateway.RemoveCalls.ShouldAllBe(path => path.Equals(stream.Path));
+        harness.Gateway.RemoveCalls.Skip(removesBefore).ShouldBe([stream.Path]);
     }
 
     private sealed class Harness
@@ -126,9 +127,22 @@ public class CameraRegistrationRedeliveryCharacterisationTests
             new(camera, "Line-1", url, Moment, actor, Metadata);
 
         public CameraAddressChangedV1 AddressChanged(string url) =>
-            new(camera, "munich", RegisteredUrl, url, Moment.AddMinutes(1), actor, Metadata);
+            new(
+                Camera: camera,
+                Fab: "munich",
+                PreviousUrl: RegisteredUrl,
+                Url: url,
+                ChangedAt: Moment.AddMinutes(1),
+                ChangedBy: actor,
+                Metadata: Metadata);
 
         public CameraRetiredV1 Retired() =>
-            new(camera, "munich", "Line-1", Moment.AddMinutes(2), actor, Metadata);
+            new(
+                Camera: camera,
+                Fab: "munich",
+                Name: "Line-1",
+                RetiredAt: Moment.AddMinutes(2),
+                RetiredBy: actor,
+                Metadata: Metadata);
     }
 }
