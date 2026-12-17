@@ -272,7 +272,10 @@ On `push` and `schedule` runs the summary also names the commit range since the 
   `if: failure() && needs.changes.outputs.mode == 'selective'`. In PR 1, before the selector exists, it is
   `failure() && github.event_name == 'pull_request' && github.base_ref != 'main'`. The step runs `gh run cancel "$GITHUB_RUN_ID"`. That
   needs `actions: write`, so only these jobs get it. They also use `persist-credentials: false`, and the token appears only in the cancel
-  step's `env:`, so no earlier step and no dependency can read it. On fork PRs the token is downgraded to read, the cancel fails, and the
+  step's `env:`, so no earlier step's environment holds it. The boundary is the step, not the job: earlier steps run PR code, and one
+  can plant a binary on `PATH` or `GITHUB_PATH` that the cancel step would then execute with the token in its environment. The step
+  therefore calls `/usr/bin/gh` by absolute path and names the repository with `GH_REPO`, so it neither searches `PATH` for `gh` nor
+  reads `.git` config. On fork PRs the token is downgraded to read, the cancel fails, and the
   run completes. That spends more, and tests no less.
 - **Permissions (FR-030a, F13).** The top level is `permissions: { contents: read }`. The cancel jobs add `actions: write`, and
   `verdict` adds `actions: read`. Every checkout gets `persist-credentials: false`. Nothing gets `issues`, `pull-requests` or

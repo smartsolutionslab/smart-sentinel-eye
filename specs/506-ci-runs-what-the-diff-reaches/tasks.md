@@ -1,7 +1,7 @@
 # Tasks 506: A pull request runs what its diff reaches; develop runs everything
 
 Spec: [spec.md](./spec.md) · Plan: [plan.md](./plan.md) · ADR-0194 (Accepted 2026-12-10). Supervised lane (ADR-0037): every phase gate
-below is a stop for the owner. Feature-level issue: **not yet created** (gate 3).
+below is a stop for the owner. Feature-level issue: #3353.
 
 **Format:** `T### [P?] [Story] (role)`. `[P]` means disjoint files, so the task can be built alongside the others marked `[P]` in the
 same block. No task that touches `.github/workflows/ci.yml` is ever `[P]` (ADR-0109).
@@ -166,13 +166,13 @@ share `ci.yml`), then T018 to T022.
     43864801931 from 2026-11-16, was past retention. `source.run` is therefore 47693775371, a green PR run from 2026-12-06.
     Until PR 5, every run executes all four shards, so its durations are a full run's. T021's first `develop` push run
     replaces it through `e2e-durations-refresh`.
-- [ ] **T010 [US1] (test-writer)** `scripts/classify-ci-diff.test.mjs` changes:
+- [x] **T010 [US1] (test-writer)** `scripts/classify-ci-diff.test.mjs` changes:
   - specs-only gives `bucket=backend`;
   - the wiring cases expect two buckets, with no `none` arm left;
   - a new case asserts that the `backend` job runs `pnpm test:guards` with `if: success() || failure()`.
 
   **Expected red:** specs-only still gives `none`, and `backend` has no guards step.
-- [ ] **T011 [US1] (infra-engineer)** Makes T010 pass. D3, F7, FR-004, FR-005.
+- [x] **T011 [US1] (infra-engineer)** Makes T010 pass. D3, F7, FR-004, FR-005.
   - `scripts/classify-ci-diff.sh`: `specs/` joins the backend roots.
   - `ci.yml`, `backend` job: pnpm setup, `setup-node` with `node-version: 22`, and `pnpm install --frozen-lockfile`. Add a `Node guards`
     step after the coverage step. Drop the `none` arms.
@@ -180,7 +180,7 @@ share `ci.yml`), then T018 to T022.
   - `.claude/commands/next-issue.md`: the `bucket=none` exception is removed.
 
   **Verify:** `AgentBriefClaimTests` and `node-types-alignment`. **Pair R4.**
-- [ ] **T012 [US1] (test-writer)** A new guard, `scripts/ci-workflow-shape.test.mjs`. It reads `ci.yml` as text, as
+- [x] **T012 [US1] (test-writer)** A new guard, `scripts/ci-workflow-shape.test.mjs`. It reads `ci.yml` as text, as
   `classify-ci-diff.test.mjs` does, with no new dependency. FR-030a, FR-001, D12, ADR-0028. It asserts:
   - the top-level `permissions:` is exactly `contents: read`;
   - no job grants any write permission except `actions: write`;
@@ -192,10 +192,10 @@ share `ci.yml`), then T018 to T022.
 
   Each assertion is also run against a mutated copy of the file, to show it can fail. **Expected red:** there is no permissions block, no
   schedule, and credentials are persisted.
-- [ ] **T013 [US1] (infra-engineer)** `ci.yml`: the permissions block; `persist-credentials: false` on every checkout (`changes` keeps
+- [x] **T013 [US1] (infra-engineer)** `ci.yml`: the permissions block; `persist-credentials: false` on every checkout (`changes` keeps
   `fetch-depth: 0`); `cron: '17 2 * * *'`; the concurrency expression from plan §5.4. **Verify:** no step references the token (F13).
   **Pair R5.**
-- [ ] **T014 [US1] (test-writer)** Extends `ci-workflow-shape.test.mjs`. This moves plan §9.3 item 1 into the guard suite that always
+- [x] **T014 [US1] (test-writer)** Extends `ci-workflow-shape.test.mjs`. This moves plan §9.3 item 1 into the guard suite that always
   runs. It asserts:
   - the step `Run the Playwright e2e suite` runs `pnpm test:e2e --test-list "…"`, with no standalone ` -- `;
   - a step before it runs `node scripts/e2e-shard-plan.mjs` for `matrix.shard`;
@@ -205,7 +205,7 @@ share `ci.yml`), then T018 to T022.
   - `e2e-shard-coverage` runs `node scripts/e2e-shard-plan.mjs verify`.
 
   **Expected red:** `ci.yml` still has today's `--shard=` shape.
-- [ ] **T015 [US1] (infra-engineer)** `ci.yml`, two jobs:
+- [x] **T015 [US1] (infra-engineer)** `ci.yml`, two jobs:
   - `e2e-shards`: a plan step that writes `$RUNNER_TEMP/shard.list`; the required `Check the shard list against Playwright` step before
     the stack boots; and the new run step;
   - `e2e-shard-coverage`: the shell checks are replaced by `verify`.
@@ -220,7 +220,7 @@ share `ci.yml`), then T018 to T022.
   - drop a planned file from Playwright's view (rename it in a scratch copy), and `check` fails.
 
   **Pair R6.**
-- [ ] **T016 [US1] (test-writer)** Extends `ci-workflow-shape.test.mjs`. FR-022, FR-024, FR-028 to FR-030, FR-033, P-R7. It asserts:
+- [x] **T016 [US1] (test-writer)** Extends `ci-workflow-shape.test.mjs`. FR-022, FR-024, FR-028 to FR-030, FR-033, P-R7. It asserts:
   - the four integration and e2e jobs have `needs: [changes]` and nothing else;
   - there is no job named `integration` or `e2e`;
   - the job `verdict` has `name: verdict`, an `if:` that is exactly `always()`, needs exactly `changes` plus the six test jobs and not
@@ -232,7 +232,7 @@ share `ci.yml`), then T018 to T022.
   - no `run:` body contains a `${{ needs.… }}`, `${{ github.event.… }}` or `${{ steps.… }}` expression.
 
   **Expected red:** today's `needs`, the aggregates, and no verdict job.
-- [ ] **T017 [US1] (infra-engineer)** Makes T016 pass.
+- [x] **T017 [US1] (infra-engineer)** Makes T016 pass.
   - **`ci.yml`:**
     - the `verdict` job, with a sparse checkout of `scripts/`, `setup-node` 22, and `node scripts/ci-verdict.mjs`;
     - `GH_TOKEN` with `actions: read`, used only for the commit-range lookup on `push` and `schedule` runs;
