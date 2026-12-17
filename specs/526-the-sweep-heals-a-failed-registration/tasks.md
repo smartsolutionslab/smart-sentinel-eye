@@ -24,7 +24,7 @@ and may run in parallel (ADR-0109).
 
 ## Phase 4a: characterisation (test-writer)
 
-- [ ] **T001 [US1]** Capture the **unchanged pins** green on the untouched tree, **before** writing anything:
+- [x] **T001 [US1]** Capture the **unchanged pins** green on the untouched tree, **before** writing anything:
   - `CameraEventFailurePolicyCharacterisationTests` (3 methods) and `RetireStreamFailurePolicyTests` (6 methods);
   - `MediaMtxMissingPathReadd*` (3 classes);
   - `ProvisionStreamCommandHandlerTests` and `CameraRegisteredIntegrationEventHandlerTests`.
@@ -34,7 +34,7 @@ and may run in parallel (ADR-0109).
   - Files: none (run only).
   - Gate: all green. The verbatim summary lines are kept for the PR body.
   - Depends on: Q0.
-- [ ] **T002 [US1]** Write **CH1** and **CH2** as plan §3 specifies.
+- [x] **T002 [US1]** Write **CH1** and **CH2** as plan §3 specifies.
   - Role: test-writer.
   - File: `tests/StreamDistribution.Application.Tests/EventHandlers/CameraRegistrationRedeliveryCharacterisationTests.cs` (new).
   - Use the real integration-event and command handlers for registered, address-changed and retired.
@@ -43,7 +43,7 @@ and may run in parallel (ADR-0109).
   - Gate: both tests are **observed green** on the unchanged tree, in 3 consecutive runs. The verbatim output is kept. If either is
     red, **stop and report**: an invariant in plan §1 does not hold. Do not adjust the test.
   - Depends on: T001.
-- [ ] **T003 [US1]** Run the **counterfactuals M1 to M4** of plan §3.
+- [x] **T003 [US1]** Run the **counterfactuals M1 to M4** of plan §3.
   - Role: test-writer.
   - Files: scratch edits to `src/StreamDistribution/Application/Commands/Handlers/ProvisionStreamCommandHandler.cs` (M1 to M3) and
     `src/StreamDistribution/Infrastructure/RetireStreamFailurePolicy.cs` (M4). Each is reverted after its run and **never committed**.
@@ -52,7 +52,7 @@ and may run in parallel (ADR-0109).
     - Every failure is an assertion failure, not a compile error, and each is quoted verbatim.
     - `git status` is clean afterwards, and T001's and T002's suites are green again.
   - Depends on: T002.
-- [ ] **T004 [US1]** Commit the test file: `test(stream-distribution): pin that a redelivered registration follows a later retire or re-address`.
+- [x] **T004 [US1]** Commit the test file: `test(stream-distribution): pin that a redelivered registration follows a later retire or re-address`.
   - Role: test-writer.
   - File: the test file from T002, staged by path.
   - Gate: the Release build has no new warnings, and the T002 and T001 filters are green.
