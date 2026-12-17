@@ -85,20 +85,20 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 The engineer receives T006's output as its brief. It may not edit, skip or relax any test above.
 
-- [ ] **T007** [P] [US1] (frontend-engineer) `apps/management-web/src/features/layouts/LayoutsPage.tsx`, per plan §Design:
+- [x] **T007** [P] [US1] (frontend-engineer) `apps/management-web/src/features/layouts/LayoutsPage.tsx`, per plan §Design:
       - `revertFor`;
       - the Revert entry's `onSelect` calls `revertFor.ask(...)`;
       - the clause at `:174-177` that the change makes false is removed;
       - the third `ArchiveConfirmation`, with `verb="Revert"`, `pending={reverting}` and plan §Copy's layout wording.
 
       At most one short *why* comment, with no spec or issue number. **Touches**: that file only. **Depends on**: T006.
-- [ ] **T008** [P] [US1] (frontend-engineer) `apps/management-web/src/features/overlays/OverlaysPage.tsx`, per plan §Design:
+- [x] **T008** [P] [US1] (frontend-engineer) `apps/management-web/src/features/overlays/OverlaysPage.tsx`, per plan §Design:
       - `revertFor`;
       - the Revert button keeps `if (disabled) return;` first, then calls `revertFor.ask(...)`;
       - the third `ArchiveConfirmation`, with the overlay wording.
 
       **Touches**: that file only. **Depends on**: T006.
-- [ ] **T009** [US1] (frontend-engineer)
+- [x] **T009** [US1] (frontend-engineer)
       1. Run plan §Runs. LR1-LR5 and OR1-OR5 now pass. LG1, OG1 and every pre-existing test pass **unmodified**. Lint, typecheck
          and format are clean.
       2. Run counterfactuals M1-M5 (plan §Tests) one at a time, as scratch edits. Record which tests go red, and check that
