@@ -36,7 +36,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch, with a clean tree, run `dotnet build -c Release`.
+- [x] **T001** [US1] On the branch, with a clean tree, run `dotnet build -c Release`.
       - Run `dotnet test tests/Integration.Tests -c Release --filter
         "FullyQualifiedName~AppHostCompositionCharacterisationTests|FullyQualifiedName~AppHostStackPersistenceTests|FullyQualifiedName~AppHostE2ESwitchTests|FullyQualifiedName~AppHostReplicaCountTests"`.
         These are `FixtureLogic` and need no Docker and no stack lock.
@@ -46,7 +46,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [P] [US1] In `tests/Integration.Tests/AppHostStackPersistenceTests.cs`, add:
+- [x] **T002** [P] [US1] In `tests/Integration.Tests/AppHostStackPersistenceTests.cs`, add:
       - the `PublishArguments` array;
       - **R1**, the theory `A_published_store_mounts_a_data_volume_at_its_data_directory` with its two cases;
       - **R2**, `The_publish_lane_pins_no_container_lifetime_and_composes_no_pgadmin`.
@@ -56,7 +56,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
       saying which is red and which is a guard, in the class's existing style, with no spec or issue numbers in the text.
 
       Gate: builds; both R1 cases fail by assertion on an empty target list; R2 passes; the eight existing facts pass. Depends on T001.
-- [ ] **T003** [P] [US1] Hand-edit `tests/Integration.Tests/AppHostComposition/Publish.snapshot.txt`. Insert exactly the two lines in
+- [x] **T003** [P] [US1] Hand-edit `tests/Integration.Tests/AppHostComposition/Publish.snapshot.txt`. Insert exactly the two lines in
       plan §Phase 4a S1, copied from `Developer.snapshot.txt:42` and `:94` with the index renumbered to `[8]` and `[6]`.
       - No other byte changes.
       - The other four snapshot files are untouched.
@@ -64,7 +64,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
         never committed.
 
       Gate: the `Publish` lane fails at line 40, snapshot 1016 lines against composed 1014; the other four lanes pass. Depends on T001.
-- [ ] **T004** [US1] Commit T002 and T003 together:
+- [x] **T004** [US1] Commit T002 and T003 together:
       - one `test(apphost): …` commit, for example *"the publish lane gives postgres and rabbitmq a data volume (red)"*;
       - the body states that the Publish snapshot edit is a declared consequence and not a refactor's drift, as `c9be943f` did;
       - staged by path, no `--no-verify`.
