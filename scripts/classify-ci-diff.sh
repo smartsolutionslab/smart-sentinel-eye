@@ -26,6 +26,7 @@ event_name="${1:-}"
 base="${2:-}"
 head="${3:-}"
 
+# Also what keeps a printed workflow command from changing the bucket: the output file is read after the step.
 echo "bucket=full" >> "$GITHUB_OUTPUT"
 
 conclude() {
@@ -69,8 +70,12 @@ if [ ! -s "$diff_file" ]; then
   exit 0
 fi
 
+# A file name can look like a workflow command; the random token keeps the runner from running one.
+stop_token="$(openssl rand -hex 16 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || echo "$(date +%s%N)-$RANDOM-$RANDOM-$$")"
 echo "Changed files (vs $base):"
+echo "::stop-commands::$stop_token"
 tr '\0' '\n' < "$diff_file"
+echo "::$stop_token::"
 
 other=false
 readable=false

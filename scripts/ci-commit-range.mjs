@@ -22,7 +22,9 @@ export function commitRangeLine({ runs, headSha }) {
 }
 
 function lookupRuns() {
-  const args = ['run', 'list', '--workflow', 'ci.yml', '--limit', '100', '--json', 'databaseId,headSha,conclusion,event,createdAt'];
+  const branch = process.env.GITHUB_REF_NAME;
+  if (!branch) return undefined;
+  const args = ['run', 'list', '--workflow', 'ci.yml', '--branch', branch, '--limit', '100', '--json', 'databaseId,headSha,conclusion,event,createdAt'];
   if (process.env.GITHUB_REPOSITORY) args.push('--repo', process.env.GITHUB_REPOSITORY);
   const result = spawnSync('gh', args, { encoding: 'utf8' });
   if (result.status !== 0) return undefined;
