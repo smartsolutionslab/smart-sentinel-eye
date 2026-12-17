@@ -170,7 +170,7 @@ The selector writes the full set of outputs first, as the classifier writes `buc
 
 | Output | Values | Read by |
 |---|---|---|
-| `mode` | `full` \| `selective` | `verdict`, the cancel step |
+| `mode` | `full` \| `selective` | `verdict`, the cancel jobs |
 | `reason` | Text | Summaries |
 | `selection` | Compact JSON. It holds the per-path owners, the test projects, the `.slnf` contents, the coverage scope, the integration scope, the frontend packages, the e2e trigger and, in shadow mode, the shadow result. | `backend`, `frontend`, `verdict` |
 | `fixture_logic` | `true` \| `false` | `backend` step `if:` |
@@ -243,7 +243,7 @@ That is 16 jobs on a full run, and no e2e shard starts before minute 13 (F9).
 | `verdict` | `[changes, backend, frontend, integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage]` | `always()` | — | `node scripts/ci-verdict.mjs`, the summary and a notice annotation | Repository code beyond `scripts/` (sparse checkout) |
 
 The `integration` and `e2e` aggregates are removed. The verdict says what they said, for every job, in one check, and it is the check
-FR-031 makes required. A full run therefore has 15 jobs, against 16 today (FR-032).
+FR-031 makes required. A full run therefore has 15 jobs, against 16 today (FR-032). The six `cancel-*` jobs are skipped on a green run and, under FR-032, do not count.
 
 Every `needs:` stays in the inline `[a, b]` form, which `AgentBriefClaimTests`'s parser reads.
 
@@ -268,17 +268,18 @@ On `push` and `schedule` runs the summary also names the commit range since the 
 
 ### 5.4 Cancel on failure, permissions, concurrency, schedule
 
-- **FR-024, in-run cancel.** Each test job's last step is *Cancel the run on a selective failure*. Its condition is
-  `if: failure() && needs.changes.outputs.mode == 'selective'`. In PR 1, before the selector exists, it is
-  `failure() && github.event_name == 'pull_request' && github.base_ref != 'main'`. The step runs `gh run cancel "$GITHUB_RUN_ID"`. That
-  needs `actions: write`, so only these jobs get it. They also use `persist-credentials: false`, and the token appears only in the cancel
-  step's `env:`, so no earlier step's environment holds it. The boundary is the step, not the job: earlier steps run PR code, and one
-  can plant a binary on `PATH` or `GITHUB_PATH` that the cancel step would then execute with the token in its environment. The step
-  therefore calls `/usr/bin/gh` by absolute path and names the repository with `GH_REPO`, so it neither searches `PATH` for `gh` nor
-  reads `.git` config. On fork PRs the token is downgraded to read, the cancel fails, and the
-  run completes. That spends more, and tests no less.
-- **Permissions (FR-030a, F13).** The top level is `permissions: { contents: read }`. The cancel jobs add `actions: write`, and
-  `verdict` adds `actions: read`. Every checkout gets `persist-credentials: false`. Nothing gets `issues`, `pull-requests` or
+- **FR-024, in-run cancel.** The run is cancelled by six small jobs, `cancel-<key>`, one per test job (SR-1 of T019). Each has
+  `needs: [<key>]` and `if: failure() && needs.<key>.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'`.
+  In PR 1, before the selector exists, that is the condition; later it becomes `needs.changes.outputs.mode == 'selective'`. A cancel job
+  holds `actions: write` alone, has no `uses:` step (no checkout, no setup) and one `run:` step that announces the failure and runs
+  `/usr/bin/gh run cancel "$GITHUB_RUN_ID"`, with the repository named by `GH_REPO`. The grant is per job and minted at job start, so
+  **the boundary is the job, not the step**: the token now lives only in jobs that check out nothing and run nothing from the
+  repository, and the test jobs hold `contents: read` and no more. The matrix jobs (`integration-shards`, `e2e-shards`) set
+  `strategy.fail-fast` to the same selective-pull-request expression, so a failing shard stops its siblings. A cancel job is skipped
+  on every green run, and a cancel job's name starts with none of the verdict's failed-job prefixes. On fork PRs the token is
+  downgraded to read, the cancel fails, and the run completes. That spends more, and tests no less.
+- **Permissions (FR-030a, F13).** The top level is `permissions: { contents: read }`. The six cancel jobs hold `actions: write` alone, and
+  `verdict` adds `actions: read`; no test job holds `actions: write`. Every checkout gets `persist-credentials: false`. Nothing gets `issues`, `pull-requests` or
   `contents: write`.
 - **Concurrency.** The group is `ci-${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}`, still
   with `cancel-in-progress: true`. A push still cancels an older push run (D8), and the nightly run is never cancelled by a push
@@ -663,3 +664,10 @@ Every item was accepted as written.
    request. It was read back as `can_approve_pull_request_reviews: false`. No task carries it.
 8. **The required check uses `strict: false`** (§10.2).
 9. **The shadow window is at least 20 PR runs** (§12).
+
+## 18. Residuals from the T019 security review
+
+- **SR-3, merging into `main`.** The repository has no runbook for merging `release/*` or `hotfix/*` into `main`; only ADR-0028 and
+  ADR-0032 mention it, and they are not edited here. The rule is recorded here until a runbook exists: **a PR into `main` merges only
+  on a `verdict` from a full run.** Retargeting a PR does not re-run CI, so retargeting is not a re-check. The self-cancel is off
+  when `github.base_ref == 'main'`, so a full run there is the whole check.

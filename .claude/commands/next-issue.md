@@ -265,6 +265,7 @@ The other checks are evidence for a red `verdict`, not a second gate. The
   root list lives in `scripts/classify-ci-diff.sh`): only `backend` runs,
   and `frontend`, `integration-shards`, `integration-shard-coverage`,
   `e2e-shards` and `e2e-shard-coverage` read `skipped`. Intended, not a gap.
+- The six `cancel-*` jobs read `skipped` on every green run. Intended, not a gap: they run only after a gated job fails.
 
 `render-leg-gate` is report-only and runs only on `bucket=full`, so its
 green is not evidence of anything about the diff.

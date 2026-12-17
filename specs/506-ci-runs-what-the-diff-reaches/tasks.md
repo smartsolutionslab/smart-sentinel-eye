@@ -225,9 +225,9 @@ share `ci.yml`), then T018 to T022.
   - there is no job named `integration` or `e2e`;
   - the job `verdict` has `name: verdict`, an `if:` that is exactly `always()`, needs exactly `changes` plus the six test jobs and not
     `render-leg-gate`, and receives `toJSON(needs)` through `env:`;
-  - every test job ends with a cancel step, whose `if:` is
-    `failure() && github.event_name == 'pull_request' && github.base_ref != 'main'`;
-  - the permissions of those jobs are `contents: read` plus `actions: write`, and the token appears only in the cancel step's `env:`;
+  - every test job has a `cancel-<key>` job, whose `if:` is
+    `failure() && needs.<key>.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'`;
+  - the test jobs hold `contents: read` alone, each cancel job holds `actions: write` alone, and the token appears only in the cancel jobs and the verdict's lookups;
   - `render-leg-gate` has `needs: [e2e-shards, changes]`, and its `if:` is `always() && needs.changes.outputs.bucket == 'full'`;
   - no `run:` body contains a `${{ needs.… }}`, `${{ github.event.… }}` or `${{ steps.… }}` expression.
 
@@ -254,12 +254,18 @@ share `ci.yml`), then T018 to T022.
     before the stack boots. Add one cancelled run, and one report-only `render-leg-gate` failure, which must leave the verdict green.
   - (e) The spike evidence: T001's and T002's results as recorded above, and T003's.
   - (d) Throwaway PRs C1 and C1′. C1′ must be red. Both must use 3 jobs or fewer, in 8 min or less (SC-003, SC-004). For PR 1 the C1 bound is provisionally 12.4 min (owner, 2026-12-17); re-measure after PR 4.
-- [ ] **T019 [US1] (infra-reviewer, security-reviewer)** Phase 6.
+- [x] **T019 [US1] (infra-reviewer, security-reviewer)** Phase 6.
   - Check the §11 rows that PR 1 touches.
-  - Check FR-030a and the cancel step's token exposure.
+  - Check FR-030a and the cancel token's exposure.
   - Check that no diff-derived `${{ }}` reaches a `run:` body.
 
   Every finding is resolved or accepted in writing.
+- [x] **T019a [US1] (infra-engineer)** The T019 security-review fixes, against the red tests of the previous commit.
+  - SR-1: the cancel token moved out of the six test jobs into six `cancel-<key>` jobs that run no repository code; matrix jobs fail fast
+    on a selective pull request; the briefs enumerate the new jobs.
+  - SR-3: the rule that a PR into `main` merges only on a `verdict` from a full run, recorded in plan.md §18 (no runbook exists).
+  - SR-4: the changed-file listing is printed inside a `::stop-commands::` window with a random token.
+  - SR-6: the commit-range lookup reads one branch (`--branch "$GITHUB_REF_NAME"`) and prints `unknown` without it.
 - [ ] **T020 [US1] (orchestrator)** Phase 7: PR 1 into `develop` (`--base develop`). The body quotes the red output of T004, T006, T008,
   T010, T012, T014 and T016, and the results of T001 to T003. It merges on approval and a green verdict.
 - [ ] **T021 [US1] (infra-engineer)** After the merge, read the first `develop` push run and the first nightly run:
