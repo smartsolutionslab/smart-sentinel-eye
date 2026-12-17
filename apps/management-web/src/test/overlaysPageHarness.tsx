@@ -8,6 +8,7 @@ import { store } from '../app/store';
 export const listOverlaysMock = vi.fn();
 export const publishMock = vi.fn(async () => ({ data: 1 }));
 export const archiveMock = vi.fn(async () => ({ data: 1 }));
+export const revertMock = vi.fn(async () => ({ data: 1 }));
 export const createDraftMock = vi.fn(async () => ({ data: 'noop' }));
 // Spec 037: hoisted from an inline anonymous vi.fn. It satisfied the hook and
 // could not be asserted on, so nothing could check that recovering an archived
@@ -47,7 +48,7 @@ vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) =>
     usePublishOverlayRevisionMutation: () => [publishMock, mutationState.publish],
     useArchiveOverlayRevisionMutation: () => [archiveMock, mutationState.archive],
     useBranchDraftOverlayRevisionMutation: () => [branchMock, mutationState.branch],
-    useRevertOverlayRevisionMutation: () => [vi.fn(async () => ({ data: 1 })), mutationState.revert],
+    useRevertOverlayRevisionMutation: () => [revertMock, mutationState.revert],
     useCreateOverlayDraftMutation: () => [createDraftMock, { isLoading: false, error: undefined, reset: vi.fn() }],
     // Spec 152. `OverlayEditorDialog` is rendered for real by this page (not
     // mocked), and the factory below spreads `...actual` — so an
