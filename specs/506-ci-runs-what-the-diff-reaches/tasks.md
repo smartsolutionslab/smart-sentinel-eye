@@ -245,14 +245,15 @@ share `ci.yml`), then T018 to T022.
     - `verify.md`, line 53.
 
   **Depends on** T003, T007 and T015. **Verify:** `AgentBriefClaimTests`, assertions 4 and 5. **Pair R7.**
-- [ ] **T018 [US1] (infra-engineer)** Phase 5. Write the results into `specs/506-ci-runs-what-the-diff-reaches/verification.md`.
+- [x] **T018 [US1] (infra-engineer)** Phase 5. Write the results into `specs/506-ci-runs-what-the-diff-reaches/verification.md`.
+  **Accepted by the owner on 2026-12-17:** phase 5 counts as passed with the C1 bound provisionally at 12.4 min instead of 8 min, to be re-measured after PR 4 (T051). The 8 min bound stands as the target.
   - (a) Before merging, take the baseline with `ci-run-metrics.mjs` on the latest `develop` push run.
   - (b) The PR's own full run: its metrics, and confirmation that no integration or e2e job starts later than `changes` plus queue time.
   - (c) SC-012 on `throwaway/506-verdict-matrix`. Seed one failure per job class in turn: a unit test, a frontend lint, an integration
     test, an e2e test, a partition-file gap, a shard-list gap, and an unknown entry in one shard's list, which `check` must turn red
     before the stack boots. Add one cancelled run, and one report-only `render-leg-gate` failure, which must leave the verdict green.
   - (e) The spike evidence: T001's and T002's results as recorded above, and T003's.
-  - (d) Throwaway PRs C1 and C1′. C1′ must be red. Both must use 3 jobs or fewer, in 8 min or less (SC-003, SC-004).
+  - (d) Throwaway PRs C1 and C1′. C1′ must be red. Both must use 3 jobs or fewer, in 8 min or less (SC-003, SC-004). For PR 1 the C1 bound is provisionally 12.4 min (owner, 2026-12-17); re-measure after PR 4.
 - [ ] **T019 [US1] (infra-reviewer, security-reviewer)** Phase 6.
   - Check the §11 rows that PR 1 touches.
   - Check FR-030a and the cancel step's token exposure.
