@@ -1007,6 +1007,15 @@ jobs:
               else empty end' | sort -u | paste -sd, -)" || jobs=""
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
+      - name: Say which commits this run covers
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/ci-commit-range.mjs
+
       - name: Decide the verdict
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
