@@ -387,7 +387,7 @@ export function OverlaysPage() {
         )}
       </ArchiveConfirmation>
 
-      {/* Revert raises the same archived event as Archive, so the wall goes dark the same way. */}
+      {/* Revert raises the same archived event as Archive, so kiosks stop showing the overlay the same way. */}
       <ArchiveConfirmation
         verb="Revert"
         subject={
