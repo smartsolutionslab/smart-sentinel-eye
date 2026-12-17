@@ -76,19 +76,21 @@ test('Runs_that_are_not_a_list_say_unknown_instead_of_throwing', async () => {
   assert.equal(await commitRangeLine({ runs: undefined, headSha }), 'Commits since the last green full run: unknown');
 });
 
-function runCli(ghScript) {
+function runCli(ghScript, { ref = 'develop' } = {}) {
   const directory = mkdtempSync(path.join(tmpdir(), 'ci-commit-range-'));
   const fakeGh = path.join(directory, 'gh');
   writeFileSync(fakeGh, `#!/bin/sh\n${ghScript}\n`);
   chmodSync(fakeGh, 0o755);
   const summaryPath = path.join(directory, 'summary.md');
   writeFileSync(summaryPath, '');
+  const env = { PATH: `${directory}${path.delimiter}${process.env.PATH}`, HEAD_SHA: headSha, GITHUB_STEP_SUMMARY: summaryPath, GH_TOKEN: 'x', GITHUB_REPOSITORY: 'o/r' };
+  if (ref !== undefined) env.GITHUB_REF_NAME = ref;
   const result = spawnSync(process.execPath, [script], {
-    env: { PATH: `${directory}${path.delimiter}${process.env.PATH}`, HEAD_SHA: headSha, GITHUB_STEP_SUMMARY: summaryPath, GH_TOKEN: 'x', GITHUB_REPOSITORY: 'o/r' },
+    env,
     encoding: 'utf8',
   });
   assert.doesNotMatch(result.stderr, /Cannot find module/, 'the script must exist');
-  return { status: result.status, summary: readFileSync(summaryPath, 'utf8') };
+  return { status: result.status, summary: readFileSync(summaryPath, 'utf8'), directory };
 }
 
 test('The_cli_appends_the_range_line_to_the_step_summary', () => {
@@ -109,3 +111,44 @@ test('A_lookup_that_prints_garbage_prints_unknown_and_still_exits_zero', () => {
   assert.equal(status, 0);
   assert.match(summary, /^Commits since the last green full run: unknown$/m);
 });
+
+const recordingGh = (argvFile) => `printf '%s\\n' "$@" > '${argvFile}'; echo '[]'`;
+const recordedArguments = (directory) => readFileSync(path.join(directory, 'argv.txt'), 'utf8').split('\n').filter(Boolean);
+
+function runRecordingCli(env) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'ci-commit-range-argv-'));
+  const argvFile = path.join(directory, 'argv.txt');
+  writeFileSync(argvFile, '');
+  const fakeGh = path.join(directory, 'gh');
+  writeFileSync(fakeGh, `#!/bin/sh\n${recordingGh(argvFile)}\n`);
+  chmodSync(fakeGh, 0o755);
+  const summaryPath = path.join(directory, 'summary.md');
+  writeFileSync(summaryPath, '');
+  const result = spawnSync(process.execPath, [script], {
+    env: { PATH: `${directory}${path.delimiter}${process.env.PATH}`, HEAD_SHA: headSha, GITHUB_STEP_SUMMARY: summaryPath, GH_TOKEN: 'x', GITHUB_REPOSITORY: 'o/r', ...env },
+    encoding: 'utf8',
+  });
+  return { status: result.status, summary: readFileSync(summaryPath, 'utf8'), argv: recordedArguments(directory) };
+}
+
+test('The_lookup_reads_only_the_runs_of_the_branch_being_summarised', () => {
+  const { status, argv } = runRecordingCli({ GITHUB_REF_NAME: 'develop' });
+  assert.equal(status, 0);
+  const at = argv.indexOf('--branch');
+  assert.notEqual(at, -1, `gh run list must be called with --branch, got: ${argv.join(' ')}`);
+  assert.equal(argv[at + 1], 'develop');
+});
+
+test('The_branch_filter_follows_GITHUB_REF_NAME', () => {
+  const { argv } = runRecordingCli({ GITHUB_REF_NAME: 'release/1.2.0' });
+  assert.equal(argv[argv.indexOf('--branch') + 1], 'release/1.2.0');
+});
+
+for (const [label, env] of [['unset', {}], ['empty', { GITHUB_REF_NAME: '' }]]) {
+  test(`A_${label}_GITHUB_REF_NAME_prints_unknown_without_running_an_unscoped_query`, () => {
+    const { status, summary, argv } = runRecordingCli(env);
+    assert.equal(status, 0);
+    assert.match(summary, /^Commits since the last green full run: unknown$/m);
+    assert.deepEqual(argv, [], `gh must not be called without a branch, got: ${argv.join(' ')}`);
+  });
+}

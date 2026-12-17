@@ -93,6 +93,7 @@ function classify({ change, event = 'pull_request', base = 'real', head = 'real'
   return {
     status: result.status,
     stderr: result.stderr,
+    stdout: result.stdout,
     firstOutput: outputLines[0],
     // GitHub keeps the last write of a key, so the last one is the decision.
     lastBucket: bucketLines.length ? bucketLines[bucketLines.length - 1].slice('bucket='.length) : undefined,
@@ -288,3 +289,45 @@ for (const event of ['push', 'schedule', 'workflow_dispatch']) {
     expectBucket(classify({ event, base: 'real', change: touching('docs/adr/0160-x.md') }), 'full');
   });
 }
+
+// The changed-file listing is printed inside a ::stop-commands:: window with an unpredictable token, so
+// a file name that looks like a workflow command is shown, not run.
+const forgedName = '::notice title=verdict::forged.txt';
+const listingWindow = (stdout) => {
+  const lines = stdout.split('\n');
+  const stop = lines.findIndex((line) => /^::stop-commands::\S+$/.test(line));
+  const token = stop === -1 ? undefined : lines[stop].slice('::stop-commands::'.length);
+  const resume = token === undefined ? -1 : lines.indexOf(`::${token}::`, stop + 1);
+  return { lines, stop, resume, token };
+};
+
+test('a_file_named_like_a_workflow_command_is_listed_only_inside_the_stop_commands_window', options, () => {
+  const result = classify({ change: touching('src/Foo.cs', forgedName) });
+  expectBucket(result, 'full');
+  const { lines, stop, resume } = listingWindow(result.stdout);
+  assert.notEqual(stop, -1, `a ::stop-commands::<token> line must precede the listing, got: ${JSON.stringify(lines)}`);
+  assert.ok(resume > stop, 'the window must be closed by ::<token>::');
+  const forged = lines.map((line, index) => ({ line, index })).filter(({ line }) => line.includes(forgedName));
+  assert.ok(forged.length > 0, 'the changed file must still be listed');
+  for (const { index } of forged) assert.ok(index > stop && index < resume, `the listing of the forged name at line ${index} is outside the window`);
+});
+
+test('nothing_from_the_listing_is_printed_outside_the_stop_commands_window', options, () => {
+  const result = classify({ change: touching('docs/adr/0160-x.md', 'src/Foo.cs') });
+  const { lines, stop, resume } = listingWindow(result.stdout);
+  assert.notEqual(stop, -1);
+  const outside = lines.filter((_, index) => index < stop || index > resume);
+  for (const file of ['docs/adr/0160-x.md', 'src/Foo.cs']) assert.ok(!outside.some((line) => line.includes(file)), `${file} must be printed only inside the window`);
+});
+
+test('the_stop_commands_token_differs_between_two_runs', options, () => {
+  const first = listingWindow(classify({ change: touching('src/Foo.cs') }).stdout).token;
+  const second = listingWindow(classify({ change: touching('src/Foo.cs') }).stdout).token;
+  assert.ok(first && second, 'both runs must print a token');
+  assert.notEqual(first, second);
+});
+
+test('a_forged_file_name_does_not_change_the_bucket_of_a_backend_only_diff', options, () => {
+  expectBucket(classify({ change: touching('specs/999-x/spec.md', forgedName) }), 'full');
+  expectBucket(classify({ change: touching('docs/adr/0160-x.md') }), 'backend');
+});
