@@ -41,9 +41,13 @@ public class CameraRegistrationRedeliveryCharacterisationTests
         stream.State.ShouldBe(StreamState.Provisioning);
         stream.SourceUrl.Value.ShouldBe(RegisteredUrl);
 
+        List<string> urlsAsCommitted = [];
+        harness.Streams.OnSave = () => urlsAsCommitted.Add(stream.SourceUrl.Value);
+
         await Should.ThrowAsync<InvalidOperationException>(
             () => harness.AddressChange.Handle(harness.AddressChanged(ChangedUrl)));
 
+        urlsAsCommitted.ShouldBe([ChangedUrl]);
         stream.SourceUrl.Value.ShouldBe(ChangedUrl);
 
         harness.Gateway.OnAddPath = (_, _) => { };
