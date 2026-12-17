@@ -100,7 +100,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
       record that exactly the predicted tests go red and the predicted ones stay green, then revert.
       Gate: every mutant matches the table. A mutant that leaves its target test green is a finding against the test; report it, and
       do not weaken the mutant. Depends on T007.
-- [ ] **T009** [US1] Phase 5 per plan §Phase 5, steps 1-5.
+- [x] **T009** [US1] Phase 5 per plan §Phase 5, steps 1-5.
       - Write the note to `specs/527-the-published-stores-keep-their-data/verification.md` and to the PR.
       - Include the manifest diff (develop against branch) and the RabbitMQ restart/recreate observations.
       - Remove every `v527-*` container and volume.
