@@ -434,3 +434,121 @@ for (const name of Object.keys(graphChecks)) {
     assert.deepEqual(graphChecks[name](workflow), []);
   });
 }
+
+// Phase 6 findings. A push, a schedule and a manual run are never selective (IR-1); the verdict covers
+// every job in the workflow (IR-2); a self-cancelling job says so before it cancels (IR-3); and a push or
+// schedule verdict reports its commit range without being able to change the conclusion (IR-4).
+
+const changesBaseSha = (text) => /^ {10}BASE_SHA: (.*)$/m.exec(jobBlock(text, 'changes'))?.[1].trim() ?? '';
+const isolatedJobs = new Set(['changes', 'verdict', 'render-leg-gate']);
+
+const phase6Checks = {
+  baseShaIsEmptyUnlessAPullRequestIntoANonMainBase(text) {
+    const expression = changesBaseSha(text);
+    const problems = [];
+    if (!expression) return ['the changes job must set BASE_SHA'];
+    if (/github\.event\.before/.test(expression)) problems.push(`BASE_SHA must not use github.event.before: ${expression}`);
+    if (/'push'|'schedule'|'workflow_dispatch'/.test(expression)) problems.push(`BASE_SHA must not branch on another event: ${expression}`);
+    if (!/github\.event_name == 'pull_request'/.test(expression)) problems.push(`BASE_SHA must require a pull_request: ${expression}`);
+    if (!/github\.base_ref != 'main'/.test(expression)) problems.push(`BASE_SHA must exclude a base of main: ${expression}`);
+    if (!/github\.event\.pull_request\.base\.sha/.test(expression)) problems.push(`BASE_SHA must be the pull request base sha: ${expression}`);
+    if (!/\|\| ''\s*\}\}$/.test(expression)) problems.push(`BASE_SHA must fall back to the empty string: ${expression}`);
+    return problems;
+  },
+
+  theVerdictNeedsEveryJobExceptTheIsolatedOnes(text) {
+    const expected = jobKeys(text).filter((job) => !isolatedJobs.has(job));
+    const actual = needsOf(text, 'verdict').filter((job) => job !== 'changes');
+    return sameSet(actual, expected)
+      ? []
+      : [`verdict needs [${actual}] but the jobs besides changes, verdict and render-leg-gate are [${[...expected].sort()}]`];
+  },
+
+  everyCancelStepNamesItsJobInAnErrorAnnotationFirst(text) {
+    return testJobs.flatMap((job) => {
+      const run = stepsOf(text, job).at(-1)?.run ?? '';
+      const annotation = run.search(new RegExp(`::error[^\\n]*\\b${job}\\b[^\\n]*failed`));
+      const cancel = run.indexOf('gh run cancel');
+      if (annotation === -1) return [`${job}: the cancel step must emit an ::error annotation naming ${job} and saying it failed`];
+      return annotation < cancel ? [] : [`${job}: the ::error annotation must come before gh run cancel`];
+    });
+  },
+
+  theVerdictIsToldWhichJobsFailed(text) {
+    const decide = stepsOf(text, 'verdict').find((step) => step.run.includes('node scripts/ci-verdict.mjs'));
+    return /^ {10}FAILED_JOBS:/m.test(decide?.text ?? '') ? [] : ['the Decide step must receive FAILED_JOBS through env:'];
+  },
+
+  theCommitRangeLookupIsBestEffortAndOnlyOnPushAndSchedule(text) {
+    const step = stepsOf(text, 'verdict').find((candidate) => candidate.run.includes('scripts/ci-commit-range.mjs'));
+    if (!step) return ['the verdict job must run node scripts/ci-commit-range.mjs'];
+    const problems = [];
+    const condition = /^ {8}if: (.*)$/m.exec(step.text)?.[1] ?? '';
+    if (!/github\.event_name != 'pull_request'|('push'.*'schedule'|'schedule'.*'push')/.test(condition)) problems.push(`the lookup must be limited to push and schedule runs, got if: ${condition}`);
+    if (!/^ {8}continue-on-error: true *$/m.test(step.text)) problems.push('the lookup must be continue-on-error: true, so it cannot change the conclusion');
+    if (!/^ {10}GH_TOKEN: .*github\.token/m.test(step.text)) problems.push('the lookup must take GH_TOKEN: ${{ github.token }} through env:');
+    if (!/^ {10}HEAD_SHA:/m.test(step.text)) problems.push('the lookup must take HEAD_SHA through env:');
+    return problems;
+  },
+};
+
+const phase6KnownGood = graphKnownGood
+  .replace('jobs:\n  changes:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Classify\n        run: echo changes\n',
+    `jobs:
+  changes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Classify
+        env:
+          BASE_SHA: \${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || '' }}
+        run: echo changes
+`)
+  .replaceAll('        run: gh run cancel "$GITHUB_RUN_ID"\n', (match, offset, text) => {
+    const job = /^ {2}([A-Za-z0-9_-]+):\s*$/gm;
+    let name;
+    for (const found of text.slice(0, offset).matchAll(job)) name = found[1];
+    return `        run: |\n          echo "::error title=${name} failed; cancelling the run::${name} failed"\n          gh run cancel "$GITHUB_RUN_ID"\n`;
+  })
+  .replace(
+    '        env:\n          NEEDS_JSON: ${{ toJSON(needs) }}\n        run: node scripts/ci-verdict.mjs\n',
+    `      - name: Commit range
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: \${{ github.token }}
+          HEAD_SHA: \${{ github.sha }}
+        run: node scripts/ci-commit-range.mjs
+      - name: Decide
+        env:
+          NEEDS_JSON: \${{ toJSON(needs) }}
+          FAILED_JOBS: \${{ steps.failed.outputs.jobs }}
+        run: node scripts/ci-verdict.mjs
+`,
+  );
+
+const phase6Mutations = {
+  baseShaIsEmptyUnlessAPullRequestIntoANonMainBase: (text) =>
+    text.replace("github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || ''", "github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || ''"),
+  theVerdictNeedsEveryJobExceptTheIsolatedOnes: (text) => `${text}  a-job-added-later:\n    needs: [changes]\n    steps:\n      - run: echo new\n`,
+  everyCancelStepNamesItsJobInAnErrorAnnotationFirst: (text) => text.replace(/ {10}echo "::error[^\n]*\n/, ''),
+  theVerdictIsToldWhichJobsFailed: (text) => text.replace('          FAILED_JOBS: ${{ steps.failed.outputs.jobs }}\n', ''),
+  theCommitRangeLookupIsBestEffortAndOnlyOnPushAndSchedule: (text) => text.replace('        continue-on-error: true\n', ''),
+};
+
+test('the_phase_6_known_good_fixture_passes_every_check', () => {
+  for (const [name, check] of Object.entries(phase6Checks)) {
+    assert.deepEqual(check(phase6KnownGood), [], `${name} must pass on the known-good fixture`);
+  }
+});
+
+for (const name of Object.keys(phase6Checks)) {
+  test(`${name}_fails_on_a_mutated_copy`, () => {
+    const mutated = phase6Mutations[name](phase6KnownGood);
+    assert.notEqual(mutated, phase6KnownGood, `the ${name} mutation must change the fixture`);
+    assert.notDeepEqual(phase6Checks[name](mutated), [], `${name} must fail on its mutation`);
+  });
+
+  test(`ci_yml_satisfies_${name}`, () => {
+    assert.deepEqual(phase6Checks[name](workflow), []);
+  });
+}

@@ -209,3 +209,106 @@ test('The_cli_exits_1_for_an_unknown_bucket_because_a_selection_it_cannot_read_i
   assert.equal(runCli({ needs: needsOf(allSuccess()), bucket: 'nonsense' }).status, 1);
   assert.equal(runCli({ needs: needsOf(allSuccess()) }).status, 1);
 });
+
+// Spec 506 phase 6, IR-2: the verdict reads every need it is given, not a hard-coded list.
+// A job added to ci.yml and to `verdict.needs` but not to this script must still gate the run.
+
+for (const [bucket, result] of [
+  ['full', 'failure'],
+  ['full', 'cancelled'],
+  ['full', 'skipped'],
+  ['backend', 'failure'],
+  ['backend', 'cancelled'],
+]) {
+  test(`${bucket[0].toUpperCase()}${bucket.slice(1)}_bucket_with_an_unknown_need_that_is_${result}_is_red`, async () => {
+    const results = bucket === 'full' ? allSuccess() : onlyBackend();
+    const needs = { ...needsOf(results), 'a-job-added-later': { result, outputs: {} } };
+    const decision = await decide({ bucket, needs });
+    assert.equal(decision.red, true);
+    assert.ok(decision.failures.some((failure) => failure.job === 'a-job-added-later'));
+  });
+}
+
+test('An_unknown_need_that_succeeded_does_not_turn_the_verdict_red', async () => {
+  const needs = { ...needsOf(allSuccess()), 'a-job-added-later': { result: 'success', outputs: {} } };
+  const decision = await decide({ bucket: 'full', needs });
+  assert.equal(decision.red, false);
+});
+
+// Spec 506 phase 6, IR-3 / CR-1. A job that fails a step and then cancels the run reports
+// `cancelled`, so the verdict is told which jobs had a failed step.
+//
+//   decide({ bucket, needs, failedJobs })
+//     failedJobs  array of job keys that had a failed step (default []); the CLI reads it
+//                 from FAILED_JOBS, a comma-separated list ('' or unset is none)
+//   a failed job reads reason 'failure', whatever its result; it is listed before the others
+//   any other job that is cancelled reads `cancelled after <failedJobs joined by ', '> failed`
+//   without failedJobs a cancelled job still reads 'no verdict: cancelled'
+
+function selfCancelledRun(failedJobs, bucket = 'full') {
+  const cancelled = Object.fromEntries(JOBS.map((job) => [job, 'cancelled']));
+  return { bucket, needs: needsOf(bucket === 'full' ? cancelled : { backend: 'cancelled' }), failedJobs };
+}
+
+test('A_job_that_failed_a_step_and_cancelled_the_run_is_named_as_a_failure', async () => {
+  const decision = await decide(selfCancelledRun(['integration-shards']));
+  assert.equal(decision.red, true);
+  assert.deepEqual(decision.failures[0], { job: 'integration-shards', reason: 'failure' });
+});
+
+test('Jobs_cancelled_as_a_consequence_say_which_job_failed', async () => {
+  const decision = await decide(selfCancelledRun(['integration-shards']));
+  const frontend = decision.failures.find((failure) => failure.job === 'frontend');
+  assert.equal(frontend?.reason, 'cancelled after integration-shards failed');
+});
+
+test('Two_failed_jobs_are_both_named_as_failures_and_both_named_in_the_consequence', async () => {
+  const decision = await decide(selfCancelledRun(['backend', 'frontend']));
+  assert.deepEqual(
+    decision.failures.slice(0, 2),
+    [
+      { job: 'backend', reason: 'failure' },
+      { job: 'frontend', reason: 'failure' },
+    ],
+  );
+  const shards = decision.failures.find((failure) => failure.job === 'e2e-shards');
+  assert.equal(shards?.reason, 'cancelled after backend, frontend failed');
+});
+
+test('A_failed_job_in_the_backend_bucket_is_named_as_a_failure', async () => {
+  const decision = await decide(selfCancelledRun(['backend'], 'backend'));
+  assert.deepEqual(decision.failures, [{ job: 'backend', reason: 'failure' }]);
+});
+
+test('The_summary_of_a_self_cancelled_run_never_says_no_verdict_for_the_failed_job', async () => {
+  const summary = await renderSummary(await decide(selfCancelledRun(['e2e-shards'])));
+  assert.match(summary, /^- e2e-shards: failure$/m);
+  assert.match(summary, /^- backend: cancelled after e2e-shards failed$/m);
+  assert.doesNotMatch(summary, /no verdict/);
+});
+
+test('A_cancelled_job_with_no_failed_job_still_reads_no_verdict', async () => {
+  const decision = await decide({ ...selfCancelledRun([]), failedJobs: [] });
+  assert.ok(decision.failures.every((failure) => failure.reason === 'no verdict: cancelled'));
+});
+
+test('The_cli_reads_the_failed_jobs_from_FAILED_JOBS', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'ci-verdict-failed-'));
+  const summaryPath = path.join(directory, 'summary.md');
+  writeFileSync(summaryPath, '');
+  const cancelled = Object.fromEntries(JOBS.map((job) => [job, 'cancelled']));
+  const result = spawnSync(process.execPath, [script], {
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_STEP_SUMMARY: summaryPath,
+      BUCKET: 'full',
+      NEEDS_JSON: JSON.stringify(needsOf(cancelled)),
+      FAILED_JOBS: 'frontend',
+    },
+    encoding: 'utf8',
+  });
+  const summary = readFileSync(summaryPath, 'utf8');
+  assert.equal(result.status, 1);
+  assert.match(summary, /^- frontend: failure$/m);
+  assert.doesNotMatch(summary, /^- frontend: .*no verdict/m);
+});
