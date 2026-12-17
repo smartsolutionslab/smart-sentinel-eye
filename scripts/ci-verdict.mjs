@@ -16,11 +16,16 @@ const GATED_JOBS = [
 ];
 const EXPECTED_BY_BUCKET = { backend: ['backend'], full: GATED_JOBS };
 
-function failureReason(result) {
-  return result === 'cancelled' ? 'no verdict: cancelled' : result === 'skipped' ? 'skipped' : 'failure';
+function failureReason(result, failedJobs) {
+  if (result === 'cancelled') {
+    return failedJobs.length > 0 ? `cancelled after ${failedJobs.join(', ')} failed` : 'no verdict: cancelled';
+  }
+  return result === 'skipped' ? 'skipped' : 'failure';
 }
 
-export function decide({ bucket, needs }) {
+// Every need except `changes` is judged, so a job added to `verdict.needs` gates the run without
+// a change here. A job the script does not know is expected: anything but success is red.
+export function decide({ bucket, needs, failedJobs = [] }) {
   const expected = EXPECTED_BY_BUCKET[bucket];
   const mode = bucket === 'full' ? 'full' : 'selective';
   if (expected === undefined || needs?.changes?.result !== 'success') {
@@ -31,14 +36,17 @@ export function decide({ bucket, needs }) {
     job,
     reason: `not selected: bucket ${bucket}`,
   }));
+  const jobs = [...GATED_JOBS, ...Object.keys(needs).filter((job) => job !== 'changes' && !GATED_JOBS.includes(job))];
   const failures = [];
-  for (const job of GATED_JOBS) {
+  for (const job of jobs) {
     const result = needs[job]?.result ?? 'skipped';
-    const isExpected = expected.includes(job);
+    const isExpected = expected.includes(job) || !GATED_JOBS.includes(job);
     if (isExpected ? result !== 'success' : result === 'failure' || result === 'cancelled') {
-      failures.push({ job, reason: failureReason(result) });
+      failures.push({ job, reason: failedJobs.includes(job) ? 'failure' : failureReason(result, failedJobs) });
     }
   }
+  const rank = (entry) => (entry.reason === 'failure' && failedJobs.includes(entry.job) ? failedJobs.indexOf(entry.job) : failedJobs.length);
+  failures.sort((left, right) => rank(left) - rank(right));
   return { red: failures.length > 0, mode, notSelected, failures };
 }
 
@@ -58,7 +66,11 @@ function readNeeds(raw) {
 }
 
 function main() {
-  const decision = decide({ bucket: process.env.BUCKET, needs: readNeeds(process.env.NEEDS_JSON) });
+  const decision = decide({
+    bucket: process.env.BUCKET,
+    needs: readNeeds(process.env.NEEDS_JSON),
+    failedJobs: (process.env.FAILED_JOBS ?? '').split(',').map((job) => job.trim()).filter(Boolean),
+  });
   const summary = renderSummary(decision);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   else process.stdout.write(summary);
