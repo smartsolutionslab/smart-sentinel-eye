@@ -273,8 +273,8 @@ A skip alongside `bucket=full`, a failed `changes` or a diff it couldn't
 read is a real gap, and `verdict` reads it as red.
 
 CI classifies a PR against its own base branch. A stacked PR whose base
-branch has no PR of its own never got a full run, so a green `none` or
-`backend` on the child says nothing about the unreviewed parent commits.
+branch has no PR of its own never got a full run, so a green `backend`
+bucket on the child says nothing about the unreviewed parent commits.
 
 - **Green** → merge **immediately**, even mid-phase on another issue:
   `gh pr merge <PR> --rebase --admin --delete-branch`, then confirm the
