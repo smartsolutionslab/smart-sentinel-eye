@@ -25,7 +25,7 @@ and may run in parallel (ADR-0109).
 ## Phase 4a: characterisation (test-writer)
 
 - [x] **T001 [US1]** Capture the **unchanged pins** green on the untouched tree, **before** writing anything:
-  - `CameraEventFailurePolicyCharacterisationTests` (3 methods) and `RetireStreamFailurePolicyTests` (6 methods);
+  - `CameraEventFailurePolicyCharacterisationTests` (3 methods) and `RetireStreamFailurePolicyTests` (5 methods, 6 cases);
   - `MediaMtxMissingPathReadd*` (3 classes);
   - `ProvisionStreamCommandHandlerTests` and `CameraRegisteredIntegrationEventHandlerTests`.
 
