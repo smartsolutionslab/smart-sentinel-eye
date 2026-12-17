@@ -122,7 +122,7 @@ The engineer receives T006's output as its brief. It may not edit, skip or relax
 
 ## Phase 5: QA (phase 6)
 
-- [ ] **T011** [US1] (frontend-reviewer) Review the diff, the two new test files, H1 and E1. In particular check:
+- [x] **T011** [US1] (frontend-reviewer) Review the diff, the two new test files, H1 and E1. *(done 2026-12-17. No blockers. Fixed: FR-1, E1 asserts that no dialog opens in flight (`884eb7c1`); FR-2, the overlays comment (`525a9521`); FR-4, the close and focus companions to LR3/OR3, with M6 red (`884eb7c1`); FR-6 to FR-8, records (`723ea378`). Accepted: FR-3, FR-5, FR-9. Filed: P1 #3471, P3 #3472. `/code-review`: no important findings. Record: `_lane/review_3322.md`.)* In particular check:
       - that the guard runs before `ask` on both pages;
       - that the targets are the ones sent today;
       - that the wording states only what plan §Copy checked;
