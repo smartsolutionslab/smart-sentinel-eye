@@ -110,6 +110,16 @@ describe('OverlaysPage — revert confirmation', () => {
     expect(archiveMock).not.toHaveBeenCalled();
   });
 
+  it('Confirming closes the confirmation', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await clickRevert(user);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^revert$/i }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  });
+
   it('The revert confirmation says the overlay leaves the walls and claims nothing that does not apply', async () => {
     const user = userEvent.setup();
     renderPage();

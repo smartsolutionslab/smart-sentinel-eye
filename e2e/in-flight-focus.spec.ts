@@ -599,7 +599,7 @@ test.describe('US2 — an operator reverting a layout through More actions keeps
 
       await expect.poll(() => count()).toBe(1);
 
-      // The red assertion: the trigger, not the menu, must hold focus.
+      // The red assertion: the trigger, not the closed dialog, must hold focus.
       await expect(trigger).toBeFocused();
       await expect(trigger).toHaveAttribute('aria-disabled', 'true');
 
@@ -611,6 +611,9 @@ test.describe('US2 — an operator reverting a layout through More actions keeps
       const reopened = page.getByRole('menu');
       await expect(reopened).toBeVisible();
       await reopened.getByRole('menuitem', { name: /^revert$/i }).click({ force: true });
+
+      // An enabled item would open a confirmation; the refused one opens none.
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
     } finally {
       release();
     }
