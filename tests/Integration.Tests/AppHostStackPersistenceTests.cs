@@ -111,6 +111,21 @@ public class AppHostStackPersistenceTests
     ];
 
     /// <summary>
+    /// The manifest publisher's boot, the same argument set as the composition
+    /// snapshot's Publish lane.
+    /// </summary>
+    private static readonly string[] PublishArguments =
+    [
+        .. DevArguments,
+        "--operation",
+        "publish",
+        "--publisher",
+        "manifest",
+        "--output-path",
+        "pub.json",
+    ];
+
+    /// <summary>
     /// FR-002 / spec scenario 1. <b>Expected red on the unfixed tree</b>:
     /// <c>DeveloperLanePersistence.cs</c> gates every <c>WithLifetime(ContainerLifetime.Persistent)</c>
     /// on <c>isRunMode &amp;&amp; !isE2ETests</c> alone — no <c>PersistentStack</c>
@@ -311,6 +326,51 @@ public class AppHostStackPersistenceTests
             + "the redirection, so the run-mode default applies and the stack composes "
             + "persistent containers, named data volumes and pgAdmin that a restarted job "
             + "should never have inherited (spec.md FR-004).");
+    }
+
+    /// <summary>
+    /// <b>Expected red on the unfixed tree</b>: publish mode composes postgres and
+    /// rabbitmq with no <c>ContainerMountAnnotation</c>, so a deployment built
+    /// from the manifest loses their data when the container is recreated.
+    /// </summary>
+    [Theory]
+    [InlineData("postgres", "/var/lib/postgresql/data")]
+    [InlineData("rabbitmq", "/var/lib/rabbitmq")]
+    public async Task A_published_store_mounts_a_data_volume_at_its_data_directory(string resource, string target)
+    {
+        var resources = await ComposedResourcesAsync(PublishArguments);
+
+        var targets = resources
+            .Single(candidate => candidate.Name == resource)
+            .Annotations
+            .OfType<ContainerMountAnnotation>()
+            .Where(mount => mount.Type == ContainerMountType.Volume)
+            .Select(mount => mount.Target)
+            .ToList();
+
+        targets.ShouldContain(
+            target,
+            $"the publish lane's '{resource}' mounted volumes at [{string.Join(", ", targets)}]; "
+            + "a published store must keep its data across a container recreate.");
+    }
+
+    /// <summary>
+    /// <b>Guard, green before and after</b>: publishing mounts a plain volume only;
+    /// the persistent lifetime and pgAdmin stay developer-only.
+    /// </summary>
+    [Fact]
+    public async Task The_publish_lane_pins_no_container_lifetime_and_composes_no_pgadmin()
+    {
+        var resources = await ComposedResourcesAsync(PublishArguments);
+
+        var persistent = PersistentResourceNames(resources);
+
+        persistent.ShouldBeEmpty(
+            $"observed persistent resources in the publish lane: [{string.Join(", ", persistent)}].");
+
+        IReadOnlyList<string> names = [.. resources.Select(resource => resource.Name)];
+
+        names.ShouldNotContain("pgadmin");
     }
 
     private static void AssertExactlyPersistent(IReadOnlyList<IResource> resources, string[] expected)
