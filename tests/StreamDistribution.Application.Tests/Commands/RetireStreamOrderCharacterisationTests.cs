@@ -27,6 +27,8 @@ public class RetireStreamOrderCharacterisationTests
         await streams.SaveAsync(CancellationToken.None);
 
         var savesBeforeRetire = streams.SaveCallCount;
+        List<StreamState> statesAsCommitted = [];
+        streams.OnSave = () => statesAsCommitted.Add(streams.Streams.Single().State);
         var savesWhenRemovalWasAttempted = -1;
         FakeRtspGateway gateway = new()
         {
@@ -47,6 +49,7 @@ public class RetireStreamOrderCharacterisationTests
         result.IsFailure.ShouldBeTrue();
         savesWhenRemovalWasAttempted.ShouldBe(savesBeforeRetire + 1);
         streams.SaveCallCount.ShouldBe(savesBeforeRetire + 1);
+        statesAsCommitted.ShouldBe([StreamState.Retired]);
         streams.Streams.ShouldHaveSingleItem().State.ShouldBe(StreamState.Retired);
     }
 }
