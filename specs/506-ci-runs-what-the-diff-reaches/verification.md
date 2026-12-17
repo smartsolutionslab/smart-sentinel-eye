@@ -94,6 +94,9 @@ builds and tests the whole solution, 12.2 min on C1. The plan (§ verification t
 PR 3 to 5 (spike S2: an Architecture.Tests-only filter takes about 105 s), and says "PR 1 (3 jobs already), re-measured after PR 4".
 C1' met 8 min only because it failed early. The SC-003 time bound is therefore recorded as **not yet met, due at PR 4**, not as passed.
 
+**Owner decision, 2026-12-17:** phase 5 counts as passed, with the C1 bound provisionally at **12.4 min instead of 8 min**. The 8 min bound
+is re-measured after PR 4 (T051) and stays the target until then.
+
 ## Findings (did not behave as the spec says, or needs a decision)
 
 1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the
