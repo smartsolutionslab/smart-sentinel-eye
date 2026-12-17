@@ -1,6 +1,6 @@
 # Spec 506 PR 1, verification (T018)
 
-Phase 5 of PR 1 (draft #3361, branch `ci/selective-pipeline`, tip 62c31a4d). Measured with `node scripts/ci-run-metrics.mjs`.
+Phase 5 of PR 1 (draft #3361, branch `ci/selective-pipeline`, tip dcd494cb at the phase-6 fixes). Measured with `node scripts/ci-run-metrics.mjs`.
 Wall-clock includes queueing: the organisation's 20 shared concurrent jobs were saturated for most of 2026-12-10 and 2026-12-13/14, so
 wall-clock figures are not comparable between runs. Critical path and runner-minutes are.
 
@@ -100,8 +100,8 @@ is re-measured after PR 4 (T051) and stays the target until then.
 ## Findings (did not behave as the spec says, or needs a decision)
 
 1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the
-   branch itself fails every .NET restore with `NU1903`. PR runs pass because they build the merge ref with current `develop`. The branch
-   needs a rebase onto `develop` before merging (61 commits behind); I did not rebase it.
+   branch itself failed every .NET restore with `NU1903`. PR runs passed because they build the merge ref with current `develop`.
+   Resolved: the branch has since been rebased onto `develop`, so it carries the pin.
 2. **A flaky e2e spec**: `rule-switches-a-wall.spec.ts` (shard 2) failed with a strict-mode violation (`getByRole('button', { name: /new wall/i })`
    resolved to 2 elements) in 3 of 8 dispatch runs (49115593891, 49152638128, 49152651602) and passed in the others, including PR run
    48569244327. One shard also failed in `playwright install --with-deps` (apt exit 100). Neither relates to this change, but the first is a
