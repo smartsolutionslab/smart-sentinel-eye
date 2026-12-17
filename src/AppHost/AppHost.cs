@@ -161,6 +161,9 @@ var keycloak = builder
 // falls back to realm-import defaults that break the bootstrap admin's own
 // password grant (plan.md §2 for spec 324).
 
+// Publish mode runs Keycloak's production `start` with no database, hostname or HTTP/TLS
+// settings and no volume, and Keycloak refuses to boot without the hostname and HTTP/TLS settings.
+
 // A persistent keycloak keeps its data volume, so an edited Realms/*.json is not
 // re-imported until that volume is dropped; the full note is on
 // DeveloperLanePersistence.WithKeycloakDeveloperLanePersistence.
