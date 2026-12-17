@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-14
 
-**Status**: **BLOCKED at the phase-1 gate on Q1** (§4), which is an owner decision. The spec, plan and tasks are drafted for the
+**Status**: Q1 answered by the owner on 2026-12-17: **A, no failure policy; R2 and R3 accepted**. Phase 4 resumes. The rest of this status paragraph records the gate as it stood.
+
+*Before the answer:* **BLOCKED at the phase-1 gate on Q1** (§4), which is an owner decision. The spec, plan and tasks are drafted for the
 recommended answer, **A**. Apart from Q1, nothing needs clarification. Assumptions are marked **[ASSUMPTION]**.
 
 **Issue**: [#3314](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3314), *StreamDistribution: CameraRegisteredV1
