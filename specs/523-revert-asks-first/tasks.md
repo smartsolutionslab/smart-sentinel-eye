@@ -88,7 +88,7 @@ The engineer receives T006's output as its brief. It may not edit, skip or relax
 - [x] **T007** [P] [US1] (frontend-engineer) `apps/management-web/src/features/layouts/LayoutsPage.tsx`, per plan §Design:
       - `revertFor`;
       - the Revert entry's `onSelect` calls `revertFor.ask(...)`;
-      - the clause at `:174-177` that the change makes false is removed;
+      - the clause at `:174-177` that the change makes false is removed *(already removed on develop by `d29e52aa`, via #3465, after this plan was read; nothing left to remove)*;
       - the third `ArchiveConfirmation`, with `verb="Revert"`, `pending={reverting}` and plan §Copy's layout wording.
 
       At most one short *why* comment, with no spec or issue number. **Touches**: that file only. **Depends on**: T006.
