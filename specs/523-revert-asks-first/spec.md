@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-14
 
-**Status**: **Blocked at the phase-1 gate on Q1**, a product decision. Q1 carries the one `[NEEDS CLARIFICATION]` marker in this
+**Status**: Q1 answered by the owner on 2026-12-17: **A, every Revert asks first**. Phase 4 resumes. The rest of this status paragraph records the gate as it stood.
+
+*Before the answer:* **Blocked at the phase-1 gate on Q1**, a product decision. Q1 carries the one `[NEEDS CLARIFICATION]` marker in this
 spec. The plan and tasks are drafted for answer A, so the lane can resume at phase 4 once Q1 is answered. Under answer B they are
 void and #3322 closes as by design. Assumptions are marked **[ASSUMPTION]**.
 
@@ -56,7 +58,7 @@ The aggregates, the domain-event handlers and both pages are unchanged since the
 | 7 | (Not in the issue) Only a live revision can be reverted | **True. "Every Revert" and "every Revert of a live revision" are the same set** | Both pages offer Revert only when `live !== undefined`, and it always targets `live.revisionNumber` (`LayoutsPage.tsx:194`, `:202`; `OverlaysPage.tsx:260`, `:268`; spec 038 contract `:35`). The server refuses any other target (`Revision.Revert`). Archive's condition is identical, so mirroring it exactly means every Revert asks. |
 | 8 | (Not in the issue) A spec already decided this | **Yes, twice → Q1** | Spec 036 `:237-239`, and spec 038 `contracts/row-actions.md:35`. See Q1. |
 
-## Q1: Does Revert ask first? [NEEDS CLARIFICATION: product decision. Spec 036 excluded Revert as recoverable; spec 037 later kept Archive's confirmation for the wall alone]
+## Q1: Does Revert ask first? Answered 2026-12-17: **A**, every Revert asks first. (Spec 036 excluded Revert as recoverable; spec 037 later kept Archive's confirmation for the wall alone.)
 
 **What the record says.**
 1. Spec 036 excluded reverting on purpose, and said why: it is recoverable. The rule was irreversibility.
