@@ -37,7 +37,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] (test-writer)
+- [x] **T001** [US1] (test-writer)
       1. On the branch with a clean tree, run `pnpm install --frozen-lockfile`. The worktree has no `node_modules`.
       2. Run the management-web `test`, `lint` and `typecheck`, then the root `lint:e2e`, `typecheck:e2e` and `format:check`.
       3. Record the pass counts. If anything is already red, stop and report it.
@@ -46,13 +46,13 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 ## Phase 2: Red first (test-writer)
 
-- [ ] **T002** [US1] (test-writer) **H1**: in `apps/management-web/src/test/overlaysPageHarness.tsx`, export a hoisted `revertMock`
+- [x] **T002** [US1] (test-writer) **H1**: in `apps/management-web/src/test/overlaysPageHarness.tsx`, export a hoisted `revertMock`
       and return it from `useRevertOverlayRevisionMutation` (plan §Tests, H1).
       - Run every `features/overlays` test before and after the change. Each keeps its colour. Quote both counts.
       - Commit as `test(management-web): …`. The commit must build.
 
       **Touches**: that one file. **Depends on**: T001.
-- [ ] **T003** [P] [US1] (test-writer) **New** `apps/management-web/src/features/layouts/LayoutsPageRevert.test.tsx`:
+- [x] **T003** [P] [US1] (test-writer) **New** `apps/management-web/src/features/layouts/LayoutsPageRevert.test.tsx`:
       - LR1-LR5 and LG1, exactly as plan §Tests specifies;
       - the `{P, D}` fixture;
       - `mockClear` in `beforeEach`;
@@ -61,11 +61,11 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
       - sentence-style names (ADR-0053).
 
       **Touches**: that one new file. **Depends on**: T001.
-- [ ] **T004** [P] [US1] (test-writer) **New** `apps/management-web/src/features/overlays/OverlaysPageRevert.test.tsx`: OR1-OR5 and
+- [x] **T004** [P] [US1] (test-writer) **New** `apps/management-web/src/features/overlays/OverlaysPageRevert.test.tsx`: OR1-OR5 and
       OG1, on the same terms as T003. **Touches**: that one new file. **Depends on**: T002, for the hoisted `revertMock`.
-- [ ] **T005** [P] [US1] (test-writer) **E1**: in `e2e/in-flight-focus.spec.ts`, insert the three lines from plan §Tests E1 after the
+- [x] **T005** [P] [US1] (test-writer) **E1**: in `e2e/in-flight-focus.spec.ts`, insert the three lines from plan §Tests E1 after the
       Revert `menuitem` click in L3 (`:594`). Change nothing else in the file. **Touches**: that one file. **Depends on**: T001.
-- [ ] **T006** [US1] (test-writer) Run plan §Runs. Capture the output **verbatim** to the lane's `red_3322.txt`. Expected:
+- [x] **T006** [US1] (test-writer) Run plan §Runs. Capture the output **verbatim** to the lane's `red_3322.txt`. Expected:
       - **LR1 and OR1**: red, on the spy-not-called assertion (called once).
       - **LR2-LR5 and OR2-OR5**: red, on `Unable to find an accessible element with the role "alertdialog"`.
       - **LG1 and OG1**: green.
