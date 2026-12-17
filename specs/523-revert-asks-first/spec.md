@@ -88,7 +88,7 @@ Everything below assumes **A**.
 
 An operator opens the layouts or overlays list and chooses Revert on a chain whose revision is live on kiosks. They are asked
 first, in the same dialog Archive uses. The dialog names the layout or overlay and the revision, and says that kiosks lose it at
-once. Cancel, Escape or a click outside sends nothing, and the walls are untouched. Confirming sends the same request Revert sends
+once. Cancel or Escape sends nothing, and the walls are untouched (an alert dialog ignores a click outside). Confirming sends the same request Revert sends
 today, exactly once.
 
 **Why this priority**: this is the whole defect. It is one story and one slice. Today, one mis-click on either page blanks every
@@ -122,7 +122,7 @@ Scenario: confirming sends today's request exactly once (happy path, second half
 
 Scenario: dismissing sends nothing
   Given the revert confirmation
-  When the operator chooses Cancel, presses Escape, or clicks outside it
+  When the operator chooses Cancel or presses Escape (a click outside does nothing: an alert dialog ignores it)
   Then no request is sent
   And revision 4 stays Published, and kiosks keep showing it
   And focus returns to the control that opened the confirmation
@@ -169,7 +169,7 @@ boundary.
 
 - **FR-001**: Activating Revert on the layouts row (the "More actions" item) or on the overlays row (the inline button) MUST open a
   confirmation and MUST NOT send a request.
-- **FR-002**: Dismissing the confirmation (Cancel, Escape or a click outside) MUST send nothing.
+- **FR-002**: Dismissing the confirmation (Cancel or Escape) MUST send nothing. A click outside does nothing, because Radix AlertDialog blocks outside dismissal. *(Corrected at phase 6.)*
 - **FR-003**: Confirming MUST send, exactly once, the request Revert sends today: the same mutation, the chain's identifier, the
   live revision's number and the chain's version. It MUST NOT send an archive.
 - **FR-004**: The confirmation MUST be `ArchiveConfirmation` with `verb="Revert"`. That gives the title *"Revert revision N of

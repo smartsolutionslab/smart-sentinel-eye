@@ -32,7 +32,7 @@ collapsing them is a smaller version of the defect this feature removes.
 | **Publish** | `draft` exists | `draft` | no |
 | **Discard draft** | `draft` exists | `draft` | **yes** |
 | **Edit (new draft)** | `live` exists **or** `fullyArchived` | branches; opens from `live ?? newest` | no |
-| **Revert** | `live` exists | `live` | no |
+| **Revert** | `live` exists | `live` | **yes** (spec 523: it takes the live revision off the walls) |
 | **Archive** | `live` exists | `live` | **yes** |
 
 **Every target is a revision number sent to the service.** Sending the wrong one
