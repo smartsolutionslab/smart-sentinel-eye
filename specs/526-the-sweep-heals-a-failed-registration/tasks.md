@@ -78,7 +78,7 @@ and may run in parallel (ADR-0109).
 
 ## Phase 6: review
 
-- [ ] **T006 [P] [US1]** Review the test file against plan §5.
+- [x] **T006 [P] [US1]** Review the test file against plan §5. *(done 2026-12-17. Backend review: approve, no blockers. BR-1: the M4/§8 claims were corrected, and the guard strengthening went to #3468. BR-2: added **CH3**, the retire commits before it removes, with M5 and M6 red. BR-3: R4 recorded, routed to #3329. BR-4: hanging-MediaMTX caveat added in plan §6/§7 and on #3434. BR-5 to BR-7 fixed, with CH1/CH2 and M1–M3 re-observed. BR-9 fixed. `/code-review`: CH3 and CH1 now read the state as committed (`OnSave`), with M6/M7 red. Record: `_lane/review_3314.md`.)*
   - Role: backend-reviewer, then `/code-review`.
   - Files: the test file (read-only).
   - Gate: every finding is resolved or accepted in writing.
