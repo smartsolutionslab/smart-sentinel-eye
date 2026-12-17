@@ -74,7 +74,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
 
 ## Phase 3: Fix (infra-engineer; edits no test and no snapshot)
 
-- [ ] **T005** [US1] One commit, `fix(apphost): publish mode gives postgres and rabbitmq a data volume`.
+- [x] **T005** [US1] One commit, `fix(apphost): publish mode gives postgres and rabbitmq a data volume`.
       - Create `src/AppHost/PublishLanePersistence.cs` with the two extensions in plan §1.
       - Add the two call lines in `src/AppHost/AppHost.cs` after `:111` and `:128` (plan §2).
       - Keep comments to a short *why* (FR-008).
@@ -86,17 +86,17 @@ the board. The gate was not re-verified from here: the token lacks `read:project
         and S107 warnings that must not grow.
 
       Depends on T004.
-- [ ] **T006** [US2] **(Only if Q1 = K-A.)** One commit, `docs(apphost): say what publish mode leaves Keycloak without`. Add the two-line
+- [x] **T006** [US2] **(Only if Q1 = K-A.)** One commit, `docs(apphost): say what publish mode leaves Keycloak without`. Add the two-line
       comment from plan §3.
       Gate: all five snapshot lanes and all persistence tests pass **unmodified**. That is characterisation, observed green before the
       edit (T005's run) and after. Depends on T005.
-- [ ] **T007** [US1] Run `dotnet format --verify-no-changes` on `src/AppHost` and `tests/Integration.Tests`, then re-run T001's filter.
+- [x] **T007** [US1] Run `dotnet format --verify-no-changes` on `src/AppHost` and `tests/Integration.Tests`, then re-run T001's filter.
       Gate: clean and green; each of T004, T005 and T006 builds on its own (`git rebase -x "dotnet build -c Release" origin/develop` or
       equivalent). Depends on T005, and on T006 if present.
 
 ## Phase 4: Verify (orchestrator)
 
-- [ ] **T008** [US1] Counterfactuals M1-M5 from plan §Counterfactuals. Apply each on a scratch copy of the green tree, run T001's filter,
+- [x] **T008** [US1] Counterfactuals M1-M5 from plan §Counterfactuals. Apply each on a scratch copy of the green tree, run T001's filter,
       record that exactly the predicted tests go red and the predicted ones stay green, then revert.
       Gate: every mutant matches the table. A mutant that leaves its target test green is a finding against the test; report it, and
       do not weaken the mutant. Depends on T007.
