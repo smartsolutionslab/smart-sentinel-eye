@@ -5,7 +5,7 @@
 **Board**: the phase-3 gate is that #3322 is on Project #13. `gh issue view 3322` lists no project from this session, probably
 because the token lacks the `read:project` scope. Confirm the card before claiming the gate.
 
-> **Blocked on spec Q1.** T000 blocks every other task. These tasks are drafted for answer A. Under answer B they are void.
+> **Q1 answered 2026-12-17: A.** *Before the answer:* **Blocked on spec Q1.** T000 blocks every other task. These tasks are drafted for answer A. Under answer B they are void.
 
 **Engineer**: frontend. Production changes go to `LayoutsPage.tsx` and `OverlaysPage.tsx` only. No change to `apps/shared`,
 `ArchiveConfirmation.tsx`, `useConfirmTarget.ts`, `chainView.ts`, any API slice, `apps/kiosk-web`, any backend or any contract.
@@ -27,7 +27,7 @@ Format: `[ID] [P?] [Story] (role) Description`. `[P]` means the task owns files 
 
 ## Phase 0: Decision
 
-- [ ] **T000** [US1] (human) Answer spec Q1 on #3322.
+- [x] **T000** [US1] (human) Answer spec Q1 on #3322. *(answered 2026-12-17: **A**, wording unchanged; recorded on #3322)*
       - **A**: replace the Q1 heading's `[NEEDS CLARIFICATION]` with the answer and its date. If the wording changes, amend plan
         §Copy and the LR4 and OR4 assertions now, before T003 and T004 are written.
       - **B**: close #3322 as by design. Record the criterion beside spec 038 `contracts/row-actions.md:35` (docs only): irreversible
