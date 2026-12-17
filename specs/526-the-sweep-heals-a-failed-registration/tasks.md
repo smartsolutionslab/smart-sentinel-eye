@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Issue**: #3314 (half 2: #3434)
 
-**Status: BLOCKED.** Every task below waits on **Q0**. The tasks are drafted for answer **A**. If the answer is B or B', plan §7 is
+**Status: Q0 answered 2026-12-17: A.** *Before the answer:* every task below waited on **Q0**. The tasks are drafted for answer **A**. If the answer is B or B', plan §7 is
 the design. T001 to T004 stand, and the T1xx sketch at the end follows T004.
 
 **Colour (ADR-0144, declared at phase 3): characterisation, observed green.** A changes no production code. Every test here must be
@@ -16,7 +16,7 @@ and may run in parallel (ADR-0109).
 
 ## Gate
 
-- [ ] **Q0** — Owner answers spec §4 Q1 (A / B / B'), and, for B or B', the ladder values and the ADR-0088 amendment, written or waived.
+- [x] **Q0** — *(answered 2026-12-17: **A**; recorded on #3314)* Owner answers spec §4 Q1 (A / B / B'), and, for B or B', the ladder values and the ADR-0088 amendment, written or waived.
   - Role: orchestrator. Comment on #3314 and apply `agent:blocked`.
   - Files: none.
   - Gate: the answer is recorded on #3314.
