@@ -215,10 +215,18 @@ Scenario: the trap is stated at the declaration
   rabbitmq `[9]`). So in publish the volume keeps the broker across a **restart** of the same container, but across **recreation** only if
   the deployment keeps the hostname stable. A StatefulSet does; a plain Deployment does not. **[ASSUMPTION] That is a deployment concern
   for #1015.** The lane sets no node name. Phase 5 observes both cases.
-- **The volume name.** **[ASSUMPTION]** Aspire's default name embeds a hash it derives from the AppHost's location; the repository's own
-  record of this is `AppHostCompositionCharacterisationTests.cs:212-214` (`Normalise`), and the spike produced `smartsentineleye.apphost-76733e3715-…`.
-  Two publishes from different checkouts may therefore name the volume differently. Whether a publisher maps that to a stable volume
-  claim is #1015's. The lane does not choose a name.
+- **The volume name.** *(Corrected at phase 6.)* Aspire's default volume name embeds `AppHost:Sha256`. In **publish** mode Aspire 13.6.5
+  sets that to the SHA-256 of the AppHost **project name** (`DistributedApplicationBuilder.cs`, about lines 349-358). Only in run mode does it
+  hash the path. SHA-256 of `SmartSentinelEye.AppHost.csproj` begins `76733e3715`, which is the spike's hash. So the published names,
+  `smartsentineleye.apphost-76733e3715-{postgres,rabbitmq}-data`, are **the same on every machine and checkout**, and cannot collide with a
+  developer's path-hashed volumes. The real stability risks are two:
+  - renaming the AppHost project file;
+  - an Aspire change to that backward-compatibility logic.
+
+  Either one gives a deployment a new, empty volume. S1 masks the hash (`AppHostCompositionCharacterisationTests.cs:231-236`), so no test
+  would notice. Whether a publisher maps the name to a stable claim is #1015's. The lane does not choose a name. The comment at
+  `AppHostCompositionCharacterisationTests.cs:212-214`, which says the hash comes from the project path, is true of run mode only, and this
+  assumption was first taken from it.
 - **A developer's existing persistent volumes.** The developer lane's code path is not touched, and its snapshot proves it.
 
 ## Requirements
@@ -256,7 +264,7 @@ None. The feature adds no data. It changes the application model the AppHost com
   `Publish.snapshot.txt:124-129` has no `EmulatorResourceAnnotation` and no container image (Developer has both, `:184` and `:188`). The
   manifest publish emitted `storage` as `azure.bicep.v0` plus a `storage.module.bicep` declaring
   `Microsoft.Storage/storageAccounts@2024-01-01` with SKU `Standard_GRS`. That is a cloud dependency constitution §I forbids. Fixing it
-  means choosing the production object store, which ADR-0155 explicitly deferred. **Recommended: a new issue, not `agent:ready`.**
+  means choosing the production object store, which ADR-0155 explicitly deferred. **Filed as #3435** (not `agent:ready`).
 - **F2: ADR-0033 and ADR-0029 list a gate that does not run.** ADR-0033:33 and ADR-0029:24 list a "Container smoke" CI gate running
   `aspire publish --target k8s`. `ci.yml` has no such job. The record claims a gate nothing runs. The lane cannot amend an ADR; report it
   to the owner.
@@ -266,7 +274,7 @@ None. The feature adds no data. It changes the application model the AppHost com
 
 ## Assumptions
 
-- **[ASSUMPTION]** The default volume name is acceptable until #1015 decides how volumes map to claims (Edge Cases).
+- **[ASSUMPTION]** The default volume name, which is stable across machines in publish (Edge Cases), is acceptable until #1015 decides how volumes map to claims. Its risks are an AppHost project rename and an Aspire change to the publish hash.
 - **[ASSUMPTION]** RabbitMQ node-name stability across recreation is a deployment concern (Edge Cases). Phase 5 records the behaviour; it
   does not change it.
 - `DistributedApplicationTestingBuilder.CreateAsync` composes publish mode in memory without writing output. The Publish snapshot lane has

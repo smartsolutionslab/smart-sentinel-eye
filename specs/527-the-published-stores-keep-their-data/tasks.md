@@ -118,10 +118,9 @@ the board. The gate was not re-verified from here: the token lacks `read:project
       - It says "§IV: no leg".
 
       Then:
-      - **File F1** as a new issue, not `agent:ready`: publish composes a real Azure Storage account; ADR-0155's publish claim is false;
-        choosing the production object store is the decision. Use the spec's evidence.
+      - **F1** is already filed as **#3435**. Link it from the PR; do not open a duplicate.
       - **Under K-A**, comment on #1015, cross-referenced from #2878, with: Keycloak's three missing publish settings and the two observed
-        refusals (spec claim 4); the RabbitMQ node-name Edge Case; the volume-name hash.
+        refusals (spec claim 4); the RabbitMQ node-name Edge Case (a recreate without a stable hostname orphans the old node's directory, phase 5); the volume name's real risks (an AppHost project rename, an Aspire change to the publish hash); the TimescaleDB tag trap (a `-pg18` tag needs an explicit mount target); and the stale-volume traps (passwords rotated after first boot are ignored by both stores; the dead-letter age-out policy is applied `OnResourceReady`, which never runs in publish).
       - **Report F2** (ADR-0033 and ADR-0029 list a container-smoke gate `ci.yml` does not run) to the owner in the PR body, because the
         lane may not amend an ADR.
 
