@@ -102,6 +102,17 @@ describe('LayoutsPage — revert confirmation', () => {
     expect(archiveMock).not.toHaveBeenCalled();
   });
 
+  it('Confirming closes the confirmation and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const trigger = await chooseRevert(user);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^revert$/i }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it('The revert confirmation says the layout leaves the walls and claims nothing that does not apply', async () => {
     const user = userEvent.setup();
     renderPage();
