@@ -2,7 +2,7 @@
 
 **Branch**: `fix/3328-publish-composition` | **Date**: 2026-12-14 | **Spec**: [spec.md](./spec.md) | **Issue**: #3328
 
-**Status**: Blocked on spec Q1. **US1 is buildable under K-A and K-C**, and this plan specifies it. **US2 applies only if Q1 = K-A.**
+**Status**: Q1 answered 2026-12-17: **K-A**. US1 and US2 are built. *Before the answer:* blocked on spec Q1. **US1 is buildable under K-A and K-C**, and this plan specifies it. **US2 applies only if Q1 = K-A.**
 §If Q1 = K-B, at the end, sketches what K-B would change.
 
 ## Summary
@@ -205,7 +205,7 @@ Use the SDK matching `global.json` (10.0.4xx). On this machine that is `~/.dotne
   them. If the green run still differs, stop (Phase 4a).
 - **The test-writer may render the snapshot** from a scratch application of §1-§2 to confirm the two lines, as `b91b308c` did. That
   scratch edit must be reverted before the red commit; the committed red tree has no production change.
-- **The volume name's hash** (spec Edge Cases, [ASSUMPTION]). It is visible in the phase-5 manifest; #1015 inherits it.
+- **The volume name's hash** (spec Edge Cases, corrected at phase 6). In publish it hashes the AppHost project name, so it is stable across machines. It changes only if the project is renamed or Aspire changes the publish hash. It is visible in the phase-5 manifest; #1015 inherits those two risks.
 - **The RabbitMQ node name** (spec Edge Cases, [ASSUMPTION]). Phase 5 step 3 shows it; #1015 inherits it.
 
 ## §If Q1 = K-B (sketch only; to be planned properly once the owner picks scope and mechanism)
