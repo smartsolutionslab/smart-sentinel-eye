@@ -109,8 +109,8 @@ The engineer receives T006's output as its brief. It may not edit, skip or relax
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T010** [US1] (lead, `/verify`) Run plan §Phase 5 on the Aspire stack: E1 with `-g "Revert"`, then the ad-hoc script on both
-      pages. Write the verification note on the PR, with:
+- [x] **T010** [US1] (lead, `/verify`) Run plan §Phase 5 on the Aspire stack: E1 with `-g "Revert"`, then the ad-hoc script on both
+      pages. Write the verification note on the PR, with: *(PASS: [verification.md](./verification.md))*
       - the counts after each step;
       - the row's badge before and after;
       - the E1 result line;
