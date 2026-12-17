@@ -64,7 +64,7 @@ and may run in parallel (ADR-0109).
 
 ## Phase 5: verify (orchestrator, `/verify`)
 
-- [ ] **T005 [US1]** Run plan §6 on a dev stack under the lane's stack lock: stop `mediamtx`, register C1 and re-address C2, start
+- [x] **T005 [US1]** Run plan §6 on a dev stack under the lane's stack lock: stop `mediamtx`, register C1 and re-address C2, start
   `mediamtx`, and observe both paths re-added by the sweep.
   - Role: orchestrator or verifier.
   - File: `specs/526-the-sweep-heals-a-failed-registration/verification.md` (new).
