@@ -36,9 +36,9 @@ jobs:
   #            CLAUDE.md, .claude/, ...) -- only `backend` runs.
   #   full     anything else, or a diff that cannot be read -- everything runs.
   #
-  # Five Architecture.Tests guards read those files (AgentBriefClaimTests,
+  # Six Architecture.Tests guards read those files (AgentBriefClaimTests,
   # OverlayFrameClaimTests, LatencyLegRecordTests, FoundingDecisionRecordTests,
-  # KioskRecoveryRecordTests), which is why they are not skipped outright.
+  # KioskRecoveryRecordTests, RetiredSeededPasswordTests), which is why they are not skipped outright.
   #
   # This does NOT narrow the `pull_request` trigger above -- that stays
   # unfiltered because a stacked PR's base is unreviewed code (ADR-0028) and
@@ -62,7 +62,7 @@ jobs:
         # treats a skipped job as acceptable only alongside it.
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || '' }}
           HEAD_SHA: ${{ github.sha }}
         run: bash scripts/classify-ci-diff.sh "$EVENT_NAME" "$BASE_SHA" "$HEAD_SHA"
 
@@ -234,7 +234,10 @@ jobs:
         if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "::error title=backend failed; cancelling the run::backend failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
 
   frontend:
     name: frontend — lint + typecheck + test
@@ -293,7 +296,10 @@ jobs:
         if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "::error title=frontend failed; cancelling the run::frontend failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
 
   # Spec 218: sharded 4 ways. Modeled from fixed-cost math
   # (specs/218-ci-shard-slow-jobs/plan.md §3: ~132s AspireFixture boot,
@@ -563,7 +569,10 @@ jobs:
         if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "::error title=integration-shards failed; cancelling the run::integration-shards failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
 
   # Spec 218: re-verifies, on every push, the invariant the shard files were
   # committed with -- that the four `tests/Integration.Tests/ci-shards/
@@ -661,7 +670,10 @@ jobs:
         if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "::error title=integration-shard-coverage failed; cancelling the run::integration-shard-coverage failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
 
   # Spec 218: sharded 4 ways via Playwright's native `--shard`, not a
   # hand-rolled partition (plan.md §6) -- every spec file is assigned to
@@ -871,7 +883,10 @@ jobs:
         if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "::error title=e2e-shards failed; cancelling the run::e2e-shards failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
 
   # Spec 218, phase-6 review B1: Playwright's `--shard` was trusted as
   # self-verifying (unlike integration's hand-committed partition, no
@@ -942,7 +957,10 @@ jobs:
         if: failure() && github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "$GITHUB_RUN_ID"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "::error title=e2e-shard-coverage failed; cancelling the run::e2e-shard-coverage failed"
+          /usr/bin/gh run cancel "$GITHUB_RUN_ID"
 
   # The run's single result (spec 506): every test job feeds it, and it is never
   # skipped, because GitHub reads a skipped required check as passing. All
@@ -967,10 +985,33 @@ jobs:
         with:
           node-version: '22'
 
+      # A job that fails a step cancels the run, so the jobs API is the only place that still says
+      # which job failed. Matrix names ("e2e (Playwright, full stack) (2/4)") map back to the job key.
+      - name: Find the jobs that failed a step
+        id: failed
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" --paginate --jq '
+            .jobs[] | select(any(.steps[]?; .conclusion == "failure")) | .name
+            | if startswith("backend") then "backend"
+              elif startswith("frontend") then "frontend"
+              elif startswith("integration tests") then "integration-shards"
+              elif startswith("integration shard coverage") then "integration-shard-coverage"
+              elif startswith("e2e (Playwright") then "e2e-shards"
+              elif startswith("e2e shard coverage") then "e2e-shard-coverage"
+              else empty end' | sort -u | paste -sd, -)" || jobs=""
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
       - name: Decide the verdict
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           BUCKET: ${{ needs.changes.outputs.bucket }}
+          FAILED_JOBS: ${{ steps.failed.outputs.jobs }}
         run: node scripts/ci-verdict.mjs
 
   # Spec 225 §9.4/§9.5, #2770 — the composite-and-render leg's cross-shard

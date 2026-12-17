@@ -10,7 +10,8 @@
 # Backend-readable roots: docs/adr, .specify/memory, .claude and CLAUDE.md are
 # read at test time by Architecture.Tests guards (AgentBriefClaimTests,
 # OverlayFrameClaimTests, LatencyLegRecordTests, FoundingDecisionRecordTests,
-# KioskRecoveryRecordTests), which run in the `backend` job. Nothing reads
+# KioskRecoveryRecordTests, RetiredSeededPasswordTests), which run in the
+# `backend` job. Nothing reads
 # docs/runbooks or docs/design; they sit in the backend bucket so a future guard
 # that reads them is not bypassed. No frontend, integration or e2e test reads any
 # of these roots. A new guard that reads one of them from outside the backend job
@@ -31,6 +32,12 @@ conclude() {
   echo "$1"
   echo "**changes:** $1" >> "$GITHUB_STEP_SUMMARY"
 }
+
+# Only a pull request is classified selectively; a push, schedule or manual run covers the whole tip.
+if [ "$event_name" != "pull_request" ]; then
+  conclude "bucket=full: event=$event_name is not a pull request -- running everything."
+  exit 0
+fi
 
 if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
   conclude "bucket=full: no usable base to diff against (event=$event_name, base='$base') -- running everything."
