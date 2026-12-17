@@ -110,7 +110,7 @@ the board. The gate was not re-verified from here: the token lacks `read:project
 
 ## Phase 5: Review and PR (orchestrator)
 
-- [ ] **T010** Phase 6: `/code-review` and the infra-reviewer brief on the diff. Resolve the findings, or accept them in writing.
+- [x] **T010** Phase 6: `/code-review` and the infra-reviewer brief on the diff. Resolve the findings, or accept them in writing. *(done 2026-12-17. Infra review: no blockers. Fixed: IR-1 RabbitMQ hostname comment, IR-3 TimescaleDB tag trap, IR-5 `isPublishMode`, IR-9 lane comment (`3bc7d6f1`), IR-2 and IR-8 records (`94b6743d`), IR-7 M4b observed red. Accepted: IR-6, and R1's prose (frozen test text). `/code-review`: CR-1, pinning a RabbitMQ node name, is left to #1015 as a deployment value; CR-2 refuted, the publish hash uses the project name; CR-3, password rotation, goes in the #1015 hand-off. Record: `_lane/review_3328.md`.)*
       Depends on T009.
 - [ ] **T011** Phase 7: open the PR against `develop` (`gh pr create --base develop`).
       - The body quotes T004's red output and T005's green.
