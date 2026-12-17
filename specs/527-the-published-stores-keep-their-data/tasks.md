@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Issue**: #3328. No per-task issues.
 
-**Status: blocked on spec Q1.** No task here starts until the owner answers.
+**Status: Q1 answered 2026-12-17: K-A.** T006 applies. *Before the answer:* no task here started until the owner answered.
 - **K-A** (recommended): T001-T011 apply as written.
 - **K-C**: apply T001-T011 without T006, and redraft Keycloak as its own spec once its ADR exists.
 - **K-B**: see §If Q1 = K-B.

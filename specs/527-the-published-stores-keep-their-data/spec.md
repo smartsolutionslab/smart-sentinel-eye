@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-14
 
-**Status**: **BLOCKED at the phase-1 gate on Q1** (Keycloak in the publish composition). US1 (postgres and rabbitmq volumes) needs no
+**Status**: Q1 answered by the owner on 2026-12-17: **K-A, defer Keycloak to #1015**. Phase 4 resumes. The rest of this status paragraph records the gate as it stood.
+
+*Before the answer:* **BLOCKED at the phase-1 gate on Q1** (Keycloak in the publish composition). US1 (postgres and rabbitmq volumes) needs no
 decision and is specified in full. US2 is drafted for the recommended answer, **K-A**. Assumptions are marked **[ASSUMPTION]**.
 
 **Issue**: #3328. **Lane**: autonomous (ADR-0144), `agent:ready`.
@@ -109,7 +111,7 @@ the Keycloak production ADR to #1015.
     legacy manifest route.
 - **CI:** no job publishes, so only that snapshot lane notices either way.
 
-## Q1: What happens to Keycloak in the publish composition? **Open; needs the owner**
+## Q1: What happens to Keycloak in the publish composition? **Answered 2026-12-17: K-A, defer to #1015**
 
 **Why the lane cannot settle it.** Every option either picks deployment values that no spec or ADR states, or sets a publish-mode policy
 the owner has so far declined. ADR-0144: the lane implements decisions; it does not make them.
