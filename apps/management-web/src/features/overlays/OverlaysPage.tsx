@@ -47,6 +47,12 @@ export function OverlaysPage() {
     revisionNumber: number;
     version: number;
   }>();
+  const revertFor = useConfirmTarget<{
+    overlayIdentifier: string;
+    name: string;
+    revisionNumber: number;
+    version: number;
+  }>();
   // Spec 038 FR-005. Its own state, because it is its own action on its own
   // revision. `liveRevision` is undefined when nothing is published, which
   // decides whether the confirmation can honestly reassure the operator that
@@ -263,8 +269,9 @@ export function OverlaysPage() {
                     unavailable={disabled}
                     onClick={() => {
                       if (disabled) return;
-                      void revertRevision({
+                      revertFor.ask({
                         overlayIdentifier: chain.overlayIdentifier,
+                        name: chain.name,
                         revisionNumber: live.revisionNumber,
                         version: chain.version,
                       });
@@ -378,6 +385,29 @@ export function OverlaysPage() {
             published and kiosks are unaffected.
           </p>
         )}
+      </ArchiveConfirmation>
+
+      {/* Revert raises the same archived event as Archive, so the wall goes dark the same way. */}
+      <ArchiveConfirmation
+        verb="Revert"
+        subject={
+          revertFor.target === null ? null : `revision ${revertFor.target.revisionNumber} of ${revertFor.target.name}`
+        }
+        onCancel={revertFor.cancel}
+        pending={reverting}
+        onConfirm={revertFor.confirm((target) => {
+          void revertRevision({
+            overlayIdentifier: target.overlayIdentifier,
+            revisionNumber: target.revisionNumber,
+            version: target.version,
+          });
+        })}
+      >
+        <p>
+          This takes the overlay out of service until a draft is published. Revision {revertFor.target?.revisionNumber}{' '}
+          becomes a draft, and <strong>the label is kept</strong>.
+        </p>
+        <p>Kiosks using this overlay will stop showing it.</p>
       </ArchiveConfirmation>
     </section>
   );

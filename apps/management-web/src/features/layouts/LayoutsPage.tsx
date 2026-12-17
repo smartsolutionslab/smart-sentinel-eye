@@ -49,6 +49,12 @@ export function LayoutsPage() {
     revisionNumber: number;
     version: number;
   }>();
+  const revertFor = useConfirmTarget<{
+    layoutIdentifier: string;
+    name: string;
+    revisionNumber: number;
+    version: number;
+  }>();
   // Spec 038 FR-005. Its own state, because it is its own action on its own
   // revision. `liveRevision` is undefined when nothing is published, which
   // decides whether the confirmation can honestly reassure the operator that
@@ -205,8 +211,9 @@ export function LayoutsPage() {
               label: 'Revert',
               disabled,
               onSelect: () =>
-                void revertRevision({
+                revertFor.ask({
                   layoutIdentifier: chain.layoutIdentifier,
+                  name: chain.name,
                   revisionNumber: live.revisionNumber,
                   version: chain.version,
                 }),
@@ -372,6 +379,29 @@ export function LayoutsPage() {
             published and kiosks are unaffected.
           </p>
         )}
+      </ArchiveConfirmation>
+
+      {/* Revert raises the same archived event as Archive, so the wall goes dark the same way. */}
+      <ArchiveConfirmation
+        verb="Revert"
+        subject={
+          revertFor.target === null ? null : `revision ${revertFor.target.revisionNumber} of ${revertFor.target.name}`
+        }
+        onCancel={revertFor.cancel}
+        pending={reverting}
+        onConfirm={revertFor.confirm((target) => {
+          void revertRevision({
+            layoutIdentifier: target.layoutIdentifier,
+            revisionNumber: target.revisionNumber,
+            version: target.version,
+          });
+        })}
+      >
+        <p>
+          This takes the layout out of service until a draft is published. Revision {revertFor.target?.revisionNumber}{' '}
+          becomes a draft, and <strong>the tiles are kept</strong>.
+        </p>
+        <p>Kiosks showing this layout will be sent away from it immediately.</p>
       </ArchiveConfirmation>
 
       <LayoutEditorDialog open={createOpen} onOpenChange={setCreateOpen} />
