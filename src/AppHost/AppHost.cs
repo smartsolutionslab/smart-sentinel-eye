@@ -9,7 +9,8 @@ using SmartSentinelEye.AppHost;
 // - migrations: MigrationRunner that runs once on startup
 // - one project per bounded context, each WithReference()'d to the resources it consumes
 //
-// Three lanes read this file: a developer's bare `aspire run` (persistent
+// Four lanes read this file: publish mode (`aspire publish`: data volumes, no
+// persistent lifetime, no pgAdmin); a developer's bare `aspire run` (persistent
 // containers, data volumes, pgAdmin — the default); the end-to-end CI job,
 // which boots the same run-mode shape but with `PersistentStack=false`, so
 // nothing it creates outlives the job; and the integration fixture
@@ -86,6 +87,9 @@ var auditUrlRedactionApply = builder.AddOverridableParameter("AuditUrlRedactionA
 var postgres = builder
     .AddPostgres("postgres", userName: postgresUser, password: postgresPassword)
     .WithImage("timescale/timescaledb")
+    // Trap: Aspire derives the data directory from the tag's first number, which is TimescaleDB's
+    // version, not Postgres's; the mount is right for -pg17 by coincidence. A -pg18 tag needs an
+    // explicit target, because Postgres 18 images move PGDATA.
     .WithImageTag("2.27.1-pg17")
     // Postgres defaults to 100, which nine contexts sharing one container had
     // already almost spent: measured at 97 idle connections before any load.
@@ -109,7 +113,7 @@ var postgres = builder
 // (e.g. max_connections) needs `docker rm` of the container; the full note is on
 // DeveloperLanePersistence.WithPostgresDeveloperLanePersistence.
 postgres.WithPostgresDeveloperLanePersistence(isPersistentDevStack);
-postgres.WithPostgresPublishLaneDataVolume(isRunMode);
+postgres.WithPostgresPublishLaneDataVolume(!isRunMode);
 
 var cameraCatalogDb = postgres.AddDatabase("camera-catalog-db");
 var streamDistributionDb = postgres.AddDatabase("stream-distribution-db");
@@ -127,7 +131,7 @@ var rabbitmq = builder
     .WithManagementPlugin();
 
 rabbitmq.WithRabbitMqDeveloperLanePersistence(isPersistentDevStack);
-rabbitmq.WithRabbitMqPublishLaneDataVolume(isRunMode);
+rabbitmq.WithRabbitMqPublishLaneDataVolume(!isRunMode);
 
 // ADR-0189: ages the dead-letter queue out after 14 days; see RabbitMqDeadLetterPolicy.cs for why this is
 // a management-API call and not a mounted definitions file.
