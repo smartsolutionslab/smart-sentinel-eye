@@ -524,7 +524,7 @@ baseline.
 |---|---|---|---|
 | **SC-001** One context's Domain or Application, with its tests (C2) | 16 jobs, critical path 35.9 min, 120 runner-min | ≤ 5 jobs, ≤ 12 min | about 4 jobs, 8–10 min, about 15–20 runner-min |
 | **SC-002** Frontend only (C4) | 16 jobs, 35.9 min | ≤ 11 jobs, ≤ 22 min | 9–10 jobs, 17–20 min (bounded by e2e) |
-| **SC-003** Docs and briefs only (C1) | 2 jobs plus render-leg, 13.4 min (`backend` bucket) | ≤ 3 jobs, ≤ 8 min | 3 jobs, 5–6 min |
+| **SC-003** Docs and briefs only (C1) | 2 jobs plus render-leg, 13.4 min (`backend` bucket) | ≤ 3 jobs, ≤ 8 min (provisionally ≤ 12.4 min until PR 4, owner-approved 2026-12-17; re-measure after PR 4) | 3 jobs, 5–6 min |
 | **SC-004** Specs only | 1 job, about 0.2 min (`none`) | ≤ 3 jobs, ≤ 8 min | 3 jobs, 5–6 min. **A deliberate regression**: D3, F7 |
 | **SC-005** Backend change that reaches e2e (C3) | 16 jobs, 35.9 min | ≤ 15 jobs, ≤ 22 min | 9–15 jobs, 17–20 min |
 | **SC-006** Full run (develop push, nightly, global input) | 16 jobs, 35.9 min | ≤ 16 jobs, ≤ 22 min, and every job selected | 14–15 jobs, 18–20 min |
