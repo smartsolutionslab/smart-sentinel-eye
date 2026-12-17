@@ -109,6 +109,7 @@ var postgres = builder
 // (e.g. max_connections) needs `docker rm` of the container; the full note is on
 // DeveloperLanePersistence.WithPostgresDeveloperLanePersistence.
 postgres.WithPostgresDeveloperLanePersistence(isPersistentDevStack);
+postgres.WithPostgresPublishLaneDataVolume(isRunMode);
 
 var cameraCatalogDb = postgres.AddDatabase("camera-catalog-db");
 var streamDistributionDb = postgres.AddDatabase("stream-distribution-db");
@@ -126,6 +127,7 @@ var rabbitmq = builder
     .WithManagementPlugin();
 
 rabbitmq.WithRabbitMqDeveloperLanePersistence(isPersistentDevStack);
+rabbitmq.WithRabbitMqPublishLaneDataVolume(isRunMode);
 
 // ADR-0189: ages the dead-letter queue out after 14 days; see RabbitMqDeadLetterPolicy.cs for why this is
 // a management-API call and not a mounted definitions file.
