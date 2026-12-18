@@ -122,6 +122,58 @@ The run-cancel token now lives in six `cancel-<job>` jobs (T019a), so this was o
 
 **Not covered here:** a matrix shard failing with `fail-fast` on a PR. That path cancels the sibling shards before the cancel job runs. It is pinned by `theMatrixJobsFailFastOnlyOnASelectivePullRequest`, but has not been observed on a run.
 
+## (g) After the merge: the first `develop` push run (T021, part 1)
+
+PR 1 (#3361) merged at 2026-12-18T10:27:19Z as `9d4dce1e`, with the owner's go-ahead.
+
+**Run 50276084371** (push, `9d4dce1e`): conclusion success.
+- `changes`: `bucket=full: event=push is not a pull request -- running everything.`
+- `verdict`: `mode=full not-selected=none`, success.
+- `ci-run-metrics.mjs`: **15 jobs, critical path 21.7 min**, wall-clock 22.1 min, 139.8 runner-minutes.
+- The six `cancel-*` jobs read `skipped`.
+
+| Check | Target | Observed | Result |
+|---|---|---|---|
+| SC-006 jobs | ≤ 16, every job selected | 15, `not-selected=none` | met |
+| SC-006 time | ≤ 22 min | critical path 21.7 min (wall-clock 22.1 min, including queue) | met |
+| SC-007 | slowest e2e shard ≤ 1.15 × mean | shards 17.7 / 20.8 / 19.7 / 21.4 min; mean 19.9; slowest 1.08 × mean | met |
+
+**Still open in T021:**
+- the first nightly run (Scenario 1.2, cron `17 2 * * *`);
+- a superseded `develop` run whose `verdict` names the commit range (Scenario 1.4).
+
+## (h) The required check (T022, 2026-12-18)
+
+**The owner gave the go-ahead after (g).**
+
+**What was changed.** `PUT /repos/{owner}/{repo}/branches/{branch}/protection`, for `develop` and then `main`. Every setting except `required_status_checks` was copied from the protection as read back:
+- `enforce_admins: false`;
+- 1 approving review, with `dismiss_stale_reviews: true`;
+- `required_linear_history: true`;
+- `required_conversation_resolution: true`;
+- force pushes, deletions and branch creation blocking all off;
+- `lock_branch: false`, `allow_fork_syncing: false`, no restrictions.
+
+**Before and after.** The full documents were read back before and after, and compared key by key with the `url` fields removed. Exactly one key differs on each branch:
+
+```
+develop  required_status_checks: null -> {"strict": false, "contexts": ["verdict"], "checks": [{"context": "verdict", "app_id": 15368}]}
+main     required_status_checks: null -> {"strict": false, "contexts": ["verdict"], "checks": [{"context": "verdict", "app_id": 15368}]}
+```
+
+App 15368 is `github-actions`. That is the app that posts `verdict` on `9d4dce1e`, where it concluded success.
+
+**Scenario 1.8.** Throwaway draft PR #3477 into `develop`, head `0ce24379`, run 50281047105. It changed one `.claude/agents/` brief, so `backend` failed and `cancel-backend` cancelled the run. Read back afterwards:
+
+```
+required: verdict FAILURE                      (statusCheckRollup, isRequired: true)
+mergeStateStatus=BLOCKED mergeable=MERGEABLE reviewDecision=REVIEW_REQUIRED rollup=FAILURE
+```
+
+The missing review also blocks this PR, so `BLOCKED` alone is overdetermined. The required, failing `verdict` is the part this scenario proves. PR #3477 was closed and its branch deleted.
+
+**Earlier the same day,** with the owner's go-ahead, the repository's default workflow token was changed from `write` to `read` (security review SR-2). It was read back as `read`, and `can_approve_pull_request_reviews` stayed `false`.
+
 ## Findings (did not behave as the spec says, or needs a decision)
 
 1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the

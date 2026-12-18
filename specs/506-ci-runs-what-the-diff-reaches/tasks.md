@@ -266,15 +266,15 @@ share `ci.yml`), then T018 to T022.
   - SR-3: the rule that a PR into `main` merges only on a `verdict` from a full run, recorded in plan.md §18 (no runbook exists).
   - SR-4: the changed-file listing is printed inside a `::stop-commands::` window with a random token.
   - SR-6: the commit-range lookup reads one branch (`--branch "$GITHUB_REF_NAME"`) and prints `unknown` without it.
-- [ ] **T020 [US1] (orchestrator)** Phase 7: PR 1 into `develop` (`--base develop`). The body quotes the red output of T004, T006, T008,
+- [x] **T020 [US1] (orchestrator)** *(done 2026-12-18: #3361 merged as `9d4dce1e` on the owner's go-ahead with a green verdict.)* Phase 7: PR 1 into `develop` (`--base develop`). The body quotes the red output of T004, T006, T008,
   T010, T012, T014 and T016, and the results of T001 to T003. It merges on approval and a green verdict.
-- [ ] **T021 [US1] (infra-engineer)** After the merge, read the first `develop` push run and the first nightly run:
+- [ ] **T021 [US1] (infra-engineer)** After the merge, read the first `develop` push run and the first nightly run *(push run read 2026-12-18: SC-006 and SC-007 met, `verification.md` (g). The nightly run and Scenario 1.4 are still open)*:
   - SC-006: 16 jobs or fewer, 22 min or less, every job selected;
   - SC-007: slowest e2e shard at most 1.15 × the mean;
   - Scenarios 1.2 and 1.4.
 
   If SC-007 misses, open a refresh PR with `e2e-durations-refresh.mjs`. Record the results in `verification.md`.
-- [ ] **T022 [US1] (orchestrator) H1, the required check.**
+- [x] **T022 [US1] (orchestrator) H1, the required check.** *(done 2026-12-18: `verdict` (app 15368, `strict: false`) required on `develop` and `main`. Only `required_status_checks` changed. Scenario 1.8 observed on #3477. See `verification.md` (h).)*
   - **Only** after PR 1 is merged and the `verdict` check of a `develop` push run has concluded success.
   - **Only** with the user's go-ahead, asked for at that point. The lane never runs this task.
   - For `develop`, then `main`:
