@@ -78,6 +78,24 @@ describe('LayoutsPage — the notice speaks for the latest change', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent('revert refused');
   });
 
+  it('A branch refused after a refused publish is the refusal the notice shows', () => {
+    mutationState.publish = { isLoading: false, error: stale('publish refused'), startedTimeStamp: 1000 };
+    mutationState.branch = { isLoading: false, error: stale('branch refused'), startedTimeStamp: 2000 };
+    renderPage();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('branch refused');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('publish refused');
+  });
+
+  it('An archive refused after a refused revert is the refusal the notice shows', () => {
+    mutationState.revert = { isLoading: false, error: stale('revert refused'), startedTimeStamp: 1000 };
+    mutationState.archive = { isLoading: false, error: stale('archive refused'), startedTimeStamp: 2000 };
+    renderPage();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('archive refused');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('revert refused');
+  });
+
   it('A refused revert on its own is reported, with Reload', () => {
     mutationState.revert = { isLoading: false, error: refusal(409, 'LAYOUT_REVISION_STALE') };
     renderPage();
