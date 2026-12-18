@@ -869,7 +869,7 @@ test.describe('US6 — an operator switching a wall scene keeps their place (spe
     await createPublishedLayout(page, layoutBName, cameraBName);
 
     await openSection(page, 'Walls');
-    await page.getByRole('button', { name: /new wall/i }).click();
+    await page.getByRole('button', { name: 'New wall', exact: true }).click();
     await page.locator('#wall-name').fill(wallName);
     await page.getByRole('checkbox', { name: layoutAName }).check();
     await page.getByRole('checkbox', { name: layoutBName }).check();
@@ -926,7 +926,7 @@ test.describe('US7 — an operator creating a wall keeps their place (spec 273 W
     await createPublishedLayout(page, layoutBName, cameraBName);
 
     await openSection(page, 'Walls');
-    await page.getByRole('button', { name: /new wall/i }).click();
+    await page.getByRole('button', { name: 'New wall', exact: true }).click();
 
     const nameField = page.locator('#wall-name');
     await nameField.fill(wallName);
