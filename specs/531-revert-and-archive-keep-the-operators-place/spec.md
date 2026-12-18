@@ -277,12 +277,20 @@ Vitest + Testing Library + user-event in jsdom for the new tests. Playwright in 
 - **R2**: the closing-dialog clause depends on Radix setting `data-state="closed"` on the content while it animates out.
   `ConfirmDialog`'s own exit animation already depends on that attribute (`data-[state=closed]:animate-surface-exit`). If a Radix
   upgrade changed it, order B would regress to `<body>`, and only a real browser would notice (phase 5, step 6).
+- **R3, closed in phase 6**: a refused Revert or Archive used to leave its intent pending, so a later change to the same row by
+  another operator could still move focus there. Now a refused action drops its own intent, and never a newer one. FR4 pins
+  this, and counterfactual M8 turns it red.
 
 ## Judgement calls (marked, not buried)
 
 - **[J1]** The row's name gets `focus:outline-none`, as `PageHeading` does, so it shows no ring when script focuses it. That
   mirrors the console's one script-focused heading. Dropping the class would let the browser show its default `:focus-visible`
   ring to keyboard users. That is arguably better, but it is a design-system question this slice does not answer.
+  **Phase 6 verdict: keep it.**
+  - `tabIndex={-1}` adds no tab stop, and the next Tab lands on a `Button` that has its own ring.
+  - The class matches the console's other script-only focus targets (`PageHeading`, `WallsPage`, `AuditPage`).
+  - The better end state, for all four sites, is `focus-visible:outline-*` with the `focus-ring` token. That belongs to F1 or its own
+    follow-up.
 - **[J2]** "The button has gone" is read from the list itself: the row is no longer listed, or `chainView(...).live` is
   undefined. It is not read from the DOM. That is the same condition that renders both buttons, in the same file, so the two
   cannot drift apart unnoticed: M1 turns FR1-FR3 red.

@@ -40,7 +40,7 @@ is **no foundational task**: no `Shared.Kernel`, `Shared.Contracts`, AppHost or 
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] (test-writer)
+- [x] **T001** [US1] (test-writer)
   1. On the branch with a clean tree, rebase onto `origin/develop` if it has moved past `773982fb`.
   2. Run `pnpm install --frozen-lockfile`.
   3. Run the management-web `test`, `lint` and `typecheck`, and the root `pnpm format:check`.
@@ -50,7 +50,7 @@ is **no foundational task**: no `Shared.Kernel`, `Shared.Contracts`, AppHost or 
 
 ## Phase 2: Red first (test-writer; production code untouched)
 
-- [ ] **T002** [P] [US1] (test-writer) **New** `apps/management-web/src/features/overlays/OverlaysPageFocusAfterAction.test.tsx`
+- [x] **T002** [P] [US1] (test-writer) **New** `apps/management-web/src/features/overlays/OverlaysPageFocusAfterAction.test.tsx`
   with FR1, FR2, FR3 and FG1, exactly as plan §Tests specifies:
   - the harness imported first, and the harness itself not edited;
   - the `useSyncExternalStore` list and `land(...)` inside `act`;
@@ -62,7 +62,7 @@ is **no foundational task**: no `Shared.Kernel`, `Shared.Contracts`, AppHost or 
   - no fixed-count settle (ADR-0150).
 
   **Touches**: that one new file. **Depends on**: T001.
-- [ ] **T003** [US1] (test-writer)
+- [x] **T003** [US1] (test-writer)
   1. Run plan §Runs and capture the output **verbatim** to the lane's `red_3471.txt`. Expected:
      - **FR1, FR2**: red. `expect(element).toHaveFocus()`, expected `<h2 …>`, received `<body …>`.
      - **FR3**: red. Expected `<h1 …>`, received `<body …>`.
@@ -118,7 +118,7 @@ The engineer receives T003's output as its brief. It may not edit, skip or relax
 
 ## Phase 5: QA (phase 6)
 
-- [ ] **T007** [US1] (frontend-reviewer, then `/code-review`) Review the diff and the new test file. In particular check:
+- [x] **T007** [US1] (frontend-reviewer, then `/code-review`) Review the diff and the new test file. In particular check:
   - that the effect cannot act before the row has lost its live revision (M1);
   - that it never takes focus from an element the operator chose, or from an **open** dialog (FG1; FR-003);
   - that the Discard draft and Publish handlers are untouched;
@@ -128,9 +128,20 @@ The engineer receives T003's output as its brief. It may not edit, skip or relax
 
   Resolve every finding, or accept it in writing. **Depends on**: T005. It can run in parallel with T006.
 
+  **Done.** The review found two important findings and four nits; all are resolved or accepted in writing:
+
+  | # | Finding | Outcome |
+  |---|---|---|
+  | 1 | A refused Revert or Archive left the intent pending, so a later change by another hand could still move focus | **Fixed.** Red FR4 (`44d565b2`), then the fix (`48fbc85d`): a refusal drops its own intent, and never a newer one. Counterfactual M8 turns FR4 red. |
+  | 2 | Nothing pinned `settledFocus` (M6 survived) | **Fixed.** Guard FG2, observed green; M6 turns it red. |
+  | 3 | A second Revert of the same row was unpinned (M7 survived) | **Fixed.** Guard FG3, observed green; M7 turns it red. |
+  | 4 | [J1] the ring | **Accepted**, see spec [J1]. |
+  | 5 | FR-003's "inside an open dialog" was not pinned anywhere | **Recorded** in `verification.md`, *Not covered*. |
+  | 6 | T001-T003 and T007 were unticked | **Ticked** here. |
+
 ## Phase 6: PR (orchestrator)
 
-- [ ] **T008** [US1] (orchestrator)
+- [x] **T008** [US1] (orchestrator)
   - `gh pr create --base develop`, with:
     - T003's verbatim red;
     - T005's counterfactual table;
