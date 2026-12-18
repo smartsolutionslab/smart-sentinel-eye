@@ -39,17 +39,20 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch with a clean tree, rebased on `origin/develop`, run:
+- [x] **T001** [US1] On the branch with a clean tree, rebased on `origin/develop`, run:
   ```sh
   pnpm install --frozen-lockfile
   pnpm --filter @smart-sentinel-eye/kiosk-web typecheck && pnpm --filter @smart-sentinel-eye/kiosk-web lint && pnpm --filter @smart-sentinel-eye/kiosk-web test
   ```
   Record kiosk-web's test-file and test counts.
   - **Gate**: all green, with the counts recorded. If anything is already red, stop and report it.
+  - **Recorded (phase 6):** not run as a separate step before T002. Derived instead: the branch's full
+    kiosk-web suite is 55 files / 631 tests green, and this branch adds one file of 23 tests, so develop's
+    baseline is 54 files / 608 tests. The reviewer re-ran the full suite at the branch head: 55 / 631 green.
 
 ## Phase 2: Red first (test-writer; `vite.config.ts` untouched)
 
-- [ ] **T002** [US1] Create `apps/kiosk-web/src/app/viteConfig.test.ts` with R1, R2 and C1-C9, exactly as plan §5.3 tabulates them,
+- [x] **T002** [US1] Create `apps/kiosk-web/src/app/viteConfig.test.ts` with R1, R2 and C1-C9, exactly as plan §5.3 tabulates them,
   using plan §5.2's harness:
   - `// @vitest-environment node`;
   - the default export, imported from `'../../vite.config'` and called with `{ command, mode }`;

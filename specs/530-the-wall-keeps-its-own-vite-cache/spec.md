@@ -124,8 +124,10 @@ Feature: Each kiosk dev-server instance has its own dependency cache
 - **FR-002** The mode MUST be resolved as `base` resolves it: `process.env['VITE_KIOSK_MODE']` first, then
   `loadEnv(mode, process.cwd(), 'VITE_')`. The wall test MUST be `kioskBase`'s own.
 - **FR-003** For every other case, `cacheDir` MUST be undefined: any other mode, `VITEST` set, or `command === 'build'`.
-- **FR-004** `base`, `server.port`, `server.strictPort`, `server.proxy`, `plugins` and `test` MUST resolve exactly as today. The
-  characterisation tests in plan §5 pin this, and they are observed green before the change.
+- **FR-004** `base`, `server.port`, `server.strictPort`, `server.proxy`, `plugins` and `test` MUST resolve exactly as today.
+  The characterisation tests in plan §5 pin `base`, `server.port` and `server.strictPort`, observed green before the change.
+  `server.proxy`, `plugins` and `test` are not pinned by a test; they are unchanged by construction, which
+  `git diff -w origin/develop -- apps/kiosk-web/vite.config.ts` shows.
 - **FR-005** Only `apps/kiosk-web/vite.config.ts` and one new test file change. No `apps/shared/**`, no `src/AppHost/**`, no CI
   workflow and no e2e spec.
 - **FR-006** The red tests MUST be observed failing on unchanged code, on their assertions, and their output quoted in the PR
