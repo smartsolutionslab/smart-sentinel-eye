@@ -30,6 +30,7 @@ import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
+import { latestRefusal } from '../latestRefusal';
 
 const STATE_FILTERS = labelled<OverlayRevisionState | 'All'>(['All', 'Draft', 'Published', 'Archived']);
 
@@ -100,10 +101,7 @@ export function OverlaysPage() {
   const { isLoading: branching } = branchState;
   const { isLoading: reverting } = revertState;
 
-  // The twin of LayoutsPage's banner, and missing here for the same reason it
-  // was missing there: every one of these discarded its failure, so a refused
-  // publish or archive looked identical to a successful one.
-  const mutationError = publishState.error ?? archiveState.error ?? branchState.error ?? revertState.error;
+  const mutationError = latestRefusal(publishState, archiveState, branchState, revertState);
 
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));

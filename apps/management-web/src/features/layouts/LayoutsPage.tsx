@@ -29,6 +29,7 @@ import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
+import { latestRefusal } from '../latestRefusal';
 import { LayoutEditorDialog, type LayoutEditTarget } from './LayoutEditorDialog';
 
 const STATE_FILTERS = labelled<LayoutRevisionState | 'All'>(['All', 'Draft', 'Published', 'Archived']);
@@ -102,10 +103,7 @@ export function LayoutsPage() {
   const { isLoading: branching } = branchState;
   const { isLoading: reverting } = revertState;
 
-  // Every one of these used to discard its failure, so a rejected publish or
-  // archive looked identical to a successful one. With optimistic concurrency
-  // live (ADR-0113) a rejection is routine, not exceptional.
-  const mutationError = publishState.error ?? archiveState.error ?? branchState.error ?? revertState.error;
+  const mutationError = latestRefusal(publishState, archiveState, branchState, revertState);
 
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
