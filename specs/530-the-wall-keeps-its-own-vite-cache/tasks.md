@@ -67,21 +67,21 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 3: Fix (frontend-engineer; receives T002's output, and may not edit T002's file)
 
-- [ ] **T003** [US1] In `apps/kiosk-web/vite.config.ts`, apply plan §3:
+- [x] **T003** [US1] In `apps/kiosk-web/vite.config.ts`, apply plan §3:
   - destructure `command`;
   - move the `base` expression unchanged into a local;
   - add `cacheDir: command === 'serve' && base === kioskBase('wall') ? 'node_modules/.vite-wall' : undefined`, with its one-line why
     comment.
 
   `plugins`, `server` and `test` are unchanged. Depends on T002.
-- [ ] **T004** [US1] Run `viteConfig.test.ts`, then the whole kiosk-web suite. Everything should be green, with every pre-existing
+- [x] **T004** [US1] Run `viteConfig.test.ts`, then the whole kiosk-web suite. Everything should be green, with every pre-existing
   test file unmodified and the counts at T001's plus T002's.
   - Then run plan §5.4's counterfactuals, each alone: K1 (R1's `WALL`/`Wall` cases, R2 and C7 red), K2 (C6 red) and K3 (R2 and C4 red).
   - Revert each one and re-run green.
   - Record every output for the PR.
 
   Depends on T003.
-- [ ] **T005** [US1] For kiosk-web, run `prettier --check`, `eslint --max-warnings 0` (`pnpm … lint`) and `tsc --noEmit`
+- [x] **T005** [US1] For kiosk-web, run `prettier --check`, `eslint --max-warnings 0` (`pnpm … lint`) and `tsc --noEmit`
   (`pnpm … typecheck`). All must be clean. Commit as `fix(kiosk): …`. The `test(kiosk)` commit before it must build on its own
   (CLAUDE.md, per-commit). Depends on T004.
 
