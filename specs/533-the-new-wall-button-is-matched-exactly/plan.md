@@ -62,7 +62,7 @@ The method had two steps:
 | `/new variable/i` | System variables | 10, including `support/management-variables.ts:17` | none | Safe |
 | `/register camera/i` | Cameras | 20 | `E2E Focus Register ${Date.now()}` (`in-flight-focus.spec.ts:57`) is followed by the stamp, never by "camera" | Safe |
 | `/create …/i`, `/add …/i` | any | no unanchored one exists. `/^create draft$/i` and `/^(create draft\|creating…)$/i` are anchored, and `'Add'` is already `exact: true` | — | Safe |
-| `new RegExp(wallName)` | Walls | `console-live-scene-switch.spec.ts:51` | matches only a wall carrying the same millisecond stamp | Safe |
+| `new RegExp(wallName)` | Walls | `console-live-scene-switch.spec.ts:46` | matches only a wall carrying the same millisecond stamp | Safe |
 
 The `E2E Focus NewWall …` cameras and layouts cannot match `/new wall/i` either: it needs the space.
 

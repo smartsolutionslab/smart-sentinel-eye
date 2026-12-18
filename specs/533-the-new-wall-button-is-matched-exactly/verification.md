@@ -1,6 +1,7 @@
 # Verification: spec 533, the New wall button is matched exactly
 
-**Verdict: the fixed locator is observed resolving to one button, at all five sites, with two colliding walls listed. One of
+**Verdict: partial. The fixed locator is observed resolving to one button at all five sites with a colliding wall listed:
+the decoy alone at `in-flight-focus.spec.ts:872` and `:929`, the decoy plus US7's own wall at `:30`, `:39` and `:50`. One of
 the six tests (US1-17) could not be observed end to end:** the host disk filled up and the Docker engine crashed during the
 last run. That gap is closed by CI, not by this note.
 
@@ -44,12 +45,15 @@ locator.click: Error: strict mode violation: getByRole('button', { name: /new wa
 |---|---|---|
 | R1 | `in-flight-focus.spec.ts:855` US6 | **red**: strict mode violation at `:872` |
 | R2 | `in-flight-focus.spec.ts:910` US7 | **red**: strict mode violation at `:929` |
-| R3 | `console-live-scene-switch.spec.ts:12` | passed (10.0s). It won the race of plan §5.4: the click resolved before the decoy's entry rendered. |
-| R4 | `rule-switches-a-wall.spec.ts:54` | passed (9.9s), the same race |
+| R3 | `console-live-scene-switch.spec.ts:12` | passed (10.0s). Most likely it won the race of plan §5.4, the click resolving before the decoy's entry rendered; no trace shows it. |
+| R4 | `rule-switches-a-wall.spec.ts:54` | passed (9.9s), most likely the same race |
 | R5 | `wall-changes-its-scene.spec.ts:68` US1-3 | **red**: strict mode violation in `createWall` at `:50` |
 | R6 | `wall-changes-its-scene.spec.ts:118` US1-17 | **red**: strict mode violation in `createWall` at `:50` |
 
-CI recorded R4's failure too, on every recorded attempt: runs 50289202985 (#3279) and 50324394055 (#3486, twice).
+CI recorded R4's failure in its own spec on three of four run attempts: run 50289202985 attempt 1 (#3279; attempt 2 passed),
+and run 50324394055 attempts 1 and 2 (#3486). Each shows
+`strict mode violation: getByRole('button', { name: /new wall/i }) resolved to 2 elements … aka getByRole('button', { name: 'E2E Focus New Wall' })`
+at `rule-switches-a-wall.spec.ts:54`. That is the only red for `:39` observed inside its own spec. `:30` is red only through R0.
 
 ## Session 2: green, at the fix
 
@@ -94,9 +98,12 @@ strict mode violation: getByRole('button', { name: /new wall/i }) resolved to 2 
 
 ## What this shows
 
-- **Every one of the five fixed lines** resolved to exactly one button while two walls whose names contain "New Wall" were
-  listed. The four `in-flight-focus` and `console`/`rule` tests passed end to end. `wall-changes-its-scene.spec.ts:50`, the
-  helper both US1 tests share, passed inside US1-3.
+- **Every one of the five fixed lines** resolved to exactly one button with a colliding wall listed: the decoy alone at `:872`
+  and `:929`, the decoy plus US7's wall at `:30`, `:39` and `:50`. `wall-changes-its-scene.spec.ts:50`, the helper both US1
+  tests share, passed inside US1-3.
+- **G3–G4 alone prove nothing for `:30` and `:39`:** the old locator passed those same tests in R3 and R4. What proves those two
+  lines is R0's last assertion (the exact name resolves to one button with the decoy entry visible), plus the fact that all
+  five lines are the same expression on the same page after the same `openSection(page, 'Walls')`.
 - **The old locator collides deterministically** once the list has rendered (R0, both sessions). The specs themselves lose that
   race only sometimes (R3, R4).
 
@@ -104,7 +111,8 @@ strict mode violation: getByRole('button', { name: /new wall/i }) resolved to 2 
 
 - **US1-3 after `createWall`, and all of US1-17, on this stack.** The Docker crash cut them short. They are unchanged code past the
   fixed line. Full end-to-end proof for them is the PR's CI e2e run, where US7 creates the collider in the same shard.
-- **CI's parallel workers.** Every local run used `--workers=1`.
+- **CI's shard plan.** CI also runs `workers: 1` (`playwright.config.ts:18`). What differs is which specs share a shard, and so
+  which walls are already listed.
 - **A persistent developer stack.** Not used on purpose, because the decoy could not be removed from one.
 - **The final probe** (both colliding walls listed at the end) was not run, because the stack was down. Both walls were listed
   during G3–G4, which passed beside them.

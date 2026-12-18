@@ -53,7 +53,7 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 1: Baseline (orchestrator)
 
-- [ ] **T001** [US1] On the branch, with a clean tree, rebased on `origin/develop`, run:
+- [x] **T001** [US1] On the branch, with a clean tree, rebased on `origin/develop`, run:
   ```sh
   pnpm install --frozen-lockfile
   pnpm lint:e2e && pnpm typecheck:e2e && pnpm format:check
@@ -65,13 +65,13 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 2: Red first (test-writer; no repository file is edited)
 
-- [ ] **T002** [US1] Write `/private/tmp/claude-502/s/082333641502/scratchpad/v533/scripts/zz-seed3482-decoy.spec.ts` exactly as
+- [x] **T002** [US1] Write `/private/tmp/claude-502/s/082333641502/scratchpad/v533/scripts/zz-seed3482-decoy.spec.ts` exactly as
   plan §5.2 gives it. It uses `signInAsOperator`, `openSection` and `createPublishedLayout`, seeds two layouts, and seeds the decoy
   `Decoy New Wall <stamp>` with the exact locator. It then probes both locators once the decoy's entry is visible.
   - Check that it parses: copy it into the T003 worktree's `e2e/` and run `pnpm exec playwright test --list --project=chromium`. It
     is listed under `chromium`.
   - Depends on T001.
-- [ ] **T003** [US1] **Session 1, red.** Follow plan §5.1 steps 1-6, with the throwaway worktree detached at the pre-fix branch head.
+- [x] **T003** [US1] **Session 1, red.** Follow plan §5.1 steps 1-6, with the throwaway worktree detached at the pre-fix branch head.
   - Under the lane's stack lock, on a fresh `PersistentStack=false ScenarioSimulator=false` stack, run plan §5.3's session-1 rows
     **in order**: B0a, B0b, B0c, then R0, then R1-R2, R3-R4 and R5-R6.
   - Stop the AppHost, release the lock, and remove the worktree.
@@ -106,7 +106,7 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 4: Verify (orchestrator or verifier; phase 5, spec SC-002)
 
-- [x] **T006** [US1] **Session 2, green** (partial: all five fixed lines observed; US1-17 cut short by a Docker crash from a full host disk, so CI is its proof; see `verification.md`). Follow plan §5.1 again, with a fresh throwaway worktree detached at T005's commit and a
+- [ ] **T006** [US1] **Session 2, green.** **Gate not met:** 4 of 6 passed, plus R0. G5–G6 failed on infrastructure (a Docker crash from a full host disk), after US1-3 had passed the fixed `:50`. Accepted pending the PR's CI e2e run; see `verification.md`. Follow plan §5.1 again, with a fresh throwaway worktree detached at T005's commit and a
   fresh stack.
   - Run plan §5.3's session-2 rows in order: R0, then G1-G2 (in-flight-focus **first**), G3-G4 and G5-G6.
   - **Gate**: 1 passed, then 6 passed.
