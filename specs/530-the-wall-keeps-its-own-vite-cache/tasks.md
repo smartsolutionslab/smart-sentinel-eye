@@ -87,7 +87,7 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 4: Verify (orchestrator; phase 5, spec SC-002)
 
-- [ ] **T006** [US1] Run plan §6, steps 1-7, from `apps/kiosk-web` with **no Aspire stack**:
+- [x] **T006** [US1] Run plan §6, steps 1-7, from `apps/kiosk-web` with **no Aspire stack**:
   - cold caches;
   - `PORT=5199` and `PORT=5198 VITE_KIOSK_MODE=wall`, both via `pnpm run dev`, started together;
   - four `200`s (`/kiosk/` and `/kiosk/src/main.tsx` on 5199, `/wall/` and `/wall/src/main.tsx` on 5198);
