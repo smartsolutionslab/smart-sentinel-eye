@@ -96,7 +96,7 @@ slice's only shared prerequisite, and they block the red files.
 
 The engineer receives T005's output as its brief. It may not edit, skip or relax any test.
 
-- [ ] **T006** [US1] (frontend-engineer) Per plan §Design:
+- [x] **T006** [US1] (frontend-engineer) Per plan §Design:
   - add `apps/management-web/src/features/latestRefusal.ts`, with its one *why* comment and strict `>` comparisons;
   - on `LayoutsPage.tsx` and `OverlaysPage.tsx`, import it after `chainView`, replace the `mutationError` line with
     `latestRefusal(publishState, archiveState, branchState, revertState)` in that order, and delete the three-line comment above
@@ -104,7 +104,7 @@ The engineer receives T005's output as its brief. It may not edit, skip or relax
 
   Nothing else on either page changes. In particular, no trigger, no `onConfirm` (spec 531's lines) and no `FaultNotice` markup
   changes. **Touches**: those three files. **Depends on**: T005.
-- [ ] **T007** [US1] (frontend-engineer)
+- [x] **T007** [US1] (frontend-engineer)
   1. Run plan §Runs. LN1-LN5 and ON1-ON5 now pass. LG1, LG2, OG1 and every pre-existing test pass **unmodified**. Lint,
      typecheck and format are clean.
   2. Run counterfactuals M1-M5 (plan §Tests), one at a time, as scratch edits on a saved copy:
