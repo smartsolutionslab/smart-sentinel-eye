@@ -22,8 +22,14 @@ export const revertMock = vi.fn(async () => ({ data: 1 }));
 // every test, so the fixed-literal `{ isLoading: false }` this used to return
 // gave no test a way to inject a mutation error; the tests that care set this
 // in-place and beforeEach clears it.
-export const mutationState: { publish: { isLoading: boolean; error?: unknown } } = {
+export const mutationState: Record<
+  'publish' | 'archive' | 'branch' | 'revert',
+  { isLoading: boolean; error?: unknown; startedTimeStamp?: number; fulfilledTimeStamp?: number }
+> = {
   publish: { isLoading: false },
+  archive: { isLoading: false },
+  branch: { isLoading: false },
+  revert: { isLoading: false },
 };
 
 /** An RTK Query error in the shape the gateway's RFC-7807 body arrives in. */
@@ -52,9 +58,9 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
       isFetching: false,
     }),
     usePublishRevisionMutation: () => [publishMock, mutationState.publish],
-    useArchiveRevisionMutation: () => [archiveMock, { isLoading: false }],
-    useBranchDraftRevisionMutation: () => [branchMock, { isLoading: false }],
-    useRevertRevisionMutation: () => [revertMock, { isLoading: false }],
+    useArchiveRevisionMutation: () => [archiveMock, mutationState.archive],
+    useBranchDraftRevisionMutation: () => [branchMock, mutationState.branch],
+    useRevertRevisionMutation: () => [revertMock, mutationState.revert],
     useCreateLayoutDraftMutation: () => [createDraftMock, { isLoading: false, error: undefined, reset: vi.fn() }],
     useEditDraftRevisionMutation: () => [editDraftMock, { isLoading: false, error: undefined, reset: vi.fn() }],
   };

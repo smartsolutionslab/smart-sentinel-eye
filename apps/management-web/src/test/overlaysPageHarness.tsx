@@ -27,7 +27,7 @@ export const editDraftMock = vi.fn(async () => ({ data: 1 }));
 // in-place (`mutationState.publish = …`) and beforeEach clears them.
 export const mutationState: Record<
   'publish' | 'archive' | 'branch' | 'revert',
-  { isLoading: boolean; error?: unknown }
+  { isLoading: boolean; error?: unknown; startedTimeStamp?: number; fulfilledTimeStamp?: number }
 > = {
   publish: { isLoading: false },
   archive: { isLoading: false },
