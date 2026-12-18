@@ -80,7 +80,7 @@ is **no foundational task**: no `Shared.Kernel`, `Shared.Contracts`, AppHost or 
 
 The engineer receives T003's output as its brief. It may not edit, skip or relax any test.
 
-- [ ] **T004** [US1] (frontend-engineer) `apps/management-web/src/features/overlays/OverlaysPage.tsx`, per plan §Design, items 1-5:
+- [x] **T004** [US1] (frontend-engineer) `apps/management-web/src/features/overlays/OverlaysPage.tsx`, per plan §Design, items 1-5:
   - the `react` import;
   - `rowNames`, `focusAfterAction` (**state**), `settledFocus` (**ref**) and the no-deps effect, after `visible`;
   - the row `<h2>` with its ref callback, `tabIndex={-1}` and `focus:outline-none`;
@@ -90,7 +90,7 @@ The engineer receives T003's output as its brief. It may not edit, skip or relax
   Mind the two shapes the lint refuses (plan, *Two shapes the lint refuses*): no ref write inside a `confirm(...)` callback, and
   `ComponentRef<'h2'>`, not `HTMLHeadingElement`. Write at most two short *why* comments: one on the effect, one on
   `focusIsFree`'s closing-dialog clause. Neither names a spec or issue number. **Touches**: that file only. **Depends on**: T003.
-- [ ] **T005** [US1] (frontend-engineer)
+- [x] **T005** [US1] (frontend-engineer)
   1. Run plan §Runs. FR1-FR3 now pass. FG1 and every pre-existing test pass **unmodified**. Lint, typecheck and format are clean.
   2. Run counterfactuals M1-M5 (plan §Tests), one at a time, as scratch edits.
      - Record which tests go red.
