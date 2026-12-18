@@ -97,6 +97,31 @@ C1' met 8 min only because it failed early. The SC-003 time bound is therefore r
 **Owner decision, 2026-12-17:** phase 5 counts as passed, with the C1 bound provisionally at **12.4 min instead of 8 min**. The 8 min bound
 is re-measured after PR 4 (T051) and stays the target until then.
 
+## (f) A cancel job fires on a selective failure (SR-1, 2026-12-18)
+
+The run-cancel token now lives in six `cancel-<job>` jobs (T019a), so this was observed on a real run, not inferred from the shape tests.
+
+**Setup:** throwaway draft PR #3476, based on `ci/selective-pipeline` at `81211a7c`. It changed one `.claude/agents/` brief. The PR was closed and its branch deleted afterwards.
+
+**Run 50260673998** (head `5894b99b`, run conclusion `cancelled`):
+
+| Job | Conclusion | Time (UTC) |
+|---|---|---|
+| `changes` | success: `bucket=backend: only backend-readable paths changed … running backend only.` | 08:52:19–08:52:31 |
+| `backend` | failure: `AgentBriefClaimTests.Every_brief_that_enumerates_the_CI_jobs_names_exactly_the_jobs_that_exist`, `Failed: 1, Passed: 3315` | 08:52:37–09:00:23 |
+| `cancel the run after backend failed` | cancelled. It printed `##[error]backend failed`, then `gh run cancel` cancelled the run, itself included | 09:00:30–09:00:33 |
+| `verdict` | failure: `FAILED_JOBS: backend`, `mode=selective not-selected=frontend,integration-shards,integration-shard-coverage,e2e-shards,e2e-shard-coverage` | 09:00:37–09:00:49 |
+| the other five cancel jobs, and the jobs outside the bucket | skipped | — |
+
+**What this shows:**
+- The cancel job starts about 7 s after its job fails.
+- It needs no checkout.
+- `verdict` still runs after the cancel, and names the failed job.
+
+**On a green run** (run 50103384725 at `df6216d0`, `mode=full`), all six cancel jobs read `skipped`.
+
+**Not covered here:** a matrix shard failing with `fail-fast` on a PR. That path cancels the sibling shards before the cancel job runs. It is pinned by `theMatrixJobsFailFastOnlyOnASelectivePullRequest`, but has not been observed on a run.
+
 ## Findings (did not behave as the spec says, or needs a decision)
 
 1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the
