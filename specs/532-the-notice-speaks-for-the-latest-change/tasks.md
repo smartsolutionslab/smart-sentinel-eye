@@ -117,7 +117,7 @@ The engineer receives T005's output as its brief. It may not edit, skip or relax
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T008** [US1] (verifier, `/verify`) Run plan §Phase 5 on the Aspire stack, under the lane's stack lock, on both pages. The
+- [x] **T008** [US1] (verifier, `/verify`) Run plan §Phase 5 on the Aspire stack, under the lane's stack lock, on both pages. The
   verifier takes the lock; the architect does not.
   - Steps 1-4 on Layouts and on Overlays, with `refuseOnce`'s stale `If-Match`, so the server itself refuses.
   - Step 5, the focus record for spec 531's refused path (Overlays).
