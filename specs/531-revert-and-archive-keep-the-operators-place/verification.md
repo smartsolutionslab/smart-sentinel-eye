@@ -337,7 +337,13 @@ Each is a viewport capture taken 1 s after the step settled, before the Tab. **T
   unchanged `OverlaysPageRefusals.test.tsx` and plan *Overlap with #3472*, not observed here.
 - **FG1 on the stack**: focus the operator moved elsewhere before the re-read was not driven in the browser. It is pinned by the RTL
   guard FG1 and counterfactual M3.
-- **A second Revert of the same row** (the fresh-object identity in `settledFocus`) was not driven.
+- **A second Revert of the same row** (the fresh-object identity in `settledFocus`) was not driven. Since phase 6 it is pinned by
+  the RTL guard FG3 and counterfactual M7.
+- **FR-003's second half**: no stack step or RTL test pins that focus inside an **open** dialog is not taken. Radix's focus trap
+  would largely mask a regression there.
+- **The phase-6 fix (`48fbc85d`) on the stack.** This run was made at `ff8a0d6a`, before it. That commit changes only what happens
+  when a confirmed mutation **resolves with an error**: it drops that action's focus intent. Every success path driven above is
+  unchanged. The refused path is pinned by FR4, and counterfactual M8 turns FR4 red. It was not observed in a browser.
 - **Mouse-driven confirms.** Every Revert and Archive was keyboard-driven. Only setup (Publish, the filter chip) was clicked.
 - **A kiosk tab.** The server is unchanged, so the wall's consequence was not observed.
 - **Outside this change, observed and not investigated.** O1's `E2E Focus Publish Overlay …` still read `v1 · Published` at
