@@ -48,13 +48,8 @@ export default defineConfig(({ command, mode }) => {
       fontPreload(['IBMPlexSans-Regular-Latin1.woff2', 'IBMPlexSans-SemiBold-Latin1.woff2']),
     ],
     server: {
-      // **Taken from the environment, because one bundle now runs twice** (spec
-      // 052): an ordinary kiosk and a wall display, differing only in
-      // configuration. The host has always injected `PORT`; this file ignored it
-      // and hardcoded the same number, which worked only while there was one
-      // instance. A second one bound the same port, and `strictPort` turned that
-      // into an immediate exit — reported upstream as "running", because the
-      // process had indeed started.
+      // Taken from the environment: the bundle runs twice (kiosk and wall), and with
+      // `strictPort` a shared port is an immediate exit the host still reports as running.
       port: Number(process.env['PORT'] ?? 5174),
       strictPort: true,
       proxy: layoutComposition
@@ -67,8 +62,8 @@ export default defineConfig(({ command, mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       // Raising `asyncUtilTimeout` alone (src/test/setup.ts) just renames the
       // failure once contention pushes a `waitFor` past Vitest's 5 s default —
-      // it dies as "Test timed out in 5000ms" instead, which names nothing
-      // (spec 216 §Claim 8). Match management-web's `testTimeout`.
+      // it dies as "Test timed out in 5000ms" instead, which names nothing.
+      // Match management-web's `testTimeout`.
       testTimeout: 30_000,
     },
   };
