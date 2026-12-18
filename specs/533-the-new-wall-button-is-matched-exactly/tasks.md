@@ -106,7 +106,7 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 4: Verify (orchestrator or verifier; phase 5, spec SC-002)
 
-- [ ] **T006** [US1] **Session 2, green.** Follow plan §5.1 again, with a fresh throwaway worktree detached at T005's commit and a
+- [x] **T006** [US1] **Session 2, green** (partial: all five fixed lines observed; US1-17 cut short by a Docker crash from a full host disk, so CI is its proof; see `verification.md`). Follow plan §5.1 again, with a fresh throwaway worktree detached at T005's commit and a
   fresh stack.
   - Run plan §5.3's session-2 rows in order: R0, then G1-G2 (in-flight-focus **first**), G3-G4 and G5-G6.
   - **Gate**: 1 passed, then 6 passed.
