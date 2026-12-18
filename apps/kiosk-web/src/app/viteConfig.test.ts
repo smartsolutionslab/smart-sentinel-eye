@@ -41,12 +41,7 @@ function resolve({
   vi.stubEnv('VITE_KIOSK_MODE', kioskMode);
   vi.stubEnv('PORT', port);
   vi.spyOn(process, 'cwd').mockReturnValue(envFile ? wallEnvDirectory : emptyEnvDirectory);
-  const factory = viteConfig as unknown as (env: { command: string; mode: string }) => {
-    base?: string;
-    cacheDir?: string;
-    server?: { port?: number; strictPort?: boolean };
-  };
-  return factory({ command, mode });
+  return viteConfig({ command, mode });
 }
 
 const wallCache = 'node_modules/.vite-wall';
@@ -61,7 +56,7 @@ describe('The wall keeps its own Vite dependency cache', () => {
   });
 });
 
-describe('The kiosk config resolves its base and port', () => {
+describe('The kiosk config keeps its base, its port and the default cache', () => {
   it('Serves from / under Vitest whatever the mode flag says', () => {
     expect(resolve({ vitest: true, mode: 'test', kioskMode: 'wall' }).base).toBe('/');
   });
@@ -88,19 +83,19 @@ describe('The kiosk config resolves its base and port', () => {
     expect(config.cacheDir).toBeUndefined();
   });
 
-  it('Leaves a wall build on Vite default cache', () => {
+  it("Leaves a wall build on Vite's default cache", () => {
     const config = resolve({ command: 'build', kioskMode: 'wall' });
 
     expect(config.base).toBe('/wall/');
     expect(config.cacheDir).toBeUndefined();
   });
 
-  it('Leaves Vitest on Vite default cache in wall mode', () => {
+  it("Leaves Vitest on Vite's default cache in wall mode", () => {
     expect(resolve({ vitest: true, mode: 'test', kioskMode: 'wall' }).cacheDir).toBeUndefined();
   });
 
   it.each([undefined, '', 'kiosk', 'operator', 'Wall-ish'])(
-    'Leaves the ordinary kiosk on Vite default cache for mode %s',
+    "Leaves the ordinary kiosk on Vite's default cache for mode %s",
     (kioskMode) => {
       expect(resolve({ kioskMode }).cacheDir).toBeUndefined();
     },
