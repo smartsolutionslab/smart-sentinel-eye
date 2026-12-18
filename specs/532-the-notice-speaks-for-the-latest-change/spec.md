@@ -157,8 +157,8 @@ refusal to render. This is not a trust boundary.
 
 - **Two changes started in the same millisecond.** This cannot happen on these pages. Every row action is unavailable while any
   of the four mutations is in flight (`disabled = publishing || archiving || branching || reverting`, `OverlaysPage.tsx:174`,
-  `LayoutsPage.tsx:187`), and the next one waits for a human. If it ever did, the refusal listed first in today's order wins,
-  which is today's behaviour.
+  `LayoutsPage.tsx:187`), and the next one waits for a human. Which refusal would win a tie is deliberately not pinned: no
+  test sets equal timestamps, because production cannot reach that state (phase 6).
 - **Discard draft** runs the archive mutation. A refused discard therefore counts as the archive's refusal, as it does today.
 - **The page remounts.** RTK gives each mounted hook a fresh, unstarted state, so no refusal survives navigation. Unchanged.
 - **Reload.** It re-reads the list and touches no mutation, so the notice stays until the next change starts. Unchanged.
@@ -227,6 +227,13 @@ for the new tests. Playwright in phase 5 only (ADR-0108). No new dependency.
 - **R1**: the rule reads RTK's `startedTimeStamp`. The RTL tests set it the way RTK does. Phase 5 is the observation that the real
   library sets it as assumed, and the type checker would catch the field disappearing. A change in its meaning in a later RTK
   release would reach only the stack, not these tests (plan, *Considered and dropped*).
+- **R2** (phase 6): `startedTimeStamp` is wall-clock time (`Date.now()`); RTK's monotonic `seq` is not stored on a mutation. If the
+  system clock steps backward between two operator actions, for example an NTP step on a 24/7 console, a later refusal or success
+  can rank below an earlier refusal. The notice then shows the older refusal, which is the behaviour before this fix. It never
+  shows nothing where a refusal is due. No code change.
+- **R3** (phase 6, for F1): "an older refusal never comes back on its own" holds only while no page calls a mutation's `reset()`.
+  A reset returns the hook to the uninitialized state, with no timestamp, so an older refusal would show again. No page calls
+  `reset` today (Layouts, Overlays, Rules, SystemVariables). F1 must keep this in mind when it adopts `latestRefusal`.
 
 ## Judgement calls (marked, not buried)
 
