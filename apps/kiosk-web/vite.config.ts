@@ -28,42 +28,48 @@ const layoutComposition =
   process.env['services__layout-composition__http__0'] ??
   process.env['services__layout-composition__https__0'];
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => {
   // Vitest keeps `/`: tests build absolute URLs against the jsdom origin. Host env wins over .env files.
-  base: process.env['VITEST']
+  const base = process.env['VITEST']
     ? '/'
-    : kioskBase(process.env['VITE_KIOSK_MODE'] ?? loadEnv(mode, process.cwd(), 'VITE_')['VITE_KIOSK_MODE']),
-  plugins: [
-    react(),
-    // Every kiosk screen's initial <h1> and its overlay labels (fontWeight: 600)
-    // are both Sans SemiBold Latin1; Sans Regular Latin1 is for body text. Both
-    // are this app's first-paint faces. CellPage's heading (font-medium) renders
-    // only after the layout fetch, so Medium isn't part of the above-the-fold
-    // set — same reasoning as not preloading Mono.
-    fontPreload(['IBMPlexSans-Regular-Latin1.woff2', 'IBMPlexSans-SemiBold-Latin1.woff2']),
-  ],
-  server: {
-    // **Taken from the environment, because one bundle now runs twice** (spec
-    // 052): an ordinary kiosk and a wall display, differing only in
-    // configuration. The host has always injected `PORT`; this file ignored it
-    // and hardcoded the same number, which worked only while there was one
-    // instance. A second one bound the same port, and `strictPort` turned that
-    // into an immediate exit — reported upstream as "running", because the
-    // process had indeed started.
-    port: Number(process.env['PORT'] ?? 5174),
-    strictPort: true,
-    proxy: layoutComposition
-      ? { '/hubs': { target: layoutComposition, ws: true, changeOrigin: true, secure: false } }
-      : undefined,
-  },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    // Raising `asyncUtilTimeout` alone (src/test/setup.ts) just renames the
-    // failure once contention pushes a `waitFor` past Vitest's 5 s default —
-    // it dies as "Test timed out in 5000ms" instead, which names nothing
-    // (spec 216 §Claim 8). Match management-web's `testTimeout`.
-    testTimeout: 30_000,
-  },
-}));
+    : kioskBase(process.env['VITE_KIOSK_MODE'] ?? loadEnv(mode, process.cwd(), 'VITE_')['VITE_KIOSK_MODE']);
+
+  return {
+    base,
+    // Two dev servers run from this directory; they must not share the dependency optimiser's cache.
+    cacheDir: command === 'serve' && base === kioskBase('wall') ? 'node_modules/.vite-wall' : undefined,
+    plugins: [
+      react(),
+      // Every kiosk screen's initial <h1> and its overlay labels (fontWeight: 600)
+      // are both Sans SemiBold Latin1; Sans Regular Latin1 is for body text. Both
+      // are this app's first-paint faces. CellPage's heading (font-medium) renders
+      // only after the layout fetch, so Medium isn't part of the above-the-fold
+      // set — same reasoning as not preloading Mono.
+      fontPreload(['IBMPlexSans-Regular-Latin1.woff2', 'IBMPlexSans-SemiBold-Latin1.woff2']),
+    ],
+    server: {
+      // **Taken from the environment, because one bundle now runs twice** (spec
+      // 052): an ordinary kiosk and a wall display, differing only in
+      // configuration. The host has always injected `PORT`; this file ignored it
+      // and hardcoded the same number, which worked only while there was one
+      // instance. A second one bound the same port, and `strictPort` turned that
+      // into an immediate exit — reported upstream as "running", because the
+      // process had indeed started.
+      port: Number(process.env['PORT'] ?? 5174),
+      strictPort: true,
+      proxy: layoutComposition
+        ? { '/hubs': { target: layoutComposition, ws: true, changeOrigin: true, secure: false } }
+        : undefined,
+    },
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      // Raising `asyncUtilTimeout` alone (src/test/setup.ts) just renames the
+      // failure once contention pushes a `waitFor` past Vitest's 5 s default —
+      // it dies as "Test timed out in 5000ms" instead, which names nothing
+      // (spec 216 §Claim 8). Match management-web's `testTimeout`.
+      testTimeout: 30_000,
+    },
+  };
+});
