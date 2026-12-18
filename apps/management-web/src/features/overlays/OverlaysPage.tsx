@@ -22,7 +22,7 @@ import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanne
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
-import { useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArchiveConfirmation } from '../ArchiveConfirmation';
 import { PageHeading } from '../PageHeading';
@@ -108,6 +108,22 @@ export function OverlaysPage() {
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
 
+  // Revert and Archive take the live revision, and with it the button that held focus.
+  const rowNames = useRef(new Map<string, ComponentRef<'h2'>>());
+  const [focusAfterAction, setFocusAfterAction] = useState<{ overlayIdentifier: string } | null>(null);
+  const settledFocus = useRef<{ overlayIdentifier: string } | null>(null);
+  useEffect(() => {
+    if (focusAfterAction === null || settledFocus.current === focusAfterAction) return;
+    const { overlayIdentifier } = focusAfterAction;
+    const row = visible.find((chain) => chain.overlayIdentifier === overlayIdentifier);
+    if (row !== undefined && chainView(row.revisions).live !== undefined) return;
+    settledFocus.current = focusAfterAction;
+    if (!focusIsFree()) return;
+    const rowName = rowNames.current.get(overlayIdentifier);
+    if (rowName === undefined) focusHeading();
+    else rowName.focus();
+  });
+
   // Spec 152 US2, spec 305 (#2350) FR-002: the branch is itself a write, so
   // it happens first and only on success does the page navigate — to the
   // branched revision the server actually returned, not a seed computed
@@ -175,7 +191,16 @@ export function OverlaysPage() {
           return (
             <li key={chain.overlayIdentifier} className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3">
               <header className="flex items-center justify-between">
-                <h2 className="text-lg font-medium">{chain.name}</h2>
+                <h2
+                  ref={(element) => {
+                    if (element === null) rowNames.current.delete(chain.overlayIdentifier);
+                    else rowNames.current.set(chain.overlayIdentifier, element);
+                  }}
+                  tabIndex={-1}
+                  className="text-lg font-medium focus:outline-none"
+                >
+                  {chain.name}
+                </h2>
                 <span className="text-xs text-fg-muted">{revisionSummary(live, draft, summarised)}</span>
               </header>
               <p className="mt-1 text-xs text-fg-muted font-mono">{chain.overlayIdentifier}</p>
@@ -335,6 +360,7 @@ export function OverlaysPage() {
         onCancel={archiveFor.cancel}
         pending={archiving}
         onConfirm={archiveFor.confirm((target) => {
+          setFocusAfterAction({ overlayIdentifier: target.overlayIdentifier });
           void archiveRevision({
             overlayIdentifier: target.overlayIdentifier,
             revisionNumber: target.revisionNumber,
@@ -396,6 +422,7 @@ export function OverlaysPage() {
         onCancel={revertFor.cancel}
         pending={reverting}
         onConfirm={revertFor.confirm((target) => {
+          setFocusAfterAction({ overlayIdentifier: target.overlayIdentifier });
           void revertRevision({
             overlayIdentifier: target.overlayIdentifier,
             revisionNumber: target.revisionNumber,
@@ -410,6 +437,14 @@ export function OverlaysPage() {
         <p>Kiosks using this overlay will stop showing it.</p>
       </ArchiveConfirmation>
     </section>
+  );
+}
+
+// A confirmation that is still closing holds focus, and on unmount returns it to a button that may already be gone.
+function focusIsFree(): boolean {
+  const active = document.activeElement;
+  return (
+    active === null || active === document.body || active.closest('[role="alertdialog"][data-state="closed"]') !== null
   );
 }
 
