@@ -44,7 +44,7 @@ slice's only shared prerequisite, and they block the red files.
 
 ## Phase 1: Baseline
 
-- [ ] **T001** [US1] (test-writer)
+- [x] **T001** [US1] (test-writer)
   1. On the branch with a clean tree, `git fetch origin`. If #3486 has merged, rebase onto `origin/develop`. If it has not,
      proceed on `origin/develop` (spec A2).
   2. Run `pnpm install --frozen-lockfile`.
@@ -55,7 +55,7 @@ slice's only shared prerequisite, and they block the red files.
 
 ## Phase 2: Red first (test-writer; production code untouched)
 
-- [ ] **T002** [US1] (test-writer) **H1 and H2**, exactly as plan *Declared test edits*:
+- [x] **T002** [US1] (test-writer) **H1 and H2**, exactly as plan *Declared test edits*:
   - H1: the layouts harness's `mutationState` gets all four keys, and the archive, branch and revert hooks return them;
   - H2: the overlays harness's state type gains `startedTimeStamp?` and `fulfilledTimeStamp?`.
 
@@ -63,7 +63,7 @@ slice's only shared prerequisite, and they block the red files.
   `test(management-web): the layouts harness drives every mutation state`. It must build, lint and typecheck.
 
   **Touches**: the two harness files. **Depends on**: T001.
-- [ ] **T003** [P] [US1] (test-writer) **New** `apps/management-web/src/features/layouts/LayoutsPageLatestRefusal.test.tsx` with
+- [x] **T003** [P] [US1] (test-writer) **New** `apps/management-web/src/features/layouts/LayoutsPageLatestRefusal.test.tsx` with
   LN1-LN5, LG1 and LG2, exactly as plan §Tests specifies:
   - the harness imported first;
   - the `beforeEach` resets of all four states and the list mock;
@@ -73,9 +73,9 @@ slice's only shared prerequisite, and they block the red files.
   - sentence-style names (ADR-0053).
 
   **Touches**: that one new file. **Depends on**: T002.
-- [ ] **T004** [P] [US1] (test-writer) **New** `apps/management-web/src/features/overlays/OverlaysPageLatestRefusal.test.tsx` with
+- [x] **T004** [P] [US1] (test-writer) **New** `apps/management-web/src/features/overlays/OverlaysPageLatestRefusal.test.tsx` with
   ON1-ON5 and OG1, on the same terms as T003. **Touches**: that one new file. **Depends on**: T002.
-- [ ] **T005** [US1] (test-writer)
+- [x] **T005** [US1] (test-writer)
   1. Check `ps -axo command | grep "node.*vitest"` first. Then run plan §Runs, and capture the output **verbatim** to the lane's
      `red_3472.txt`. Expected:
      - **LN1, LN2, ON1, ON2**: red. `toHaveTextContent` expected `revert refused`, and received the older refusal's text, e.g.
@@ -130,7 +130,7 @@ The engineer receives T005's output as its brief. It may not edit, skip or relax
 
 ## Phase 5: QA (phase 6)
 
-- [ ] **T009** [US1] (frontend-reviewer, then `/code-review`) Review the diff, both harness edits and both new test files. In
+- [x] **T009** [US1] (frontend-reviewer, then `/code-review`) Review the diff, both harness edits and both new test files. In
   particular check:
   - that the rule is the latest **change**, not merely the latest refusal ([J1]; M2);
   - that the tests set the states as RTK does: no `fulfilledTimeStamp` on a refusal (M4);
@@ -140,9 +140,21 @@ The engineer receives T005's output as its brief. It may not edit, skip or relax
 
   Resolve every finding, or accept it in writing. **Depends on**: T007. It can run in parallel with T008.
 
+  **Done.** One important finding and four nits:
+
+  | # | Finding | Outcome |
+  |---|---|---|
+  | 1 | On Layouts, the archive and branch arguments were unpinned (three mutants survived) | **Fixed.** LN6 and LG3 (`a7161986`), observed green and red under M1, drop-branch, drop-archive and drop-both. |
+  | 2 | `verification.md` claimed RTL pins Layouts did not have | **True now** (finding 1), and the sentence names the tests. |
+  | 3 | The plan's tie-break claim was unpinned | **Dropped** from the plan; the spec says ties are deliberately not pinned. |
+  | 4 | Wall-clock ordering | **Accepted** as residual R2. |
+  | 5 | `LayoutsPageRefusals.test.tsx:16-24`'s comment describes the old chain | **Deferred** to F2, filed after merge; the characterisation file stays unmodified. |
+
+  For F1: residual R3, `reset()`.
+
 ## Phase 6: PR (orchestrator)
 
-- [ ] **T010** [US1] (orchestrator)
+- [x] **T010** [US1] (orchestrator)
   - `gh pr create --base develop`, with:
     - T005's verbatim red;
     - T007's counterfactual table;

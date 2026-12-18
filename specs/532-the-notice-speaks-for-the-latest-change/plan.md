@@ -86,7 +86,6 @@ export function latestRefusal(...outcomes: MutationOutcome[]): unknown {
 
 - The comparisons are strict (`>`) on purpose. With `>=`, a state that has never started would count as "started since" a
   refusal that has no timestamp, and the notice would never show (M5).
-- On a tie, the refusal listed first keeps its place, so the call order below preserves today's order (spec, *Edge cases*).
 - One short *why* comment, with no spec or issue number. The rest is said by the names.
 - `unknown` is what `problemDetail`, `isConflict` and `isStaleConflict` already take. The page code below them does not change.
 
@@ -101,7 +100,7 @@ On each page:
    const mutationError = latestRefusal(publishState, archiveState, branchState, revertState);
    ```
 
-   Keep the argument order: it is today's order, and it decides ties.
+   Keep the argument order: it is today's order.
 3. Delete the three-line comment directly above it (`LayoutsPage.tsx:105-107`, `OverlaysPage.tsx:103-105`). It retells history
    (CLAUDE.md comment rule, in lines this change already touches), and the *why* now sits in `latestRefusal.ts`.
 

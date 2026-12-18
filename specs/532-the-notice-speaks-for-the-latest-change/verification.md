@@ -371,7 +371,8 @@ The full logs are beside them: `layouts-run1.log`, `overlays-run1.log`, `layouts
 
 - **A refused branch** (`Edit (new draft)`) **and a refused Discard draft.** FR-001 names both. Neither was driven on the stack.
   Discard draft is the archive mutation that B1 drove through Archive; branch is `latestRefusal`'s third argument. Both are pinned
-  only by the shared function and its RTL tests.
+  only by the shared function and its RTL tests. On Overlays that is `OverlaysPageRefusals`' any-of-four test. On Layouts it is
+  LN6 (branch) and LG3 (archive), added in phase 6, because until then no Layouts test pinned either argument.
 - **A non-conflict refusal on the stack** (LN5/ON5: a `403` after a stale `409`, and no Reload). Every refusal here was a `409`, so
   Reload was always offered, rightly. The other branch of FR-003 is pinned by the RTL tests only.
 - **The Reload link was not clicked.**
