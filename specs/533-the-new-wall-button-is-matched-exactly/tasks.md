@@ -85,7 +85,7 @@ Format: `[ID] [P?] [Story] Description`.
 
 ## Phase 3: Fix (frontend-engineer; receives T003's output)
 
-- [ ] **T004** [US1] At the five sites in plan §3.1, replace `{ name: /new wall/i }` with `{ name: 'New wall', exact: true }`.
+- [x] **T004** [US1] At the five sites in plan §3.1, replace `{ name: /new wall/i }` with `{ name: 'New wall', exact: true }`.
   Change nothing else.
   - Then run:
     ```sh
@@ -101,7 +101,7 @@ Format: `[ID] [P?] [Story] Description`.
     - `git diff --stat` shows the four owned files with 5 insertions and 5 deletions.
 
   Depends on T003.
-- [ ] **T005** [US1] Commit as `test(e2e): open the New wall dialog by its exact name, not a substring a wall can share`, staged by
+- [x] **T005** [US1] Commit as `test(e2e): open the New wall dialog by its exact name, not a substring a wall can share`, staged by
   path (the four files). The commit builds on its own (CLAUDE.md, per-commit). Depends on T004.
 
 ## Phase 4: Verify (orchestrator or verifier; phase 5, spec SC-002)
