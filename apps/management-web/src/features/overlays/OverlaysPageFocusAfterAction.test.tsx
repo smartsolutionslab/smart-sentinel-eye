@@ -4,6 +4,7 @@ import {
   revertMock,
   mutationState,
   chain,
+  refusal,
   response,
   renderPage,
 } from '../../test/overlaysPageHarness';
@@ -122,5 +123,56 @@ describe('OverlaysPage — focus after a confirmed Revert or Archive', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: /^revert$/i })).not.toBeInTheDocument());
     expect(newOverlay).toHaveFocus();
+  });
+
+  it.each([
+    { action: 'Revert', name: /^revert$/i, mock: revertMock, key: 'revert', taken: 'Draft' },
+    { action: 'Archive', name: /^archive$/i, mock: archiveMock, key: 'archive', taken: 'Archived' },
+  ] as const)(
+    'A refused $action does not move focus when the overlay later leaves live service by another hand',
+    async ({ name, mock, key, taken }) => {
+      const user = userEvent.setup();
+      renderPage();
+      const refused = refusal(409, 'OVERLAY_REVISION_STALE');
+      mock.mockImplementationOnce((async () => ({ error: refused })) as never);
+      await confirmFromTheRow(user, name);
+
+      mutationState[key] = { isLoading: false, error: refused };
+      land([revisionFour('Published')]);
+      act(() => (document.activeElement as HTMLElement).blur());
+      land([revisionFour(taken)]);
+
+      await waitFor(() => expect(screen.queryByRole('button', { name })).not.toBeInTheDocument());
+      expect(document.body).toHaveFocus();
+      expect(screen.getByRole('heading', { level: 2, name: 'Line-1 Title' })).not.toHaveFocus();
+    },
+  );
+
+  it('Focus already settled on the overlay name is not taken again by a later re-read of the list', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await confirmFromTheRow(user, /^revert$/i);
+    land([revisionFour('Draft')]);
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Line-1 Title' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    act(() => heading.blur());
+
+    land([revisionFour('Draft')]);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('A second confirmed Revert of the same overlay moves focus to its name again', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await confirmFromTheRow(user, /^revert$/i);
+    land([revisionFour('Draft')]);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Line-1 Title' })).toHaveFocus());
+    land([revisionFour('Published')]);
+    await confirmFromTheRow(user, /^revert$/i);
+
+    land([revisionFour('Draft')]);
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Line-1 Title' })).toHaveFocus());
   });
 });
