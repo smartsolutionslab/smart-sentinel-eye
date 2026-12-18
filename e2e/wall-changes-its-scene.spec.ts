@@ -47,7 +47,7 @@ import { ONE_ORIGIN } from './support/origins';
 /** Creates a wall named `wallName` with the given ordered scene (layout) names. Leaves the page on the wall's detail view. */
 async function createWall(page: import('@playwright/test').Page, wallName: string, sceneLayoutNames: string[]) {
   await openSection(page, 'Walls');
-  await page.getByRole('button', { name: /new wall/i }).click();
+  await page.getByRole('button', { name: 'New wall', exact: true }).click();
   await page.locator('#wall-name').fill(wallName);
   for (const layoutName of sceneLayoutNames) {
     await page.getByRole('checkbox', { name: layoutName }).check();

@@ -27,7 +27,7 @@ test('a wall page open in the console follows a scene switch made by another ope
   await createPublishedLayout(page, layoutBName, `E2E Console Live Cam B ${stamp}`);
 
   await openSection(page, 'Walls');
-  await page.getByRole('button', { name: /new wall/i }).click();
+  await page.getByRole('button', { name: 'New wall', exact: true }).click();
   await page.locator('#wall-name').fill(wallName);
   await page.getByRole('checkbox', { name: layoutAName }).check();
   await page.getByRole('checkbox', { name: layoutBName }).check();
