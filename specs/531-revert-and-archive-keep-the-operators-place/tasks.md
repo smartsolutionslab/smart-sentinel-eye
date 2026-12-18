@@ -103,7 +103,7 @@ The engineer receives T003's output as its brief. It may not edit, skip or relax
 
 ## Phase 4: Verify (phase 5)
 
-- [ ] **T006** [US1] (verifier, `/verify`) Run plan §Phase 5, steps 1-8, on the Aspire stack, under the lane's stack lock. The
+- [x] **T006** [US1] (verifier, `/verify`) Run plan §Phase 5, steps 1-8, on the Aspire stack, under the lane's stack lock. The
   verifier takes the lock; the architect does not.
   - Write `specs/531-revert-and-archive-keep-the-operators-place/verification.md`, with:
     - each step's final focus and its post-Tab focus;
