@@ -112,6 +112,10 @@ export function OverlaysPage() {
   const rowNames = useRef(new Map<string, ComponentRef<'h2'>>());
   const [focusAfterAction, setFocusAfterAction] = useState<{ overlayIdentifier: string } | null>(null);
   const settledFocus = useRef<{ overlayIdentifier: string } | null>(null);
+  // A refused action never takes the button away, so its intent must not outlive it.
+  const dropIntentWhenRefused = (intent: { overlayIdentifier: string }) => (result: object) => {
+    if ('error' in result) setFocusAfterAction((current) => (current === intent ? null : current));
+  };
   useEffect(() => {
     if (focusAfterAction === null || settledFocus.current === focusAfterAction) return;
     const { overlayIdentifier } = focusAfterAction;
@@ -360,12 +364,13 @@ export function OverlaysPage() {
         onCancel={archiveFor.cancel}
         pending={archiving}
         onConfirm={archiveFor.confirm((target) => {
-          setFocusAfterAction({ overlayIdentifier: target.overlayIdentifier });
+          const intent = { overlayIdentifier: target.overlayIdentifier };
+          setFocusAfterAction(intent);
           void archiveRevision({
             overlayIdentifier: target.overlayIdentifier,
             revisionNumber: target.revisionNumber,
             version: target.version,
-          });
+          }).then(dropIntentWhenRefused(intent));
         })}
       >
         <p>
@@ -422,12 +427,13 @@ export function OverlaysPage() {
         onCancel={revertFor.cancel}
         pending={reverting}
         onConfirm={revertFor.confirm((target) => {
-          setFocusAfterAction({ overlayIdentifier: target.overlayIdentifier });
+          const intent = { overlayIdentifier: target.overlayIdentifier };
+          setFocusAfterAction(intent);
           void revertRevision({
             overlayIdentifier: target.overlayIdentifier,
             revisionNumber: target.revisionNumber,
             version: target.version,
-          });
+          }).then(dropIntentWhenRefused(intent));
         })}
       >
         <p>
