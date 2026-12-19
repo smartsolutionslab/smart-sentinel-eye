@@ -1,27 +1,137 @@
 #!/usr/bin/env node
-// scripts/request-log-compare.mjs
+// Compares the request logs of two CI runs and reports, per test, whether the requests it sent changed.
 //
-// Compares the request logs of two CI runs and reports, per test, whether the
-// requests it sent changed. Exit codes: 0 clean, 1 different, 2 incomplete.
+//   node scripts/request-log-compare.mjs <base-dir> <slice-dir> [--out <dir>]
+//   node scripts/request-log-compare.mjs --runs <base-run> <slice-run> [--out <dir>]
+//   node scripts/request-log-compare.mjs --pr <number> [--out <dir>]
+//
+// Exit codes: 0 clean, 1 a test is different, 2 incomplete (a test did not pass, an input is missing or malformed).
 
-import { pathToFileURL } from 'node:url';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { downloadRuns, resolvePullRequest } from './request-log-runs.mjs';
+import { compareAll } from './request-log-classify.mjs';
+import { readRun } from './request-log-read.mjs';
+import { loadNoiseRegister, loadWires } from './request-log-inputs.mjs';
 
 export const OUTCOMES = ['identical', 'register', 'allowed', 'different', 'incomplete'];
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const defaultRegister = path.join(root, 'tests', 'Integration.Tests', 'Fixtures', 'RequestLog', 'noise-register.json');
+const defaultWires = path.join(root, 'tests', 'Integration.Tests', 'Builders');
+const MAX_SUMMARY_DIFF_LINES = 20;
+
 export function compareRuns(baseDirectory, sliceDirectory, options = {}) {
-  return { tests: [], counts: { identical: 0, register: 0, allowed: 0, different: 0, incomplete: 0 }, exitCode: 0 };
+  const register = loadNoiseRegister(options.noiseRegister ?? defaultRegister);
+  const wires = loadWires(options.wireDirectory ?? defaultWires);
+  const base = readRun(baseDirectory);
+  const slice = readRun(sliceDirectory);
+  const labels = { base: options.labels?.base ?? baseDirectory, slice: options.labels?.slice ?? sliceDirectory };
+
+  const tests = compareAll(base, slice, { register, wires });
+
+  const counts = Object.fromEntries(OUTCOMES.map((outcome) => [outcome, 0]));
+  for (const entry of tests) counts[entry.outcome] += 1;
+  const problems = [...base.problems.map((p) => `base: ${p}`), ...slice.problems.map((p) => `slice: ${p}`)];
+
+  let exitCode = 0;
+  if (counts.different > 0) exitCode = 1;
+  else if (counts.incomplete > 0 || problems.length > 0) exitCode = 2;
+
+  return { labels, tests, counts, problems, exitCode };
+}
+
+function describe(entry) {
+  const invocation = entry.invocation === undefined ? '' : ` (invocation ${entry.invocation})`;
+  return `${entry.test}${invocation}`;
 }
 
 export function summarise(result) {
-  return '';
+  const lines = [
+    `Request-log comparison, base ${result.labels.base}, slice ${result.labels.slice}.`,
+    '',
+    '| outcome | tests |',
+    '|---|---|',
+    ...OUTCOMES.map((outcome) => `| ${outcome} | ${result.counts[outcome]} |`),
+    '',
+  ];
+  for (const problem of result.problems) lines.push(`Input problem, ${problem}`, '');
+
+  for (const entry of result.tests.filter((candidate) => candidate.outcome !== 'identical')) {
+    lines.push(`## ${entry.outcome}: ${describe(entry)}`, '');
+    if (entry.reason !== undefined) lines.push(entry.reason, '');
+    for (const difference of entry.differences ?? []) lines.push(`- ${difference}`);
+    if (entry.diff.length > 0) {
+      lines.push('```diff', ...entry.diff.slice(0, MAX_SUMMARY_DIFF_LINES));
+      if (entry.diff.length > MAX_SUMMARY_DIFF_LINES) lines.push(`... ${entry.diff.length - MAX_SUMMARY_DIFF_LINES} more in diff.txt`);
+      lines.push('```');
+    }
+    lines.push('');
+  }
+  return `${lines.join('\n')}\n`;
 }
 
-function main() {
-  process.exit(0);
+export function fullDiff(result) {
+  return result.tests
+    .filter((entry) => entry.outcome !== 'identical')
+    .map((entry) => [`=== ${entry.outcome}: ${describe(entry)}`, ...(entry.reason === undefined ? [] : [entry.reason]), ...entry.diff].join('\n'))
+    .join('\n\n');
+}
+
+function parseArguments(argv) {
+  const parsed = { positional: [], out: undefined, mode: 'directories' };
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === '--out') parsed.out = argv[++index];
+    else if (argument === '--runs') parsed.mode = 'runs';
+    else if (argument === '--pr') parsed.mode = 'pr';
+    else if (argument === '--noise-register') parsed.noiseRegister = argv[++index];
+    else if (argument === '--wire-directory') parsed.wireDirectory = argv[++index];
+    else parsed.positional.push(argument);
+  }
+  return parsed;
+}
+
+async function main(argv) {
+  const parsed = parseArguments(argv);
+  const out = parsed.out ?? mkdtempSync(path.join(tmpdir(), 'request-log-compare-'));
+  mkdirSync(out, { recursive: true });
+
+  let baseDirectory = parsed.positional[0];
+  let sliceDirectory = parsed.positional[1];
+  let labels;
+  if (parsed.mode === 'pr') {
+    const { baseRun, sliceRun } = await resolvePullRequest(parsed.positional[0]);
+    ({ baseDirectory, sliceDirectory, labels } = downloadRuns(baseRun, sliceRun, out));
+  } else if (parsed.mode === 'runs') {
+    ({ baseDirectory, sliceDirectory, labels } = downloadRuns(parsed.positional[0], parsed.positional[1], out));
+  }
+  if (baseDirectory === undefined || sliceDirectory === undefined) {
+    throw new Error('usage: request-log-compare.mjs <base-dir> <slice-dir> | --runs <base> <slice> | --pr <number> [--out <dir>]');
+  }
+
+  const result = compareRuns(baseDirectory, sliceDirectory, {
+    noiseRegister: parsed.noiseRegister,
+    wireDirectory: parsed.wireDirectory,
+    labels,
+  });
+  const diffPath = path.join(out, 'diff.txt');
+  writeFileSync(diffPath, `${fullDiff(result)}\n`);
+  process.stdout.write(`${summarise(result)}\nFull diff: ${diffPath}\n`);
+  return result.exitCode;
 }
 
 const isMainModule = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isMainModule) {
-  main();
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error) => {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(2);
+    },
+  );
 }
