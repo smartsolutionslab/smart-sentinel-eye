@@ -130,7 +130,8 @@ function compareRequests(base, slice, { register, wires }, test) {
   if (sameLists(baseTexts, sliceTexts)) return { outcome: 'identical', diff: [] };
 
   const classes = classesOf(register.get(test)).filter((name) => name in NOISE);
-  if (classes.length > 0 && sameLists(noiseNormalised(classes, baseTexts), noiseNormalised(classes, sliceTexts))) {
+  const registered = (texts) => noiseNormalised(classes, texts).map(withoutOctetNumbers);
+  if (classes.length > 0 && sameLists(registered(baseTexts), registered(sliceTexts))) {
     return { outcome: 'register', reason: `the noise register names this test as ${classes.join(' and ')}`, diff };
   }
 
