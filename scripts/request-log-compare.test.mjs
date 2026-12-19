@@ -566,3 +566,77 @@ test('an id role renumbered in the same request as an octet role is different', 
 
   assert.equal(outcomeOf(result, alpha), 'different');
 });
+
+// Control round 2 (runs 50507862176 against 50510239725): a revoke that retries on a documented 409 setup race.
+const webhook = (method, path, headers = {}, query = '') => request({
+  method,
+  path,
+  query,
+  body: method === 'GET' || method === 'DELETE' ? undefined : { name: 'hook' },
+  headers: { authorization: 'jwt:operator', ...headers },
+});
+const create = webhook('POST', '/webhook-integrations');
+const rotateNew = webhook('POST', '/webhook-integrations/<id#1>/rotate', { 'if-none-match': '*' });
+const listActive = webhook('GET', '/webhook-integrations', {}, 'includeRevoked=false');
+const listFab = webhook('GET', '/webhook-integrations', {}, 'fabId=munich');
+const revoke = (version) => webhook('DELETE', '/webhook-integrations/<id#1>', { 'if-match': `"${version}"` });
+const rotateRevoked = webhook('POST', '/webhook-integrations/<id#1>/rotate', { 'if-match': '"1"' });
+const retriedRevoke = [create, rotateNew, listActive, revoke(0), listActive, revoke(1), listFab, rotateRevoked];
+const plainRevoke = [create, rotateNew, listActive, revoke(1), listFab, rotateRevoked];
+
+test('a retried revoke is register when the entry lists if-match-value and poll-count', () => {
+  const result = compare(
+    { requests: { [alpha]: retriedRevoke } },
+    { requests: { [alpha]: plainRevoke } },
+    { noiseRegister: registerOf([alpha, ['if-match-value', 'poll-count']]) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+});
+
+// Guards, green today: the class is named per test and relaxes only the If-Match value.
+test('a retried revoke registered as poll-count alone is different', () => {
+  const result = compare(
+    { requests: { [alpha]: retriedRevoke } },
+    { requests: { [alpha]: plainRevoke } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('a retried revoke with no register entry is different', () => {
+  const result = compare({ requests: { [alpha]: retriedRevoke } }, { requests: { [alpha]: plainRevoke } });
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an If-Match value change in a test without the class is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [create, revoke(0)] } },
+    { requests: { [alpha]: [create, revoke(1)] } },
+    { noiseRegister: registerOf([beta, 'if-match-value']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an if-match-value test whose request changed its method is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [create, revoke(0)] } },
+    { requests: { [alpha]: [create, webhook('PUT', '/webhook-integrations/<id#1>', { 'if-match': '"1"' })] } },
+    { noiseRegister: registerOf([alpha, 'if-match-value']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an if-match-value test whose request changed another header is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [create, revoke(0)] } },
+    { requests: { [alpha]: [create, webhook('DELETE', '/webhook-integrations/<id#1>', { 'if-match': '"1"', 'x-extra': 'on' })] } },
+    { noiseRegister: registerOf([alpha, 'if-match-value']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
