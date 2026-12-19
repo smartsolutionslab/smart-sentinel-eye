@@ -16,9 +16,11 @@ internal sealed class RequestLogScope
     private RequestLogScope(
         string test,
         int invocation,
+        bool isTest,
         RequestLogScope? previous)
     {
         Test = test;
+        IsTest = isTest;
         Invocation = invocation;
         Previous = previous;
     }
@@ -26,6 +28,9 @@ internal sealed class RequestLogScope
     internal static RequestLogScope? Current => Held.Value;
 
     internal string Test { get; }
+
+    // A scope begun for a method that is no test belongs to whoever drove it by hand, and to that sink alone.
+    internal bool IsTest { get; }
 
     internal int Invocation { get; }
 
@@ -39,7 +44,7 @@ internal sealed class RequestLogScope
         var type = method.ReflectedType ?? method.DeclaringType;
         var test = type is null ? method.Name : $"{type.FullName}.{method.Name}";
         var invocation = Invocations.AddOrUpdate(test, 1, (_, count) => count + 1);
-        RequestLogScope scope = new(test, invocation, Held.Value);
+        RequestLogScope scope = new(test, invocation, method.IsDefined(typeof(FactAttribute), inherit: true), Held.Value);
         Held.Value = scope;
 
         return scope;

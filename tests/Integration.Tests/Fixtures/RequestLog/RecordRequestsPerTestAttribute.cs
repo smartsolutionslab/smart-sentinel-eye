@@ -28,7 +28,7 @@ internal sealed class RecordRequestsPerTestAttribute : BeforeAfterTestAttribute
         RequestLogScope.End(scope);
 
         var requests = scope.Requests;
-        var sink = requests.Count > 0 ? requests[0].Handler.Sink : RequestLogSink.FromEnvironment();
+        var sink = SinkOf(scope, requests);
         if (sink is null)
         {
             return;
@@ -38,6 +38,18 @@ internal sealed class RecordRequestsPerTestAttribute : BeforeAfterTestAttribute
         List<string> lines = [.. requests.Select(entry => Line(scope, roles, entry.Request, entry.Handler))];
         lines.Add(EndLine(scope));
         sink.Append(lines);
+    }
+
+    private static RequestLogSink? SinkOf(
+        RequestLogScope scope,
+        IReadOnlyList<(RecordedRequest Request, RequestRecordingHandler Handler)> requests)
+    {
+        if (requests.Count > 0)
+        {
+            return requests[0].Handler.Sink;
+        }
+
+        return scope.IsTest ? RequestLogSink.FromEnvironment() : null;
     }
 
     private static string Line(
