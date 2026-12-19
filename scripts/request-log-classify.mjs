@@ -9,11 +9,30 @@ const sameLists = (left, right) => left.length === right.length && left.every((i
 const collapseConsecutive = (texts) => texts.filter((text, index) => index === 0 || text !== texts[index - 1]);
 const collapseAll = (texts) => [...new Set(texts)];
 
-const NOISE = {
-  order: (base, slice) => sameLists(base.map(stripNumbers).sort(), slice.map(stripNumbers).sort()),
-  'poll-count': (base, slice) => sameLists(collapseAll(base), collapseAll(slice)),
-  'timestamp-name': (base, slice) => sameLists(base.map(stripHexNumbers), slice.map(stripHexNumbers)),
+// Each class rewrites one side's request texts so that what the class allows to vary no longer does.
+// A register entry may list several; they are applied in this order, which is the order of the table.
+const numberSuffixes = (texts) => {
+  const numbers = new Map();
+  const number = (suffix) => {
+    const key = suffix.toLowerCase();
+    if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
+    return numbers.get(key);
+  };
+  return texts.map((text) => text.replace(/-([0-9a-fA-F]{4,7})"(?!:)/g, (_, suffix) => `-<suffix#${number(suffix)}>"`));
 };
+
+const NOISE = {
+  'name-suffix': numberSuffixes,
+  'timestamp-name': (texts) => texts.map(stripHexNumbers),
+  'poll-count': (texts) => collapseAll(texts),
+  order: (texts) => texts.map(stripNumbers).sort(),
+};
+
+const classesOf = (entry) => (entry === undefined ? [] : [entry].flat());
+
+function noiseNormalised(classes, texts) {
+  return Object.entries(NOISE).reduce((current, [name, rewrite]) => (classes.includes(name) ? rewrite(current) : current), texts);
+}
 
 export function lineDiff(base, slice) {
   const table = Array.from({ length: base.length + 1 }, () => new Array(slice.length + 1).fill(0));
@@ -99,9 +118,9 @@ function compareRequests(base, slice, { register, wires }, test) {
   const diff = lineDiff(baseTexts, sliceTexts);
   if (sameLists(baseTexts, sliceTexts)) return { outcome: 'identical', diff: [] };
 
-  const noise = NOISE[register.get(test)];
-  if (noise !== undefined && noise(baseTexts, sliceTexts)) {
-    return { outcome: 'register', reason: `the noise register names this test as ${register.get(test)}`, diff };
+  const classes = classesOf(register.get(test)).filter((name) => name in NOISE);
+  if (classes.length > 0 && sameLists(noiseNormalised(classes, baseTexts), noiseNormalised(classes, sliceTexts))) {
+    return { outcome: 'register', reason: `the noise register names this test as ${classes.join(' and ')}`, diff };
   }
 
   const differences = allowedDifferences(baseEntries, sliceEntries, wires);
