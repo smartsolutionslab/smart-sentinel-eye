@@ -1,0 +1,6 @@
+{
+  "method": "POST",
+  "path": "/layouts",
+  "absentEqualsNull": ["grid"],
+  "verbatim": ["elements"]
+}

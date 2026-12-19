@@ -1,0 +1,365 @@
+// Guard for scripts/request-log-compare.mjs: the comparison of two CI runs' request logs.
+//
+// A run is a directory holding integration-test-results-<n>-of-4/ for n = 1-4, laid out as
+// `gh run download` writes it: a trx and request-log/shard-<n>.jsonl under tests/Integration.Tests/TestResults/.
+// Shard 1's trx is scripts/fixtures/request-log/integration.sample.trx, trimmed from a real artifact
+// (see that directory's README for the run id).
+//
+// Shapes these tests fix, because the program did not exist when they were written:
+//   - result.tests[] entries carry `test` (method full name) and `outcome` (one of OUTCOMES);
+//   - options.noiseRegister and options.wireDirectory name the two committed inputs;
+//   - a test's last line is `{ "end": true, "test", "invocation", "unscoped" }`.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test, { after } from 'node:test';
+
+import { OUTCOMES, compareRuns, summarise } from './request-log-compare.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, 'request-log-compare.mjs');
+const fixtures = path.join(here, 'fixtures', 'request-log');
+const sampleTrx = path.join(fixtures, 'integration.sample.trx');
+const registerWithEntries = path.join(fixtures, 'noise-register.json');
+const emptyRegister = path.join(fixtures, 'empty-noise-register.json');
+const wireDirectory = path.join(fixtures, 'wire');
+
+const classPrefix = 'SmartSentinelEye.Integration.Tests';
+const camera = `${classPrefix}.CameraCatalog.ChangeCameraAddressIntegrationTests.Correcting_the_address_stores_it_and_advances_the_version`;
+const wall = `${classPrefix}.LayoutComposition.WallEndpointsTests.US1_6_Switching_to_the_scene_already_showing_is_a_no_op`;
+const realm = `${classPrefix}.Identity.RealmImportMirrorTests.A_test_sides_client_id_const_names_exactly_one_realm_client`;
+const alpha = `${classPrefix}.Shard2.AlphaTests.Does_alpha`;
+const beta = `${classPrefix}.Shard3.BetaTests.Does_beta`;
+const gamma = `${classPrefix}.Shard4.GammaTests.Does_gamma`;
+
+const shardOf = new Map([[camera, 1], [wall, 1], [realm, 1], [alpha, 2], [beta, 3], [gamma, 4]]);
+const invocationsOf = new Map([[realm, [1, 2]]]);
+
+const scratch = mkdtempSync(path.join(tmpdir(), 'request-log-compare-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+let counter = 0;
+const freshDirectory = () => {
+  const directory = path.join(scratch, String(counter++));
+  mkdirSync(directory, { recursive: true });
+  return directory;
+};
+
+function request(overrides = {}) {
+  return {
+    method: 'POST',
+    path: '/layouts',
+    query: '',
+    target: 'layout-composition-api',
+    contentType: 'application/json',
+    headers: { authorization: 'jwt:operator' },
+    body: { name: 'wall' },
+    ...overrides,
+  };
+}
+
+function lineOf(test, invocation, seq, fields) {
+  const { rawBody, ...rest } = fields;
+  const text = JSON.stringify({ test, invocation, seq, ...rest, ...(rawBody === undefined ? {} : { body: '__BODY__' }) });
+  return rawBody === undefined ? text : text.replace('"__BODY__"', rawBody);
+}
+
+function endLine(test, invocation) {
+  return JSON.stringify({ end: true, test, invocation, unscoped: 0 });
+}
+
+function linesFor(test, requestsByTest) {
+  return (invocationsOf.get(test) ?? [1]).flatMap((invocation) => {
+    const requests = requestsByTest[test] ?? [request({ path: `/${test.split('.').pop()}` })];
+    return [...requests.map((fields, index) => lineOf(test, invocation, index + 1, fields)), endLine(test, invocation)];
+  });
+}
+
+function trxFor(tests, outcomes) {
+  const results = tests.map((name, index) => {
+    const outcome = outcomes[name] ?? 'Passed';
+    return `<UnitTestResult executionId="e${index}" testId="t${index}" testName="${name}" outcome="${outcome}" />`;
+  });
+  const definitions = tests.map((name, index) => {
+    const separator = name.lastIndexOf('.');
+    return `<UnitTest name="${name}" id="t${index}"><Execution id="e${index}" />`
+      + `<TestMethod className="${name.slice(0, separator)}" name="${name.slice(separator + 1)}" /></UnitTest>`;
+  });
+  return '<?xml version="1.0" encoding="utf-8"?>'
+    + '<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">'
+    + `<Results>${results.join('')}</Results><TestDefinitions>${definitions.join('')}</TestDefinitions></TestRun>`;
+}
+
+/**
+ * Writes one run. `requests` overrides a test's requests by method name; `failed` lists tests whose trx outcome is
+ * Failed (shards 2-4 only, shard 1 carries the real sample); `omitLog` and `omitShard` drop a log or a whole shard;
+ * `extraLine` appends a raw line to shard 2's log.
+ */
+function writeRun(directory, { requests = {}, failed = [], omitLog = [], omitShard = [], omitTest = [], extraLine } = {}) {
+  for (const shard of [1, 2, 3, 4]) {
+    if (omitShard.includes(shard)) continue;
+
+    const shardDirectory = path.join(directory, `integration-test-results-${shard}-of-4`);
+    const results = path.join(shardDirectory, 'tests', 'Integration.Tests', 'TestResults');
+    mkdirSync(path.join(results, 'request-log'), { recursive: true });
+
+    const tests = [...shardOf].filter(([, owner]) => owner === shard).map(([name]) => name);
+    if (shard === 1) {
+      copyFileSync(sampleTrx, path.join(results, 'integration.trx'));
+    } else {
+      writeFileSync(path.join(results, 'integration.trx'), trxFor(tests, Object.fromEntries(failed.map((name) => [name, 'Failed']))));
+    }
+
+    if (omitLog.includes(shard)) continue;
+
+    const lines = tests.filter((name) => !omitTest.includes(name)).flatMap((name) => linesFor(name, requests));
+    if (shard === 2 && extraLine !== undefined) lines.push(extraLine);
+    writeFileSync(path.join(results, 'request-log', `shard-${shard}.jsonl`), `${lines.join('\n')}\n`);
+  }
+  return directory;
+}
+
+const options = { noiseRegister: emptyRegister, wireDirectory };
+
+function compare(baseSpec = {}, sliceSpec = {}, extra = {}) {
+  return compareRuns(writeRun(freshDirectory(), baseSpec), writeRun(freshDirectory(), sliceSpec), { ...options, ...extra });
+}
+
+const outcomeOf = (result, name) => result.tests.find((entry) => entry.test === name)?.outcome;
+
+test('the outcome classes are the five the merge decision reads', () => {
+  assert.deepEqual([...OUTCOMES], ['identical', 'register', 'allowed', 'different', 'incomplete']);
+});
+
+test('two runs that sent the same requests are identical and exit 0', () => {
+  const result = compare();
+
+  assert.equal(outcomeOf(result, camera), 'identical');
+  assert.equal(outcomeOf(result, alpha), 'identical');
+  assert.deepEqual(result.counts, { identical: result.tests.length, register: 0, allowed: 0, different: 0, incomplete: 0 });
+  assert.equal(result.exitCode, 0);
+  assert.ok(result.tests.length >= 6, `every test of the four shards is joined, saw ${result.tests.length}`);
+});
+
+test('every row of a theory is joined, so one method reports each invocation', () => {
+  const result = compare();
+
+  assert.equal(result.tests.filter((entry) => entry.test === realm).length, 2);
+});
+
+test('consecutive duplicate requests are collapsed before comparing, so a poll count is not a difference', () => {
+  const polled = [request({ method: 'GET', path: '/layouts/x', body: undefined })];
+  const polledTwice = [...polled, ...polled, ...polled];
+
+  const result = compare({ requests: { [alpha]: polled } }, { requests: { [alpha]: polledTwice } });
+
+  assert.equal(outcomeOf(result, alpha), 'identical');
+  assert.equal(result.exitCode, 0);
+});
+
+test('a test the noise register names as order is compared as a multiset and reported as register', () => {
+  const first = request({ path: '/a' });
+  const second = request({ path: '/b' });
+
+  const result = compare(
+    { requests: { [wall]: [first, second] } },
+    { requests: { [wall]: [second, first] } },
+    { noiseRegister: registerWithEntries },
+  );
+
+  assert.equal(outcomeOf(result, wall), 'register');
+  assert.equal(result.counts.register, 1);
+  assert.equal(result.exitCode, 0);
+});
+
+test('the same reordering without a register entry is different', () => {
+  const first = request({ path: '/a' });
+  const second = request({ path: '/b' });
+
+  const result = compare({ requests: { [alpha]: [first, second] } }, { requests: { [alpha]: [second, first] } });
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+  assert.equal(result.exitCode, 1);
+});
+
+test('a test the register names as poll-count collapses every duplicate, not only consecutive ones', () => {
+  const poll = request({ method: 'GET', path: '/poll', body: undefined });
+  const write = request({ path: '/write' });
+
+  const result = compare(
+    { requests: { [camera]: [poll, write] } },
+    { requests: { [camera]: [poll, write, poll] } },
+    { noiseRegister: registerWithEntries },
+  );
+
+  assert.equal(outcomeOf(result, camera), 'register');
+});
+
+test('an absent member against null is allowed when the endpoint has a wire file', () => {
+  const absent = request({ body: { name: 'wall' } });
+  const explicitNull = request({ body: { name: 'wall', grid: null } });
+
+  const result = compare({ requests: { [alpha]: [absent] } }, { requests: { [alpha]: [explicitNull] } });
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+  assert.equal(result.counts.allowed, 1);
+  assert.equal(result.exitCode, 0);
+});
+
+test('an absent member against null is different when no wire file covers the endpoint', () => {
+  const absent = request({ body: { name: 'wall' } });
+  const explicitNull = request({ body: { name: 'wall', grid: null } });
+
+  const result = compare(
+    { requests: { [alpha]: [absent] } },
+    { requests: { [alpha]: [explicitNull] } },
+    { wireDirectory: freshDirectory() },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('members sent in another order are allowed outside the verbatim members', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ body: { name: 'wall', columns: 3 } })] } },
+    { requests: { [alpha]: [request({ body: { columns: 3, name: 'wall' } })] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+});
+
+test('members sent in another order inside a verbatim member are different', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ body: { name: 'wall', elements: { a: 1, b: 2 } } })] } },
+    { requests: { [alpha]: [request({ body: { name: 'wall', elements: { b: 2, a: 1 } } })] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('0.5 against 0.50 is different, because numbers are compared by their text', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ rawBody: '{"opacity":0.5}' })] } },
+    { requests: { [alpha]: [request({ rawBody: '{"opacity":0.50}' })] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+  assert.equal(result.exitCode, 1);
+});
+
+test('a header a refactor added is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [request()] } },
+    { requests: { [alpha]: [request({ headers: { authorization: 'jwt:operator', 'x-fab': 'fab-1' } })] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+  assert.equal(result.counts.different, 1);
+  assert.equal(result.exitCode, 1);
+});
+
+test('a request the slice no longer sent is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ path: '/a' }), request({ path: '/b' })] } },
+    { requests: { [alpha]: [request({ path: '/a' })] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+  assert.equal(result.exitCode, 1);
+});
+
+test('a test present in one log only is different and named', () => {
+  const result = compare({}, { omitTest: [gamma] });
+
+  assert.equal(outcomeOf(result, gamma), 'different');
+  assert.equal(result.exitCode, 1);
+  assert.ok(summarise(result).includes(gamma), 'the summary names the test');
+});
+
+test('a test that failed in one run is incomplete and exits 2', () => {
+  const result = compare({}, { failed: [beta] });
+
+  assert.equal(outcomeOf(result, beta), 'incomplete');
+  assert.equal(result.counts.incomplete, 1);
+  assert.equal(result.exitCode, 2);
+});
+
+test('a missing shard log exits 2', () => {
+  const result = compare({}, { omitLog: [3] });
+
+  assert.equal(result.exitCode, 2);
+});
+
+test('a missing shard artifact exits 2', () => {
+  const result = compare({ omitShard: [4] }, {});
+
+  assert.equal(result.exitCode, 2);
+});
+
+test('a malformed log line exits 2', () => {
+  const result = compare({}, { extraLine: '{"test": not json' });
+
+  assert.equal(result.exitCode, 2);
+});
+
+test('a difference outranks an incomplete test, so the exit code is 1', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ path: '/a' })] } },
+    { requests: { [alpha]: [request({ path: '/changed' })] }, failed: [beta] },
+  );
+
+  assert.equal(result.counts.different >= 1 && result.counts.incomplete >= 1, true);
+  assert.equal(result.exitCode, 1);
+});
+
+test('the summary counts every outcome and lists the tests that are not identical', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ path: '/a' })] } },
+    { requests: { [alpha]: [request({ path: '/changed' })] } },
+  );
+
+  const summary = summarise(result);
+
+  assert.ok(summary.includes(alpha), 'the changed test is listed');
+  assert.ok(!summary.includes(beta), 'an identical test is not listed');
+  for (const outcome of OUTCOMES) {
+    assert.ok(summary.includes(outcome), `the summary has a count for ${outcome}`);
+  }
+});
+
+function run(base, slice, extraArguments = []) {
+  return spawnSync(process.execPath, [script, base, slice, ...extraArguments], { encoding: 'utf8' });
+}
+
+test('invoked on two directories it exits 0 for identical runs', () => {
+  const out = path.join(freshDirectory(), 'out');
+
+  const outcome = run(writeRun(freshDirectory()), writeRun(freshDirectory()), ['--out', out]);
+
+  assert.equal(outcome.status, 0, outcome.stderr);
+});
+
+test('invoked on two directories it exits 1 for a difference, prints the summary and writes diff.txt', () => {
+  const out = path.join(freshDirectory(), 'out');
+  const base = writeRun(freshDirectory(), { requests: { [alpha]: [request({ path: '/a' })] } });
+  const slice = writeRun(freshDirectory(), { requests: { [alpha]: [request({ path: '/changed' })] } });
+
+  const outcome = run(base, slice, ['--out', out]);
+
+  assert.equal(outcome.status, 1, outcome.stderr);
+  assert.ok(outcome.stdout.includes(alpha), outcome.stdout);
+  assert.ok(existsSync(path.join(out, 'diff.txt')), 'diff.txt is written');
+  assert.ok(readFileSync(path.join(out, 'diff.txt'), 'utf8').includes('/changed'));
+});
+
+test('invoked on two directories it exits 2 for a missing shard', () => {
+  const out = path.join(freshDirectory(), 'out');
+
+  const outcome = run(writeRun(freshDirectory()), writeRun(freshDirectory(), { omitLog: [2] }), ['--out', out]);
+
+  assert.equal(outcome.status, 2, outcome.stderr);
+});
