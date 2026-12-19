@@ -39,7 +39,9 @@ branch gets found in hours rather than at the end of a run.
 
 **When a watcher reports, act on it immediately — mid-issue is fine for
 a merge.** Green → merge, close, card to Done, **`agent:ready` off the
-issue**, remove the worktree and `git branch -D` the local branch. Red →
+issue**, remove the worktree and `git branch -D` the local branch. An
+issue labelled `merge:request-log` also needs a clean request-log
+comparison first (`/next-issue` §7, ADR-0195 §7). Red →
 **finish the issue in hand first**, then retry once with the CI log, then
 block. Never abandon a phase mid-flight to chase a red build.
 
@@ -81,8 +83,9 @@ than from memory:
 gh pr list --state open --json number,headRefName,statusCheckRollup
 ```
 
-An open PR whose checks have concluded green is a merge nobody made.
-Settle those before taking a new issue.
+An open PR whose checks have concluded green is a merge nobody made,
+unless its issue is labelled `merge:request-log` and its comparison has
+not run clean (`/next-issue` §7). Settle those before taking a new issue.
 
 ## Stopping
 

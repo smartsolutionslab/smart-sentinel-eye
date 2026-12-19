@@ -277,6 +277,24 @@ CI classifies a PR against its own base branch. A stacked PR whose base
 branch has no PR of its own never got a full run, so a green `backend`
 bucket on the child says nothing about the unreviewed parent commits.
 
+**An issue labelled `merge:request-log` needs more than green**
+(ADR-0195 §7: a PR that moves integration-test request bodies). Once
+`verdict` is green, run
+
+```sh
+node scripts/request-log-compare.mjs --pr <PR> --out <dir>
+```
+
+post its summary on the PR, and act on its exit code:
+- **0**, clean: merge as under *Green* below.
+- **1**, *different*: do not merge. Comment the summary and
+  `<dir>/diff.txt` on the issue, and block it as under *Blocked*, with
+  **no retry**. A difference is evidence that behaviour moved, and no
+  rule may be adjusted to clear it.
+- **2**, *incomplete*: complete the input it names once and run it
+  again. That is a rebase onto `develop`, or waiting for or dispatching
+  the base run. A second **2** blocks.
+
 - **Green** → merge **immediately**, even mid-phase on another issue:
   `gh pr merge <PR> --rebase --admin --delete-branch`, then confirm the
   issue actually closed, then move the board card to **Done**

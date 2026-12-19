@@ -12,6 +12,9 @@ CI*). The green condition is unchanged
 **Amended by:** ADR-0194 (2026-12-10) — "CI has passed" means the PR run's `verdict` check is green on the head SHA; the run covers
 what the diff reaches, and a full run on `develop` covers the rest. A red `develop` stops the lane's merges, and the lane never changes
 branch protection. In force from the spec 506 PRs that change the lane's briefs.
+**Amended by:** ADR-0195 (2026-12-19) — an issue labelled `merge:request-log` (a PR that moves integration-test request bodies)
+merges only when its `verdict` is green **and** its request-log comparison is clean. A *different* result blocks the issue without a
+retry (ADR-0195 §7).
 
 **Supersedes:** —
 **Superseded by:** —
