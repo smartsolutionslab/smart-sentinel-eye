@@ -1,3 +1,71 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "test": "SmartSentinelEye.Integration.Tests.Identity.RotateRevokeRaceIntegrationTests.A_revoke_racing_a_first_rotation_never_leaves_a_revoked_integration_with_an_enabled_client",
+      "class": "order",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.LayoutComposition.TileSpanIntegrationTests.A_full_3x3_of_single_tiles_is_accepted_at_the_new_cap",
+      "class": "order",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.Identity.RevokedTokenRefusedIntegrationTests.A_revoked_kiosks_token_is_refused_on_CameraCatalog_and_WHEP_while_a_control_kiosk_stays_admitted",
+      "class": "poll-count",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.Identity.RotateRevokeRaceIntegrationTests.A_revoke_racing_a_secret_roll_never_leaves_a_usable_secret_behind",
+      "class": [
+        "order",
+        "poll-count"
+      ],
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.LayoutComposition.EditRevisionIntegrationTests.Publishing_a_new_revision_atomically_archives_the_previous_Published_revision",
+      "class": "name-suffix",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.LayoutComposition.EditRevisionIntegrationTests.Reverting_a_Published_revision_brings_it_back_to_Draft",
+      "class": "name-suffix",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.LayoutComposition.LayoutNameUniquenessIntegrationTests.Two_layout_names_differing_only_in_case_are_distinct_chains",
+      "class": "name-suffix",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.OverlayDesigner.OverlayNameUniquenessIntegrationTests.Two_overlay_names_differing_only_in_case_are_distinct_chains",
+      "class": "name-suffix",
+      "runs": [
+        50501446097,
+        50503739916
+      ]
+    }
+  ]
 }
