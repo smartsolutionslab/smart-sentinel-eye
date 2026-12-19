@@ -363,3 +363,95 @@ test('invoked on two directories it exits 2 for a missing shard', () => {
 
   assert.equal(outcome.status, 2, outcome.stderr);
 });
+
+// Control findings (runs 50501446097 against 50503739916): the name-suffix class and a list of classes in one entry.
+const registerOf = (...entries) => {
+  const file = path.join(freshDirectory(), 'noise-register.json');
+  writeFileSync(file, JSON.stringify({ entries: entries.map(([name, noise]) => ({ test: name, class: noise, runs: [111111, 222222] })) }));
+  return file;
+};
+
+const named = (name) => request({ body: { name } });
+
+test('a test the register names as name-suffix compares a trailing hex suffix as a value numbered by first appearance, ignoring case', () => {
+  const result = compare(
+    { requests: { [alpha]: [named('lay-case-5172212'), named('LAY-CASE-5172212')] } },
+    { requests: { [alpha]: [named('lay-case-f4ddc1f'), named('LAY-CASE-F4DDC1F')] } },
+    { noiseRegister: registerOf([alpha, 'name-suffix']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+  assert.equal(result.exitCode, 0);
+});
+
+test('a name-suffix test with a changed prefix is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [named('Line-Edit-cb60d0')] } },
+    { requests: { [alpha]: [named('Line-Revert-7219')] } },
+    { noiseRegister: registerOf([alpha, 'name-suffix']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('a name-suffix test with a changed prefix case is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [named('LAY-CASE-f4ddc1f')] } },
+    { requests: { [alpha]: [named('lay-case-f4ddc1f')] } },
+    { noiseRegister: registerOf([alpha, 'name-suffix']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('two suffixes that were one value in the base and two in the slice are different', () => {
+  const result = compare(
+    { requests: { [alpha]: [named('Line-Edit-cb60d0'), named('Line-Edit-cb60d0')] } },
+    { requests: { [alpha]: [named('Line-Edit-7219a1'), named('Line-Edit-5c2e90')] } },
+    { noiseRegister: registerOf([alpha, 'name-suffix']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('the same suffix change without a register entry is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [named('Line-Edit-cb60d0')] } },
+    { requests: { [alpha]: [named('Line-Edit-7219a1')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+const first = request({ path: '/a' });
+const second = request({ path: '/b' });
+const poll = request({ method: 'GET', path: '/poll', body: undefined });
+const orderAndPollCount = [
+  { requests: { [alpha]: [first, second, poll] } },
+  { requests: { [alpha]: [poll, second, first, poll] } },
+];
+
+test('order and poll-count differences in one test are register when the entry lists both classes', () => {
+  const result = compare(...orderAndPollCount, { noiseRegister: registerOf([alpha, ['order', 'poll-count']]) });
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+});
+
+test('order and poll-count differences in one test are different when the entry lists only one of them', () => {
+  for (const only of [['order'], ['poll-count']]) {
+    const result = compare(...orderAndPollCount, { noiseRegister: registerOf([alpha, only]) });
+
+    assert.equal(outcomeOf(result, alpha), 'different', `listing only ${only[0]}`);
+  }
+});
+
+// Guard, green today: the list is an addition, the single string stays valid.
+test('a single string class keeps working beside the list form', () => {
+  const result = compare(
+    { requests: { [alpha]: [first, second] } },
+    { requests: { [alpha]: [second, first] } },
+    { noiseRegister: registerOf([alpha, 'order']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+});
