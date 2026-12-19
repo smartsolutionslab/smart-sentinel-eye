@@ -4,15 +4,15 @@
 
 **Created**: 2026-12-18
 
-**Status**: Phase 1 approved on 2026-12-19, with the merge rule decided at the same time (§12, Q5). Phase 2 is in
-[plan.md](./plan.md), which made the small corrections listed in its last section. Judgement calls are marked
-**[J1]**-**[J9]**, assumptions **[ASSUMPTION]**.
+**Status**: Phase 1 approved on 2026-12-19, with the merge rule decided at the same time (§12, Q5). Phase 2 approved on
+2026-12-19: [plan.md](./plan.md) as written, ADR-0195 Accepted, and the plan's Q1-Q3 answered as recommended. Phase 3 is in
+[tasks.md](./tasks.md). Judgement calls are marked **[J1]**-**[J9]**, assumptions **[ASSUMPTION]**.
 
 **Input**: "Refactor the unit, integration and e2e tests, and build helpers for test data." The human decided at the start:
 this spec covers **`tests/Integration.Tests` only**; Domain/Application builders, e2e helpers and frontend fixtures each get
 their own spec later. After gates 1-3 the slices run in the **autonomous lane** (ADR-0144).
 
-**Lane for this document**: supervised (ADR-0037). No `tasks.md` until the Phase 2 gate.
+**Lane for this document**: supervised (ADR-0037). The slices: US0 supervised, the rest in the autonomous lane (§0).
 
 **Phase 4a colour**, declared per story:
 - **US1-US4: characterisation.** Test code is the code under change, so "the covering tests pass unmodified" cannot hold
@@ -39,8 +39,8 @@ their own spec later. After gates 1-3 the slices run in the **autonomous lane** 
   and a test-name inventory. ADR-0162 §6 states the same evidence for e2e. §5 adds one element that neither needed: proof that
   the **request bodies** did not move.
 
-**New ADR needed**: **yes, and the autonomous lane cannot start without it** (Q4, §0). It is **ADR-0195**, Proposed with the
-plan. ADR-0054 covers the builders. Nothing
+**New ADR needed**: **yes, and the autonomous lane cannot start without it** (Q4, §0). It is **ADR-0195**, Accepted at the
+Phase 2 gate. ADR-0054 covers the builders. Nothing
 covers where an integration **setup helper** lives, when to extract one, or what it may assert. ADR-0162 decides exactly that
 for e2e. The lane will apply such rules about a dozen times without supervision and may not write an ADR itself (ADR-0144).
 
@@ -62,7 +62,8 @@ Three conditions gate the lane. Each one applies at a different point.
 
    The lane may not write an ADR (ADR-0144). A slice that hits a case the ADR does not decide is blocked, not improvised.
 2. **Before any slice after US0 gets `agent:ready`, US0 is merged and its post-merge control is clean.** Every later slice's
-   base must already record requests. Without that there is no base log to compare against (§5.5).
+   base must already record requests. Without that there is no base log to compare against (§5.5). US0 itself runs in the
+   supervised lane and never carries `agent:ready` (gate 2).
 3. **The lane checks the comparison itself** (decided on 2026-12-19, §12 Q5). For every slice of US1-US4:
    - after the slice's `verdict` is green, the orchestrator runs the comparison program on the parent's run and the slice's
      run;
@@ -1028,6 +1029,11 @@ comparison restarts against the new parent's run (§5.5).
   - 10 MQTT payloads; the other 2 are held raw.
 
   Where a copy's checks differ, its call site keeps them. The per-copy table is in the plan.
+
+  **Except four copies that only CI-excluded tests reach** (gate 2, plan Q3). Each keeps its own send and check and takes a
+  builder body: the `DefineVariableAsync` copies in `Automation/AcceptToDecideLatencyTests.cs`, `FirstEventSplitTests.cs` and
+  `FirstPublishPerTypeTests.cs`, and the `RegisterAsync` copy in `StreamDistribution/StreamHealthTransitionTests.cs` (plan,
+  residual R-9).
 - **SC-004**: At most 61 pins, all green. Counterfactuals M1-M5 each turn the build or a pin red.
 - **SC-005**: For every slice:
   - the assertion inventory is byte-identical;
@@ -1038,7 +1044,8 @@ comparison restarts against the new parent's run (§5.5).
   - US5's scanner, its tests and its allow-list files in `tests/Architecture.Tests/`;
   - US0's two lines in `.github/workflows/ci.yml`, and its comparison program under `scripts/`.
 
-  The ADR lands separately, at Phase 2, in `docs/adr/`.
+  The ADR lands separately, at Phase 2, in `docs/adr/`. So do ADR-0144's amended-by line and the lane-brief paragraphs in
+  `.claude/commands/next-issue.md` and `deliver-board.md` (gate 2, plan Q1).
 - **SC-007**: "A published layout" goes from about 20 lines per copy to one call. "A camera body" goes from 4-5 lines to one
   builder expression.
 - **SC-008**: For every slice of US1-US4, the comparison against its parent's run reports **0** tests as different, with the
