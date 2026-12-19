@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 namespace SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 
 [Trait("Category", "FixtureLogic")]
+[Collection(RequestLogVariableIsolation.Name)]
 public sealed class RequestLogControlFindingsTests : IDisposable
 {
     private const string Rig = "RequestLogRig.ScopedMethod";
