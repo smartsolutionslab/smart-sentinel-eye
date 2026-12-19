@@ -24,7 +24,7 @@ const numberSuffixes = (texts) => {
 const NOISE = {
   'name-suffix': numberSuffixes,
   'timestamp-name': (texts) => texts.map(stripHexNumbers),
-  'poll-count': (texts) => collapseAll(texts),
+  'poll-count': (texts) => collapseAll(texts.map(stripNumbers)),
   order: (texts) => texts.map(stripNumbers).sort(),
 };
 
