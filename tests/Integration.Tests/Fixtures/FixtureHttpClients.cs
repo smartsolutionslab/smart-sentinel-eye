@@ -18,21 +18,27 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures;
 /// </summary>
 internal static class FixtureHttpClients
 {
-    internal static void Configure(IHttpClientBuilder http)
-    {
-        Ensure.That(http).IsNotNull();
-
-        // ADR-0143's narrowing lives inside AddServiceDefaults, which no test
-        // project calls. Unless the fixture applies it here, its clients keep the
-        // library's own predicate, which reads the outcome and never the method —
-        // so a POST is retried exactly like a GET (#2129).
-        http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
-    }
+    internal static void Configure(IHttpClientBuilder http) =>
+        Configure(http, RequestLogSink.FromEnvironment());
 
     internal static void Configure(
         IHttpClientBuilder http,
         RequestLogSink? sink)
     {
         Ensure.That(http).IsNotNull();
+
+        // Outermost, so a retried request is recorded once.
+        if (sink is not null)
+        {
+            http.AddHttpMessageHandler(services => new RequestRecordingHandler(
+                sink,
+                services.GetService<DistributedApplicationModel>()));
+        }
+
+        // ADR-0143's narrowing lives inside AddServiceDefaults, which no test
+        // project calls. Unless the fixture applies it here, its clients keep the
+        // library's own predicate, which reads the outcome and never the method —
+        // so a POST is retried exactly like a GET (#2129).
+        http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
     }
 }
