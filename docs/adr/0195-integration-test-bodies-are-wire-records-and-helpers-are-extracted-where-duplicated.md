@@ -1,11 +1,11 @@
 # ADR-0195: Integration-Test Bodies Are Test-Local Wire Records, and Helpers Are Extracted Only Where Duplicated
 
-**Status:** **Proposed**
+**Status:** **Accepted** (owner, 2026-12-19, at spec 534's Plan gate)
 **Date:** 2026-12-19
 **Supersedes:** —
 **Superseded by:** —
-**Amends (on acceptance):** ADR-0144, the merge condition, only for PRs that
-move integration-test request bodies (§7)
+**Amends:** ADR-0144, the merge condition, only for PRs that move
+integration-test request bodies (§7)
 **Relates to:** ADR-0054 (hand-written fluent builders; applied, not
 restated), ADR-0162 (the e2e counterpart), ADR-0103 (the Aspire fixture),
 ADR-0109 (contention files), ADR-0139 / constitution §Testing (refactors stay
@@ -210,10 +210,11 @@ payload came to be hand-serialised in twelve more places.
   lands in `tests/Integration.Tests/Fixtures/RequestLog/`, the comparison
   program in `scripts/request-log-compare.mjs` with a `node --test` guard in
   the existing `test:guards` glob, and the guard in `tests/Architecture.Tests`.
-- **On acceptance**, and before the first such slice is enrolled: ADR-0144
-  gains an "Amended by: ADR-0195" line; `.claude/commands/next-issue.md` §7
-  gains one paragraph (an issue labelled `merge:request-log` merges only when
-  the comparison is clean, and is handled as in §7 otherwise); the label is
-  created.
+- **Landed with the acceptance**: ADR-0144's "Amended by: ADR-0195" line, and
+  one paragraph in `.claude/commands/next-issue.md` §7 (an issue labelled
+  `merge:request-log` merges only when the comparison is clean, and is handled
+  as in §7 otherwise), with a pointer to it from `deliver-board.md`. The label
+  is created before the first such slice is enrolled. Spec 534's US0 slice,
+  which builds the recorder and the program, runs in the supervised lane.
 - ADR-0054 is not edited. This ADR applies it to Integration.Tests and restates
   none of it.
