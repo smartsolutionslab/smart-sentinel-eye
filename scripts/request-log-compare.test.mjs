@@ -514,3 +514,55 @@ test('a poll-count test whose polls changed apart from their role numbers is dif
 
   assert.equal(outcomeOf(result, alpha), 'different');
 });
+
+// Control round 2 (runs 50507862176 against 50510239725): random camera addresses collide, so the recorder numbers an octet role differently.
+const addressed = (url, path = '/cameras') => request({ path, body: { name: 'Cam-<hex8#7>', rtspUrl: url } });
+const differencesOf = (result, name) => result.tests.find((entry) => entry.test === name)?.differences ?? [];
+
+test('requests that differ only in the number of an octet role are allowed and name the octet role, with no register entry', () => {
+  const result = compare(
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#4>/h264')] } },
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h264')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+  assert.ok(differencesOf(result, alpha).some((difference) => difference.includes('octet')), differencesOf(result, alpha).join('\n'));
+  assert.equal(result.exitCode, 0);
+});
+
+// Guards, green today: only the number of an octet role is relaxed.
+test('a changed address prefix beside octet roles is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h264')] } },
+    { requests: { [alpha]: [addressed('rtsp://10.0.6.<octet#1>/h264')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('a changed path after an octet role is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h264')] } },
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h265')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('one more camera request in the slice is different even when its octet is numbered', () => {
+  const result = compare(
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h264')] } },
+    { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h264'), addressed('rtsp://10.0.5.<octet#2>/h264')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an id role renumbered in the same request as an octet role is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ body: { owner: '<id#1>', rtspUrl: 'rtsp://10.0.5.<octet#4>/h264' } })] } },
+    { requests: { [alpha]: [request({ body: { owner: '<id#2>', rtspUrl: 'rtsp://10.0.5.<octet#1>/h264' } })] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
