@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "test": "SmartSentinelEye.Integration.Tests.LayoutComposition.WallEndpointsTests.US1_6_Switching_to_the_scene_already_showing_is_a_no_op",
+      "class": "order",
+      "runs": [111111, 222222]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.CameraCatalog.ChangeCameraAddressIntegrationTests.Correcting_the_address_stores_it_and_advances_the_version",
+      "class": "poll-count",
+      "runs": [111111, 222222]
+    }
+  ]
+}
