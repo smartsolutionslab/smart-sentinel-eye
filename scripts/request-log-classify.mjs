@@ -21,9 +21,12 @@ const numberSuffixes = (texts) => {
   return texts.map((text) => text.replace(/-([0-9a-fA-F]{4,7})"(?!:)/g, (_, suffix) => `-<suffix#${number(suffix)}>"`));
 };
 
+const withoutIfMatchValues = (text) => text.replace(/"if-match":"(?:[^"\\]|\\.)*"/g, '"if-match":"<value>"');
+
 const NOISE = {
   'name-suffix': numberSuffixes,
   'timestamp-name': (texts) => texts.map(stripHexNumbers),
+  'if-match-value': (texts) => texts.map(withoutIfMatchValues),
   'poll-count': (texts) => collapseAll(texts.map(stripNumbers)),
   order: (texts) => texts.map(stripNumbers).sort(),
 };
