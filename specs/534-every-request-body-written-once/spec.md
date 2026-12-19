@@ -4,15 +4,15 @@
 
 **Created**: 2026-12-18
 
-**Status**: The four gate-1 questions were answered on 2026-12-19 (§12), and no clarification marker remains. This revision
-records the answers and waits at the Phase 1 gate for confirmation. Judgement calls are marked **[J1]**-**[J9]**, assumptions
-**[ASSUMPTION]**.
+**Status**: Phase 1 approved on 2026-12-19, with the merge rule decided at the same time (§12, Q5). Phase 2 is in
+[plan.md](./plan.md), which made the small corrections listed in its last section. Judgement calls are marked
+**[J1]**-**[J9]**, assumptions **[ASSUMPTION]**.
 
 **Input**: "Refactor the unit, integration and e2e tests, and build helpers for test data." The human decided at the start:
 this spec covers **`tests/Integration.Tests` only**; Domain/Application builders, e2e helpers and frontend fixtures each get
 their own spec later. After gates 1-3 the slices run in the **autonomous lane** (ADR-0144).
 
-**Lane for this document**: supervised (ADR-0037), Phase 1 only. No `plan.md`, no `tasks.md`.
+**Lane for this document**: supervised (ADR-0037). No `tasks.md` until the Phase 2 gate.
 
 **Phase 4a colour**, declared per story:
 - **US1-US4: characterisation.** Test code is the code under change, so "the covering tests pass unmodified" cannot hold
@@ -39,7 +39,8 @@ their own spec later. After gates 1-3 the slices run in the **autonomous lane** 
   and a test-name inventory. ADR-0162 §6 states the same evidence for e2e. §5 adds one element that neither needed: proof that
   the **request bodies** did not move.
 
-**New ADR needed**: **yes, and the autonomous lane cannot start without it** (Q4, §0). ADR-0054 covers the builders. Nothing
+**New ADR needed**: **yes, and the autonomous lane cannot start without it** (Q4, §0). It is **ADR-0195**, Proposed with the
+plan. ADR-0054 covers the builders. Nothing
 covers where an integration **setup helper** lives, when to extract one, or what it may assert. ADR-0162 decides exactly that
 for e2e. The lane will apply such rules about a dozen times without supervision and may not write an ADR itself (ADR-0144).
 
@@ -60,13 +61,16 @@ Three conditions gate the lane. Each one applies at a different point.
    - the end state is held by the ratchet guard (Q3).
 
    The lane may not write an ADR (ADR-0144). A slice that hits a case the ADR does not decide is blocked, not improvised.
-2. **Before any slice after US0 gets `agent:ready`, US0 is merged.** Every later slice's base must already record requests.
-   Without that there is no base log to compare against (§5.5).
-3. **Every slice of US1-US4 states its merge condition on its issue**: green CI **and** a clean request-log comparison
-   (FR-014).
-   - By default the lane merges a parked PR as soon as it is green (CLAUDE.md, *The autonomous lane*). Without the condition on
-     the issue, a PR would merge before anyone read its comparison.
-   - If the lane's watcher cannot run the comparison before merging, phase 7 of these slices runs supervised.
+2. **Before any slice after US0 gets `agent:ready`, US0 is merged and its post-merge control is clean.** Every later slice's
+   base must already record requests. Without that there is no base log to compare against (§5.5).
+3. **The lane checks the comparison itself** (decided on 2026-12-19, §12 Q5). For every slice of US1-US4:
+   - after the slice's `verdict` is green, the orchestrator runs the comparison program on the parent's run and the slice's
+     run;
+   - the slice merges only if the comparison is clean;
+   - otherwise the slice gets `agent:blocked`, with the comparison's output on its issue.
+
+   The lane's brief (`.claude/commands/next-issue.md` §7) merges on green today. It must carry this rule before the first such
+   slice is enrolled (plan, *The merge condition*).
 
 ---
 
@@ -677,18 +681,19 @@ until every difference is explained by a **named** class:
 
 **Where the log goes.**
 - The recorder writes only when an environment variable names a file. Local runs and the Docker-free step write nothing.
-- The integration-shards job sets that variable to `TestResults/request-log/shard-<n>.jsonl`, and adds the path to the existing
-  `integration-test-results-<n>-of-4` upload (`ci.yml:462-496`).
+- The integration-shards job sets that variable to `tests/Integration.Tests/TestResults/request-log/shard-<n>.jsonl`, beside
+  the trx, and adds the path to the existing `integration-test-results-<n>-of-4` upload (`ci.yml:462-496`).
   - That is two lines of `ci.yml`, owned by US0.
   - The `--filter` lines that `IntegrationTestSelectionTests` parses are not touched.
-- Lines are held in memory and written when the fixture is disposed, so no file I/O sits on a request's path. A run that hangs
-  loses its log, but such a run is red anyway.
+- A test's lines are held in memory and appended when the test ends, after its last request and outside every measured
+  window, so no file I/O sits on a request's path. A run that hangs loses only the hung test's lines, and such a run is red
+  anyway.
 
 **How two logs are compared.**
 - A committed comparison program reads both runs' logs. It also reads the same N1-N3 allow-list file the pins read, so the two
   proofs cannot disagree about what is allowed.
-- The plan picks the program's form. The candidate is a .NET 10 file-based program under `scripts/`, because it needs no
-  project and no package [J9].
+- It is a Node script, `scripts/request-log-compare.mjs`, with a `node --test` guard. The plan chose it over the .NET 10
+  file-based program this spec first proposed [J9].
 - For each test that passed in both runs (according to the trx), it reports one of four outcomes:
   1. **identical**, after collapsing consecutive duplicates;
   2. **allowed**: differences of class N1-N3 only, each listed;
@@ -698,8 +703,8 @@ until every difference is explained by a **named** class:
 - A test that did not pass in both runs is re-run, not compared.
 
 **When it runs.** The slice's log exists only once its PR's CI run has finished. So the comparison runs when that run is green,
-as part of the merge decision (FR-014). Its summary is posted to the PR: the count per outcome, and every test that is not
-identical.
+as part of the merge decision (FR-014), and the lane runs it (§0). Its summary is posted to the PR: the count per outcome, and
+every test that is not identical.
 
 **Which runs it compares, and what that costs.**
 - **The base** is the CI run of the slice head's **parent** on `develop`. A push to `develop` always runs the full suite
@@ -853,9 +858,8 @@ The test project file is not a contention file: Q1 = (a) adds no project referen
    - the two `ci.yml` lines;
    - the comparison program under `scripts/`.
 
-   No other slice edits these, with one exception. A slice that meets a run-random value with no role adds the role to the
-   normaliser under US0's rule (§5.5), backed by same-commit evidence. That slice then owns the normaliser and the register
-   for its batch, and no slice beside it may add a role.
+   No other slice edits these. A slice that meets a run-random value with no role is blocked by its comparison (§0). The role
+   is then added on its own, in the supervised lane, with same-commit evidence (§5.5). It never lands in the PR it would clear.
 1. **US1's first slice is the foundation of the pins and runs alone, after US0.** It creates:
    - `tests/Integration.Tests/Builders/` (ADR-0054's location);
    - the canonical comparer and the pin base;
@@ -977,8 +981,8 @@ comparison restarts against the new parent's run (§5.5).
   - no change to how the fixture boots or to its clients' resilience. US0 adds one handler ahead of the resilience handler,
     and `FixtureRetryPolicyTests` pass unmodified;
   - no fix of any defect found on the way: F1, F2 and F7 are follow-ups.
-- **FR-011**: Each slice owns exactly the files §8 assigns it. The foundation slice of the pins (US1) touches the shard filter,
-  once.
+- **FR-011**: Each slice owns exactly the files §8 assigns it. Two slices touch a shard filter, once each, and both add a
+  namespace clause: US0 for its own Docker-free tests, and US1 for `Builders/` (plan, *Shard filters*).
 - **FR-012**: The phase-4a evidence is quoted in each PR.
   - Each slice of US1-US4 is **characterisation**. Its PR quotes:
     - the row-A pins passing on the base;
@@ -997,10 +1001,13 @@ comparison restarts against the new parent's run (§5.5).
   - It normalises by role, at write time (§5.5). No raw token, secret, key or identifier reaches the file.
   - A role or noise-register entry is added only with evidence from a same-commit control.
 - **FR-014**: A slice of US1-US4 merges only when **both** of these hold:
-  - CI is green;
-  - a request-log comparison against its parent's run reports no test as *different* (§5.5).
+  - its `verdict` is green;
+  - the request-log comparison against its parent's run is clean: no test *different*, and every test compared (§5.5).
 
-  This is stricter than the lane's default of merging on green. It is therefore written on every slice's issue (§0).
+  The lane runs the comparison itself once the `verdict` is green (§0, decided 2026-12-19). A comparison that is not clean
+  blocks the slice with `agent:blocked` and the comparison's output. It is not retried, and no rule is adjusted to clear it.
+  A comparison that could not run, because an input is missing, is completed once and run again (plan, *The merge
+  condition*).
 - **FR-015**: US5's guard is a text scanner with an exact ratchet per file, and one allow-list file per test folder. Every
   folder slice lowers its own folder's file in the same PR.
 
@@ -1050,6 +1057,7 @@ The human answered the first draft's four questions. Each answer is applied wher
 | Q2 | Is the Docker-free evidence enough, or should every slice also carry stack-level evidence? | Also compare request logs | US0; §5.5; FR-013, FR-014; SC-008 |
 | Q3 | Should the end state be enforced? | Yes, with a guard | US5; FR-015; SC-009 |
 | Q4 | Should the helper rules be recorded as an ADR before the lane starts? | Yes, a short ADR first | §0; written at Phase 2, in the supervised lane |
+| Q5 | Who checks the comparison before a slice merges? (asked at the gate-1 review) | The lane, after green; unclean blocks | §0; FR-014; ADR-0195 |
 
 Q2 went against the draft's recommendation. The draft argued two things:
 - **A request log is noisy by construction.** §5.5 answers this with role-based normalisation and a same-commit control.
@@ -1065,7 +1073,7 @@ Q2 went against the draft's recommendation. The draft argued two things:
 | F3 | Typing `LayoutRequests.PatchAsync`/`OverlayRequests.PatchAsync`'s `object body` parameter | Changes 16 call sites' signatures for no wire difference | After US3, if wanted |
 | F4 | Keycloak-admin and MediaMTX bodies (24) | Third-party contracts, already centralised in `RealmProbe` | None proposed |
 | F5 | Domain/Application builders, e2e helpers, frontend DTO fixtures | The human's decision: one spec per layer | Later specs |
-| F6 | The ~218 private helpers beyond the duplicated families in SC-003 | Below the second-caller threshold, which is their file's business (ADR-0162 §3 by analogy) | None |
+| F6 | The ~218 private helpers beyond the duplicated families in SC-003. Most have one file; 13 same-name families span two or more (plan, *Families left alone*) | Their bodies move to builders (SC-001). Their sends stay: the threshold governs new code and the named families, and does not mandate rewriting the rest (ADR-0162 §3) | None |
 | F7 | 5 sliced `CreateVersion7()` names keep only their timestamp (§5.5). `IngestBackpressureIntegrationTests.cs:38` keeps 8 hex digits, which change about once a minute, so two such names made close together are equal | Changing the slice changes the names sent, so it is a behaviour change | Its own issue, if a test is seen to flake on it |
 
 ## 14. Judgement calls
@@ -1094,7 +1102,8 @@ Q2 went against the draft's recommendation. The draft argued two things:
   - What it buys: no token or secret leaves the runner, and the comparison is close to a plain diff.
   - What it costs: a new role needs both runs again, because the raw values were never kept.
 - **[J9]** The comparison runs outside CI, at merge time, not as a CI job. A CI job would need another run's artifacts, and so
-  more `ci.yml` than two lines. The plan may revisit this if the lane's watcher cannot run the comparison (§0).
+  more `ci.yml` than two lines. The lane runs it (§0). The plan chose Node over a .NET file-based program, because
+  `scripts/` already holds artifact readers of this kind with `node --test` guards.
 
 ## 15. Assumptions
 
