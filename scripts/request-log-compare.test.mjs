@@ -455,3 +455,62 @@ test('a single string class keeps working beside the list form', () => {
 
   assert.equal(outcomeOf(result, alpha), 'register');
 });
+
+// Control findings (runs 50501446097 against 50503739916): every poll creates a camera, so each poll text carries a new role number.
+const numberedPolls = (count, { path: pollPath = '/cameras', prefix = 'cam' } = {}) => Array.from(
+  { length: count },
+  (_, index) => request({ method: 'POST', path: pollPath, body: { path: `${prefix}-<id#${11 + index}>` } }),
+);
+
+test('a poll-count test whose polls carry the next role number each time is register when only the number of polls differs', () => {
+  const result = compare(
+    { requests: { [alpha]: numberedPolls(3) } },
+    { requests: { [alpha]: numberedPolls(5) } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+});
+
+// Guard, green today: the widening must not make the class a free pass.
+test('numbered polls that differ in count are different without a register entry', () => {
+  const result = compare(
+    { requests: { [alpha]: numberedPolls(3) } },
+    { requests: { [alpha]: numberedPolls(5) } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+// Guard, green today.
+test('a poll-count test whose non-poll request changed its path is different even when the polls are numbered', () => {
+  const result = compare(
+    { requests: { [alpha]: [first, ...numberedPolls(3)] } },
+    { requests: { [alpha]: [request({ path: '/changed' }), ...numberedPolls(5)] } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+// Guard, green today.
+test('a poll-count test whose non-poll request changed its method is different even when the polls are numbered', () => {
+  const result = compare(
+    { requests: { [alpha]: [first, ...numberedPolls(3)] } },
+    { requests: { [alpha]: [request({ path: '/a', method: 'PUT' }), ...numberedPolls(5)] } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+// Guard, green today: only the digits are ignored, not the text around them.
+test('a poll-count test whose polls changed apart from their role numbers is different', () => {
+  const result = compare(
+    { requests: { [alpha]: numberedPolls(3) } },
+    { requests: { [alpha]: numberedPolls(5, { prefix: 'dev' }) } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
