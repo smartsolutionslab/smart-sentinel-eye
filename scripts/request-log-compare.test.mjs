@@ -640,3 +640,36 @@ test('an if-match-value test whose request changed another header is different',
 
   assert.equal(outcomeOf(result, alpha), 'different');
 });
+
+// Control round 4 (runs 50526537524 against 50528792253): a name suffix and an octet collision varied in one test.
+const layoutThenCamera = (name, url) => [named(name), named(name.toUpperCase()), addressed(url)];
+
+test('a name-suffix test whose requests also differ in an octet number is register', () => {
+  const result = compare(
+    { requests: { [alpha]: layoutThenCamera('lay-case-d5d5f9f', 'rtsp://10.0.5.<octet#2>/h264') } },
+    { requests: { [alpha]: layoutThenCamera('lay-case-1d2fa46', 'rtsp://10.0.5.<octet#1>/h264') } },
+    { noiseRegister: registerOf([alpha, 'name-suffix']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+});
+
+// Guards, green today.
+test('the same suffix and octet change without a register entry is different', () => {
+  const result = compare(
+    { requests: { [alpha]: layoutThenCamera('lay-case-d5d5f9f', 'rtsp://10.0.5.<octet#2>/h264') } },
+    { requests: { [alpha]: layoutThenCamera('lay-case-1d2fa46', 'rtsp://10.0.5.<octet#1>/h264') } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('a name-suffix test whose octet request also changed its address prefix is different', () => {
+  const result = compare(
+    { requests: { [alpha]: layoutThenCamera('lay-case-d5d5f9f', 'rtsp://10.0.5.<octet#2>/h264') } },
+    { requests: { [alpha]: layoutThenCamera('lay-case-1d2fa46', 'rtsp://10.0.6.<octet#1>/h264') } },
+    { noiseRegister: registerOf([alpha, 'name-suffix']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
