@@ -1,3 +1,4 @@
+using SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 using SmartSentinelEye.ServiceDefaults.Resilience;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -26,5 +27,12 @@ internal static class FixtureHttpClients
         // library's own predicate, which reads the outcome and never the method —
         // so a POST is retried exactly like a GET (#2129).
         http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
+    }
+
+    internal static void Configure(
+        IHttpClientBuilder http,
+        RequestLogSink? sink)
+    {
+        Ensure.That(http).IsNotNull();
     }
 }
