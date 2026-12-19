@@ -1,12 +1,12 @@
 # Tasks 534: Integration tests write every request body once, typed, and show it unchanged
 
 **Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **ADR**: ADR-0195 (Accepted 2026-12-19) |
-**Issues**: #FEATURE (feature-level), and one issue per slice, #S0 to #S11. No per-task issues.
+**Issues**: #3493 (feature-level), and one issue per slice, #3494 to #3505. No per-task issues.
 
-**Placeholders.** `#FEATURE` and `#S0`…`#S11` stand for issue numbers that do not exist yet. T002 files the issues and T003
+**Placeholders.** `#3493` and `#3494`…`#3505` stand for issue numbers that do not exist yet. T002 files the issues and T003
 replaces the placeholders in this file, in this branch, before its PR opens.
 
-**Board.** The phase-3 gate is that #FEATURE is on Project #13. This agent creates no issue, label or board card. T001-T002 do,
+**Board.** The phase-3 gate is that #3493 is on Project #13. This agent creates no issue, label or board card. T001-T002 do,
 and the orchestrator runs them.
 
 **Two lanes** (gate 2, Q2):
@@ -60,7 +60,7 @@ those tasks **before** the test-writer, in the order below.
 - a new package, a suppression, an analyzer change, a lowered threshold, or `--no-verify`.
 
 **Ticking.** No slice edits this file during the run, because the slices of a batch would all hold it. Progress lives on
-#FEATURE's checklist and on the board. S11's PR ticks every task in this file (T106).
+#3493's checklist and on the board. S11's PR ticks every task in this file (T106).
 
 Legend:
 - `[P]`: owns files disjoint from every other `[P]` slice of its batch (ADR-0109, plan *Disjointness*).
@@ -77,7 +77,7 @@ Each slice's tasks name these instead of restating them.
   sh specs/534-every-request-body-written-once/assertions.sh <file> > <scratch>/<name>.base.inv
   shasum -a 256 <scratch>/<name>.base.inv <scratch>/<name>.after.inv
   ```
-  The two inventories must be byte-identical, with one exception, the **consolidation rule** [OPEN-1]:
+  The two inventories must be byte-identical, with one exception, the **consolidation rule** (decided at the Phase 3 gate):
   - A file in which a private copy is replaced by a call to a shared helper may differ only by **removals**.
   - Every removed line must appear in that copy's E6 check inventory.
   - The helper's file gains exactly that check inventory, once.
@@ -146,7 +146,7 @@ Each slice's tasks name these instead of restating them.
   `S11.md`.
   - Line 1 of each draft is the title, and line 2 is its labels. The body starts at line 4.
   - The order matters: the lane takes the oldest eligible issue first (`/next-issue` §0).
-  - Substitute each placeholder as its issue exists. When all twelve slices are filed, edit #FEATURE's checklist.
+  - Substitute each placeholder as its issue exists. When all twelve slices are filed, edit #3493's checklist.
   - Add all 13 to Project #13 with status Todo. Then verify with `--limit 2000`.
   - **No draft carries `agent:ready`**, and none is added here.
 - [ ] **T003** In this branch, replace every placeholder in this file with its issue number. Commit
@@ -168,7 +168,7 @@ Each slice's tasks name these instead of restating them.
 
   A slice enrolled early is cut from a `develop` that lacks the builder it reuses, and its build fails.
 
-## S0 (US0): the recorder and the comparison program — #S0, supervised
+## S0 (US0): the recorder and the comparison program — #3494, supervised
 
 **Owns**:
 - `Fixtures/FixtureHttpClients.cs` and new `Fixtures/RequestLog/**`;
@@ -267,7 +267,7 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
   - the shard guard's `OK: <n> tests, covered exactly once each across 4 shards.` line. A timed-out guard (#3480) is not an
     `OK`: re-run it.
 
-  The body says `Part of #FEATURE`. Depends on T008-T011.
+  The body says `Part of #3493`. Depends on T008-T011.
 - [ ] **T013** [US0] (human; orchestrator runs the commands) **The control** (plan *S0, The control*):
   1. Run `gh workflow run ci.yml --ref test/<S0>-request-log` on the PR's head.
   2. When both runs are green, run `node scripts/request-log-compare.mjs --runs <pr-run> <dispatch-run> --out <dir>`.
@@ -290,13 +290,13 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
   - Rebase any parked branch afterwards (CLAUDE.md). Depends on T014-T016.
 - [ ] **T018** [US0] (human; orchestrator runs the commands) **Post-merge control** (spec §0 item 2).
   - Compare the `develop` push run of S0's merge commit with S0's last PR run, using `--runs`.
-  - **Exit 0** → post the summary on #FEATURE, and T004 may enrol S1.
+  - **Exit 0** → post the summary on #3493, and T004 may enrol S1.
   - **Otherwise**, the role or register entry it needs lands as its own supervised PR. Repeat this task on that PR's merge
     commit.
 
   Depends on T017.
 
-## S1 (US1): the pin harness and cameras — #S1
+## S1 (US1): the pin harness and cameras — #3495
 
 **Owns**:
 - new `Builders/WireEquivalence/**` and `Builders/CameraCatalog/**`;
@@ -377,10 +377,10 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
   - T029;
   - the PR run's shard-guard `OK` line.
 
-  It names the CI-excluded tests touched: none. It says `Closes #S1`, `Part of #FEATURE`, and T019-T031. Depends on T029.
+  It names the CI-excluded tests touched: none. It says `Closes #3495`, `Part of #3493`, and T019-T031. Depends on T029.
 - [ ] **T031** [US1] (orchestrator) **MC**, then post E5 for `CameraCatalog` on the PR. Depends on T030.
 
-## S2 (US5): the guard — #S2
+## S2 (US5): the guard — #3496
 
 **Owns**: `tests/Architecture.Tests/IntegrationRequestBodyScanner.cs`, `IntegrationRequestBodyTests.cs`, and the 15 files
 `IntegrationRequestBodyAllowList.<Folder>.cs` (14 folders and the project root). Nothing under `tests/Integration.Tests/`.
@@ -421,11 +421,11 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
   - `CameraCatalog/` and `Fixtures/LayoutRequests.cs` have no entry after S1.
   - **Gate**: the real-tree fact is green. Depends on T035.
 - [ ] **T037** [US5] (orchestrator) **PR.** Its body quotes T034's red, T035's real-tree failure and the green. It says
-  `Closes #S2`, `Part of #FEATURE`, and T032-T038. Depends on T036.
+  `Closes #3496`, `Part of #3493`, and T032-T038. Depends on T036.
 - [ ] **T038** [US5] (orchestrator) **Merge on green** (`/next-issue` §7). S2 carries no `merge:request-log`, because it
   changes no file under `tests/Integration.Tests/`. Depends on T037.
 
-## S3 (US2): layouts, walls, and the first consolidated helpers — #S3
+## S3 (US2): layouts, walls, and the first consolidated helpers — #3497
 
 **Owns**:
 - `Builders/LayoutComposition/**`;
@@ -482,10 +482,10 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
   - E1, E2 and E6, one table per family;
   - T047.
 
-  It names the CI-excluded tests touched: none. It says `Closes #S3`, `Part of #FEATURE`, and T039-T049. Depends on T047.
+  It names the CI-excluded tests touched: none. It says `Closes #3497`, `Part of #3493`, and T039-T049. Depends on T047.
 - [ ] **T049** [US2] (orchestrator) **MC**, then E5 for `LayoutComposition`. Depends on T048.
 
-## S4 [P] (US3): OverlayDesigner — #S4, batch A
+## S4 [P] (US3): OverlayDesigner — #3498, batch A
 
 **Owns**:
 - `Builders/OverlayDesigner/EditOverlayDraft*`, and new pins for overlay-create shapes S3 did not pin;
@@ -510,10 +510,10 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
   - No send or check moves, so there is no E6 and no E7.
   - **Gate**: E1 byte-identical, and E2 holds. Lower allow-lists OverlayDesigner and Fixtures. Depends on T052.
 - [ ] **T054** [P] [US3] (orchestrator) **PR.** Its body quotes T051, E1 and E2. CI-excluded tests touched: none. It says
-  `Closes #S4`, `Part of #FEATURE`, and T050-T055. Depends on T053.
+  `Closes #3498`, `Part of #3493`, and T050-T055. Depends on T053.
 - [ ] **T055** [P] [US3] (orchestrator) **MC**, then E5 for `OverlayDesigner`. Depends on T054.
 
-## S5 [P] (US3): StreamDistribution and ApiGateway — #S5, batch A
+## S5 [P] (US3): StreamDistribution and ApiGateway — #3499, batch A
 
 **Owns**: `Builders/StreamDistribution/**`, `StreamDistribution/**`, `ApiGateway/**`, and allow-lists StreamDistribution and
 ApiGateway.
@@ -543,10 +543,10 @@ ApiGateway.
   - `Stopping_the_RTSP_source_…`;
   - `Restarting_the_RTSP_source_…`.
 
-  It says `Closes #S5`, `Part of #FEATURE`, and T056-T062. Depends on T060.
+  It says `Closes #3499`, `Part of #3493`, and T056-T062. Depends on T060.
 - [ ] **T062** [P] [US3] (orchestrator) **MC**, then E5 for `StreamDistribution` and `ApiGateway`. Depends on T061.
 
-## S6 [P] (US3): EventIngestion — #S6, batch A
+## S6 [P] (US3): EventIngestion — #3500, batch A
 
 **Owns**:
 - `Builders/EventIngestion/**` (six endpoints) and `Builders/Identity/RotateWebhookIntegration*`;
@@ -582,10 +582,10 @@ ApiGateway.
 - [ ] **T068** [P] [US3] (orchestrator, from the engineer's commits) **E7** on `scratch/534-S6-breaks`, for `IngestManualAsync`.
   Quote it, then delete the branch. Depends on T067.
 - [ ] **T069** [P] [US3] (orchestrator) **PR.** Its body quotes T064, E1, E2, E6 and T068. It names the CI-excluded test touched:
-  `A_revocation_committed_while_the_broker_is_down_…`. It says `Closes #S6`, `Part of #FEATURE`, and T063-T070. Depends on T068.
+  `A_revocation_committed_while_the_broker_is_down_…`. It says `Closes #3500`, `Part of #3493`, and T063-T070. Depends on T068.
 - [ ] **T070** [P] [US3] (orchestrator) **MC**, then E5 for `EventIngestion`. Depends on T069.
 
-## S7 [P] (US3): Identity — #S7, batch B
+## S7 [P] (US3): Identity — #3501, batch B
 
 **Owns**:
 - `Builders/Identity/RegisterDevice*` and `Builders/Automation/CreateRule*`;
@@ -613,10 +613,10 @@ ApiGateway.
 - [ ] **T077** [P] [US3] (orchestrator, from the engineer's commits) **E7** on `scratch/534-S7-breaks`, for `RegisterDeviceAsync`.
   Quote it, then delete the branch. Depends on T076.
 - [ ] **T078** [P] [US3] (orchestrator) **PR.** Its body quotes T072, E1, E2, E6 and T077. CI-excluded tests touched: none. It
-  says `Closes #S7`, `Part of #FEATURE`, and T071-T079. Depends on T077.
+  says `Closes #3501`, `Part of #3493`, and T071-T079. Depends on T077.
 - [ ] **T079** [P] [US3] (orchestrator) **MC**, then E5 for `Identity`. Depends on T078.
 
-## S8 [P] (US3): SystemVariables — #S8, batch B
+## S8 [P] (US3): SystemVariables — #3502, batch B
 
 **Owns**: `Builders/SystemVariables/**`, `SystemVariables/**`, `Fixtures/VariableRequests.cs`, and allow-lists SystemVariables
 and Fixtures.
@@ -644,11 +644,11 @@ and Fixtures.
 - [ ] **T085** [P] [US3] (orchestrator, from the engineer's commits) **E7** on `scratch/534-S8-breaks`, for `DefineAsync`. Quote
   it, then delete the branch. Depends on T084.
 - [ ] **T086** [P] [US3] (orchestrator) **PR.** Its body quotes T081, E1, E2, E6 and T085. It names the CI-excluded tests
-  touched: `The_push_path_survives_a_restart` and `The_snapshot_path_survives_a_restart`. It says `Closes #S8`,
-  `Part of #FEATURE`, and T080-T087. Depends on T085.
+  touched: `The_push_path_survives_a_restart` and `The_snapshot_path_survives_a_restart`. It says `Closes #3502`,
+  `Part of #3493`, and T080-T087. Depends on T085.
 - [ ] **T087** [P] [US3] (orchestrator) **MC**, then E5 for `SystemVariables`. Depends on T086.
 
-## S9 (US3): Automation — #S9
+## S9 (US3): Automation — #3503
 
 **Owns**: `Builders/Automation/DryRunRule*`, `Automation/**` except the MQTT payload line, and allow-list Automation.
 
@@ -679,10 +679,10 @@ and Fixtures.
   - `Where_the_first_events_seconds_go`;
   - `Whether_the_cost_is_paid_once_per_message_type`.
 
-  It says `Closes #S9`, `Part of #FEATURE`, and T088-T094. Depends on T092.
+  It says `Closes #3503`, `Part of #3493`, and T088-T094. Depends on T092.
 - [ ] **T094** [US3] (orchestrator) **MC**, then E5 for `Automation`. Depends on T093.
 
-## S10 (US3): the sweep, ServiceDefaults, AuditObservability and the Fixtures test classes — #S10
+## S10 (US3): the sweep, ServiceDefaults, AuditObservability and the Fixtures test classes — #3504
 
 **Owns**: `ServiceDefaults/**`, `AuditObservability/**`, `Fixtures/LogTailDeliversIntegrationTests.cs`, and allow-lists
 ServiceDefaults, AuditObservability and Fixtures.
@@ -702,11 +702,11 @@ ServiceDefaults, AuditObservability and Fixtures.
   - In `LogTailDeliversIntegrationTests.cs:271`, only the body expression changes (D9).
   - **Gate**: E1 (with the consolidation rule) and E2 hold. Lower the three allow-lists. Depends on T097.
 - [ ] **T099** [US3] (orchestrator) **PR.** Its body quotes T096, E1, E2 and E6. It names the CI-excluded test touched:
-  `A_restarted_resource_keeps_delivering_to_its_log_tail`. It says `Closes #S10`, `Part of #FEATURE`, and T095-T100.
+  `A_restarted_resource_keeps_delivering_to_its_log_tail`. It says `Closes #3504`, `Part of #3493`, and T095-T100.
   Depends on T098.
 - [ ] **T100** [US3] (orchestrator) **MC**, then E5 for `ServiceDefaults`, `AuditObservability` and `Fixtures`. Depends on T099.
 
-## S11 (US4): MQTT payloads, and the end state — #S11
+## S11 (US4): MQTT payloads, and the end state — #3505
 
 **Owns**:
 - `Builders/EventIngestion/PlantEventPayload*`;
@@ -751,9 +751,9 @@ ServiceDefaults, AuditObservability and Fixtures.
   - `Where_the_first_events_seconds_go`;
   - `Accept_to_decide_p95_stays_within_the_automation_leg_budget`, through `PlantFloor.Payload`.
 
-  The request log does not see MQTT, so MC here shows only that no HTTP request moved. The body says `Closes #S11`,
-  `Closes #FEATURE`, and T101-T108. Depends on T106.
-- [ ] **T108** [US4] (orchestrator) **MC**, then E5 for `EventIngestion` and `Automation`. Close #FEATURE if `Closes` did not.
+  The request log does not see MQTT, so MC here shows only that no HTTP request moved. The body says `Closes #3505`,
+  `Closes #3493`, and T101-T108. Depends on T106.
+- [ ] **T108** [US4] (orchestrator) **MC**, then E5 for `EventIngestion` and `Automation`. Close #3493 if `Closes` did not.
   Depends on T107.
 
 ## Dependencies and parallelism
@@ -783,7 +783,16 @@ T001 → T002 → T003 (this branch merges)
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 4 | 14 | 13 | 7 | 11 | 6 | 7 | 8 | 9 | 8 | 7 | 6 | 8 | 108 |
 
-## Open at the Phase 3 gate
+## Decided at the Phase 3 gate (2026-12-19)
+
+The owner approved this file and the issue drafts, and answered OPEN-1 to OPEN-3 as recommended. Issues #3493 to #3505 are filed.
+
+- **OPEN-1: the consolidation rule applies.** Assertions may move into a shared helper under E1's rule. Spec §5.2 now says so.
+- **OPEN-2: the orchestrator dispatches S1 and S2 in this file's order**, with a skeleton commit before the test-writer and, for S1, a second test-writer round. No brief changes.
+- **OPEN-3: `CLAUDE.md` carries a pointer** to ADR-0195 §7 beside "Green merges immediately".
+
+The text below is the record as it stood at the gate.
+
 
 - **[OPEN-1] The assertion inventory cannot be byte-identical where a copy moves into a helper that asserts.** Spec §5.2 says
   every migrated file's inventory is byte-identical. But a `PublishedLayoutAsync` copy's two `EnsureSuccessStatusCode()`

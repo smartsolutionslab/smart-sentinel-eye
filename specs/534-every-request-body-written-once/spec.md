@@ -5,8 +5,9 @@
 **Created**: 2026-12-18
 
 **Status**: Phase 1 approved on 2026-12-19, with the merge rule decided at the same time (§12, Q5). Phase 2 approved on
-2026-12-19: [plan.md](./plan.md) as written, ADR-0195 Accepted, and the plan's Q1-Q3 answered as recommended. Phase 3 is in
-[tasks.md](./tasks.md). Judgement calls are marked **[J1]**-**[J9]**, assumptions **[ASSUMPTION]**.
+2026-12-19: [plan.md](./plan.md) as written, ADR-0195 Accepted, and the plan's Q1-Q3 answered as recommended. Phase 3 approved on
+2026-12-19: [tasks.md](./tasks.md), the consolidation rule (§5.2), the tasks.md dispatch order for S1 and S2, and a
+CLAUDE.md pointer to ADR-0195 §7. Judgement calls are marked **[J1]**-**[J9]**, assumptions **[ASSUMPTION]**.
 
 **Input**: "Refactor the unit, integration and e2e tests, and build helpers for test data." The human decided at the start:
 this spec covers **`tests/Integration.Tests` only**; Domain/Application builders, e2e helpers and frontend fixtures each get
@@ -342,7 +343,7 @@ Scenario: a body from the builder sends what the anonymous body sent (happy path
   When the site builds the same body with the camera body builder, passing the same two expressions
   Then the camera pin is green: the builder's JSON is wire-equivalent (§5.1) to the anonymous original
   And every test in the class reports Passed in the slice's CI trx
-  And the file's assertion inventory is byte-identical to the base
+  And the file's assertion inventory is byte-identical to the base, or differs only under §5.2's consolidation rule
 
 Scenario: a misspelled member no longer compiles (compile-time drift)
   Given a test author writes rtspUri where the wire member is rtspUrl
@@ -574,7 +575,9 @@ principal that changed. §5.5 covers that.
 
 Specs 137 and 227 used this, and it is reused unchanged: `specs/227-one-copy-of-the-failure-diagnosis/assertions.sh`.
 - Every statement containing `.Should`, whitespace-collapsed, per migrated file, hashed. It is **byte-identical** before and
-  after.
+  after, with one exception decided at the Phase 3 gate, the **consolidation rule**: a file in which a private copy is replaced
+  by a call to a shared helper may differ only by removals, every removed line must appear in that copy's §5.3 check
+  inventory, and the helper's file gains exactly that inventory, once.
 - The plan extends the extractor to `EnsureSuccessStatusCode()` and `Assert.` statements, and states the extension, because a
   setup check is an assertion too (§2.3).
 - **No normalisation is allowed** (spec 227 plan, line 182). A changed hash **blocks** the slice; the engineer does not
@@ -960,7 +963,7 @@ comparison restarts against the new parent's run (§5.5).
 
   The request-log comparison (§5.5) observes this on the stack, where the recorder can reach.
 - **FR-005**: Assertions are unchanged.
-  - The assertion inventory of every migrated file is byte-identical (§5.2).
+  - The assertion inventory of every migrated file is byte-identical, or differs only under the consolidation rule (§5.2).
   - A helper copy is replaced by a shared helper only when its request sequence and check inventory equal the helper's
     (§5.3). Otherwise the site keeps its own check.
   - No check is loosened or tightened.
@@ -1036,7 +1039,7 @@ comparison restarts against the new parent's run (§5.5).
   residual R-9).
 - **SC-004**: At most 61 pins, all green. Counterfactuals M1-M5 each turn the build or a pin red.
 - **SC-005**: For every slice:
-  - the assertion inventory is byte-identical;
+  - the assertion inventory is byte-identical, or differs only under the consolidation rule (§5.2);
   - the test list is identical, plus the new tests;
   - every test in the migrated classes reports `Passed` in the slice head's four trx, as it did in the base run's.
 - **SC-006**: `git diff --stat` across all slices touches only:
