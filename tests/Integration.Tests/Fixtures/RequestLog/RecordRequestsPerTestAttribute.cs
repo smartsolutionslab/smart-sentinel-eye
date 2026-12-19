@@ -64,7 +64,7 @@ internal sealed class RecordRequestsPerTestAttribute : BeforeAfterTestAttribute
         line["invocation"] = scope.Invocation;
         line["method"] = request.Method;
         line["path"] = roles.Apply(request.Uri.AbsolutePath);
-        line["query"] = roles.Apply(request.Uri.Query.TrimStart('?'));
+        line["query"] = roles.Query(request.Uri.Query.TrimStart('?'));
         line["seq"] = request.Sequence;
         line["target"] = RequestLogTargets.Resolve(handler.Model, request.Uri);
         line["test"] = scope.Test;

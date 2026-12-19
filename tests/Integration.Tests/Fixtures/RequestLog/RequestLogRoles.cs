@@ -20,6 +20,9 @@ internal sealed partial class RequestLogRoles
     [GeneratedRegex(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?")]
     private static partial Regex Instant();
 
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$")]
+    private static partial Regex WholeInstant();
+
     // The dashed form comes first, so an all-zero identifier is kept whole instead of being read as a hex run.
     [GeneratedRegex(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{8,}")]
     private static partial Regex HexRun();
@@ -50,6 +53,13 @@ internal sealed partial class RequestLogRoles
 
     internal string IdempotencyKey(string value) => Role("key", value);
 
+    internal string Query(string query)
+    {
+        Ensure.That(query).IsNotNull();
+
+        return string.Join('&', query.Split('&').Select(QueryParameter));
+    }
+
     internal string Apply(string value)
     {
         Ensure.That(value).IsNotNull();
@@ -68,6 +78,25 @@ internal sealed partial class RequestLogRoles
         JsonValue scalar when scalar.TryGetValue<string>(out var text) => JsonValue.Create(Apply(text)),
         _ => node?.DeepClone(),
     };
+
+    private string QueryParameter(string parameter)
+    {
+        var equals = parameter.IndexOf('=', StringComparison.Ordinal);
+        if (equals < 0)
+        {
+            return Apply(parameter);
+        }
+
+        var name = parameter[..equals];
+        var value = Uri.UnescapeDataString(parameter[(equals + 1)..]);
+
+        if (name == "cursor")
+        {
+            return $"{name}={Role("cursor", value)}";
+        }
+
+        return WholeInstant().IsMatch(value) ? $"{name}={Role("instant", value)}" : Apply(parameter);
+    }
 
     private JsonObject Rewrite(JsonObject properties)
     {
