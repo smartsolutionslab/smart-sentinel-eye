@@ -88,7 +88,15 @@ function describeBody(base, slice, wire, memberPath, differences) {
   }
 }
 
+// Test camera addresses draw their last octet at random, so two runs may number a repeated octet differently.
+const withoutOctetNumbers = (text) => text.replace(/<octet#\d+>/g, '<octet#>');
+
 function allowedPair(base, slice, wires) {
+  const [baseText, sliceText] = [stringify(base), stringify(slice)];
+  if (baseText !== sliceText && withoutOctetNumbers(baseText) === withoutOctetNumbers(sliceText)) {
+    return [`${base.get('method')} ${base.get('path')}: octet role numbers differ`];
+  }
+
   if (stringify(base.without('body')) !== stringify(slice.without('body'))) return null;
   const [baseBody, sliceBody] = [base.get('body'), slice.get('body')];
   if (stringify(baseBody) === stringify(sliceBody)) return [];
