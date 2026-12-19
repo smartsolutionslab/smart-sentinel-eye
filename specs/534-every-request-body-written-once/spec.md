@@ -4,8 +4,9 @@
 
 **Created**: 2026-12-18
 
-**Status**: Draft for the Phase 1 gate. **Four `[NEEDS CLARIFICATION]` markers remain** (§11). Each one changes the
-design, and each one carries a recommendation. Judgement calls are marked **[J1]**-**[J6]**, assumptions **[ASSUMPTION]**.
+**Status**: The four gate-1 questions were answered on 2026-12-19 (§12), and no clarification marker remains. This revision
+records the answers and waits at the Phase 1 gate for confirmation. Judgement calls are marked **[J1]**-**[J9]**, assumptions
+**[ASSUMPTION]**.
 
 **Input**: "Refactor the unit, integration and e2e tests, and build helpers for test data." The human decided at the start:
 this spec covers **`tests/Integration.Tests` only**; Domain/Application builders, e2e helpers and frontend fixtures each get
@@ -13,9 +14,11 @@ their own spec later. After gates 1-3 the slices run in the **autonomous lane** 
 
 **Lane for this document**: supervised (ADR-0037), Phase 1 only. No `plan.md`, no `tasks.md`.
 
-**Phase 4a colour**: **characterisation**, for every slice of US1-US4. Test code is the code under change, so "the covering
-tests pass unmodified" cannot hold literally. §5 defines the evidence that replaces it. US5 exists only if Q3 is answered yes,
-and its guard is **red** (new behaviour: a build that passes today fails afterwards).
+**Phase 4a colour**, declared per story:
+- **US1-US4: characterisation.** Test code is the code under change, so "the covering tests pass unmodified" cannot hold
+  literally. §5 defines the evidence that replaces it.
+- **US0 (the request recorder) and US5 (the guard): red.** Both add behaviour that does not exist today: a log that gets
+  written, and a build that fails.
 
 **Governing decisions**:
 - **ADR-0054** (hand-written fluent builders, no AutoFixture). It already decides that "each … **request DTO** gets a
@@ -36,20 +39,47 @@ and its guard is **red** (new behaviour: a build that passes today fails afterwa
   and a test-name inventory. ADR-0162 §6 states the same evidence for e2e. §5 adds one element that neither needed: proof that
   the **request bodies** did not move.
 
-**New ADR needed**: **possibly. See Q4.** ADR-0054 covers the builders. Nothing covers where an integration **setup helper**
-lives, when to extract one, or what it may assert. ADR-0162 decides exactly that for e2e. The lane will apply such rules about
-ten times without supervision and may not write an ADR itself (ADR-0144).
+**New ADR needed**: **yes, and the autonomous lane cannot start without it** (Q4, §0). ADR-0054 covers the builders. Nothing
+covers where an integration **setup helper** lives, when to extract one, or what it may assert. ADR-0162 decides exactly that
+for e2e. The lane will apply such rules about a dozen times without supervision and may not write an ADR itself (ADR-0144).
 
 **Latency budget (constitution §IV): N/A for all six legs.** No file under `src/`, `apps/` or `deploy/` changes. 14 integration
-files time something and also send a request body (§6.5). FR-004 keeps their measured windows exactly as they are.
+files time something and also send a request body (§6.5). FR-004 keeps their measured windows exactly as they are. The request
+recorder (US0) runs inside the test process, on the client side, and does no I/O on a request's path (FR-013).
+
+## 0. Prerequisites of the autonomous lane
+
+Three conditions gate the lane. Each one applies at a different point.
+
+1. **Before any slice gets `agent:ready`, the ADR (Q4) is Accepted.** It is the integration-test counterpart of ADR-0162.
+   It is written in the supervised lane at Phase 2, before `plan.md` is approved; this spec does not write it. Its scope:
+   - body types are test-local wire records under `Builders/<Context>/` (Q1), and setup helpers extend `Fixtures/*Requests`;
+   - a setup helper is extracted when a second caller appears in a different file;
+   - a shared helper asserts only what every copy it replaces asserted;
+   - a test refactor in Integration.Tests carries the evidence in §5, request-log comparison included (Q2);
+   - the end state is held by the ratchet guard (Q3).
+
+   The lane may not write an ADR (ADR-0144). A slice that hits a case the ADR does not decide is blocked, not improvised.
+2. **Before any slice after US0 gets `agent:ready`, US0 is merged.** Every later slice's base must already record requests.
+   Without that there is no base log to compare against (§5.5).
+3. **Every slice of US1-US4 states its merge condition on its issue**: green CI **and** a clean request-log comparison
+   (FR-014).
+   - By default the lane merges a parked PR as soon as it is green (CLAUDE.md, *The autonomous lane*). Without the condition on
+     the issue, a PR would merge before anyone read its comparison.
+   - If the lane's watcher cannot run the comparison before merging, phase 7 of these slices runs supervised.
 
 ---
 
 ## 1. How this was measured
 
 All figures are taken from `0258714e`, by reading only. Docker is down on this machine, so no test was run and the stack was
-not booted. No `dotnet build` of the repo was attempted: `global.json` pins SDK `10.0.401` with `latestPatch`, and only
-`10.0.300` and `11.0.x` are installed here.
+not booted. No `dotnet build` was run either.
+- **A local build is possible.** `~/.dotnet` holds SDK `10.0.405`, which satisfies `global.json`'s `10.0.401` with
+  `latestPatch` (`export PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`; checked with `~/.dotnet/dotnet --list-sdks`).
+  The first draft of this spec missed that SDK and said a build was impossible.
+- The build was skipped because the data volume had 1.7 GiB free at this revision, under the 5 GB floor the brief set.
+- One fact was checked by reflection, using that SDK's `dotnet fsi`, which builds nothing. xUnit 2.9.3's
+  `BeforeAfterTestAttribute` is valid on `Assembly, Class, Method`, and US0 relies on that.
 
 - **Grep-level figures** (reproducible with `grep -E`):
   - **287 `.cs` files**, 66,075 lines.
@@ -224,7 +254,7 @@ Why the integration tests do not use the `Api/Requests` DTOs today:
    - spec 240, `plan.md:88-89`: "copy locally, do not refactor the existing suites";
    - `PlantFloor.cs:20-25`: "is worth doing and is not this change".
 
-This is the substance of **Q1**.
+This is the substance of **Q1**, answered (a) at gate 1: test-local wire records (§9).
 
 ## 3. Goal
 
@@ -234,10 +264,54 @@ suite sends **the same requests** and checks **the same things** as before, and 
 ## 4. User stories (test author's point of view)
 
 Priorities follow dependency as well as value:
-- US1 carries the equivalence harness that every later slice relies on;
-- US2 needs US1's camera body;
-- US3 is the fan-out;
-- US4 is independent of the others.
+- US0 is the foundation. Every later slice compares its request log against a base that already records one.
+- US1 carries the pin harness that every later slice relies on.
+- US2 needs US1's camera body.
+- US3 is the fan-out.
+- US4 shares no code with US1-US3, but it shares files with the EventIngestion and Automation slices, so it runs last (§8).
+- US5 runs right after US1, as a ratchet.
+
+### US0: The suite's requests can be compared across two CI runs (foundation, sequenced first)
+
+"When I refactor a test, I can show that the real stack received the same requests as before, in the same order and from the
+same principal: same method, target, path, query, the headers that matter, and body. I read that from two CI runs, not from my
+own diff."
+
+**Why first**:
+- Q2 was answered "also compare request logs". A comparison needs a base log, so the recorder must be on `develop` before the
+  first refactoring slice is cut.
+- This is the only slice that edits `Fixtures/FixtureHttpClients.cs`.
+
+**Independent test**:
+- Docker-free (`Category=FixtureLogic`): the normaliser's and the recorder's own tests are observed red first, then green.
+- On CI, two runs of the same commit compare equal (the control, §5.5), and the full suite is green with the recorder on.
+- The existing `Fixtures/FixtureRetryPolicyTests` pass unmodified.
+
+```gherkin
+Scenario: a request is recorded as the test sent it (happy path)
+  Given a test in the Aspire collection posts a layout to "/layouts?fabId=dresden" as op-multi with If-Match "3"
+  When the recorder writes its entry
+  Then the entry names the test, the target resource "layout-composition", POST, the path and the query
+  And it carries If-Match "3", the principal op-multi and the canonical body
+  And no bearer token, password or raw identifier is in the file
+
+Scenario: a reference that changes identity still shows (conflict)
+  Given the base run sends POST /layouts, then GET /layouts/<the identifier it was given>
+  And the slice run sends the GET for a different identifier
+  Then the base entry reads /layouts/<id#1>, the slice entry reads /layouts/<id#2>, and the comparison reports the test as different
+
+Scenario: two runs of the same commit are equal (bad request: a false difference)
+  Given the CI run of one commit is re-run
+  When the two logs are compared
+  Then every test that passed in both runs is identical, or is in the noise register under a named class
+  And a difference that no named role explains blocks US0 rather than gaining a mask
+
+Scenario: the recorder does not change what is sent (auth and transport)
+  Given a fixture client sends a POST whose body is JsonContent
+  When the recorder reads the body
+  Then it serialises a copy of the value and never buffers the content
+  And framing, headers and the single attempt that FixtureRetryPolicyTests asserts are unchanged
+```
 
 ### US1: A camera body is typed, and shown unchanged (Priority: P1)
 
@@ -254,6 +328,7 @@ misspelled member does not compile. The JSON that goes out is the JSON that went
 - Docker-free: the camera pins are green.
 - On CI: every test class in `CameraCatalog/` reports `Passed` in the slice's four integration trx shards.
 - The test-name inventory and the assertion inventory are identical to the base (§5).
+- Compared against the parent commit's run, the request log reports 0 tests as different (§5.5).
 - See §7 for the full procedure.
 
 ```gherkin
@@ -368,6 +443,11 @@ serialising `{eventId, kind, occurredAt, payload}` by hand."
 **Why P4**: it is a different transport, independent of US1-US3, and small (12 copies). `PlantFloor.cs:20-25` asked for it.
 - Byte-level care matters here: `InferencePayloadRoundTripIntegrationTests.cs:258` depends on bytes going on the wire unaltered.
 - So the pins compare **exact strings**, not the canonical form.
+- The request log does not see MQTT (§5.5), so the pins are the only proof for this story.
+- 11 of the copies sit in `EventIngestion/` and 1 in `Automation/FirstEventSplitTests.cs:123`. Running US4 beside those
+  folders' slices would put two slices in one file, so US4 runs last (§8).
+- 2 copies stay raw. `EventIngestion/MissingPayloadIsDeadLetteredIntegrationTests.cs:196` omits `payload` on purpose, and its
+  file is held whole, like the other files about a missing member (§6.1, [J4]). So US4 migrates 10.
 
 ```gherkin
 Scenario: a hand-serialised payload is replaced by the shared one (happy path)
@@ -376,23 +456,66 @@ Scenario: a hand-serialised payload is replaced by the shared one (happy path)
   Then the serialised string is identical, member order included
 ```
 
-### US5 (only if Q3 = yes): The end state cannot erode (Priority: P5)
+### US5: The end state cannot erode (Priority: P5, sequenced right after US1)
 
-A source guard fails the build when an anonymous object or a hand-written JSON string is sent as a body to one of our services,
-outside the allow-list (FR-007 and the pins).
-- It follows the existing source-guard pattern: `tests/Architecture.Tests/RepositorySource.cs` and
-  `IntegrationTestAdminClientTests`, `RetiredSeededPasswordTests`, `LogTailCoverageTests`, which already scan
-  `Integration.Tests`.
-- **Red**: added before the last folder slice lands, it fails on the remaining sites.
+Q3 was answered yes. "When I add a request body as an anonymous object or a hand-written JSON string, the build fails and tells
+me which file and count are over."
+
+**Why right after US1, and not last [J7]**:
+- A red story has to be observed red. A guard added after the last site moved would arrive green.
+- The migration spans 12 slices, and other features keep adding tests meanwhile. `PlantFloor.cs:20-25` recorded five copies,
+  and there are now twelve. A guard that arrives last lets the count grow for the whole run.
+
+**Shape**:
+- **A hand-written text scanner** in `tests/Architecture.Tests`, following `HandlerDeconstructionScanner` and
+  `RepositorySource`, with sample-source tests for its own counterfactuals. No Roslyn package: Architecture.Tests references
+  none, and FR-010 adds none.
+- **What it counts**, per file under `tests/Integration.Tests` except `Builders/`: anonymous object creations (`new` followed by
+  `{`, across a line break too), and `StringContent` bodies with `application/json`. The only anonymous objects in `Builders/`
+  are the pins' row A, which FR-003 governs.
+- **A ratchet with exact counts.** The allow-list holds the count each file may contain. A count above it fails. A count below
+  it also fails, and asks for the allow-list to be lowered, so the list never goes stale.
+- **One allow-list file per test folder**, so each folder slice edits only its own (ADR-0109, §8).
+- **Raising an entry before and after migration.**
+  - Until a context's builders exist, a feature that adds a body there raises its file's entry, and the raise shows in the diff.
+  - Once a folder's slice has merged, its allow-list is final. A raise after that is a review finding: the guard cannot tell a
+    justified raise from an unjustified one.
+- **The end state**: the only non-zero entries are the raw set (§6.1), the third-party bodies (F4) and the non-request uses
+  (§2.1).
+
+**Independent test**:
+- **Red**: the scanner's sample-source tests are run against an empty scanner and fail, and the failure is quoted. Examples:
+  "an anonymous body passed to `PostAsJsonAsync` is reported", "a body whose brace opens on the next line is reported", "a count
+  below the allow-list is reported".
+- **Green**: the scanner is written, and the real-tree test passes with every allow-list at the counts of US5's base.
+
+```gherkin
+Scenario: a new anonymous body is refused (happy path for the guard)
+  Given CameraCatalog/ is migrated and its allow-list says GetCameraIntegrationTests.cs holds 0
+  When a test author adds new { name, rtspUrl } to that file
+  Then Architecture.Tests fails, naming the file and the count 1 against 0
+
+Scenario: a migrated folder that forgets to lower its allow-list (conflict)
+  Given a folder slice moves 6 bodies out of a file whose allow-list says 6
+  When Architecture.Tests runs
+  Then it fails, naming the file and asking for 0
+
+Scenario: a body that is wrong on purpose stays allowed (bad request)
+  Given AbsentLayoutBodyMembersAreRefusedIntegrationTests.cs holds its anonymous bodies on purpose (spec 240)
+  Then its allow-list entry keeps their count for the life of the feature
+```
 
 ## 5. Proving "behaviour-preserving": the evidence, not the assertion
 
 The tests are what changes, so "the covering tests pass unmodified" (constitution §Testing) cannot apply literally. ADR-0162 §6
-meets the same problem for e2e. The obligation is stated as four claims, each with its evidence.
+meets the same problem for e2e. The obligation is stated as five claims, each with its evidence.
+- §5.1-5.4 need no Docker, or read CI artifacts that already exist.
+- §5.5 is the stack-level proof the human asked for at gate 1 (Q2).
+- **The pins prove literal values; the log proves structure.** §5.5 explains why neither replaces the other.
 
 ### 5.1 The requests carry the same bodies: wire-equivalence pins
 
-**Recommended mechanism.**
+**Mechanism.**
 - **One pin per (endpoint, shape) pair: at most 61, fewer once the raw set (FR-007) is excluded.** A pin is a Docker-free
   unit test in Integration.Tests. It has **two rows against one expected JSON value**:
   - **Row A, the original.** The anonymous object, copied **verbatim** from a cited `file:line` on the base commit, with its
@@ -438,22 +561,9 @@ meets the same problem for e2e. The obligation is stated as four claims, each wi
   - Builder defaults equal the most common literal of the sites they replace, so a site that overrode nothing stays
     identical.
 
-**Considered and not recommended as the primary proof: a recording `DelegatingHandler` on the fixture's clients**, comparing a
-request log from a CI run of the base and of the slice. It would observe the real stack, but:
-1. **Every log line differs between any two runs.** Bodies carry `Guid.NewGuid()`/`CreateVersion7()` names,
-   `Random.Shared` addresses, `DateTimeOffset.UtcNow`, and server-assigned identifiers fed into later bodies. Masking them
-   all also masks a real regression in exactly those members.
-2. **Its reach is partial.** `ConfigureHttpClientDefaults(FixtureHttpClients.Configure)` (`AspireFixture.cs:356`) covers the
-   factory clients. It does not cover:
-   - the Keycloak client (`AspireFixture.Auth.cs:54-62`);
-   - `StreamDistributionThrottleProbe` (`AspireFixture.cs:537-546`);
-   - in-process gateway hosts (`ApiGateway/GatewayTestHost.cs`).
-3. **It costs two full Docker runs per slice** (the integration and e2e jobs take twenty-plus minutes), and it needs a
-   cross-run comparison step.
-4. **It edits `Fixtures/FixtureHttpClients.cs`**, a contention file every slice depends on. It would become a foundational
-   slice of its own.
-
-**Q2** asks whether the human wants it anyway, as phase-5 evidence.
+**The pins remain the primary proof for each shape** (Q2). They compare literal values exactly and need no stack. What they
+cannot see is the stack itself: a request that a refactor added, dropped, reordered or redirected, a header that moved, or a
+principal that changed. §5.5 covers that.
 
 ### 5.2 The tests check the same things: assertion inventory
 
@@ -485,8 +595,16 @@ helper gets **one deliberate break**, as ADR-0162 §6 does:
 - **The test-name inventory is identical before and after.** `dotnet test … --list-tests` does not need Docker
   (`.github/workflows/ci.yml:603-606` uses it). Nothing is renamed, deleted or added, except new pins.
 - **Every test in every migrated class reports `Passed`** in the slice's four `integration-test-results-<n>-of-4` trx artifacts
-  (`ci.yml:458-493`). The base run's trx is cited for the same classes. Phase 1 read no CI artifacts. The plan names the
+  (`ci.yml:462-496`). The base run's trx is cited for the same classes. Phase 1 read no CI artifacts. The plan names the
   base run.
+- **CI cannot vouch for tests it never runs.** The integration shards exclude `Measurement`, `Disruptive` and `Maintenance`
+  (`ci.yml:457`).
+  - 20 files hold tests that carry one of those categories.
+  - Up to 15 of our own-service bodies, in 8 of those files, may sit in such tests. Examples: the `DefineVariableAsync` copies
+    in `Automation/AcceptToDecideLatencyTests.cs`, `FirstEventSplitTests.cs` and `FirstPublishPerTypeTests.cs`, and the
+    `RegisterAsync` copy in `StreamDistribution/StreamHealthTransitionTests.cs`.
+  - For those tests the only evidence is the pins and the assertion inventory, unless a slice runs them on a machine with Docker.
+  - The plan lists them per test. Each slice's PR names the ones it touched.
 
 **Assertion strength is preserved by construction:**
 - no assertion statement may change (§5.2);
@@ -494,6 +612,125 @@ helper gets **one deliberate break**, as ADR-0162 §6 does:
 - no test may disappear (§5.4).
 
 A stronger assertion is also a behaviour change, and is out of scope like a weaker one.
+
+### 5.5 The stack received the same requests: request-log comparison (Q2)
+
+Decided at gate 1: every slice of US1-US4 also carries stack-level evidence. US0 builds it.
+
+**What is recorded.** `FixtureHttpClients.Configure` adds a `DelegatingHandler` **outermost**, ahead of the resilience handler.
+It therefore records each request the test made once, not once per retry attempt. It writes one JSON line per request with:
+- **the test**: the test method's full name and its invocation number, which keeps theory rows apart [ASSUMPTION A5];
+- **the sequence number** within the test;
+- **the target**: the Aspire resource name, resolved from the request's authority. Never the port, which changes every run;
+- **the method, the path and the query string** in the order sent, with roles applied (below);
+- **every request header** except a closed list of transport headers: `Host`, `Content-Length`, `Transfer-Encoding`,
+  `traceparent`, `tracestate`, `baggage`, `User-Agent` and `Accept-Encoding`.
+  - Headers are allowed by default, so a header a refactor adds still shows.
+  - Today the tests set `Authorization`, `If-Match`, `If-None-Match`, `Idempotency-Key`, `Sec-Fetch-Dest`, `Origin`, `X-Fab`,
+    `Cache-Control` and the CORS preflight headers.
+- **`Content-Type`** as its media type, without parameters (N2);
+- **the body**, parsed and written again with roles applied: members in the order sent, numbers as sent, strings decoded. A
+  body that is not JSON is recorded as its type and length.
+
+Requests made outside any test, such as the fixture's start-up and background loops, are counted but not compared.
+
+**How run-random values are normalised: by role, at write time, numbered in order of first appearance within the test** [J8].
+- No raw value of these roles is ever written, so no token or secret reaches the artifact.
+- No blanket mask exists that could hide a real change, because each role keeps the **structure**. A value seen twice keeps
+  its number, so a reference that changes identity shows up as a different number.
+
+| Role | Recognised as | Written as | Measured source |
+|---|---|---|---|
+| R1 identifier | a Guid in D or N format, anywhere | `<id#n>`; `Guid.Empty` stays verbatim | 342 `CreateVersion7()` and 183 `NewGuid()` calls; server-assigned identifiers |
+| R2 sliced identifier | a run of 8 or more hex digits inside a string | the text around it kept; the run as `<hex{length}#n>` | 35 slices of `CreateVersion7():N`, and the `NewGuid():N` slices such as `$"Cam-{Guid.NewGuid():N}"[..12]` |
+| R3 instant | an ISO-8601 date-time | `<instant#n>` | 301 `UtcNow` uses in 85 files |
+| R4 principal | `Authorization: Bearer` carrying a JWT | `jwt:<preferred_username or azp>`, read from the payload without validation; R1 and R2 then apply to a generated client name | every authenticated client |
+| R5 secret | a bearer that is not a JWT; a JWT inside a body; Basic credentials | `<secret#n>`; `<jwt:principal#n>`; `basic:<user>` | webhook bearer tokens; WHEP tokens in `/streams/authorize` bodies |
+| R6 idempotency key | the `Idempotency-Key` header | `<key#n>` | 21 header sets in 16 files |
+| R7 random octet | the last octet of `rtsp://10.0.5.<n>/h264` | `rtsp://10.0.5.<octet#n>/h264` | `Random.Shared.Next(2, 250)` at 14 sites, the suite's only use of `Random` |
+
+Some values are kept verbatim, because they are deterministic within a test and the edge cases depend on them:
+- `If-Match` and `If-None-Match` versions;
+- revision numbers in paths;
+- `fabId` values;
+- literal names and kinds.
+
+**What the log does not prove: the literal value of a run-random role.**
+- A fixed Guid literal and a generated one are both written `<id#n>`.
+- `rtsp://10.0.5.12/h264`, a literal at 4 sites, is written `<octet#n>` like a random one.
+- So a literal changed inside a role is invisible to the log. The pins compare literals exactly (§5.1), and FR-003's textual
+  rule keeps each site's expression. That division of labour is why both proofs exist.
+
+**The control: two runs of the same commit.** US0's own head runs twice in CI, and the two logs are compared. US0 is not done
+until every difference is explained by a **named** class:
+- **A run-random difference** gets a named role, with its pattern and measured source, added to the table above.
+- **Order or count noise** goes into a committed **noise register**, per test, with its class:
+  - *Poll count*: consecutive identical entries, which the comparison collapses to one. Polling is common: `Task.Delay` appears
+    in 86 files, alongside helpers such as `WaitForAsync` and `PollUntilSuccessAsync`.
+  - *Order*: concurrent requests whose order varies. These are compared as a multiset, with the numbers stripped from roles.
+    `Task.WhenAll` appears in 17 files.
+  - *Timestamp-only names*: 5 of the 35 sliced `CreateVersion7()` names keep 12 or fewer hex digits, which is only the
+    millisecond timestamp. For example, `EventIngestion/IngestBackpressureIntegrationTests.cs:38` keeps 8. Whether two such
+    names are equal depends on timing, so their numbering can differ between runs.
+- **No rule may be added because base and slice differ.** A new role or register entry needs a same-commit control that shows
+  the variation. Otherwise a slice could mask exactly the change it is meant to show.
+
+**Where the log goes.**
+- The recorder writes only when an environment variable names a file. Local runs and the Docker-free step write nothing.
+- The integration-shards job sets that variable to `TestResults/request-log/shard-<n>.jsonl`, and adds the path to the existing
+  `integration-test-results-<n>-of-4` upload (`ci.yml:462-496`).
+  - That is two lines of `ci.yml`, owned by US0.
+  - The `--filter` lines that `IntegrationTestSelectionTests` parses are not touched.
+- Lines are held in memory and written when the fixture is disposed, so no file I/O sits on a request's path. A run that hangs
+  loses its log, but such a run is red anyway.
+
+**How two logs are compared.**
+- A committed comparison program reads both runs' logs. It also reads the same N1-N3 allow-list file the pins read, so the two
+  proofs cannot disagree about what is allowed.
+- The plan picks the program's form. The candidate is a .NET 10 file-based program under `scripts/`, because it needs no
+  project and no package [J9].
+- For each test that passed in both runs (according to the trx), it reports one of four outcomes:
+  1. **identical**, after collapsing consecutive duplicates;
+  2. **allowed**: differences of class N1-N3 only, each listed;
+  3. **register**: a difference of the class the noise register names for that test;
+  4. **different**: anything else. This blocks the slice, and the engineer does not adjust a rule to clear it.
+- A test present in one log and absent from the other is reported by name.
+- A test that did not pass in both runs is re-run, not compared.
+
+**When it runs.** The slice's log exists only once its PR's CI run has finished. So the comparison runs when that run is green,
+as part of the merge decision (FR-014). Its summary is posted to the PR: the count per outcome, and every test that is not
+identical.
+
+**Which runs it compares, and what that costs.**
+- **The base** is the CI run of the slice head's **parent** on `develop`. A push to `develop` always runs the full suite
+  (`scripts/classify-ci-diff.sh:37-39`), so that run normally exists. **The other run** is the slice's own PR run.
+- **Two CI runs per slice, and usually both happen anyway.** Extra runs are needed when:
+  - the base run was cancelled by a later push (`ci.yml:21-23`, `cancel-in-progress`), or its artifact expired
+    (`retention-days: 14`, `ci.yml:496`). The slice then re-runs the base with `workflow_dispatch` on a branch at that commit;
+  - a rebase moves the parent. CLAUDE.md requires rebasing every parked branch after every merge, and each rebase restarts the
+    comparison against the new parent's run;
+  - a test flaked in either run. It is re-run before it is compared;
+  - for US0 alone, the control needs one more run.
+- **The comparison covers every test, not only the slice's folder.** A shared helper change reaches far beyond its own folder.
+  US2's change to `LayoutRequests`, for example, reaches the 22 files that call `RegisterCameraAsync`, and a whole-suite
+  comparison sees all of them.
+
+**What the recorder cannot reach, stated as residuals.** It sees only clients built through the fixture's
+`IHttpClientFactory` (`AspireFixture.cs:356`).
+
+| Not recorded | Where | Own-service bodies it carries |
+|---|---|---|
+| Keycloak clients | `CreateKeycloakClient` (`AspireFixture.Auth.cs:54-62`), 68 calls; the admin client in `Identity/KioskInheritedPrivilegeIntegrationTests.cs:267` | none (third party, F4) |
+| `StreamDistributionThrottleProbe` | `AspireFixture.cs:537-546`, used in 3 files | yes: `StreamDistribution/WhepAuthorizeRateLimitTests.cs:660` and `:669`, sent at `:681` |
+| The gateway rate-limit client | `ApiGateway/GatewayRateLimitIntegrationTests.cs:146` (`new HttpClient`) | none |
+| In-process hosts | `ApiGateway/GatewayTestHost.cs:34`, `LayoutComposition/LayoutHubCorsTests.cs:212`, `ApiGateway/GatewaySecurityHeadersProxyTests.cs` | none |
+| RabbitMQ management | `AuditObservability/AuditQueueProbe.cs:53`, `Automation/FirstPublishPerTypeTests.cs:135` | none (third party) |
+| SignalR hub connections | 11 files | none |
+| MQTT publishes | US4's 12 copies | not HTTP; US4's pins compare exact strings |
+| Tests CI does not run | §5.4: 20 files | up to 15 |
+
+The throttle probe stays outside on purpose: its tests measure its isolation from the shared pipeline. Its bodies are covered
+by the pins only.
 
 ## 6. Edge cases
 
@@ -510,7 +747,9 @@ Two single sites are held as well:
 - `OverlayDesigner/OverlayGeometryValidationIntegrationTests.cs:170` (`{name}` with no `elements`).
 - `EventIngestion/AnonymousIngestIsRefusedTests.cs:55` (the unknown `source`, F1).
 
-That is **16 anonymous bodies and 2 strings**.
+That is **16 anonymous bodies and 2 strings**. One MQTT file is held whole as well:
+`EventIngestion/MissingPayloadIsDeadLetteredIntegrationTests.cs`, whose payload at `:196` omits `payload` on purpose. Its 2
+payloads are not HTTP bodies and are not in the 16 (US4).
 - `Fixtures/FixtureRetryPolicyTests.cs:54-91` sends `"{}"` to a fake handler, not to the stack. It is out of scope.
 - Bodies whose **values** are invalid but whose **shape** is valid are migrated. Examples: an overflowing grid, an
   out-of-range geometry, a blank name. Builders therefore validate, clamp, round and normalise **nothing** (FR-002).
@@ -561,16 +800,23 @@ moves across a stopwatch boundary (FR-004). A builder's `Build()` runs where the
   already owns the Keycloak ones.
 - **The CI shard filters** list test **classes** (`ci-shards/README.md`). Helper and builder files are not classes under test
   and need no entry. New pin classes do (§8).
+- **The recorder's own edge cases** are in §5.5 and FR-013:
+  - retries: it sits outermost;
+  - polling: consecutive duplicates collapse;
+  - concurrency: the noise register;
+  - theory rows: the invocation number;
+  - requests outside any test: counted, not compared;
+  - flaked tests: re-run, not compared.
 
 ## 7. Independent end-to-end test procedure (per slice; US1 shown)
 
 1. **Before, on the base commit**:
    - capture the assertion inventory of every file the slice will touch (§5.2);
    - capture `dotnet test tests/Integration.Tests --list-tests` (no Docker);
-   - cite the base CI run's four trx for the slice's classes.
+   - identify the parent commit's CI run, and confirm that its four trx and four request logs exist (§5.5).
 2. **Characterisation commit**: add the camera pins with row A only, and run them with
-   `dotnet test tests/Integration.Tests --filter "FullyQualifiedName~SmartSentinelEye.Integration.Tests.Builders."`. They are
-   green, and the output is quoted in the PR.
+   `dotnet test tests/Integration.Tests --filter "Category=FixtureLogic&FullyQualifiedName~SmartSentinelEye.Integration.Tests.Builders."`.
+   They are green, and the output is quoted in the PR.
 3. **Builder commit**: add row B. The pins are green, and row A's lines are unmodified (`git diff` shows additions only).
 4. **Counterfactuals**, each observed and reverted:
    - **M1**: rename a body record member. The build fails at every site.
@@ -580,25 +826,47 @@ moves across a stopwatch boundary (FR-004). A builder's `Build()` runs where the
    - **M5**: send `null` for an absent `PatchCamera` member. Red.
 5. **Migration commits**: re-extract the assertion inventory (identical) and the test list (identical).
 6. **CI**: every class in `CameraCatalog/` reports `Passed` in the four trx of the slice head.
-7. **Re-count**: the syntax walk finds **0** anonymous camera bodies and **0** hand-written camera strings in `CameraCatalog/`.
+7. **Request log**, once the PR's run is green:
+   - download both runs' `integration-test-results-<n>-of-4` artifacts (`gh run download`);
+   - run the comparison program;
+   - it reports **0** tests as different, and its summary is posted to the PR before the merge (FR-014).
+8. **Re-count**: the syntax walk finds **0** anonymous camera bodies and **0** hand-written camera strings in `CameraCatalog/`.
+   US5's allow-list for `CameraCatalog/` says the same.
 
 ## 8. ADR-0109: keeping slices disjoint
 
 **Contention files** in this work:
-- `tests/Integration.Tests/Fixtures/*`: the fixture and the four `*Requests` helpers, used by every folder;
+- `tests/Integration.Tests/Fixtures/*`: the fixture, `FixtureHttpClients.cs` and the four `*Requests` helpers, used by every
+  folder;
 - `tests/Integration.Tests/ci-shards/shard-*.filter`: any new test class;
-- `tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj`: only if Q1 = server DTOs;
-- `tests/Architecture.Tests/*`: only if Q3 = yes.
+- `.github/workflows/ci.yml`: US0's two lines only;
+- US5's allow-list. It is split into one file per test folder, so it is **not** a contention file.
+
+The test project file is not a contention file: Q1 = (a) adds no project reference.
 
 **Rules:**
-1. **US1's first slice is the foundation and runs alone.** It creates:
+0. **US0 runs first and alone.** It owns:
+   - `Fixtures/FixtureHttpClients.cs`;
+   - the recorder and its normaliser, as new files under `Fixtures/`;
+   - the assembly-level test-scope attribute;
+   - the noise register;
+   - the two `ci.yml` lines;
+   - the comparison program under `scripts/`.
+
+   No other slice edits these, with one exception. A slice that meets a run-random value with no role adds the role to the
+   normaliser under US0's rule (§5.5), backed by same-commit evidence. That slice then owns the normaliser and the register
+   for its batch, and no slice beside it may add a role.
+1. **US1's first slice is the foundation of the pins and runs alone, after US0.** It creates:
    - `tests/Integration.Tests/Builders/` (ADR-0054's location);
    - the canonical comparer and the pin base;
    - **one** shard clause, `FullyQualifiedName~SmartSentinelEye.Integration.Tests.Builders.`, added once to one shard file.
      Every later pin class lands in that namespace without touching a filter again **[J5]**.
 2. **After it, a slice owns:**
    - new files under `Builders/<Context>/` for the contexts whose bodies it introduces;
-   - `tests/Integration.Tests/<Folder>/**` for the one test folder it migrates.
+   - `tests/Integration.Tests/<Folder>/**` for the one test folder it migrates;
+   - that folder's US5 allow-list file, which it lowers in the same PR.
+
+   US5 creates every allow-list file, at its base counts.
 
    Builders are new files, so two parallel slices never edit the same builder.
 3. **Each `Fixtures/*Requests.cs` file has one owning slice per batch**:
@@ -607,6 +875,8 @@ moves across a stopwatch boundary (FR-004). A builder's `Build()` runs where the
    - `VariableRequests.cs`: the SystemVariables slice;
    - `RuleRequests.cs` builds no body and is not touched;
    - `PlantFloor.cs`: US4.
+
+   The `Fixtures/` allow-list file follows the same ownership. That is why US4 and the sweep do not run side by side.
 4. **A folder slice may start once the builders for every context it posts to are merged.** Measured folder × context matrix
    (anonymous bodies):
 
@@ -632,19 +902,44 @@ moves across a stopwatch boundary (FR-004). A builder's `Build()` runs where the
    The plan breaks these by order, or by leaving a site to its folder's later slice. It does not break them by letting one
    slice edit another's folder.
 
-A plausible order, for the plan to confirm:
-1. US1, then US2, serially.
-2. In parallel `[P]`: OverlayDesigner, StreamDistribution with ApiGateway, and EventIngestion.
-3. In parallel `[P]`: Identity and SystemVariables.
-4. Automation.
-5. A sweep of ServiceDefaults, AuditObservability and the `Fixtures/` test classes.
-6. US4 at any point after the foundation. US5 last.
+A plausible order, for the plan to confirm. It has **12 slices** in the lane, plus the ADR, which is written at Phase 2 in the
+supervised lane (§0):
+1. US0, US1, US5 and US2, serially. That is four slices.
+2. In parallel `[P]`: OverlayDesigner, StreamDistribution with ApiGateway, and EventIngestion. Three slices.
+3. In parallel `[P]`: Identity and SystemVariables. Two slices.
+4. Automation. One slice.
+5. A sweep of ServiceDefaults, AuditObservability and the `Fixtures/` test classes. One slice.
+6. US4, alone and last. Its copies sit in `EventIngestion/` and `Automation/`, and it shares the `Fixtures/` allow-list with the
+   sweep. One slice.
 
-## 9. Requirements
+The `[P]` batches gain less than they appear to. Each merge moves the parent of every other parked PR, and its request-log
+comparison restarts against the new parent's run (§5.5).
+
+## 9. Design constraints (locked)
+
+- **Body types are test-local wire records** (Q1 = (a)). They live under `tests/Integration.Tests/Builders/<Context>/`, one per
+  body-bearing endpoint, and their member names are the wire names [J6]. The services' `Api/Requests` DTOs are not referenced,
+  and nothing moves into `Shared.Contracts`. The consequences were accepted with the answer:
+  - a misspelling on the test side fails to compile;
+  - a rename on the server side is still caught only at run time, as today: loudly for a required member, silently for an
+    optional one;
+  - the suite stays an independent statement of the wire shape, as the TypeScript clients are
+    (`apps/shared/src/api/cameras.api.ts:32`).
+- **Builders** are hand-written and fluent, with defaults (ADR-0054). They have no underscore fields (CLAUDE.md) and are pure
+  (FR-002).
+- **Tests** use xUnit 2.9.3 (`Directory.Packages.props:18`), Shouldly and sentence-style names (ADR-0052, ADR-0053).
+  Docker-free classes carry `[Trait("Category", "FixtureLogic")]`: `IntegrationTestSelectionTests` requires it, and
+  `ci.yml:158-175` selects by it.
+- **Serialisation** uses `JsonSerializerOptions.Web`, as `PostAsJsonAsync` and `JsonContent.Create` do [ASSUMPTION A1].
+- **The stack** is the real AppHost, through `AspireFixture` (ADR-0103). No Testcontainers.
+- **No new package**, Roslyn included (FR-010). The guard is a text scanner (US5), and the comparison program needs no package
+  (§5.5).
+
+## 10. Requirements
 
 - **FR-001**: Each of the 24 body-bearing endpoints of our services gets **one body type and one hand-written fluent builder**
-  with defaults (ADR-0054), under `tests/Integration.Tests/Builders/<Context>/`. The body type's member names are the wire
-  names. What the type is depends on Q1.
+  with defaults (ADR-0054), under `tests/Integration.Tests/Builders/<Context>/`. The body type is a test-local wire record
+  whose member names are the wire names (§9).
 - **FR-002**: A builder is pure.
   - It does no I/O, reads no clock, and holds no client, token or fab.
   - It performs no validation, clamping, rounding or normalisation, so the raw-set boundary is shape only.
@@ -657,40 +952,65 @@ A plausible order, for the plan to confirm:
   - no request added, removed or reordered;
   - no version read added where a test sent its own version;
   - no work moved into or out of a measured window.
+
+  The request-log comparison (§5.5) observes this on the stack, where the recorder can reach.
 - **FR-005**: Assertions are unchanged.
   - The assertion inventory of every migrated file is byte-identical (§5.2).
   - A helper copy is replaced by a shared helper only when its request sequence and check inventory equal the helper's
     (§5.3). Otherwise the site keeps its own check.
   - No check is loosened or tightened.
-- **FR-006**: The discovered test list is identical, apart from the new pins. No test class is renamed: shard filters key on
-  class names. No test is deleted or skipped, and no test gains a trait.
-- **FR-007**: The raw set (§6.1: 16 anonymous bodies, 2 strings) is not edited by any slice.
-- **FR-008**: Shared setup helpers are added only for a multi-step setup that has **a second caller in a different file**.
-  ADR-0162 §3's threshold applies by analogy (Q4). They **extend** the existing `Fixtures/*Requests` classes rather than
-  replace them. Existing public signatures and their call sites stay. `LayoutRequests.RegisterCameraAsync` keeps its 53 calls
-  and builds its body through the camera builder **[J2]**.
-- **FR-009**: The 12 hand-serialised MQTT payloads go through one payload builder beside `PlantFloor.Payload`. It produces
-  **exactly** the same string, member order included (US4).
-- **FR-010**: Non-goals, each a blocked outcome if violated:
-  - no change under `src/`, `apps/`, `deploy/` or `.github/`, and none to `Directory.Packages.props` or `global.json`;
-  - no new package (no AutoFixture, Bogus or snapshot library), no Testcontainers, and no new test project;
-  - no change to how the fixture boots or to its clients' resilience;
-  - no fix of any defect found on the way: F1 and F2 are follow-ups.
-- **FR-011**: Each slice owns exactly the files §8 assigns it. The shard filter is touched once, by the foundation slice.
-- **FR-012**: Every slice is phase-4a **characterisation**. The PR quotes:
-  - the row-A pins passing on the base;
-  - the identical assertion inventory and test list;
-  - the counterfactuals;
-  - the CI trx outcomes for the migrated classes at both ends.
-  If Q3 = yes, US5's guard is **red** and is quoted failing before the last sites move.
+- **FR-006**: The discovered test list is identical, apart from the new pins and US0's and US5's own tests. No test class is
+  renamed, because shard filters key on class names. No test is deleted or skipped, and no existing test gains a trait.
+- **FR-007**: The raw set (§6.1: 16 anonymous bodies and 2 strings, plus the held MQTT file) is not edited by any slice.
+- **FR-008**: A shared setup helper is added only for a multi-step setup that has **a second caller in a different file**, as
+  the ADR (§0) will decide.
+  - Helpers **extend** the existing `Fixtures/*Requests` classes rather than replace them.
+  - Existing public signatures and their call sites stay.
+  - `LayoutRequests.RegisterCameraAsync` keeps its 53 calls and builds its body through the camera builder **[J2]**.
+- **FR-009**: 10 of the 12 hand-serialised MQTT payloads go through one payload builder beside `PlantFloor.Payload`. It
+  produces **exactly** the same string, member order included. The other 2 are held raw with their file (US4).
+- **FR-010**: Non-goals. Violating any of them blocks the slice:
+  - no change under `src/`, `apps/` or `deploy/`, and none to `Directory.Packages.props` or `global.json`;
+  - in `.github/`, exactly US0's two lines in the integration-shards job (the log path and its upload), and no `--filter`
+    line;
+  - no new package (no AutoFixture, Bogus, snapshot library or Roslyn), no Testcontainers, and no new test project;
+  - no change to how the fixture boots or to its clients' resilience. US0 adds one handler ahead of the resilience handler,
+    and `FixtureRetryPolicyTests` pass unmodified;
+  - no fix of any defect found on the way: F1, F2 and F7 are follow-ups.
+- **FR-011**: Each slice owns exactly the files §8 assigns it. The foundation slice of the pins (US1) touches the shard filter,
+  once.
+- **FR-012**: The phase-4a evidence is quoted in each PR.
+  - Each slice of US1-US4 is **characterisation**. Its PR quotes:
+    - the row-A pins passing on the base;
+    - the identical assertion inventory and test list;
+    - the counterfactuals;
+    - the CI trx outcomes for the migrated classes at both ends;
+    - the request-log comparison summary, posted before the merge.
+  - US0 and US5 are **red**. Their PRs quote their own tests failing first.
+- **FR-013**: The request recorder (US0) changes nothing that is sent and nothing that is measured.
+  - It never buffers or consumes request content.
+    - A `JsonContent` body is recorded by serialising a copy of its value with `JsonSerializerOptions.Web` [ASSUMPTION A1].
+    - Content that is already buffered is read.
+    - Any other content is recorded as its type and length.
+  - It sits outermost, so it records the test's requests, not the retry attempts.
+  - It does no I/O on a request's path, and writes nothing unless the environment variable names a file.
+  - It normalises by role, at write time (§5.5). No raw token, secret, key or identifier reaches the file.
+  - A role or noise-register entry is added only with evidence from a same-commit control.
+- **FR-014**: A slice of US1-US4 merges only when **both** of these hold:
+  - CI is green;
+  - a request-log comparison against its parent's run reports no test as *different* (§5.5).
 
-## 10. Success criteria
+  This is stricter than the lane's default of merging on green. It is therefore written on every slice's issue (§0).
+- **FR-015**: US5's guard is a text scanner with an exact ratchet per file, and one allow-list file per test folder. Every
+  folder slice lowers its own folder's file in the same PR.
+
+## 11. Success criteria
 
 - **SC-001**: Anonymous request bodies to our services outside `Builders/` go from **359 → 16**. All 16 are the raw set, by
   `file:line`. Hand-written JSON strings to our services go from **11 → 2**.
-- **SC-002**: Every wire member name of our 24 endpoints is written **once** in a body type. Elsewhere it appears only in a
-  pin's row A or in the raw set. US1 and US2 measure this per slice; US5 enforces it if chosen.
-- **SC-003**: Duplicated families go to **0** private copies:
+- **SC-002**: Every wire member name of our 24 endpoints is written **once**, in a body type. Elsewhere it appears only in a
+  pin's row A or in the raw set. US5 holds this from the slice after US1 onwards.
+- **SC-003**: Every duplicated family goes to **0** private copies:
   - 25 camera-registration helpers: bodies always; sends only where the inventories match (§5.3);
   - 4 `PublishedLayoutAsync` and `CreateAndPublishAsync`;
   - 4 one-tile layout bodies;
@@ -698,52 +1018,45 @@ A plausible order, for the plan to confirm:
   - 3 `CreateWallAsync`, 8 `EnrollKioskAsync`, 10 `RegisterDeviceAsync`;
   - 5 `DefineVariableAsync`, 3 `DefineAsync`, 2 `DefineNumberAsync`;
   - 5 `IngestManualAsync` and 3 manual `Body(kind)`;
-  - 12 MQTT payloads.
+  - 10 MQTT payloads; the other 2 are held raw.
+
   Where a copy's checks differ, its call site keeps them. The per-copy table is in the plan.
 - **SC-004**: At most 61 pins, all green. Counterfactuals M1-M5 each turn the build or a pin red.
 - **SC-005**: For every slice:
   - the assertion inventory is byte-identical;
-  - the test list is identical, plus pins;
+  - the test list is identical, plus the new tests;
   - every test in the migrated classes reports `Passed` in the slice head's four trx, as it did in the base run's.
-- **SC-006**: `git diff --stat` across all slices touches only `tests/Integration.Tests/**` and `specs/534-*/**`. If Q3 = yes,
-  also `tests/Architecture.Tests/<one new guard file>`.
+- **SC-006**: `git diff --stat` across all slices touches only:
+  - `tests/Integration.Tests/**` and `specs/534-*/**`;
+  - US5's scanner, its tests and its allow-list files in `tests/Architecture.Tests/`;
+  - US0's two lines in `.github/workflows/ci.yml`, and its comparison program under `scripts/`.
+
+  The ADR lands separately, at Phase 2, in `docs/adr/`.
 - **SC-007**: "A published layout" goes from about 20 lines per copy to one call. "A camera body" goes from 4-5 lines to one
   builder expression.
+- **SC-008**: For every slice of US1-US4, the comparison against its parent's run reports **0** tests as different, with the
+  count per outcome quoted. For US0, two runs of one commit compare with 0 different, and every register entry has a named
+  class.
+- **SC-009**: At the end, every allow-list entry is **0**, except for files of the raw set, third-party callers and
+  non-request uses. US5's sample tests show the scanner red on a planted body.
 
-## 11. Open questions for the human (gate 1)
+## 12. Gate 1 decisions (2026-12-19)
 
-- **Q1** [NEEDS CLARIFICATION: Which type do the builders build?
-  - **(a) Test-local wire records** in `tests/Integration.Tests/Builders/<Context>/` (**recommended**). A test-side misspelling
-    fails to compile. The suite remains an independent statement of the wire shape, as the TypeScript clients are
-    (`apps/shared/src/api/cameras.api.ts:32`). No new project reference, and no coupling to Domain through ADR-0069's
-    `Deconstruct`. A server-side rename is still caught at run time, as today: loudly for a required member, silently for an
-    optional one.
-  - **(b) The services' own `src/<Context>/Api/Requests/*` DTOs.** This adds nine `Microsoft.NET.Sdk.Web` project references to
-    Integration.Tests, and two `EditDraftRequest` types collide. A server-side rename compiles and the tests follow it, so the
-    suite stops detecting a wire break that would break management-web or kiosk-web.
-  - **(c) Move the request DTOs into `Shared.Contracts`.** A production change, excluded by FR-010, and it would need an ADR.]
-- **Q2** [NEEDS CLARIFICATION: Is §5's evidence enough, or should every slice also carry stack-level evidence? §5's evidence
-  is Docker-free wire-equivalence pins, the assertion inventory, the test list, and CI trx at both ends. The stack-level
-  option is a recording handler on the fixture's clients, with a normalised request log compared across a CI run of the base
-  and of the slice. **Recommended: §5 is enough.** The recording handler's comparison is noisy by construction, and it does
-  not reach the Keycloak, throttle-probe and in-process clients (§5.1). It would add a foundational slice that edits
-  `Fixtures/FixtureHttpClients.cs` and two full CI runs per slice. Choosing it adds that slice before US1.]
-- **Q3** [NEEDS CLARIFICATION: Should the end state be enforced? US5 would be a source guard in `Architecture.Tests`, following
-  `RepositorySource`, that fails when a new anonymous object or hand-written JSON string is sent as a body to one of our
-  services outside the allow-list. **Recommended: yes.** Without it the count grows back. `PlantFloor.cs:20-25` recorded five
-  copies and left them, and there are now twelve, which is the advisory-rule pattern CLAUDE.md describes. Choosing it adds
-  US5 (red) and one file outside Integration.Tests, slightly beyond "Integration.Tests only".]
-- **Q4** [NEEDS CLARIFICATION: Should the integration-test helper rules be recorded as an ADR **before** the lane starts?
-  ADR-0162 is their e2e counterpart. The rules:
-  - where body types, builders and setup helpers live: `Builders/<Context>/` for bodies, the existing `Fixtures/*Requests`
-    for setup;
-  - extraction at a second caller in another file;
-  - a shared helper asserts only what every copy it replaces asserted.
-  **Recommended: yes, a short ADR.** The lane applies these rules about ten times unsupervised, may not write an ADR itself
-  (ADR-0144), and ADR-0054 decides only the builders. The alternative is to state the rules in this spec's `plan.md` alone,
-  which binds this feature but not the next integration test someone writes.]
+The human answered the first draft's four questions. Each answer is applied where it binds:
 
-## 12. Out of scope (recorded, not absorbed)
+| # | Question | Answer | Applied in |
+|---|---|---|---|
+| Q1 | Which type do the builders build? | (a) test-local wire records | §9; FR-001 |
+| Q2 | Is the Docker-free evidence enough, or should every slice also carry stack-level evidence? | Also compare request logs | US0; §5.5; FR-013, FR-014; SC-008 |
+| Q3 | Should the end state be enforced? | Yes, with a guard | US5; FR-015; SC-009 |
+| Q4 | Should the helper rules be recorded as an ADR before the lane starts? | Yes, a short ADR first | §0; written at Phase 2, in the supervised lane |
+
+Q2 went against the draft's recommendation. The draft argued two things:
+- **A request log is noisy by construction.** §5.5 answers this with role-based normalisation and a same-commit control.
+- **It does not reach every client.** That stays true. §5.5 states it as residuals, rather than letting the log be read as
+  covering more than it does.
+
+## 13. Out of scope (recorded, not absorbed)
 
 | # | Item | Why not here | Follow-up |
 |---|---|---|---|
@@ -753,8 +1066,9 @@ A plausible order, for the plan to confirm:
 | F4 | Keycloak-admin and MediaMTX bodies (24) | Third-party contracts, already centralised in `RealmProbe` | None proposed |
 | F5 | Domain/Application builders, e2e helpers, frontend DTO fixtures | The human's decision: one spec per layer | Later specs |
 | F6 | The ~218 private helpers beyond the duplicated families in SC-003 | Below the second-caller threshold, which is their file's business (ADR-0162 §3 by analogy) | None |
+| F7 | 5 sliced `CreateVersion7()` names keep only their timestamp (§5.5). `IngestBackpressureIntegrationTests.cs:38` keeps 8 hex digits, which change about once a minute, so two such names made close together are equal | Changing the slice changes the names sent, so it is a behaviour change | Its own issue, if a test is seen to flake on it |
 
-## 13. Judgement calls
+## 14. Judgement calls
 
 - **[J1]** Body types and builders live in `Builders/<Context>/`, as ADR-0054 says. Setup helpers extend `Fixtures/*Requests`,
   as the brief says ("extend, not replace").
@@ -763,21 +1077,42 @@ A plausible order, for the plan to confirm:
   client is new, in `Fixtures/CameraRequests.cs`, owned by US1. The 25 copies use it only where §5.3's inventories match.
 - **[J3]** The 9 hand-written PATCH strings are **migrated**, not held raw. Their shape is valid, and N2 covers the escaping and
   charset difference. `RenameCameraIntegrationTests.cs:262`'s "both members" body is valid in shape and stays a 400 by rule.
-- **[J4]** Whole-file exclusion for the three spec-mandated raw files (§6.1), rather than site by site, because it is simpler
-  to verify. It holds 2 setup bodies raw that could have been migrated.
+- **[J4]** The four files whose subject is a missing member are excluded whole, not site by site (§6.1): the three HTTP files
+  mandated by specs, and the MQTT file. Whole files are simpler to verify. The cost is 2 setup bodies and 1 healthy MQTT
+  payload held raw that could have been migrated.
 - **[J5]** A namespace shard clause instead of one clause per pin class. `ci-shards/README.md` requires class membership and no
   category clause, and a namespace prefix is still class membership. The coverage job (`ci.yml:556-634`) compares sets, so it
   is satisfied. The plan may choose per-class clauses instead, at the cost of touching a shard file in every slice.
 - **[J6]** Body-type member names mirror the server's wire names, for example `DeviceId` and `FabId`, even where ADR-0091 would
   otherwise say `Identifier`. They are a wire shape, which is the reasoning that exempts `Shared.Contracts` from §II.
+- **[J7]** US5 runs right after US1 as an exact ratchet, not last. Two reasons:
+  - A guard added last would arrive green, and a red story must be seen red.
+  - A guard added last would leave the count free to grow for twelve slices.
 
-## 14. Assumptions
+  The cost is one allow-list edit per folder slice, in a file that slice already owns.
+- **[J8]** The log is normalised at write time, not at comparison time.
+  - What it buys: no token or secret leaves the runner, and the comparison is close to a plain diff.
+  - What it costs: a new role needs both runs again, because the raw values were never kept.
+- **[J9]** The comparison runs outside CI, at merge time, not as a CI job. A CI job would need another run's artifacts, and so
+  more `ci.yml` than two lines. The plan may revisit this if the lane's watcher cannot run the comparison (§0).
+
+## 15. Assumptions
 
 - **[ASSUMPTION A1]** `PostAsJsonAsync` and `JsonContent.Create` serialise with `JsonSerializerOptions.Web` when given no
   options, which is .NET's documented default. Every measured site passes none. Architecture.Tests' endpoint characterisations
   build the same options (`CameraRegisterEndpointCharacterisationTests.cs`, `WebOptions`).
 - **[ASSUMPTION A2]** The base CI run that §5.4 cites will be chosen at phase 3 from `develop`'s latest green run. Phase 1
   read no CI artifacts and ran nothing, because Docker is down on this machine.
-- **[ASSUMPTION A3]** Pins run in the integration shards like `Fixtures/FixtureRetryPolicyTests` does: Docker-free classes,
-  outside the Aspire collection, in a Docker job. They cost milliseconds there and can be run locally on their own.
+- **[ASSUMPTION A3]** Pins and US0's tests are Docker-free and carry `Category=FixtureLogic`, so they run in the backend job's
+  step (`ci.yml:158-175`) within minutes. They also need shard membership, as `Fixtures/FixtureRetryPolicyTests` has in
+  `shard-1.filter`, because the coverage job compares every listed test against the shards (`ci.yml:556-636`).
 - **[ASSUMPTION A4]** The board gate is phase 3's: the feature-level issue goes on Project #13 then, not now.
+- **[ASSUMPTION A5]** Requests are attributed to tests through an assembly-level `BeforeAfterTestAttribute`, which xUnit 2.9.3
+  allows on assemblies (checked by reflection).
+  - Not verified: whether a value it sets flows into the test as an `AsyncLocal`.
+  - If it does not, a static marker is still sound, because the Aspire collection runs its tests one at a time
+    (`Fixtures/AspireCollection.cs`).
+  - `Before(MethodInfo)` gives no theory row, so rows are told apart by invocation order.
+  - The plan verifies all three.
+- **[ASSUMPTION A6]** The agent that runs the comparison can read both runs' artifacts with `gh run download`, within the
+  14-day retention.
