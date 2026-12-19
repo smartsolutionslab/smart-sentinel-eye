@@ -66,6 +66,17 @@
         50501446097,
         50503739916
       ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.Identity.RotateRevokedWebhookIntegrationIntegrationTests.A_revoked_and_disabled_integration_answers_revoked_to_a_rotate_intent_rotation",
+      "class": [
+        "if-match-value",
+        "poll-count"
+      ],
+      "runs": [
+        50507862176,
+        50510239725
+      ]
     }
   ]
 }
