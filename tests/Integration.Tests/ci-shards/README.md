@@ -2,7 +2,8 @@
 
 Four files, each one line: the OR'd `FullyQualifiedName~...` clauses
 selecting the classes assigned to that shard — **class membership only**,
-deliberately. `ci.yml` ANDs each one, at its own call site, with the literal
+deliberately. A clause that ends at a namespace (`...Fixtures.RequestLog.`) is
+class membership for every class in that namespace. `ci.yml` ANDs each one, at its own call site, with the literal
 `Category!=Measurement&Category!=Disruptive&Category!=Maintenance` exclusion
 it has always applied (some classes mix an excluded-category method with an
 included one — the AND is load-bearing, not decorative; see
