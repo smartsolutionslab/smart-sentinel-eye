@@ -77,6 +77,17 @@
         50507862176,
         50510239725
       ]
+    },
+    {
+      "test": "SmartSentinelEye.Integration.Tests.Identity.RegisteredClientConcurrencyIntegrationTests.A_rotation_that_loses_the_database_race_at_layer_2_is_told_it_conflicted_not_that_keycloak_is_down",
+      "class": [
+        "if-match-value",
+        "poll-count"
+      ],
+      "runs": [
+        50514368121,
+        50516735819
+      ]
     }
   ]
 }
