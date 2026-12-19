@@ -1,7 +1,7 @@
 # Implementation Plan: Integration tests write every request body once, typed, and show it unchanged
 
 **Spec**: [spec.md](./spec.md) | **Issue**: none yet; phase 3 files the feature issue (Project #13) and one per slice |
-**Branch**: `test/534-integration-request-builders` (from `0258714e`) | **ADR**: ADR-0195, Proposed with this plan
+**Branch**: `test/534-integration-request-builders` (from `0258714e`) | **ADR**: ADR-0195, Accepted at gate 2
 
 ## Summary
 
@@ -100,7 +100,7 @@ ADR-0195 decides the rules, and these are how they are carried out.
 | D6 | **Builders are write-once.** The slice that first migrates a site of an endpoint creates its builder complete. That slice may be another context's. | It breaks every cycle (*Cross-context sites*) by order, without one slice editing another's folder. It also keeps every builder off the contention list. |
 | D7 | A family's shared helper is created by the slice that holds the family's **first copy**, in slice order. | The same reasoning, applied to setup helpers. `EnrollKioskAsync` goes to S3, for example. |
 | D8 | Two namespace clauses, one per slice: S0 adds `Fixtures.RequestLog.` and S1 adds `Builders.`. | Spec J5. Later slices then never touch a shard filter. |
-| D9 | In the reach of a test CI never runs, a slice only replaces a body expression. | The request log cannot see those tests (*Tests CI never runs*). Gate-2 question Q3. |
+| D9 | In the reach of a test CI never runs, a slice only replaces a body expression. | The request log cannot see those tests (*Tests CI never runs*). Decided at gate 2 (Q3). |
 | D10 | Before comparing, the slice is rebased onto `develop`'s tip, and its base is that tip's full run. | The PR run tests the merge commit. With the parent equal to the tip, the merge commit's tree is the head's, and the base run is one that exists anyway. |
 
 ## The merge condition (decided 2026-12-19)
@@ -108,7 +108,7 @@ ADR-0195 decides the rules, and these are how they are carried out.
 **Applies to** S1 and S3-S11, every slice that moves a request body. S0 is proved by its control instead (*S0*), and S2
 changes no Integration.Tests file and merges on green.
 
-**On each slice's issue**, written at phase 3. The issue also carries the label `merge:request-log` (Q1):
+**On each slice's issue**, written at phase 3. The issue also carries the label `merge:request-log` (gate 2, Q1):
 
 > **Merge condition (ADR-0195; spec 534 FR-014).** When `verdict` is green on the head SHA, run
 > `node scripts/request-log-compare.mjs --pr <PR> --out <dir>` and post its summary on the PR.
@@ -138,8 +138,9 @@ A dispatch is a full run (ADR-0194 §1), and its concurrency group is its own.
 
 **The lane's brief must say this before S1 is enrolled.** `.claude/commands/next-issue.md` §7 says "Green → merge
 immediately … do not ask" (`:280-293`), and an orchestrator following it would merge on green. The change is one paragraph:
-an issue labelled `merge:request-log` merges only when the comparison exits 0, and is handled as above otherwise. Where it
-lands is gate-2 question Q1.
+an issue labelled `merge:request-log` merges only when the comparison exits 0, and is handled as above otherwise. It lands
+in this branch with ADR-0195's acceptance (gate 2, Q1), together with a pointer from `deliver-board.md`, which restates the
+green rule twice. `CLAUDE.md` restates it too, and is left to the human.
 
 ## Slices
 
@@ -475,7 +476,7 @@ Measured by a transitive call walk over the syntax scan, at `0258714e`:
 | `StreamDistribution/StreamHealthTransitionTests.cs` | `Stopping_the_RTSP_source_…`, `Restarting_the_RTSP_source_…` (D) | `:204` camera (`RegisterAsync`) | none | S5 |
 | `SystemVariables/VersionSurvivesARestartTests.cs` | `The_push_path_survives_a_restart`, `The_snapshot_path_survives_a_restart` (D) | `:273` variable, `:295` layout | `RegisterCameraAsync`, `PublishWithLabelAsync`, `SetValueAsync` | S8 |
 
-**How they are covered (D9, pending Q3)**:
+**How they are covered (D9, decided at gate 2)**:
 - In any method these tests reach, a slice **only replaces a body expression**: no helper consolidated, no send moved, no
   check touched.
 - The evidence is the pins, the assertion inventory, and a reviewable diff confined to the body lines. The PR names every
@@ -530,6 +531,12 @@ edited, and the extension is stated in S1's PR.
 - **R-7, the comparison runs outside CI.** A human who merges a slice by hand must run it too, and ADR-0195 says so.
 - **R-8, theory rows are told apart by invocation order** (`Before(MethodInfo)` carries no row). That is deterministic,
   because the rows run in data order within a shard.
+- **R-9, four private copies stay** (gate 2, Q3), each with a builder body and its own send and check:
+  - the `DefineVariableAsync` copies in `Automation/AcceptToDecideLatencyTests.cs`, `FirstEventSplitTests.cs` and
+    `FirstPublishPerTypeTests.cs`;
+  - the `RegisterAsync` copy in `StreamDistribution/StreamHealthTransitionTests.cs`.
+
+  Only CI-excluded tests reach them, so the request log cannot show that a consolidation kept them unchanged.
 
 ## Risks
 
@@ -549,21 +556,15 @@ edited, and the extension is stated in S1's PR.
 - **[ASSUMPTION A-P1]** Whether a re-run attempt can upload an artifact of the same name is unverified. The control uses a
   separate dispatch run. For a flaked slice the normal red path applies before any comparison.
 
-## Open decisions for gate 2
+## Gate 2 decisions (2026-12-19)
 
-- **Q1. Where does the lane's brief learn the merge rule?** Recommended: in this branch's PR, supervised, as one paragraph in
-  `.claude/commands/next-issue.md` §7 plus the `merge:request-log` label, landing with ADR-0195's acceptance. The lane should
-  not write its own merge rule (ADR-0144), and the rule must be in force before S1 is enrolled. The alternative, folding it
-  into S0, would put a change to the lane's own merge rule inside the lane, and SC-006 would gain the brief.
-- **Q2. Does S0 run supervised?** Recommended: yes.
-  - S0 decides what every later comparison cannot see: its roles and the noise register.
-  - Its control loop needs a judgement on whether each variation is run-random.
-  - It edits `ci.yml`.
+The owner approved this plan as written, accepted ADR-0195, and answered the three questions with the recommendation:
 
-  S1-S11 stay in the autonomous lane.
-- **Q3. In the reach of a test CI never runs, may a slice consolidate a helper on static proof alone?** Recommended: no, only
-  the body expression changes (D9). Three of the four affected copies sit in `Measurement` tests, and the log cannot see any
-  of them. SC-003 would then list the four copies it keeps.
+| # | Question | Answer |
+|---|---|---|
+| Q1 | Where does the lane's brief learn the merge rule? | In this branch: one paragraph in `.claude/commands/next-issue.md` §7, a pointer from `deliver-board.md`, and the `merge:request-log` label, created by the orchestrator before S1 is enrolled. |
+| Q2 | Does S0 run supervised? | Yes. Its issue never carries `agent:ready`. S1-S11 are lane slices. S0 decides what every later comparison cannot see (its roles and noise register), its control loop needs judgement, and it edits `ci.yml`. |
+| Q3 | In the reach of a test CI never runs, may a slice consolidate a helper on static proof alone? | No. Only the body expression changes (D9). The four private copies stay and are residual R-9. SC-003 lists them. |
 
 ## Spec changes made with this plan
 
@@ -572,3 +573,5 @@ edited, and the extension is stated in S1's PR.
 - §8 rule 0: a missing role blocks the slice and is added supervised, never in the PR it would clear.
 - FR-011: two namespace clauses. FR-014: the decided merge rule. §12: Q5.
 - F6: the 13 multi-file families. J9: updated.
+- After gate 2: SC-003 lists the four copies Q3 keeps, SC-006 names the lane-brief files, §0 says US0 runs supervised, and the
+  status line records the gate.
