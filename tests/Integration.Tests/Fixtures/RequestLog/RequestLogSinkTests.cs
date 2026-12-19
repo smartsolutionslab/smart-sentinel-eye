@@ -3,6 +3,7 @@ using System.IO;
 namespace SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 
 [Trait("Category", "FixtureLogic")]
+[Collection(RequestLogVariableIsolation.Name)]
 public sealed class RequestLogSinkTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), $"request-log-sink-{Guid.NewGuid():N}");
