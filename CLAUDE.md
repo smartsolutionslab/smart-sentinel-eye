@@ -160,7 +160,9 @@ starts a background watcher and takes the next issue; the PR is *parked*
 until its checks conclude. Green merges immediately, mid-phase if need
 be. Red waits for the issue in hand to reach its own ending first — this
 workflow resumes worst from a phase abandoned halfway — then gets one
-retry with the CI log, then `agent:blocked`.
+retry with the CI log, then `agent:blocked`. An issue labelled
+`merge:request-log` also needs a clean request-log comparison before it
+merges (ADR-0195 §7).
 
 The green gate itself is unchanged. **Nothing merges that CI has not
 passed**; the loop simply stops standing still for the twenty-plus
