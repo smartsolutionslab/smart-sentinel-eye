@@ -451,6 +451,7 @@ jobs:
           # Learned the hard way: an earlier version of this step folded the
           # category clause into the shard file and broke exactly that guard.
           shard_classes="$(cat "tests/Integration.Tests/ci-shards/shard-${{ matrix.shard }}.filter")"
+          export INTEGRATION_REQUEST_LOG="$GITHUB_WORKSPACE/tests/Integration.Tests/TestResults/request-log/shard-${{ matrix.shard }}.jsonl"
           dotnet test tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
             -c Release \
             --no-build \
@@ -493,6 +494,7 @@ jobs:
             **/TestResults/*.trx
             **/TestResults/**/*.dmp
             **/TestResults/**/*Sequence*.xml
+            **/TestResults/request-log/*.jsonl
           retention-days: 14
 
       # #2410: the outermost of three layers. --blame-hang (above) and
