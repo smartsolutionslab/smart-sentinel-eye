@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.Identity;
 
@@ -15,5 +16,19 @@ public sealed class EnrollKioskBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("""{"name":"t258-wall-fixed"}""");
+
+        var rowB = new EnrollKioskBodyBuilder().Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("Identity/EnrollKioskBody.wire.json"));
+    }
+
+    [Fact]
+    public void The_enroll_kiosk_builder_setter_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var rowA = new { name = "other-kiosk" };
+
+        var rowB = new EnrollKioskBodyBuilder().WithName("other-kiosk").Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("Identity/EnrollKioskBody.wire.json"));
     }
 }
