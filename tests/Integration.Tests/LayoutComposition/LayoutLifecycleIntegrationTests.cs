@@ -272,7 +272,8 @@ public class LayoutLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifet
             layoutIdentifier,
             $"revisions/{recovered}",
             new EditLayoutRevisionBodyBuilder()
-                .WithTiles(new LayoutTileBodyBuilder().WithCamera(replacement).Build())
+                .WithGrid(1, 1)
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(replacement).At(0, 0).Build())
                 .Build())).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         (await LayoutRequests.PostAsync(layouts, layoutIdentifier, $"revisions/{recovered}/publish"))

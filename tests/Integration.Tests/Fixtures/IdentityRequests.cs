@@ -5,8 +5,8 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures;
 internal static class IdentityRequests
 {
     /// <summary>
-    /// Sends the enrolment and returns the response unchecked: the eight copies this
-    /// replaces check it in different ways, so each call site asserts the outcome it is about.
+    /// Sends the enrolment and returns the response unchecked: each call site asserts the
+    /// outcome it is about.
     /// </summary>
     internal static Task<HttpResponseMessage> EnrollKioskAsync(
         HttpClient identity,
