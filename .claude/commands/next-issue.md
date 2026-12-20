@@ -290,10 +290,16 @@ post its summary on the PR, and act on its exit code:
 - **1**, *different*: do not merge. Comment the summary and
   `<dir>/diff.txt` on the issue, and block it as under *Blocked*, with
   **no retry**. A difference is evidence that behaviour moved, and no
-  rule may be adjusted to clear it.
+  rule may be adjusted to clear it. That includes a slice refused for
+  changing the recorder, the noise register or the comparison program:
+  those changes belong in their own PR.
 - **2**, *incomplete*: complete the input it names once and run it
   again. That is a rebase onto `develop`, or waiting for or dispatching
-  the base run. A second **2** blocks.
+  the base run. A slice run without all four integration shards cannot
+  be compared: dispatch a full run of the head
+  (`gh workflow run ci.yml --ref <branch>`), which `--pr` then takes as
+  the slice run. Each run downloads into a fresh directory under
+  `<dir>`, so `<dir>` may be reused. A second **2** blocks.
 
 - **Green** → merge **immediately**, even mid-phase on another issue:
   `gh pr merge <PR> --rebase --admin --delete-branch`, then confirm the
