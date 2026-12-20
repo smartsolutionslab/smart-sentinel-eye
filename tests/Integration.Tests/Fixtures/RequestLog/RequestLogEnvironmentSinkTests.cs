@@ -41,7 +41,7 @@ public sealed class RequestLogEnvironmentSinkTests : IDisposable
         rig.RawLog().ShouldBeEmpty("the rig's own sink gets nothing of a real test's requests.");
     }
 
-    // Guard, green today: a real test sees its own scope.
+    // A real test sees its own scope.
     [Fact]
     public void The_request_log_scope_of_a_running_test_names_that_test()
     {
