@@ -1,0 +1,1 @@
+{"method":"POST","path":"/walls/{wall}/switch","absentEqualsNull":["layout"],"verbatim":[]}
