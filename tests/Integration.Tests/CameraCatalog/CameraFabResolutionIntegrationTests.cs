@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -44,7 +45,11 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         // a fab the operator never chose (ADR-0114).
         using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
 
-        var refused = await cameras.PostAsJsonAsync("/cameras", Body(UniqueName()));
+        var refused = await CameraRequests.RegisterAsync(
+            cameras,
+            Body(UniqueName()),
+            "/cameras",
+            CancellationToken.None);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
@@ -57,7 +62,11 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
         var name = UniqueName();
 
-        var created = await cameras.PostAsJsonAsync("/cameras?fabId=dresden", Body(name));
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            Body(name),
+            "/cameras?fabId=dresden",
+            CancellationToken.None);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
 
         (await FabOfAsync(cameras, name)).ShouldBe("dresden");
@@ -70,7 +79,11 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         // hidden — the caller named a fab, and the answer is about the fab.
         using var cameras = await ClientFor(DresdenOperator, DresdenOperatorPassword);
 
-        var refused = await cameras.PostAsJsonAsync("/cameras?fabId=munich", Body(UniqueName()));
+        var refused = await CameraRequests.RegisterAsync(
+            cameras,
+            Body(UniqueName()),
+            "/cameras?fabId=munich",
+            CancellationToken.None);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await BodyAsync(refused));
     }
@@ -81,7 +94,11 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         using var cameras = await ClientFor(DresdenOperator, DresdenOperatorPassword);
         var name = UniqueName();
 
-        var created = await cameras.PostAsJsonAsync("/cameras", Body(name));
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            Body(name),
+            "/cameras",
+            CancellationToken.None);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
 
         // dresden, not munich. Everything else in the system defaults to
@@ -153,8 +170,10 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
         var camera = await RegisterInAsync(cameras, "dresden", UniqueName());
 
-        var rename = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { name = UniqueName() }, null);
-        var correct = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { rtspUrl = "rtsp://10.0.5.45/h264" }, null);
+        var renameBody = new PatchCameraBodyBuilder().WithName(UniqueName()).Build();
+        var correctBody = new PatchCameraBodyBuilder().WithRtspUrl("rtsp://10.0.5.45/h264").Build();
+        var rename = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, renameBody, null);
+        var correct = await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, correctBody, null);
         var retire = await SendCorrectionAsync(cameras, camera, HttpMethod.Post, null, null, "/retire");
 
         foreach (var refused in new[] { rename, correct, retire })
@@ -168,11 +187,10 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
     private async Task<HttpClient> ClientFor(string username, string password) =>
         await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, password);
 
-    private static object Body(string name) => new
-    {
-        name,
-        rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-    };
+    private static RegisterCameraBody Body(string name) => new RegisterCameraBodyBuilder()
+        .WithName(name)
+        .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+        .Build();
 
     private static async Task<string[]> NamesAsync(HttpClient cameras)
     {
@@ -201,7 +219,11 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
 
     private static async Task<Guid> RegisterInAsync(HttpClient cameras, string fab, string name)
     {
-        var created = await cameras.PostAsJsonAsync($"/cameras?fabId={fab}", Body(name));
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            Body(name),
+            $"/cameras?fabId={fab}",
+            CancellationToken.None);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         return await created.Content.ReadFromJsonAsync<Guid>();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -142,11 +143,10 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
         return cameras.SendAsync(request);
     }
 
-    private static object Body(string name) => new
-    {
-        name,
-        rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-    };
+    private static RegisterCameraBody Body(string name) => new RegisterCameraBodyBuilder()
+        .WithName(name)
+        .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+        .Build();
 
     private static async Task<string[]> NamesInAsync(HttpClient cameras, string fab)
     {
