@@ -41,7 +41,7 @@ public class WallNameCaseInsensitivityIntegrationTests(AspireFixture aspire) : I
         LayoutRequests.PublishedLayoutAsync(aspire, layouts, "W", "munich", CancellationToken.None);
 
     private static Task<HttpResponseMessage> CreateWallAsync(HttpClient layouts, string name, IReadOnlyList<Guid> scenes) =>
-        layouts.PostAsJsonAsync("/walls", new { name, scenes });
+        LayoutRequests.CreateWallAsync(layouts, name, scenes, null, CancellationToken.None);
 
     private static async Task<string> BodyAsync(HttpResponseMessage response) =>
         $"body: {await response.Content.ReadAsStringAsync()}";
