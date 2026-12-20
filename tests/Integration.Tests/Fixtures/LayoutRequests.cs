@@ -69,6 +69,16 @@ internal static class LayoutRequests
         var name = $"{namePrefix}-{Guid.NewGuid():N}"[..16];
         var camera = await RegisterCameraAsync(aspire, fab);
 
+        return await PublishLayoutAsync(layouts, camera, name, fab, cancellationToken);
+    }
+
+    internal static async Task<Guid> PublishLayoutAsync(
+        HttpClient layouts,
+        Guid camera,
+        string name,
+        string fab,
+        CancellationToken cancellationToken)
+    {
         var body = new CreateLayoutBodyBuilder()
             .WithName(name)
             .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
@@ -96,7 +106,7 @@ internal static class LayoutRequests
         var body = new CreateWallBodyBuilder().WithName(name).WithScenes([.. scenes]).Build();
         HttpRequestMessage request = new(HttpMethod.Post, "/walls")
         {
-            Content = JsonContent.Create(body, options: JsonSerializerOptions.Web),
+            Content = JsonContent.Create(body),
         };
         if (key is not null)
         {
