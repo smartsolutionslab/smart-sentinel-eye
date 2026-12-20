@@ -651,11 +651,12 @@ Requests made outside any test, such as the fixture's start-up and background lo
 |---|---|---|---|
 | R1 identifier | a Guid in D or N format, anywhere | `<id#n>`; `Guid.Empty` stays verbatim | 342 `CreateVersion7()` and 183 `NewGuid()` calls; server-assigned identifiers |
 | R2 sliced identifier | a run of 8 or more hex digits inside a string | the text around it kept; the run as `<hex{length}#n>` | 35 slices of `CreateVersion7():N`, and the `NewGuid():N` slices such as `$"Cam-{Guid.NewGuid():N}"[..12]` |
-| R3 instant | an ISO-8601 date-time | `<instant#n>` | 301 `UtcNow` uses in 85 files |
+| R3 instant | an ISO-8601 date-time, in a body or in a decoded query value | `<instant#n>`, one numbering for both | 301 `UtcNow` uses in 85 files |
 | R4 principal | `Authorization: Bearer` carrying a JWT | `jwt:<preferred_username or azp>`, read from the payload without validation; R1 and R2 then apply to a generated client name | every authenticated client |
-| R5 secret | a bearer that is not a JWT; a JWT inside a body; Basic credentials | `<secret#n>`; `<jwt:principal#n>`; `basic:<user>` | webhook bearer tokens; WHEP tokens in `/streams/authorize` bodies |
+| R5 secret | a bearer that is not a JWT; a JWT inside a body; Basic credentials; a string under a member or query parameter named `password`, `secret`, `clientSecret`, `client_secret`, or `token` when it is not a JWT | `<secret#n>`; `<jwt:principal#n>`; `basic:<user>` | webhook bearer tokens; WHEP tokens in `/streams/authorize` bodies |
 | R6 idempotency key | the `Idempotency-Key` header | `<key#n>` | 21 header sets in 16 files |
 | R7 random octet | the last octet of `rtsp://10.0.5.<n>/h264` | `rtsp://10.0.5.<octet#n>/h264` | `Random.Shared.Next(2, 250)` at 14 sites, the suite's only use of `Random` |
+| R8 paging cursor | the decoded value of a `cursor` query parameter | `cursor=<cursor#n>` | server-issued paging cursors, which encode an instant; found by the first same-commit control (runs 50501446097 and 50503739916) |
 
 Some values are kept verbatim, because they are deterministic within a test and the edge cases depend on them:
 - `If-Match` and `If-None-Match` versions;
@@ -673,9 +674,16 @@ Some values are kept verbatim, because they are deterministic within a test and 
 until every difference is explained by a **named** class:
 - **A run-random difference** gets a named role, with its pattern and measured source, added to the table above.
 - **Order or count noise** goes into a committed **noise register**, per test, with its class:
-  - *Poll count*: consecutive identical entries, which the comparison collapses to one. Polling is common: `Task.Delay` appears
+  - *Poll count*: repeated identical entries, which the comparison collapses to one, renumbering the roles of what remains by
+    first appearance. Consecutive identical `GET` and `HEAD` requests collapse in every test; a repeated write keeps its count
+    unless the register names the test. Polling is common: `Task.Delay` appears
     in 86 files, alongside helpers such as `WaitForAsync` and `PollUntilSuccessAsync`.
   - *Order*: concurrent requests whose order varies. These are compared as a multiset, with the numbers stripped from roles.
+  - *Name suffix*: a name ending in a hex suffix of 4-7 digits, generated per run. The suffix is compared as a value
+    numbered by first appearance, ignoring case; the rest of the string compares exactly.
+  - *If-Match value*: a test whose version read races, so the `If-Match` it sends varies. Its `If-Match` values are ignored.
+  - An entry may name a list of classes, applied together in the order name-suffix, timestamp-name, if-match-value,
+    poll-count, order. Each entry carries the ids of the two same-commit runs that showed it.
     `Task.WhenAll` appears in 17 files.
   - *Timestamp-only names*: 5 of the 35 sliced `CreateVersion7()` names keep 12 or fewer hex digits, which is only the
     millisecond timestamp. For example, `EventIngestion/IngestBackpressureIntegrationTests.cs:38` keeps 8. Whether two such
@@ -699,19 +707,27 @@ until every difference is explained by a **named** class:
 - It is a Node script, `scripts/request-log-compare.mjs`, with a `node --test` guard. The plan chose it over the .NET 10
   file-based program this spec first proposed [J9].
 - For each test that passed in both runs (according to the trx), it reports one of four outcomes:
-  1. **identical**, after collapsing consecutive duplicates;
+  1. **identical**, after collapsing consecutive identical `GET` and `HEAD` requests (a repeated write keeps its count);
   2. **allowed**: differences of class N1-N3 only, each listed;
   3. **register**: a difference of the class the noise register names for that test;
   4. **different**: anything else. This blocks the slice, and the engineer does not adjust a rule to clear it.
-- A test present in one log and absent from the other is reported by name.
+- A test in the slice's trx only, and passed there, is **new**: listed by name, and it does not block (FR-006 allows new
+  tests).
+- A test in the base's trx only is **different**: it was removed or renamed in the slice.
+- A test that passed in both runs but has no log line in either is **unlogged**: listed by name, and it does not block.
+- A test with entries in one log only is **different**.
 - A test that did not pass in both runs is re-run, not compared.
+- **A slice cannot clear itself.** A slice that changes the recorder, the noise register or the comparison program is refused
+  before anything is compared (exit 1). Those changes land in their own PR (ADR-0195 §7).
 
 **When it runs.** The slice's log exists only once its PR's CI run has finished. So the comparison runs when that run is green,
 as part of the merge decision (FR-014), and the lane runs it (§0). Its summary is posted to the PR: the count per outcome, and
 every test that is not identical.
 
 **Which runs it compares, and what that costs.**
-- **The base** is the CI run of the slice head's **parent** on `develop`. A push to `develop` always runs the full suite
+- **The base** is the CI run of `develop`'s tip, which the slice is rebased onto: the merge base of the slice head and
+  `develop`, called the slice's **parent** throughout this spec. It is not the head's first parent, because a slice has
+  several commits. A push to `develop` always runs the full suite
   (`scripts/classify-ci-diff.sh:37-39`), so that run normally exists. **The other run** is the slice's own PR run.
 - **Two CI runs per slice, and usually both happen anyway.** Extra runs are needed when:
   - the base run was cancelled by a later push (`ci.yml:21-23`, `cancel-in-progress`), or its artifact expired
@@ -811,7 +827,8 @@ moves across a stopwatch boundary (FR-004). A builder's `Build()` runs where the
   and need no entry. New pin classes do (§8).
 - **The recorder's own edge cases** are in §5.5 and FR-013:
   - retries: it sits outermost;
-  - polling: consecutive duplicates collapse;
+  - polling: consecutive identical `GET` and `HEAD` requests collapse, and the noise register's *poll-count* class covers
+    the rest;
   - concurrency: the noise register;
   - theory rows: the invocation number;
   - requests outside any test: counted, not compared;

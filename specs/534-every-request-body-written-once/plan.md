@@ -119,19 +119,29 @@ changes no Integration.Tests file and merges on green.
 >   run. A second exit 2 → `agent:blocked` with both outputs.
 
 **What `--pr` does**:
-1. It reads the PR's head SHA and its parent. If the parent is not `origin/develop`'s tip, it exits 2 with "rebase first".
-2. It takes the latest successful `pull_request` run of `ci.yml` for the head as **the slice run**.
-3. It takes a successful full run of the parent as **the base run**, with all four `integration-test-results-*` artifacts.
-   That is a `push` or `schedule` run on `develop`, or a `workflow_dispatch` run of the parent's SHA (below).
-4. It downloads both runs' four artifacts into a temporary directory (`gh run download <run> --pattern
-   'integration-test-results-*'`).
+1. It fetches the PR's head and `develop`. The slice's **parent** is `develop`'s tip, which the slice must be rebased onto:
+   if the merge base of the head and `origin/develop` is not that tip, it exits 2 with "rebase first". The parent is not
+   the head's first parent, because a slice has several commits.
+   - If the slice changes `tests/Integration.Tests/Fixtures/RequestLog/**` or `scripts/request-log-*.mjs`, it exits 1
+     without comparing, naming the files (ADR-0195 §7: a rule never lands in the PR it would clear). Wire files stay the
+     slice's own (D5).
+2. It takes as **the slice run** the latest successful `pull_request` run of `ci.yml` for the head, or a `workflow_dispatch`
+   run of the head, that has all four `integration-test-results-*` artifacts. With neither, it exits 2: dispatch a full run
+   of the head.
+3. It takes a successful full run of the parent as **the base run**: one whose head is the parent and whose four
+   `integration-test-results-*` artifacts exist and have not expired. That is a `push` or `schedule` run on `develop`, or a
+   `workflow_dispatch` run of the parent's SHA (below). With none, it dispatches one.
+4. It downloads both runs' four artifacts into a fresh directory under `--out`. Where a re-run left several artifacts of one
+   name, it takes the newest, and the summary names the artifact ids it used.
 5. It compares them and prints the summary. Its first line names both run ids.
 
 `--runs <base-run> <slice-run>` skips steps 1-3, and `<base-dir> <slice-dir>` skips steps 1-4.
 
 **A missing base run** (cancelled by a later push, or expired) is dispatched:
 1. `git push origin <parent>:refs/heads/ci-base/534-<PR>`;
-2. `gh workflow run ci.yml --ref ci-base/534-<PR>`;
+2. `gh workflow run ci.yml --ref ci-base/534-<PR>`, then accept only a `workflow_dispatch` run on that branch whose head is
+   the parent and that started after the dispatch. It polls every `REQUEST_LOG_POLL_MILLISECONDS` (15 s) at most
+   `REQUEST_LOG_POLL_LIMIT` (40) times, then exits 2 naming the branch;
 3. once its artifacts are downloaded, delete the branch.
 
 A dispatch is a full run (ADR-0194 §1), and its concurrency group is its own.
@@ -238,8 +248,10 @@ endpoints. S11 adds the MQTT payload record.
   `AsyncLocal` scope holding the method's full name and its invocation number within the process. `After` appends the test's
   lines and clears the scope.
   - Requests with no scope are counted. The count goes on the next test's end line.
-  - Those requests include test-class constructors, `InitializeAsync` and `DisposeAsync`. Measured: 4 lifecycle methods send a
-    request, and none sends an own-service body (residual R-5).
+  - Those requests include test-class constructors, `InitializeAsync` and `DisposeAsync`. Measured on `690dd867`: 6 test
+    lifecycle methods send requests (`GET` warm-ups, and archive and delete calls with no body in teardown), and none sends
+    an own-service body. The fixture sends more: CI run 50531103189 counted 696 unscoped requests on 108 end lines, most on
+    the first StreamDistribution test of each shard (residual R-5).
 - **Target.** The target is resolved in `After()`, from the request's authority against the allocated endpoints of the
   `DistributedApplicationModel` in the app's container. An authority no resource owns is written as its host, never its
   port.
@@ -271,22 +283,34 @@ No `--filter` line is touched, so `IntegrationTestSelectionTests` parses the sam
   - every `tests/Integration.Tests/Builders/**/*.wire.json`;
   - `tests/Integration.Tests/Fixtures/RequestLog/noise-register.json`.
 - **Join.** A test is a method (`className` plus `name` from the trx `TestMethod`) and an invocation number. It is compared
-  only when every row of its method is `Passed` in both trx. Otherwise it is listed as *incomplete*.
+  only when every row of its method is `Passed` in both trx. A method in the slice's trx only is *new*, and one in the
+  base's trx only is *different*. Otherwise it is listed as *incomplete*. A method that passed in both, with no log line in
+  either, is *unlogged*. Neither *new* nor *unlogged* blocks.
 - **Per test, in order**:
-  1. Collapse consecutive identical entries, ignoring `seq`. Equal → **identical**.
+  1. Collapse consecutive identical `GET` and `HEAD` entries, ignoring `seq`; a repeated write keeps its count. Equal →
+     **identical**.
   2. If the noise register names the test, apply its class. Equal → **register**. The classes are:
      - *order*: compared as a multiset, with role numbers stripped;
-     - *poll-count*: every duplicate collapsed, not only consecutive ones;
-     - *timestamp-name*: R2 numbers stripped.
+     - *poll-count*: every duplicate collapsed, not only consecutive ones, by its text with role numbers stripped; the roles
+       of what remains are then renumbered by first appearance, so a reference that changes identity still shows;
+     - *timestamp-name*: R2 numbers stripped;
+     - *name-suffix*: a trailing 4-7 digit hex suffix compared as a value numbered by first appearance, ignoring case;
+     - *if-match-value*: `If-Match` values ignored.
+
+     An entry may name a list of classes, applied in the order name-suffix, timestamp-name, if-match-value, poll-count,
+     order.
   3. If the only differences are member order outside the endpoint's `verbatim` paths (N1), or absent against `null` on
      its `absentEqualsNull` paths (N3), and the endpoint has a wire file → **allowed**, with each difference listed.
+     A difference in `<octet#n>` role numbers alone is **allowed** in every test, inside register classes too: two random
+     test-camera addresses in one test can share a last octet in one run and not the other.
   4. Otherwise → **different**, with a line diff of the two sequences.
 - **A test that has entries in one log only** is *different*.
 - **Numbers are compared by token text.** `JSON.parse` alone makes `0.5` equal to `0.50`, so the program reads the token, and
   a red test fixes the mechanism on the pinned Node.
 - **Output.** A Markdown summary on stdout: both run ids, the count per outcome, and every test that is not identical, with
   at most 20 diff lines each. The full diff goes to `<out>/diff.txt`.
-- **Exit code.** 1 if any test is different. Otherwise 2 if any test is incomplete or any input is missing or malformed.
+- **Exit code.** 1 if any test is different, or if the slice changes the comparison's own inputs. Otherwise 2 if any test
+  is incomplete or any input is missing or malformed. *new* and *unlogged* do not change it.
   Otherwise 0.
 
 **Red tests** (observed failing, quoted):
@@ -296,7 +320,8 @@ No `--filter` line is touched, so `IntegrationTestSelectionTests` parses the sam
   - a retried GET is recorded once, and a failing POST is recorded once and still attempted once;
   - `JsonContent` is not buffered;
   - each role, including a reference that changes identity, which shows as `<id#2>`;
-  - no raw bearer, Basic credential, key or JWT survives in the output;
+  - no raw bearer, Basic credential, key or JWT survives in the output, nor a string under a secret-named member
+    (`password`, `secret`, `clientSecret`, `client_secret`, a `token` that is not a JWT);
   - with no environment variable, nothing is installed.
 - *`node --test`*: one case per outcome class and exit code, `0.5` against `0.50`, a header that a refactor added, a
   dropped request, a test present in one log only, a missing shard, and a malformed line. They run against a stub that
@@ -526,7 +551,8 @@ edited, and the extension is stated in S1's PR.
 - **R-3, a literal inside a role** is invisible to the log. Pins and FR-003's textual rule cover it.
 - **R-4, a server-side rename of an optional member** is still silent at run time (spec Q1's accepted consequence).
 - **R-5, requests outside any test** (constructors, `InitializeAsync`, `DisposeAsync`, the fixture) are counted, not compared.
-  None sends an own-service body today.
+  None sends an own-service body today: 6 lifecycle methods send `GET` warm-ups and bodiless teardown calls, and the
+  fixture's 696 unscoped requests in run 50531103189 are not inspected.
 - **R-6, the guard cannot tell a justified raise** from an unjustified one. Review judges that.
 - **R-7, the comparison runs outside CI.** A human who merges a slice by hand must run it too, and ADR-0195 says so.
 - **R-8, theory rows are told apart by invocation order** (`Before(MethodInfo)` carries no row). That is deterministic,
