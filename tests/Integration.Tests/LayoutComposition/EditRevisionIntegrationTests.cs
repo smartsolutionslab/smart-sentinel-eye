@@ -88,17 +88,13 @@ public class EditRevisionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         branchAttempt.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
-    private static async Task<Guid> CreateAndPublishAsync(HttpClient layouts, string namePrefix, Guid camera)
-    {
-        var name = $"{namePrefix}-{Guid.NewGuid():N}".Substring(0, 16);
-        var created = await layouts.PostAsJsonAsync(
-            "/layouts", SingleTileBody(name, camera));
-        created.EnsureSuccessStatusCode();
-        var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
-        var published = await LayoutRequests.PostAsync(layouts, layoutIdentifier, "revisions/1/publish");
-        published.EnsureSuccessStatusCode();
-        return layoutIdentifier;
-    }
+    private static Task<Guid> CreateAndPublishAsync(HttpClient layouts, string namePrefix, Guid camera)
+        => LayoutRequests.PublishLayoutAsync(
+            layouts,
+            camera,
+            $"{namePrefix}-{Guid.NewGuid():N}".Substring(0, 16),
+            "munich",
+            CancellationToken.None);
 
     private static CreateLayoutBody SingleTileBody(string name, Guid camera) => new CreateLayoutBodyBuilder()
         .WithName(name)
