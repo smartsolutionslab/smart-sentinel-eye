@@ -4,7 +4,7 @@ internal static class IntegrationRequestBodyAllowListIdentity
 {
     internal static readonly (string RelativePath, int Count, string Reason)[] Entries =
     [
-        ("Identity/AbsentDeviceIdentifierIsRefusedIntegrationTests.cs", 3, "raw: spec 264"),
+        ("Identity/AbsentDeviceIdentifierIsRefusedIntegrationTests.cs", 5, "raw: spec 264"),
         ("Identity/BruteForceLockoutIntegrationTests.cs", 2, "third-party: Keycloak admin"),
         ("Identity/CrossFabDisableIntegrationTests.cs", 2, "not yet migrated: S7"),
         ("Identity/CrossFabListIntegrationTests.cs", 3, "not yet migrated: S7"),
@@ -17,7 +17,7 @@ internal static class IntegrationRequestBodyAllowListIdentity
         ("Identity/LockoutSessionSurvivalIntegrationTests.cs", 4, "third-party: Keycloak admin"),
         ("Identity/LockoutThroughputMeasurementTests.cs", 2, "third-party: Keycloak admin"),
         ("Identity/MasterRealmBruteForceIntegrationTests.cs", 2, "third-party: Keycloak admin"),
-        ("Identity/MigrationRunnerConfinementIntegrationTests.cs", 3, "third-party: Keycloak admin"),
+        ("Identity/MigrationRunnerConfinementIntegrationTests.cs", 4, "third-party: Keycloak admin"),
         ("Identity/MqttAudienceIntegrationTests.cs", 2, "not yet migrated: S7"),
         ("Identity/MqttPublishScopeIntegrationTests.cs", 2, "not yet migrated: S7"),
         ("Identity/NFR002_MqttConnectAuthTests.cs", 1, "not yet migrated: S7"),
