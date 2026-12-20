@@ -415,7 +415,7 @@ Paths are under `tests/Integration.Tests/` unless they start with `.github/` or 
 - [ ] **T036** [US5] (backend-engineer) **Allow-list entries.**
   - Each file gets its counted number and a reason from the closed vocabulary:
     - `raw: spec <n>`;
-    - `third-party: Keycloak admin` or `third-party: MediaMTX`;
+    - `third-party: Keycloak admin`, `third-party: MediaMTX` or `third-party: RabbitMQ management`;
     - `non-request: <what>`;
     - `not yet migrated: S<n>`, naming the slice from plan *Files owned* that will lower it.
   - `CameraCatalog/` and `Fixtures/LayoutRequests.cs` have no entry after S1.
