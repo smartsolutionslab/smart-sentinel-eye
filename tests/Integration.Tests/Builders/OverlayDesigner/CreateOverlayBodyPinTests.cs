@@ -37,42 +37,40 @@ public sealed class CreateOverlayBodyPinTests
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("OverlayDesigner/CreateOverlayBody.wire.json"));
     }
 
+    private const string BoxBodyJson = """{"name":"Ovl-fixed","elements":[{"kind":"Box","color":"#1565C0FF","normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""";
+
     [Fact]
-    public void The_overlay_builder_setters_are_wire_equivalent_to_the_body_as_written_today()
+    public void A_box_element_body_as_the_lifecycle_test_sends_it_has_no_text_and_no_font_size()
     {
+        // Row A: tests/Integration.Tests/OverlayDesigner/OverlayLifecycleIntegrationTests.cs:127 at the base (fa58d477), element verbatim.
         var rowA = new
         {
-            name = "Other-ovl",
-            elements = new[]
+            name = "Ovl-fixed",
+            elements = new object[]
             {
-                new
-                {
-                    kind = "Rectangle",
-                    color = "#112233FF",
-                    text = (string?)null,
-                    normalizedX = 0.1m,
-                    normalizedY = 0.25m,
-                    normalizedWidth = 0.4m,
-                    normalizedHeight = 0.125m,
-                    fontSizePx = (int?)null,
-                },
+                new { kind = "Box", color = "#1565C0FF", normalizedX = 0.1m, normalizedY = 0.1m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
             },
         };
 
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(BoxBodyJson);
+    }
+
+    [Fact]
+    public void A_box_element_built_without_text_and_font_size_serialises_without_either_member()
+    {
         var rowB = new CreateOverlayBodyBuilder()
-            .WithName("Other-ovl")
             .WithElements(
                 new OverlayElementBodyBuilder()
-                    .WithKind("Rectangle")
-                    .WithColor("#112233FF")
+                    .WithKind("Box")
+                    .WithColor("#1565C0FF")
                     .WithoutText()
-                    .At(0.1m, 0.25m)
-                    .Sized(0.4m, 0.125m)
+                    .At(0.1m, 0.1m)
+                    .Sized(0.2m, 0.2m)
                     .WithoutFontSizePx()
                     .Build())
             .Build();
 
-        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("OverlayDesigner/CreateOverlayBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(BoxBodyJson);
     }
 
     [Fact]
