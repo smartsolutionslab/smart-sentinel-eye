@@ -25,4 +25,18 @@ public sealed class RegisterCameraBodyPinTests
 
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("CameraCatalog/RegisterCameraBody.wire.json"));
     }
+
+    [Fact]
+    public void The_register_camera_builder_setters_are_wire_equivalent_to_the_body_as_written_today()
+    {
+        var name = "edit-fixed";
+
+        // Row A: tests/Integration.Tests/CameraCatalog/ChangeCameraAddressIntegrationTests.cs:217 at the base,
+        // with OriginalUrl (:47) = "rtsp://10.0.7.12/h264".
+        var rowA = new { name, rtspUrl = "rtsp://10.0.7.12/h264" };
+
+        var rowB = new RegisterCameraBodyBuilder().WithName(name).WithRtspUrl("rtsp://10.0.7.12/h264").Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("CameraCatalog/RegisterCameraBody.wire.json"));
+    }
 }

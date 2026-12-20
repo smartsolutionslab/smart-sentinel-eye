@@ -49,4 +49,24 @@ public sealed class PatchCameraBodyPinTests
 
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("CameraCatalog/PatchCameraBody.wire.json"));
     }
+
+    [Fact]
+    public void The_both_members_patch_body_as_written_today_is_wire_equivalent_to_the_builder_with_both_setters()
+    {
+        var name = "line-4-fixed";
+        var rtspUrl = "rtsp://10.0.7.12/h264";
+
+        // Row A: tests/Integration.Tests/CameraCatalog/RenameCameraIntegrationTests.cs:271 at the base.
+        var rowAJson = $"{{\"name\":\"{name}\",\"rtspUrl\":\"{rtspUrl}\"}}";
+
+        rowAJson.ShouldBe("""{"name":"line-4-fixed","rtspUrl":"rtsp://10.0.7.12/h264"}""");
+
+        var rowB = new PatchCameraBodyBuilder().WithName(name).WithRtspUrl(rtspUrl).Build();
+
+        CanonicalJson.AreEquivalent(
+                rowAJson,
+                JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web),
+                WireRulesReader.Read("CameraCatalog/PatchCameraBody.wire.json"))
+            .ShouldBeTrue();
+    }
 }
