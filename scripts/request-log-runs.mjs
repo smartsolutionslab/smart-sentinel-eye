@@ -11,6 +11,7 @@ const SHARDS = [1, 2, 3, 4];
 const ARTIFACT_NAMES = SHARDS.map((shard) => `integration-test-results-${shard}-of-4`);
 const BASE_BRANCH_PREFIX = 'ci-base/534-';
 const RUN_FIELDS = 'databaseId,event,conclusion,headSha,headBranch,createdAt';
+const OWN_INPUTS = [/^tests\/Integration\.Tests\/Fixtures\/RequestLog\//, /^scripts\/request-log-[^/]*\.mjs$/];
 const MAX_BUFFER = 1 << 28;
 
 /** A refusal the caller should read, with the exit code it maps to. */
@@ -101,6 +102,13 @@ async function dispatchBaseRun(tip, branch) {
   }
 }
 
+function refuseOwnInputs(tip, head) {
+  const changed = git('diff', '--name-only', `${tip}..${head}`).split('\n').filter((file) => OWN_INPUTS.some((pattern) => pattern.test(file)));
+  if (changed.length > 0) {
+    throw new Refusal(`the slice changes the comparison's own inputs; split the PR:\n${changed.map((file) => `  ${file}`).join('\n')}`, 1);
+  }
+}
+
 function sliceRunOf(head) {
   const found = listRuns('--commit', head).find(
     (candidate) => ['pull_request', 'workflow_dispatch'].includes(candidate.event) && succeeded(candidate, head) && isComplete(candidate.databaseId),
@@ -120,6 +128,7 @@ export async function resolvePullRequest(number) {
   git('fetch', 'origin', `pull/${number}/head`);
   const tip = git('rev-parse', 'origin/develop');
   if (git('merge-base', head, 'origin/develop') !== tip) throw new Refusal('the pull request is not on the tip of develop: rebase first', 2);
+  refuseOwnInputs(tip, head);
 
   const sliceRun = sliceRunOf(head);
   const existing = fullRunOf(tip);
