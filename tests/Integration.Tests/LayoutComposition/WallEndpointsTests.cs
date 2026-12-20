@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
@@ -96,7 +97,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var wall = await CreateWallReturningIdAsync(layouts, [a, b]);
         var version = await WallVersionAsync(layouts, wall);
 
-        var switched = await SwitchAsync(layouts, wall, version, new { target = "next" });
+        var switched = await SwitchAsync(layouts, wall, version, new SwitchWallBodyBuilder().Build());
 
         switched.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(switched));
         var body = await switched.Content.ReadFromJsonAsync<JsonElement>();
@@ -126,7 +127,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var wall = await CreateWallReturningIdAsync(layouts, [a, b, c]);
         var version = await WallVersionAsync(layouts, wall);
 
-        var switched = await SwitchAsync(layouts, wall, version, new { target = "layout", layout = c });
+        var switched = await SwitchAsync(layouts, wall, version, new SwitchWallBodyBuilder().ToLayout(c).Build());
 
         switched.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(switched));
         (await switched.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("showing").GetGuid().ShouldBe(c);
@@ -141,8 +142,8 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var c = await PublishedLayoutAsync(layouts);
         var wall = await CreateWallReturningIdAsync(layouts, [a, b, c]);
 
-        await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = c });
-        var wrapped = await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new { target = "next" });
+        await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(c).Build());
+        var wrapped = await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().Build());
 
         wrapped.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(wrapped));
         (await wrapped.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("showing").GetGuid().ShouldBe(a);
@@ -157,7 +158,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var wall = await CreateWallReturningIdAsync(layouts, [a, b]);
         var version = await WallVersionAsync(layouts, wall);
 
-        var result = await SwitchAsync(layouts, wall, version, new { target = "layout", layout = a });
+        var result = await SwitchAsync(layouts, wall, version, new SwitchWallBodyBuilder().ToLayout(a).Build());
 
         result.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(result));
         var body = await result.Content.ReadFromJsonAsync<JsonElement>();
@@ -178,9 +179,9 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var staleVersion = await WallVersionAsync(layouts, wall);
 
         // Someone else switches first, moving the version off what we read.
-        await SwitchAsync(layouts, wall, staleVersion, new { target = "next" });
+        await SwitchAsync(layouts, wall, staleVersion, new SwitchWallBodyBuilder().Build());
 
-        var refused = await SwitchAsync(layouts, wall, staleVersion, new { target = "next" });
+        var refused = await SwitchAsync(layouts, wall, staleVersion, new SwitchWallBodyBuilder().Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await BodyAsync(refused));
         (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("title").GetString().ShouldBe("WALL_STALE");
@@ -196,7 +197,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         await RevertToRevertToDraftAsync(layouts, b);
 
         var refused = await SwitchAsync(
-            layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = b });
+            layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(b).Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await BodyAsync(refused));
         (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("title").GetString()
@@ -299,7 +300,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var wall = await CreateWallReturningIdAsync(layouts, [a, b]);
 
         var refused = await SwitchAsync(
-            layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = outside });
+            layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(outside).Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
         (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("title").GetString().ShouldBe("WALL_SCENE_NOT_IN_SET");
@@ -313,7 +314,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var b = await PublishedLayoutAsync(layouts);
         var wall = await CreateWallReturningIdAsync(layouts, [a, b]);
 
-        var refused = await layouts.PostAsJsonAsync($"/walls/{wall}/switch", new { target = "next" });
+        var refused = await layouts.PostAsJsonAsync($"/walls/{wall}/switch", new SwitchWallBodyBuilder().Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.PreconditionRequired, await BodyAsync(refused));
     }
@@ -335,7 +336,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
 
         HttpRequestMessage switchRequest = new(HttpMethod.Post, $"/walls/{wall}/switch")
         {
-            Content = JsonContent.Create(new { target = "next" }),
+            Content = JsonContent.Create(new SwitchWallBodyBuilder().Build()),
         };
         switchRequest.Headers.TryAddWithoutValidation("If-Match", $"\"{await WallVersionAsync(admin, wall)}\"");
         var switchResponse = await kiosk.SendAsync(switchRequest);
@@ -363,7 +364,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
 
         HttpRequestMessage switchRequest = new(HttpMethod.Post, $"/walls/{wall}/switch")
         {
-            Content = JsonContent.Create(new { target = "next" }),
+            Content = JsonContent.Create(new SwitchWallBodyBuilder().Build()),
         };
         switchRequest.Headers.TryAddWithoutValidation("If-Match", "\"0\"");
         var switchRefused = await dresden.SendAsync(switchRequest);
@@ -380,7 +381,8 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var a = await PublishedLayoutAsync(layouts, "dresden");
         var b = await PublishedLayoutAsync(layouts, "dresden");
 
-        var created = await layouts.PostAsJsonAsync("/walls?fabId=dresden", new { name = UniqueName(), scenes = new[] { a, b } });
+        var body = new CreateWallBodyBuilder().WithName(UniqueName()).WithScenes(a, b).Build();
+        var created = await layouts.PostAsJsonAsync("/walls?fabId=dresden", body);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
         var wall = await created.Content.ReadFromJsonAsync<Guid>();
@@ -415,11 +417,11 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         var c = await PublishedLayoutAsync(layouts);
         var wall = await CreateWallReturningIdAsync(layouts, [a, b, c]);
         // Move Showing to b so the edit below genuinely drops the current pointer.
-        await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = b });
+        await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(b).Build());
 
         HttpRequestMessage edit = new(HttpMethod.Put, $"/walls/{wall}/scenes")
         {
-            Content = JsonContent.Create(new { scenes = new[] { a, c } }),
+            Content = JsonContent.Create(new EditWallScenesBodyBuilder().WithScenes(a, c).Build()),
         };
         edit.Headers.TryAddWithoutValidation("If-Match", $"\"{await WallVersionAsync(layouts, wall)}\"");
         var edited = await layouts.SendAsync(edit);
