@@ -446,28 +446,8 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
 
     // ---- helpers ---------------------------------------------------------------
 
-    private async Task<Guid> PublishedLayoutAsync(HttpClient layouts, string fab = "munich")
-    {
-        var name = $"W-{Guid.NewGuid():N}"[..16];
-        var camera = await LayoutRequests.RegisterCameraAsync(aspire, fab);
-
-        var created = await layouts.PostAsJsonAsync("/layouts" + (fab == "munich" ? "" : $"?fabId={fab}"), new
-        {
-            name,
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-            },
-        });
-        created.EnsureSuccessStatusCode();
-        var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
-
-        var published = await LayoutRequests.PostAsync(layouts, layoutIdentifier, "revisions/1/publish");
-        published.EnsureSuccessStatusCode();
-
-        return layoutIdentifier;
-    }
+    private Task<Guid> PublishedLayoutAsync(HttpClient layouts, string fab = "munich") =>
+        LayoutRequests.PublishedLayoutAsync(aspire, layouts, "W", fab, CancellationToken.None);
 
     private static async Task RevertToRevertToDraftAsync(HttpClient layouts, Guid layoutIdentifier)
     {

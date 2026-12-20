@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -56,6 +57,33 @@ internal static class LayoutRequests
         created.EnsureSuccessStatusCode();
 
         return await created.Content.ReadFromJsonAsync<Guid>();
+    }
+
+    internal static async Task<Guid> PublishedLayoutAsync(
+        AspireFixture aspire,
+        HttpClient layouts,
+        string namePrefix,
+        string fab,
+        CancellationToken cancellationToken)
+    {
+        var name = $"{namePrefix}-{Guid.NewGuid():N}"[..16];
+        var camera = await RegisterCameraAsync(aspire, fab);
+
+        var body = new CreateLayoutBodyBuilder()
+            .WithName(name)
+            .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+            .Build();
+        var created = await layouts.PostAsJsonAsync(
+            "/layouts" + (fab == "munich" ? "" : $"?fabId={fab}"),
+            body,
+            cancellationToken);
+        created.EnsureSuccessStatusCode();
+        var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
+
+        var published = await PostAsync(layouts, layoutIdentifier, "revisions/1/publish");
+        published.EnsureSuccessStatusCode();
+
+        return layoutIdentifier;
     }
 
     internal static async Task<int> VersionAsync(HttpClient layouts, Guid layoutIdentifier)
