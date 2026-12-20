@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Integration.Tests.Identity;
 
@@ -178,9 +179,15 @@ public class CameraAddressReadIntegrationTests(AspireFixture aspire) : IAsyncLif
     public async Task A_two_fab_caller_not_naming_a_fab_is_refused_with_400_and_leaves_no_further_audit_row()
     {
         using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
-        var created = await cameras.PostAsJsonAsync(
+        var registration = new RegisterCameraBodyBuilder()
+            .WithName($"read-{Guid.CreateVersion7():N}"[..24])
+            .WithRtspUrl(StoredAddress(Marker()))
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            registration,
             "/cameras?fabId=dresden",
-            new { name = $"read-{Guid.CreateVersion7():N}"[..24], rtspUrl = StoredAddress(Marker()) });
+            CancellationToken.None);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
         var camera = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -258,9 +265,15 @@ public class CameraAddressReadIntegrationTests(AspireFixture aspire) : IAsyncLif
 
     private static async Task<Guid> RegisterAsync(HttpClient cameras, string rtspUrl)
     {
-        var created = await cameras.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName($"read-{Guid.CreateVersion7():N}"[..24])
+            .WithRtspUrl(rtspUrl)
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
             "/cameras",
-            new { name = $"read-{Guid.CreateVersion7():N}"[..24], rtspUrl });
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 

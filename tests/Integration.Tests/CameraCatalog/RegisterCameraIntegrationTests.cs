@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -16,9 +17,15 @@ public class RegisterCameraIntegrationTests(AspireFixture aspire) : IAsyncLifeti
     {
         using var client = await aspire.CreateAdminClientAsync("camera-catalog");
 
-        var response = await client.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName("Line-1-Entrance")
+            .WithRtspUrl("rtsp://10.0.5.12/h264")
+            .Build();
+        var response = await CameraRequests.RegisterAsync(
+            client,
+            body,
             "/cameras",
-            new { name = "Line-1-Entrance", rtspUrl = "rtsp://10.0.5.12/h264" });
+            CancellationToken.None);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
 
@@ -38,14 +45,26 @@ public class RegisterCameraIntegrationTests(AspireFixture aspire) : IAsyncLifeti
     {
         using var client = await aspire.CreateAdminClientAsync("camera-catalog");
 
-        var first = await client.PostAsJsonAsync(
+        var firstBody = new RegisterCameraBodyBuilder()
+            .WithName("Cam-Duplicate")
+            .WithRtspUrl("rtsp://10.0.5.50/h264")
+            .Build();
+        var first = await CameraRequests.RegisterAsync(
+            client,
+            firstBody,
             "/cameras",
-            new { name = "Cam-Duplicate", rtspUrl = "rtsp://10.0.5.50/h264" });
+            CancellationToken.None);
         first.StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        var second = await client.PostAsJsonAsync(
+        var secondBody = new RegisterCameraBodyBuilder()
+            .WithName("Cam-Duplicate")
+            .WithRtspUrl("rtsp://10.0.5.51/h264")
+            .Build();
+        var second = await CameraRequests.RegisterAsync(
+            client,
+            secondBody,
             "/cameras",
-            new { name = "Cam-Duplicate", rtspUrl = "rtsp://10.0.5.51/h264" });
+            CancellationToken.None);
 
         second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var problem = await second.Content.ReadFromJsonAsync<JsonElement>();
@@ -57,9 +76,15 @@ public class RegisterCameraIntegrationTests(AspireFixture aspire) : IAsyncLifeti
     {
         using var client = aspire.CreateServiceClient("camera-catalog");
 
-        var response = await client.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName("Cam-Unauth")
+            .WithRtspUrl("rtsp://10.0.5.99/h264")
+            .Build();
+        var response = await CameraRequests.RegisterAsync(
+            client,
+            body,
             "/cameras",
-            new { name = "Cam-Unauth", rtspUrl = "rtsp://10.0.5.99/h264" });
+            CancellationToken.None);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
