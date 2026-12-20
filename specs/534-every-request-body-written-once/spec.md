@@ -578,13 +578,14 @@ Specs 137 and 227 used this, and it is reused unchanged: `specs/227-one-copy-of-
   after, with one exception decided at the Phase 3 gate, the **consolidation rule**: a file in which a private copy is replaced
   by a call to a shared helper may differ only by removals, every removed line must appear in that copy's §5.3 check
   inventory, and the helper's file gains exactly that inventory, once.
-- **One more exception, decided by the owner on 2026-12-20 (S1):**
-  - It covers the two statements in `CameraCatalog/CameraFabResolutionIntegrationTests.cs` whose checked request carries its
-    camera body inline, `(await SendCorrectionAsync(…, new { name = renamed }, …)).StatusCode.ShouldBe(…)` and the same with
-    `new { rtspUrl = corrected }`.
-  - Each may differ only in that body argument, where it becomes a builder call with the same input expression. Nothing else
-    in either statement changes, and no other statement is covered.
-  - S1's PR quotes both lines before and after. A later slice that meets the same case asks again.
+- **The inline-body rule, decided by the owner on 2026-12-20.** It was first a two-line exception in S1, and it became general
+  in S3:
+  - It covers a statement whose checked request carries its own body inline. An example is
+    `(await SendCorrectionAsync(…, new { name = renamed }, …)).StatusCode.ShouldBe(…)`.
+  - That statement's inventory line may differ only in that body argument, where the argument becomes a builder call with the
+    same input expressions, in the same order. Nothing else in the statement changes.
+  - Every slice that uses the rule quotes each such line before and after in its PR. It covers no other kind of statement
+    change.
 - The plan extends the extractor to `EnsureSuccessStatusCode()` and `Assert.` statements, and states the extension, because a
   setup check is an assertion too (§2.3).
 - **No normalisation is allowed** (spec 227 plan, line 182). A changed hash **blocks** the slice; the engineer does not
