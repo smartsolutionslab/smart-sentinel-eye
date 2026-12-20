@@ -50,7 +50,7 @@ those tasks **before** the test-writer, in the order below.
   - `OverlayDesigner/OverlayGeometryValidationIntegrationTests.cs:170`;
   - `EventIngestion/AnonymousIngestIsRefusedTests.cs:55`;
 - `Fixtures/FixtureRetryPolicyTests.cs`, `Fixtures/AspireFixture*.cs` and `Fixtures/RuleRequests.cs`;
-- any change to an assertion statement (except the owner's two-line exception in spec §5.2); renaming, deleting, skipping or re-categorising a test;
+- any change to an assertion statement (except under spec §5.2's inline-body rule); renaming, deleting, skipping or re-categorising a test;
 - moving a request or a serialisation across a stopwatch boundary (spec §6.5); adding a default `fabId` (spec §6.4); moving a
   site onto a version-reading helper (spec §6.3);
 - `ci.yml` outside T011, and a shard filter outside T010 and T023;
