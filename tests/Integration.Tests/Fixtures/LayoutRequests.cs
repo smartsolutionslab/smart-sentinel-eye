@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -43,13 +44,15 @@ internal static class LayoutRequests
             : await aspire.CreateAuthenticatedClientAsync(
                 "camera-catalog", "op-multi@smart-sentinel-eye.test", SeededCredentials.OpMulti);
 
-        var created = await cameras.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName($"Cam-{Guid.NewGuid():N}"[..12])
+            .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
             fab == "munich" ? "/cameras" : $"/cameras?fabId={fab}",
-            new
-            {
-                name = $"Cam-{Guid.NewGuid():N}"[..12],
-                rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-            });
+            CancellationToken.None);
         created.EnsureSuccessStatusCode();
 
         return await created.Content.ReadFromJsonAsync<Guid>();
