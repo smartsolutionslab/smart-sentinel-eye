@@ -2,7 +2,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 
 public class IntegrationRequestBodyTests
 {
-    private const string File = "Camera/Sample.cs";
+    private const string SamplePath = "Camera/Sample.cs";
 
     [Fact]
     public void An_anonymous_body_passed_to_PostAsJsonAsync_is_counted()
@@ -82,6 +82,38 @@ public class IntegrationRequestBodyTests
         CountOf(counts).ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData("var s = \"new { a = 1 }\";")]
+    [InlineData("var s = @\"new { a = 1 }\";")]
+    [InlineData("var s = \"\"\"new { a = 1 }\"\"\";")]
+    [InlineData("var s = $\"\"\"new { a } rest\"\"\";")]
+    public void An_anonymous_object_inside_a_string_literal_is_not_counted(string source)
+    {
+        var counts = Scan(source);
+
+        CountOf(counts).ShouldBe(0);
+    }
+
+    [Fact]
+    public void A_body_after_a_quoted_URL_on_the_same_line_is_counted()
+    {
+        var counts = Scan("""
+            var url = "http://x"; await client.PostAsJsonAsync(url, new { a = 1 }, ct);
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_body_after_a_quote_char_literal_on_the_same_line_is_counted()
+    {
+        var counts = Scan("""
+            var quote = '"'; await client.PostAsJsonAsync("/a", new { a = 1 }, ct);
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
     [Fact]
     public void Each_body_in_a_file_is_counted_separately()
     {
@@ -107,34 +139,34 @@ public class IntegrationRequestBodyTests
     [Fact]
     public void A_count_below_its_entry_fails()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 1 };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 2, "not yet migrated: S3")]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 2, "not yet migrated: S3")]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
     }
 
     [Fact]
     public void A_count_above_its_entry_fails()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 3 };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 2, "not yet migrated: S3")]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 2, "not yet migrated: S3")]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
     }
 
     [Fact]
     public void A_file_with_a_count_and_no_entry_fails()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 1 };
 
         var failures = IntegrationRequestBodyScanner.Compare(counts, []);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
     }
 
     [Fact]
@@ -142,10 +174,10 @@ public class IntegrationRequestBodyTests
     {
         IReadOnlyDictionary<string, int> counts = new Dictionary<string, int>();
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 1, "not yet migrated: S3")]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 1, "not yet migrated: S3")]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
     }
 
     [Fact]
@@ -153,11 +185,11 @@ public class IntegrationRequestBodyTests
     {
         IReadOnlyDictionary<string, int> counts = new Dictionary<string, int>
         {
-            [File] = 2,
+            [SamplePath] = 2,
             ["Camera/Other.cs"] = 0,
         };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 2, "not yet migrated: S3")]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 2, "not yet migrated: S3")]);
 
         failures.ShouldBeEmpty();
     }
@@ -259,11 +291,11 @@ public class IntegrationRequestBodyTests
     [Fact]
     public void Several_entries_for_one_file_add_up_and_match_the_count()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 3 };
 
         var failures = IntegrationRequestBodyScanner.Compare(
             counts,
-            [(File, 2, "not yet migrated: S6"), (File, 1, "raw: spec 006")]);
+            [(SamplePath, 2, "not yet migrated: S6"), (SamplePath, 1, "raw: spec 006")]);
 
         failures.ShouldBeEmpty();
     }
@@ -271,14 +303,14 @@ public class IntegrationRequestBodyTests
     [Fact]
     public void Several_entries_for_one_file_that_sum_to_more_than_the_count_fail()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 2 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 2 };
 
         var failures = IntegrationRequestBodyScanner.Compare(
             counts,
-            [(File, 2, "not yet migrated: S6"), (File, 1, "raw: spec 006")]);
+            [(SamplePath, 2, "not yet migrated: S6"), (SamplePath, 1, "raw: spec 006")]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
     }
 
     [Theory]
@@ -289,12 +321,12 @@ public class IntegrationRequestBodyTests
     [InlineData("raw: spec")]
     public void An_entry_whose_reason_is_outside_the_closed_vocabulary_fails(string reason)
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 1 };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 1, reason)]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 1, reason)]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
     }
 
     // Guard: green today, because Compare does not read the reason; it pins the accepted forms.
@@ -307,9 +339,9 @@ public class IntegrationRequestBodyTests
     [InlineData("not yet migrated: S6")]
     public void An_entry_whose_reason_is_in_the_closed_vocabulary_passes(string reason)
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 1 };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 1, reason)]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 1, reason)]);
 
         failures.ShouldBeEmpty();
     }
@@ -317,12 +349,12 @@ public class IntegrationRequestBodyTests
     [Fact]
     public void A_count_below_its_entry_says_to_lower_the_entry_to_the_new_count()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 3 };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 5, "not yet migrated: S3")]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 5, "not yet migrated: S3")]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
         failures[0].ShouldContain("lower");
         failures[0].ShouldContain("3");
     }
@@ -330,28 +362,27 @@ public class IntegrationRequestBodyTests
     [Fact]
     public void A_count_above_its_entry_says_to_build_the_body_with_a_builder()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 3 };
 
-        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 2, "not yet migrated: S3")]);
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(SamplePath, 2, "not yet migrated: S3")]);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
         failures[0].ShouldContain("build it with a builder");
     }
 
     [Fact]
     public void A_count_with_no_entry_says_to_build_the_body_with_a_builder()
     {
-        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [SamplePath] = 1 };
 
         var failures = IntegrationRequestBodyScanner.Compare(counts, []);
 
         failures.ShouldHaveSingleItem();
-        failures[0].ShouldContain(File);
+        failures[0].ShouldContain(SamplePath);
         failures[0].ShouldContain("build it with a builder");
     }
 
-    // Guard: green against the skeleton (empty sources, empty entries) and stays the ratchet once the scanner exists.
     [Fact]
     public void Every_integration_test_file_holds_exactly_the_request_bodies_its_allow_list_records()
     {
@@ -381,11 +412,11 @@ public class IntegrationRequestBodyTests
     }
 
     private static IReadOnlyDictionary<string, int> Scan(string source) =>
-        IntegrationRequestBodyScanner.Scan(new Dictionary<string, string> { [File] = source });
+        IntegrationRequestBodyScanner.Scan(new Dictionary<string, string> { [SamplePath] = source });
 
     private static int CountOf(IReadOnlyDictionary<string, int> counts)
     {
-        counts.ShouldContainKey(File);
-        return counts[File];
+        counts.ShouldContainKey(SamplePath);
+        return counts[SamplePath];
     }
 }
