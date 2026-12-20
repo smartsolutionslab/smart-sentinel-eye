@@ -41,7 +41,7 @@ export function compareRuns(baseDirectory, sliceDirectory, options = {}) {
   if (counts.different > 0) exitCode = 1;
   else if (counts.incomplete > 0 || problems.length > 0) exitCode = 2;
 
-  return { labels, tests, counts, problems, exitCode };
+  return { labels, tests, counts, problems, exitCode, provenance: options.provenance ?? [] };
 }
 
 function describe(entry) {
@@ -53,6 +53,8 @@ export function summarise(result) {
   const lines = [
     `Request-log comparison, base ${result.labels.base}, slice ${result.labels.slice}.`,
     '',
+    ...result.provenance,
+    ...(result.provenance.length > 0 ? [''] : []),
     '| outcome | tests |',
     '|---|---|',
     ...OUTCOMES.map((outcome) => `| ${outcome} | ${result.counts[outcome]} |`),
@@ -103,11 +105,12 @@ async function main(argv) {
   let baseDirectory = parsed.positional[0];
   let sliceDirectory = parsed.positional[1];
   let labels;
+  let provenance;
   if (parsed.mode === 'pr') {
-    const { baseRun, sliceRun } = await resolvePullRequest(parsed.positional[0]);
-    ({ baseDirectory, sliceDirectory, labels } = downloadRuns(baseRun, sliceRun, out));
+    const { baseRun, sliceRun, notes } = await resolvePullRequest(parsed.positional[0]);
+    ({ baseDirectory, sliceDirectory, labels, provenance } = downloadRuns(baseRun, sliceRun, out, notes));
   } else if (parsed.mode === 'runs') {
-    ({ baseDirectory, sliceDirectory, labels } = downloadRuns(parsed.positional[0], parsed.positional[1], out));
+    ({ baseDirectory, sliceDirectory, labels, provenance } = downloadRuns(parsed.positional[0], parsed.positional[1], out));
   }
   if (baseDirectory === undefined || sliceDirectory === undefined) {
     throw new Error('usage: request-log-compare.mjs <base-dir> <slice-dir> | --runs <base> <slice> | --pr <number> [--out <dir>]');
@@ -117,6 +120,7 @@ async function main(argv) {
     noiseRegister: parsed.noiseRegister,
     wireDirectory: parsed.wireDirectory,
     labels,
+    provenance,
   });
   const diffPath = path.join(out, 'diff.txt');
   writeFileSync(diffPath, `${fullDiff(result)}\n`);
@@ -131,7 +135,7 @@ if (isMainModule) {
     (code) => process.exit(code),
     (error) => {
       process.stderr.write(`${error.message}\n`);
-      process.exit(2);
+      process.exit(error.exitCode ?? 2);
     },
   );
 }
