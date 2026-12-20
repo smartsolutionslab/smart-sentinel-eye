@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -119,11 +120,15 @@ public class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         (await RenameAsync(cameras, camera, Unique("line-4"), version))
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var reused = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name = original,
-            rtspUrl = OriginalUrl,
-        });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(original)
+            .WithRtspUrl(OriginalUrl)
+            .Build();
+        var reused = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
 
         reused.StatusCode.ShouldBe(HttpStatusCode.Created);
         (await reused.Content.ReadFromJsonAsync<Guid>()).ShouldNotBe(camera);
@@ -280,8 +285,8 @@ public class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     private async Task<HttpClient> ClientFor(string username, string password) =>
         await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, password);
 
-    private static StringContent NameBody(string name) =>
-        new($"{{\"name\":\"{name}\"}}", Encoding.UTF8, "application/json");
+    private static JsonContent NameBody(string name) =>
+        JsonContent.Create(new PatchCameraBodyBuilder().WithName(name).Build());
 
     private static async Task<HttpResponseMessage> RenameAsync(
         HttpClient cameras, Guid camera, string name, int expectedVersion)
@@ -316,11 +321,15 @@ public class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
     private static async Task<Guid> RegisterAsync(HttpClient cameras, string name)
     {
-        var created = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl = OriginalUrl,
-        });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl(OriginalUrl)
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 

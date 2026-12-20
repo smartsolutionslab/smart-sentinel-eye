@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -47,7 +47,7 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
 
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = new StringContent($"{{\"name\":\"{name}\"}}", Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder().WithName(name).Build()),
         };
         request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
 
@@ -94,11 +94,15 @@ public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLif
 
     private static async Task<Guid> RegisterAsync(HttpClient cameras, string name)
     {
-        var created = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl = "rtsp://10.0.5.12/h264",
-        });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl("rtsp://10.0.5.12/h264")
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 

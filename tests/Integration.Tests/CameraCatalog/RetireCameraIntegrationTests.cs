@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -248,12 +249,19 @@ public class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     /// registrations are refused, so the refusal is the assertion, not a
     /// failure of the helper.
     /// </summary>
-    private static Task<HttpResponseMessage> AttemptRegisterAsync(HttpClient cameras, string name) =>
-        cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-        });
+    private static Task<HttpResponseMessage> AttemptRegisterAsync(HttpClient cameras, string name)
+    {
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+            .Build();
+
+        return CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
+    }
 
     private static async Task<string[]> NamesAsync(HttpClient cameras, bool includeRetired = false) =>
         [.. (await RowsAsync(cameras, includeRetired)).Select(row => row.Name)];
