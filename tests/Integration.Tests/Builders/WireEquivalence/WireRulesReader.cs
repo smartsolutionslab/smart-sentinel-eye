@@ -9,7 +9,9 @@ internal static class WireRulesReader
     private const string AbsentEqualsNullKey = "absentEqualsNull";
     private const string VerbatimKey = "verbatim";
 
-    private static readonly HashSet<string> KnownKeys = [AbsentEqualsNullKey, VerbatimKey];
+    private static readonly string[] EndpointKeys = ["method", "path"];
+
+    private static readonly HashSet<string> KnownKeys = [AbsentEqualsNullKey, VerbatimKey, .. EndpointKeys];
 
     public static WireRules Read(string wireFileRelativePath)
     {
@@ -28,6 +30,14 @@ internal static class WireRulesReader
         if (unknown is not null)
         {
             throw new InvalidDataException($"unknown top-level key '{unknown}' in {file}");
+        }
+
+        foreach (var key in EndpointKeys)
+        {
+            if (root.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.String)
+            {
+                throw new InvalidDataException($"'{key}' in {file} is not a string: {value}");
+            }
         }
 
         return new(
