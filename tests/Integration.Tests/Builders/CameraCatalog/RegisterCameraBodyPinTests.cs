@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 
@@ -13,5 +14,15 @@ public sealed class RegisterCameraBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("""{"name":"Line-1-Entrance","rtspUrl":"rtsp://10.0.5.12/h264"}""");
+    }
+
+    [Fact]
+    public void The_register_camera_builder_defaults_are_wire_equivalent_to_the_body_as_written_today()
+    {
+        var rowA = new { name = "Line-1-Entrance", rtspUrl = "rtsp://10.0.5.12/h264" };
+
+        var rowB = new RegisterCameraBodyBuilder().Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("CameraCatalog/RegisterCameraBody.wire.json"));
     }
 }
