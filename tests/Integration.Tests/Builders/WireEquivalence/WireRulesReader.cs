@@ -6,6 +6,11 @@ namespace SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 internal static class WireRulesReader
 {
+    private const string AbsentEqualsNullKey = "absentEqualsNull";
+    private const string VerbatimKey = "verbatim";
+
+    private static readonly HashSet<string> KnownKeys = [AbsentEqualsNullKey, VerbatimKey];
+
     public static WireRules Read(string wireFileRelativePath)
     {
         Ensure.That(wireFileRelativePath).IsNotNull();
@@ -13,20 +18,34 @@ internal static class WireRulesReader
         var file = Path.Combine(RepositoryRoot(), "tests", "Integration.Tests", "Builders", wireFileRelativePath);
         if (!File.Exists(file))
         {
-            return WireRules.None;
+            throw new FileNotFoundException($"wire file not found: {file}", file);
         }
 
         using var document = JsonDocument.Parse(File.ReadAllText(file));
+        var root = document.RootElement;
+
+        var unknown = root.EnumerateObject().Select(property => property.Name).FirstOrDefault(name => !KnownKeys.Contains(name));
+        if (unknown is not null)
+        {
+            throw new InvalidDataException($"unknown top-level key '{unknown}' in {file}");
+        }
 
         return new(
-            ReadPaths(document.RootElement, "absentEqualsNull"),
-            ReadPaths(document.RootElement, "verbatim"));
+            ReadPaths(root, AbsentEqualsNullKey, file),
+            ReadPaths(root, VerbatimKey, file));
     }
 
-    private static List<string> ReadPaths(JsonElement root, string propertyName) =>
-        root.TryGetProperty(propertyName, out var paths)
-            ? [.. paths.EnumerateArray().Select(path => path.GetString()!)]
-            : [];
+    private static List<string> ReadPaths(JsonElement root, string propertyName, string file)
+    {
+        if (!root.TryGetProperty(propertyName, out var paths))
+        {
+            return [];
+        }
+
+        return [.. paths.EnumerateArray().Select(path => path.ValueKind == JsonValueKind.String
+            ? path.GetString()!
+            : throw new InvalidDataException($"'{propertyName}' in {file} holds a non-string entry: {path}"))];
+    }
 
     private static string RepositoryRoot()
     {
