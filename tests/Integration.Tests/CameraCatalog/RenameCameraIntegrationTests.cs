@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -272,10 +271,10 @@ public class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         HttpRequestMessage both = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = new StringContent(
-                $"{{\"name\":\"{Unique("line-4")}\",\"rtspUrl\":\"{OriginalUrl}\"}}",
-                Encoding.UTF8,
-                "application/json"),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder()
+                .WithName(Unique("line-4"))
+                .WithRtspUrl(OriginalUrl)
+                .Build()),
         };
         both.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
 
