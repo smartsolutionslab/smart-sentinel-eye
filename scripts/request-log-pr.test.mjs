@@ -164,7 +164,6 @@ test('develop and the pull request head are fetched before any rev-parse, and he
   assert.ok(!calls.some((call) => call.args.some((argument) => argument.endsWith('^'))), 'head^ is not used');
 });
 
-// Guard, green today.
 test('a pull request whose merge base is not the tip of develop is refused with rebase first and exit 2', () => {
   const sandbox = world(scenario({ git: { tip, staleTip, head, parent: elsewhere, mergeBase: elsewhere } }));
 
@@ -341,7 +340,7 @@ test('a slice that changes a comparison script exits 1 without comparing and nam
   assert.equal(called(sandbox.calls(), 'gh', 'run', 'download').length, 0);
 });
 
-// Guard, green today: wire files are slice-supplied inputs.
+// Wire files are slice-supplied inputs.
 test('a slice that changes only a wire file is still compared', () => {
   const sandbox = world(withChanges(['tests/Integration.Tests/Builders/Layouts/CreateLayoutBody.wire.json']));
 

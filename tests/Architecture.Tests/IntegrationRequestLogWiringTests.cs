@@ -34,7 +34,6 @@ public partial class IntegrationRequestLogWiringTests
         step.ShouldNotContain("set +e", Case.Sensitive);
     }
 
-    // Guard, green today.
     [Fact]
     public void The_exported_request_log_path_lies_under_the_upload_glob()
     {

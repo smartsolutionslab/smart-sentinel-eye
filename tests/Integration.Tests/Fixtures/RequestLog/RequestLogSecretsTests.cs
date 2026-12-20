@@ -80,7 +80,7 @@ public class RequestLogSecretsTests
         }
     }
 
-    // Guard, green today: a token that is a JWT keeps its jwt role.
+    // A token that is a JWT keeps its jwt role.
     [Fact]
     public async Task A_token_member_holding_a_JWT_keeps_its_jwt_role()
     {

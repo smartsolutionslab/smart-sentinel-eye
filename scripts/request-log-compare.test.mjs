@@ -371,7 +371,7 @@ test('invoked on two directories it exits 2 for a missing shard', () => {
   assert.equal(outcome.status, 2, outcome.stderr);
 });
 
-// Control findings (runs 50501446097 against 50503739916): the name-suffix class and a list of classes in one entry.
+// The name-suffix class and a list of classes in one entry.
 const registerOf = (...entries) => {
   const file = path.join(freshDirectory(), 'noise-register.json');
   writeFileSync(file, JSON.stringify({ entries: entries.map(([name, noise]) => ({ test: name, class: noise, runs: [111111, 222222] })) }));
@@ -452,7 +452,7 @@ test('order and poll-count differences in one test are different when the entry 
   }
 });
 
-// Guard, green today: the list is an addition, the single string stays valid.
+// The list is an addition, the single string stays valid.
 test('a single string class keeps working beside the list form', () => {
   const result = compare(
     { requests: { [alpha]: [first, second] } },
@@ -463,7 +463,7 @@ test('a single string class keeps working beside the list form', () => {
   assert.equal(outcomeOf(result, alpha), 'register');
 });
 
-// Control findings (runs 50501446097 against 50503739916): every poll creates a camera, so each poll text carries a new role number.
+// Every poll creates a camera, so each poll text carries a new role number.
 const numberedPolls = (count, { path: pollPath = '/cameras', prefix = 'cam' } = {}) => Array.from(
   { length: count },
   (_, index) => request({ method: 'POST', path: pollPath, body: { path: `${prefix}-<id#${11 + index}>` } }),
@@ -479,7 +479,7 @@ test('a poll-count test whose polls carry the next role number each time is regi
   assert.equal(outcomeOf(result, alpha), 'register');
 });
 
-// Guard, green today: the widening must not make the class a free pass.
+// The widening must not make the class a free pass.
 test('numbered polls that differ in count are different without a register entry', () => {
   const result = compare(
     { requests: { [alpha]: numberedPolls(3) } },
@@ -489,7 +489,6 @@ test('numbered polls that differ in count are different without a register entry
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
-// Guard, green today.
 test('a poll-count test whose non-poll request changed its path is different even when the polls are numbered', () => {
   const result = compare(
     { requests: { [alpha]: [first, ...numberedPolls(3)] } },
@@ -500,7 +499,6 @@ test('a poll-count test whose non-poll request changed its path is different eve
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
-// Guard, green today.
 test('a poll-count test whose non-poll request changed its method is different even when the polls are numbered', () => {
   const result = compare(
     { requests: { [alpha]: [first, ...numberedPolls(3)] } },
@@ -511,7 +509,7 @@ test('a poll-count test whose non-poll request changed its method is different e
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
-// Guard, green today: only the digits are ignored, not the text around them.
+// Only the digits are ignored, not the text around them.
 test('a poll-count test whose polls changed apart from their role numbers is different', () => {
   const result = compare(
     { requests: { [alpha]: numberedPolls(3) } },
@@ -522,7 +520,7 @@ test('a poll-count test whose polls changed apart from their role numbers is dif
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
-// Control round 2 (runs 50507862176 against 50510239725): random camera addresses collide, so the recorder numbers an octet role differently.
+// Random camera addresses collide, so the recorder numbers an octet role differently.
 const addressed = (url, path = '/cameras') => request({ path, body: { name: 'Cam-<hex8#7>', rtspUrl: url } });
 const differencesOf = (result, name) => result.tests.find((entry) => entry.test === name)?.differences ?? [];
 
@@ -537,7 +535,7 @@ test('requests that differ only in the number of an octet role are allowed and n
   assert.equal(result.exitCode, 0);
 });
 
-// Guards, green today: only the number of an octet role is relaxed.
+// Only the number of an octet role is relaxed.
 test('a changed address prefix beside octet roles is different', () => {
   const result = compare(
     { requests: { [alpha]: [addressed('rtsp://10.0.5.<octet#1>/h264')] } },
@@ -574,7 +572,7 @@ test('an id role renumbered in the same request as an octet role is different', 
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
-// Control round 2 (runs 50507862176 against 50510239725): a revoke that retries on a documented 409 setup race.
+// A revoke that retries on a documented 409 setup race.
 const webhook = (method, path, headers = {}, query = '') => request({
   method,
   path,
@@ -601,7 +599,7 @@ test('a retried revoke is register when the entry lists if-match-value and poll-
   assert.equal(outcomeOf(result, alpha), 'register');
 });
 
-// Guards, green today: the class is named per test and relaxes only the If-Match value.
+// The class is named per test and relaxes only the If-Match value.
 test('a retried revoke registered as poll-count alone is different', () => {
   const result = compare(
     { requests: { [alpha]: retriedRevoke } },
@@ -648,7 +646,7 @@ test('an if-match-value test whose request changed another header is different',
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
-// Control round 4 (runs 50526537524 against 50528792253): a name suffix and an octet collision varied in one test.
+// A name suffix and an octet collision varied in one test.
 const layoutThenCamera = (name, url) => [named(name), named(name.toUpperCase()), addressed(url)];
 
 test('a name-suffix test whose requests also differ in an octet number is register', () => {
@@ -661,7 +659,6 @@ test('a name-suffix test whose requests also differ in an octet number is regist
   assert.equal(outcomeOf(result, alpha), 'register');
 });
 
-// Guards, green today.
 test('the same suffix and octet change without a register entry is different', () => {
   const result = compare(
     { requests: { [alpha]: layoutThenCamera('lay-case-d5d5f9f', 'rtsp://10.0.5.<octet#2>/h264') } },
@@ -718,7 +715,7 @@ test('the summary table has a row for the new and the unlogged outcomes', () => 
   assert.match(summary, /\| unlogged \| 1 \|/);
 });
 
-// Guard, green today: a test that did not pass in both trx files stays incomplete.
+// A test that did not pass in both trx files stays incomplete.
 test('a test in both trx files that failed in the slice stays incomplete and exits 2', () => {
   const result = compare({}, { failed: [alpha] });
 
@@ -749,7 +746,6 @@ for (const method of ['PUT', 'PATCH', 'DELETE']) {
   });
 }
 
-// Guard, green today.
 test('a HEAD request repeated consecutively collapses like a GET', () => {
   const head = request({ method: 'HEAD', path: '/layouts/x', body: undefined });
 
@@ -758,7 +754,7 @@ test('a HEAD request repeated consecutively collapses like a GET', () => {
   assert.equal(outcomeOf(result, alpha), 'identical');
 });
 
-// Guard, green today: writes sent the same number of times stay identical.
+// Writes sent the same number of times stay identical.
 test('a POST sent twice in both runs is identical', () => {
   const result = compare(
     { requests: { [alpha]: [post('/layouts'), post('/layouts')] } },
@@ -783,7 +779,7 @@ test('a poll-count test whose poll names another role is different, because the 
   assert.equal(result.exitCode, 1);
 });
 
-// Guard, green today: renumbering by first appearance still absorbs a shifted numbering.
+// Renumbering by first appearance still absorbs a shifted numbering.
 test('a poll-count test whose roles are shifted by extra polls is register once the roles are renumbered', () => {
   const polled = (count, role) => [
     ...Array.from({ length: count }, (_, index) => request({ method: 'POST', path: '/cameras', body: { path: `cam-<id#${11 + index}>` } })),
@@ -799,7 +795,7 @@ test('a poll-count test whose roles are shifted by extra polls is register once 
   assert.equal(outcomeOf(result, alpha), 'register');
 });
 
-// Guard, green today: the combinations keep working with the renumbering.
+// The combinations keep working with the renumbering.
 test('if-match-value and poll-count together keep a retried revoke register', () => {
   const result = compare(
     { requests: { [alpha]: retriedRevoke } },
