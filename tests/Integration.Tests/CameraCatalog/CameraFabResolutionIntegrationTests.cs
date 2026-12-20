@@ -148,9 +148,9 @@ public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncL
         var renamed = UniqueName();
         const string corrected = "rtsp://10.0.5.44:8554/h264";
 
-        (await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { name = renamed }, "dresden"))
+        (await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new PatchCameraBodyBuilder().WithName(renamed).Build(), "dresden"))
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new { rtspUrl = corrected }, "dresden"))
+        (await SendCorrectionAsync(cameras, camera, HttpMethod.Patch, new PatchCameraBodyBuilder().WithRtspUrl(corrected).Build(), "dresden"))
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await SendCorrectionAsync(cameras, camera, HttpMethod.Post, null, "dresden", "/retire"))
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
