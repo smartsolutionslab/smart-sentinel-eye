@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.CameraCatalog.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.ServiceDefaults.Idempotency;
 
@@ -376,9 +377,13 @@ public class StaleIdempotencyReservationIntegrationTests(AspireFixture aspire)
     private static Task<HttpResponseMessage> SendAsync(
         HttpClient cameras, string name, string? key, string fabId = Fab)
     {
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl(CameraRtspUrl)
+            .Build();
         HttpRequestMessage request = new(HttpMethod.Post, $"/cameras?fabId={fabId}")
         {
-            Content = JsonContent.Create(new { name, rtspUrl = CameraRtspUrl }),
+            Content = JsonContent.Create(body),
         };
 
         if (key is not null)
