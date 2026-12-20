@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Integration.Tests.Identity;
 
@@ -124,9 +125,15 @@ public class CameraReadsServeOriginIntegrationTests(AspireFixture aspire) : IAsy
 
     private static async Task<Guid> RegisterAsync(HttpClient cameras, string marker)
     {
-        var created = await cameras.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName($"origin-{Guid.CreateVersion7():N}"[..24])
+            .WithRtspUrl($"{Origin}/stream/{marker}?token={marker}")
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
             "/cameras",
-            new { name = $"origin-{Guid.CreateVersion7():N}"[..24], rtspUrl = $"{Origin}/stream/{marker}?token={marker}" });
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 

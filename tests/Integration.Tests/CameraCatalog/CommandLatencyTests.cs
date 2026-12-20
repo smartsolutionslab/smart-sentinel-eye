@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -65,10 +66,16 @@ public class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
 
         for (var index = 0; index < SampleCount + WarmupCount; index++)
         {
+            var body = new RegisterCameraBodyBuilder()
+                .WithName($"Cam-Latency-{index:D4}")
+                .WithRtspUrl($"rtsp://10.0.5.{index % 250}/h264")
+                .Build();
             var sw = Stopwatch.StartNew();
-            var response = await client.PostAsJsonAsync(
+            var response = await CameraRequests.RegisterAsync(
+                client,
+                body,
                 "/cameras",
-                new { name = $"Cam-Latency-{index:D4}", rtspUrl = $"rtsp://10.0.5.{index % 250}/h264" });
+                CancellationToken.None);
             sw.Stop();
 
             response.EnsureSuccessStatusCode();

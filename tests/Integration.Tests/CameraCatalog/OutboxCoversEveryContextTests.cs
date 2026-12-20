@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -37,9 +38,15 @@ public class OutboxCoversEveryContextTests(AspireFixture aspire, ITestOutputHelp
         await using var insertProbe = await OutboxInsertProbe.InstallAsync(probeDatabase, OutboxSchema);
 
         var name = $"Outbox-{Guid.CreateVersion7():N}"[..20];
-        var created = await client.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl("rtsp://10.0.9.21/h264")
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            client,
+            body,
             "/cameras",
-            new { name, rtspUrl = "rtsp://10.0.9.21/h264" });
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -219,8 +220,15 @@ public class ListCamerasByNameIntegrationTests(AspireFixture aspire) : IAsyncLif
 
     private static async Task RegisterAsync(HttpClient client, string name, string rtspUrl)
     {
-        var response = await client.PostAsJsonAsync(
-            "/cameras", new { name, rtspUrl });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl(rtspUrl)
+            .Build();
+        var response = await CameraRequests.RegisterAsync(
+            client,
+            body,
+            "/cameras",
+            CancellationToken.None);
         response.EnsureSuccessStatusCode();
     }
 }
