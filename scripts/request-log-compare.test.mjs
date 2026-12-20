@@ -99,7 +99,10 @@ function trxFor(tests, outcomes) {
  * Failed (shards 2-4 only, shard 1 carries the real sample); `omitLog` and `omitShard` drop a log or a whole shard;
  * `extraLine` appends a raw line to shard 2's log.
  */
-function writeRun(directory, { requests = {}, failed = [], omitLog = [], omitShard = [], omitTest = [], extraLine } = {}) {
+function writeRun(
+  directory,
+  { requests = {}, failed = [], omitLog = [], omitShard = [], omitTest = [], omitFromTrx = [], addTests = [], extraLine } = {},
+) {
   for (const shard of [1, 2, 3, 4]) {
     if (omitShard.includes(shard)) continue;
 
@@ -107,11 +110,12 @@ function writeRun(directory, { requests = {}, failed = [], omitLog = [], omitSha
     const results = path.join(shardDirectory, 'tests', 'Integration.Tests', 'TestResults');
     mkdirSync(path.join(results, 'request-log'), { recursive: true });
 
-    const tests = [...shardOf].filter(([, owner]) => owner === shard).map(([name]) => name);
+    const tests = [...shardOf].filter(([, owner]) => owner === shard).map(([name]) => name).concat(shard === 2 ? addTests : []);
     if (shard === 1) {
       copyFileSync(sampleTrx, path.join(results, 'integration.trx'));
     } else {
-      writeFileSync(path.join(results, 'integration.trx'), trxFor(tests, Object.fromEntries(failed.map((name) => [name, 'Failed']))));
+      const listed = tests.filter((name) => !omitFromTrx.includes(name));
+      writeFileSync(path.join(results, 'integration.trx'), trxFor(listed, Object.fromEntries(failed.map((name) => [name, 'Failed']))));
     }
 
     if (omitLog.includes(shard)) continue;
@@ -131,8 +135,8 @@ function compare(baseSpec = {}, sliceSpec = {}, extra = {}) {
 
 const outcomeOf = (result, name) => result.tests.find((entry) => entry.test === name)?.outcome;
 
-test('the outcome classes are the five the merge decision reads', () => {
-  assert.deepEqual([...OUTCOMES], ['identical', 'register', 'allowed', 'different', 'incomplete']);
+test('the outcome classes are the seven the merge decision reads', () => {
+  assert.deepEqual([...OUTCOMES], ['identical', 'register', 'allowed', 'different', 'incomplete', 'new', 'unlogged']);
 });
 
 test('two runs that sent the same requests are identical and exit 0', () => {
@@ -140,7 +144,10 @@ test('two runs that sent the same requests are identical and exit 0', () => {
 
   assert.equal(outcomeOf(result, camera), 'identical');
   assert.equal(outcomeOf(result, alpha), 'identical');
-  assert.deepEqual(result.counts, { identical: result.tests.length, register: 0, allowed: 0, different: 0, incomplete: 0 });
+  assert.deepEqual(
+    result.counts,
+    { identical: result.tests.length, register: 0, allowed: 0, different: 0, incomplete: 0, new: 0, unlogged: 0 },
+  );
   assert.equal(result.exitCode, 0);
   assert.ok(result.tests.length >= 6, `every test of the four shards is joined, saw ${result.tests.length}`);
 });
@@ -672,4 +679,133 @@ test('a name-suffix test whose octet request also changed its address prefix is 
   );
 
   assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+// The join runs over the tests of both trx files and both logs, not over the logs alone.
+const newcomer = `${classPrefix}.Shard2.NewcomerTests.Does_newcomer`;
+const entryOf = (result, name) => result.tests.find((entry) => entry.test === name);
+
+test('a test that passed in the slice trx only is new, listed by name, and does not block', () => {
+  const result = compare({}, { addTests: [newcomer] });
+
+  assert.equal(outcomeOf(result, newcomer), 'new');
+  assert.equal(result.counts.new, 1);
+  assert.equal(result.exitCode, 0);
+  assert.ok(summarise(result).includes(newcomer), 'the summary names the new test');
+});
+
+test('a test in the base trx only is different and says it was removed or renamed in the slice', () => {
+  const result = compare({}, { omitFromTrx: [gamma], omitTest: [gamma] });
+
+  assert.equal(outcomeOf(result, gamma), 'different');
+  assert.match(entryOf(result, gamma).reason ?? '', /removed or renamed in the slice/);
+  assert.equal(result.exitCode, 1);
+});
+
+test('a test that passed in both trx files and has no log lines in either is unlogged, listed by name, and does not block', () => {
+  const result = compare({ omitTest: [gamma] }, { omitTest: [gamma] });
+
+  assert.equal(outcomeOf(result, gamma), 'unlogged');
+  assert.equal(result.counts.unlogged, 1);
+  assert.equal(result.exitCode, 0);
+  assert.ok(summarise(result).includes(gamma), 'the summary names the unlogged test');
+});
+
+test('the summary table has a row for the new and the unlogged outcomes', () => {
+  const summary = summarise(compare({ omitTest: [gamma] }, { omitTest: [gamma], addTests: [newcomer] }));
+
+  assert.match(summary, /\| new \| 1 \|/);
+  assert.match(summary, /\| unlogged \| 1 \|/);
+});
+
+// Guard, green today: a test that did not pass in both trx files stays incomplete.
+test('a test in both trx files that failed in the slice stays incomplete and exits 2', () => {
+  const result = compare({}, { failed: [alpha] });
+
+  assert.equal(outcomeOf(result, alpha), 'incomplete');
+  assert.equal(result.exitCode, 2);
+});
+
+// Only reads are collapsed: a write repeated N times was sent N times.
+const post = (path) => request({ method: 'POST', path });
+
+test('a POST sent three times in the base and once in the slice is different', () => {
+  const result = compare(
+    { requests: { [alpha]: [post('/layouts'), post('/layouts'), post('/layouts')] } },
+    { requests: { [alpha]: [post('/layouts')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+  assert.equal(result.exitCode, 1);
+});
+
+for (const method of ['PUT', 'PATCH', 'DELETE']) {
+  test(`a ${method} sent twice in the base and once in the slice is different`, () => {
+    const write = request({ method, path: '/layouts/x', body: method === 'DELETE' ? undefined : { name: 'wall' } });
+
+    const result = compare({ requests: { [alpha]: [write, write] } }, { requests: { [alpha]: [write] } });
+
+    assert.equal(outcomeOf(result, alpha), 'different');
+  });
+}
+
+// Guard, green today.
+test('a HEAD request repeated consecutively collapses like a GET', () => {
+  const head = request({ method: 'HEAD', path: '/layouts/x', body: undefined });
+
+  const result = compare({ requests: { [alpha]: [head] } }, { requests: { [alpha]: [head, head, head] } });
+
+  assert.equal(outcomeOf(result, alpha), 'identical');
+});
+
+// Guard, green today: writes sent the same number of times stay identical.
+test('a POST sent twice in both runs is identical', () => {
+  const result = compare(
+    { requests: { [alpha]: [post('/layouts'), post('/layouts')] } },
+    { requests: { [alpha]: [post('/layouts'), post('/layouts')] } },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'identical');
+});
+
+// poll-count renumbers the roles of the collapsed sequence by first appearance instead of stripping them.
+const getCamera = (role) => request({ method: 'GET', path: `/cameras/${role}`, body: undefined });
+const createCamera = request({ method: 'POST', path: '/cameras', body: { name: 'cam', owner: '<id#1>' } });
+
+test('a poll-count test whose poll names another role is different, because the numbers are no longer stripped', () => {
+  const result = compare(
+    { requests: { [alpha]: [createCamera, getCamera('<id#1>')] } },
+    { requests: { [alpha]: [createCamera, getCamera('<id#2>')] } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+  assert.equal(result.exitCode, 1);
+});
+
+// Guard, green today: renumbering by first appearance still absorbs a shifted numbering.
+test('a poll-count test whose roles are shifted by extra polls is register once the roles are renumbered', () => {
+  const polled = (count, role) => [
+    ...Array.from({ length: count }, (_, index) => request({ method: 'POST', path: '/cameras', body: { path: `cam-<id#${11 + index}>` } })),
+    getCamera(role),
+  ];
+
+  const result = compare(
+    { requests: { [alpha]: polled(2, '<id#12>') } },
+    { requests: { [alpha]: polled(4, '<id#14>') } },
+    { noiseRegister: registerOf([alpha, 'poll-count']) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
+});
+
+// Guard, green today: the combinations keep working with the renumbering.
+test('if-match-value and poll-count together keep a retried revoke register', () => {
+  const result = compare(
+    { requests: { [alpha]: retriedRevoke } },
+    { requests: { [alpha]: plainRevoke } },
+    { noiseRegister: registerOf([alpha, ['poll-count', 'if-match-value']]) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'register');
 });
