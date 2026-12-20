@@ -93,7 +93,7 @@ function scenario(overrides = {}) {
   const sliceDirectory = runDirectory();
   return {
     head,
-    git: { tip, staleTip, head, parent: tip, mergeBase: tip },
+    git: { tip, staleTip, head, parent: tip, mergeBase: tip, changed: ['src/Foo/Bar.cs'] },
     runs: [baseRun, sliceRun],
     artifacts: { 100: artifactsOf(baseDirectory, 7001), 200: artifactsOf(sliceDirectory, 8001) },
     branchBefore: [],
@@ -310,4 +310,42 @@ test('with several artifacts of one name the newest is used and the summary list
     }
   }
   assert.ok(!outcome.stdout.includes('8902'), 'the older artifact is not listed');
+});
+
+// C11: a slice that changes the comparison's own inputs cannot be compared by the comparison.
+const withChanges = (changed) => scenario({ git: { tip, staleTip, head, parent: tip, mergeBase: tip, changed } });
+
+test('a slice that changes the recorder or the noise register exits 1 without comparing and names the files', () => {
+  const changed = [
+    'tests/Integration.Tests/Fixtures/RequestLog/RequestLogRoles.cs',
+    'tests/Integration.Tests/Fixtures/RequestLog/noise-register.json',
+    'src/Foo/Bar.cs',
+  ];
+  const sandbox = world(withChanges(changed));
+
+  const outcome = sandbox.invoke(pullRequest(freshOut()));
+
+  assert.equal(outcome.status, 1, report(outcome));
+  assert.ok(report(outcome).includes(changed[0]) && report(outcome).includes(changed[1]), report(outcome));
+  assert.ok(!report(outcome).includes('src/Foo/Bar.cs'), 'only the offending files are named');
+  assert.equal(called(sandbox.calls(), 'gh', 'run', 'download').length, 0, 'nothing is downloaded or compared');
+});
+
+test('a slice that changes a comparison script exits 1 without comparing and names the file', () => {
+  const sandbox = world(withChanges(['scripts/request-log-classify.mjs']));
+
+  const outcome = sandbox.invoke(pullRequest(freshOut()));
+
+  assert.equal(outcome.status, 1, report(outcome));
+  assert.ok(report(outcome).includes('scripts/request-log-classify.mjs'), report(outcome));
+  assert.equal(called(sandbox.calls(), 'gh', 'run', 'download').length, 0);
+});
+
+// Guard, green today: wire files are slice-supplied inputs.
+test('a slice that changes only a wire file is still compared', () => {
+  const sandbox = world(withChanges(['tests/Integration.Tests/Builders/Layouts/CreateLayoutBody.wire.json']));
+
+  const outcome = sandbox.invoke(pullRequest(freshOut()));
+
+  assert.equal(outcome.status, 0, report(outcome));
 });

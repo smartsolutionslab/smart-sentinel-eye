@@ -1,6 +1,6 @@
 // A stand-in for `git` for the --pr mode. FAKE_SCENARIO carries { git: { tip, staleTip, head, parent, mergeBase } }.
 // The local `origin/develop` is `staleTip` until a fetch names develop, and the PR head is unknown to merge-base
-// until a fetch names it (by sha or as pull/<n>/head), so the order of the calls is observable.
+// until a fetch names it; `diff --name-only` answers git.changed (by sha or as pull/<n>/head), so the order of the calls is observable.
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -32,6 +32,10 @@ if (command === 'fetch') {
   const names = rest.filter((argument) => !argument.startsWith('-'));
   if (!names.includes(git.head) || !state.headFetched) fail('Not a valid commit name');
   console.log(git.mergeBase);
+} else if (command === 'diff') {
+  if (!rest.includes('--name-only')) fail('fake git: only diff --name-only is supported', 1);
+  if (!state.headFetched) fail('bad revision');
+  console.log((git.changed ?? []).join('\n'));
 } else if (command === 'ls-remote') {
   console.log(`${git.tip}\trefs/heads/develop`);
 } else if (command === 'push') {
