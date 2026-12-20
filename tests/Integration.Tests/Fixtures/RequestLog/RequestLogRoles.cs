@@ -12,6 +12,15 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 /// </summary>
 internal sealed partial class RequestLogRoles
 {
+    private static readonly HashSet<string> SecretNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "password",
+        "secret",
+        "clientSecret",
+        "client_secret",
+        "token",
+    };
+
     private readonly Dictionary<string, Dictionary<string, int>> numbers = new(StringComparer.Ordinal);
 
     [GeneratedRegex(@"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")]
@@ -95,6 +104,11 @@ internal sealed partial class RequestLogRoles
             return $"{name}={Role("cursor", value)}";
         }
 
+        if (IsSecret(name, value))
+        {
+            return $"{name}={Role("secret", value)}";
+        }
+
         return WholeInstant().IsMatch(value) ? $"{name}={Role("instant", value)}" : Apply(parameter);
     }
 
@@ -103,11 +117,18 @@ internal sealed partial class RequestLogRoles
         JsonObject rewritten = [];
         foreach (var (name, value) in properties)
         {
-            rewritten[name] = Apply(value);
+            rewritten[name] = value is JsonValue scalar && scalar.TryGetValue<string>(out var text) && IsSecret(name, text)
+                ? JsonValue.Create(Role("secret", text))
+                : Apply(value);
         }
 
         return rewritten;
     }
+
+    private static bool IsSecret(
+        string name,
+        string value) =>
+        SecretNames.Contains(name) && !(name.Equals("token", StringComparison.OrdinalIgnoreCase) && JsonWebToken().IsMatch(value));
 
     private string HexOrIdentifier(Match match)
     {

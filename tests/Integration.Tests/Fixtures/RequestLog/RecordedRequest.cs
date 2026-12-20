@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.IO;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
@@ -41,7 +41,7 @@ internal sealed record RecordedRequest(
             request.RequestUri ?? new Uri("about:blank"),
             request.Method.Method,
             CaptureHeaders(request),
-            content?.Headers.ContentType?.MediaType,
+            MediaTypeOf(content),
             bytes,
             type,
             length);
@@ -56,8 +56,13 @@ internal sealed record RecordedRequest(
             case null:
                 return (null, null, null);
             case JsonContent json:
-                // Serialising the value again leaves the content unbuffered for the pipeline.
-                return (JsonSerializer.SerializeToUtf8Bytes(json.Value, json.ObjectType, JsonSerializerOptions.Web), null, null);
+                // CopyToAsync serialises with the content's own options and leaves the content unbuffered for the pipeline.
+                using (MemoryStream copy = new())
+                {
+                    await json.CopyToAsync(copy, cancellationToken);
+
+                    return (copy.ToArray(), null, null);
+                }
             case ByteArrayContent:
                 var bytes = await content.ReadAsByteArrayAsync(cancellationToken);
                 return (bytes, content.GetType().Name, bytes.Length);
@@ -66,21 +71,34 @@ internal sealed record RecordedRequest(
         }
     }
 
+    // NonValidated reads the strings as they were added, so recording never parses or normalises what goes on the wire.
+    private static string? MediaTypeOf(HttpContent? content)
+    {
+        if (content is null || !content.Headers.NonValidated.Contains("Content-Type"))
+        {
+            return null;
+        }
+
+        var mediaType = content.Headers.NonValidated["Content-Type"].ToString().Split(';')[0].Trim();
+
+        return mediaType.Length == 0 ? null : mediaType;
+    }
+
     private static SortedDictionary<string, string> CaptureHeaders(HttpRequestMessage request)
     {
         SortedDictionary<string, string> headers = new(StringComparer.Ordinal);
-        var all = request.Headers.AsEnumerable();
+        var all = request.Headers.NonValidated.Select(header => (header.Key, Value: header.Value.ToString()));
         if (request.Content is not null)
         {
-            all = all.Concat(request.Content.Headers);
+            all = all.Concat(request.Content.Headers.NonValidated.Select(header => (header.Key, Value: header.Value.ToString())));
         }
 
-        foreach (var (name, values) in all)
+        foreach (var (name, value) in all)
         {
             var lower = name.ToLowerInvariant();
             if (!TransportHeaders.Contains(lower))
             {
-                headers[lower] = string.Join(", ", values);
+                headers[lower] = value;
             }
         }
 
