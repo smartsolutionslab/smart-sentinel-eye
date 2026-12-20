@@ -7,7 +7,6 @@ const stripHexNumbers = (text) => text.replace(/(<hex\d+)#\d+>/g, '$1#>');
 const sameLists = (left, right) => left.length === right.length && left.every((item, index) => item === right[index]);
 
 const collapseConsecutive = (texts) => texts.filter((text, index) => index === 0 || text !== texts[index - 1]);
-const collapseAll = (texts) => [...new Set(texts)];
 
 // Each class rewrites one side's request texts so that what the class allows to vary no longer does.
 // A register entry may list several; they are applied in this order, which is the order of the table.
@@ -23,11 +22,34 @@ const numberSuffixes = (texts) => {
 
 const withoutIfMatchValues = (text) => text.replace(/"if-match":"(?:[^"\\]|\\.)*"/g, '"if-match":"<value>"');
 
+const ROLE = /<([A-Za-z][A-Za-z0-9]*)#(\d+)>/g;
+
+const firstOfEach = (texts) => {
+  const seen = new Set();
+  return texts.filter((text) => {
+    const key = stripNumbers(text);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+const renumberRoles = (texts) => {
+  const numbers = new Map();
+  return texts.map((text) =>
+    text.replace(ROLE, (_, kind, number) => {
+      const key = `${kind}#${number}`;
+      if (!numbers.has(key)) numbers.set(key, [...numbers.keys()].filter((known) => known.startsWith(`${kind}#`)).length + 1);
+      return `<${kind}#${numbers.get(key)}>`;
+    }),
+  );
+};
+
 const NOISE = {
   'name-suffix': numberSuffixes,
   'timestamp-name': (texts) => texts.map(stripHexNumbers),
   'if-match-value': (texts) => texts.map(withoutIfMatchValues),
-  'poll-count': (texts) => collapseAll(texts.map(stripNumbers)),
+  'poll-count': (texts) => renumberRoles(firstOfEach(texts)),
   order: (texts) => texts.map(stripNumbers).sort(),
 };
 
@@ -121,7 +143,13 @@ function allowedDifferences(base, slice, wires) {
   return pairs.includes(null) ? null : pairs.flat();
 }
 
-const collapseEntries = (entries) => entries.filter((entry, index) => index === 0 || stringify(entry) !== stringify(entries[index - 1]));
+const SAFE_METHODS = ['GET', 'HEAD'];
+
+const collapseEntries = (entries) =>
+  entries.filter(
+    (entry, index) =>
+      index === 0 || !SAFE_METHODS.includes(entry.get('method')) || stringify(entry) !== stringify(entries[index - 1]),
+  );
 
 function compareRequests(base, slice, { register, wires }, test) {
   const [baseEntries, sliceEntries] = [collapseEntries(base), collapseEntries(slice)];
@@ -141,20 +169,40 @@ function compareRequests(base, slice, { register, wires }, test) {
 
 const passed = (run, test) => (run.outcomes.get(test) ?? []).length > 0 && run.outcomes.get(test).every((outcome) => outcome === 'Passed');
 
-export function compareAll(base, slice, inputs) {
+const unreadableTests = (base, slice) => {
   const broken = new Set([...base.broken, ...slice.broken]);
-  const unreadable = [...new Set([...base.shardOf, ...slice.shardOf].filter(([, shard]) => broken.has(shard)).map(([test]) => test))];
-  const results = unreadable.map((test) => ({
-    test,
-    outcome: 'incomplete',
-    reason: 'a shard of this test could not be read in one of the runs',
-    diff: [],
-  }));
+  return new Set([...base.shardOf, ...slice.shardOf].filter(([, shard]) => broken.has(shard)).map(([test]) => test));
+};
 
+const verdictOnly = (test, outcome, reason) => ({ test, outcome, reason, diff: [] });
+
+function joinTrx(base, slice, unreadable, loggedTests) {
+  const results = [];
+  const tests = [...new Set([...base.outcomes.keys(), ...slice.outcomes.keys()])].filter((test) => !unreadable.has(test)).sort();
+  for (const test of tests) {
+    const [inBase, inSlice] = [base.outcomes.has(test), slice.outcomes.has(test)];
+    if (!inSlice) results.push(verdictOnly(test, 'different', 'the test is in the base run only: removed or renamed in the slice'));
+    else if (!inBase && passed(slice, test)) results.push(verdictOnly(test, 'new', 'the test is in the slice run only, and passed there'));
+    else if (!inBase) results.push(verdictOnly(test, 'incomplete', 'the test is in the slice run only, and did not pass there'));
+    else if (passed(base, test) && passed(slice, test) && !loggedTests.has(test)) {
+      results.push(verdictOnly(test, 'unlogged', 'the test passed in both runs and wrote no request log lines in either'));
+    }
+  }
+  return results;
+}
+
+export function compareAll(base, slice, inputs) {
+  const unreadable = unreadableTests(base, slice);
   const keys = [...new Set([...base.logs.keys(), ...slice.logs.keys()])].sort();
+  const loggedTests = new Set(keys.map((key) => (base.logs.get(key) ?? slice.logs.get(key)).test));
+  const results = [...unreadable].map((test) => verdictOnly(test, 'incomplete', 'a shard of this test could not be read in one of the runs'));
+  const joined = joinTrx(base, slice, unreadable, loggedTests);
+  results.push(...joined);
+  const decided = new Set(joined.filter((entry) => entry.outcome !== 'unlogged').map((entry) => entry.test));
+
   for (const key of keys) {
     const { test, invocation } = (base.logs.get(key) ?? slice.logs.get(key));
-    if (unreadable.includes(test)) continue;
+    if (unreadable.has(test) || decided.has(test)) continue;
 
     if (!passed(base, test) || !passed(slice, test)) {
       results.push({ test, invocation, outcome: 'incomplete', reason: 'the test did not pass in both runs, so it is re-run, not compared', diff: [] });

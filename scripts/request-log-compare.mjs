@@ -17,7 +17,7 @@ import { compareAll } from './request-log-classify.mjs';
 import { readRun } from './request-log-read.mjs';
 import { loadNoiseRegister, loadWires } from './request-log-inputs.mjs';
 
-export const OUTCOMES = ['identical', 'register', 'allowed', 'different', 'incomplete'];
+export const OUTCOMES = ['identical', 'register', 'allowed', 'different', 'incomplete', 'new', 'unlogged'];
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const defaultRegister = path.join(root, 'tests', 'Integration.Tests', 'Fixtures', 'RequestLog', 'noise-register.json');
