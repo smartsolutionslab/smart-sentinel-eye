@@ -86,6 +86,26 @@ internal static class LayoutRequests
         return layoutIdentifier;
     }
 
+    internal static Task<HttpResponseMessage> CreateWallAsync(
+        HttpClient layouts,
+        string name,
+        IReadOnlyList<Guid> scenes,
+        string? key,
+        CancellationToken cancellationToken)
+    {
+        var body = new CreateWallBodyBuilder().WithName(name).WithScenes([.. scenes]).Build();
+        HttpRequestMessage request = new(HttpMethod.Post, "/walls")
+        {
+            Content = JsonContent.Create(body, options: JsonSerializerOptions.Web),
+        };
+        if (key is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
+        }
+
+        return layouts.SendAsync(request, cancellationToken);
+    }
+
     internal static async Task<int> VersionAsync(HttpClient layouts, Guid layoutIdentifier)
     {
         var fetched = await layouts.GetAsync($"/layouts/{layoutIdentifier}");

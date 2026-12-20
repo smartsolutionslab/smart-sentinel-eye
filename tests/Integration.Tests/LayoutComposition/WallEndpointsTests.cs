@@ -503,18 +503,8 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
     }
 
     private static Task<HttpResponseMessage> CreateWallAsync(
-        HttpClient layouts, string name, IReadOnlyList<Guid> scenes, string? key = null)
-    {
-        HttpRequestMessage request = new(HttpMethod.Post, "/walls")
-        {
-            Content = JsonContent.Create(new { name, scenes }),
-        };
-        if (key is not null)
-        {
-            request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
-        }
-        return layouts.SendAsync(request);
-    }
+        HttpClient layouts, string name, IReadOnlyList<Guid> scenes, string? key = null) =>
+        LayoutRequests.CreateWallAsync(layouts, name, scenes, key, CancellationToken.None);
 
     private static async Task<Guid> CreateWallReturningIdAsync(HttpClient layouts, IReadOnlyList<Guid> scenes)
     {
