@@ -44,12 +44,12 @@ internal sealed class RecordRequestsPerTestAttribute : BeforeAfterTestAttribute
         RequestLogScope scope,
         IReadOnlyList<(RecordedRequest Request, RequestRecordingHandler Handler)> requests)
     {
-        if (requests.Count > 0)
+        if (scope.IsTest && RequestLogSink.FromEnvironment() is { } environment)
         {
-            return requests[0].Handler.Sink;
+            return environment;
         }
 
-        return scope.IsTest ? RequestLogSink.FromEnvironment() : null;
+        return requests.Count > 0 ? requests[0].Handler.Sink : null;
     }
 
     private static string Line(
