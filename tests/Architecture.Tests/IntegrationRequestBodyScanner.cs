@@ -7,23 +7,20 @@ internal static class IntegrationRequestBodyScanner
 {
     private static readonly string[] SkippedFolders = ["Builders", "bin", "obj"];
 
-    // Comments first, so a quote inside one never opens a string; raw and verbatim before the plain form.
-    private static readonly Regex CommentOrLiteral = new(
-        @"(?<comment>//[^\n]*|/\*[\s\S]*?\*/)"
-        + @"|(?<literal>\$*(?<quotes>""{3,})[\s\S]*?\k<quotes>"
-        + @"|\$?@\$?""(?:[^""]|"""")*"""
-        + @"|\$?""(?:[^""\\\r\n]|\\.)*"""
-        + @"|'(?:[^'\\\r\n]|\\.)')",
-        RegexOptions.Compiled,
-        TimeSpan.FromSeconds(5));
-
     private static readonly Regex AnonymousObject = new(
         @"\bnew\s*\{",
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(5));
 
+    // A target-typed new( counts only where the declared or returned type is StringContent.
     private static readonly Regex JsonStringContent = new(
-        @"\bnew\s+StringContent\s*\([^;]*?""application/json""",
+        @"(?:\bnew\s+StringContent\s*\(|\bStringContent\b[^;{}]*?=>?\s*new\s*\()"
+        + @"[^;]*?(?:""application/json""|MediaTypeNames\.Application\.Json)",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(5));
+
+    private static readonly Regex ClosedVocabulary = new(
+        @"^(?:raw: spec \d+|third-party: (?:Keycloak admin|MediaMTX|RabbitMQ management)|non-request: \S.*|not yet migrated: S\d+)$",
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(5));
 
@@ -41,25 +38,30 @@ internal static class IntegrationRequestBodyScanner
         Ensure.That(counts).IsNotNull();
         Ensure.That(entries).IsNotNull();
 
-        var recorded = entries.ToDictionary(entry => entry.RelativePath, entry => entry.Count);
+        var entryList = entries.ToList();
+        var recorded = entryList
+            .GroupBy(entry => entry.RelativePath)
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Count));
         List<string> failures = [];
 
+        failures.AddRange(entryList
+            .Where(entry => !ClosedVocabulary.IsMatch(entry.Reason))
+            .Select(entry => $"{entry.RelativePath}: the reason \"{entry.Reason}\" is outside the closed vocabulary"));
         failures.AddRange(recorded.Keys
             .Where(path => !counts.ContainsKey(path))
             .Select(path => $"{path}: an entry for a file that does not exist"));
 
         foreach (var (path, count) in counts)
         {
-            if (recorded.TryGetValue(path, out var expected))
+            recorded.TryGetValue(path, out var expected);
+
+            if (count < expected)
             {
-                if (count != expected)
-                {
-                    failures.Add($"{path}: counts {count} request bodies, its entry records {expected}");
-                }
+                failures.Add($"{path}: counts {count} request bodies, its entries record {expected}; lower the entry to {count}");
             }
-            else if (count > 0)
+            else if (count > expected)
             {
-                failures.Add($"{path}: a count but no entry ({count} request bodies)");
+                failures.Add($"{path}: counts {count} request bodies, its entries record {expected}; build it with a builder");
             }
         }
 
@@ -79,9 +81,8 @@ internal static class IntegrationRequestBodyScanner
 
     private static int CountBodies(string source)
     {
-        var withoutComments = CommentOrLiteral.Replace(source, match => match.Groups["comment"].Success ? " " : match.Value);
-        var withoutLiterals = CommentOrLiteral.Replace(source, match => match.Groups["comment"].Success ? " " : "\"\"");
+        var masked = IntegrationRequestBodyMasker.Mask(source);
 
-        return AnonymousObject.Count(withoutLiterals) + JsonStringContent.Count(withoutComments);
+        return AnonymousObject.Count(masked) + JsonStringContent.Count(masked);
     }
 }
