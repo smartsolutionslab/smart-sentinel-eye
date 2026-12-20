@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -85,7 +85,7 @@ public class StoredCredentialCameraAddressIntegrationTests(AspireFixture aspire)
         using var cameras = await ClientAsync();
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = new StringContent($"{{\"rtspUrl\":\"{Corrected}\"}}", Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl(Corrected).Build()),
         };
         request.Headers.IfMatch.Add(new EntityTagHeaderValue("\"0\""));
 

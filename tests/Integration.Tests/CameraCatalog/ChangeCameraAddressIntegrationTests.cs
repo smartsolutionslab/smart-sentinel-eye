@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -183,8 +183,8 @@ public class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncL
     private async Task<HttpClient> ClientFor(string username) =>
         await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, OperatorPassword);
 
-    private static StringContent Body(string rtspUrl) =>
-        new($"{{\"rtspUrl\":\"{rtspUrl}\"}}", Encoding.UTF8, "application/json");
+    private static JsonContent Body(string rtspUrl) =>
+        JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl(rtspUrl).Build());
 
     private static async Task<HttpResponseMessage> PatchAsync(
         HttpClient cameras, Guid camera, string rtspUrl, int expectedVersion)
@@ -214,11 +214,15 @@ public class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncL
     {
         var name = $"edit-{Guid.CreateVersion7():N}"[..24];
 
-        var created = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl = OriginalUrl,
-        });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl(OriginalUrl)
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 

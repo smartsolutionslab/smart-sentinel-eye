@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -222,8 +222,8 @@ public class CameraNonEnumerationIntegrationTests(AspireFixture aspire) : IAsync
     private async Task<HttpClient> ClientFor(string username, string password) =>
         await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, password);
 
-    private static StringContent Body() =>
-        new("{\"rtspUrl\":\"rtsp://10.0.5.77/h264\"}", Encoding.UTF8, "application/json");
+    private static JsonContent Body() =>
+        JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl("rtsp://10.0.5.77/h264").Build());
 
     private static async Task<HttpResponseMessage> PatchAsync(
         HttpClient cameras, Guid camera, int expectedVersion, string fabId = "")
@@ -240,11 +240,15 @@ public class CameraNonEnumerationIntegrationTests(AspireFixture aspire) : IAsync
     {
         var name = $"hidden-{Guid.CreateVersion7():N}"[..24];
 
-        var created = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-        });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 

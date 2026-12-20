@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
@@ -144,7 +144,7 @@ public class CameraAddressAuditIntegrationTests(AspireFixture aspire) : IAsyncLi
 
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = new StringContent($"{{\"rtspUrl\":\"{rtspUrl}\"}}", Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl(rtspUrl).Build()),
         };
         request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
 
@@ -200,11 +200,15 @@ public class CameraAddressAuditIntegrationTests(AspireFixture aspire) : IAsyncLi
     {
         var name = $"audit-{Guid.CreateVersion7():N}"[..24];
 
-        var created = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl,
-        });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl(rtspUrl)
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
+            "/cameras",
+            CancellationToken.None);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
