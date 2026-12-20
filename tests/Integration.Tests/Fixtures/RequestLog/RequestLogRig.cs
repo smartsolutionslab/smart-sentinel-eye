@@ -131,11 +131,17 @@ internal sealed class RequestLogRig : IDisposable
 
         public string? SeenBody { get; private set; }
 
+        public IReadOnlyDictionary<string, string> SeenHeaders { get; private set; } = new Dictionary<string, string>();
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Attempts++;
+            SeenHeaders = request.Headers.NonValidated.ToDictionary(
+                header => header.Key.ToLowerInvariant(),
+                header => header.Value.ToString(),
+                StringComparer.Ordinal);
 
             if (request.Content is not null)
             {
