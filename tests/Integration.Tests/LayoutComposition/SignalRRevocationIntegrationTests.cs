@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 using Xunit.Abstractions;
@@ -56,12 +57,10 @@ public class SignalRRevocationIntegrationTests(AspireFixture aspire, ITestOutput
         // Create + publish a layout so there's something to archive.
         var created = await admin.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = $"Live-{Guid.NewGuid():N}".Substring(0, 16),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire), overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName($"Live-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(await LayoutRequests.RegisterCameraAsync(aspire)).Build())
+                .Build());
         created.EnsureSuccessStatusCode();
         var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
         var publish = await LayoutRequests.PostAsync(admin, layoutIdentifier, "revisions/1/publish");

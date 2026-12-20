@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
@@ -35,11 +36,9 @@ public class EditRevisionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var edited = await LayoutRequests.PatchAsync(
             layouts, layoutIdentifier, $"revisions/{draftNumber}",
-            new
-            {
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = camera2, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new EditLayoutRevisionBodyBuilder()
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera2).Build())
+                .Build());
         edited.EnsureSuccessStatusCode();
 
         var published = await LayoutRequests.PostAsync(
@@ -101,10 +100,8 @@ public class EditRevisionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         return layoutIdentifier;
     }
 
-    private static object SingleTileBody(string name, Guid camera) => new
-    {
-        name,
-        grid = new { rows = 1, cols = 1 },
-        tiles = new[] { new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-    };
+    private static CreateLayoutBody SingleTileBody(string name, Guid camera) => new CreateLayoutBodyBuilder()
+        .WithName(name)
+        .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+        .Build();
 }

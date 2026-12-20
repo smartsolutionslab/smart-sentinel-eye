@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.Shared.Kernel;
@@ -268,15 +269,10 @@ public class LayoutNameUniquenessIntegrationTests(AspireFixture aspire) : IAsync
             candidate => candidate.Fab == fab && candidate.Name == parsed);
     }
 
-    private static object Body(string name, Guid camera) => new
-    {
-        name,
-        grid = new { rows = 1, cols = 1 },
-        tiles = new[]
-        {
-            new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-        },
-    };
+    private static CreateLayoutBody Body(string name, Guid camera) => new CreateLayoutBodyBuilder()
+        .WithName(name)
+        .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+        .Build();
 
     private static string UniqueName() => $"Lay-{Guid.NewGuid():N}"[..16];
 

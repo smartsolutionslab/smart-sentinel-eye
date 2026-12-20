@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Persistence;
@@ -107,15 +108,10 @@ public class AggregateVersionConflictIntegrationTests(AspireFixture aspire) : IA
         using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
         var name = $"Cnc-{Guid.NewGuid():N}"[..16];
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name,
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new { cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire), overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-            },
-        });
+        var created = await layouts.PostAsJsonAsync("/layouts", new CreateLayoutBodyBuilder()
+            .WithName(name)
+            .WithTiles(new LayoutTileBodyBuilder().WithCamera(await LayoutRequests.RegisterCameraAsync(aspire)).Build())
+            .Build());
         created.EnsureSuccessStatusCode();
 
         return await created.Content.ReadFromJsonAsync<Guid>();

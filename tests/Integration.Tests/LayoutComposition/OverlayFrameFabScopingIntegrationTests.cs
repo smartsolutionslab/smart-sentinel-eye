@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 
@@ -151,24 +153,9 @@ public class OverlayFrameFabScopingIntegrationTests(AspireFixture aspire) : IAsy
     {
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
-        var created = await overlays.PostAsJsonAsync("/overlays", new
-        {
-            name = $"Ovl-{Guid.NewGuid():N}"[..16],
-            elements = new[]
-            {
-                new
-                {
-                    kind = "Text",
-                    color = "#9F9F9FD9",
-                    text = "Production Line 1",
-                    normalizedX = 0.5m,
-                    normalizedY = 0.05m,
-                    normalizedWidth = 0.3m,
-                    normalizedHeight = 0.08m,
-                    fontSizePx = 48,
-                },
-            },
-        });
+        var created = await overlays.PostAsJsonAsync("/overlays", new CreateOverlayBodyBuilder()
+            .WithName($"Ovl-{Guid.NewGuid():N}"[..16])
+            .Build());
         created.EnsureSuccessStatusCode();
 
         var overlay = await created.Content.ReadFromJsonAsync<Guid>();
@@ -205,22 +192,14 @@ public class OverlayFrameFabScopingIntegrationTests(AspireFixture aspire) : IAsy
         var layouts = await aspire.CreateAuthenticatedClientAsync(
             "layout-composition", username, OperatorPassword);
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name = $"Ref-{Guid.NewGuid():N}"[..16],
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new
-                {
-                    // FR-014: the camera must be in the layout's own fab.
-                    cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire, fab),
-                    overlayIdentifier = (Guid?)overlay,
-                    row = 0,
-                    col = 0,
-                },
-            },
-        });
+        var created = await layouts.PostAsJsonAsync("/layouts", new CreateLayoutBodyBuilder()
+            .WithName($"Ref-{Guid.NewGuid():N}"[..16])
+            .WithTiles(new LayoutTileBodyBuilder()
+                // FR-014: the camera must be in the layout's own fab.
+                .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire, fab))
+                .WithOverlay(overlay)
+                .Build())
+            .Build());
         created.EnsureSuccessStatusCode();
 
         return (layouts, await created.Content.ReadFromJsonAsync<Guid>());

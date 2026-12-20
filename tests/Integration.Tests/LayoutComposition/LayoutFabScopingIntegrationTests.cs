@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
@@ -236,20 +238,22 @@ public class LayoutFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLife
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
             "camera-catalog", MultiFabOperator, MultiFabOperatorPassword);
 
-        var created = await cameras.PostAsJsonAsync(
+        var body = new RegisterCameraBodyBuilder()
+            .WithName($"Cam-{Guid.NewGuid():N}"[..12])
+            .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+            .Build();
+        var created = await CameraRequests.RegisterAsync(
+            cameras,
+            body,
             $"/cameras?fabId={fab}",
-            new
-            {
-                name = $"Cam-{Guid.NewGuid():N}"[..12],
-                rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-            });
+            CancellationToken.None);
         created.StatusCode.ShouldBe(
             HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         return await created.Content.ReadFromJsonAsync<Guid>();
     }
 
-    private static object BodyWithCamera(string name, Guid camera) => Body(name, camera);
+    private static CreateLayoutBody BodyWithCamera(string name, Guid camera) => Body(name, camera);
 
     // ---- helpers ------------------------------------------------------------
 
@@ -285,15 +289,10 @@ public class LayoutFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLife
         _ => throw new ArgumentOutOfRangeException(nameof(username)),
     };
 
-    private static object Body(string name, Guid camera) => new
-    {
-        name,
-        grid = new { rows = 1, cols = 1 },
-        tiles = new[]
-        {
-            new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-        },
-    };
+    private static CreateLayoutBody Body(string name, Guid camera) => new CreateLayoutBodyBuilder()
+        .WithName(name)
+        .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+        .Build();
 
     private static async Task<string[]> NamesAsync(HttpClient layouts)
     {
