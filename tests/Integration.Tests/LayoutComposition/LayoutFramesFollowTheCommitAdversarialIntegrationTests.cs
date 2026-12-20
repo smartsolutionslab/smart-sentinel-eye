@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 using Npgsql;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 using Xunit.Abstractions;
@@ -176,21 +177,10 @@ public class LayoutFramesFollowTheCommitAdversarialIntegrationTests(AspireFixtur
             var admin = await aspire.CreateAdminClientAsync("layout-composition");
             var created = await admin.PostAsJsonAsync(
                 "/layouts",
-                new
-                {
-                    name = $"Adv-{Guid.NewGuid():N}"[..16],
-                    grid = new { rows = 1, cols = 1 },
-                    tiles = new[]
-                    {
-                        new
-                        {
-                            cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire),
-                            overlayIdentifier = (Guid?)null,
-                            row = 0,
-                            col = 0,
-                        },
-                    },
-                });
+                new CreateLayoutBodyBuilder()
+                    .WithName($"Adv-{Guid.NewGuid():N}"[..16])
+                    .WithTiles(new LayoutTileBodyBuilder().WithCamera(await LayoutRequests.RegisterCameraAsync(aspire)).Build())
+                    .Build());
             created.EnsureSuccessStatusCode();
             var layout = await created.Content.ReadFromJsonAsync<Guid>();
             (await LayoutRequests.PostAsync(admin, layout, "revisions/1/publish")).EnsureSuccessStatusCode();

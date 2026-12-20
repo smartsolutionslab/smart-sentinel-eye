@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
@@ -113,15 +114,10 @@ public class LayoutETagIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         // cannot name one that does not exist.
         var camera = await LayoutRequests.RegisterCameraAsync(aspire);
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name,
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-            },
-        });
+        var created = await layouts.PostAsJsonAsync("/layouts", new CreateLayoutBodyBuilder()
+            .WithName(name)
+            .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+            .Build());
         created.EnsureSuccessStatusCode();
 
         return await created.Content.ReadFromJsonAsync<Guid>();

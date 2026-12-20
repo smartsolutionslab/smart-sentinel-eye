@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
@@ -22,12 +23,11 @@ public class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IA
 
         var refused = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name,
-                grid = new { rows = 65536, cols = 65536 },
-                tiles = new[] { new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(name)
+                .WithGrid(65536, 65536)
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+                .Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
@@ -48,11 +48,10 @@ public class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IA
             layouts,
             layoutIdentifier,
             "revisions/1",
-            new
-            {
-                grid = new { rows = 2, cols = int.MaxValue },
-                tiles = new[] { new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new EditLayoutRevisionBodyBuilder()
+                .WithGrid(2, int.MaxValue)
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+                .Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(refused));
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
@@ -77,12 +76,10 @@ public class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IA
     {
         var created = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+                .Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         return await created.Content.ReadFromJsonAsync<Guid>();
     }
