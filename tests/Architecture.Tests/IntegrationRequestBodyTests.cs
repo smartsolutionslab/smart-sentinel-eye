@@ -162,6 +162,195 @@ public class IntegrationRequestBodyTests
         failures.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void A_target_typed_StringContent_body_with_application_json_is_counted()
+    {
+        var counts = Scan("""
+            using StringContent body = new("{\"name\":\"x\"}", Encoding.UTF8, "application/json");
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_target_typed_StringContent_in_an_expression_bodied_helper_is_counted()
+    {
+        var counts = Scan("""
+            private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_semicolon_inside_the_JSON_literal_does_not_end_the_StringContent_match()
+    {
+        var counts = Scan("""
+            var content = new StringContent("{\"a\":\"x;y\"}", Encoding.UTF8, "application/json");
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_StringContent_media_type_with_a_charset_parameter_is_counted()
+    {
+        var counts = Scan("""
+            var content = new StringContent(json, Encoding.UTF8, "application/json; charset=utf-8");
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_StringContent_media_type_given_as_MediaTypeNames_is_counted()
+    {
+        var counts = Scan("""
+            var content = new StringContent(json, Encoding.UTF8, MediaTypeNames.Application.Json);
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    // Guard: green today; an envelope's content type is not a request body.
+    [Fact]
+    public void A_Wolverine_envelope_with_a_JSON_content_type_is_not_counted()
+    {
+        var counts = Scan("""
+            var envelope = new Envelope { ContentType = "application/json" };
+            """);
+
+        CountOf(counts).ShouldBe(0);
+    }
+
+    [Fact]
+    public void A_body_after_a_quoted_URL_inside_an_interpolation_hole_on_the_same_line_is_counted()
+    {
+        var counts = Scan("""
+            var url = $"{baseUrl ?? "http://h"}"; await client.PostAsJsonAsync(url, new { a = 1 }, ct);
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void An_anonymous_object_inside_an_interpolation_hole_is_counted()
+    {
+        var counts = Scan("""
+            var text = $"{Describe(new { a = 1 })}";
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    // Guard: green today; the char literal is read as a literal here, and this pins it once holes are parsed.
+    [Fact]
+    public void A_body_after_a_char_literal_quote_inside_a_hole_and_a_block_comment_is_counted()
+    {
+        var counts = Scan("""
+            var text = $"{Quote('"')}"; /* note */ await client.PostAsJsonAsync("/a", new { a = 1 }, ct);
+            /* later */
+            var ok = true;
+            """);
+
+        CountOf(counts).ShouldBe(1);
+    }
+
+    [Fact]
+    public void Several_entries_for_one_file_add_up_and_match_the_count()
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(
+            counts,
+            [(File, 2, "not yet migrated: S6"), (File, 1, "raw: spec 006")]);
+
+        failures.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Several_entries_for_one_file_that_sum_to_more_than_the_count_fail()
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 2 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(
+            counts,
+            [(File, 2, "not yet migrated: S6"), (File, 1, "raw: spec 006")]);
+
+        failures.ShouldHaveSingleItem();
+        failures[0].ShouldContain(File);
+    }
+
+    [Theory]
+    [InlineData("misc")]
+    [InlineData("")]
+    [InlineData("not yet migrated: soon")]
+    [InlineData("non-request: ")]
+    [InlineData("raw: spec")]
+    public void An_entry_whose_reason_is_outside_the_closed_vocabulary_fails(string reason)
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 1, reason)]);
+
+        failures.ShouldHaveSingleItem();
+        failures[0].ShouldContain(File);
+    }
+
+    // Guard: green today, because Compare does not read the reason; it pins the accepted forms.
+    [Theory]
+    [InlineData("raw: spec 006")]
+    [InlineData("third-party: Keycloak admin")]
+    [InlineData("third-party: MediaMTX")]
+    [InlineData("third-party: RabbitMQ management")]
+    [InlineData("non-request: a Wolverine envelope")]
+    [InlineData("not yet migrated: S6")]
+    public void An_entry_whose_reason_is_in_the_closed_vocabulary_passes(string reason)
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 1, reason)]);
+
+        failures.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_count_below_its_entry_says_to_lower_the_entry_to_the_new_count()
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 5, "not yet migrated: S3")]);
+
+        failures.ShouldHaveSingleItem();
+        failures[0].ShouldContain(File);
+        failures[0].ShouldContain("lower");
+        failures[0].ShouldContain("3");
+    }
+
+    [Fact]
+    public void A_count_above_its_entry_says_to_build_the_body_with_a_builder()
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 3 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(counts, [(File, 2, "not yet migrated: S3")]);
+
+        failures.ShouldHaveSingleItem();
+        failures[0].ShouldContain(File);
+        failures[0].ShouldContain("build it with a builder");
+    }
+
+    [Fact]
+    public void A_count_with_no_entry_says_to_build_the_body_with_a_builder()
+    {
+        IReadOnlyDictionary<string, int> counts = new Dictionary<string, int> { [File] = 1 };
+
+        var failures = IntegrationRequestBodyScanner.Compare(counts, []);
+
+        failures.ShouldHaveSingleItem();
+        failures[0].ShouldContain(File);
+        failures[0].ShouldContain("build it with a builder");
+    }
+
     // Guard: green against the skeleton (empty sources, empty entries) and stays the ratchet once the scanner exists.
     [Fact]
     public void Every_integration_test_file_holds_exactly_the_request_bodies_its_allow_list_records()
