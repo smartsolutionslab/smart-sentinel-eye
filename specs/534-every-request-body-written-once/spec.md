@@ -1014,7 +1014,8 @@ comparison restarts against the new parent's run (§5.5).
   - US0 and US5 are **red**. Their PRs quote their own tests failing first.
 - **FR-013**: The request recorder (US0) changes nothing that is sent and nothing that is measured.
   - It never buffers or consumes request content.
-    - A `JsonContent` body is recorded by serialising a copy of its value with `JsonSerializerOptions.Web` [ASSUMPTION A1].
+    - A `JsonContent` body is recorded by letting the content write a copy of itself, so the log holds the bytes its own
+      serialiser options produce.
     - Content that is already buffered is read.
     - Any other content is recorded as its type and length.
   - It sits outermost, so it records the test's requests, not the retry attempts.
