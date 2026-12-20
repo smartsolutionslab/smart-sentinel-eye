@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 
@@ -27,5 +28,25 @@ public sealed class PatchCameraBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("""{"rtspUrl":"rtsp://10.0.5.45/h264"}""");
+    }
+
+    [Fact]
+    public void The_rename_patch_builder_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var rowA = new { name = "Line-1-Renamed" };
+
+        var rowB = new PatchCameraBodyBuilder().WithName("Line-1-Renamed").Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("CameraCatalog/PatchCameraBody.wire.json"));
+    }
+
+    [Fact]
+    public void The_change_address_patch_builder_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var rowA = new { rtspUrl = "rtsp://10.0.5.45/h264" };
+
+        var rowB = new PatchCameraBodyBuilder().WithRtspUrl("rtsp://10.0.5.45/h264").Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("CameraCatalog/PatchCameraBody.wire.json"));
     }
 }
