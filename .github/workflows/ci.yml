@@ -459,6 +459,8 @@ jobs:
             --logger "trx;LogFileName=integration.trx" \
             --blame-hang --blame-hang-dump-type mini --blame-hang-timeout 12min \
             -- RunConfiguration.TreatNoTestsAsError=true
+          # A shard that wrote no request log would read as unlogged for every test.
+          test -s "$INTEGRATION_REQUEST_LOG"
 
       - name: Upload integration test results
         if: always()
