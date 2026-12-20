@@ -256,8 +256,8 @@ endpoints. S11 adds the MQTT payload record.
   `DistributedApplicationModel` in the app's container. An authority no resource owns is written as its host, never its
   port.
 - **Body.**
-  - For `JsonContent`, `Value` is serialised to UTF-8 bytes with `JsonSerializerOptions.Web` on the path, which takes a
-    snapshot. Roles are applied in `After()`.
+  - A `JsonContent` writes itself into a copy (`CopyToAsync`) on the path, which takes a snapshot of the bytes its own
+    serialiser options produce, so a content built with other options is logged as sent. Roles are applied in `After()`.
   - Content that is already buffered (`StringContent`, `ByteArrayContent`) is read. Anything else is recorded as its type and
     length.
   - Nothing is consumed (FR-013).
