@@ -66,11 +66,11 @@ public class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
 
         for (var index = 0; index < SampleCount + WarmupCount; index++)
         {
+            var sw = Stopwatch.StartNew();
             var body = new RegisterCameraBodyBuilder()
                 .WithName($"Cam-Latency-{index:D4}")
                 .WithRtspUrl($"rtsp://10.0.5.{index % 250}/h264")
                 .Build();
-            var sw = Stopwatch.StartNew();
             var response = await CameraRequests.RegisterAsync(
                 client,
                 body,
