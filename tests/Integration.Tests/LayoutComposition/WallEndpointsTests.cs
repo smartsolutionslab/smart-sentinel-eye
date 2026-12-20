@@ -469,8 +469,7 @@ public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
         using var identity = await aspire.CreateAdminClientAsync("identity");
         var name = $"t258-wall-{Guid.CreateVersion7():N}";
 
-        var enrolled = await identity.PostAsJsonAsync(
-            "/kiosks/enroll?fabId=munich", new { name });
+        var enrolled = await IdentityRequests.EnrollKioskAsync(identity, name, "munich", CancellationToken.None);
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(enrolled));
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();

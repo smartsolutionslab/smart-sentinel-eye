@@ -17,6 +17,6 @@ internal static class IntegrationRequestBodyAllowListLayoutComposition
         ("LayoutComposition/OverlayFrameFabScopingIntegrationTests.cs", 5, "not yet migrated: S3"),
         ("LayoutComposition/SignalRRevocationIntegrationTests.cs", 3, "not yet migrated: S3"),
         ("LayoutComposition/TileSpanIntegrationTests.cs", 29, "not yet migrated: S3"),
-        ("LayoutComposition/WallEndpointsTests.cs", 16, "not yet migrated: S3"),
+        ("LayoutComposition/WallEndpointsTests.cs", 15, "not yet migrated: S3"),
     ];
 }
