@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
@@ -161,18 +162,15 @@ public class LayoutLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifet
             await LayoutRequests.RegisterCameraAsync(aspire),
         ];
         var overlay = Guid.CreateVersion7();
-        object body = new
-        {
-            name = $"Wall-{Guid.NewGuid():N}".Substring(0, 16),
-            grid = new { rows = 2, cols = 2 },
-            tiles = new[]
-            {
-                new { cameraIdentifier = cameras[0], overlayIdentifier = (Guid?)overlay, row = 0, col = 0 },
-                new { cameraIdentifier = cameras[1], overlayIdentifier = (Guid?)null, row = 0, col = 1 },
-                new { cameraIdentifier = cameras[2], overlayIdentifier = (Guid?)null, row = 1, col = 0 },
-                new { cameraIdentifier = cameras[3], overlayIdentifier = (Guid?)null, row = 1, col = 1 },
-            },
-        };
+        var body = new CreateLayoutBodyBuilder()
+            .WithName($"Wall-{Guid.NewGuid():N}".Substring(0, 16))
+            .WithGrid(2, 2)
+            .WithTiles(
+                new LayoutTileBodyBuilder().WithCamera(cameras[0]).WithOverlay(overlay).At(0, 0).Build(),
+                new LayoutTileBodyBuilder().WithCamera(cameras[1]).At(0, 1).Build(),
+                new LayoutTileBodyBuilder().WithCamera(cameras[2]).At(1, 0).Build(),
+                new LayoutTileBodyBuilder().WithCamera(cameras[3]).At(1, 1).Build())
+            .Build();
 
         var created = await layouts.PostAsJsonAsync("/layouts", body);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -298,10 +296,8 @@ public class LayoutLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifet
             .GetProperty("cameraIdentifier").GetGuid().ShouldBe(replacement);
     }
 
-    private static object SingleTileBody(string name, Guid camera) => new
-    {
-        name,
-        grid = new { rows = 1, cols = 1 },
-        tiles = new[] { new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-    };
+    private static CreateLayoutBody SingleTileBody(string name, Guid camera) => new CreateLayoutBodyBuilder()
+        .WithName(name)
+        .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+        .Build();
 }

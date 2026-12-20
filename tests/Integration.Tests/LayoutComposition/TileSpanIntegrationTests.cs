@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Integration.Tests.Identity;
 
@@ -104,12 +105,10 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var created = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).Build())
+                .Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
         var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -190,15 +189,11 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         var firstCamera = await LayoutRequests.RegisterCameraAsync(aspire);
         var created = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 1, cols = 2 },
-                tiles = new[]
-                {
-                    new { cameraIdentifier = firstCamera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-                },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithGrid(1, 2)
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(firstCamera).Build())
+                .Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
         var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -223,16 +218,13 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 3, cols = 3 },
-                tiles = new[]
-                {
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithGrid(3, 3)
+                .WithTiles(
                     Tile(cameras[0], 0, 0, rowSpan: 2, colSpan: 2),
-                    Tile(cameras[1], 1, 1),
-                },
-            });
+                    Tile(cameras[1], 1, 1))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(response));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -253,16 +245,13 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 2, cols = 2 },
-                tiles = new[]
-                {
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithGrid(2, 2)
+                .WithTiles(
                     Tile(cameras[0], 0, 0),
-                    Tile(cameras[1], 0, 0),
-                },
-            });
+                    Tile(cameras[1], 0, 0))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(response));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -277,12 +266,11 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 3, cols = 3 },
-                tiles = new[] { Tile(camera, 1, 1, rowSpan: 1, colSpan: 3) },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithGrid(3, 3)
+                .WithTiles(Tile(camera, 1, 1, rowSpan: 1, colSpan: 3))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(response));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -299,12 +287,10 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { Tile(camera, 0, 0, rowSpan, colSpan) },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithTiles(Tile(camera, 0, 0, rowSpan, colSpan))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(response));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -324,12 +310,11 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 2, cols = 5 },
-                tiles = new[] { Tile(camera, 0, 0) },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithGrid(2, 5)
+                .WithTiles(Tile(camera, 0, 0))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(response));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -345,12 +330,11 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 4, cols = 3 },
-                tiles = new[] { Tile(camera, 0, 0) },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithGrid(4, 3)
+                .WithTiles(Tile(camera, 0, 0))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(response));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -378,11 +362,10 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         HttpRequestMessage patch = new(HttpMethod.Patch, $"/layouts/{layoutIdentifier}/revisions/1")
         {
-            Content = JsonContent.Create(new
-            {
-                grid = new { rows = 3, cols = 3 },
-                tiles = new[] { Tile(cameras[0], 0, 0, rowSpan: 2, colSpan: 2) },
-            }),
+            Content = JsonContent.Create(new EditLayoutRevisionBodyBuilder()
+                .WithGrid(3, 3)
+                .WithTiles(Tile(cameras[0], 0, 0, rowSpan: 2, colSpan: 2))
+                .Build()),
         };
         patch.Headers.TryAddWithoutValidation("If-Match", "\"999\"");
         var response = await layouts.SendAsync(patch);
@@ -403,12 +386,10 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.LayoutComposition.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = UniqueName(),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { Tile(Guid.CreateVersion7(), 0, 0) },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName(UniqueName())
+                .WithTiles(Tile(Guid.CreateVersion7(), 0, 0))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -436,12 +417,10 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
             var response = await layouts.PostAsJsonAsync(
                 "/layouts",
-                new
-                {
-                    name = UniqueName(),
-                    grid = new { rows = 1, cols = 1 },
-                    tiles = new[] { Tile(Guid.CreateVersion7(), 0, 0) },
-                });
+                new CreateLayoutBodyBuilder()
+                    .WithName(UniqueName())
+                    .WithTiles(Tile(Guid.CreateVersion7(), 0, 0))
+                    .Build());
 
             response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await BodyAsync(response));
         }
@@ -464,24 +443,21 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         return cameras;
     }
 
-    private static object HeroWallBody(string name, Guid[] cameras) => new
-    {
-        name,
-        grid = new { rows = 3, cols = 3 },
-        tiles = new[]
-        {
+    private static CreateLayoutBody HeroWallBody(string name, Guid[] cameras) => new CreateLayoutBodyBuilder()
+        .WithName(name)
+        .WithGrid(3, 3)
+        .WithTiles(
             Tile(cameras[0], 0, 0, rowSpan: 2, colSpan: 2),
             Tile(cameras[1], 0, 2),
             Tile(cameras[2], 1, 2),
             Tile(cameras[3], 2, 0),
             Tile(cameras[4], 2, 1),
-            Tile(cameras[5], 2, 2),
-        },
-    };
+            Tile(cameras[5], 2, 2))
+        .Build();
 
-    private static object FullGridBody(string name, Guid[] cameras)
+    private static CreateLayoutBody FullGridBody(string name, Guid[] cameras)
     {
-        List<object> tiles = [];
+        List<LayoutTileBody> tiles = [];
         var index = 0;
         for (var row = 0; row < 3; row++)
         {
@@ -492,18 +468,19 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
             }
         }
 
-        return new { name, grid = new { rows = 3, cols = 3 }, tiles };
+        return new CreateLayoutBodyBuilder()
+            .WithName(name)
+            .WithGrid(3, 3)
+            .WithTiles([.. tiles])
+            .Build();
     }
 
-    private static object Tile(Guid camera, int row, int col, int rowSpan = 1, int colSpan = 1) => new
-    {
-        cameraIdentifier = camera,
-        overlayIdentifier = (Guid?)null,
-        row,
-        col,
-        rowSpan,
-        colSpan,
-    };
+    private static LayoutTileBody Tile(Guid camera, int row, int col, int rowSpan = 1, int colSpan = 1) =>
+        new LayoutTileBodyBuilder()
+            .WithCamera(camera)
+            .At(row, col)
+            .Spanning(rowSpan, colSpan)
+            .Build();
 
     private static string UniqueName() => $"Span-{Guid.NewGuid():N}"[..16];
 
