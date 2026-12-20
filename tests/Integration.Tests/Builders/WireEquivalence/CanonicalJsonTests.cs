@@ -1,5 +1,3 @@
-using Shouldly;
-
 namespace SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 [Trait("Category", "FixtureLogic")]
