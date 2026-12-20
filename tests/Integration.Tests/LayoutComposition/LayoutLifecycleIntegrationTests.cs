@@ -271,11 +271,9 @@ public class LayoutLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifet
             layouts,
             layoutIdentifier,
             $"revisions/{recovered}",
-            new
-            {
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = replacement, overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            })).StatusCode.ShouldBe(HttpStatusCode.OK);
+            new EditLayoutRevisionBodyBuilder()
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(replacement).Build())
+                .Build())).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         (await LayoutRequests.PostAsync(layouts, layoutIdentifier, $"revisions/{recovered}/publish"))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
