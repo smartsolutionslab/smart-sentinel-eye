@@ -236,7 +236,6 @@ public sealed class CreateOverlayBodyPinTests
             rowB);
     }
 
-    // Equivalent only through the elements[].text and elements[].fontSizePx absentEqualsNull entries (#3511).
     [Fact]
     public void The_create_body_builder_matches_the_validation_box_body_that_sends_text_and_font_size_as_json_null()
     {
@@ -272,5 +271,17 @@ public sealed class CreateOverlayBodyPinTests
         var rowB = new CreateOverlayBodyBuilder().WithName("Geo-fixed").WithNullElement().Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe("""{"name":"Geo-fixed","elements":[null]}""");
+    }
+
+    [Fact]
+    public void The_create_body_builder_matches_the_validation_element_body_that_sends_colour_as_json_null()
+    {
+        var rowB = new CreateOverlayBodyBuilder().WithName("Val-fixed").WithElements(Zone().WithNullColor().Build()).Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"Val-fixed","elements":[{"kind":"Text","color":null,"text":"Zone A","normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2,"fontSizePx":24}]}""");
+        AssertBuiltBodyMatches(
+            """{"name":"Val-fixed","elements":[{"kind":"Text","color":null,"text":"Zone A","fontSizePx":24,"normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""",
+            rowB);
     }
 }
