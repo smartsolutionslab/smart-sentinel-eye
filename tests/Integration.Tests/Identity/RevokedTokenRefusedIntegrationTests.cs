@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
-using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -145,9 +144,11 @@ public class RevokedTokenRefusedIntegrationTests(AspireFixture aspire)
     {
         var name = $"t269-{prefix}-{Guid.CreateVersion7():N}";
 
-        var enrolled = await identity.PostAsJsonAsync(
-            $"/kiosks/enroll?fabId={Fab}",
-            new EnrollKioskBodyBuilder().WithName(name).Build());
+        var enrolled = await IdentityRequests.EnrollKioskAsync(
+            identity,
+            name,
+            Fab,
+            CancellationToken.None);
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();

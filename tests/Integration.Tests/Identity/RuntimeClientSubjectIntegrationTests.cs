@@ -127,9 +127,11 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
     {
         var name = $"t508-kiosk-{Guid.CreateVersion7():N}";
 
-        var enrolled = await identity.PostAsJsonAsync(
-            $"/kiosks/enroll?fabId={Fab}",
-            new EnrollKioskBodyBuilder().WithName(name).Build());
+        var enrolled = await IdentityRequests.EnrollKioskAsync(
+            identity,
+            name,
+            Fab,
+            CancellationToken.None);
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
@@ -138,9 +140,16 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
 
     private static async Task<(string ClientId, string ClientSecret)> RegisterDeviceAsync(HttpClient identity)
     {
-        var registered = await identity.PostAsJsonAsync(
-            $"/devices/register?fabId={Fab}",
-            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"t508-{Guid.CreateVersion7():N}").Build());
+        var registration = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier($"t508-{Guid.CreateVersion7():N}")
+            .Build();
+        var registered = await IdentityRequests.RegisterDeviceAsync(
+            identity,
+            registration,
+            Fab,
+            null,
+            CancellationToken.None);
         registered.StatusCode.ShouldBe(HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 
         var body = await registered.Content.ReadFromJsonAsync<JsonElement>();

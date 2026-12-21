@@ -129,10 +129,15 @@ public class CrossFabRegistrationConflictIntegrationTests(AspireFixture aspire)
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("clientId").GetString()!;
     }
 
-    private static Task<HttpResponseMessage> SendRegisterAsync(HttpClient client, string device, string fab) =>
-        client.PostAsJsonAsync(
-            $"/devices/register?fabId={fab}",
-            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier(device).Build());
+    private static Task<HttpResponseMessage> SendRegisterAsync(HttpClient client, string device, string fab)
+    {
+        var registration = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier(device)
+            .Build();
+
+        return IdentityRequests.RegisterDeviceAsync(client, registration, fab, null, CancellationToken.None);
+    }
 
     private static IEnumerable<string> ClientIds(JsonElement rows) =>
         rows.EnumerateArray().Select(row => row.GetProperty("clientId").GetString()!);

@@ -322,9 +322,16 @@ public class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) :
 
     private async Task<string> RegisterDeviceAsync(HttpClient identity)
     {
-        var created = await identity.PostAsJsonAsync(
-            $"/devices/register?fabId={Fab}",
-            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"t040-{Guid.CreateVersion7():N}").Build());
+        var registration = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier($"t040-{Guid.CreateVersion7():N}")
+            .Build();
+        var created = await IdentityRequests.RegisterDeviceAsync(
+            identity,
+            registration,
+            Fab,
+            null,
+            CancellationToken.None);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(created));
 
         return (await created.Content.ReadFromJsonAsync<JsonElement>())

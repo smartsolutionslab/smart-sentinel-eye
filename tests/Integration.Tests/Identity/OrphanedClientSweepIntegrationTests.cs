@@ -378,11 +378,7 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
     private Task<HttpClient> MunichClientAsync() =>
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);
 
-    /// <summary>
-    /// Create-branch rotation (<c>If-None-Match: *</c>), mirroring
-    /// <see cref="IdentityRequests.RegisterDeviceAsync"/>/<see cref="IdentityRequests.EnrollKioskAsync"/> for
-    /// webhook integrations — the recovery path #2797 is actually about.
-    /// </summary>
+    /// <summary>Create-branch rotation (<c>If-None-Match: *</c>) for a webhook integration.</summary>
     private static Task<HttpResponseMessage> RotateWebhookClientAsync(
         HttpClient client, string integrationName, string fab)
     {
