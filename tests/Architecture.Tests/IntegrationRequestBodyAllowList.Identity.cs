@@ -21,7 +21,7 @@ internal static class IntegrationRequestBodyAllowListIdentity
         ("Identity/MqttAudienceIntegrationTests.cs", 2, "not yet migrated: S7"),
         ("Identity/MqttPublishScopeIntegrationTests.cs", 2, "not yet migrated: S7"),
         ("Identity/NFR002_MqttConnectAuthTests.cs", 1, "not yet migrated: S7"),
-        ("Identity/OrphanedClientSweepIntegrationTests.cs", 2, "not yet migrated: S7"),
+        ("Identity/OrphanedClientSweepIntegrationTests.cs", 1, "not yet migrated: S7"),
         ("Identity/PasswordPolicyEnforcementIntegrationTests.cs", 3, "third-party: Keycloak admin"),
         ("Identity/RealmProbe.cs", 3, "third-party: Keycloak admin"),
         ("Identity/RegisteredClientConcurrencyIntegrationTests.cs", 2, "not yet migrated: S7"),

@@ -206,7 +206,7 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
                 "a pass past the grace window must disable the orphaned kiosk too (spec 320 §2 US1)");
 
             using var munich = await MunichClientAsync();
-            var response = await EnrollKioskAsync(munich, name);
+            var response = await IdentityRequests.EnrollKioskAsync(munich, name, Fab, cancellationToken);
             response.StatusCode.ShouldBe(
                 HttpStatusCode.Created,
                 $"enrollment must succeed once the orphan is disabled: {await aspire.DiagnoseAsync("identity", response)}");
@@ -378,12 +378,9 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
     private Task<HttpClient> MunichClientAsync() =>
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);
 
-    private static Task<HttpResponseMessage> EnrollKioskAsync(HttpClient client, string name) =>
-        client.PostAsJsonAsync($"/kiosks/enroll?fabId={Fab}", new { name });
-
     /// <summary>
     /// Create-branch rotation (<c>If-None-Match: *</c>), mirroring
-    /// <see cref="IdentityRequests.RegisterDeviceAsync"/>/<see cref="EnrollKioskAsync"/> for
+    /// <see cref="IdentityRequests.RegisterDeviceAsync"/>/<see cref="IdentityRequests.EnrollKioskAsync"/> for
     /// webhook integrations — the recovery path #2797 is actually about.
     /// </summary>
     private static Task<HttpResponseMessage> RotateWebhookClientAsync(
