@@ -145,7 +145,8 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
     private static async Task<string> RegisterStaticHashIntegrationAsync(HttpClient dresdenEvents, string name)
     {
         var created = await dresdenEvents.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();

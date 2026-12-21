@@ -133,7 +133,10 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
                 .WithKind(kind)
                 .WithOccurredAt(DateTimeOffset.UtcNow)
                 .WithNote($"spec 317 discovery-hold probe {kind}")
-                .Build());
+                .Build(),
+            null,
+            null,
+            CancellationToken.None);
 
     private async Task<int> CountStoredAsync(HttpClient client, string kind)
     {

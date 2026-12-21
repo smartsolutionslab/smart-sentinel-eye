@@ -186,7 +186,8 @@ public class WebhookRevocationRefusesDeliveryIntegrationTests(AspireFixture aspi
     private static async Task<string> RegisterAndCaptureTokenAsync(HttpClient admin, string name)
     {
         var created = await admin.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();

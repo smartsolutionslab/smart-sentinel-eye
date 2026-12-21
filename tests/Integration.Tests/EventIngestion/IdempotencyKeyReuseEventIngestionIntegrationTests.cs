@@ -102,21 +102,18 @@ public class IdempotencyKeyReuseEventIngestionIntegrationTests(AspireFixture asp
     private Task<HttpClient> ClientFor(string username) =>
         aspire.CreateAuthenticatedClientAsync(ResourceName, username, PasswordFor(username));
 
-    private static Task<HttpResponseMessage> IngestManualAsync(HttpClient events, string kind, string key)
-    {
-        HttpRequestMessage request = new(HttpMethod.Post, $"/events/manual?fabId={Fab}")
-        {
-            Content = JsonContent.Create(new IngestManualEventBodyBuilder()
+    private static Task<HttpResponseMessage> IngestManualAsync(HttpClient events, string kind, string key) =>
+        EventRequests.IngestManualAsync(
+            events,
+            new IngestManualEventBodyBuilder()
                 .WithDeviceId("t302-device")
                 .WithKind(kind)
                 .WithOccurredAt(DateTimeOffset.UtcNow)
                 .WithNote("spec 302")
-                .Build()),
-        };
-        request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
-
-        return events.SendAsync(request);
-    }
+                .Build(),
+            Fab,
+            key,
+            CancellationToken.None);
 
     private static async Task<int> CountOfKindAsync(HttpClient events, string kind)
     {

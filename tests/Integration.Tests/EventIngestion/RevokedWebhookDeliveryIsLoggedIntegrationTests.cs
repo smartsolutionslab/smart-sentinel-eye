@@ -252,7 +252,8 @@ public class RevokedWebhookDeliveryIsLoggedIntegrationTests(AspireFixture aspire
     private static async Task<string> RegisterAndCaptureTokenAsync(HttpClient admin, string name)
     {
         var created = await admin.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -324,7 +325,8 @@ public class RevokedWebhookDeliveryIsLoggedIntegrationTests(AspireFixture aspire
     private static async Task<string> RegisterAndCaptureTokenInFabAsync(HttpClient admin, string name, string fab)
     {
         var created = await admin.PostAsJsonAsync(
-            $"/webhook-integrations?fabId={fab}", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            $"/webhook-integrations?fabId={fab}",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();

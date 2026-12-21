@@ -95,7 +95,8 @@ public class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLif
         using var hamburg = await ClientFor(HamburgOperator);
 
         var created = await hamburg.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -200,7 +201,7 @@ public class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLif
         using HttpRequestMessage request = new(
             HttpMethod.Post, $"/events/webhook/{name}?fabId=hamburg")
         {
-            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().Build()),
+            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().WithSeverity("high").Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await aspire.EventIngestion.SendAsync(request);

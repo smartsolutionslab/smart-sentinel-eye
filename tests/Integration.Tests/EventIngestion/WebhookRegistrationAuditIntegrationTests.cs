@@ -34,7 +34,8 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
 
         var created = await munich.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
         var identifier = body.GetProperty("identifier").GetGuid();
@@ -63,12 +64,15 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
     {
         var name = UniqueName("conflict");
         using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
-        (await munich.PostAsJsonAsync("/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build()))
+        (await munich.PostAsJsonAsync(
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
         await PollForRowAsync(name);
 
         var duplicate = await munich.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
         await AwaitPositiveControlAsync(munich);
@@ -83,12 +87,14 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
 
         using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
         (await dresden.PostAsJsonAsync(
-            "/webhook-integrations?fabId=munich", new RegisterWebhookIntegrationBodyBuilder().WithName(forbiddenName).Build()))
+            "/webhook-integrations?fabId=munich",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(forbiddenName).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
         using var multi = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
         (await multi.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(ambiguousName).Build()))
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(ambiguousName).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
@@ -101,7 +107,9 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
     private async Task AwaitPositiveControlAsync(HttpClient munich)
     {
         var control = UniqueName("control");
-        (await munich.PostAsJsonAsync("/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(control).Build()))
+        (await munich.PostAsJsonAsync(
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(control).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
         await PollForRowAsync(control);
     }
