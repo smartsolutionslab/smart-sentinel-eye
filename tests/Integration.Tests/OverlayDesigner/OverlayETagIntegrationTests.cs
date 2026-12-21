@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
@@ -107,24 +108,7 @@ public class OverlayETagIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Etag-{Guid.NewGuid():N}"[..16],
-                elements = new[]
-                {
-                    new
-                    {
-                        kind = "Text",
-                        color = "#9F9F9FD9",
-                        text = "Production Line 1",
-                        normalizedX = 0.5m,
-                        normalizedY = 0.05m,
-                        normalizedWidth = 0.3m,
-                        normalizedHeight = 0.08m,
-                        fontSizePx = 48,
-                    },
-                },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Etag-{Guid.NewGuid():N}"[..16]).Build());
         created.EnsureSuccessStatusCode();
 
         return await created.Content.ReadFromJsonAsync<Guid>();

@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 using Xunit.Abstractions;
@@ -53,18 +55,6 @@ public class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static object SampleLabelBody() => new
-    {
-        kind = "Text",
-        color = "#9F9F9FD9",
-        text = "Production Line 1",
-        normalizedX = 0.5m,
-        normalizedY = 0.05m,
-        normalizedWidth = 0.3m,
-        normalizedHeight = 0.08m,
-        fontSizePx = 48,
-    };
-
     [Fact]
     public async Task Overlay_republish_pushes_to_connected_clients_within_one_second()
     {
@@ -74,11 +64,7 @@ public class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper
         // Seed an overlay with a Published revision so revision 2 can branch.
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Psh-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Psh-{Guid.NewGuid():N}".Substring(0, 16)).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
         var publishOne = await OverlayRequests.PostAsync(overlays, overlayIdentifier, $"revisions/1/publish");
@@ -171,11 +157,7 @@ public class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper
     {
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Psh-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Psh-{Guid.NewGuid():N}".Substring(0, 16)).Build());
         created.EnsureSuccessStatusCode();
         return await created.Content.ReadFromJsonAsync<Guid>();
     }
@@ -197,21 +179,15 @@ public class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper
     {
         using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name = $"Ref-{Guid.NewGuid():N}"[..16],
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new
-                {
-                    cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire),
-                    overlayIdentifier = (Guid?)overlay,
-                    row = 0,
-                    col = 0,
-                },
-            },
-        });
+        var created = await layouts.PostAsJsonAsync(
+            "/layouts",
+            new CreateLayoutBodyBuilder()
+                .WithName($"Ref-{Guid.NewGuid():N}"[..16])
+                .WithTiles(new LayoutTileBodyBuilder()
+                    .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire))
+                    .WithOverlay(overlay)
+                    .Build())
+                .Build());
         created.EnsureSuccessStatusCode();
 
         var layout = await created.Content.ReadFromJsonAsync<Guid>();

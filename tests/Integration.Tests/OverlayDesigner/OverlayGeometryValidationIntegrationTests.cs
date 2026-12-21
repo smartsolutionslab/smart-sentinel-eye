@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
@@ -45,21 +46,15 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static object LabelBody(
+    private static OverlayElementBody LabelBody(
         decimal normalizedX = 0.5m,
         decimal normalizedY = 0.05m,
         decimal normalizedWidth = 0.3m,
-        decimal normalizedHeight = 0.08m) => new
-        {
-            kind = "Text",
-            color = "#9F9F9FD9",
-            text = "Production Line 1",
-            normalizedX,
-            normalizedY,
-            normalizedWidth,
-            normalizedHeight,
-            fontSizePx = 48,
-        };
+        decimal normalizedHeight = 0.08m) =>
+        new OverlayElementBodyBuilder()
+            .At(normalizedX, normalizedY)
+            .Sized(normalizedWidth, normalizedHeight)
+            .Build();
 
     [Fact]
     public async Task Create_with_a_coordinate_outside_the_unit_range_returns_400_OVERLAY_INVALID_INPUT()
@@ -68,11 +63,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Geo-{Guid.NewGuid():N}"[..16],
-                elements = new[] { LabelBody(normalizedY: 2m) },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Geo-{Guid.NewGuid():N}"[..16]).WithElements(LabelBody(normalizedY: 2m)).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -88,11 +79,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Geo-{Guid.NewGuid():N}"[..16],
-                elements = new[] { LabelBody(normalizedWidth: 0m) },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Geo-{Guid.NewGuid():N}"[..16]).WithElements(LabelBody(normalizedWidth: 0m)).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -109,7 +96,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = new[] { LabelBody(normalizedX: -1m) } });
+            new EditOverlayDraftBodyBuilder().WithElements(LabelBody(normalizedX: -1m)).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -126,7 +113,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = new[] { LabelBody(normalizedHeight: 2m) } });
+            new EditOverlayDraftBodyBuilder().WithElements(LabelBody(normalizedHeight: 2m)).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -146,11 +133,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Geo-{Guid.NewGuid():N}"[..16],
-                elements = new[] { LabelBody(normalizedX: 0m, normalizedY: 1m, normalizedWidth: 1m, normalizedHeight: 1m) },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Geo-{Guid.NewGuid():N}"[..16]).WithElements(LabelBody(normalizedX: 0m, normalizedY: 1m, normalizedWidth: 1m, normalizedHeight: 1m)).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
@@ -192,7 +175,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
         var overlayIdentifier = await CreateDraftAsync(overlays);
 
         var response = await OverlayRequests.PatchAsync(
-            overlays, overlayIdentifier, "revisions/1", new { });
+            overlays, overlayIdentifier, "revisions/1", new EditOverlayDraftBodyBuilder().WithoutElements().Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -215,11 +198,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Geo-{Guid.NewGuid():N}"[..16],
-                elements = new object?[] { null },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Geo-{Guid.NewGuid():N}"[..16]).WithNullElement().Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -238,7 +217,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = new object?[] { null } });
+            new EditOverlayDraftBodyBuilder().WithNullElement().Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -260,7 +239,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = Enumerable.Range(0, 9).Select(_ => LabelBody()).ToArray() });
+            new EditOverlayDraftBodyBuilder().WithElements(Enumerable.Range(0, 9).Select(_ => LabelBody()).ToArray()).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -271,11 +250,7 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
     {
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Geo-{Guid.NewGuid():N}"[..16],
-                elements = new[] { LabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Geo-{Guid.NewGuid():N}"[..16]).WithElements(LabelBody()).Build());
         created.EnsureSuccessStatusCode();
 
         return await created.Content.ReadFromJsonAsync<Guid>();

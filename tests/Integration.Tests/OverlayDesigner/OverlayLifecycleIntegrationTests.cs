@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
@@ -22,18 +23,6 @@ public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLife
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static object SampleLabelBody() => new
-    {
-        kind = "Text",
-        color = "#9F9F9FD9",
-        text = "Production Line 1",
-        normalizedX = 0.5m,
-        normalizedY = 0.05m,
-        normalizedWidth = 0.3m,
-        normalizedHeight = 0.08m,
-        fontSizePx = 48,
-    };
-
     [Fact]
     public async Task Create_and_publish_an_overlay_emits_OverlayRevisionPublishedV3_within_500_ms()
     {
@@ -51,11 +40,7 @@ public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLife
         // actually about.
         var warmupCreated = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Ovl-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Ovl-{Guid.NewGuid():N}".Substring(0, 16)).Build());
         warmupCreated.StatusCode.ShouldBe(HttpStatusCode.Created);
         var warmupOverlayIdentifier = await warmupCreated.Content.ReadFromJsonAsync<Guid>();
         (await overlays.SendAsync(
@@ -65,11 +50,7 @@ public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLife
         var sw = Stopwatch.StartNew();
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Ovl-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Ovl-{Guid.NewGuid():N}".Substring(0, 16)).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
         overlayIdentifier.ShouldNotBe(Guid.Empty);
@@ -119,15 +100,19 @@ public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLife
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Mix-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new object[]
-                {
-                    new { kind = "Box", color = "#1565C0FF", normalizedX = 0.1m, normalizedY = 0.1m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
-                    new { kind = "Text", color = "#9F9F9FD9", text = "Mixed", normalizedX = 0.5m, normalizedY = 0.05m, normalizedWidth = 0.3m, normalizedHeight = 0.08m, fontSizePx = 48 },
-                },
-            });
+            new CreateOverlayBodyBuilder()
+                .WithName($"Mix-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithElements(
+                    new OverlayElementBodyBuilder()
+                        .WithKind("Box")
+                        .WithColor("#1565C0FF")
+                        .WithoutText()
+                        .At(0.1m, 0.1m)
+                        .Sized(0.2m, 0.2m)
+                        .WithoutFontSizePx()
+                        .Build(),
+                    new OverlayElementBodyBuilder().WithText("Mixed").Build())
+                .Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -198,11 +183,11 @@ public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLife
         var sharedName = $"Ovl-{Guid.NewGuid():N}".Substring(0, 16);
 
         var first = await overlays.PostAsJsonAsync(
-            "/overlays", new { name = sharedName, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(sharedName).Build());
         first.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var second = await overlays.PostAsJsonAsync(
-            "/overlays", new { name = sharedName, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(sharedName).Build());
         second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var problem = await second.Content.ReadFromJsonAsync<JsonElement>();
         problem.GetProperty("title").GetString().ShouldBe("OVERLAY_NAME_TAKEN");
@@ -216,11 +201,11 @@ public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLife
         var pubName = $"Pub-{Guid.NewGuid():N}".Substring(0, 16);
 
         var draftRaw = await overlays.PostAsJsonAsync(
-            "/overlays", new { name = draftName, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(draftName).Build());
         draftRaw.EnsureSuccessStatusCode();
 
         var pubRaw = await overlays.PostAsJsonAsync(
-            "/overlays", new { name = pubName, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(pubName).Build());
         pubRaw.EnsureSuccessStatusCode();
         var pubIdentifier = await pubRaw.Content.ReadFromJsonAsync<Guid>();
         var publish = await OverlayRequests.PostAsync(overlays, pubIdentifier, $"revisions/1/publish");

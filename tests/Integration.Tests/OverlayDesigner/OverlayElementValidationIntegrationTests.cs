@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
@@ -22,7 +23,7 @@ public class OverlayElementValidationIntegrationTests(AspireFixture aspire) : IA
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static object ElementBody(
+    private static OverlayElementBody ElementBody(
         string kind = "Text",
         string? color = "#9F9F9FD9",
         string? text = "Zone A",
@@ -30,25 +31,27 @@ public class OverlayElementValidationIntegrationTests(AspireFixture aspire) : IA
         decimal normalizedX = 0.1m,
         decimal normalizedY = 0.1m,
         decimal normalizedWidth = 0.2m,
-        decimal normalizedHeight = 0.2m) => new
-        {
-            kind,
-            color,
-            text,
-            fontSizePx,
-            normalizedX,
-            normalizedY,
-            normalizedWidth,
-            normalizedHeight,
-        };
+        decimal normalizedHeight = 0.2m)
+    {
+        var element = new OverlayElementBodyBuilder()
+            .WithKind(kind)
+            .At(normalizedX, normalizedY)
+            .Sized(normalizedWidth, normalizedHeight);
 
-    private async Task<JsonElement> CreateExpectingBadRequestAsync(object element, string expectedField)
+        element = color is null ? element.WithNullColor() : element.WithColor(color);
+        element = text is null ? element.WithoutText() : element.WithText(text);
+        element = fontSizePx is null ? element.WithoutFontSizePx() : element.WithFontSizePx(fontSizePx.Value);
+
+        return element.Build();
+    }
+
+    private async Task<JsonElement> CreateExpectingBadRequestAsync(OverlayElementBody element, string expectedField)
     {
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new { name = $"Val-{Guid.NewGuid():N}"[..16], elements = new[] { element } });
+            new CreateOverlayBodyBuilder().WithName($"Val-{Guid.NewGuid():N}"[..16]).WithElements(element).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -119,7 +122,7 @@ public class OverlayElementValidationIntegrationTests(AspireFixture aspire) : IA
     {
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
-        object[] elements =
+        OverlayElementBody[] elements =
         [
             .. Enumerable.Range(0, 5).Select(_ => ElementBody(kind: "Box", text: null, fontSizePx: null)),
             .. Enumerable.Range(0, 4).Select(_ => ElementBody(kind: "Text")),
@@ -127,7 +130,7 @@ public class OverlayElementValidationIntegrationTests(AspireFixture aspire) : IA
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new { name = $"Ceil-{Guid.NewGuid():N}"[..16], elements });
+            new CreateOverlayBodyBuilder().WithName($"Ceil-{Guid.NewGuid():N}"[..16]).WithElements(elements).Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();

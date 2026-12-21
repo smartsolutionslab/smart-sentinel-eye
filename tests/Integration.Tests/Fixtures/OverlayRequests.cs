@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -65,24 +66,12 @@ internal static class OverlayRequests
     internal static async Task<Guid> PublishWithLabelAsync(
         HttpClient overlays, string labelText, string namePrefix)
     {
-        var created = await overlays.PostAsJsonAsync("/overlays", new
-        {
-            name = $"{namePrefix}-{Guid.NewGuid():N}"[..16],
-            elements = new[]
-            {
-                new
-                {
-                    kind = "Text",
-                    color = "#9F9F9FD9",
-                    text = labelText,
-                    normalizedX = 0.5m,
-                    normalizedY = 0.05m,
-                    normalizedWidth = 0.3m,
-                    normalizedHeight = 0.08m,
-                    fontSizePx = 48,
-                },
-            },
-        });
+        var created = await overlays.PostAsJsonAsync(
+            "/overlays",
+            new CreateOverlayBodyBuilder()
+                .WithName($"{namePrefix}-{Guid.NewGuid():N}"[..16])
+                .WithElements(new OverlayElementBodyBuilder().WithText(labelText).Build())
+                .Build());
         created.EnsureSuccessStatusCode();
 
         var overlay = await created.Content.ReadFromJsonAsync<Guid>();

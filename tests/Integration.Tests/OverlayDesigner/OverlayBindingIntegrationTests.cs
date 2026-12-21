@@ -1,4 +1,6 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
@@ -21,18 +23,6 @@ public class OverlayBindingIntegrationTests(AspireFixture aspire) : IAsyncLifeti
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static object SampleLabelBody() => new
-    {
-        kind = "Text",
-        color = "#9F9F9FD9",
-        text = "Production Line 1",
-        normalizedX = 0.5m,
-        normalizedY = 0.05m,
-        normalizedWidth = 0.3m,
-        normalizedHeight = 0.08m,
-        fontSizePx = 48,
-    };
-
     [Fact]
     public async Task Bound_overlay_appears_in_GET_layout_and_in_GET_overlay()
     {
@@ -42,11 +32,7 @@ public class OverlayBindingIntegrationTests(AspireFixture aspire) : IAsyncLifeti
         // 1. Create + publish an overlay so it shows up as a binding candidate.
         var overlayCreated = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Ovl-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Ovl-{Guid.NewGuid():N}".Substring(0, 16)).Build());
         overlayCreated.EnsureSuccessStatusCode();
         var overlayIdentifier = await overlayCreated.Content.ReadFromJsonAsync<Guid>();
         var overlayPublished = await OverlayRequests.PostAsync(overlays, overlayIdentifier, $"revisions/1/publish");
@@ -55,12 +41,13 @@ public class OverlayBindingIntegrationTests(AspireFixture aspire) : IAsyncLifeti
         // 2. Create + publish a layout bound to that overlay.
         var layoutCreated = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = $"Bnd-{Guid.NewGuid():N}".Substring(0, 16),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire), overlayIdentifier = (Guid?)overlayIdentifier, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName($"Bnd-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithTiles(new LayoutTileBodyBuilder()
+                    .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire))
+                    .WithOverlay(overlayIdentifier)
+                    .Build())
+                .Build());
         layoutCreated.StatusCode.ShouldBe(HttpStatusCode.Created);
         var layoutIdentifier = await layoutCreated.Content.ReadFromJsonAsync<Guid>();
         var layoutPublished = await LayoutRequests.PostAsync(
@@ -90,12 +77,12 @@ public class OverlayBindingIntegrationTests(AspireFixture aspire) : IAsyncLifeti
 
         var created = await layouts.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = $"Sol-{Guid.NewGuid():N}".Substring(0, 16),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire), overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName($"Sol-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithTiles(new LayoutTileBodyBuilder()
+                    .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire))
+                    .Build())
+                .Build());
         created.EnsureSuccessStatusCode();
         var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 

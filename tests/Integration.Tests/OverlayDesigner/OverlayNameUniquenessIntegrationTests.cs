@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.OverlayDesigner.Domain.Overlay;
 using SmartSentinelEye.Shared.Kernel;
@@ -79,7 +80,7 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
         var name = UniqueName();
         var created = await overlays.PostAsJsonAsync(
-            "/overlays", new { name, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(created));
 
         await using var context = await aspire.CreateOverlayDesignerDbContextAsync();
@@ -145,7 +146,7 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
         var attempts = Enumerable
             .Range(0, Writers)
             .Select(_ => overlays.PostAsJsonAsync(
-                "/overlays", new { name = contested, elements = new[] { SampleLabelBody() } }));
+                "/overlays", new CreateOverlayBodyBuilder().WithName(contested).Build()));
 
         var answers = await Task.WhenAll(attempts);
 
@@ -204,7 +205,7 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
         archive.StatusCode.ShouldBe(HttpStatusCode.OK, await DiagnoseAsync(archive));
 
         var reused = await overlays.PostAsJsonAsync(
-            "/overlays", new { name, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(name).Build());
 
         reused.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(reused));
         (await CountRowsNamedAsync(name)).ShouldBe(2);
@@ -224,7 +225,7 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
         var stranded = await CreateAsync(overlays, name);
         (await OverlayRequests.PostAsync(overlays, stranded, "revisions/1/archive"))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await overlays.PostAsJsonAsync("/overlays", new { name, elements = new[] { SampleLabelBody() } }))
+        (await overlays.PostAsJsonAsync("/overlays", new CreateOverlayBodyBuilder().WithName(name).Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var refused = await OverlayRequests.PostAsync(overlays, stranded, "draft");
@@ -251,9 +252,9 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
         var upper = lower.ToUpperInvariant();
 
         var first = await overlays.PostAsJsonAsync(
-            "/overlays", new { name = lower, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(lower).Build());
         var second = await overlays.PostAsJsonAsync(
-            "/overlays", new { name = upper, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(upper).Build());
 
         first.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(first));
         second.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(second));
@@ -266,7 +267,7 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
     private static async Task<Guid> CreateAsync(HttpClient overlays, string name)
     {
         var created = await overlays.PostAsJsonAsync(
-            "/overlays", new { name, elements = new[] { SampleLabelBody() } });
+            "/overlays", new CreateOverlayBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         return await created.Content.ReadFromJsonAsync<Guid>();
@@ -279,18 +280,6 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
 
         return await context.Overlays.CountAsync(candidate => candidate.Name == parsed);
     }
-
-    private static object SampleLabelBody() => new
-    {
-        kind = "Text",
-        color = "#9F9F9FD9",
-        text = "Production Line 1",
-        normalizedX = 0.5m,
-        normalizedY = 0.05m,
-        normalizedWidth = 0.3m,
-        normalizedHeight = 0.08m,
-        fontSizePx = 48,
-    };
 
     private static string UniqueName() => $"Ovl-{Guid.NewGuid():N}"[..16];
 
