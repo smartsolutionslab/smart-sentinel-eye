@@ -533,7 +533,7 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
     {
         using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new CreateLayoutBodyBuilder()
+        var createLayoutBody = new CreateLayoutBodyBuilder()
             .WithName($"Wall-{Guid.NewGuid():N}"[..16])
             .WithGrid(1, 1)
             .WithTiles(new LayoutTileBodyBuilder()
@@ -541,7 +541,8 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
                 .WithOverlay(overlay)
                 .At(0, 0)
                 .Build())
-            .Build());
+            .Build();
+        var created = await layouts.PostAsJsonAsync("/layouts", createLayoutBody);
         created.EnsureSuccessStatusCode();
 
         var layout = await created.Content.ReadFromJsonAsync<Guid>();

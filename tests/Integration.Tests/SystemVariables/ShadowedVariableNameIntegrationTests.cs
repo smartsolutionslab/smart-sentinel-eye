@@ -72,13 +72,14 @@ public class ShadowedVariableNameIntegrationTests(AspireFixture aspire) : IAsync
     /// </summary>
     private static async Task<HttpResponseMessage> DefineIfAbsentAsync(HttpClient variables, string name)
     {
-        var defined = await variables.PostAsJsonAsync("/system-variables?fabId=munich", new DefineVariableBodyBuilder()
+        var defineVariableBody = new DefineVariableBodyBuilder()
             .WithName(name)
             .WithType("String")
             .WithInitialValue(name)
             .WithTruthyLabel((string?)null)
             .WithFalsyLabel((string?)null)
-            .Build());
+            .Build();
+        var defined = await variables.PostAsJsonAsync("/system-variables?fabId=munich", defineVariableBody);
 
         if (defined.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict)
         {

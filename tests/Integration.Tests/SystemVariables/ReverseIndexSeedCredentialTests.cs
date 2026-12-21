@@ -122,7 +122,7 @@ public class ReverseIndexSeedCredentialTests(AspireFixture aspire)
         using var variables = aspire.CreateServiceClient("system-variables");
 
         using var response = await SendAsync(
-            variables, HttpMethod.Post, "/system-variables", token, DefineVariableBody());
+            variables, HttpMethod.Post, "/system-variables", token, DefineVariableProbeBody());
 
         response.StatusCode.ShouldBe(
             HttpStatusCode.Forbidden,
@@ -176,8 +176,7 @@ public class ReverseIndexSeedCredentialTests(AspireFixture aspire)
         // per-request data is the failure AuthorizingHandler exists to remove.
         using HttpRequestMessage request = new(method, url)
         {
-            // The runtime type, not the static one: the bodies below are anonymous,
-            // and serializing them as `object` would send `{}`.
+            // The runtime type, not the static one: serializing the bodies below as `object` would send `{}`.
             Content = body is null ? null : JsonContent.Create(body, body.GetType()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -202,7 +201,7 @@ public class ReverseIndexSeedCredentialTests(AspireFixture aspire)
             .Build())
         .Build();
 
-    private static DefineVariableBody DefineVariableBody() => new DefineVariableBodyBuilder()
+    private static DefineVariableBody DefineVariableProbeBody() => new DefineVariableBodyBuilder()
         .WithName($"seedScope{Guid.NewGuid():N}"[..24])
         .WithType("String")
         .WithInitialValue("spec 126")
