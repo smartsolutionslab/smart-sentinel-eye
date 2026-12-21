@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.EventHandlers;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.StreamDistribution;
@@ -392,7 +393,8 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
 
     private static async Task<Guid> RegisterCameraAsync(HttpClient client, string name, string rtspUrl)
     {
-        var response = await client.PostAsJsonAsync("/cameras", new { name, rtspUrl });
+        var body = new RegisterCameraBodyBuilder().WithName(name).WithRtspUrl(rtspUrl).Build();
+        var response = await CameraRequests.RegisterAsync(client, body, "/cameras", CancellationToken.None);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         return await response.Content.ReadFromJsonAsync<Guid>();
     }

@@ -1,3 +1,4 @@
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.ServiceDefaults;
@@ -51,11 +52,14 @@ public class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyncLifeti
 
         var attempts = Enumerable
             .Range(0, Writers)
-            .Select(_ => cameras.PostAsJsonAsync("/cameras", new
-            {
-                name = contested,
-                rtspUrl = "rtsp://10.0.7.12/h264",
-            }));
+            .Select(_ => CameraRequests.RegisterAsync(
+                cameras,
+                new RegisterCameraBodyBuilder()
+                    .WithName(contested)
+                    .WithRtspUrl("rtsp://10.0.7.12/h264")
+                    .Build(),
+                "/cameras",
+                CancellationToken.None));
 
         var responses = await Task.WhenAll(attempts);
 

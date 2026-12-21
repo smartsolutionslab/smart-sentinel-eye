@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -205,9 +206,11 @@ public class NeutralFabRetentionRowIntegrationTests(AspireFixture aspire, ITestO
 
     private static async Task<Guid> RegisterCameraAsync(HttpClient client, string name)
     {
-        var response = await client.PostAsJsonAsync(
-            "/cameras",
-            new { name, rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264" });
+        var body = new RegisterCameraBodyBuilder()
+            .WithName(name)
+            .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+            .Build();
+        var response = await CameraRequests.RegisterAsync(client, body, "/cameras", CancellationToken.None);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         return await response.Content.ReadFromJsonAsync<Guid>();
     }

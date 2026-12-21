@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.AuditObservability;
@@ -28,9 +29,8 @@ public class EndToEndIngestionIntegrationTests(AspireFixture aspire)
         using var cameraAdmin = await aspire.CreateAdminClientAsync("camera-catalog");
         var cameraName = $"Audit-E2E-{Guid.CreateVersion7():N}";
 
-        var register = await cameraAdmin.PostAsJsonAsync(
-            "/cameras",
-            new { name = cameraName, rtspUrl = "rtsp://10.0.9.42/h264" });
+        var body = new RegisterCameraBodyBuilder().WithName(cameraName).WithRtspUrl("rtsp://10.0.9.42/h264").Build();
+        var register = await CameraRequests.RegisterAsync(cameraAdmin, body, "/cameras", CancellationToken.None);
         register.StatusCode.ShouldBe(HttpStatusCode.Created);
         var cameraId = await register.Content.ReadFromJsonAsync<Guid>();
         cameraId.ShouldNotBe(Guid.Empty);

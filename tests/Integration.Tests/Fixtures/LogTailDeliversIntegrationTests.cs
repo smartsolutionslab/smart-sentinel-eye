@@ -1,4 +1,5 @@
 using System.Reflection;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
@@ -85,9 +86,8 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
             CameraCatalogResource, MultiFabOperator, OperatorPassword);
 
-        var created = await cameras.PostAsJsonAsync(
-            "/cameras?fabId=munich",
-            new { name = token, rtspUrl = "rtsp://10.0.5.42/h264" });
+        var body = new RegisterCameraBodyBuilder().WithName(token).WithRtspUrl("rtsp://10.0.5.42/h264").Build();
+        var created = await CameraRequests.RegisterAsync(cameras, body, "/cameras?fabId=munich", CancellationToken.None);
         created.StatusCode.ShouldBe(
             HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
@@ -136,9 +136,8 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
             CameraCatalogResource, MultiFabOperator, OperatorPassword);
 
-        var created = await cameras.PostAsJsonAsync(
-            "/cameras?fabId=munich",
-            new { name = token, rtspUrl = "rtsp://10.0.5.43/h264" });
+        var body = new RegisterCameraBodyBuilder().WithName(token).WithRtspUrl("rtsp://10.0.5.43/h264").Build();
+        var created = await CameraRequests.RegisterAsync(cameras, body, "/cameras?fabId=munich", CancellationToken.None);
         created.StatusCode.ShouldBe(
             HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 

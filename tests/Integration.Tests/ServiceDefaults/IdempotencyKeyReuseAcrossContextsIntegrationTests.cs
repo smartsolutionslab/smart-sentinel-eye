@@ -239,28 +239,8 @@ public class IdempotencyKeyReuseAcrossContextsIntegrationTests(AspireFixture asp
     };
 
     /// <summary>Creates and publishes a one-tile layout, for a wall's scene list.</summary>
-    private async Task<Guid> PublishedLayoutAsync(HttpClient layouts)
-    {
-        var name = $"W302-{Guid.NewGuid():N}"[..16];
-        var camera = await LayoutRequests.RegisterCameraAsync(aspire, Fab);
-
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name,
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-            },
-        });
-        created.EnsureSuccessStatusCode();
-        var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
-
-        var published = await LayoutRequests.PostAsync(layouts, layoutIdentifier, "revisions/1/publish");
-        published.EnsureSuccessStatusCode();
-
-        return layoutIdentifier;
-    }
+    private Task<Guid> PublishedLayoutAsync(HttpClient layouts) =>
+        LayoutRequests.PublishedLayoutAsync(aspire, layouts, "W302", Fab, CancellationToken.None);
 
     private async Task<int> CountLayoutsNamedAsync(string name)
     {
