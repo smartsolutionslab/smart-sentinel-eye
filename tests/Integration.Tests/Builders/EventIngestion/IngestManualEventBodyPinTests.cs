@@ -162,4 +162,26 @@ public sealed class IngestManualEventBodyPinTests
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("""{"deviceId":"spec296-device","kind":"LineStop","occurredAt":"2026-01-02T03:04:05+00:00","payload":{"line":3}}""");
     }
+
+    [Fact]
+    public void The_manual_event_builder_with_a_line_payload_is_wire_equivalent_to_the_row_a_object()
+    {
+        var kind = "LineStop";
+        var rowA = new
+        {
+            deviceId = "spec296-device",
+            kind,
+            occurredAt = OccurredAt,
+            payload = new { line = 3 },
+        };
+
+        var rowB = new IngestManualEventBodyBuilder()
+            .WithDeviceId("spec296-device")
+            .WithKind(kind)
+            .WithOccurredAt(OccurredAt)
+            .WithLine(3)
+            .Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
 }

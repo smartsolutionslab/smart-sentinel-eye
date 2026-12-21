@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.Automation;
 
@@ -29,5 +30,30 @@ public sealed class DryRunRuleBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("{\"sampleEvent\":\"{\\u0022payload\\u0022:{\\u0022cycleTime\\u0022:27}}\"}");
+    }
+
+    [Fact]
+    public void The_dry_run_builder_writes_the_full_sample_event_string_of_the_row_a_bytes()
+    {
+        var sampleEvent = """{"source":"plc","kind":"PlcCycleStart","device":"press-1","payload":{"cycleTime":20}}""";
+        var rowA = new { sampleEvent };
+
+        var rowB = new DryRunRuleBodyBuilder().WithSampleEvent(sampleEvent).Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("Automation/DryRunRuleBody.wire.json"));
+    }
+
+    [Fact]
+    public void The_dry_run_builder_writes_the_payload_only_sample_event_of_the_row_a_bytes()
+    {
+        var sampleEvent = "{\"payload\":{\"cycleTime\":27}}";
+        var rowA = new { sampleEvent };
+
+        var rowB = new DryRunRuleBodyBuilder().WithSampleEvent(sampleEvent).Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
+            .ShouldBe("{\"sampleEvent\":\"{\\u0022payload\\u0022:{\\u0022cycleTime\\u0022:27}}\"}");
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("Automation/DryRunRuleBody.wire.json"));
     }
 }
