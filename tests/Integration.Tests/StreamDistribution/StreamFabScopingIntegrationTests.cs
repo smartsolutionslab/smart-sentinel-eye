@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
@@ -156,11 +157,10 @@ public class StreamFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLife
     {
         var created = await cameras.PostAsJsonAsync(
             $"/cameras?fabId={fab}",
-            new
-            {
-                name = $"Cam-{Guid.NewGuid():N}"[..12],
-                rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-            });
+            new RegisterCameraBodyBuilder()
+                .WithName($"Cam-{Guid.NewGuid():N}"[..12])
+                .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+                .Build());
 
         created.StatusCode.ShouldBe(
             HttpStatusCode.Created, await created.Content.ReadAsStringAsync());

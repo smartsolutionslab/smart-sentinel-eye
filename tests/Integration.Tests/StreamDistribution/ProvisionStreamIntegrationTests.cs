@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 
@@ -31,7 +32,10 @@ public class ProvisionStreamIntegrationTests(AspireFixture aspire) : IAsyncLifet
 
         var register = await cameraClient.PostAsJsonAsync(
             "/cameras",
-            new { name = "Line-1-Stream", rtspUrl = "rtsp://unreachable.test/h264" });
+            new RegisterCameraBodyBuilder()
+                .WithName("Line-1-Stream")
+                .WithRtspUrl("rtsp://unreachable.test/h264")
+                .Build());
         register.StatusCode.ShouldBe(HttpStatusCode.Created);
         var camera = await register.Content.ReadFromJsonAsync<Guid>();
         camera.ShouldNotBe(Guid.Empty);
@@ -57,7 +61,10 @@ public class ProvisionStreamIntegrationTests(AspireFixture aspire) : IAsyncLifet
 
         var register = await cameraClient.PostAsJsonAsync(
             "/cameras",
-            new { name = "Cam-Idempotent", rtspUrl = "rtsp://unreachable.test/h264" });
+            new RegisterCameraBodyBuilder()
+                .WithName("Cam-Idempotent")
+                .WithRtspUrl("rtsp://unreachable.test/h264")
+                .Build());
         var camera = await register.Content.ReadFromJsonAsync<Guid>();
 
         await WaitForStreamAsync(camera, ProvisionTimeout);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 
@@ -132,11 +133,10 @@ public class RetireStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var register = await cameras.PostAsJsonAsync(
             "/cameras",
-            new
-            {
-                name = $"{name}-{Guid.CreateVersion7():N}"[..28],
-                rtspUrl = "rtsp://unreachable.test/h264",
-            });
+            new RegisterCameraBodyBuilder()
+                .WithName($"{name}-{Guid.CreateVersion7():N}"[..28])
+                .WithRtspUrl("rtsp://unreachable.test/h264")
+                .Build());
 
         register.StatusCode.ShouldBe(HttpStatusCode.Created);
 

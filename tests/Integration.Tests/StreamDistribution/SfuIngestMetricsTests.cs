@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using Xunit.Abstractions;
@@ -215,7 +216,11 @@ public class SfuIngestMetricsTests(AspireFixture aspire, ITestOutputHelper outpu
         using var streams = await aspire.CreateAdminClientAsync("stream-distribution");
 
         var registered = await cameras.PostAsJsonAsync(
-            "/cameras", new { name = $"Cam-Sfu-Ingest-{Guid.NewGuid():N}", rtspUrl });
+            "/cameras",
+            new RegisterCameraBodyBuilder()
+                .WithName($"Cam-Sfu-Ingest-{Guid.NewGuid():N}")
+                .WithRtspUrl(rtspUrl)
+                .Build());
         registered.EnsureSuccessStatusCode();
 
         var camera = await registered.Content.ReadFromJsonAsync<Guid>();

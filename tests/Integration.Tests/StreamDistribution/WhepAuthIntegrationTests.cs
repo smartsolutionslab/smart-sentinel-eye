@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
+using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
@@ -34,7 +36,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token = (string?)null, path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithoutToken().WithPath($"cam-{Guid.CreateVersion7()}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }
@@ -46,7 +48,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token, path = "not-a-cam-guid", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken(token).WithPath("not-a-cam-guid").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Forbidden);
     }
@@ -61,7 +63,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         // "allow because the WHEP path will 404 later anyway".
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token, path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken(token).WithPath($"cam-{Guid.CreateVersion7()}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.OK);
     }
@@ -71,7 +73,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token = "this-is-not-a-jwt", path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken("this-is-not-a-jwt").WithPath($"cam-{Guid.CreateVersion7()}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }
@@ -83,7 +85,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token = $"Bearer {token}", path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken($"Bearer {token}").WithPath($"cam-{Guid.CreateVersion7()}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.OK);
     }
@@ -101,7 +103,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token, path = $"cam-{Guid.CreateVersion7()}", action = "publish" });
+            new AuthorizeStreamBodyBuilder().WithToken(token).WithPath($"cam-{Guid.CreateVersion7()}").WithAction("publish").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Forbidden);
     }
@@ -117,7 +119,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { path = "", action = "api", password = (string?)null });
+            new AuthorizeApiBodyBuilder().WithoutPassword().Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }
@@ -131,7 +133,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { path = "", action = "api", password = aspire.MediaMtxApiSecret });
+            new AuthorizeApiBodyBuilder().WithPassword(aspire.MediaMtxApiSecret).Build());
 
         await AssertStatusAsync(response, HttpStatusCode.OK);
     }
@@ -148,7 +150,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { path = "", action = "api", password = token });
+            new AuthorizeApiBodyBuilder().WithPassword(token).Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }
@@ -179,7 +181,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token = berlinToken, path = $"cam-{camera}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken(berlinToken).WithPath($"cam-{camera}").Build());
 
         // Not merely 403 — Forbidden (scope) and StreamUnavailable are also
         // 403, and a regression that dropped the fab check for one that
@@ -202,7 +204,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token = munichToken, path = $"cam-{camera}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken(munichToken).WithPath($"cam-{camera}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.OK);
     }
@@ -214,11 +216,10 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var created = await cameras.PostAsJsonAsync(
             "/cameras?fabId=munich",
-            new
-            {
-                name = $"Cam-{Guid.NewGuid():N}"[..12],
-                rtspUrl = $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264",
-            });
+            new RegisterCameraBodyBuilder()
+                .WithName($"Cam-{Guid.NewGuid():N}"[..12])
+                .WithRtspUrl($"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264")
+                .Build());
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 

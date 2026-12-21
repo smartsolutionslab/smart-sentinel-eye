@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using Xunit.Abstractions;
@@ -66,7 +67,10 @@ public class ProvisionedStreamSurvivesGatewayOutageTests(AspireFixture aspire, I
 
             var register = await cameraClient.PostAsJsonAsync(
                 "/cameras",
-                new { name = "Gateway-Outage", rtspUrl = "rtsp://unreachable.test/h264" });
+                new RegisterCameraBodyBuilder()
+                    .WithName("Gateway-Outage")
+                    .WithRtspUrl("rtsp://unreachable.test/h264")
+                    .Build());
             register.StatusCode.ShouldBe(HttpStatusCode.Created);
             var camera = await register.Content.ReadFromJsonAsync<Guid>();
             camera.ShouldNotBe(Guid.Empty);
