@@ -373,4 +373,42 @@ public sealed class CreateRuleBodyPinTests
             """Type":"SetVariableValue","variableName":"v-fixed","valueExpression":"1","overlayIdentifier":null,"durationMs":null,"wall""" +
             """Identifier":null,"sceneTarget":null,"targetLayoutIdentifier":null}""");
     }
+
+    [Fact]
+    public void The_create_rule_builder_leaves_out_the_null_wall_that_the_layout_form_writes_without_a_wall()
+    {
+        // Builder capability for the null-wall row A above: the builder leaves a null wallIdentifier out, which the wire file allows.
+        var rowA = new
+        {
+            name = "sw-fixed",
+            triggerSource = "manual",
+            triggerKind = "Manual",
+            predicate = "$.payload.line == 1",
+            actionType = "SwitchWallScene",
+            variableName = (string?)null,
+            valueExpression = (string?)null,
+            overlayIdentifier = (Guid?)null,
+            durationMs = (int?)null,
+            wallIdentifier = (Guid?)null,
+            sceneTarget = "Layout",
+            targetLayoutIdentifier = (Guid?)Layout,
+        };
+
+        var rowB = new CreateRuleBodyBuilder()
+            .WithName("sw-fixed")
+            .WithTriggerSource("manual")
+            .WithTriggerKind("Manual")
+            .WithPredicate("$.payload.line == 1")
+            .WithActionType("SwitchWallScene")
+            .WithVariableName((string?)null)
+            .WithValueExpression((string?)null)
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .WithWallIdentifier((Guid?)null)
+            .WithSceneTarget("Layout")
+            .WithTargetLayoutIdentifier((Guid?)Layout)
+            .Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
 }
