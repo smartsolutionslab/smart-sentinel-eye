@@ -205,7 +205,10 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
                 .WithKind(kind)
                 .WithOccurredAt(DateTimeOffset.UtcNow)
                 .WithNote($"spec 317 promotion probe {kind}")
-                .Build());
+                .Build(),
+            null,
+            null,
+            CancellationToken.None);
 
     private async Task PublishAsync(string topic, string kind)
     {

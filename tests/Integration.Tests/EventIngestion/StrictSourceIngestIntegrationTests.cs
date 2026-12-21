@@ -197,7 +197,10 @@ public class StrictSourceIngestIntegrationTests(AspireFixture aspire)
                 .WithKind(kind)
                 .WithOccurredAt(DateTimeOffset.UtcNow)
                 .WithNote($"spec 269 strict-mode probe {kind}")
-                .Build());
+                .Build(),
+            null,
+            null,
+            CancellationToken.None);
 
     private async Task<int> CountStoredAsync(HttpClient client, string kind)
     {

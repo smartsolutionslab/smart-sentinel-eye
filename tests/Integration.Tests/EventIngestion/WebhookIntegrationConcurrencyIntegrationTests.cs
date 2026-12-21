@@ -133,7 +133,8 @@ public class WebhookIntegrationConcurrencyIntegrationTests(AspireFixture aspire)
     private static async Task RegisterAsync(HttpClient events, string name)
     {
         var created = await events.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 

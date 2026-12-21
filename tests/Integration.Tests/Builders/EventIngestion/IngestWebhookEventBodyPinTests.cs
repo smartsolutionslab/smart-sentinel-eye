@@ -1,10 +1,13 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 
 [Trait("Category", "FixtureLogic")]
 public sealed class IngestWebhookEventBodyPinTests
 {
+    private const string WireFile = "EventIngestion/IngestWebhookEventBody.wire.json";
+
     private const string Expected = """{"payload":{"severity":"high"}}""";
 
     [Fact]
@@ -27,5 +30,34 @@ public sealed class IngestWebhookEventBodyPinTests
         var rowA = new { payload = new { severity = "high" } };
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(Expected);
+    }
+
+    [Fact]
+    public void The_webhook_event_builder_default_writes_the_row_a_bytes()
+    {
+        var rowB = new IngestWebhookEventBodyBuilder().Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(Expected);
+        WirePin.AssertEquivalent(JsonDocument.Parse(Expected).RootElement, rowB, WireRulesReader.Read(WireFile));
+    }
+
+    [Fact]
+    public void The_webhook_event_builder_with_a_parsed_json_element_payload_writes_the_row_a_bytes()
+    {
+        var payload = JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+
+        var rowB = new IngestWebhookEventBodyBuilder().WithPayload(payload).Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(Expected);
+        WirePin.AssertEquivalent(JsonDocument.Parse(Expected).RootElement, rowB, WireRulesReader.Read(WireFile));
+    }
+
+    [Fact]
+    public void The_webhook_event_builder_with_a_severity_writes_the_row_a_bytes()
+    {
+        var rowB = new IngestWebhookEventBodyBuilder().WithSeverity("high").Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(Expected);
+        WirePin.AssertEquivalent(JsonDocument.Parse(Expected).RootElement, rowB, WireRulesReader.Read(WireFile));
     }
 }

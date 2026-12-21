@@ -78,7 +78,8 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
         using var dresden = await ClientFor(DresdenOperator);
 
         var badBody = await dresden.PostAsJsonAsync(
-            "/event-types", new RegisterEventTypeBodyBuilder().WithKind("person in restricted zone").Build());
+            "/event-types",
+            new RegisterEventTypeBodyBuilder().WithKind("person in restricted zone").Build());
         badBody.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(badBody));
         (await badBody.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("title").GetString().ShouldBe("EVENT_TYPE_INVALID_INPUT");
@@ -125,7 +126,8 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
         using var anonymous = aspire.CreateServiceClient("event-ingestion");
 
         var refused = await anonymous.PostAsJsonAsync(
-            "/event-types", new RegisterEventTypeBodyBuilder().WithKind(UniqueKind()).Build());
+            "/event-types",
+            new RegisterEventTypeBodyBuilder().WithKind(UniqueKind()).Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

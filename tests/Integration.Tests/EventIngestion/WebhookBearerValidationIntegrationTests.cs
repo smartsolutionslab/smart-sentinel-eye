@@ -176,7 +176,8 @@ public class WebhookBearerValidationIntegrationTests(AspireFixture aspire)
     {
         using var admin = await aspire.CreateAdminClientAsync("event-ingestion");
         var created = await admin.PostAsJsonAsync(
-            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();

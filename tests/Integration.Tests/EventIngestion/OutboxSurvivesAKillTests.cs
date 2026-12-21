@@ -55,7 +55,9 @@ public class OutboxSurvivesAKillTests(AspireFixture aspire, ITestOutputHelper ou
         {
             await StopBrokerAsync();
 
-            var created = await client.PostAsJsonAsync("/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
+            var created = await client.PostAsJsonAsync(
+                "/webhook-integrations",
+                new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
             created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
             await RevokeAsync(client, name);
