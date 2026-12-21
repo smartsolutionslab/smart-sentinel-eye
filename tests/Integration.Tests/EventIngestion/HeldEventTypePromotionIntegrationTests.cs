@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Integration.Tests.Identity;
 using static SmartSentinelEye.Integration.Tests.EventIngestion.EventSourceModeApi;
@@ -197,13 +198,14 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
     }
 
     private static Task<HttpResponseMessage> IngestManualAsync(HttpClient client, string kind) =>
-        client.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "promotion-probe",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = $"spec 317 promotion probe {kind}" },
-        });
+        EventRequests.IngestManualAsync(
+            client,
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("promotion-probe")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote($"spec 317 promotion probe {kind}")
+                .Build());
 
     private async Task PublishAsync(string topic, string kind)
     {

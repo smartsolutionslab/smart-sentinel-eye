@@ -3,6 +3,7 @@ using System.Text.Json;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using static SmartSentinelEye.Integration.Tests.EventIngestion.EventSourceModeApi;
 
@@ -189,13 +190,14 @@ public class StrictSourceIngestIntegrationTests(AspireFixture aspire)
     }
 
     private static Task<HttpResponseMessage> IngestManualAsync(HttpClient client, string kind) =>
-        client.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "strict-mode-probe",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = $"spec 269 strict-mode probe {kind}" },
-        });
+        EventRequests.IngestManualAsync(
+            client,
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("strict-mode-probe")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote($"spec 269 strict-mode probe {kind}")
+                .Build());
 
     private async Task<int> CountStoredAsync(HttpClient client, string kind)
     {
