@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -264,14 +265,17 @@ public class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAs
     }
 
     private static Task<HttpResponseMessage> DefineNumberAsync(HttpClient variables, string name, string initial) =>
-        variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = initial,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        VariableRequests.DefineAsync(
+            variables,
+            new DefineVariableBodyBuilder()
+                .WithName(name)
+                .WithType("Number")
+                .WithInitialValue(initial)
+                .WithTruthyLabel((string?)null)
+                .WithFalsyLabel((string?)null)
+                .Build(),
+            "/system-variables",
+            CancellationToken.None);
 
     private static async Task<IReadOnlyList<string?>> NamesAsync(HttpClient variables, string url)
     {

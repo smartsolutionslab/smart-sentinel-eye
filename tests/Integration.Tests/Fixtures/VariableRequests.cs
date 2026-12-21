@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -18,6 +19,17 @@ internal static class VariableRequests
 {
     /// <summary>A variable name unique enough not to collide across tests or runs.</summary>
     internal static string UniqueName() => $"v{Guid.NewGuid():N}"[..12];
+
+    /// <summary>
+    /// Sends the definition and returns the response unchecked: the copies this replaces check
+    /// it in different ways, so each call site asserts the outcome it is about.
+    /// </summary>
+    internal static Task<HttpResponseMessage> DefineAsync(
+        HttpClient client,
+        DefineVariableBody body,
+        string path,
+        CancellationToken cancellationToken) =>
+        client.PostAsJsonAsync(path, body, cancellationToken);
 
     internal static async Task<int> VersionAsync(HttpClient variables, string name)
     {
