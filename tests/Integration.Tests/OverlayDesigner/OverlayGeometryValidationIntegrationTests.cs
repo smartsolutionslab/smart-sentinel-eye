@@ -133,7 +133,10 @@ public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : I
 
         var response = await overlays.PostAsJsonAsync(
             "/overlays",
-            new CreateOverlayBodyBuilder().WithName($"Geo-{Guid.NewGuid():N}"[..16]).WithElements(LabelBody(normalizedX: 0m, normalizedY: 1m, normalizedWidth: 1m, normalizedHeight: 1m)).Build());
+            new CreateOverlayBodyBuilder()
+                .WithName($"Geo-{Guid.NewGuid():N}"[..16])
+                .WithElements(LabelBody(normalizedX: 0m, normalizedY: 1m, normalizedWidth: 1m, normalizedHeight: 1m))
+                .Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }

@@ -24,16 +24,6 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
     private static OverlayElementBody SampleLabelBody(string text = "Production Line 1", int fontSizePx = 48) =>
         new OverlayElementBodyBuilder().WithText(text).WithFontSizePx(fontSizePx).Build();
 
-    private static OverlayElementBody ShapeBody(string kind, string color, decimal normalizedAt) =>
-        new OverlayElementBodyBuilder()
-            .WithKind(kind)
-            .WithColor(color)
-            .WithoutText()
-            .At(normalizedAt, normalizedAt)
-            .Sized(0.2m, 0.2m)
-            .WithoutFontSizePx()
-            .Build();
-
     [Fact]
     public async Task Publish_a_new_revision_atomically_archives_the_previous_published_revision()
     {
@@ -210,9 +200,23 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
             new CreateOverlayBodyBuilder()
                 .WithName($"Branch3-{Guid.NewGuid():N}".Substring(0, 16))
                 .WithElements(
-                    ShapeBody("Box", "#1565C0FF", 0.1m),
+                    new OverlayElementBodyBuilder()
+                        .WithKind("Box")
+                        .WithColor("#1565C0FF")
+                        .WithoutText()
+                        .At(0.1m, 0.1m)
+                        .Sized(0.2m, 0.2m)
+                        .WithoutFontSizePx()
+                        .Build(),
                     new OverlayElementBodyBuilder().WithText("Second").At(0.2m, 0.2m).Sized(0.2m, 0.2m).WithFontSizePx(20).Build(),
-                    ShapeBody("Ellipse", "#2E7D32FF", 0.3m))
+                    new OverlayElementBodyBuilder()
+                        .WithKind("Ellipse")
+                        .WithColor("#2E7D32FF")
+                        .WithoutText()
+                        .At(0.3m, 0.3m)
+                        .Sized(0.2m, 0.2m)
+                        .WithoutFontSizePx()
+                        .Build())
                 .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
@@ -295,7 +299,10 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new CreateOverlayBodyBuilder().WithName($"Ord3-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
+            new CreateOverlayBodyBuilder()
+                .WithName($"Ord3-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C"))
+                .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -329,7 +336,10 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new CreateOverlayBodyBuilder().WithName($"Ord1-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
+            new CreateOverlayBodyBuilder()
+                .WithName($"Ord1-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C"))
+                .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -458,9 +468,23 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
             new CreateOverlayBodyBuilder()
                 .WithName($"Reord-{Guid.NewGuid():N}".Substring(0, 16))
                 .WithElements(
-                    ShapeBody("Box", "#1565C0FF", 0.1m),
+                    new OverlayElementBodyBuilder()
+                        .WithKind("Box")
+                        .WithColor("#1565C0FF")
+                        .WithoutText()
+                        .At(0.1m, 0.1m)
+                        .Sized(0.2m, 0.2m)
+                        .WithoutFontSizePx()
+                        .Build(),
                     new OverlayElementBodyBuilder().WithText("Zone A").Build(),
-                    ShapeBody("Ellipse", "#2E7D32FF", 0.3m))
+                    new OverlayElementBodyBuilder()
+                        .WithKind("Ellipse")
+                        .WithColor("#2E7D32FF")
+                        .WithoutText()
+                        .At(0.3m, 0.3m)
+                        .Sized(0.2m, 0.2m)
+                        .WithoutFontSizePx()
+                        .Build())
                 .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
@@ -475,9 +499,23 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
         // The SAME three elements as revision 1, reordered: [Ellipse, Text, Box].
         OverlayElementBody[] reordered =
         [
-            ShapeBody("Ellipse", "#2E7D32FF", 0.3m),
+            new OverlayElementBodyBuilder()
+                .WithKind("Ellipse")
+                .WithColor("#2E7D32FF")
+                .WithoutText()
+                .At(0.3m, 0.3m)
+                .Sized(0.2m, 0.2m)
+                .WithoutFontSizePx()
+                .Build(),
             new OverlayElementBodyBuilder().WithText("Zone A").Build(),
-            ShapeBody("Box", "#1565C0FF", 0.1m),
+            new OverlayElementBodyBuilder()
+                .WithKind("Box")
+                .WithColor("#1565C0FF")
+                .WithoutText()
+                .At(0.1m, 0.1m)
+                .Sized(0.2m, 0.2m)
+                .WithoutFontSizePx()
+                .Build(),
         ];
 
         var edited = await OverlayRequests.PatchAsync(
@@ -526,20 +564,29 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new CreateOverlayBodyBuilder().WithName($"Stale-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
+            new CreateOverlayBodyBuilder()
+                .WithName($"Stale-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C"))
+                .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
         var readAt = await OverlayRequests.VersionAsync(overlays, overlayIdentifier);
 
         var firstReorderRequest = OverlayRequests.Conditional(HttpMethod.Patch, overlayIdentifier, "revisions/1", readAt);
-        firstReorderRequest.Content = JsonContent.Create(new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("C"), SampleLabelBody("B"), SampleLabelBody("A")).Build());
+        firstReorderRequest.Content = JsonContent.Create(
+            new EditOverlayDraftBodyBuilder()
+                .WithElements(SampleLabelBody("C"), SampleLabelBody("B"), SampleLabelBody("A"))
+                .Build());
         var firstReorder = await overlays.SendAsync(firstReorderRequest);
         firstReorder.StatusCode.ShouldBe(HttpStatusCode.OK, await firstReorder.Content.ReadAsStringAsync());
 
         // Same (now superseded) version as the first reorder.
         var secondReorderRequest = OverlayRequests.Conditional(HttpMethod.Patch, overlayIdentifier, "revisions/1", readAt);
-        secondReorderRequest.Content = JsonContent.Create(new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("B"), SampleLabelBody("A"), SampleLabelBody("C")).Build());
+        secondReorderRequest.Content = JsonContent.Create(
+            new EditOverlayDraftBodyBuilder()
+                .WithElements(SampleLabelBody("B"), SampleLabelBody("A"), SampleLabelBody("C"))
+                .Build());
         var secondReorder = await overlays.SendAsync(secondReorderRequest);
 
         secondReorder.StatusCode.ShouldBe(HttpStatusCode.Conflict);
