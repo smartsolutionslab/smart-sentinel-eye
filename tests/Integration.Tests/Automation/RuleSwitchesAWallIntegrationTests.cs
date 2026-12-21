@@ -186,7 +186,10 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull();
 
         var manual = await SwitchAsync(
-            layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(a).Build());
+            layouts,
+            wall,
+            await WallVersionAsync(layouts, wall),
+            new SwitchWallBodyBuilder().ToLayout(a).Build());
         manual.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(manual));
 
         await Task.Delay(TimeSpan.FromSeconds(3));
@@ -551,9 +554,9 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
     // ---- arranging: event ingestion ----------------------------------------------
 
     private static Task<HttpResponseMessage> IngestManualAsync(
-        HttpClient events, string kind, IngestManualEventBodyBuilder payload, string? fab = null)
+        HttpClient events, string kind, IngestManualEventBodyBuilder builder, string? fab = null)
     {
-        var body = payload
+        var body = builder
             .WithDeviceId("spec296-device")
             .WithKind(kind)
             .WithOccurredAt(DateTimeOffset.UtcNow)
@@ -573,11 +576,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
             .WithTruthyLabel((string?)null)
             .WithFalsyLabel((string?)null)
             .Build();
-        var defined = await VariableRequests.DefineAsync(
-            variables,
-            body,
-            "/system-variables?fabId=dresden",
-            CancellationToken.None);
+        var defined = await VariableRequests.DefineAsync(variables, body, "/system-variables?fabId=dresden", CancellationToken.None);
 
         defined.EnsureSuccessStatusCode();
     }
@@ -619,11 +618,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         using var identity = await aspire.CreateAdminClientAsync("identity");
         var name = $"t296-rule-{Guid.CreateVersion7():N}";
 
-        var enrolled = await IdentityRequests.EnrollKioskAsync(
-            identity,
-            name,
-            "munich",
-            CancellationToken.None);
+        var enrolled = await IdentityRequests.EnrollKioskAsync(identity, name, "munich", CancellationToken.None);
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(enrolled));
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();

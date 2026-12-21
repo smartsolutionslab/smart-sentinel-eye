@@ -6,6 +6,8 @@ namespace SmartSentinelEye.Integration.Tests.Builders.Automation;
 [Trait("Category", "FixtureLogic")]
 public sealed class DryRunRuleBodyPinTests
 {
+    private const string WireFile = "Automation/DryRunRuleBody.wire.json";
+
     [Fact]
     public void The_dry_run_body_as_written_today_serialises_to_the_sample_event_string_only()
     {
@@ -41,7 +43,7 @@ public sealed class DryRunRuleBodyPinTests
         var rowB = new DryRunRuleBodyBuilder().WithSampleEvent(sampleEvent).Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
-        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("Automation/DryRunRuleBody.wire.json"));
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]
@@ -54,6 +56,6 @@ public sealed class DryRunRuleBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
             .ShouldBe("{\"sampleEvent\":\"{\\u0022payload\\u0022:{\\u0022cycleTime\\u0022:27}}\"}");
-        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("Automation/DryRunRuleBody.wire.json"));
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
 }
