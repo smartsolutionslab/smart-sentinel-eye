@@ -55,7 +55,7 @@ internal static class VariableRequests
     {
         var request = Conditional(
             HttpMethod.Put, name, "value", await VersionAsync(variables, name));
-        request.Content = JsonContent.Create(new { value });
+        request.Content = JsonContent.Create(new SetVariableValueBodyBuilder().WithValue(value).Build());
 
         return await variables.SendAsync(request);
     }

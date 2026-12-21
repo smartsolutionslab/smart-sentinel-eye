@@ -1,4 +1,6 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -35,14 +37,13 @@ public class MovedSnapshotAndResolveRoutesIntegrationTests(AspireFixture aspire)
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
         var variableName = VariableRequests.UniqueName();
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name = variableName,
-            type = "Number",
-            initialValue = "42",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(variableName)
+            .WithType("Number")
+            .WithInitialValue("42")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
 
         var overlay = await OverlayRequests.PublishWithLabelAsync(
             overlays, $"Value: {{{{{variableName}}}}}", "Rst");
@@ -68,14 +69,13 @@ public class MovedSnapshotAndResolveRoutesIntegrationTests(AspireFixture aspire)
     {
         using var variables = await aspire.CreateAdminClientAsync("system-variables");
         var name = VariableRequests.UniqueName();
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = "7",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue("7")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
 
         var response = await variables.GetAsync(
             $"/system-variables/-/resolve?text={Uri.EscapeDataString($"{{{{{name}}}}}")}&fabId=munich");
@@ -91,21 +91,15 @@ public class MovedSnapshotAndResolveRoutesIntegrationTests(AspireFixture aspire)
     {
         using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name = $"Wall-{Guid.NewGuid():N}"[..16],
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new
-                {
-                    cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire, "munich"),
-                    overlayIdentifier = (Guid?)overlay,
-                    row = 0,
-                    col = 0,
-                },
-            },
-        });
+        var created = await layouts.PostAsJsonAsync("/layouts", new CreateLayoutBodyBuilder()
+            .WithName($"Wall-{Guid.NewGuid():N}"[..16])
+            .WithGrid(1, 1)
+            .WithTiles(new LayoutTileBodyBuilder()
+                .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire, "munich"))
+                .WithOverlay(overlay)
+                .At(0, 0)
+                .Build())
+            .Build());
         created.EnsureSuccessStatusCode();
 
         var layout = await created.Content.ReadFromJsonAsync<Guid>();

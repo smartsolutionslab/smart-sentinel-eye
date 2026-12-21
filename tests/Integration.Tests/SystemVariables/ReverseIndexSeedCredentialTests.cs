@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -188,33 +190,25 @@ public class ReverseIndexSeedCredentialTests(AspireFixture aspire)
     /// <c>sse.overlays.write</c> answers 201 rather than 400 — the counterfactual
     /// this test is measured against. Nothing is created when the refusal works.
     /// </summary>
-    private static object DraftOverlayBody() => new
-    {
-        name = $"Seed-{Guid.NewGuid():N}"[..16],
-        elements = new[]
-        {
-            new
-            {
-                kind = "Text",
-                color = "#9F9F9FD9",
-                text = "spec 126 scope probe",
-                normalizedX = 0.1m,
-                normalizedY = 0.1m,
-                normalizedWidth = 0.2m,
-                normalizedHeight = 0.1m,
-                fontSizePx = 24,
-            },
-        },
-    };
+    private static CreateOverlayBody DraftOverlayBody() => new CreateOverlayBodyBuilder()
+        .WithName($"Seed-{Guid.NewGuid():N}"[..16])
+        .WithElements(new OverlayElementBodyBuilder()
+            .WithKind("Text")
+            .WithColor("#9F9F9FD9")
+            .WithText("spec 126 scope probe")
+            .At(0.1m, 0.1m)
+            .Sized(0.2m, 0.1m)
+            .WithFontSizePx(24)
+            .Build())
+        .Build();
 
-    private static object DefineVariableBody() => new
-    {
-        name = $"seedScope{Guid.NewGuid():N}"[..24],
-        type = "String",
-        initialValue = "spec 126",
-        truthyLabel = (string?)null,
-        falsyLabel = (string?)null,
-    };
+    private static DefineVariableBody DefineVariableBody() => new DefineVariableBodyBuilder()
+        .WithName($"seedScope{Guid.NewGuid():N}"[..24])
+        .WithType("String")
+        .WithInitialValue("spec 126")
+        .WithTruthyLabel((string?)null)
+        .WithFalsyLabel((string?)null)
+        .Build();
 
     private static async Task<string> BodyAsync(HttpResponseMessage response) =>
         $"body: {await response.Content.ReadAsStringAsync()}";

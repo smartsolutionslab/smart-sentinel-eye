@@ -138,7 +138,7 @@ public class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAs
         fetched.Headers.ETag?.Tag.ShouldBe($"\"{version}\"");
 
         var write = VariableRequests.Conditional(HttpMethod.Put, name, "value", version);
-        write.Content = JsonContent.Create(new { value = "3" });
+        write.Content = JsonContent.Create(new SetVariableValueBodyBuilder().WithValue("3").Build());
         var updated = await variables.SendAsync(write);
         updated.EnsureSuccessStatusCode();
 
@@ -158,7 +158,7 @@ public class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAs
         (await VariableRequests.ArchiveAsync(variables, name)).EnsureSuccessStatusCode();
 
         var write = VariableRequests.Conditional(HttpMethod.Put, name, "value", version);
-        write.Content = JsonContent.Create(new { value = "2" });
+        write.Content = JsonContent.Create(new SetVariableValueBodyBuilder().WithValue("2").Build());
         var refused = await variables.SendAsync(write);
 
         refused.StatusCode.ShouldBe(
@@ -218,7 +218,8 @@ public class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAs
         (await DefineNumberAsync(variables, name, "1")).EnsureSuccessStatusCode();
 
         var refused = await variables.PutAsJsonAsync(
-            $"/system-variables/{name}/value", new { value = "2" });
+            $"/system-variables/{name}/value",
+            new SetVariableValueBodyBuilder().WithValue("2").Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.PreconditionRequired);
     }
@@ -238,7 +239,7 @@ public class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAs
         first.EnsureSuccessStatusCode();
 
         var second = VariableRequests.Conditional(HttpMethod.Put, name, "value", bothRead);
-        second.Content = JsonContent.Create(new { value = "20" });
+        second.Content = JsonContent.Create(new SetVariableValueBodyBuilder().WithValue("20").Build());
         var refused = await variables.SendAsync(second);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);

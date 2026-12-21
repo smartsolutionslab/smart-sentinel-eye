@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -152,14 +153,13 @@ public class NFR_VariableResolutionLatencyTests(AspireFixture aspire) : IAsyncLi
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
         var variableName = VariableRequests.UniqueName();
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name = variableName,
-            type = "Number",
-            initialValue = "0",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(variableName)
+            .WithType("Number")
+            .WithInitialValue("0")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
 
         var overlay = await OverlayRequests.PublishWithLabelAsync(
             overlays, $"Line 1: {{{{{variableName}}}}}", "Nfr");

@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 
@@ -462,14 +464,13 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
         using var variables = await aspire.CreateAuthenticatedClientAsync(
             "system-variables", MultiFabOperator, MultiFabOperatorPassword);
 
-        (await variables.PostAsJsonAsync("/system-variables?fabId=dresden", new
-        {
-            name = variableName,
-            type = "Number",
-            initialValue = "0",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables?fabId=dresden", new DefineVariableBodyBuilder()
+            .WithName(variableName)
+            .WithType("Number")
+            .WithInitialValue("0")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
     }
 
     /// <summary>
@@ -486,7 +487,7 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
 
         using HttpRequestMessage request = new(HttpMethod.Put, $"/system-variables/{name}/value?fabId=dresden")
         {
-            Content = JsonContent.Create(new { value }),
+            Content = JsonContent.Create(new SetVariableValueBodyBuilder().WithValue(value).Build()),
         };
         request.Headers.TryAddWithoutValidation(
             "If-Match", $"\"{current.GetProperty("version").GetInt32()}\"");
@@ -511,14 +512,13 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
         var variableName = VariableRequests.UniqueName();
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name = variableName,
-            type = "Number",
-            initialValue = "0",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(variableName)
+            .WithType("Number")
+            .WithInitialValue("0")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
 
         var overlay = await OverlayRequests.PublishWithLabelAsync(
             overlays, $"Line 1: {{{{{variableName}}}}}", "Res");
@@ -533,21 +533,15 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
     {
         using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
 
-        var created = await layouts.PostAsJsonAsync("/layouts", new
-        {
-            name = $"Wall-{Guid.NewGuid():N}"[..16],
-            grid = new { rows = 1, cols = 1 },
-            tiles = new[]
-            {
-                new
-                {
-                    cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire, "munich"),
-                    overlayIdentifier = (Guid?)overlay,
-                    row = 0,
-                    col = 0,
-                },
-            },
-        });
+        var created = await layouts.PostAsJsonAsync("/layouts", new CreateLayoutBodyBuilder()
+            .WithName($"Wall-{Guid.NewGuid():N}"[..16])
+            .WithGrid(1, 1)
+            .WithTiles(new LayoutTileBodyBuilder()
+                .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire, "munich"))
+                .WithOverlay(overlay)
+                .At(0, 0)
+                .Build())
+            .Build());
         created.EnsureSuccessStatusCode();
 
         var layout = await created.Content.ReadFromJsonAsync<Guid>();

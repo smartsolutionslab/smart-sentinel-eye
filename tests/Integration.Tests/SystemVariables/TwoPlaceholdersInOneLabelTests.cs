@@ -1,3 +1,4 @@
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -154,14 +155,13 @@ public class TwoPlaceholdersInOneLabelTests(AspireFixture aspire) : IAsyncLifeti
     /// </summary>
     private static async Task DefineAsync(HttpClient variables, string name)
     {
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = (string?)null,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue((string?)null)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
     }
 
 }

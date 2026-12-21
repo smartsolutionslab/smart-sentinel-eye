@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Integration.Tests.Identity;
 using SmartSentinelEye.Shared.Kernel;
@@ -289,39 +290,36 @@ public class ResolveOverlayTextTests(AspireFixture aspire) : IAsyncLifetime
 
     private static async Task DefineNumberAsync(HttpClient variables, string name, string initialValue)
     {
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue(initialValue)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
     }
 
     private static async Task DefineUnsetNumberAsync(HttpClient variables, string name)
     {
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = (string?)null,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue((string?)null)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build())).EnsureSuccessStatusCode();
     }
 
     private static async Task DefineBooleanAsync(
         HttpClient variables, string name, string initialValue, string truthyLabel, string falsyLabel)
     {
-        (await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Boolean",
-            initialValue,
-            truthyLabel,
-            falsyLabel,
-        })).EnsureSuccessStatusCode();
+        (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Boolean")
+            .WithInitialValue(initialValue)
+            .WithTruthyLabel(truthyLabel)
+            .WithFalsyLabel(falsyLabel)
+            .Build())).EnsureSuccessStatusCode();
     }
 
     private async Task SeedDresdenNumberAsync(string name, double value)
