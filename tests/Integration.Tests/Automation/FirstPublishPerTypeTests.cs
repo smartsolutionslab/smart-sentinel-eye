@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 using Xunit.Abstractions;
@@ -206,14 +207,14 @@ public class FirstPublishPerTypeTests(AspireFixture aspire, ITestOutputHelper ou
 
     private static async Task DefineVariableAsync(HttpClient variables, string name)
     {
-        var defined = await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = "0",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        var definition = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue("0")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+        var defined = await variables.PostAsJsonAsync("/system-variables", definition);
 
         defined.EnsureSuccessStatusCode();
     }

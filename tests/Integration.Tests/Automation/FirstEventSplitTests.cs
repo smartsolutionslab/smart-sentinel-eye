@@ -1,4 +1,6 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -130,14 +132,14 @@ public class FirstEventSplitTests(AspireFixture aspire, ITestOutputHelper output
 
     private static async Task DefineVariableAsync(HttpClient variables, string name)
     {
-        var defined = await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = "0",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        var definition = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue("0")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+        var defined = await variables.PostAsJsonAsync("/system-variables", definition);
 
         defined.EnsureSuccessStatusCode();
     }
@@ -146,18 +148,18 @@ public class FirstEventSplitTests(AspireFixture aspire, ITestOutputHelper output
     {
         var name = $"split{Guid.NewGuid():N}"[..18];
 
-        var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = variable,
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+        var definition = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName(variable)
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+        var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", definition);
         created.EnsureSuccessStatusCode();
 
         var fetched = await rules.GetAsync($"/rules/{name}?fabId={Fab}");

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
@@ -320,18 +321,19 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
     {
         var name = $"reach{Guid.NewGuid():N}"[..18];
 
-        return ActivateAsync(rules, name, new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind,
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = variable,
-            valueExpression,
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+        var definition = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind(triggerKind)
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName(variable)
+            .WithValueExpression(valueExpression)
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+
+        return ActivateAsync(rules, name, definition);
     }
 
     /// <summary>
@@ -343,18 +345,19 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
     {
         var name = $"light{Guid.NewGuid():N}"[..18];
 
-        return ActivateAsync(rules, name, new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "HighlightOverlay",
-            variableName = (string?)null,
-            valueExpression = (string?)null,
-            overlayIdentifier = (Guid?)overlay,
-            durationMs = (int?)HighlightMs,
-        });
+        var definition = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("HighlightOverlay")
+            .WithVariableName((string?)null)
+            .WithValueExpression((string?)null)
+            .WithOverlayIdentifier((Guid?)overlay)
+            .WithDurationMs((int?)HighlightMs)
+            .Build();
+
+        return ActivateAsync(rules, name, definition);
     }
 
     private static async Task<string> ActivateAsync(HttpClient rules, string name, object definition)

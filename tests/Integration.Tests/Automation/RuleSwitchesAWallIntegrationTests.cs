@@ -2,7 +2,9 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
@@ -160,7 +162,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull();
 
-        await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = a });
+        await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(a).Build());
         (await ReadWallAsync(layouts, wall)).GetProperty("showing").GetGuid().ShouldBe(a);
 
         (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
@@ -184,7 +186,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull();
 
         var manual = await SwitchAsync(
-            layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = a });
+            layouts, wall, await WallVersionAsync(layouts, wall), new SwitchWallBodyBuilder().ToLayout(a).Build());
         manual.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(manual));
 
         await Task.Delay(TimeSpan.FromSeconds(3));
@@ -213,7 +215,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
 
         var version = await WallVersionAsync(layouts, wall);
 
-        var manual = SwitchAsync(layouts, wall, version, new { target = "layout", layout = b });
+        var manual = SwitchAsync(layouts, wall, version, new SwitchWallBodyBuilder().ToLayout(b).Build());
         var ingest = IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3));
         await Task.WhenAll(manual, ingest);
 
@@ -467,39 +469,39 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
 
     // ---- arranging: rules --------------------------------------------------------
 
-    private static object SwitchWallSceneRuleBody(
-        string name, string triggerKind, string predicate, Guid? wall, string sceneTarget, Guid? targetLayout) => new
-        {
-            name,
-            triggerSource = "manual",
-            triggerKind,
-            predicate,
-            actionType = "SwitchWallScene",
-            variableName = (string?)null,
-            valueExpression = (string?)null,
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-            wallIdentifier = wall,
-            sceneTarget,
-            targetLayoutIdentifier = targetLayout,
-        };
+    private static CreateRuleBody SwitchWallSceneRuleBody(
+        string name, string triggerKind, string predicate, Guid? wall, string sceneTarget, Guid? targetLayout) =>
+        new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("manual")
+            .WithTriggerKind(triggerKind)
+            .WithPredicate(predicate)
+            .WithActionType("SwitchWallScene")
+            .WithVariableName((string?)null)
+            .WithValueExpression((string?)null)
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .WithWallIdentifier(wall)
+            .WithSceneTarget(sceneTarget)
+            .WithTargetLayoutIdentifier(targetLayout)
+            .Build();
 
-    private static object SetVariableRuleBody(
-        string name, string triggerKind, string predicate, string variable) => new
-        {
-            name,
-            triggerSource = "manual",
-            triggerKind,
-            predicate,
-            actionType = "SetVariableValue",
-            variableName = variable,
-            valueExpression = "1",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-            wallIdentifier = (Guid?)null,
-            sceneTarget = (string?)null,
-            targetLayoutIdentifier = (Guid?)null,
-        };
+    private static CreateRuleBody SetVariableRuleBody(
+        string name, string triggerKind, string predicate, string variable) =>
+        new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("manual")
+            .WithTriggerKind(triggerKind)
+            .WithPredicate(predicate)
+            .WithActionType("SetVariableValue")
+            .WithVariableName(variable)
+            .WithValueExpression("1")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .WithWallIdentifier((Guid?)null)
+            .WithSceneTarget((string?)null)
+            .WithTargetLayoutIdentifier((Guid?)null)
+            .Build();
 
     private static async Task<string> ActivateSwitchWallSceneRuleAsync(
         HttpClient rules, string name, string triggerKind, Guid wall, string sceneTarget, Guid? targetLayout,

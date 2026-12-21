@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Automation;
@@ -70,12 +71,10 @@ public class RuleReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
         var name = UniqueName();
         (await CreateAsync(rules, name)).EnsureSuccessStatusCode();
 
-        var dryRun = await rules.PostAsJsonAsync(
-            $"/rules/{name}/dry-run",
-            new
-            {
-                sampleEvent = """{"source":"plc","kind":"PlcCycleStart","device":"press-1","payload":{"cycleTime":20}}""",
-            });
+        var dryRunBody = new DryRunRuleBodyBuilder()
+            .WithSampleEvent("""{"source":"plc","kind":"PlcCycleStart","device":"press-1","payload":{"cycleTime":20}}""")
+            .Build();
+        var dryRun = await rules.PostAsJsonAsync($"/rules/{name}/dry-run", dryRunBody);
 
         dryRun.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(dryRun));
     }
@@ -83,19 +82,22 @@ public class RuleReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     private static async Task<string> BodyAsync(HttpResponseMessage response) =>
         await response.Content.ReadAsStringAsync();
 
-    private static Task<HttpResponseMessage> CreateAsync(HttpClient rules, string name) =>
-        rules.PostAsJsonAsync("/rules?fabId=munich", new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = "oeeLine1",
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+    private static Task<HttpResponseMessage> CreateAsync(HttpClient rules, string name)
+    {
+        var body = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName("oeeLine1")
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+
+        return rules.PostAsJsonAsync("/rules?fabId=munich", body);
+    }
 
     private static string UniqueName() => $"r-{Guid.NewGuid():N}"[..12];
 }
