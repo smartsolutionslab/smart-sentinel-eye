@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -82,13 +83,14 @@ public class FabPartitionProvisioningIntegrationTests(AspireFixture aspire)
         using var berlin = await aspire.CreateAuthenticatedClientAsync(
             "event-ingestion", BerlinOperator, OperatorPassword);
 
-        var filed = await berlin.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "provisioning-device",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = "spec 019 US1" },
-        });
+        var filed = await berlin.PostAsJsonAsync(
+            "/events/manual",
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("provisioning-device")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote("spec 019 US1")
+                .Build());
         filed.StatusCode.ShouldBe(HttpStatusCode.Created, await filed.Content.ReadAsStringAsync());
 
         var found = 0;

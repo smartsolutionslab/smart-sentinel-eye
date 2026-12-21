@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -143,7 +145,7 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
     private static async Task<string> RegisterStaticHashIntegrationAsync(HttpClient dresdenEvents, string name)
     {
         var created = await dresdenEvents.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -154,7 +156,7 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
 
@@ -177,7 +179,7 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
         using HttpRequestMessage request = new(
             HttpMethod.Post, $"/events/webhook/{name}?fabId={fabId}")
         {
-            Content = JsonContent.Create(new { payload = Payload }),
+            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().WithPayload(Payload).Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         return await aspire.EventIngestion.SendAsync(request);

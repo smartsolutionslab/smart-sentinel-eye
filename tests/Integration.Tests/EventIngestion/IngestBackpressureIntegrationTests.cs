@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -39,13 +40,14 @@ public class IngestBackpressureIntegrationTests(AspireFixture aspire, ITestOutpu
 
         Task<HttpResponseMessage>[] posts =
         [
-            .. Enumerable.Range(0, 8).Select(_ => client.PostAsJsonAsync("/events/manual", new
-            {
-                deviceId = "backpressure-device",
-                kind,
-                occurredAt = DateTimeOffset.UtcNow,
-                payload = new { note = "spec 223 T001" },
-            })),
+            .. Enumerable.Range(0, 8).Select(_ => client.PostAsJsonAsync(
+                "/events/manual",
+                new IngestManualEventBodyBuilder()
+                    .WithDeviceId("backpressure-device")
+                    .WithKind(kind)
+                    .WithOccurredAt(DateTimeOffset.UtcNow)
+                    .WithNote("spec 223 T001")
+                    .Build())),
         ];
 
         var responses = await Task.WhenAll(posts);

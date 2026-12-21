@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -80,13 +81,14 @@ public class OutboxSharesTheWritesFateTests(AspireFixture aspire, ITestOutputHel
             "event-ingestion", Operator, OperatorPassword);
 
         var kind = $"Committed{Guid.CreateVersion7():N}"[..20];
-        var created = await client.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "outbox-device",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = "spec 021 T007" },
-        });
+        var created = await client.PostAsJsonAsync(
+            "/events/manual",
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("outbox-device")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote("spec 021 T007")
+                .Build());
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         (await StoredAsync(kind)).ShouldBe(1);
@@ -139,13 +141,14 @@ public class OutboxSharesTheWritesFateTests(AspireFixture aspire, ITestOutputHel
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            response = await client.PostAsJsonAsync("/events/manual", new
-            {
-                deviceId = "outbox-device",
-                kind,
-                occurredAt = DateTimeOffset.UtcNow,
-                payload = new { note = "spec 021 T008" },
-            });
+            response = await client.PostAsJsonAsync(
+                "/events/manual",
+                new IngestManualEventBodyBuilder()
+                    .WithDeviceId("outbox-device")
+                    .WithKind(kind)
+                    .WithOccurredAt(DateTimeOffset.UtcNow)
+                    .WithNote("spec 021 T008")
+                    .Build());
 
             if ((int)response.StatusCode >= 500)
             {

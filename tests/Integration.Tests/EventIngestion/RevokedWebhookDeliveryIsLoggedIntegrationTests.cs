@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -251,7 +252,7 @@ public class RevokedWebhookDeliveryIsLoggedIntegrationTests(AspireFixture aspire
     private static async Task<string> RegisterAndCaptureTokenAsync(HttpClient admin, string name)
     {
         var created = await admin.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -298,7 +299,7 @@ public class RevokedWebhookDeliveryIsLoggedIntegrationTests(AspireFixture aspire
         using HttpRequestMessage request = new(
             HttpMethod.Post, $"/events/webhook/{name}?fabId={fabId}")
         {
-            Content = JsonContent.Create(new { payload = Payload }),
+            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().WithPayload(Payload).Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
 
@@ -323,7 +324,7 @@ public class RevokedWebhookDeliveryIsLoggedIntegrationTests(AspireFixture aspire
     private static async Task<string> RegisterAndCaptureTokenInFabAsync(HttpClient admin, string name, string fab)
     {
         var created = await admin.PostAsJsonAsync(
-            $"/webhook-integrations?fabId={fab}", new { name, defaultKind = "WebhookAlarm" });
+            $"/webhook-integrations?fabId={fab}", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();

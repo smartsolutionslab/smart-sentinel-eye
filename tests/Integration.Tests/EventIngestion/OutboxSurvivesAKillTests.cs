@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -54,7 +55,7 @@ public class OutboxSurvivesAKillTests(AspireFixture aspire, ITestOutputHelper ou
         {
             await StopBrokerAsync();
 
-            var created = await client.PostAsJsonAsync("/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            var created = await client.PostAsJsonAsync("/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
             created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
             await RevokeAsync(client, name);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -246,13 +247,12 @@ public class ListEventsFilteringTests(AspireFixture aspire)
     {
         var filed = await events.PostAsJsonAsync(
             $"/events/manual?fabId={Fab}",
-            new
-            {
-                deviceId = device,
-                kind,
-                occurredAt,
-                payload = new { seededBy = nameof(ListEventsFilteringTests) },
-            });
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId(device)
+                .WithKind(kind)
+                .WithOccurredAt(occurredAt)
+                .WithSeededBy(nameof(ListEventsFilteringTests))
+                .Build());
 
         filed.EnsureSuccessStatusCode();
     }

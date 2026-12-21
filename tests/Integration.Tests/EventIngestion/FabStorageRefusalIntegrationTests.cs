@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -94,7 +95,7 @@ public class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLif
         using var hamburg = await ClientFor(HamburgOperator);
 
         var created = await hamburg.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -199,7 +200,7 @@ public class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLif
         using HttpRequestMessage request = new(
             HttpMethod.Post, $"/events/webhook/{name}?fabId=hamburg")
         {
-            Content = JsonContent.Create(new { payload = new { severity = "high" } }),
+            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await aspire.EventIngestion.SendAsync(request);
@@ -229,11 +230,10 @@ public class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLif
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };
 
-    private static object Body(string kind) => new
-    {
-        deviceId = "refusal-device",
-        kind,
-        occurredAt = DateTimeOffset.UtcNow,
-        payload = new { note = "spec 019 US2" },
-    };
+    private static IngestManualEventBody Body(string kind) => new IngestManualEventBodyBuilder()
+        .WithDeviceId("refusal-device")
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow)
+        .WithNote("spec 019 US2")
+        .Build();
 }
