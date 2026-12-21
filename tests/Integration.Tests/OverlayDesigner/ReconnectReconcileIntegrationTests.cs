@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 
@@ -117,12 +118,12 @@ public class ReconnectReconcileIntegrationTests(AspireFixture aspire) : IAsyncLi
         // Seed: a Published layout the client is "rendering".
         var created = await admin.PostAsJsonAsync(
             "/layouts",
-            new
-            {
-                name = $"Rcn-{Guid.NewGuid():N}".Substring(0, 16),
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[] { new { cameraIdentifier = await LayoutRequests.RegisterCameraAsync(aspire), overlayIdentifier = (Guid?)null, row = 0, col = 0 } },
-            });
+            new CreateLayoutBodyBuilder()
+                .WithName($"Rcn-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithTiles(new LayoutTileBodyBuilder()
+                    .WithCamera(await LayoutRequests.RegisterCameraAsync(aspire))
+                    .Build())
+                .Build());
         created.EnsureSuccessStatusCode();
         var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
         var publish = await LayoutRequests.PostAsync(

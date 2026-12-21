@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
@@ -20,17 +21,18 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static object SampleLabelBody(string text = "Production Line 1", int fontSizePx = 48) => new
-    {
-        kind = "Text",
-        color = "#9F9F9FD9",
-        text,
-        normalizedX = 0.5m,
-        normalizedY = 0.05m,
-        normalizedWidth = 0.3m,
-        normalizedHeight = 0.08m,
-        fontSizePx,
-    };
+    private static OverlayElementBody SampleLabelBody(string text = "Production Line 1", int fontSizePx = 48) =>
+        new OverlayElementBodyBuilder().WithText(text).WithFontSizePx(fontSizePx).Build();
+
+    private static OverlayElementBody ShapeBody(string kind, string color, decimal normalizedAt) =>
+        new OverlayElementBodyBuilder()
+            .WithKind(kind)
+            .WithColor(color)
+            .WithoutText()
+            .At(normalizedAt, normalizedAt)
+            .Sized(0.2m, 0.2m)
+            .WithoutFontSizePx()
+            .Build();
 
     [Fact]
     public async Task Publish_a_new_revision_atomically_archives_the_previous_published_revision()
@@ -39,11 +41,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Rev-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Rev-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody()).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -60,7 +58,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
         // Edit v2's label.
         var edited = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, $"revisions/{v2}",
-            new { elements = new[] { SampleLabelBody("Updated label", 64) } });
+            new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("Updated label", 64)).Build());
         edited.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Publish v2 → atomic swap: v1 becomes Archived, v2 becomes Published.
@@ -89,11 +87,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Rvt-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody() },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Rvt-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody()).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -135,11 +129,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Recov-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody("Rolling Mill A", 64) },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Recov-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("Rolling Mill A", 64)).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -170,7 +160,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
             overlays,
             overlayIdentifier,
             $"revisions/{recovered}",
-            new { elements = new[] { SampleLabelBody("Rolling Mill B", 32) } })).StatusCode.ShouldBe(HttpStatusCode.OK);
+            new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("Rolling Mill B", 32)).Build())).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         (await OverlayRequests.PostAsync(overlays, overlayIdentifier, $"revisions/{recovered}/publish"))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -217,16 +207,13 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Branch3-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new object[]
-                {
-                    new { kind = "Box", color = "#1565C0FF", normalizedX = 0.1m, normalizedY = 0.1m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
-                    new { kind = "Text", color = "#9F9F9FD9", text = "Second", normalizedX = 0.2m, normalizedY = 0.2m, normalizedWidth = 0.2m, normalizedHeight = 0.2m, fontSizePx = 20 },
-                    new { kind = "Ellipse", color = "#2E7D32FF", normalizedX = 0.3m, normalizedY = 0.3m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
-                },
-            });
+            new CreateOverlayBodyBuilder()
+                .WithName($"Branch3-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithElements(
+                    ShapeBody("Box", "#1565C0FF", 0.1m),
+                    new OverlayElementBodyBuilder().WithText("Second").At(0.2m, 0.2m).Sized(0.2m, 0.2m).WithFontSizePx(20).Build(),
+                    ShapeBody("Ellipse", "#2E7D32FF", 0.3m))
+                .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -308,11 +295,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Ord3-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C") },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Ord3-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -322,7 +305,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
         // that scrambles it.
         var edited = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = new[] { SampleLabelBody("X"), SampleLabelBody("B"), SampleLabelBody("C") } });
+            new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("X"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
         edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
 
         var fetched = await overlays.GetAsync($"/overlays/{overlayIdentifier}");
@@ -346,17 +329,13 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Ord1-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C") },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Ord1-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
         var edited = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = new[] { SampleLabelBody("OnlyOne") } });
+            new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("OnlyOne")).Build());
         edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
 
         var fetched = await overlays.GetAsync($"/overlays/{overlayIdentifier}");
@@ -378,17 +357,13 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"OrdG-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody("Solo") },
-            });
+            new CreateOverlayBodyBuilder().WithName($"OrdG-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("Solo")).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
         var edited = await OverlayRequests.PatchAsync(
             overlays, overlayIdentifier, "revisions/1",
-            new { elements = new[] { SampleLabelBody("One"), SampleLabelBody("Two"), SampleLabelBody("Three") } });
+            new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("One"), SampleLabelBody("Two"), SampleLabelBody("Three")).Build());
         edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
 
         var fetched = await overlays.GetAsync($"/overlays/{overlayIdentifier}");
@@ -441,11 +416,7 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"OrdRaw-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody("A") },
-            });
+            new CreateOverlayBodyBuilder().WithName($"OrdRaw-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A")).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -484,16 +455,13 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Reord-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new object[]
-                {
-                    new { kind = "Box", color = "#1565C0FF", normalizedX = 0.1m, normalizedY = 0.1m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
-                    new { kind = "Text", color = "#9F9F9FD9", text = "Zone A", normalizedX = 0.5m, normalizedY = 0.05m, normalizedWidth = 0.3m, normalizedHeight = 0.08m, fontSizePx = 48 },
-                    new { kind = "Ellipse", color = "#2E7D32FF", normalizedX = 0.3m, normalizedY = 0.3m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
-                },
-            });
+            new CreateOverlayBodyBuilder()
+                .WithName($"Reord-{Guid.NewGuid():N}".Substring(0, 16))
+                .WithElements(
+                    ShapeBody("Box", "#1565C0FF", 0.1m),
+                    new OverlayElementBodyBuilder().WithText("Zone A").Build(),
+                    ShapeBody("Ellipse", "#2E7D32FF", 0.3m))
+                .Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
@@ -505,15 +473,15 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
         var draftNumber = await branched.Content.ReadFromJsonAsync<int>();
 
         // The SAME three elements as revision 1, reordered: [Ellipse, Text, Box].
-        object[] reordered =
+        OverlayElementBody[] reordered =
         [
-            new { kind = "Ellipse", color = "#2E7D32FF", normalizedX = 0.3m, normalizedY = 0.3m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
-            new { kind = "Text", color = "#9F9F9FD9", text = "Zone A", normalizedX = 0.5m, normalizedY = 0.05m, normalizedWidth = 0.3m, normalizedHeight = 0.08m, fontSizePx = 48 },
-            new { kind = "Box", color = "#1565C0FF", normalizedX = 0.1m, normalizedY = 0.1m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
+            ShapeBody("Ellipse", "#2E7D32FF", 0.3m),
+            new OverlayElementBodyBuilder().WithText("Zone A").Build(),
+            ShapeBody("Box", "#1565C0FF", 0.1m),
         ];
 
         var edited = await OverlayRequests.PatchAsync(
-            overlays, overlayIdentifier, $"revisions/{draftNumber}", new { elements = reordered });
+            overlays, overlayIdentifier, $"revisions/{draftNumber}", new EditOverlayDraftBodyBuilder().WithElements(reordered).Build());
         edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
 
         var fetchedDraft = await overlays.GetAsync($"/overlays/{overlayIdentifier}");
@@ -558,24 +526,20 @@ public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IA
 
         var created = await overlays.PostAsJsonAsync(
             "/overlays",
-            new
-            {
-                name = $"Stale-{Guid.NewGuid():N}".Substring(0, 16),
-                elements = new[] { SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C") },
-            });
+            new CreateOverlayBodyBuilder().WithName($"Stale-{Guid.NewGuid():N}".Substring(0, 16)).WithElements(SampleLabelBody("A"), SampleLabelBody("B"), SampleLabelBody("C")).Build());
         created.EnsureSuccessStatusCode();
         var overlayIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
 
         var readAt = await OverlayRequests.VersionAsync(overlays, overlayIdentifier);
 
         var firstReorderRequest = OverlayRequests.Conditional(HttpMethod.Patch, overlayIdentifier, "revisions/1", readAt);
-        firstReorderRequest.Content = JsonContent.Create(new { elements = new[] { SampleLabelBody("C"), SampleLabelBody("B"), SampleLabelBody("A") } });
+        firstReorderRequest.Content = JsonContent.Create(new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("C"), SampleLabelBody("B"), SampleLabelBody("A")).Build());
         var firstReorder = await overlays.SendAsync(firstReorderRequest);
         firstReorder.StatusCode.ShouldBe(HttpStatusCode.OK, await firstReorder.Content.ReadAsStringAsync());
 
         // Same (now superseded) version as the first reorder.
         var secondReorderRequest = OverlayRequests.Conditional(HttpMethod.Patch, overlayIdentifier, "revisions/1", readAt);
-        secondReorderRequest.Content = JsonContent.Create(new { elements = new[] { SampleLabelBody("B"), SampleLabelBody("A"), SampleLabelBody("C") } });
+        secondReorderRequest.Content = JsonContent.Create(new EditOverlayDraftBodyBuilder().WithElements(SampleLabelBody("B"), SampleLabelBody("A"), SampleLabelBody("C")).Build());
         var secondReorder = await overlays.SendAsync(secondReorderRequest);
 
         secondReorder.StatusCode.ShouldBe(HttpStatusCode.Conflict);
