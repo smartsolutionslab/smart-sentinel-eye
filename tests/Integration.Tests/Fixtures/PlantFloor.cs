@@ -3,6 +3,7 @@ using System.Text.Json;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -37,13 +38,12 @@ public sealed class PlantFloor(AspireFixture aspire)
     /// The same bytes twice is the point of the redelivery case — a payload
     /// built twice would carry two identifiers and be two events.
     /// </summary>
-    public static string Payload(string kind, int cycleTime) => JsonSerializer.Serialize(new
-    {
-        eventId = Guid.CreateVersion7(),
-        kind,
-        occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-        payload = new { cycleTime },
-    });
+    public static string Payload(string kind, int cycleTime) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(Guid.CreateVersion7())
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
+        .WithCycleTime(cycleTime)
+        .Build());
 
     /// <summary>
     /// <paramref name="topic"/> defaults to the PLC station every caller before
