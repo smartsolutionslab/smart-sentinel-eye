@@ -83,11 +83,12 @@ public sealed class DefineVariableBodyPinTests
     [Fact]
     public void The_define_builder_defaults_serialise_to_the_body_with_an_initial_value_and_null_labels_as_written_today()
     {
+        // Row A: tests/Integration.Tests/SystemVariables/NFR_VariableResolutionLatencyTests.cs:155 at the base.
         var rowA = new
         {
             name = "v-fixed",
             type = "Number",
-            initialValue = "42",
+            initialValue = "0",
             truthyLabel = (string?)null,
             falsyLabel = (string?)null,
         };
@@ -96,7 +97,7 @@ public sealed class DefineVariableBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
             .ShouldBe(
-                """{"name":"v-fixed","type":"Number","initialValue":"42",""" +
+                """{"name":"v-fixed","type":"Number","initialValue":"0",""" +
                 "\"truthyLabel\":null,\"falsyLabel\":null}");
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }

@@ -4,7 +4,7 @@ internal sealed class DefineVariableBodyBuilder
 {
     private string name = "v-fixed";
     private string type = "Number";
-    private string? initialValue = "42";
+    private string? initialValue = "0";
     private string? truthyLabel;
     private string? falsyLabel;
 
