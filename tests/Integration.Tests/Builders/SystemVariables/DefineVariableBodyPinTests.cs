@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 
@@ -75,5 +76,113 @@ public sealed class DefineVariableBodyPinTests
             .ShouldBe(
                 """{"name":"v-fixed","type":"Boolean","initialValue":"true",""" +
                 "\"truthyLabel\":\"Running\",\"falsyLabel\":\"Stopped\"}");
+    }
+
+    private const string WireFile = "SystemVariables/DefineVariableBody.wire.json";
+
+    [Fact]
+    public void The_define_builder_defaults_serialise_to_the_body_with_an_initial_value_and_null_labels_as_written_today()
+    {
+        var rowA = new
+        {
+            name = "v-fixed",
+            type = "Number",
+            initialValue = "42",
+            truthyLabel = (string?)null,
+            falsyLabel = (string?)null,
+        };
+
+        var rowB = new DefineVariableBodyBuilder().Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
+            .ShouldBe(
+                """{"name":"v-fixed","type":"Number","initialValue":"42",""" +
+                "\"truthyLabel\":null,\"falsyLabel\":null}");
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
+
+    [Fact]
+    public void The_define_builder_with_every_member_set_serialises_to_the_body_with_an_initial_value_and_null_labels_as_written_today()
+    {
+        var name = "v-fixed";
+        var rowA = new
+        {
+            name,
+            type = "Number",
+            initialValue = "42",
+            truthyLabel = (string?)null,
+            falsyLabel = (string?)null,
+        };
+
+        var rowB = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue("42")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
+            .ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
+
+    [Fact]
+    public void The_define_builder_without_an_initial_value_serialises_to_the_body_as_written_today()
+    {
+        var name = "v-fixed";
+        var rowA = new
+        {
+            name,
+            type = "Number",
+            initialValue = (string?)null,
+            truthyLabel = (string?)null,
+            falsyLabel = (string?)null,
+        };
+
+        var rowB = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue((string?)null)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
+            .ShouldBe(
+                """{"name":"v-fixed","type":"Number","initialValue":null,""" +
+                "\"truthyLabel\":null,\"falsyLabel\":null}");
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
+
+    [Fact]
+    public void The_define_builder_for_a_boolean_serialises_to_the_body_as_written_today()
+    {
+        var name = "v-fixed";
+        var initialValue = "true";
+        var truthyLabel = "Running";
+        var falsyLabel = "Stopped";
+        var rowA = new
+        {
+            name,
+            type = "Boolean",
+            initialValue,
+            truthyLabel,
+            falsyLabel,
+        };
+
+        var rowB = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Boolean")
+            .WithInitialValue(initialValue)
+            .WithTruthyLabel(truthyLabel)
+            .WithFalsyLabel(falsyLabel)
+            .Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web)
+            .ShouldBe(
+                """{"name":"v-fixed","type":"Boolean","initialValue":"true",""" +
+                "\"truthyLabel\":\"Running\",\"falsyLabel\":\"Stopped\"}");
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
 }
