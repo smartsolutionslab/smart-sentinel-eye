@@ -217,4 +217,60 @@ public sealed class CreateOverlayBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe("""{"name":"Geo-fixed","elements":[null]}""");
     }
+
+    private static readonly WireRules Rules = WireRulesReader.Read("OverlayDesigner/CreateOverlayBody.wire.json");
+
+    private static void AssertBuiltBodyMatches(string rowA, CreateOverlayBody rowB) =>
+        WirePin.AssertEquivalent(JsonDocument.Parse(rowA).RootElement, rowB, Rules);
+
+    private static OverlayElementBodyBuilder Zone() =>
+        new OverlayElementBodyBuilder().WithText("Zone A").WithFontSizePx(24).At(0.1m, 0.1m).Sized(0.2m, 0.2m);
+
+    [Fact]
+    public void The_create_body_builder_matches_the_validation_element_body_as_written_today()
+    {
+        var rowB = new CreateOverlayBodyBuilder().WithName("Val-fixed").WithElements(Zone().Build()).Build();
+
+        AssertBuiltBodyMatches(
+            """{"name":"Val-fixed","elements":[{"kind":"Text","color":"#9F9F9FD9","text":"Zone A","fontSizePx":24,"normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""",
+            rowB);
+    }
+
+    // Equivalent only through the elements[].text and elements[].fontSizePx absentEqualsNull entries (#3511).
+    [Fact]
+    public void The_create_body_builder_matches_the_validation_box_body_that_sends_text_and_font_size_as_json_null()
+    {
+        var rowB = new CreateOverlayBodyBuilder()
+            .WithName("Ceil-fixed")
+            .WithElements(Zone().WithKind("Box").WithoutText().WithoutFontSizePx().Build())
+            .Build();
+
+        AssertBuiltBodyMatches(
+            """{"name":"Ceil-fixed","elements":[{"kind":"Box","color":"#9F9F9FD9","text":null,"fontSizePx":null,"normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""",
+            rowB);
+    }
+
+    [Fact]
+    public void The_create_body_builder_matches_the_mixed_kind_body_as_written_today()
+    {
+        var rowB = new CreateOverlayBodyBuilder()
+            .WithName("Branch3-fixed")
+            .WithElements(
+                new OverlayElementBodyBuilder().WithKind("Box").WithColor("#1565C0FF").WithoutText().At(0.1m, 0.1m).Sized(0.2m, 0.2m).WithoutFontSizePx().Build(),
+                new OverlayElementBodyBuilder().WithText("Second").At(0.2m, 0.2m).Sized(0.2m, 0.2m).WithFontSizePx(20).Build(),
+                new OverlayElementBodyBuilder().WithKind("Ellipse").WithColor("#2E7D32FF").WithoutText().At(0.3m, 0.3m).Sized(0.2m, 0.2m).WithoutFontSizePx().Build())
+            .Build();
+
+        AssertBuiltBodyMatches(
+            """{"name":"Branch3-fixed","elements":[{"kind":"Box","color":"#1565C0FF","normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2},{"kind":"Text","color":"#9F9F9FD9","text":"Second","normalizedX":0.2,"normalizedY":0.2,"normalizedWidth":0.2,"normalizedHeight":0.2,"fontSizePx":20},{"kind":"Ellipse","color":"#2E7D32FF","normalizedX":0.3,"normalizedY":0.3,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""",
+            rowB);
+    }
+
+    [Fact]
+    public void The_create_body_builder_with_a_null_element_carries_a_json_null_in_the_array()
+    {
+        var rowB = new CreateOverlayBodyBuilder().WithName("Geo-fixed").WithNullElement().Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe("""{"name":"Geo-fixed","elements":[null]}""");
+    }
 }
