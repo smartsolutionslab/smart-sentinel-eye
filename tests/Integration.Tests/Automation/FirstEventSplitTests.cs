@@ -132,14 +132,13 @@ public class FirstEventSplitTests(AspireFixture aspire, ITestOutputHelper output
 
     private static async Task DefineVariableAsync(HttpClient variables, string name)
     {
-        var definition = new DefineVariableBodyBuilder()
+        var defined = await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
             .WithName(name)
             .WithType("Number")
             .WithInitialValue("0")
             .WithTruthyLabel((string?)null)
             .WithFalsyLabel((string?)null)
-            .Build();
-        var defined = await variables.PostAsJsonAsync("/system-variables", definition);
+            .Build());
 
         defined.EnsureSuccessStatusCode();
     }
@@ -148,7 +147,7 @@ public class FirstEventSplitTests(AspireFixture aspire, ITestOutputHelper output
     {
         var name = $"split{Guid.NewGuid():N}"[..18];
 
-        var definition = new CreateRuleBodyBuilder()
+        var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", new CreateRuleBodyBuilder()
             .WithName(name)
             .WithTriggerSource("plc")
             .WithTriggerKind("PlcCycleStart")
@@ -158,8 +157,7 @@ public class FirstEventSplitTests(AspireFixture aspire, ITestOutputHelper output
             .WithValueExpression("100 - $.payload.cycleTime * 2")
             .WithOverlayIdentifier((Guid?)null)
             .WithDurationMs((int?)null)
-            .Build();
-        var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", definition);
+            .Build());
         created.EnsureSuccessStatusCode();
 
         var fetched = await rules.GetAsync($"/rules/{name}?fabId={Fab}");

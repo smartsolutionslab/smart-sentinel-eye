@@ -208,21 +208,19 @@ public class FirstPublishPerTypeTests(AspireFixture aspire, ITestOutputHelper ou
 
     private static async Task DefineVariableAsync(HttpClient variables, string name)
     {
-        var definition = new DefineVariableBodyBuilder()
+        var defined = await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
             .WithName(name)
             .WithType("Number")
             .WithInitialValue("0")
             .WithTruthyLabel((string?)null)
             .WithFalsyLabel((string?)null)
-            .Build();
-        var defined = await variables.PostAsJsonAsync("/system-variables", definition);
+            .Build());
 
         defined.EnsureSuccessStatusCode();
     }
 
-    private static Task ActivateVariableRuleAsync(HttpClient rules, string variable, string kind)
-    {
-        var definition = new CreateRuleBodyBuilder()
+    private static Task ActivateVariableRuleAsync(HttpClient rules, string variable, string kind) =>
+        ActivateAsync(rules, new CreateRuleBodyBuilder()
             .WithName($"pv{Guid.NewGuid():N}"[..18])
             .WithTriggerSource("plc")
             .WithTriggerKind(kind)
@@ -232,14 +230,10 @@ public class FirstPublishPerTypeTests(AspireFixture aspire, ITestOutputHelper ou
             .WithValueExpression("100 - $.payload.cycleTime * 2")
             .WithOverlayIdentifier((Guid?)null)
             .WithDurationMs((int?)null)
-            .Build();
+            .Build());
 
-        return ActivateAsync(rules, definition);
-    }
-
-    private static Task ActivateHighlightRuleAsync(HttpClient rules, Guid overlay, string kind)
-    {
-        var definition = new CreateRuleBodyBuilder()
+    private static Task ActivateHighlightRuleAsync(HttpClient rules, Guid overlay, string kind) =>
+        ActivateAsync(rules, new CreateRuleBodyBuilder()
             .WithName($"ph{Guid.NewGuid():N}"[..18])
             .WithTriggerSource("plc")
             .WithTriggerKind(kind)
@@ -249,10 +243,7 @@ public class FirstPublishPerTypeTests(AspireFixture aspire, ITestOutputHelper ou
             .WithValueExpression((string?)null)
             .WithOverlayIdentifier((Guid?)overlay)
             .WithDurationMs((int?)HighlightMs)
-            .Build();
-
-        return ActivateAsync(rules, definition);
-    }
+            .Build());
 
     private static async Task ActivateAsync(HttpClient rules, CreateRuleBody definition)
     {
