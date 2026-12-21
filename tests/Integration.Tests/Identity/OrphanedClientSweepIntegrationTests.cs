@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Infrastructure;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -79,7 +80,11 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
         try
         {
             using var munich = await MunichClientAsync();
-            var response = await RegisterDeviceAsync(munich, deviceIdentifier);
+            var registration = new RegisterDeviceBodyBuilder()
+                .WithDeviceType("plc")
+                .WithDeviceIdentifier(deviceIdentifier)
+                .Build();
+            var response = await IdentityRequests.RegisterDeviceAsync(munich, registration, Fab, null, cancellationToken);
 
             response.StatusCode.ShouldBe(
                 HttpStatusCode.Conflict, await aspire.DiagnoseAsync("identity", response));
@@ -158,7 +163,11 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
                 "a pass past the grace window must disable the orphan (spec 320 §2 US1)");
 
             using var munich = await MunichClientAsync();
-            var response = await RegisterDeviceAsync(munich, deviceIdentifier);
+            var registration = new RegisterDeviceBodyBuilder()
+                .WithDeviceType("plc")
+                .WithDeviceIdentifier(deviceIdentifier)
+                .Build();
+            var response = await IdentityRequests.RegisterDeviceAsync(munich, registration, Fab, null, cancellationToken);
             response.StatusCode.ShouldBe(
                 HttpStatusCode.Created,
                 "disabling the orphan must unblock #2728's replace path for the same identifier "
@@ -249,7 +258,11 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
         var cancellationToken = CancellationToken.None;
 
         using var munich = await MunichClientAsync();
-        var registered = await RegisterDeviceAsync(munich, deviceIdentifier);
+        var registration = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier(deviceIdentifier)
+            .Build();
+        var registered = await IdentityRequests.RegisterDeviceAsync(munich, registration, Fab, null, cancellationToken);
         registered.StatusCode.ShouldBe(
             HttpStatusCode.Created, await aspire.DiagnoseAsync("identity", registered));
 
@@ -365,15 +378,12 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
     private Task<HttpClient> MunichClientAsync() =>
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);
 
-    private static Task<HttpResponseMessage> RegisterDeviceAsync(HttpClient client, string deviceIdentifier) =>
-        client.PostAsJsonAsync($"/devices/register?fabId={Fab}", new { deviceType = "plc", deviceIdentifier });
-
     private static Task<HttpResponseMessage> EnrollKioskAsync(HttpClient client, string name) =>
         client.PostAsJsonAsync($"/kiosks/enroll?fabId={Fab}", new { name });
 
     /// <summary>
     /// Create-branch rotation (<c>If-None-Match: *</c>), mirroring
-    /// <see cref="RegisterDeviceAsync"/>/<see cref="EnrollKioskAsync"/> for
+    /// <see cref="IdentityRequests.RegisterDeviceAsync"/>/<see cref="EnrollKioskAsync"/> for
     /// webhook integrations — the recovery path #2797 is actually about.
     /// </summary>
     private static Task<HttpResponseMessage> RotateWebhookClientAsync(
