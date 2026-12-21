@@ -322,13 +322,12 @@ public class StrictSourceIngestIntegrationTests(AspireFixture aspire)
         await client.DisconnectAsync();
     }
 
-    private static string Payload(string kind) => JsonSerializer.Serialize(new
-    {
-        eventId = Guid.CreateVersion7(),
-        kind,
-        occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-        payload = new { note = $"spec 269 strict-mode MQTT probe {kind}" },
-    });
+    private static string Payload(string kind) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(Guid.CreateVersion7())
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
+        .WithNote($"spec 269 strict-mode MQTT probe {kind}")
+        .Build());
 
     private Task<HttpClient> BerlinClientAsync() =>
         aspire.CreateAuthenticatedClientAsync(ResourceName, BerlinOperator, BerlinOperatorPassword);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Builders.Automation;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
@@ -122,13 +123,12 @@ public class FirstEventSplitTests(AspireFixture aspire, ITestOutputHelper output
         return body.TryGetProperty("value", out var value) && value.GetString() == "80";
     }
 
-    private static string PayloadWith(Guid identifier) => JsonSerializer.Serialize(new
-    {
-        eventId = identifier,
-        kind = "PlcCycleStart",
-        occurredAt = DateTimeOffset.UtcNow,
-        payload = new { cycleTime = 10 },
-    });
+    private static string PayloadWith(Guid identifier) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(identifier)
+        .WithKind("PlcCycleStart")
+        .WithOccurredAt(DateTimeOffset.UtcNow)
+        .WithCycleTime(10)
+        .Build());
 
     private static async Task DefineVariableAsync(HttpClient variables, string name)
     {

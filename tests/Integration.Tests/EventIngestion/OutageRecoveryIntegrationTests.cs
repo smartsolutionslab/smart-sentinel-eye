@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -248,11 +249,10 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         await client.DisconnectAsync();
     }
 
-    private static string Payload(string kind) => JsonSerializer.Serialize(new
-    {
-        eventId = Guid.CreateVersion7(),
-        kind,
-        occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-        payload = new { note = "spec 020 outage recovery" },
-    });
+    private static string Payload(string kind) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(Guid.CreateVersion7())
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
+        .WithNote("spec 020 outage recovery")
+        .Build());
 }
