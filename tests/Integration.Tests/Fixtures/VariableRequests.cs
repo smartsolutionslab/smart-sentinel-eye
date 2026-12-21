@@ -21,8 +21,8 @@ internal static class VariableRequests
     internal static string UniqueName() => $"v{Guid.NewGuid():N}"[..12];
 
     /// <summary>
-    /// Sends the definition and returns the response unchecked: the copies this replaces check
-    /// it in different ways, so each call site asserts the outcome it is about.
+    /// Sends the definition and returns the response unchecked:
+    /// each call site asserts the outcome it is about.
     /// </summary>
     internal static Task<HttpResponseMessage> DefineAsync(
         HttpClient client,
