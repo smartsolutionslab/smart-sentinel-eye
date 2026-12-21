@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Automation;
@@ -155,18 +156,18 @@ public class RuleFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncLif
     private async Task<HttpClient> ClientFor(string username, string password) =>
         await aspire.CreateAuthenticatedClientAsync("automation", username, password);
 
-    private static object RuleBody(string name) => new
-    {
-        name,
-        triggerSource = "plc",
-        triggerKind = "PlcCycleStart",
-        predicate = "$.payload.cycleTime <= 30",
-        actionType = "SetVariableValue",
-        variableName = "oeeLine1",
-        valueExpression = "100 - $.payload.cycleTime * 2",
-        overlayIdentifier = (Guid?)null,
-        durationMs = (int?)null,
-    };
+    private static CreateRuleBody RuleBody(string name) =>
+        new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName("oeeLine1")
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
 
     private static string UniqueName() => $"r-{Guid.NewGuid():N}"[..12];
 

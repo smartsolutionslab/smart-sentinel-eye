@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -589,17 +591,14 @@ public class AcceptToDecideLatencyTests(AspireFixture aspire, ITestOutputHelper 
     private async Task DefineVariableAsync(
         HttpClient variables, string name, CancellationToken cancellationToken)
     {
-        using var defined = await variables.PostAsJsonAsync(
-            "/system-variables",
-            new
-            {
-                name,
-                type = "Number",
-                initialValue = "0",
-                truthyLabel = (string?)null,
-                falsyLabel = (string?)null,
-            },
-            cancellationToken);
+        var definition = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue("0")
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+        using var defined = await variables.PostAsJsonAsync("/system-variables", definition, cancellationToken);
 
         defined.EnsureSuccessStatusCode();
         definedVariables.Add(name);
@@ -619,21 +618,18 @@ public class AcceptToDecideLatencyTests(AspireFixture aspire, ITestOutputHelper 
     private async Task ActivateRuleAsync(
         HttpClient rules, string name, string variable, string triggerKind, CancellationToken cancellationToken)
     {
-        using var created = await rules.PostAsJsonAsync(
-            $"/rules?fabId={Fab}",
-            new
-            {
-                name,
-                triggerSource = "plc",
-                triggerKind,
-                predicate = "$.payload.cycleTime <= 30",
-                actionType = "SetVariableValue",
-                variableName = variable,
-                valueExpression = "100 - $.payload.cycleTime * 2",
-                overlayIdentifier = (Guid?)null,
-                durationMs = (int?)null,
-            },
-            cancellationToken);
+        var definition = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind(triggerKind)
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName(variable)
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+        using var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", definition, cancellationToken);
 
         created.StatusCode.ShouldBe(
             HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));

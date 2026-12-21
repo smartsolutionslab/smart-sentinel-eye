@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Automation;
@@ -204,19 +205,22 @@ public class RuleLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetim
         aspire.DiagnoseAsync("automation", response);
 
     private static Task<HttpResponseMessage> CreateAsync(
-        HttpClient rules, string name, string predicate = "$.payload.cycleTime <= 30") =>
-        rules.PostAsJsonAsync("/rules?fabId=munich", new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate,
-            actionType = "SetVariableValue",
-            variableName = "oeeLine1",
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+        HttpClient rules, string name, string predicate = "$.payload.cycleTime <= 30")
+    {
+        var body = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate(predicate)
+            .WithActionType("SetVariableValue")
+            .WithVariableName("oeeLine1")
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+
+        return rules.PostAsJsonAsync("/rules?fabId=munich", body);
+    }
 
     private static async Task<JsonElement> ReadAsync(HttpClient rules, string name)
     {

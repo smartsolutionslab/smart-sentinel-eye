@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Automation.Domain.Rule;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
@@ -96,18 +97,18 @@ public class CrossFabEvaluationIntegrationTests(AspireFixture aspire) : IAsyncLi
         using var rules = await aspire.CreateAdminClientAsync("automation");
         var name = UniqueName();
 
-        var created = await rules.PostAsJsonAsync($"/rules?fabId=munich", new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = "oeeLine1",
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+        var body = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName("oeeLine1")
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+        var created = await rules.PostAsJsonAsync($"/rules?fabId=munich", body);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(created));
 
         await using var context = await aspire.CreateAutomationDbContextAsync();
@@ -134,19 +135,19 @@ public class CrossFabEvaluationIntegrationTests(AspireFixture aspire) : IAsyncLi
         using var rules = await aspire.CreateAdminClientAsync("automation");
         var name = UniqueName();
 
+        var body = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName("oeeLine1")
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
         // No ?fabId= — deliberately.
-        var created = await rules.PostAsJsonAsync("/rules", new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = "oeeLine1",
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+        var created = await rules.PostAsJsonAsync("/rules", body);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(created));
 
         await using var context = await aspire.CreateAutomationDbContextAsync();
@@ -282,8 +283,10 @@ public class CrossFabEvaluationIntegrationTests(AspireFixture aspire) : IAsyncLi
 
         using var rules = await aspire.CreateAdminClientAsync("automation");
 
-        var refused = await rules.PostAsJsonAsync(
-            $"/rules/{foreign}/dry-run", new { sampleEvent = "{\"payload\":{\"cycleTime\":27}}" });
+        var dryRunBody = new DryRunRuleBodyBuilder()
+            .WithSampleEvent("{\"payload\":{\"cycleTime\":27}}")
+            .Build();
+        var refused = await rules.PostAsJsonAsync($"/rules/{foreign}/dry-run", dryRunBody);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
