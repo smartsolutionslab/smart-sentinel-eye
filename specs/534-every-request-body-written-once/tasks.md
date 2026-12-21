@@ -633,7 +633,8 @@ and Fixtures.
   Depends on T080.
 - [x] **T082** [P] [US3] (backend-engineer) **Builders and row B.** The define wire file lists `initialValue`, `truthyLabel` and
   `falsyLabel` as N3. **Gate**: E3 green, and E4 holds. Depends on T081.
-- [x] **T083** [P] [US3] (backend-engineer) **`VariableRequests.DefineAsync`** as the family helper.
+- [ ] **T083** [P] [US3] (backend-engineer) **`VariableRequests.DefineAsync`** as the family helper.
+  - *Delivered differently: `TwoPlaceholdersInOneLabelTests.DefineAsync` and `ResolveOverlayTextTests.DefineNumberAsync` stay private, because each fuses its send and check into one inventory statement (E1/§5.2). Only their bodies became builder calls.*
   - Write E6 for the three `DefineAsync` copies, the two `DefineNumberAsync` copies, and the five `DefineVariableAsync`
     copies, all of which are in `Automation/`.
   - Move only the `SystemVariables/` copies here. S9 and S10 move the rest. The three CI-excluded `DefineVariableAsync`
@@ -670,7 +671,8 @@ and Fixtures.
     (S8).
 
   Depends on T090.
-- [x] **T092** [US3] (backend-engineer) **Migrate** `Automation/**`, except `FirstEventSplitTests.cs:123`.
+- [ ] **T092** [US3] (backend-engineer) **Migrate** `Automation/**`, except `FirstEventSplitTests.cs:123`.
+  - *Delivered differently: owner decision (B) on #3493 is a recorded D9 exception. `FirstPublishPerTypeTests.ActivateAsync` takes `CreateRuleBody` instead of `dynamic`, because the `dynamic` read would throw on the record.*
   - In the three Measurement files (plan *Tests CI never runs*), only body expressions change. Their `DefineVariableAsync`
     copies stay (R-9).
   - `RuleFabResolutionIntegrationTests.cs:63` keeps its client and query.
@@ -735,7 +737,7 @@ ServiceDefaults, AuditObservability and Fixtures.
   - **Gate**: E1 byte-identical, and E2 holds. Lower the three allow-lists.
   - Depends on T103.
 - [ ] **T105** [US4] (backend-engineer) **End-state checks**:
-  - *Delivered differently: SC-003 does not hold literally. The remaining private copies, all with builder bodies, are listed with their recorded reasons in PR #3505's body and on #3493.*
+  - *Delivered differently: SC-003 does not hold literally, and SC-006 does not either. SC-003: the remaining private copies, all with builder bodies, are listed with their recorded reasons in S11's PR body (T107). SC-006: two files fall outside its paths, `.claude/commands/next-issue.md` and the extra `ci.yml` lines, and both landed with S0 (#3507).*
   - `grep -rn "not yet migrated" tests/Architecture.Tests/IntegrationRequestBodyAllowList.*.cs` is empty;
   - SC-003: every family listed there has 0 private copies, except the four R-9 copies, each with a builder body;
   - SC-006: `git diff --stat <S0's base>..HEAD` touches only the paths SC-006 names.
