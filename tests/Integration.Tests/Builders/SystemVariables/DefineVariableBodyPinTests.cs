@@ -186,4 +186,50 @@ public sealed class DefineVariableBodyPinTests
                 "\"truthyLabel\":\"Running\",\"falsyLabel\":\"Stopped\"}");
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
+
+    [Fact]
+    public void The_define_body_without_the_label_members_as_written_today_omits_both_labels()
+    {
+        var name = "v-fixed";
+
+        // Row A: tests/Integration.Tests/AuditObservability/CrossFabReadGuardIntegrationTests.cs:466 at the base (22f4b376).
+        var rowA = new { name, type = "Number", initialValue = "1" };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"v-fixed","type":"Number","initialValue":"1"}""");
+
+        var rowB = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue("1")
+            .Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
+
+    [Fact]
+    public void The_define_body_with_null_labels_and_no_initial_value_as_written_today_omits_the_initial_value()
+    {
+        var name = "v-fixed";
+
+        // Row A: tests/Integration.Tests/AuditObservability/IngestSpanMeasurement.cs:241 at the base (22f4b376).
+        var rowA = new
+        {
+            name,
+            type = "Number",
+            truthyLabel = (string?)null,
+            falsyLabel = (string?)null,
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"v-fixed","type":"Number","truthyLabel":null,"falsyLabel":null}""");
+
+        var rowB = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue((string?)null)
+            .Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
+    }
 }
