@@ -1,0 +1,1 @@
+{"method":"POST","path":"/rules","absentEqualsNull":["variableName","valueExpression","overlayIdentifier","durationMs","wallIdentifier","sceneTarget","targetLayoutIdentifier"],"verbatim":[]}
