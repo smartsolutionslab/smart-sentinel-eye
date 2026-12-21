@@ -94,7 +94,7 @@ public sealed class EditOverlayDraftBodyPinTests
     private static readonly WireRules Rules = WireRulesReader.Read("OverlayDesigner/EditOverlayDraftBody.wire.json");
 
     private static void AssertBuiltBodyMatches(string rowA, EditOverlayDraftBody rowB) =>
-        WirePin.AssertEquivalent(JsonDocument.Parse(rowA).RootElement, rowB, Rules);
+        CanonicalJson.AreEquivalent(rowA, JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web), Rules).ShouldBeTrue();
 
     private static OverlayElementBodyBuilder Label(string text) => new OverlayElementBodyBuilder().WithText(text);
 
@@ -123,9 +123,23 @@ public sealed class EditOverlayDraftBodyPinTests
     {
         var rowB = new EditOverlayDraftBodyBuilder()
             .WithElements(
-                new OverlayElementBodyBuilder().WithKind("Ellipse").WithColor("#2E7D32FF").WithoutText().At(0.3m, 0.3m).Sized(0.2m, 0.2m).WithoutFontSizePx().Build(),
+                new OverlayElementBodyBuilder()
+                    .WithKind("Ellipse")
+                    .WithColor("#2E7D32FF")
+                    .WithoutText()
+                    .At(0.3m, 0.3m)
+                    .Sized(0.2m, 0.2m)
+                    .WithoutFontSizePx()
+                    .Build(),
                 Label("Zone A").Build(),
-                new OverlayElementBodyBuilder().WithKind("Box").WithColor("#1565C0FF").WithoutText().At(0.1m, 0.1m).Sized(0.2m, 0.2m).WithoutFontSizePx().Build())
+                new OverlayElementBodyBuilder()
+                    .WithKind("Box")
+                    .WithColor("#1565C0FF")
+                    .WithoutText()
+                    .At(0.1m, 0.1m)
+                    .Sized(0.2m, 0.2m)
+                    .WithoutFontSizePx()
+                    .Build())
             .Build();
 
         AssertBuiltBodyMatches(
