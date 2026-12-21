@@ -119,7 +119,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new AuthorizeApiBodyBuilder().WithoutPassword().Build());
+            new AuthorizeStreamBodyBuilder().WithPath("").WithAction("api").WithoutPassword().Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }
@@ -133,7 +133,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new AuthorizeApiBodyBuilder().WithPassword(aspire.MediaMtxApiSecret).Build());
+            new AuthorizeStreamBodyBuilder().WithPath("").WithAction("api").WithPassword(aspire.MediaMtxApiSecret).Build());
 
         await AssertStatusAsync(response, HttpStatusCode.OK);
     }
@@ -150,7 +150,7 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new AuthorizeApiBodyBuilder().WithPassword(token).Build());
+            new AuthorizeStreamBodyBuilder().WithPath("").WithAction("api").WithPassword(token).Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }

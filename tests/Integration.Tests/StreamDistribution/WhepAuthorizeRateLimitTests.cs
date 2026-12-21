@@ -425,7 +425,8 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
         list.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         var kioskLatency = await aspire.StreamDistribution.PostAsJsonAsync(
-            "/streams/kiosk-latency", KioskLatencyBodyBuilder.Build());
+            "/streams/kiosk-latency",
+            new KioskLatencyBodyBuilder().Build());
         kioskLatency.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 

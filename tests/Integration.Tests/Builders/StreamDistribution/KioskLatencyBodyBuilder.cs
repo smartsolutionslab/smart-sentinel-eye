@@ -1,9 +1,16 @@
-using System.Text.Json.Nodes;
-
 namespace SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 
-/// <summary>The wire shape of <c>POST /streams/kiosk-latency</c>: an empty object.</summary>
-internal static class KioskLatencyBodyBuilder
+internal sealed class KioskLatencyBodyBuilder
 {
-    public static JsonObject Build() => [];
+    private string? measurement;
+    private Guid? camera;
+    private double? elapsedMilliseconds;
+
+    public KioskLatencyBodyBuilder WithMeasurement(string measurement) { this.measurement = measurement; return this; }
+
+    public KioskLatencyBodyBuilder WithCamera(Guid camera) { this.camera = camera; return this; }
+
+    public KioskLatencyBodyBuilder WithElapsedMilliseconds(double elapsedMilliseconds) { this.elapsedMilliseconds = elapsedMilliseconds; return this; }
+
+    public KioskLatencyBody Build() => new(measurement, camera, elapsedMilliseconds);
 }

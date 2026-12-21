@@ -20,7 +20,7 @@ public sealed class KioskLatencyBodyPinTests
     {
         var rowA = new { };
 
-        var rowB = KioskLatencyBodyBuilder.Build();
+        var rowB = new KioskLatencyBodyBuilder().Build();
 
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/KioskLatencyBody.wire.json"));
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));

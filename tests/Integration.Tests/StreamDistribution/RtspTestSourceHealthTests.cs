@@ -100,7 +100,8 @@ public class RtspTestSourceHealthTests(AspireFixture aspire) : IAsyncLifetime
     private static async Task<Guid> RegisterAsync(HttpClient client, string name, string rtspUrl)
     {
         var response = await client.PostAsJsonAsync(
-            "/cameras", new RegisterCameraBodyBuilder().WithName(name).WithRtspUrl(rtspUrl).Build());
+            "/cameras",
+            new RegisterCameraBodyBuilder().WithName(name).WithRtspUrl(rtspUrl).Build());
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Guid>();
     }
