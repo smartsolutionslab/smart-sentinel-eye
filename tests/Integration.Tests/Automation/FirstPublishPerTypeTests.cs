@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
@@ -219,39 +220,45 @@ public class FirstPublishPerTypeTests(AspireFixture aspire, ITestOutputHelper ou
         defined.EnsureSuccessStatusCode();
     }
 
-    private static Task ActivateVariableRuleAsync(HttpClient rules, string variable, string kind) =>
-        ActivateAsync(rules, new
-        {
-            name = $"pv{Guid.NewGuid():N}"[..18],
-            triggerSource = "plc",
-            triggerKind = kind,
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = variable,
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
-
-    private static Task ActivateHighlightRuleAsync(HttpClient rules, Guid overlay, string kind) =>
-        ActivateAsync(rules, new
-        {
-            name = $"ph{Guid.NewGuid():N}"[..18],
-            triggerSource = "plc",
-            triggerKind = kind,
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "HighlightOverlay",
-            variableName = (string?)null,
-            valueExpression = (string?)null,
-            overlayIdentifier = (Guid?)overlay,
-            durationMs = (int?)HighlightMs,
-        });
-
-    private static async Task ActivateAsync(HttpClient rules, dynamic definition)
+    private static Task ActivateVariableRuleAsync(HttpClient rules, string variable, string kind)
     {
-        string name = definition.name;
+        var definition = new CreateRuleBodyBuilder()
+            .WithName($"pv{Guid.NewGuid():N}"[..18])
+            .WithTriggerSource("plc")
+            .WithTriggerKind(kind)
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName(variable)
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
 
-        var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", (object)definition);
+        return ActivateAsync(rules, definition);
+    }
+
+    private static Task ActivateHighlightRuleAsync(HttpClient rules, Guid overlay, string kind)
+    {
+        var definition = new CreateRuleBodyBuilder()
+            .WithName($"ph{Guid.NewGuid():N}"[..18])
+            .WithTriggerSource("plc")
+            .WithTriggerKind(kind)
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("HighlightOverlay")
+            .WithVariableName((string?)null)
+            .WithValueExpression((string?)null)
+            .WithOverlayIdentifier((Guid?)overlay)
+            .WithDurationMs((int?)HighlightMs)
+            .Build();
+
+        return ActivateAsync(rules, definition);
+    }
+
+    private static async Task ActivateAsync(HttpClient rules, CreateRuleBody definition)
+    {
+        var name = definition.Name;
+
+        var created = await rules.PostAsJsonAsync($"/rules?fabId={Fab}", definition);
         created.EnsureSuccessStatusCode();
 
         var fetched = await rules.GetAsync($"/rules/{name}?fabId={Fab}");
