@@ -805,3 +805,71 @@ test('if-match-value and poll-count together keep a retried revoke register', ()
 
   assert.equal(outcomeOf(result, alpha), 'register');
 });
+
+// A wire file names a member inside an array as the C# pins do: `tiles[].overlayIdentifier`.
+function wireDirectoryOf(wire) {
+  const directory = freshDirectory();
+  writeFileSync(path.join(directory, 'Tiles.wire.json'), JSON.stringify({ method: 'POST', path: '/layouts', ...wire }));
+  return directory;
+}
+
+const tiled = (...tiles) => request({ body: { name: 'wall', tiles } });
+
+function compareTiles(wire, baseTiles, sliceTiles) {
+  return compare(
+    { requests: { [alpha]: [tiled(...baseTiles)] } },
+    { requests: { [alpha]: [tiled(...sliceTiles)] } },
+    { wireDirectory: wireDirectoryOf(wire) },
+  );
+}
+
+test('an absent member against null inside an array element is allowed when the wire file lists it with []', () => {
+  const result = compareTiles(
+    { absentEqualsNull: ['tiles[].overlayIdentifier'] },
+    [{ camera: 'a' }, { camera: 'b' }],
+    [{ camera: 'a', overlayIdentifier: null }, { camera: 'b' }],
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+  assert.equal(result.exitCode, 0);
+});
+
+test('the allowed difference inside an array element is named by its wire file path', () => {
+  const result = compareTiles(
+    { absentEqualsNull: ['tiles[].overlayIdentifier'] },
+    [{ camera: 'a' }],
+    [{ camera: 'a', overlayIdentifier: null }],
+  );
+
+  assert.deepEqual(differencesOf(result, alpha), ['POST /layouts: tiles[].overlayIdentifier: absent against null']);
+});
+
+test('members sent in another order inside a verbatim member of an array element are different', () => {
+  const result = compareTiles(
+    { verbatim: ['tiles[].payload'] },
+    [{ camera: 'a', payload: { a: 1, b: 2 } }],
+    [{ camera: 'a', payload: { b: 2, a: 1 } }],
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an absent member against null at a top-level member the wire file lists is allowed', () => {
+  const result = compare(
+    { requests: { [alpha]: [request({ body: { name: 'wall' } })] } },
+    { requests: { [alpha]: [request({ body: { name: 'wall', grid: null } })] } },
+    { wireDirectory: wireDirectoryOf({ absentEqualsNull: ['grid'] }) },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+});
+
+test('an absent member against null inside an array element the wire file does not list is different', () => {
+  const result = compareTiles(
+    { absentEqualsNull: ['tiles[].overlayIdentifier'] },
+    [{ camera: 'a' }],
+    [{ camera: 'a', note: null }],
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
