@@ -86,7 +86,7 @@ export function lineDiff(base, slice) {
 }
 
 function normalise(node, wire, memberPath) {
-  if (Array.isArray(node)) return node.map((item) => normalise(item, wire, memberPath));
+  if (Array.isArray(node)) return node.map((item) => normalise(item, wire, `${memberPath}[]`));
   if (!(node instanceof Members)) return node;
 
   const kept = [];
@@ -109,7 +109,7 @@ function describeBody(base, slice, wire, memberPath, differences) {
       else if (!wire.verbatim.has(here)) describeBody(base.get(name), slice.get(name), wire, here, differences);
     }
   } else if (Array.isArray(base) && Array.isArray(slice)) {
-    base.forEach((item, index) => describeBody(item, slice[index], wire, memberPath, differences));
+    base.forEach((item, index) => describeBody(item, slice[index], wire, `${memberPath}[]`, differences));
   }
 }
 
