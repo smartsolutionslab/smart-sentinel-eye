@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 using Xunit.Abstractions;
@@ -286,14 +287,14 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
 
     private static async Task DefineVariableAsync(HttpClient variables, string name, string initial)
     {
-        var defined = await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = initial,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        var body = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue(initial)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+        var defined = await VariableRequests.DefineAsync(variables, body, "/system-variables", CancellationToken.None);
 
         defined.EnsureSuccessStatusCode();
     }

@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 
@@ -102,7 +104,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         TaskCompletionSource<WallSceneChangedHubMessage> framed = new();
         await using var kiosk = await ListenForWallSceneChangedAsync(wall, framed);
 
-        var ingested = await IngestManualAsync(events, kind, new { line = 3 });
+        var ingested = await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3));
         ingested.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(ingested));
 
         var state = await WaitForShowingAsync(layouts, wall, b);
@@ -136,7 +138,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         var kind = UniqueKind();
 
         await ActivateSwitchWallSceneRuleAsync(rules, UniqueRuleName(), kind, wall, "Next", null);
-        (await IngestManualAsync(events, kind, new { line = 3 })).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
 
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull();
     }
@@ -155,13 +157,13 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         var kind = UniqueKind();
         await ActivateSwitchWallSceneRuleAsync(rules, UniqueRuleName(), kind, wall, "Layout", b);
 
-        (await IngestManualAsync(events, kind, new { line = 3 })).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull();
 
         await SwitchAsync(layouts, wall, await WallVersionAsync(layouts, wall), new { target = "layout", layout = a });
         (await ReadWallAsync(layouts, wall)).GetProperty("showing").GetGuid().ShouldBe(a);
 
-        (await IngestManualAsync(events, kind, new { line = 3 })).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull(
             "the rule firing again must win back over the earlier manual switch (PD-1)");
     }
@@ -178,7 +180,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         var kind = UniqueKind();
         await ActivateSwitchWallSceneRuleAsync(rules, UniqueRuleName(), kind, wall, "Layout", b);
 
-        (await IngestManualAsync(events, kind, new { line = 3 })).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
         (await WaitForShowingAsync(layouts, wall, b)).ShouldNotBeNull();
 
         var manual = await SwitchAsync(
@@ -212,7 +214,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         var version = await WallVersionAsync(layouts, wall);
 
         var manual = SwitchAsync(layouts, wall, version, new { target = "layout", layout = b });
-        var ingest = IngestManualAsync(events, kind, new { line = 3 });
+        var ingest = IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3));
         await Task.WhenAll(manual, ingest);
 
         // Let whichever ordering happened settle — the rule side is at least
@@ -323,7 +325,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
             rules, UniqueRuleName(), kind, wall, "Layout", b, fab: "dresden");
         await ActivateSetVariableRuleAsync(rules, UniqueRuleName(), kind, control, fab: "dresden");
 
-        (await IngestManualAsync(events, kind, new { line = 3 }, fab: "dresden")).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3), fab: "dresden")).EnsureSuccessStatusCode();
 
         var observed = await WaitForVariableAsync(variables, control, "1");
         observed.ShouldBe("1", "the control effect never arrived, so this case establishes nothing");
@@ -375,7 +377,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         // c is never a scene of this wall.
         await ActivateSwitchWallSceneRuleAsync(rules, UniqueRuleName(), kind, wall, "Layout", c);
 
-        (await IngestManualAsync(events, kind, new { line = 3 })).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
         await PollForAuditCountAtLeastAsync("WallSceneSwitchRequestedV1", wall, atLeast: 1);
         await Task.Delay(TimeSpan.FromSeconds(2));
 
@@ -397,7 +399,7 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
 
         await ActivateSwitchWallSceneRuleAsync(rules, UniqueRuleName(), kind, wall, "Layout", b);
 
-        (await IngestManualAsync(events, kind, new { line = 3 })).EnsureSuccessStatusCode();
+        (await IngestManualAsync(events, kind, new IngestManualEventBodyBuilder().WithLine(3))).EnsureSuccessStatusCode();
         await PollForAuditCountAtLeastAsync("WallSceneSwitchRequestedV1", wall, atLeast: 1);
         await Task.Delay(TimeSpan.FromSeconds(2));
 
@@ -407,29 +409,8 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
 
     // ---- arranging: layouts / walls (mirrors WallEndpointsTests) ---------------
 
-    private async Task<Guid> PublishedLayoutAsync(HttpClient layouts, string fab = "munich")
-    {
-        var name = $"W296-{Guid.NewGuid():N}"[..16];
-        var camera = await LayoutRequests.RegisterCameraAsync(aspire, fab);
-
-        var created = await layouts.PostAsJsonAsync(
-            "/layouts" + (fab == "munich" ? "" : $"?fabId={fab}"), new
-            {
-                name,
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[]
-                {
-                    new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-                },
-            });
-        created.EnsureSuccessStatusCode();
-        var layoutIdentifier = await created.Content.ReadFromJsonAsync<Guid>();
-
-        var published = await LayoutRequests.PostAsync(layouts, layoutIdentifier, "revisions/1/publish");
-        published.EnsureSuccessStatusCode();
-
-        return layoutIdentifier;
-    }
+    private Task<Guid> PublishedLayoutAsync(HttpClient layouts, string fab = "munich") =>
+        LayoutRequests.PublishedLayoutAsync(aspire, layouts, "W296", fab, CancellationToken.None);
 
     private static async Task RevertToDraftAsync(HttpClient layouts, Guid layoutIdentifier)
     {
@@ -437,15 +418,9 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         reverted.EnsureSuccessStatusCode();
     }
 
-    private static Task<HttpResponseMessage> CreateWallAsync(
-        HttpClient layouts, string name, IReadOnlyList<Guid> scenes)
-    {
-        return layouts.PostAsJsonAsync("/walls", new { name, scenes });
-    }
-
     private static async Task<Guid> CreateWallReturningIdAsync(HttpClient layouts, IReadOnlyList<Guid> scenes)
     {
-        var created = await CreateWallAsync(layouts, UniqueWallName(), scenes);
+        var created = await LayoutRequests.CreateWallAsync(layouts, UniqueWallName(), scenes, null, CancellationToken.None);
         created.EnsureSuccessStatusCode();
         return await created.Content.ReadFromJsonAsync<Guid>();
     }
@@ -574,30 +549,33 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
     // ---- arranging: event ingestion ----------------------------------------------
 
     private static Task<HttpResponseMessage> IngestManualAsync(
-        HttpClient events, string kind, object payload, string? fab = null)
+        HttpClient events, string kind, IngestManualEventBodyBuilder payload, string? fab = null)
     {
-        var path = fab is null ? "/events/manual" : $"/events/manual?fabId={fab}";
-        return events.PostAsJsonAsync(path, new
-        {
-            deviceId = "spec296-device",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload,
-        });
+        var body = payload
+            .WithDeviceId("spec296-device")
+            .WithKind(kind)
+            .WithOccurredAt(DateTimeOffset.UtcNow)
+            .Build();
+
+        return EventRequests.IngestManualAsync(events, body, fab, null, CancellationToken.None);
     }
 
     // ---- arranging: system variables (US2-8's control effect) --------------------
 
     private static async Task DefineVariableAsync(HttpClient variables, string name, string initial)
     {
-        var defined = await variables.PostAsJsonAsync("/system-variables?fabId=dresden", new
-        {
-            name,
-            type = "Number",
-            initialValue = initial,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        var body = new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue(initial)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build();
+        var defined = await VariableRequests.DefineAsync(
+            variables,
+            body,
+            "/system-variables?fabId=dresden",
+            CancellationToken.None);
 
         defined.EnsureSuccessStatusCode();
     }
@@ -639,8 +617,11 @@ public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLif
         using var identity = await aspire.CreateAdminClientAsync("identity");
         var name = $"t296-rule-{Guid.CreateVersion7():N}";
 
-        var enrolled = await identity.PostAsJsonAsync(
-            "/kiosks/enroll?fabId=munich", new { name });
+        var enrolled = await IdentityRequests.EnrollKioskAsync(
+            identity,
+            name,
+            "munich",
+            CancellationToken.None);
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(enrolled));
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
