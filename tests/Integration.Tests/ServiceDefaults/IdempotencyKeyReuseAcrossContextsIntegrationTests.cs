@@ -1,5 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
+using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
@@ -149,18 +153,17 @@ public class IdempotencyKeyReuseAcrossContextsIntegrationTests(AspireFixture asp
     {
         HttpRequestMessage request = new(HttpMethod.Post, "/rules")
         {
-            Content = JsonContent.Create(new
-            {
-                name,
-                triggerSource = "plc",
-                triggerKind = "PlcCycleStart",
-                predicate = "$.payload.cycleTime <= 30",
-                actionType = "SetVariableValue",
-                variableName = "oeeLine1",
-                valueExpression = "100 - $.payload.cycleTime * 2",
-                overlayIdentifier = (Guid?)null,
-                durationMs = (int?)null,
-            }),
+            Content = JsonContent.Create(new CreateRuleBodyBuilder()
+                .WithName(name)
+                .WithTriggerSource("plc")
+                .WithTriggerKind("PlcCycleStart")
+                .WithPredicate("$.payload.cycleTime <= 30")
+                .WithActionType("SetVariableValue")
+                .WithVariableName("oeeLine1")
+                .WithValueExpression("100 - $.payload.cycleTime * 2")
+                .WithOverlayIdentifier((Guid?)null)
+                .WithDurationMs((int?)null)
+                .Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
@@ -171,15 +174,11 @@ public class IdempotencyKeyReuseAcrossContextsIntegrationTests(AspireFixture asp
     {
         HttpRequestMessage request = new(HttpMethod.Post, "/layouts")
         {
-            Content = JsonContent.Create(new
-            {
-                name,
-                grid = new { rows = 1, cols = 1 },
-                tiles = new[]
-                {
-                    new { cameraIdentifier = camera, overlayIdentifier = (Guid?)null, row = 0, col = 0 },
-                },
-            }),
+            Content = JsonContent.Create(new CreateLayoutBodyBuilder()
+                .WithName(name)
+                .WithGrid(1, 1)
+                .WithTiles(new LayoutTileBodyBuilder().WithCamera(camera).At(0, 0).Build())
+                .Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
@@ -190,7 +189,7 @@ public class IdempotencyKeyReuseAcrossContextsIntegrationTests(AspireFixture asp
     {
         HttpRequestMessage request = new(HttpMethod.Post, "/walls")
         {
-            Content = JsonContent.Create(new { name, scenes }),
+            Content = JsonContent.Create(new CreateWallBodyBuilder().WithName(name).WithScenes([.. scenes]).Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
@@ -201,7 +200,7 @@ public class IdempotencyKeyReuseAcrossContextsIntegrationTests(AspireFixture asp
     {
         HttpRequestMessage request = new(HttpMethod.Post, "/overlays")
         {
-            Content = JsonContent.Create(new { name, elements = new[] { SampleLabelBody() } }),
+            Content = JsonContent.Create(new CreateOverlayBodyBuilder().WithName(name).WithElements(SampleLabelBody()).Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
@@ -212,31 +211,27 @@ public class IdempotencyKeyReuseAcrossContextsIntegrationTests(AspireFixture asp
     {
         HttpRequestMessage request = new(HttpMethod.Post, "/system-variables")
         {
-            Content = JsonContent.Create(new
-            {
-                name,
-                type = "Number",
-                initialValue = "1",
-                truthyLabel = (string?)null,
-                falsyLabel = (string?)null,
-            }),
+            Content = JsonContent.Create(new DefineVariableBodyBuilder()
+                .WithName(name)
+                .WithType("Number")
+                .WithInitialValue("1")
+                .WithTruthyLabel((string?)null)
+                .WithFalsyLabel((string?)null)
+                .Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
         return request;
     }
 
-    private static object SampleLabelBody() => new
-    {
-        kind = "Text",
-        color = "#9F9F9FD9",
-        text = "Spec 302",
-        normalizedX = 0.5m,
-        normalizedY = 0.05m,
-        normalizedWidth = 0.3m,
-        normalizedHeight = 0.08m,
-        fontSizePx = 48,
-    };
+    private static OverlayElementBody SampleLabelBody() => new OverlayElementBodyBuilder()
+        .WithKind("Text")
+        .WithColor("#9F9F9FD9")
+        .WithText("Spec 302")
+        .At(0.5m, 0.05m)
+        .Sized(0.3m, 0.08m)
+        .WithFontSizePx(48)
+        .Build();
 
     /// <summary>Creates and publishes a one-tile layout, for a wall's scene list.</summary>
     private Task<Guid> PublishedLayoutAsync(HttpClient layouts) =>

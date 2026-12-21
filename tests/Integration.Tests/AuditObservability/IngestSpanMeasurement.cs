@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -238,13 +239,13 @@ public static class IngestSpanMeasurement
         // because the next write's If-Match would carry a version that never
         // came to exist. Defining without a value means every write below is a
         // real change.
-        var defined = await variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        }, cancellationToken);
+        var defined = await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("Number")
+            .WithInitialValue((string?)null)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build(), cancellationToken);
 
         defined.EnsureSuccessStatusCode();
         return name;
@@ -276,7 +277,9 @@ public static class IngestSpanMeasurement
                 HttpMethod.Put,
                 $"/system-variables/{name}/value?fabId=munich");
             request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
-            request.Content = JsonContent.Create(new { value = (version + 1).ToString(CultureInfo.InvariantCulture) });
+            request.Content = JsonContent.Create(new SetVariableValueBodyBuilder()
+                .WithValue((version + 1).ToString(CultureInfo.InvariantCulture))
+                .Build());
 
             using var response = await variables.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)

@@ -1,5 +1,6 @@
 using System.Reflection;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
@@ -267,7 +268,10 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
 
         var created = await events.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
-            new { name = token, defaultKind = "WebhookAlarm" });
+            new RegisterWebhookIntegrationBodyBuilder()
+                .WithName(token)
+                .WithDefaultKind("WebhookAlarm")
+                .Build());
         created.StatusCode.ShouldBe(
             HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
