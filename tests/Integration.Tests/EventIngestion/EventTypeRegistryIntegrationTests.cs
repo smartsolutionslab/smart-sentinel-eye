@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -77,7 +78,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
         using var dresden = await ClientFor(DresdenOperator);
 
         var badBody = await dresden.PostAsJsonAsync(
-            "/event-types", new { kind = "person in restricted zone" });
+            "/event-types", new RegisterEventTypeBodyBuilder().WithKind("person in restricted zone").Build());
         badBody.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await BodyAsync(badBody));
         (await badBody.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("title").GetString().ShouldBe("EVENT_TYPE_INVALID_INPUT");
@@ -124,7 +125,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
         using var anonymous = aspire.CreateServiceClient("event-ingestion");
 
         var refused = await anonymous.PostAsJsonAsync(
-            "/event-types", new { kind = UniqueKind() });
+            "/event-types", new RegisterEventTypeBodyBuilder().WithKind(UniqueKind()).Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -236,13 +237,14 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
         var kind = $"NothingDeclared{Guid.NewGuid():N}"[..32];
         using var dresden = await ClientFor(DresdenOperator);
 
-        var created = await dresden.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "registry-quiet-check",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = "spec 143 quiet case" },
-        });
+        var created = await dresden.PostAsJsonAsync(
+            "/events/manual",
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("registry-quiet-check")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote("spec 143 quiet case")
+                .Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
 
         (await WaitForCountAsync(dresden, kind)).ShouldBe(1, "an unknown kind must still be ingested (FR-013)");
@@ -267,13 +269,13 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     }
 
     private static Task<HttpResponseMessage> RegisterAsync(HttpClient client, string kind, string? fabId = null) =>
-        client.PostAsJsonAsync(fabId is null ? "/event-types" : $"/event-types?fabId={fabId}", new { kind });
+        client.PostAsJsonAsync(fabId is null ? "/event-types" : $"/event-types?fabId={fabId}", new RegisterEventTypeBodyBuilder().WithKind(kind).Build());
 
     private async Task<Guid> RegisterWithKeyAsync(HttpClient client, string kind, string key)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, "/event-types")
         {
-            Content = JsonContent.Create(new { kind }),
+            Content = JsonContent.Create(new RegisterEventTypeBodyBuilder().WithKind(kind).Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 

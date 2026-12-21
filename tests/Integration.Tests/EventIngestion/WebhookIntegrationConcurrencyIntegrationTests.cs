@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.ServiceDefaults.Persistence;
 using SmartSentinelEye.Shared.Kernel;
@@ -132,7 +133,7 @@ public class WebhookIntegrationConcurrencyIntegrationTests(AspireFixture aspire)
     private static async Task RegisterAsync(HttpClient events, string name)
     {
         var created = await events.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 

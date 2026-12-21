@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -53,14 +54,14 @@ internal static class EventSourceModeApi
 
     internal static Task<HttpResponseMessage> DeclareAsync(
         HttpClient client, string source, string mode, string? fabId = null) =>
-        client.PostAsJsonAsync(Route(fabId), new { source, mode });
+        client.PostAsJsonAsync(Route(fabId), new DeclareEventSourceBodyBuilder().WithSource(source).WithMode(mode).Build());
 
     internal static Task<HttpResponseMessage> DeclareWithKeyAsync(
         HttpClient client, string source, string mode, string key, string? fabId = null)
     {
         HttpRequestMessage request = new(HttpMethod.Post, Route(fabId))
         {
-            Content = JsonContent.Create(new { source, mode }),
+            Content = JsonContent.Create(new DeclareEventSourceBodyBuilder().WithSource(source).WithMode(mode).Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
@@ -77,7 +78,7 @@ internal static class EventSourceModeApi
         HttpRequestMessage request = new(
             HttpMethod.Put, $"/event-sources/{source}/mode{(fabId is null ? string.Empty : $"?fabId={fabId}")}")
         {
-            Content = JsonContent.Create(new { mode }),
+            Content = JsonContent.Create(new ChangeEventSourceModeBodyBuilder().WithMode(mode).Build()),
         };
         if (expectedVersion is { } version)
         {

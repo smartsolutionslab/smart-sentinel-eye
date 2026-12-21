@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -175,7 +176,7 @@ public class WebhookBearerValidationIntegrationTests(AspireFixture aspire)
     {
         using var admin = await aspire.CreateAdminClientAsync("event-ingestion");
         var created = await admin.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -208,7 +209,7 @@ public class WebhookBearerValidationIntegrationTests(AspireFixture aspire)
         using HttpRequestMessage request = new(
             HttpMethod.Post, $"/events/webhook/{name}?fabId={fabId}")
         {
-            Content = JsonContent.Create(new { payload = Payload }),
+            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().WithPayload(Payload).Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         return await aspire.EventIngestion.SendAsync(request);

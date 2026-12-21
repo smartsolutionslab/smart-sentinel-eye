@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -152,13 +153,12 @@ public class EventFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifet
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };
 
-    private static object Body(string kind) => new
-    {
-        deviceId = "scoping-device",
-        kind,
-        occurredAt = DateTimeOffset.UtcNow,
-        payload = new { note = "spec 018 read scoping" },
-    };
+    private static IngestManualEventBody Body(string kind) => new IngestManualEventBodyBuilder()
+        .WithDeviceId("scoping-device")
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow)
+        .WithNote("spec 018 read scoping")
+        .Build();
 
     /// <summary>
     /// Two things are normalised out and only two: <c>traceId</c>, which

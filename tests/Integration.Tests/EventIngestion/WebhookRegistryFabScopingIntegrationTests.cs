@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -30,7 +31,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
 
         using var dresden = await ClientFor(DresdenOperator);
         var created = await dresden.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
         // Read back through the multi-fab operator, who can see both plants and
@@ -50,7 +51,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
         using var multi = await ClientFor(MultiFabOperator);
 
         var refused = await multi.PostAsJsonAsync(
-            "/webhook-integrations", new { name = UniqueName("ambiguous"), defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(UniqueName("ambiguous")).Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
@@ -64,7 +65,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
 
         var refused = await dresden.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
-            new { name = UniqueName("cross-fab"), defaultKind = "WebhookAlarm" });
+            new RegisterWebhookIntegrationBodyBuilder().WithName(UniqueName("cross-fab")).Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -76,7 +77,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
 
         using var multi = await ClientFor(MultiFabOperator);
         (await multi.PostAsJsonAsync(
-            "/webhook-integrations?fabId=munich", new { name, defaultKind = "WebhookAlarm" }))
+            "/webhook-integrations?fabId=munich", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         using var dresden = await ClientFor(DresdenOperator);
@@ -99,7 +100,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
 
         using var multi = await ClientFor(MultiFabOperator);
         (await multi.PostAsJsonAsync(
-            "/webhook-integrations?fabId=munich", new { name, defaultKind = "WebhookAlarm" }))
+            "/webhook-integrations?fabId=munich", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var listed = await ListAsync(multi);

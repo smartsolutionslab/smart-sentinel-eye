@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -155,13 +156,12 @@ public class ManualIngestFabScopingIntegrationTests(AspireFixture aspire) : IAsy
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };
 
-    private static object Body(string kind) => new
-    {
-        deviceId = "scoping-device",
-        kind,
-        occurredAt = DateTimeOffset.UtcNow,
-        payload = new { note = "spec 018 scoping" },
-    };
+    private static IngestManualEventBody Body(string kind) => new IngestManualEventBodyBuilder()
+        .WithDeviceId("scoping-device")
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow)
+        .WithNote("spec 018 scoping")
+        .Build();
 
     private async Task<string> BodyAsync(HttpResponseMessage response) =>
         $"body: {await response.Content.ReadAsStringAsync()}{Environment.NewLine}" +

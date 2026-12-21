@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -185,7 +186,7 @@ public class WebhookRevocationRefusesDeliveryIntegrationTests(AspireFixture aspi
     private static async Task<string> RegisterAndCaptureTokenAsync(HttpClient admin, string name)
     {
         var created = await admin.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations", new RegisterWebhookIntegrationBodyBuilder().WithName(name).Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
@@ -284,7 +285,7 @@ public class WebhookRevocationRefusesDeliveryIntegrationTests(AspireFixture aspi
         using HttpRequestMessage request = new(
             HttpMethod.Post, $"/events/webhook/{name}?fabId={fabId}")
         {
-            Content = JsonContent.Create(new { payload = Payload }),
+            Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().WithPayload(Payload).Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
 

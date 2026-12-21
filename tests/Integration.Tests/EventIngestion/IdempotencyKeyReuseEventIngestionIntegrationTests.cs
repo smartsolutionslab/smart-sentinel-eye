@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using static SmartSentinelEye.Integration.Tests.EventIngestion.EventSourceModeApi;
 
@@ -105,13 +106,12 @@ public class IdempotencyKeyReuseEventIngestionIntegrationTests(AspireFixture asp
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/events/manual?fabId={Fab}")
         {
-            Content = JsonContent.Create(new
-            {
-                deviceId = "t302-device",
-                kind,
-                occurredAt = DateTimeOffset.UtcNow,
-                payload = new { note = "spec 302" },
-            }),
+            Content = JsonContent.Create(new IngestManualEventBodyBuilder()
+                .WithDeviceId("t302-device")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote("spec 302")
+                .Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 

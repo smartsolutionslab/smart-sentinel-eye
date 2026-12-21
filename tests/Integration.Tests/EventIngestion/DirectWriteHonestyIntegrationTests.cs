@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -29,13 +30,14 @@ public class DirectWriteHonestyIntegrationTests(AspireFixture aspire, ITestOutpu
             "event-ingestion", Operator, OperatorPassword);
 
         var kind = $"Direct{Guid.CreateVersion7():N}"[..20];
-        var created = await client.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "honesty-device",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = "spec 020 T016" },
-        });
+        var created = await client.PostAsJsonAsync(
+            "/events/manual",
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("honesty-device")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote("spec 020 T016")
+                .Build());
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         created.Headers.Location.ShouldNotBeNull("a 201 without a Location says nothing about where the event is");
@@ -92,13 +94,14 @@ public class DirectWriteHonestyIntegrationTests(AspireFixture aspire, ITestOutpu
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            response = await client.PostAsJsonAsync("/events/manual", new
-            {
-                deviceId = "honesty-device",
-                kind,
-                occurredAt = DateTimeOffset.UtcNow,
-                payload = new { note = "spec 020 T016" },
-            });
+            response = await client.PostAsJsonAsync(
+                "/events/manual",
+                new IngestManualEventBodyBuilder()
+                    .WithDeviceId("honesty-device")
+                    .WithKind(kind)
+                    .WithOccurredAt(DateTimeOffset.UtcNow)
+                    .WithNote("spec 020 T016")
+                    .Build());
 
             if ((int)response.StatusCode >= 500)
             {

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -124,13 +125,12 @@ public class ManualIngestRefusesRevokedWebhookCallerIntegrationTests(AspireFixtu
     {
         using HttpRequestMessage request = new(HttpMethod.Post, $"/events/manual?fabId={Fab}")
         {
-            Content = JsonContent.Create(new
-            {
-                deviceId = "manual-revocation-check",
-                kind = "WebhookAlarm",
-                occurredAt = DateTimeOffset.UtcNow,
-                payload = Payload,
-            }),
+            Content = JsonContent.Create(new IngestManualEventBodyBuilder()
+                .WithDeviceId("manual-revocation-check")
+                .WithKind("WebhookAlarm")
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithPayload(Payload)
+                .Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
@@ -42,14 +43,14 @@ internal static class EventTypeRegistryApi
 
     internal static Task<HttpResponseMessage> RegisterAsync(
         HttpClient client, string kind, string? fabId = null) =>
-        client.PostAsJsonAsync(Route(fabId), new { kind });
+        client.PostAsJsonAsync(Route(fabId), new RegisterEventTypeBodyBuilder().WithKind(kind).Build());
 
     internal static Task<HttpResponseMessage> RegisterWithKeyAsync(
         HttpClient client, string kind, string key, string? fabId = null)
     {
         HttpRequestMessage request = new(HttpMethod.Post, Route(fabId))
         {
-            Content = JsonContent.Create(new { kind }),
+            Content = JsonContent.Create(new RegisterEventTypeBodyBuilder().WithKind(kind).Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
