@@ -1,0 +1,72 @@
+using System.Text.Json;
+
+namespace SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
+
+[Trait("Category", "FixtureLogic")]
+public sealed class AuthorizeStreamBodyPinTests
+{
+    [Fact]
+    public void The_authorize_body_with_a_null_token_as_written_today_serialises_to_token_path_and_action()
+    {
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+
+        // Row A: tests/Integration.Tests/StreamDistribution/WhepAuthIntegrationTests.cs:37 at the base,
+        // also StreamDistribution/WhepAuthorizeRateLimitTests.cs:660 (the throttle probe's NoTokenBody;
+        // the request recorder cannot see that client) and ApiGateway/GatewayRoutingIntegrationTests.cs:65.
+        var rowA = new { token = (string?)null, path, action = "read" };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"token":null,"path":"cam-0192f0e0-0000-7000-8000-000000000001","action":"read"}""");
+    }
+
+    [Fact]
+    public void The_authorize_body_with_a_token_as_written_today_serialises_to_token_path_and_action()
+    {
+        var token = "eyJ.token.value";
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+
+        // Row A: tests/Integration.Tests/StreamDistribution/WhepAuthIntegrationTests.cs:64 at the base;
+        // the same shape at :49, :74, :86, :104 (action "publish"), :182 and :205, and in
+        // WhepHandshakeLatencyTests.cs:66 and :74 (the latter inside a measured Stopwatch window).
+        var rowA = new { token, path, action = "read" };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"token":"eyJ.token.value","path":"cam-0192f0e0-0000-7000-8000-000000000001","action":"read"}""");
+    }
+
+    [Fact]
+    public void The_authorize_api_body_with_a_null_password_as_written_today_serialises_to_path_action_and_password()
+    {
+        // Row A: tests/Integration.Tests/StreamDistribution/WhepAuthIntegrationTests.cs:120 at the base.
+        var rowA = new { path = "", action = "api", password = (string?)null };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"path":"","action":"api","password":null}""");
+    }
+
+    [Fact]
+    public void The_authorize_api_body_with_a_password_as_written_today_serialises_to_path_action_and_password()
+    {
+        var password = "control-api-secret";
+
+        // Row A: tests/Integration.Tests/StreamDistribution/WhepAuthIntegrationTests.cs:134 at the base;
+        // the same shape at :151 (password is a bearer token there).
+        var rowA = new { path = "", action = "api", password };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"path":"","action":"api","password":"control-api-secret"}""");
+    }
+
+    [Fact]
+    public void The_authorize_body_without_an_action_as_written_today_serialises_to_a_null_token_and_path()
+    {
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+
+        // Row A: tests/Integration.Tests/StreamDistribution/WhepAuthorizeRateLimitTests.cs:669 at the base
+        // (the throttle probe's NoActionBody; the request recorder cannot see that client).
+        var rowA = new { token = (string?)null, path };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"token":null,"path":"cam-0192f0e0-0000-7000-8000-000000000001"}""");
+    }
+}
