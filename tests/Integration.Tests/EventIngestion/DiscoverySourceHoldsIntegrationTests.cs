@@ -3,6 +3,7 @@ using System.Text.Json;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using static SmartSentinelEye.Integration.Tests.EventIngestion.EventSourceModeApi;
 
@@ -125,13 +126,14 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
     }
 
     private static Task<HttpResponseMessage> IngestManualAsync(HttpClient client, string kind) =>
-        client.PostAsJsonAsync("/events/manual", new
-        {
-            deviceId = "discovery-hold-probe",
-            kind,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { note = $"spec 317 discovery-hold probe {kind}" },
-        });
+        EventRequests.IngestManualAsync(
+            client,
+            new IngestManualEventBodyBuilder()
+                .WithDeviceId("discovery-hold-probe")
+                .WithKind(kind)
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote($"spec 317 discovery-hold probe {kind}")
+                .Build());
 
     private async Task<int> CountStoredAsync(HttpClient client, string kind)
     {
