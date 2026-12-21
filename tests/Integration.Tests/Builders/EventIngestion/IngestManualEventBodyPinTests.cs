@@ -143,4 +143,23 @@ public sealed class IngestManualEventBodyPinTests
         JsonSerializer.Serialize(new IngestManualEventBodyBuilder().Build(), JsonSerializerOptions.Web)
             .ShouldBe("""{"deviceId":"device-fixed","kind":"Kind-fixed","occurredAt":"2026-01-02T03:04:05+00:00","payload":{"note":"note-fixed"}}""");
     }
+
+    [Fact]
+    public void The_manual_event_body_with_a_line_payload_as_written_today_carries_the_line_member_as_a_number()
+    {
+        var kind = "LineStop";
+
+        // Row A: tests/Integration.Tests/Automation/RuleSwitchesAWallIntegrationTests.cs:580 at the base (92554bc9) (IngestManualAsync),
+        // called with new { line = 3 } at :105, :139 and the other sites in that file. occurredAt is fixed here, UtcNow there.
+        var rowA = new
+        {
+            deviceId = "spec296-device",
+            kind,
+            occurredAt = OccurredAt,
+            payload = new { line = 3 },
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"deviceId":"spec296-device","kind":"LineStop","occurredAt":"2026-01-02T03:04:05+00:00","payload":{"line":3}}""");
+    }
 }

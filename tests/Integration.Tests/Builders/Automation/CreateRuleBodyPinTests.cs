@@ -239,4 +239,138 @@ public sealed class CreateRuleBodyPinTests
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(SetVariableWithNullWallForm);
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
+
+    [Fact]
+    public void The_highlight_rule_body_as_written_today_carries_null_variable_members_and_an_overlay_and_a_duration()
+    {
+        // Row A: tests/Integration.Tests/Automation/FirstPublishPerTypeTests.cs:242 at the base (92554bc9).
+        // The same shape: EventReachesItsEffectsTests.cs:351. Written through PostAsJsonAsync, so Web options.
+        var rowA = new
+        {
+            name = "ph-fixed",
+            triggerSource = "plc",
+            triggerKind = "PlcCycleStart",
+            predicate = "$.payload.cycleTime <= 30",
+            actionType = "HighlightOverlay",
+            variableName = (string?)null,
+            valueExpression = (string?)null,
+            overlayIdentifier = (Guid?)Overlay,
+            durationMs = (int?)1500,
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(
+            """{"name":"ph-fixed","triggerSource":"plc","triggerKind":"PlcCycleStart","predicate":"$.payload.cycleTime \u003C= 30","action""" +
+            """Type":"HighlightOverlay","variableName":null,"valueExpression":null,"overlay""" +
+            """Identifier":"0192f0e0-0000-7000-8000-000000000001","durationMs":1500}""");
+    }
+
+    [Fact]
+    public void The_switch_wall_scene_rule_body_as_written_today_carries_twelve_members_with_a_layout_target()
+    {
+        // Row A: tests/Integration.Tests/Automation/RuleSwitchesAWallIntegrationTests.cs:495-510 at the base (92554bc9),
+        // called with a wall, "Layout" and a target layout (:57, :544 through ActivateSwitchWallSceneRuleAsync, also :244-:280 with
+        // other values). The four null members are written as JSON null, none left out.
+        var rowA = new
+        {
+            name = "sw-fixed",
+            triggerSource = "manual",
+            triggerKind = "Manual",
+            predicate = "$.payload.line == 1",
+            actionType = "SwitchWallScene",
+            variableName = (string?)null,
+            valueExpression = (string?)null,
+            overlayIdentifier = (Guid?)null,
+            durationMs = (int?)null,
+            wallIdentifier = (Guid?)Wall,
+            sceneTarget = "Layout",
+            targetLayoutIdentifier = (Guid?)Layout,
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(
+            """{"name":"sw-fixed","triggerSource":"manual","triggerKind":"Manual","predicate":"$.payload.line == 1","action""" +
+            """Type":"SwitchWallScene","variableName":null,"valueExpression":null,"overlayIdentifier":null,"durationMs":null,"wall""" +
+            """Identifier":"0192f0e0-0000-7000-8000-000000000002","sceneTarget":"Layout","targetLayout""" +
+            """Identifier":"0192f0e0-0000-7000-8000-000000000003"}""");
+    }
+
+    [Fact]
+    public void The_switch_wall_scene_rule_body_as_written_today_writes_a_null_target_layout_for_the_next_target()
+    {
+        // Row A: tests/Integration.Tests/Automation/RuleSwitchesAWallIntegrationTests.cs:495-510 at the base (92554bc9),
+        // called with a wall, "Next" and a null target layout (:78, :353). targetLayoutIdentifier is written as JSON null.
+        var rowA = new
+        {
+            name = "sw-fixed",
+            triggerSource = "manual",
+            triggerKind = "Manual",
+            predicate = "$.payload.line == 1",
+            actionType = "SwitchWallScene",
+            variableName = (string?)null,
+            valueExpression = (string?)null,
+            overlayIdentifier = (Guid?)null,
+            durationMs = (int?)null,
+            wallIdentifier = (Guid?)Wall,
+            sceneTarget = "Next",
+            targetLayoutIdentifier = (Guid?)null,
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(
+            """{"name":"sw-fixed","triggerSource":"manual","triggerKind":"Manual","predicate":"$.payload.line == 1","action""" +
+            """Type":"SwitchWallScene","variableName":null,"valueExpression":null,"overlayIdentifier":null,"durationMs":null,"wall""" +
+            """Identifier":"0192f0e0-0000-7000-8000-000000000002","sceneTarget":"Next","targetLayoutIdentifier":null}""");
+    }
+
+    [Fact]
+    public void The_switch_wall_scene_rule_body_as_written_today_writes_a_null_wall_when_no_wall_is_given()
+    {
+        // Row A: tests/Integration.Tests/Automation/RuleSwitchesAWallIntegrationTests.cs:495-510 at the base (92554bc9),
+        // called with a null wall (:244). wallIdentifier is written as JSON null, not left out.
+        var rowA = new
+        {
+            name = "sw-fixed",
+            triggerSource = "manual",
+            triggerKind = "Manual",
+            predicate = "$.payload.line == 1",
+            actionType = "SwitchWallScene",
+            variableName = (string?)null,
+            valueExpression = (string?)null,
+            overlayIdentifier = (Guid?)null,
+            durationMs = (int?)null,
+            wallIdentifier = (Guid?)null,
+            sceneTarget = "Layout",
+            targetLayoutIdentifier = (Guid?)Layout,
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(
+            """{"name":"sw-fixed","triggerSource":"manual","triggerKind":"Manual","predicate":"$.payload.line == 1","action""" +
+            """Type":"SwitchWallScene","variableName":null,"valueExpression":null,"overlayIdentifier":null,"durationMs":null,"wall""" +
+            """Identifier":null,"sceneTarget":"Layout","targetLayoutIdentifier":"0192f0e0-0000-7000-8000-000000000003"}""");
+    }
+
+    [Fact]
+    public void The_set_variable_rule_body_with_wall_members_as_written_today_writes_the_three_wall_members_as_null()
+    {
+        // Row A: tests/Integration.Tests/Automation/RuleSwitchesAWallIntegrationTests.cs:512-526 at the base (92554bc9).
+        // Twelve members, unlike the nine-member form pinned first: the wall members are written as JSON null.
+        var rowA = new
+        {
+            name = "sv-fixed",
+            triggerSource = "manual",
+            triggerKind = "Manual",
+            predicate = "$.payload.line == 1",
+            actionType = "SetVariableValue",
+            variableName = "v-fixed",
+            valueExpression = "1",
+            overlayIdentifier = (Guid?)null,
+            durationMs = (int?)null,
+            wallIdentifier = (Guid?)null,
+            sceneTarget = (string?)null,
+            targetLayoutIdentifier = (Guid?)null,
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(
+            """{"name":"sv-fixed","triggerSource":"manual","triggerKind":"Manual","predicate":"$.payload.line == 1","action""" +
+            """Type":"SetVariableValue","variableName":"v-fixed","valueExpression":"1","overlayIdentifier":null,"durationMs":null,"wall""" +
+            """Identifier":null,"sceneTarget":null,"targetLayoutIdentifier":null}""");
+    }
 }
