@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -71,14 +72,13 @@ public class ShadowedVariableNameIntegrationTests(AspireFixture aspire) : IAsync
     /// </summary>
     private static async Task<HttpResponseMessage> DefineIfAbsentAsync(HttpClient variables, string name)
     {
-        var defined = await variables.PostAsJsonAsync("/system-variables?fabId=munich", new
-        {
-            name,
-            type = "String",
-            initialValue = name,
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        var defined = await variables.PostAsJsonAsync("/system-variables?fabId=munich", new DefineVariableBodyBuilder()
+            .WithName(name)
+            .WithType("String")
+            .WithInitialValue(name)
+            .WithTruthyLabel((string?)null)
+            .WithFalsyLabel((string?)null)
+            .Build());
 
         if (defined.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict)
         {

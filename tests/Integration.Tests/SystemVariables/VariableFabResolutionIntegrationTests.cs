@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -203,14 +204,13 @@ public class VariableFabResolutionIntegrationTests(AspireFixture aspire) : IAsyn
         _ => throw new ArgumentOutOfRangeException(nameof(username)),
     };
 
-    private static object Body(string name) => new
-    {
-        name,
-        type = "Number",
-        initialValue = "1",
-        truthyLabel = (string?)null,
-        falsyLabel = (string?)null,
-    };
+    private static DefineVariableBody Body(string name) => new DefineVariableBodyBuilder()
+        .WithName(name)
+        .WithType("Number")
+        .WithInitialValue("1")
+        .WithTruthyLabel((string?)null)
+        .WithFalsyLabel((string?)null)
+        .Build();
 
     private static string UniqueName() => $"v{Guid.NewGuid():N}"[..12];
 

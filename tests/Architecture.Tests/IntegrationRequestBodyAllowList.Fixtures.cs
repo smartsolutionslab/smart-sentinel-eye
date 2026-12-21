@@ -11,6 +11,5 @@ internal static class IntegrationRequestBodyAllowListFixtures
         ("Fixtures/RequestLog/RequestLogAsSentTests.cs", 2, "non-request: bodies sent to the request-log rig's fake host"),
         ("Fixtures/RequestLog/RequestLogRig.cs", 1, "non-request: the rig forwards caller-supplied JSON to its fake host"),
         ("Fixtures/RequestLog/RequestRecordingTests.cs", 1, "non-request: a body sent to the request-log rig's fake host"),
-        ("Fixtures/VariableRequests.cs", 1, "not yet migrated: S8"),
     ];
 }
