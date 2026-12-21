@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -141,10 +142,28 @@ public class IdempotencyKeyReuseIdentityIntegrationTests(AspireFixture aspire)
         var deviceTwo = NewDeviceIdentifier();
         var key = $"key-{Guid.CreateVersion7():N}";
 
-        var first = await RegisterDeviceAsync(identity, deviceOne, key);
+        var deviceOneBody = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier(deviceOne)
+            .Build();
+        var first = await IdentityRequests.RegisterDeviceAsync(
+            identity,
+            deviceOneBody,
+            Fab,
+            key,
+            CancellationToken.None);
         first.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(first));
 
-        var second = await RegisterDeviceAsync(identity, deviceTwo, key);
+        var deviceTwoBody = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier(deviceTwo)
+            .Build();
+        var second = await IdentityRequests.RegisterDeviceAsync(
+            identity,
+            deviceTwoBody,
+            Fab,
+            key,
+            CancellationToken.None);
 
         second.StatusCode.ShouldBe(
             HttpStatusCode.UnprocessableEntity,
@@ -216,17 +235,6 @@ public class IdempotencyKeyReuseIdentityIntegrationTests(AspireFixture aspire)
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 
         return request;
-    }
-
-    private static Task<HttpResponseMessage> RegisterDeviceAsync(HttpClient identity, string device, string key)
-    {
-        HttpRequestMessage request = new(HttpMethod.Post, $"/devices/register?fabId={Fab}")
-        {
-            Content = JsonContent.Create(new { deviceType = "plc", deviceIdentifier = device }),
-        };
-        request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
-
-        return identity.SendAsync(request);
     }
 
     private static Task<HttpResponseMessage> EnrollKioskAsync(HttpClient identity, string name, string key)
