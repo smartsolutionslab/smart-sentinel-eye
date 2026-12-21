@@ -1,0 +1,1 @@
+{"method":"PATCH","path":"/overlays/{overlay}/revisions/{revision}","absentEqualsNull":["elements[].text","elements[].fontSizePx"],"verbatim":[]}
