@@ -3,7 +3,7 @@ namespace SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 internal sealed class OverlayElementBodyBuilder
 {
     private string kind = "Text";
-    private string color = "#9F9F9FD9";
+    private string? color = "#9F9F9FD9";
     private string? text = "Production Line 1";
     private decimal normalizedX = 0.5m;
     private decimal normalizedY = 0.05m;
@@ -16,6 +16,8 @@ internal sealed class OverlayElementBodyBuilder
     public OverlayElementBodyBuilder WithColor(string color) { this.color = color; return this; }
 
     public OverlayElementBodyBuilder WithText(string text) { this.text = text; return this; }
+
+    public OverlayElementBodyBuilder WithNullColor() { color = null; return this; }
 
     public OverlayElementBodyBuilder WithoutText() { text = null; return this; }
 
