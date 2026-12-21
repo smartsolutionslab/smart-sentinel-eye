@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -319,18 +320,13 @@ public class IngestThroughputMeasurementTests(AspireFixture aspire, ITestOutputH
         }
     }
 
-    private static string Payload(string kind, int sequence) => JsonSerializer.Serialize(new
-    {
-        eventId = Guid.CreateVersion7(),
-        kind,
-        occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+    private static string Payload(string kind, int sequence) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(Guid.CreateVersion7())
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
         // Both carried in the payload because the stored row is all the
         // measurement has afterwards: publishedAt gives the latency, sequence
         // gives the order.
-        payload = new
-        {
-            publishedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-            sequence,
-        },
-    });
+        .WithThroughput(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture), sequence)
+        .Build());
 }

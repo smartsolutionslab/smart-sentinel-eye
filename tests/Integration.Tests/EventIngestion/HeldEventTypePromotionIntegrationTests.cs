@@ -240,13 +240,12 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
         var published = await client.PublishAsync(
             new MqttApplicationMessageBuilder()
                 .WithTopic(topic)
-                .WithPayload(JsonSerializer.Serialize(new
-                {
-                    eventId = Guid.CreateVersion7(),
-                    kind,
-                    occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-                    payload = new { note = $"spec 317 promotion probe (refused) {kind}" },
-                }))
+                .WithPayload(JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+                    .WithEventId(Guid.CreateVersion7())
+                    .WithKind(kind)
+                    .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
+                    .WithNote($"spec 317 promotion probe (refused) {kind}")
+                    .Build()))
                 .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce)
                 .Build());
         published.IsSuccess.ShouldBeTrue($"the broker refused publish to {topic}");

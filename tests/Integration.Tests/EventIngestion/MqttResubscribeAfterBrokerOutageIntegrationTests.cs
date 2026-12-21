@@ -5,6 +5,7 @@ using MQTTnet;
 using MQTTnet.Exceptions;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -404,11 +405,10 @@ public class MqttResubscribeAfterBrokerOutageIntegrationTests(
             .GetProperty("access_token").GetString()!;
     }
 
-    private static string Payload(string kind, string note) => JsonSerializer.Serialize(new
-    {
-        eventId = Guid.CreateVersion7(),
-        kind,
-        occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-        payload = new { note },
-    });
+    private static string Payload(string kind, string note) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(Guid.CreateVersion7())
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
+        .WithNote(note)
+        .Build());
 }

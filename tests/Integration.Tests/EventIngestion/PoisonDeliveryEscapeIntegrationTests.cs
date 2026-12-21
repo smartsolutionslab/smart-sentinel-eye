@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -197,14 +198,13 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
         await client.DisconnectAsync();
     }
 
-    private static string Payload(string kind) => JsonSerializer.Serialize(new
-    {
-        eventId = Guid.CreateVersion7(),
-        kind,
-        occurredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+    private static string Payload(string kind) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(Guid.CreateVersion7())
+        .WithKind(kind)
+        .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
         // The kind is repeated inside the payload because the dead letter keeps
         // the raw payload, and that is all this test has to recognise its own
         // delivery by.
-        payload = new { note = $"spec 020 poison escape {kind}" },
-    });
+        .WithNote($"spec 020 poison escape {kind}")
+        .Build());
 }
