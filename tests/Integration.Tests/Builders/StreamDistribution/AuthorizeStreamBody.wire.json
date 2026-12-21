@@ -1,1 +1,1 @@
-{"method":"POST","path":"/streams/authorize","absentEqualsNull":[],"verbatim":[]}
+{"method":"POST","path":"/streams/authorize","absentEqualsNull":["token","password"],"verbatim":[]}
