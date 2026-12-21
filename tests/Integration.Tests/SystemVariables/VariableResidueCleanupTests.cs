@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
@@ -70,14 +71,17 @@ public class VariableResidueCleanupTests(AspireFixture aspire) : IAsyncLifetime
     }
 
     private static Task<HttpResponseMessage> DefineAsync(HttpClient variables, string name) =>
-        variables.PostAsJsonAsync("/system-variables", new
-        {
-            name,
-            type = "Number",
-            initialValue = "1",
-            truthyLabel = (string?)null,
-            falsyLabel = (string?)null,
-        });
+        VariableRequests.DefineAsync(
+            variables,
+            new DefineVariableBodyBuilder()
+                .WithName(name)
+                .WithType("Number")
+                .WithInitialValue("1")
+                .WithTruthyLabel((string?)null)
+                .WithFalsyLabel((string?)null)
+                .Build(),
+            "/system-variables",
+            CancellationToken.None);
 
     // Reads the archived listing rather than by name (spec 239): this
     // sweep-test's subject is "the variable reached Archived", not "archived
