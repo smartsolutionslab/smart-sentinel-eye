@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -119,7 +120,7 @@ public class IdempotentRegistrationIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/devices/register?fabId={Fab}")
         {
-            Content = JsonContent.Create(new { deviceType = "plc", deviceIdentifier = device }),
+            Content = JsonContent.Create(new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier(device).Build()),
         };
 
         if (key is not null)

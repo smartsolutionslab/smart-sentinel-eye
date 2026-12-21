@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -363,7 +364,8 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
         var name = $"s183-wall-{Guid.CreateVersion7():N}";
 
         var enrolled = await client.PostAsJsonAsync(
-            $"/kiosks/enroll?fabId={fab}", new { name });
+            $"/kiosks/enroll?fabId={fab}",
+            new EnrollKioskBodyBuilder().WithName(name).Build());
         enrolled.StatusCode.ShouldBe(
             HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
@@ -374,7 +376,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
     {
         var registered = await client.PostAsJsonAsync(
             $"/devices/register?fabId={fab}",
-            new { deviceType = "plc", deviceIdentifier = $"s183-{Guid.CreateVersion7():N}" });
+            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"s183-{Guid.CreateVersion7():N}").Build());
         registered.StatusCode.ShouldBe(
             HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 
@@ -386,7 +388,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
         var name = $"s183-{Guid.CreateVersion7():N}";
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
 

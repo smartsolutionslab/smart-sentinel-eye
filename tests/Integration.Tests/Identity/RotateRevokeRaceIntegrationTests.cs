@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -397,7 +399,8 @@ public class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLife
     private static async Task RegisterAsync(HttpClient events, string name)
     {
         var registered = await events.PostAsJsonAsync(
-            "/webhook-integrations", new { name, defaultKind = "WebhookAlarm" });
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         registered.StatusCode.ShouldBe(
             HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
     }
@@ -469,7 +472,7 @@ public class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLife
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
         return request;
@@ -479,7 +482,7 @@ public class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLife
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
         return request;

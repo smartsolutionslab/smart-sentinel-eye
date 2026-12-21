@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
+using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -144,7 +146,8 @@ public class RevokedTokenRefusedIntegrationTests(AspireFixture aspire)
         var name = $"t269-{prefix}-{Guid.CreateVersion7():N}";
 
         var enrolled = await identity.PostAsJsonAsync(
-            $"/kiosks/enroll?fabId={Fab}", new { name });
+            $"/kiosks/enroll?fabId={Fab}",
+            new EnrollKioskBodyBuilder().WithName(name).Build());
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
@@ -185,7 +188,7 @@ public class RevokedTokenRefusedIntegrationTests(AspireFixture aspire)
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token, path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken(token).WithPath($"cam-{Guid.CreateVersion7()}").WithAction("read").Build());
         return response.StatusCode;
     }
 }

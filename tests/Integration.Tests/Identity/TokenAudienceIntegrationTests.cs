@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -92,11 +93,10 @@ public class TokenAudienceIntegrationTests(AspireFixture aspire)
         using var identity = aspire.CreateServiceClient("identity");
         using HttpRequestMessage request = new(HttpMethod.Post, "/devices/register?fabId=munich")
         {
-            Content = JsonContent.Create(new
-            {
-                deviceType = "plc",
-                deviceIdentifier = $"audience-{Guid.CreateVersion7():N}",
-            }),
+            Content = JsonContent.Create(new RegisterDeviceBodyBuilder()
+                .WithDeviceType("plc")
+                .WithDeviceIdentifier($"audience-{Guid.CreateVersion7():N}")
+                .Build()),
         };
         request.Headers.Authorization = new("Bearer", adminToken);
 

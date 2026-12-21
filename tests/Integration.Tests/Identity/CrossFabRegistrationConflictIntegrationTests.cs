@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -131,7 +132,7 @@ public class CrossFabRegistrationConflictIntegrationTests(AspireFixture aspire)
     private static Task<HttpResponseMessage> SendRegisterAsync(HttpClient client, string device, string fab) =>
         client.PostAsJsonAsync(
             $"/devices/register?fabId={fab}",
-            new { deviceType = "plc", deviceIdentifier = device });
+            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier(device).Build());
 
     private static IEnumerable<string> ClientIds(JsonElement rows) =>
         rows.EnumerateArray().Select(row => row.GetProperty("clientId").GetString()!);

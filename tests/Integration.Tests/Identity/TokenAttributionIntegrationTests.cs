@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -52,24 +53,20 @@ public class TokenAttributionIntegrationTests(AspireFixture aspire)
         using var overlays = aspire.CreateServiceClient("overlay-designer");
         overlays.DefaultRequestHeaders.Authorization = new("Bearer", token);
 
-        var created = await overlays.PostAsJsonAsync("/overlays", new
-        {
-            name = $"attribution-{Guid.NewGuid():N}"[..24],
-            elements = new[]
-            {
-                new
-                {
-                    kind = "Text",
-                    color = "#9F9F9FD9",
-                    text = "spec 042",
-                    normalizedX = 0.1m,
-                    normalizedY = 0.1m,
-                    normalizedWidth = 0.2m,
-                    normalizedHeight = 0.1m,
-                    fontSizePx = 24,
-                },
-            },
-        });
+        var element = new OverlayElementBodyBuilder()
+            .WithKind("Text")
+            .WithColor("#9F9F9FD9")
+            .WithText("spec 042")
+            .At(0.1m, 0.1m)
+            .Sized(0.2m, 0.1m)
+            .WithFontSizePx(24)
+            .Build();
+        var overlay = new CreateOverlayBodyBuilder()
+            .WithName($"attribution-{Guid.NewGuid():N}"[..24])
+            .WithElements(element)
+            .Build();
+
+        var created = await overlays.PostAsJsonAsync("/overlays", overlay);
 
         // Not 401. The body has to be valid to get this far — the endpoint parses
         // the label before it calls ToOperatorIdentifier — so a 400 here would

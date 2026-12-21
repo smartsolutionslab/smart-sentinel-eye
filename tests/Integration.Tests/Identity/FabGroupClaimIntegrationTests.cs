@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -101,18 +102,19 @@ public class FabGroupClaimIntegrationTests(AspireFixture aspire)
 
         var path = fabId is null ? "/rules" : $"/rules?fabId={fabId}";
 
-        return await rules.PostAsJsonAsync(path, new
-        {
-            name,
-            triggerSource = "plc",
-            triggerKind = "PlcCycleStart",
-            predicate = "$.payload.cycleTime <= 30",
-            actionType = "SetVariableValue",
-            variableName = "oeeLine1",
-            valueExpression = "100 - $.payload.cycleTime * 2",
-            overlayIdentifier = (Guid?)null,
-            durationMs = (int?)null,
-        });
+        var rule = new CreateRuleBodyBuilder()
+            .WithName(name)
+            .WithTriggerSource("plc")
+            .WithTriggerKind("PlcCycleStart")
+            .WithPredicate("$.payload.cycleTime <= 30")
+            .WithActionType("SetVariableValue")
+            .WithVariableName("oeeLine1")
+            .WithValueExpression("100 - $.payload.cycleTime * 2")
+            .WithOverlayIdentifier((Guid?)null)
+            .WithDurationMs((int?)null)
+            .Build();
+
+        return await rules.PostAsJsonAsync(path, rule);
     }
 
     private static string UniqueName() => $"r-{Guid.NewGuid():N}"[..12];
