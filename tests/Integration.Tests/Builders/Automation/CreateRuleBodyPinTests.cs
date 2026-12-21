@@ -88,7 +88,8 @@ public sealed class CreateRuleBodyPinTests
     [Fact]
     public void The_create_rule_builder_writes_the_highlight_form_with_null_variable_members_and_an_overlay_and_a_duration()
     {
-        // The anonymous shape written at Automation/FirstPublishPerTypeTests.cs:242 and EventReachesItsEffectsTests.cs:351.
+        // Builder capability, not a row-A pin: the highlight form the sites at Automation/FirstPublishPerTypeTests.cs:242
+        // and EventReachesItsEffectsTests.cs:351 write.
         var rowA = new
         {
             name = "ph-fixed",
@@ -122,7 +123,7 @@ public sealed class CreateRuleBodyPinTests
     [Fact]
     public void The_create_rule_builder_writes_the_switch_wall_scene_form_with_a_target_layout()
     {
-        // The anonymous shape written at Automation/RuleSwitchesAWallIntegrationTests.cs:495.
+        // Builder capability, not a row-A pin: the form Automation/RuleSwitchesAWallIntegrationTests.cs:495-510 writes with values.
         var rowA = new
         {
             name = "sw-fixed",
@@ -160,8 +161,10 @@ public sealed class CreateRuleBodyPinTests
     }
 
     [Fact]
-    public void The_create_rule_builder_writes_the_switch_wall_scene_form_with_the_next_target_and_a_null_target_layout()
+    public void The_create_rule_builder_leaves_out_the_null_target_layout_that_the_next_target_form_writes()
     {
+        // Builder capability, not a row-A pin: the form Automation/RuleSwitchesAWallIntegrationTests.cs:495-510 writes with a null
+        // targetLayoutIdentifier. The builder leaves that member out, which the wire file allows.
         var rowA = new
         {
             name = "sw-fixed",
@@ -194,14 +197,14 @@ public sealed class CreateRuleBodyPinTests
             .Build();
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(SwitchToNextForm);
-        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(SwitchToNextForm);
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]
-    public void The_create_rule_builder_writes_the_set_variable_form_with_the_three_wall_members_as_null()
+    public void The_create_rule_builder_leaves_out_the_three_null_wall_members_that_the_set_variable_form_writes()
     {
-        // The anonymous shape written at Automation/RuleSwitchesAWallIntegrationTests.cs:512.
+        // Builder capability, not a row-A pin: the form Automation/RuleSwitchesAWallIntegrationTests.cs:512-526 writes.
+        // The builder leaves the three null wall members out, which the wire file allows.
         var rowA = new
         {
             name = "sv-fixed",
@@ -234,7 +237,6 @@ public sealed class CreateRuleBodyPinTests
             .Build();
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe(SetVariableWithNullWallForm);
-        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(SetVariableWithNullWallForm);
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read(WireFile));
     }
 }
