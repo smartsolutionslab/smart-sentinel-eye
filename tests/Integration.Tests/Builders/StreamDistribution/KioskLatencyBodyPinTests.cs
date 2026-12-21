@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 
@@ -12,5 +13,16 @@ public sealed class KioskLatencyBodyPinTests
         var rowA = new { };
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe("{}");
+    }
+
+    [Fact]
+    public void The_kiosk_latency_builder_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var rowA = new { };
+
+        var rowB = KioskLatencyBodyBuilder.Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/KioskLatencyBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
     }
 }

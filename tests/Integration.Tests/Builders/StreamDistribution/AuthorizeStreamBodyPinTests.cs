@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 
@@ -68,5 +69,78 @@ public sealed class AuthorizeStreamBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("""{"token":null,"path":"cam-0192f0e0-0000-7000-8000-000000000001"}""");
+    }
+
+    [Fact]
+    public void The_authorize_builder_with_no_token_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+        var rowA = new { token = (string?)null, path, action = "read" };
+
+        var rowB = new AuthorizeStreamBodyBuilder().WithoutToken().WithPath(path).Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/AuthorizeStreamBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public void The_authorize_builder_with_a_token_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var token = "eyJ.token.value";
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+        var rowA = new { token, path, action = "read" };
+
+        var rowB = new AuthorizeStreamBodyBuilder().WithToken(token).WithPath(path).Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/AuthorizeStreamBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public void The_authorize_builder_with_the_publish_action_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var token = "eyJ.token.value";
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+        var rowA = new { token, path, action = "publish" };
+
+        var rowB = new AuthorizeStreamBodyBuilder().WithToken(token).WithPath(path).WithAction("publish").Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/AuthorizeStreamBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public void The_authorize_api_builder_with_no_password_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var rowA = new { path = "", action = "api", password = (string?)null };
+
+        var rowB = new AuthorizeApiBodyBuilder().WithoutPassword().Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/AuthorizeStreamBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public void The_authorize_api_builder_with_a_password_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var password = "control-api-secret";
+        var rowA = new { path = "", action = "api", password };
+
+        var rowB = new AuthorizeApiBodyBuilder().WithPassword(password).Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/AuthorizeStreamBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public void The_authorize_builder_without_an_action_is_wire_equivalent_to_the_body_as_written_today()
+    {
+        var path = "cam-0192f0e0-0000-7000-8000-000000000001";
+        var rowA = new { token = (string?)null, path };
+
+        var rowB = new AuthorizeStreamBodyBuilder().WithoutToken().WithPath(path).WithoutAction().Build();
+
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("StreamDistribution/AuthorizeStreamBody.wire.json"));
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web));
     }
 }
