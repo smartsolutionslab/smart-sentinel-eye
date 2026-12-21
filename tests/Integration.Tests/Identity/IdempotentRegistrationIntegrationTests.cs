@@ -118,17 +118,12 @@ public class IdempotentRegistrationIntegrationTests(AspireFixture aspire)
 
     private static Task<HttpResponseMessage> SendAsync(HttpClient identity, string device, string? key)
     {
-        HttpRequestMessage request = new(HttpMethod.Post, $"/devices/register?fabId={Fab}")
-        {
-            Content = JsonContent.Create(new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier(device).Build()),
-        };
+        var registration = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier(device)
+            .Build();
 
-        if (key is not null)
-        {
-            request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
-        }
-
-        return identity.SendAsync(request);
+        return IdentityRequests.RegisterDeviceAsync(identity, registration, Fab, key, CancellationToken.None);
     }
 
     private static string Secret(JsonElement body) => body.GetProperty("clientSecret").GetString()!;

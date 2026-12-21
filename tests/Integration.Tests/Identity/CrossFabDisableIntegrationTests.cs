@@ -169,9 +169,11 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
     {
         var name = $"t180-wall-{Guid.CreateVersion7():N}";
 
-        var enrolled = await munich.PostAsJsonAsync(
-            "/kiosks/enroll?fabId=munich",
-            new EnrollKioskBodyBuilder().WithName(name).Build());
+        var enrolled = await IdentityRequests.EnrollKioskAsync(
+            munich,
+            name,
+            "munich",
+            CancellationToken.None);
         enrolled.StatusCode.ShouldBe(
             HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
@@ -180,9 +182,16 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
 
     private static async Task<string> RegisterDeviceAsync(HttpClient munich)
     {
-        var registered = await munich.PostAsJsonAsync(
-            "/devices/register?fabId=munich",
-            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"t180-{Guid.CreateVersion7():N}").Build());
+        var registration = new RegisterDeviceBodyBuilder()
+            .WithDeviceType("plc")
+            .WithDeviceIdentifier($"t180-{Guid.CreateVersion7():N}")
+            .Build();
+        var registered = await IdentityRequests.RegisterDeviceAsync(
+            munich,
+            registration,
+            "munich",
+            null,
+            CancellationToken.None);
         registered.StatusCode.ShouldBe(
             HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 
