@@ -101,4 +101,120 @@ public sealed class CreateOverlayBodyPinTests
 
         WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("OverlayDesigner/CreateOverlayBody.wire.json"));
     }
+
+    [Fact]
+    public void The_validation_element_body_as_written_today_orders_font_size_before_the_geometry()
+    {
+        // Row A: tests/Integration.Tests/OverlayDesigner/OverlayElementValidationIntegrationTests.cs:25 (ElementBody defaults) sent at :50.
+        var rowA = new
+        {
+            name = "Val-fixed",
+            elements = new[]
+            {
+                new
+                {
+                    kind = "Text",
+                    color = "#9F9F9FD9",
+                    text = "Zone A",
+                    fontSizePx = 24,
+                    normalizedX = 0.1m,
+                    normalizedY = 0.1m,
+                    normalizedWidth = 0.2m,
+                    normalizedHeight = 0.2m,
+                },
+            },
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"Val-fixed","elements":[{"kind":"Text","color":"#9F9F9FD9","text":"Zone A","fontSizePx":24,"normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""");
+    }
+
+    [Fact]
+    public void The_validation_box_element_body_as_written_today_sends_text_and_font_size_as_json_null()
+    {
+        // Row A: tests/Integration.Tests/OverlayDesigner/OverlayElementValidationIntegrationTests.cs:25 with kind "Box", text and fontSizePx null (:124).
+        string? text = null;
+        int? fontSizePx = null;
+        var rowA = new
+        {
+            name = "Ceil-fixed",
+            elements = new[]
+            {
+                new
+                {
+                    kind = "Box",
+                    color = "#9F9F9FD9",
+                    text,
+                    fontSizePx,
+                    normalizedX = 0.1m,
+                    normalizedY = 0.1m,
+                    normalizedWidth = 0.2m,
+                    normalizedHeight = 0.2m,
+                },
+            },
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"Ceil-fixed","elements":[{"kind":"Box","color":"#9F9F9FD9","text":null,"fontSizePx":null,"normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""");
+    }
+
+    [Fact]
+    public void The_validation_element_body_without_a_colour_as_written_today_sends_colour_as_json_null()
+    {
+        // Row A: tests/Integration.Tests/OverlayDesigner/OverlayElementValidationIntegrationTests.cs:25 with color null (:92).
+        string? color = null;
+        var rowA = new
+        {
+            name = "Val-fixed",
+            elements = new[]
+            {
+                new
+                {
+                    kind = "Text",
+                    color,
+                    text = "Zone A",
+                    fontSizePx = 24,
+                    normalizedX = 0.1m,
+                    normalizedY = 0.1m,
+                    normalizedWidth = 0.2m,
+                    normalizedHeight = 0.2m,
+                },
+            },
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"Val-fixed","elements":[{"kind":"Text","color":null,"text":"Zone A","fontSizePx":24,"normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""");
+    }
+
+    [Fact]
+    public void A_mixed_kind_body_as_the_branching_test_sends_it_omits_text_and_font_size_on_the_shapes()
+    {
+        // Row A: tests/Integration.Tests/OverlayDesigner/OverlayRevisionLifecycleIntegrationTests.cs:218 (also :485 and OverlayLifecycleIntegrationTests.cs:121, a two-element subset), element literals verbatim.
+        var rowA = new
+        {
+            name = "Branch3-fixed",
+            elements = new object[]
+            {
+                new { kind = "Box", color = "#1565C0FF", normalizedX = 0.1m, normalizedY = 0.1m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
+                new { kind = "Text", color = "#9F9F9FD9", text = "Second", normalizedX = 0.2m, normalizedY = 0.2m, normalizedWidth = 0.2m, normalizedHeight = 0.2m, fontSizePx = 20 },
+                new { kind = "Ellipse", color = "#2E7D32FF", normalizedX = 0.3m, normalizedY = 0.3m, normalizedWidth = 0.2m, normalizedHeight = 0.2m },
+            },
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
+            .ShouldBe("""{"name":"Branch3-fixed","elements":[{"kind":"Box","color":"#1565C0FF","normalizedX":0.1,"normalizedY":0.1,"normalizedWidth":0.2,"normalizedHeight":0.2},{"kind":"Text","color":"#9F9F9FD9","text":"Second","normalizedX":0.2,"normalizedY":0.2,"normalizedWidth":0.2,"normalizedHeight":0.2,"fontSizePx":20},{"kind":"Ellipse","color":"#2E7D32FF","normalizedX":0.3,"normalizedY":0.3,"normalizedWidth":0.2,"normalizedHeight":0.2}]}""");
+    }
+
+    [Fact]
+    public void A_body_with_a_null_element_as_written_today_carries_a_json_null_in_the_array()
+    {
+        // Row A: tests/Integration.Tests/OverlayDesigner/OverlayGeometryValidationIntegrationTests.cs:216-222 (Create_with_a_null_label_element).
+        var rowA = new
+        {
+            name = "Geo-fixed",
+            elements = new object?[] { null },
+        };
+
+        JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web).ShouldBe("""{"name":"Geo-fixed","elements":[null]}""");
+    }
 }
