@@ -27,6 +27,15 @@ public sealed class PlantEventPayloadPinTests
             payload = new { note = $"spec 269 strict-mode MQTT probe {kind}" },
         };
 
+        var rowB = new PlantEventPayloadBuilder()
+            .WithEventId(EventIdentifier)
+            .WithKind(kind)
+            .WithOccurredAt(OccurredAt.ToString("O", CultureInfo.InvariantCulture))
+            .WithNote($"spec 269 strict-mode MQTT probe {kind}")
+            .Build();
+
+        JsonSerializer.Serialize(rowB).ShouldBe(JsonSerializer.Serialize(rowA));
+
         JsonSerializer.Serialize(rowA)
             .ShouldBe(
                 """{"eventId":"01990000-0000-7000-""" +
@@ -54,6 +63,15 @@ public sealed class PlantEventPayloadPinTests
             },
         };
 
+        var rowB = new PlantEventPayloadBuilder()
+            .WithEventId(EventIdentifier)
+            .WithKind(kind)
+            .WithOccurredAt(OccurredAt.ToString("O", CultureInfo.InvariantCulture))
+            .WithThroughput(OccurredAt.ToString("O", CultureInfo.InvariantCulture), sequence)
+            .Build();
+
+        JsonSerializer.Serialize(rowB).ShouldBe(JsonSerializer.Serialize(rowA));
+
         JsonSerializer.Serialize(rowA)
             .ShouldBe(
                 """{"eventId":"01990000-0000-7000-""" +
@@ -77,6 +95,15 @@ public sealed class PlantEventPayloadPinTests
             payload = new { cycleTime },
         };
 
+        var rowB = new PlantEventPayloadBuilder()
+            .WithEventId(EventIdentifier)
+            .WithKind(kind)
+            .WithOccurredAt(OccurredAt.ToString("O", CultureInfo.InvariantCulture))
+            .WithCycleTime(cycleTime)
+            .Build();
+
+        JsonSerializer.Serialize(rowB).ShouldBe(JsonSerializer.Serialize(rowA));
+
         JsonSerializer.Serialize(rowA)
             .ShouldBe(
                 """{"eventId":"01990000-0000-7000-""" +
@@ -98,6 +125,15 @@ public sealed class PlantEventPayloadPinTests
             occurredAt = OccurredAt,
             payload = new { cycleTime = 10 },
         };
+
+        var rowB = new PlantEventPayloadBuilder()
+            .WithEventId(identifier)
+            .WithKind("PlcCycleStart")
+            .WithOccurredAt(OccurredAt)
+            .WithCycleTime(10)
+            .Build();
+
+        JsonSerializer.Serialize(rowB).ShouldBe(JsonSerializer.Serialize(rowA));
 
         JsonSerializer.Serialize(rowA)
             .ShouldBe(
