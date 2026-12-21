@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -169,7 +170,8 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
         var name = $"t180-wall-{Guid.CreateVersion7():N}";
 
         var enrolled = await munich.PostAsJsonAsync(
-            "/kiosks/enroll?fabId=munich", new { name });
+            "/kiosks/enroll?fabId=munich",
+            new EnrollKioskBodyBuilder().WithName(name).Build());
         enrolled.StatusCode.ShouldBe(
             HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
@@ -180,7 +182,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
     {
         var registered = await munich.PostAsJsonAsync(
             "/devices/register?fabId=munich",
-            new { deviceType = "plc", deviceIdentifier = $"t180-{Guid.CreateVersion7():N}" });
+            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"t180-{Guid.CreateVersion7():N}").Build());
         registered.StatusCode.ShouldBe(
             HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 

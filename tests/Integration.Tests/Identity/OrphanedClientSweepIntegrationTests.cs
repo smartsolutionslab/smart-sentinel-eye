@@ -388,7 +388,7 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{integrationName}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
         return client.SendAsync(request);

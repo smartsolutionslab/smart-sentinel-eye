@@ -1,6 +1,9 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
+using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -124,7 +127,9 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
     {
         var name = $"t508-kiosk-{Guid.CreateVersion7():N}";
 
-        var enrolled = await identity.PostAsJsonAsync($"/kiosks/enroll?fabId={Fab}", new { name });
+        var enrolled = await identity.PostAsJsonAsync(
+            $"/kiosks/enroll?fabId={Fab}",
+            new EnrollKioskBodyBuilder().WithName(name).Build());
         enrolled.StatusCode.ShouldBe(HttpStatusCode.Created, await enrolled.Content.ReadAsStringAsync());
 
         var body = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
@@ -135,7 +140,7 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
     {
         var registered = await identity.PostAsJsonAsync(
             $"/devices/register?fabId={Fab}",
-            new { deviceType = "plc", deviceIdentifier = $"t508-{Guid.CreateVersion7():N}" });
+            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"t508-{Guid.CreateVersion7():N}").Build());
         registered.StatusCode.ShouldBe(HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 
         var body = await registered.Content.ReadFromJsonAsync<JsonElement>();
@@ -150,12 +155,12 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
 
         var registered = await events.PostAsJsonAsync(
             "/webhook-integrations",
-            new { name, defaultKind = "WebhookAlarm" });
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         registered.StatusCode.ShouldBe(HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
 
         using HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
 
@@ -189,7 +194,7 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
     {
         var response = await aspire.StreamDistribution.PostAsJsonAsync(
             "/streams/authorize",
-            new { token, path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithToken(token).WithPath($"cam-{Guid.CreateVersion7()}").WithAction("read").Build());
         return response.StatusCode;
     }
 
@@ -198,13 +203,12 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
         using var events = aspire.CreateServiceClient("event-ingestion");
         using HttpRequestMessage request = new(HttpMethod.Post, $"/events/manual?fabId={Fab}")
         {
-            Content = JsonContent.Create(new
-            {
-                deviceId = "t508-device",
-                kind = $"Subject{Guid.NewGuid():N}"[..20],
-                occurredAt = DateTimeOffset.UtcNow,
-                payload = new { note = "runtime client subject probe" },
-            }),
+            Content = JsonContent.Create(new IngestManualEventBodyBuilder()
+                .WithDeviceId("t508-device")
+                .WithKind($"Subject{Guid.NewGuid():N}"[..20])
+                .WithOccurredAt(DateTimeOffset.UtcNow)
+                .WithNote("runtime client subject probe")
+                .Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString());

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -323,7 +324,7 @@ public class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) :
     {
         var created = await identity.PostAsJsonAsync(
             $"/devices/register?fabId={Fab}",
-            new { deviceType = "plc", deviceIdentifier = $"t040-{Guid.CreateVersion7():N}" });
+            new RegisterDeviceBodyBuilder().WithDeviceType("plc").WithDeviceIdentifier($"t040-{Guid.CreateVersion7():N}").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await DiagnoseAsync(created));
 
         return (await created.Content.ReadFromJsonAsync<JsonElement>())
@@ -381,7 +382,7 @@ public class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) :
             string.Equals(row.GetProperty("clientId").GetString(), clientId, StringComparison.Ordinal));
     }
 
-    private static JsonContent Body() => JsonContent.Create(new { fabId = Fab });
+    private static JsonContent Body() => JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build());
 
     private static HttpRequestMessage Conditional(string name, int version, JsonContent content)
     {

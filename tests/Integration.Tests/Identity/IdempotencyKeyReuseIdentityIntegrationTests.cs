@@ -217,7 +217,7 @@ public class IdempotencyKeyReuseIdentityIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
@@ -229,7 +229,7 @@ public class IdempotencyKeyReuseIdentityIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-Match", $"\"{expectedVersion}\"");
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
@@ -241,7 +241,7 @@ public class IdempotencyKeyReuseIdentityIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/kiosks/enroll?fabId={Fab}")
         {
-            Content = JsonContent.Create(new { name }),
+            Content = JsonContent.Create(new EnrollKioskBodyBuilder().WithName(name).Build()),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
 

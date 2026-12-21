@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -124,7 +125,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
 
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = "dresden" }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId("dresden").Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
 
@@ -139,7 +140,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
 

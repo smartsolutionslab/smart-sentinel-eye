@@ -4,6 +4,7 @@ using System.Text.Json;
 using MQTTnet;
 using MQTTnet.Exceptions;
 using MQTTnet.Formatter;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -237,11 +238,10 @@ public class MqttAudienceIntegrationTests(AspireFixture aspire, ITestOutputHelpe
         using var identity = aspire.CreateServiceClient("identity");
         using HttpRequestMessage request = new(HttpMethod.Post, "/devices/register?fabId=munich")
         {
-            Content = JsonContent.Create(new
-            {
-                deviceType = "plc",
-                deviceIdentifier = $"mqtt-audience-{Guid.CreateVersion7():N}",
-            }),
+            Content = JsonContent.Create(new RegisterDeviceBodyBuilder()
+                .WithDeviceType("plc")
+                .WithDeviceIdentifier($"mqtt-audience-{Guid.CreateVersion7():N}")
+                .Build()),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 

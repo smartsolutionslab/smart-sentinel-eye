@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Npgsql;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -160,7 +161,7 @@ public class WebhookRotationReplaySupersededIntegrationTests(AspireFixture aspir
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-None-Match", "*");
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
@@ -172,7 +173,7 @@ public class WebhookRotationReplaySupersededIntegrationTests(AspireFixture aspir
     {
         HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
-            Content = JsonContent.Create(new { fabId = Fab }),
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
         };
         request.Headers.TryAddWithoutValidation("If-Match", $"\"{expectedVersion}\"");
         request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
