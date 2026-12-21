@@ -873,3 +873,54 @@ test('an absent member against null inside an array element the wire file does n
 
   assert.equal(outcomeOf(result, alpha), 'different');
 });
+
+// The dotted spelling a wire file used to need for an array member no longer applies.
+test('an absent member against null inside an array element is different when the wire file lists it without []', () => {
+  const result = compareTiles(
+    { absentEqualsNull: ['tiles.overlayIdentifier'] },
+    [{ camera: 'a' }],
+    [{ camera: 'a', overlayIdentifier: null }],
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+function compareBodies(wire, baseBody, sliceBody) {
+  return compare(
+    { requests: { [alpha]: [request({ body: baseBody })] } },
+    { requests: { [alpha]: [request({ body: sliceBody })] } },
+    { wireDirectory: wireDirectoryOf(wire) },
+  );
+}
+
+test('an absent member against null inside a nested array element is allowed when the wire file lists it with [][]', () => {
+  const result = compareBodies(
+    { absentEqualsNull: ['grid[][].a'] },
+    { name: 'wall', grid: [[{ b: 1 }]] },
+    { name: 'wall', grid: [[{ b: 1, a: null }]] },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+});
+
+test('an absent member against null inside a nested array element is different when the wire file lists it with one []', () => {
+  const result = compareBodies(
+    { absentEqualsNull: ['grid[].a'] },
+    { name: 'wall', grid: [[{ b: 1 }]] },
+    { name: 'wall', grid: [[{ b: 1, a: null }]] },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an absent member against null inside a root array element is allowed when the wire file lists it with a leading []', () => {
+  const result = compareBodies({ absentEqualsNull: ['[].a'] }, [{ b: 1 }], [{ b: 1, a: null }]);
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+});
+
+test('an absent member against null inside a root array element is different when the wire file lists it without []', () => {
+  const result = compareBodies({ absentEqualsNull: ['a'] }, [{ b: 1 }], [{ b: 1, a: null }]);
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
