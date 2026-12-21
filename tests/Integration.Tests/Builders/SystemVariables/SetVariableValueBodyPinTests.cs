@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.WireEquivalence;
 
 namespace SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 
@@ -17,5 +18,17 @@ public sealed class SetVariableValueBodyPinTests
 
         JsonSerializer.Serialize(rowA, JsonSerializerOptions.Web)
             .ShouldBe("""{"value":"82.5"}""");
+    }
+
+    [Fact]
+    public void The_set_value_builder_serialises_to_the_body_as_written_today()
+    {
+        var value = "82.5";
+        var rowA = new { value };
+
+        var rowB = new SetVariableValueBodyBuilder().WithValue(value).Build();
+
+        JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe("""{"value":"82.5"}""");
+        WirePin.AssertEquivalent(rowA, rowB, WireRulesReader.Read("SystemVariables/SetVariableValueBody.wire.json"));
     }
 }
