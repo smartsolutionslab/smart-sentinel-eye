@@ -1,3 +1,4 @@
+using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.ApiGateway;
@@ -62,7 +63,7 @@ public class GatewayRoutingIntegrationTests(AspireFixture aspire)
 
         var response = await gateway.PostAsJsonAsync(
             "/stream-distribution/streams/authorize",
-            new { token = (string?)null, path = "cam-anything", action = "read" });
+            new AuthorizeStreamBodyBuilder().WithoutToken().WithPath("cam-anything").Build());
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

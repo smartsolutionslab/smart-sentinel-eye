@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
@@ -424,7 +425,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
         list.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         var kioskLatency = await aspire.StreamDistribution.PostAsJsonAsync(
-            "/streams/kiosk-latency", new { });
+            "/streams/kiosk-latency", KioskLatencyBodyBuilder.Build());
         kioskLatency.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
@@ -657,7 +658,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// token-presence check without logging anything, so it is safe to reuse
     /// purely to consume the window.
     /// </summary>
-    private static object NoTokenBody(string path) => new { token = (string?)null, path, action = "read" };
+    private static AuthorizeStreamBody NoTokenBody(string path) => new AuthorizeStreamBodyBuilder().WithoutToken().WithPath(path).Build();
 
     /// <summary>
     /// Omits the <c>action</c> field entirely (and the token). The handler's
@@ -666,7 +667,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// path — whenever it is reached at all, which is exactly what
     /// <see cref="A_throttled_authorize_never_reaches_the_handler"/> needs.
     /// </summary>
-    private static object NoActionBody(string path) => new { token = (string?)null, path };
+    private static AuthorizeStreamBody NoActionBody(string path) => new AuthorizeStreamBodyBuilder().WithoutToken().WithPath(path).WithoutAction().Build();
 
     /// <summary>
     /// Deliberately through <see cref="AspireFixture.StreamDistributionThrottleProbe"/>,

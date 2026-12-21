@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 
@@ -143,7 +143,7 @@ public class RepointStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetim
 
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = new StringContent($"{{\"rtspUrl\":\"{CorrectedUrl}\"}}", Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl(CorrectedUrl).Build()),
         };
         request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
         (await cameras.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -166,11 +166,12 @@ public class RepointStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetim
     {
         var name = $"repoint-{Guid.CreateVersion7():N}"[..24];
 
-        var created = await cameras.PostAsJsonAsync("/cameras", new
-        {
-            name,
-            rtspUrl = "rtsp://camera-sim:8554/original",
-        });
+        var created = await cameras.PostAsJsonAsync(
+            "/cameras",
+            new RegisterCameraBodyBuilder()
+                .WithName(name)
+                .WithRtspUrl("rtsp://camera-sim:8554/original")
+                .Build());
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
@@ -186,7 +187,7 @@ public class RepointStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetim
 
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = new StringContent($"{{\"rtspUrl\":\"{rtspUrl}\"}}", Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl(rtspUrl).Build()),
         };
         request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
 

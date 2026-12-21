@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using Xunit.Abstractions;
 
@@ -63,7 +64,7 @@ public class WhepHandshakeLatencyTests(AspireFixture aspire, ITestOutputHelper o
         // call hits Keycloak's well-known endpoint; subsequent calls reuse
         // the cached signing keys. The SLO covers the warm regime.
         await aspire.StreamDistribution.PostAsJsonAsync(
-            "/streams/authorize", new { token, path = $"cam-{Guid.CreateVersion7()}", action = "read" });
+            "/streams/authorize", new AuthorizeStreamBodyBuilder().WithToken(token).WithPath($"cam-{Guid.CreateVersion7()}").Build());
 
         var elapsedMs = new double[Iterations];
         for (var i = 0; i < Iterations; i++)
@@ -71,7 +72,7 @@ public class WhepHandshakeLatencyTests(AspireFixture aspire, ITestOutputHelper o
             var camera = Guid.CreateVersion7();
             var sw = Stopwatch.StartNew();
             var response = await aspire.StreamDistribution.PostAsJsonAsync(
-                "/streams/authorize", new { token, path = $"cam-{camera}", action = "read" });
+                "/streams/authorize", new AuthorizeStreamBodyBuilder().WithToken(token).WithPath($"cam-{camera}").Build());
             sw.Stop();
             if (response.StatusCode != System.Net.HttpStatusCode.OK)
             {
