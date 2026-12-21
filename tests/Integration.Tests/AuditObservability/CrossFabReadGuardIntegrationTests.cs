@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SmartSentinelEye.AuditObservability.Application.Queries.Handlers;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
+using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -463,7 +464,11 @@ public class CrossFabReadGuardIntegrationTests(AspireFixture aspire)
 
         var defined = await variables.PostAsJsonAsync(
             "/system-variables",
-            new { name, type = "Number", initialValue = "1" });
+            new DefineVariableBodyBuilder()
+                .WithName(name)
+                .WithType("Number")
+                .WithInitialValue("1")
+                .Build());
         defined.StatusCode.ShouldBe(HttpStatusCode.Created, await defined.Content.ReadAsStringAsync());
 
         var archived = await VariableRequests.ArchiveAsync(variables, name);
