@@ -64,8 +64,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
     {
         var name = UniqueName("conflict");
         using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
-        (await munich.PostAsJsonAsync(
-            "/webhook-integrations",
+        (await munich.PostAsJsonAsync("/webhook-integrations",
             new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
         await PollForRowAsync(name);
@@ -107,8 +106,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
     private async Task AwaitPositiveControlAsync(HttpClient munich)
     {
         var control = UniqueName("control");
-        (await munich.PostAsJsonAsync(
-            "/webhook-integrations",
+        (await munich.PostAsJsonAsync("/webhook-integrations",
             new RegisterWebhookIntegrationBodyBuilder().WithName(control).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
         await PollForRowAsync(control);
