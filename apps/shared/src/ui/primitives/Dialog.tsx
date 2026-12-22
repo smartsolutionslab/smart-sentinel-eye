@@ -1,6 +1,6 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 export interface DialogProps {
   open: boolean;
@@ -10,9 +10,28 @@ export interface DialogProps {
   children: ReactNode;
   /** `wide` for content that needs room, e.g. a tile shown at wall proportions. */
   size?: 'default' | 'wide';
+  /** Receives focus on close when the opener has left the page; without it focus falls to the body. */
+  focusFallback?: () => void;
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, size = 'default' }: DialogProps) {
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  size = 'default',
+  focusFallback,
+}: DialogProps) {
+  // No Trigger is mounted, so Radix has nothing to restore focus to; capture
+  // the opener ourselves (same mechanism as ConfirmDialog).
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) {
+      previouslyFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+  }, [open]);
+
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -31,6 +50,12 @@ export function Dialog({ open, onOpenChange, title, description, children, size 
             for a point inside the dialog). A strictly higher tier removes the
             tie instead of relying on paint order. */}
         <RadixDialog.Content
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const opener = previouslyFocusedRef.current;
+            if (opener?.isConnected) opener.focus();
+            else focusFallback?.();
+          }}
           className={clsx(
             'fixed left-1/2 top-1/2 z-popover w-full -translate-x-1/2 -translate-y-1/2 ',
             size === 'wide' ? 'max-w-4xl' : 'max-w-md',
