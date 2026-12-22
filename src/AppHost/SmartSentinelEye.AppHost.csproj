@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+<Project Sdk="Aspire.AppHost.Sdk/17.0.2">
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.JavaScript" />
@@ -29,15 +29,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>b82c8f51-95b9-4b1a-832a-a8744b2112a9</UserSecretsId>
 
-    <!-- Aspire 13.5 reports ASPIRE010 whenever AspireUseCliBundle is left at
-         its default of false. That opt-in is a preview feature: it sources DCP
-         and the dashboard from the installed Aspire CLI bundle instead of
-         NuGet, so `dotnet build` would start depending on an `aspire` on PATH
-         (or a dnx fallback), and CI installs neither. We deliberately keep the
-         NuGet-restored orchestration dependencies, which is the case the SDK
-         docs say to suppress for. Revisit when the opt-in leaves preview and
-         becomes the SDK default. -->
-    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+    <!-- C# AppHosts take DCP and the dashboard from the Aspire CLI bundle, and the SDK
+         refuses to build without it. DnxPinned fetches the CLI version that matches the
+         Aspire packages, so no machine needs a separately installed `aspire`. -->
+    <AspireCliInvocationMode>DnxPinned</AspireCliInvocationMode>
+
+    <!-- AddProject is obsolete in favour of AddDotnetProject, which builds the services
+         at launch instead of with the AppHost. Silenced here until that move, because the
+         format gate fails on any visible warning; ASPIRE012 still reports it. -->
+    <NoWarn>$(NoWarn);CS0618</NoWarn>
   </PropertyGroup>
 
 </Project>

@@ -74,7 +74,8 @@ resource rabbitmq : RabbitMQServerResource
       env RABBITMQ_DEFAULT_PASS=resource:RabbitMqPassword({RabbitMqPassword.value})
   [4] HealthCheckAnnotation { Key="rabbitmq_check" }
   [5] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="management", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=15672, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [6] ContainerMountAnnotation { IsReadOnly=False, Source="smartsentineleye.apphost-<hash>-rabbitmq-data", Target="/var/lib/rabbitmq", Type=Volume }
+  [6] ResourceUrlsCallbackAnnotation {  }
+  [7] ContainerMountAnnotation { IsReadOnly=False, Source="smartsentineleye.apphost-<hash>-rabbitmq-data", Target="/var/lib/rabbitmq", Type=Volume }
 resource keycloak : KeycloakResource
   [0] ContainerImageAnnotation { Image="keycloak/keycloak", Registry="quay.io", SHA256=null, Tag="26.6.4" }
   [1] ResourceIconAnnotation { IconName="PersonLock", IconVariant=Filled }

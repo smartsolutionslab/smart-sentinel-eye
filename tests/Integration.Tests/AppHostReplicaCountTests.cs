@@ -104,8 +104,11 @@ public class AppHostReplicaCountTests
         var builder = DistributedApplication.CreateBuilder([]);
         var projectPath = SyntheticProjectPath();
 
+        // The AppHost composes its services with AddProject, so the witness must too.
+#pragma warning disable CS0618
         builder.AddProject("synthetic-single", projectPath);
         builder.AddProject("synthetic-doubled", projectPath).WithReplicas(2);
+#pragma warning restore CS0618
 
         var aboveOneInstance = ResourcesAboveOneInstance([.. builder.Resources]);
 
