@@ -63,7 +63,7 @@ public sealed class IdempotencyReservationSweepHostedService<TDbContext>(
                 await RunOnceSafelyAsync(stoppingToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // expected on shutdown
         }
@@ -85,7 +85,7 @@ public sealed class IdempotencyReservationSweepHostedService<TDbContext>(
         {
             await RunOnceAsync(cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

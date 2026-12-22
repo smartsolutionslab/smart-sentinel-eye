@@ -111,6 +111,25 @@ public class OrphanedClientSweepHostedServiceTests
     }
 
     [Fact]
+    public async Task A_pass_cancelled_by_someone_else_is_logged_and_does_not_end_the_service()
+    {
+        ThrowingStampedClientKeycloakAdminClient keycloak = new(new TaskCanceledException("the request timed out"));
+        ManualTimeProvider timeProvider = new(DateTimeOffset.UtcNow);
+        CapturingLogger<OrphanedClientSweepHostedService> logger = new();
+        await using var provider = Compose(keycloak, timeProvider, logger);
+        var service = BuildHostedService(provider);
+
+        await service.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(
+            () => logger.Named("OrphanedClientSweepFailed").Count >= 1 || service.ExecuteTask!.IsCompleted,
+            TimeSpan.FromSeconds(5));
+
+        service.ExecuteTask!.IsCompleted.ShouldBeFalse("a pass that ends the service stops the whole Identity host");
+        logger.Named("OrphanedClientSweepFailed").Count.ShouldBe(1);
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task Stopping_cancels_a_running_pass_without_an_unhandled_exception()
     {
         SilentKeycloakAdminClient keycloak = new();
@@ -192,14 +211,14 @@ public class OrphanedClientSweepHostedServiceTests
     /// <c>Identity.Application.Tests</c>, which this project deliberately
     /// cannot reference.
     /// </summary>
-    private sealed class ThrowingStampedClientKeycloakAdminClient : IKeycloakAdminClient
+    private sealed class ThrowingStampedClientKeycloakAdminClient(Exception? failure = null) : IKeycloakAdminClient
     {
         public int Attempts { get; private set; }
 
         public Task<IReadOnlyList<StampedClient>> GetStampedClientsAsync(CancellationToken cancellationToken)
         {
             Attempts++;
-            throw new HttpRequestException("Keycloak refused the listing.");
+            throw failure ?? new HttpRequestException("Keycloak refused the listing.");
         }
 
         public Task<Option<DateTimeOffset>> GetServiceAccountCreatedAtAsync(
