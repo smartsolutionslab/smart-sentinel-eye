@@ -812,3 +812,16 @@ for (const name of Object.keys(isolationChecks)) {
     assert.deepEqual(isolationChecks[name](workflow), []);
   });
 }
+
+// A step that times out concludes `failure`; a job that times out concludes `cancelled`, which neither
+// names it nor fires its cancel job. The coverage guard's build is bounded by a step inside the job's.
+
+const minutesOf = (block) => Number(/^ {4,8}timeout-minutes: (\d+)\s*$/m.exec(block)?.[1]);
+
+test('the_integration_shard_coverage_guard_has_headroom_over_its_slowest_run_and_bounds_its_build_by_a_step', () => {
+  const job = minutesOf(jobBlock(workflow, 'integration-shard-coverage').split(/^ {6}- /m)[0]);
+  assert.ok(job >= 10, `job timeout must give headroom over the 3.1 min maximum, got ${job}`);
+  const build = stepsOf(workflow, 'integration-shard-coverage').find((step) => step.name === 'Build integration tests (Release)');
+  const step = minutesOf(build?.text);
+  assert.ok(step > 0 && step < job, `the build step must carry a timeout-minutes below the job's ${job}, got ${step}`);
+});
