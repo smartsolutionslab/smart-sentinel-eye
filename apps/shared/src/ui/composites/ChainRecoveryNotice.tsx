@@ -16,6 +16,12 @@ export interface ChainRecoveryNoticeProps {
   offerReload: boolean;
   /** Called once, when a re-read the operator started with Retry succeeds. Never called for Reload (FR-008). */
   onReadRecovered: () => void;
+  /** Whether Save can be used once the read succeeds; when `false` the announcement does not promise it. Defaults to `true`. */
+  saveAvailable?: boolean;
+}
+
+function readSucceededAnnouncement(noun: string, saveAvailable: boolean) {
+  return saveAvailable ? `The ${noun} was read. Save is available.` : `The ${noun} was read.`;
 }
 
 /** Shared by `activate()`'s click-driven announcement and the unrequested-re-read
@@ -56,6 +62,7 @@ export function ChainRecoveryNotice({
   backendError,
   offerReload,
   onReadRecovered,
+  saveAvailable = true,
 }: ChainRecoveryNoticeProps) {
   const [origin, setOrigin] = useState<RecoveryOrigin | null>(null);
   const [announcement, setAnnouncement] = useState({ text: '', token: 0 });
@@ -198,7 +205,7 @@ export function ChainRecoveryNotice({
         setAnnouncement((previous) => ({ text: '', token: previous.token + 1 }));
       } else {
         setAnnouncement((previous) => ({
-          text: `The ${noun} was read. Save is available.`,
+          text: readSucceededAnnouncement(noun, saveAvailable),
           token: previous.token + 1,
         }));
       }
@@ -237,17 +244,20 @@ export function ChainRecoveryNotice({
     // suppress a later, unrelated chain failure.
     setOrigin(null);
     setAnnouncement((previous) => ({
-      text: `The ${noun} was read. Save is available.`,
+      text: readSucceededAnnouncement(noun, saveAvailable),
       token: previous.token + 1,
     }));
-    if (requestedBy === 'retry') {
+    // Never pull focus out of something the operator opened while the read was in flight.
+    const active = document.activeElement;
+    const focusIsFree = active === null || active === document.body || active === retryButtonRef.current;
+    if (requestedBy === 'retry' && focusIsFree) {
       onReadRecovered();
     }
     // `origin` (the state) is deliberately absent here: the effect now reads
     // only `activatedOriginRef`/`currentFetchOriginRef` for the per-fetch
     // discriminator (finding 1 above) and `setOrigin`, neither of which
     // needs `origin`'s current value at effect time.
-  }, [reReading, readFailed, noun, onReadRecovered]);
+  }, [reReading, readFailed, noun, onReadRecovered, saveAvailable]);
 
   // Companion to the remount above: a `key` change unmounts the old Retry
   // button along with its old `<p>`, and the browser does not carry focus
