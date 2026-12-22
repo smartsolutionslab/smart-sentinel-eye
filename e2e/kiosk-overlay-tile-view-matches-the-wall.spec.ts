@@ -33,6 +33,9 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 /** Of the viewer's width/height. The view sizes its tile from a nominal display, not the kiosk's pixels. */
 const TOLERANCE = 0.01;
 
+/** An unresolved `{{variable}}` is shown until its value arrives, so visible and non-empty is too early to read. */
+const RESOLVED_TEXT = /^[^{}]+$/;
+
 interface OverlayReading {
   /** The label's box, each as a fraction of the 16:9 viewer it sits in. */
   box: { x: number; y: number; width: number; height: number };
@@ -86,7 +89,7 @@ test('the tile view shows the wall’s overlay with the same geometry, type, col
   await expect(page.getByTestId('layout-grid')).toBeVisible();
   const wallLabel = page.getByTestId('camera-viewer-overlay-label').first();
   await expect(wallLabel).toBeVisible();
-  await expect(wallLabel).not.toHaveText('');
+  await expect(wallLabel).toHaveText(RESOLVED_TEXT);
   const onTheWall = await readOverlay(wallLabel);
 
   // The same tile in the console.
@@ -111,7 +114,7 @@ test('the tile view shows the wall’s overlay with the same geometry, type, col
     await expect(frame).toBeVisible();
     const viewLabel = frame.getByTestId('camera-viewer-overlay-label');
     await expect(viewLabel).toBeVisible();
-    await expect(viewLabel).not.toHaveText('');
+    await expect(viewLabel).toHaveText(RESOLVED_TEXT);
     const inTheView = await readOverlay(viewLabel);
 
     for (const side of ['x', 'y', 'width', 'height'] as const) {
