@@ -115,6 +115,26 @@ public class InMemoryRuleCacheTests
     }
 
     [Fact]
+    public void Rules_created_at_the_same_instant_keep_one_order_whatever_order_they_were_loaded_in()
+    {
+        RuleAggregate[] rules = [ActiveRule("munich", "rule-a"), ActiveRule("munich", "rule-b"), ActiveRule("munich", "rule-c")];
+        RuleIdentifier[] byIdentifier = [.. rules.Select(rule => rule.Id).Order()];
+
+        foreach (var loaded in new[] { rules, [rules[2], rules[1], rules[0]], [rules[1], rules[2], rules[0]] })
+        {
+            InMemoryRuleCache cache = new();
+            foreach (var rule in loaded)
+            {
+                cache.Upsert(rule);
+            }
+
+            cache.LookupActive(FabIdentifier.From("munich"), "plc", "PlcCycleStart")
+                .Select(rule => rule.Identifier)
+                .ShouldBe(byIdentifier);
+        }
+    }
+
+    [Fact]
     public void Two_rules_highlighting_the_same_overlay_both_stay_in_the_bucket()
     {
         // The two windows differ on purpose: the kiosk's later-expiry OR

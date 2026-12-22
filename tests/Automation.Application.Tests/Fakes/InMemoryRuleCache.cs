@@ -93,7 +93,7 @@ public sealed class InMemoryRuleCache : IRuleCache
         {
             bucket.RemoveAll(c => c.Identifier == rule.Id);
             bucket.Add(compiled);
-            bucket.Sort((a, b) => a.CreatedAt.CompareTo(b.CreatedAt));
+            bucket.Sort((a, b) => (a.CreatedAt, a.Identifier).CompareTo((b.CreatedAt, b.Identifier)));
         }
     }
 

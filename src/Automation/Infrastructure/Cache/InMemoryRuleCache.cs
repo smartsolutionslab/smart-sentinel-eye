@@ -65,7 +65,9 @@ public sealed class InMemoryRuleCache : IRuleCache
         {
             bucket.RemoveAll(compiledRule => compiledRule.Identifier == rule.Id);
             bucket.Add(compiled);
-            bucket.Sort((left, right) => left.CreatedAt.CompareTo(right.CreatedAt));
+            // List.Sort is unstable: without the identifier, a tie falls back to load order and can flip across restarts.
+            bucket.Sort((left, right) =>
+                (left.CreatedAt, left.Identifier).CompareTo((right.CreatedAt, right.Identifier)));
         }
     }
 
