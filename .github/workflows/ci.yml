@@ -28,6 +28,9 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  # The runner ships Docker and Podman. Without this, Aspire's orchestrator
+  # probes both at boot, and a slow Podman fails a stack that runs on Docker.
+  ASPIRE_CONTAINER_RUNTIME: docker
 
 jobs:
   # Sorts the diff into one of two buckets (scripts/classify-ci-diff.sh owns
