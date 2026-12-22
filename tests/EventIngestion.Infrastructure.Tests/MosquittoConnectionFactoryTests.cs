@@ -1,9 +1,11 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MQTTnet;
 using MQTTnet.Formatter;
 using SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
+using SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 
@@ -114,6 +116,18 @@ public class MosquittoConnectionFactoryTests
         await Should.ThrowAsync<OperationCanceledException>(() => factory.CreateAsync(cts.Token));
     }
 
+    [Fact]
+    public async Task A_token_request_cancelled_by_someone_else_does_not_stop_the_connection_being_built()
+    {
+        RecordingLogger<MosquittoConnectionFactory> logger = new();
+        var factory = Create(new TimingOutKeycloak(), logger);
+
+        var connection = await factory.CreateAsync(CancellationToken.None);
+
+        connection.ShouldNotBeNull();
+        logger.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
+    }
+
     /// <summary>
     /// <b>NFR-005's half of the configuration, which nothing read until now
     /// (#2128).</b> The pin above asserts the protocol; the persistent session
@@ -208,7 +222,11 @@ public class MosquittoConnectionFactoryTests
         $"{options.ProtocolVersion} with cleanSession={options.CleanSession} and "
         + $"sessionExpiryInterval={options.SessionExpiryInterval}";
 
-    private static MosquittoConnectionFactory Create(HttpStatusCode keycloak)
+    private static MosquittoConnectionFactory Create(HttpStatusCode keycloak) =>
+        Create(new StubKeycloak(keycloak), NullLogger<MosquittoConnectionFactory>.Instance);
+
+    private static MosquittoConnectionFactory Create(
+        HttpMessageHandler keycloak, ILogger<MosquittoConnectionFactory> logger)
     {
         var options = Options.Create(new MosquittoOptions
         {
@@ -219,17 +237,24 @@ public class MosquittoConnectionFactoryTests
         });
 
         MqttTokenProvider tokens = new(
-            new StubHttpClientFactory(new HttpClient(new StubKeycloak(keycloak))),
+            new StubHttpClientFactory(new HttpClient(keycloak)),
             options,
             TimeProvider.System,
             NullLogger<MqttTokenProvider>.Instance);
 
-        return new MosquittoConnectionFactory(options, tokens, NullLogger<MosquittoConnectionFactory>.Instance);
+        return new MosquittoConnectionFactory(options, tokens, logger);
     }
 
     private sealed class StubHttpClientFactory(HttpClient client) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => client;
+    }
+
+    private sealed class TimingOutKeycloak : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new TaskCanceledException("the request timed out");
     }
 
     private sealed class StubKeycloak(HttpStatusCode status) : HttpMessageHandler
