@@ -27,6 +27,13 @@ public abstract record PublishRuleError(string Code, string Message, HttpStatusC
             "RULE_STALE",
             $"Rule '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
+
+    /// <summary>Only a rule stored before today's grammar can reach this: creating one already refuses it.</summary>
+    public sealed record RuleDoesNotCompile(string Name, string Reason)
+        : PublishRuleError(
+            "RULE_DOES_NOT_COMPILE",
+            $"Rule '{Name}' cannot be published because it does not compile: {Reason}",
+            HttpStatusCode.BadRequest);
 }
 
 /// <summary>
@@ -42,4 +49,7 @@ public static class PublishRuleFailures
 
     public static PublishRuleError RuleStale(string name, int expectedVersion, int actualVersion) =>
         new PublishRuleError.RuleStale(name, expectedVersion, actualVersion);
+
+    public static PublishRuleError RuleDoesNotCompile(string name, string reason) =>
+        new PublishRuleError.RuleDoesNotCompile(name, reason);
 }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SmartSentinelEye.Automation.Application.Ael;
 using SmartSentinelEye.Automation.Application.Evaluation;
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Shared.CQRS;
@@ -36,6 +37,17 @@ public sealed class PublishRuleCommandHandler(
         {
             return Failure(PublishRuleFailures.RuleStale(name.Value, expectedVersion, rule.Version));
         }
+
+        // Compiled before the state changes: the cache compiles after the commit, when a refusal comes too late.
+        try
+        {
+            _ = CompiledRule.From(rule);
+        }
+        catch (AelParseException exception)
+        {
+            return Failure(PublishRuleFailures.RuleDoesNotCompile(name.Value, exception.Message));
+        }
+
         rule.Publish(clock);
 
         await rules.SaveAsync(cancellationToken);

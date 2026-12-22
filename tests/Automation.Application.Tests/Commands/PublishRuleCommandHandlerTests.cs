@@ -75,4 +75,26 @@ public class PublishRuleCommandHandlerTests
         second.IsSuccess.ShouldBeTrue();
         seeded.State.ShouldBe(RuleState.Active);
     }
+
+    [Fact]
+    public async Task A_rule_that_does_not_compile_is_refused_and_stays_a_Draft()
+    {
+        InMemoryRuleRepository repo = new();
+        InMemoryRuleCache cache = new();
+        var stored = new RuleBuilder()
+            .WithAction(RuleAction.SetVariableValue.FromStored("lineSpeed", "||1"))
+            .WithClock(Now)
+            .Build();
+        repo.Add(stored);
+        PublishRuleCommandHandler handler = new(
+            repo, cache, new FakeClock(Now.AddHours(1)), NullLogger<PublishRuleCommandHandler>.Instance);
+
+        var result = await handler.HandleAsync(
+            new PublishRuleCommand(stored.Fab, stored.Name, 0), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Error.Code.ShouldBe("RULE_DOES_NOT_COMPILE");
+        stored.State.ShouldBe(RuleState.Draft);
+        cache.Count.ShouldBe(0);
+    }
 }
