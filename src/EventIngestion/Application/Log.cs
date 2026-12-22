@@ -30,8 +30,8 @@ internal static partial class Log
         this ILogger logger, EventIdentifier identifier, Source source, DeviceIdentifier device, string code);
 
     [LoggerMessage(Level = LogLevel.Debug,
-        Message = "Published FabEventIngestedV1 for {Identifier} ({Source}/{Device}).")]
-    public static partial void PublishedIntegrationEvent(
+        Message = "Captured FabEventIngestedV1 for the outbox: {Identifier} ({Source}/{Device}). It is sent once the write commits.")]
+    public static partial void CapturedIntegrationEvent(
         this ILogger logger, EventIdentifier identifier, Source source, DeviceIdentifier device);
 
     [LoggerMessage(Level = LogLevel.Information,

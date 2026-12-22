@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.EventHandlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
@@ -44,5 +45,45 @@ public class EventIngestedDomainEventHandlerTests
         v1.OccurredAt.ShouldBe(OccurredAtMoment);
         v1.IngestedAt.ShouldBe(IngestedAtMoment);
         v1.Payload.ShouldBe("{\"cycleId\":\"abc\"}");
+    }
+
+    [Fact]
+    public async Task The_log_does_not_claim_a_release_before_the_write_has_committed()
+    {
+        LineRecorder logger = new();
+        EventIngestedDomainEventHandler handler = new(new FakeEventBus(), new RecordingJourneyOrigin(), logger);
+        EventIngestedDomainEvent domainEvent = new(
+            EventIdentifier.New(),
+            FabIdentifier.From("munich"),
+            Source.Plc,
+            DeviceIdentifier.From("station-4"),
+            Kind.From("PlcCycleStart"),
+            OccurredAt.From(OccurredAtMoment),
+            IngestedAt.From(IngestedAtMoment),
+            Payload.From("{\"cycleId\":\"abc\"}"));
+
+        await handler.Handle(domainEvent, CancellationToken.None);
+
+        var line = logger.Lines.ShouldHaveSingleItem();
+        line.ShouldStartWith("Captured FabEventIngestedV1 for the outbox");
+        line.ShouldNotContain("Published");
+    }
+
+    private sealed class LineRecorder : ILogger<EventIngestedDomainEventHandler>
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Lines.Add(formatter(state, exception));
     }
 }
