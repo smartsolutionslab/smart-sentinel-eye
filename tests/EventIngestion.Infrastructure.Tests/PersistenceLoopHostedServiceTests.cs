@@ -294,6 +294,28 @@ public partial class PersistenceLoopHostedServiceTests
         reason.Value.ShouldStartWith(overlong.Code);
     }
 
+    [Fact]
+    public void A_composed_reason_is_never_cut_inside_a_surrogate_pair()
+    {
+        const string code = "TEST_FOREIGN_TEXT";
+        var filler = new string('x', RejectionReason.MaximumLength - $"{code}: ".Length - 1);
+
+        var reason = PersistenceLoopHostedService.Because(new ForeignTextTestReason(code, filler + "\U0001F600"));
+
+        char.IsHighSurrogate(reason.Value[^1]).ShouldBeFalse("a lone surrogate cannot be stored, so the rejection would be retried forever");
+    }
+
+    [Fact]
+    public void A_composed_reason_never_carries_a_null_character()
+    {
+        var reason = PersistenceLoopHostedService.Because(new ForeignTextTestReason("TEST_FOREIGN_TEXT", "a\0b"));
+
+        reason.Value.ShouldNotContain('\0', "PostgreSQL refuses U+0000, so the rejection would be retried forever");
+    }
+
+    private sealed record ForeignTextTestReason(string ReasonCode, string Text)
+        : IngestEventError(ReasonCode, Text, System.Net.HttpStatusCode.BadRequest);
+
     private sealed record OverlongTestReason()
         : IngestEventError("TEST_OVERLONG_REASON", new string('x', RejectionReason.MaximumLength + 100), System.Net.HttpStatusCode.BadRequest);
 
