@@ -5,6 +5,8 @@
 //   node scripts/request-log-compare.mjs --runs <base-run> <slice-run> [--out <dir>]
 //   node scripts/request-log-compare.mjs --pr <number> [--out <dir>]
 //
+// --pr reads the noise register and the wire files at the pull request's head; the other modes read this checkout's.
+//
 // Exit codes: 0 clean, 1 a test is different, 2 incomplete (a test did not pass, an input is missing or malformed).
 
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -12,16 +14,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { downloadRuns, resolvePullRequest } from './request-log-runs.mjs';
+import { downloadRuns, exportRules, resolvePullRequest } from './request-log-runs.mjs';
 import { compareAll } from './request-log-classify.mjs';
 import { readRun } from './request-log-read.mjs';
-import { loadNoiseRegister, loadWires } from './request-log-inputs.mjs';
+import { NOISE_REGISTER, WIRE_DIRECTORY, loadNoiseRegister, loadWires } from './request-log-inputs.mjs';
 
 export const OUTCOMES = ['identical', 'register', 'allowed', 'different', 'incomplete', 'new', 'unlogged'];
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const defaultRegister = path.join(root, 'tests', 'Integration.Tests', 'Fixtures', 'RequestLog', 'noise-register.json');
-const defaultWires = path.join(root, 'tests', 'Integration.Tests', 'Builders');
+const defaultRegister = path.join(root, NOISE_REGISTER);
+const defaultWires = path.join(root, WIRE_DIRECTORY);
 const MAX_SUMMARY_DIFF_LINES = 20;
 
 export function compareRuns(baseDirectory, sliceDirectory, options = {}) {
@@ -106,8 +108,11 @@ async function main(argv) {
   let sliceDirectory = parsed.positional[1];
   let labels;
   let provenance;
+  let rules = {};
   if (parsed.mode === 'pr') {
-    const { baseRun, sliceRun, notes } = await resolvePullRequest(parsed.positional[0]);
+    const { head, baseRun, sliceRun, notes } = await resolvePullRequest(parsed.positional[0]);
+    rules = exportRules(head, out);
+    notes.push(`Noise register and wire files read at ${head}.`);
     ({ baseDirectory, sliceDirectory, labels, provenance } = downloadRuns(baseRun, sliceRun, out, notes));
   } else if (parsed.mode === 'runs') {
     ({ baseDirectory, sliceDirectory, labels, provenance } = downloadRuns(parsed.positional[0], parsed.positional[1], out));
@@ -117,8 +122,8 @@ async function main(argv) {
   }
 
   const result = compareRuns(baseDirectory, sliceDirectory, {
-    noiseRegister: parsed.noiseRegister,
-    wireDirectory: parsed.wireDirectory,
+    noiseRegister: parsed.noiseRegister ?? rules.noiseRegister,
+    wireDirectory: parsed.wireDirectory ?? rules.wireDirectory,
     labels,
     provenance,
   });
