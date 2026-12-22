@@ -71,7 +71,8 @@ public static class SystemVariablesInfrastructureModule
             [
                 typeof(SystemVariableDefinedV1),
                 typeof(SystemVariableArchivedV1),
-            ]);
+            ],
+            configureMore: opts => opts.Policies.Add<ValueRequestFailurePolicy>());
 
         return builder;
     }
