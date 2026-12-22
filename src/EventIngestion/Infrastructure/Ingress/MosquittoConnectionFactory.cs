@@ -48,7 +48,8 @@ public sealed class MosquittoConnectionFactory(
         {
             token.Value = await tokens.GetAccessTokenAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (
+            exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.InitialMqttTokenFailed(exception.Message);
         }
