@@ -62,7 +62,7 @@ public sealed class OrphanedClientSweepHostedService(
         {
             await RunOnceAsync(cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
