@@ -440,7 +440,7 @@ describe('A failed renewal keeps the console', () => {
     await act(async () => undefined);
 
     expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
-    expect(streamStandIn.unmounted).toBeGreaterThan(0);
+    await waitFor(() => expect(streamStandIn.unmounted).toBeGreaterThan(0));
     expect(screen.queryByRole('heading', { name: /sign-in failed/i })).not.toBeInTheDocument();
     expect(gatewayRequestCount.count).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
@@ -644,7 +644,7 @@ describe('A failed renewal keeps the console', () => {
       await waitFor(() => expect(discoveryRequests).toBe(1));
 
       expect(await screen.findByRole('heading', { name: /session expired/i }, { timeout: 4_000 })).toBeInTheDocument();
-      expect(streamStandIn.unmounted).toBe(1);
+      await waitFor(() => expect(streamStandIn.unmounted).toBe(1));
     } finally {
       hung.forEach((reject) => reject(abortError()));
       await act(async () => {

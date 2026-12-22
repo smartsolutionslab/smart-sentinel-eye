@@ -649,7 +649,7 @@ describe('A failed renewal keeps the console, adversarially', () => {
     await automaticRenewalRefused;
     await expired;
     expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
-    expect(streamStandIn.unmounted).toBe(1);
+    await waitFor(() => expect(streamStandIn.unmounted).toBe(1));
 
     const loaded = nextUserLoaded();
     const releaseToken = holdNextTokenAnswer();
