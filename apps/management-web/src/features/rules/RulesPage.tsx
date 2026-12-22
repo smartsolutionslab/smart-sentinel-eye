@@ -24,6 +24,7 @@ import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/c
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { RuleDialog } from './RuleDialog';
+import { latestRefusal } from '../latestRefusal';
 import { ArchiveConfirmation } from '../ArchiveConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter } from '../StateFilter';
@@ -61,6 +62,7 @@ export function RulesPage() {
   const [archiveRule, archiveState] = useArchiveRuleMutation();
 
   const { isLoading: archiving } = archiveState;
+  const changing = publishState.isLoading || archiving;
 
   // SwitchWallScene's wording ("Switch Line 3 rotation to Line 3 fault
   // view") names a wall and a layout the DTO carries only as identifiers —
@@ -79,7 +81,7 @@ export function RulesPage() {
   // live (ADR-0113) a refusal is routine, and a discarded one is worse than
   // silence on publish: the list still refetches, the row flips to Published —
   // by the *other* operator — and the refusal reads as success.
-  const mutationError = publishState.error ?? archiveState.error;
+  const mutationError = latestRefusal(publishState, archiveState);
 
   const columns: DataTableColumn<Rule>[] = [
     { id: 'name', header: 'Name', cell: (rule) => <span className="font-medium">{rule.name}</span> },
@@ -129,7 +131,11 @@ export function RulesPage() {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void publishRule({ name: rule.name, version: rule.version, fabId: rule.fab })}
+              unavailable={changing}
+              onClick={() => {
+                if (changing) return;
+                void publishRule({ name: rule.name, version: rule.version, fabId: rule.fab });
+              }}
             >
               Publish
             </Button>
@@ -138,7 +144,11 @@ export function RulesPage() {
             <Button
               type="button"
               variant="ghost"
-              onClick={() => archiveFor.ask({ name: rule.name, version: rule.version, fab: rule.fab })}
+              unavailable={changing}
+              onClick={() => {
+                if (changing) return;
+                archiveFor.ask({ name: rule.name, version: rule.version, fab: rule.fab });
+              }}
             >
               Archive
             </Button>
