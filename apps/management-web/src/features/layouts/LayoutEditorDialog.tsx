@@ -182,6 +182,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
           offerReload={staleConflict || notDraftRefusal}
           // A Save blocked for good is no place to land; the reason is.
           onReadRecovered={() => (notDraft ? notDraftNoticeRef.current?.focus() : saveRef.current?.focus())}
+          saveAvailable={!saveBlocked}
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>

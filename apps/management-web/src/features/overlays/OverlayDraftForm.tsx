@@ -275,6 +275,7 @@ export function OverlayDraftForm({
         backendError={backendError}
         offerReload={offerReload}
         onReadRecovered={() => saveRef.current?.focus()}
+        saveAvailable={!saveBlocked}
       />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>
