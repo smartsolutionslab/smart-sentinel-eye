@@ -67,6 +67,6 @@ public sealed class EventIngestedDomainEventHandler(
             throw;
         }
 
-        logger.PublishedIntegrationEvent(identifier, source, device);
+        logger.CapturedIntegrationEvent(identifier, source, device);
     }
 }
