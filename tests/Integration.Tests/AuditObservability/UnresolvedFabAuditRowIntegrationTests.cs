@@ -335,22 +335,20 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
 
         await WaitForStreamStateAsync(munichStreams, camera, "Healthy", SettleTimeout);
 
+        // A stream probed before its source answers goes Degraded first, so the
+        // Healthy transition is not always the camera's earliest row.
         var munichRow = await PollForTimelineRowAsync(
             munichAudit, camera,
-            rows => rows.Length > 0 ? rows[0] : null,
-            "the first (munich) StreamHealthChangedV1");
-        AssertIsHealthTransition(munichRow, "Healthy");
+            rows => rows.Where(row => IsHealthTransition(row, "Healthy")).Select(row => (JsonElement?)row).FirstOrDefault(),
+            "(munich) StreamHealthChangedV1 to Healthy");
 
-        await DeliverUnresolvedDegradedTransitionAsync(camera);
+        var deliveredEvent = await DeliverUnresolvedDegradedTransitionAsync(camera);
 
         // Read from the audit store, not over HTTP: spec 396 hides this row from
         // every fab-scoped caller, and no seeded principal is unscoped.
-        var nullFabRow = await PollForStoredNullFabRowAsync(camera, munichRow.GetProperty("auditIdentifier").GetGuid());
-        // The poll picks the earliest non-munich health transition by time, not
-        // by ToState. Asserting the transition here turns a silent wrong-row
-        // pick into an immediate, attributable failure instead of a confusing
-        // downstream one.
-        AssertIsHealthTransition(nullFabRow, "Degraded");
+        var nullFabRow = await PollForStoredRowAsync(camera, deliveredEvent);
+        IsHealthTransition(nullFabRow, "Degraded").ShouldBeTrue(
+            $"the row stored for the delivered event is not a Degraded health transition: {nullFabRow}");
 
         using var berlinCameras = await aspire.CreateAuthenticatedClientAsync(
             "camera-catalog", BerlinOperatorUsername, BerlinOperatorPassword);
@@ -367,9 +365,10 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
     /// Delivers a <c>StreamHealthChangedV1</c> whose <c>Metadata.Fab</c> is null
     /// through the production <see cref="IntegrationEventAuditHandler"/> and
     /// <see cref="AuditEventRepository"/>, composed in-process over the running
-    /// audit database — the same path the bus subscriber takes.
+    /// audit database — the same path the bus subscriber takes. Returns the
+    /// delivered event's identifier.
     /// </summary>
-    private async Task DeliverUnresolvedDegradedTransitionAsync(Guid camera)
+    private async Task<Guid> DeliverUnresolvedDegradedTransitionAsync(Guid camera)
     {
         await using var context = await aspire.CreateAuditObservabilityDbContextAsync();
         IntegrationEventAuditHandler handler = new(new AuditingMessageHandler(
@@ -380,15 +379,18 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
             NullLogger<AuditingMessageHandler>.Instance));
 
         var occurredAt = DateTimeOffset.UtcNow;
+        var eventIdentifier = Guid.CreateVersion7();
         StreamHealthChangedV1 degraded = new(
             camera,
             FromState: "Healthy",
             ToState: "Degraded",
             ChangedAt: occurredAt,
             Error: "unreachable",
-            Metadata: new EventMetadata(Guid.CreateVersion7(), occurredAt, Fab: null, Actor: null));
+            Metadata: new EventMetadata(eventIdentifier, occurredAt, Fab: null, Actor: null));
 
         await handler.Handle(degraded, CancellationToken.None);
+
+        return eventIdentifier;
     }
 
     private static async Task<Guid> RegisterCameraAsync(HttpClient client, string name, string rtspUrl)
@@ -438,14 +440,14 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
     }
 
     /// <summary>
-    /// Polls the audit store for the earliest non-munich stream health transition of
+    /// Polls the audit store for the row <paramref name="deliveredEvent"/> produced for
     /// <paramref name="camera"/> and projects it into the JSON shape the facts read
     /// from the HTTP responses (the same property names; <c>AuditRowMapper</c> is
     /// <c>internal</c>, so the projection is test-local). Needed since spec 396: the
     /// munich timeline no longer returns this <c>Unresolved</c> row, and no seeded HTTP
     /// principal is unscoped, so nothing over HTTP can fetch its identifier.
     /// </summary>
-    private async Task<JsonElement> PollForStoredNullFabRowAsync(Guid camera, Guid munichAuditIdentifier)
+    private async Task<JsonElement> PollForStoredRowAsync(Guid camera, Guid deliveredEvent)
     {
         var deadline = DateTime.UtcNow + AuditPollTimeout;
         var resource = ResourceIdentifier.From(camera.ToString());
@@ -456,16 +458,10 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
                 .Where(audit => audit.ResourceIdentifier == resource)
                 .ToListAsync();
 
-            // The resource identifier is the camera's, so its CameraRegisteredV1 row
-            // matches too; select the health transitions by kind, then take the
-            // earliest one that is not the munich row. The fab is not a filter, so
-            // the fab and attribution assertions can still fail.
-            var healthTransitions = rows
-                .Where(audit => string.Equals(audit.EventKind.Value, HealthTransitionEventKind, StringComparison.Ordinal))
-                .Where(audit => audit.Id.Value != munichAuditIdentifier)
-                .OrderBy(audit => audit.OccurredAt.Value);
-
-            if (healthTransitions.FirstOrDefault() is { } stored)
+            // The camera's own transitions are stored here too, possibly a Degraded
+            // one. The fab is not a filter, so the fab and attribution assertions
+            // can still fail.
+            if (rows.SingleOrDefault(audit => audit.EventIdentifier.Value == deliveredEvent) is { } stored)
             {
                 return JsonSerializer.SerializeToElement(new
                 {
@@ -483,7 +479,8 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
         }
 
         throw new Xunit.Sdk.XunitException(
-            $"No second stream health audit row for camera {camera} appeared in the audit store within {AuditPollTimeout.TotalSeconds:F0}s.");
+            $"No audit row for the delivered event {deliveredEvent} of camera {camera} "
+            + $"appeared in the audit store within {AuditPollTimeout.TotalSeconds:F0}s.");
     }
 
     /// <summary>
@@ -543,17 +540,9 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
             $"No {what} row for camera {camera} appeared within {AuditPollTimeout.TotalSeconds:F0}s.");
     }
 
-    /// <summary>
-    /// Guards the two callers that pick a row by position (first row; first
-    /// row that isn't the other one) rather than by content: confirms the row
-    /// is actually a <c>StreamHealthChangedV1</c> whose <c>ToState</c> matches
-    /// what the caller believes it just captured.
-    /// </summary>
-    private static void AssertIsHealthTransition(JsonElement row, string expectedToState)
-    {
-        row.GetProperty("eventKind").GetString().ShouldBe("StreamHealthChangedV1");
-        ParsePayload(row).GetProperty("ToState").GetString().ShouldBe(expectedToState);
-    }
+    private static bool IsHealthTransition(JsonElement row, string toState) =>
+        string.Equals(row.GetProperty("eventKind").GetString(), HealthTransitionEventKind, StringComparison.Ordinal)
+        && string.Equals(ParsePayload(row).GetProperty("ToState").GetString(), toState, StringComparison.Ordinal);
 
     private static JsonElement ParsePayload(JsonElement row) =>
         JsonDocument.Parse(row.GetProperty("payload").GetString()!).RootElement;
