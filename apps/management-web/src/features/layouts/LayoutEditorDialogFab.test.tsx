@@ -149,6 +149,17 @@ describe('LayoutEditorDialog for an operator holding two fabs', () => {
     expect(screen.getByText(MISSING_FAB)).toBeInTheDocument();
   });
 
+  it('Moves focus to the Fab select when a save is refused for a missing fab', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fillNameAndCamera(user);
+    await submitSettled(user);
+
+    expect(screen.getByLabelText(/^fab$/i)).toHaveFocus();
+    expect(screen.getByLabelText(/^fab$/i)).toHaveAccessibleDescription(MISSING_FAB);
+  });
+
   it('Sends the chosen fab with the new layout', async () => {
     const user = userEvent.setup();
     renderDialog();

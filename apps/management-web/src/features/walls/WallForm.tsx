@@ -7,7 +7,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { PublishedLayout } from '@smart-sentinel-eye/shared/api/layouts.api';
 
@@ -36,6 +36,7 @@ export function WallForm({ onSaved }: WallFormProps) {
   const fabs = useAssignedFabs();
   const mustChooseFab = fabs.length > 1;
   const [fabId, setFabId] = useState('');
+  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
   const [fabError, setFabError] = useState<string | null>(null);
   const { data, isLoading: layoutsLoading } = useListLayoutsQuery('Published');
   const published = data?.published ?? [];
@@ -85,6 +86,7 @@ export function WallForm({ onSaved }: WallFormProps) {
   const onSubmit = handleSubmit(async (value) => {
     if (mustChooseFab && fabId === '') {
       setFabError('Choose which fab this wall belongs to.');
+      fabSelectRef.current?.focus();
       return;
     }
     setFabError(null);
@@ -112,6 +114,7 @@ export function WallForm({ onSaved }: WallFormProps) {
         <FormField label="Fab" htmlFor="wall-fab-id" error={fabError ?? undefined}>
           <select
             id="wall-fab-id"
+            ref={fabSelectRef}
             className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
             value={fabId}
             onChange={(event) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { useAssignedFabs } from '@smart-sentinel-eye/shared/hooks';
 
 export const MISSING_FAB_MESSAGE = 'Choose which fab this layout belongs to.';
@@ -8,6 +8,7 @@ export interface NewLayoutFab {
   mustChoose: boolean;
   fabId: string;
   fabError: string | null;
+  fabSelectRef: RefObject<ComponentRef<'select'> | null>;
   choose: (fab: string) => void;
   /** Sets the error and answers false when a fab must be named and none is. */
   confirm: () => boolean;
@@ -22,6 +23,7 @@ export function useNewLayoutFab(open: boolean): NewLayoutFab {
   const mustChoose = fabs.length > 1;
   const [fabId, setFabId] = useState('');
   const [fabError, setFabError] = useState<string | null>(null);
+  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
 
   // Cleared during render, not in an effect: react-hooks/set-state-in-effect forbids the effect.
   const [wasOpen, setWasOpen] = useState(open);
@@ -38,6 +40,7 @@ export function useNewLayoutFab(open: boolean): NewLayoutFab {
     mustChoose,
     fabId,
     fabError,
+    fabSelectRef,
     choose: (fab) => {
       setFabId(fab);
       setFabError(null);
@@ -45,6 +48,7 @@ export function useNewLayoutFab(open: boolean): NewLayoutFab {
     confirm: () => {
       if (mustChoose && fabId === '') {
         setFabError(MISSING_FAB_MESSAGE);
+        fabSelectRef.current?.focus();
         return false;
       }
       setFabError(null);

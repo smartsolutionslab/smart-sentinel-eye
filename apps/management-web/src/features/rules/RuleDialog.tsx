@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
@@ -59,6 +59,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
   const fabs = useAssignedFabs();
   const mustChooseFab = fabs.length > 1;
   const [fabId, setFabId] = useState('');
+  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
   const [fabError, setFabError] = useState<string | null>(null);
   // The fab a SwitchWallScene rule's wall choices are narrowed to (A4): the
   // chosen fab for a multi-fab operator, or the single fab that is inferred
@@ -172,6 +173,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
       // 400 RULE_FAB_REQUIRED, which is the right answer to the wrong
       // question when the operator can simply be asked.
       setFabError('Choose which fab this rule belongs to.');
+      fabSelectRef.current?.focus();
       return;
     }
     setFabError(null);
@@ -203,6 +205,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
           <FormField label="Fab" htmlFor="rule-fab-id" error={fabError ?? undefined}>
             <select
               id="rule-fab-id"
+              ref={fabSelectRef}
               className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
               value={fabId}
               onChange={(event) => {
@@ -261,6 +264,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
                 ref={field.ref}
                 options={ACTION_OPTIONS}
                 aria-invalid={errors.actionType !== undefined}
+                aria-describedby={errors.actionType === undefined ? undefined : 'rule-action-type-error'}
               />
             )}
           />
@@ -330,7 +334,14 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
                     placeholder={wallPlaceholder}
                     disabled={wallSelectDisabled}
                     aria-invalid={errors.wallIdentifier !== undefined}
-                    aria-describedby={wallsError ? 'rule-wall-load-error' : undefined}
+                    aria-describedby={
+                      [
+                        errors.wallIdentifier === undefined ? undefined : 'rule-wall-error',
+                        wallsError ? 'rule-wall-load-error' : undefined,
+                      ]
+                        .filter((id) => id !== undefined)
+                        .join(' ') || undefined
+                    }
                   />
                 )}
               />
@@ -370,6 +381,11 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
                     options={targetOptions}
                     placeholder="Choose a target…"
                     aria-invalid={errors.sceneTarget !== undefined || errors.targetLayoutIdentifier !== undefined}
+                    aria-describedby={
+                      errors.sceneTarget !== undefined || errors.targetLayoutIdentifier !== undefined
+                        ? 'rule-target-error'
+                        : undefined
+                    }
                   />
                 )}
               />
