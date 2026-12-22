@@ -109,6 +109,19 @@ describe('RegisterCameraDialog', () => {
     expect(registerMock).not.toHaveBeenCalled();
   });
 
+  it('Moves focus to the Fab select when a save is refused for a missing fab', async () => {
+    assignedGroups.current = ['/fabs/munich', '/fabs/dresden'];
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fillValidCamera(user);
+    await user.click(screen.getByRole('button', { name: /register/i }));
+    await screen.findByText(/choose which fab/i);
+
+    expect(screen.getByLabelText(/^fab$/i)).toHaveFocus();
+    expect(screen.getByLabelText(/^fab$/i)).toHaveAccessibleDescription(/choose which fab/i);
+  });
+
   it('Sends the chosen fab for a multi-fab operator', async () => {
     assignedGroups.current = ['/fabs/munich', '/fabs/dresden'];
     const user = userEvent.setup();

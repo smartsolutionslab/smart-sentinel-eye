@@ -8,7 +8,7 @@ import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { FormErrorSummary } from '@smart-sentinel-eye/shared/ui/composites/FormErrorSummary';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAssignedFabs, useClearOnClose, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useForm } from 'react-hook-form';
 
 export interface SystemVariableDialogProps {
@@ -32,6 +32,7 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
   const fabs = useAssignedFabs();
   const mustChooseFab = fabs.length > 1;
   const [fabId, setFabId] = useState('');
+  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
   const [fabError, setFabError] = useState<string | null>(null);
 
   const {
@@ -72,6 +73,7 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
       // 400 VARIABLE_FAB_REQUIRED, which is the right answer to the wrong
       // question when the operator can simply be asked.
       setFabError('Choose which fab this variable belongs to.');
+      fabSelectRef.current?.focus();
       return;
     }
     setFabError(null);
@@ -115,6 +117,7 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
           <FormField label="Fab" htmlFor="variable-fab-id" error={fabError ?? undefined}>
             <select
               id="variable-fab-id"
+              ref={fabSelectRef}
               className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
               value={fabId}
               onChange={(event) => {

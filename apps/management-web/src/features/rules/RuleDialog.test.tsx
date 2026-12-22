@@ -326,6 +326,19 @@ describe('RuleDialog', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
+  it('Moves focus to the Fab select when a save is refused for a missing fab', async () => {
+    assignedGroups.current = ['/fabs/munich', '/fabs/dresden'];
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fillValidRule(user);
+    await user.click(screen.getByRole('button', { name: /create draft/i }));
+    await screen.findByText(/choose which fab/i);
+
+    expect(screen.getByLabelText(/^fab$/i)).toHaveFocus();
+    expect(screen.getByLabelText(/^fab$/i)).toHaveAccessibleDescription(/choose which fab/i);
+  });
+
   it('Sends the chosen fab for a multi-fab operator', async () => {
     assignedGroups.current = ['/fabs/munich', '/fabs/dresden'];
     const user = userEvent.setup();
@@ -915,6 +928,37 @@ describe('RuleDialog — SwitchWallScene (spec 296 US2, new behaviour, RED)', ()
     await chooseWall(user, 'Line 4 Wall');
 
     expect(screen.getByRole('combobox', { name: /target/i })).not.toHaveTextContent('Line 3 rotation');
+  });
+
+  it('Ties the Wall and Target errors to their selects', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fill(user, screen.getByLabelText(/^name$/i), 'switch-line-3');
+    await fill(user, screen.getByLabelText(/trigger kind/i), 'LineStop');
+    await fill(user, screen.getByLabelText(/predicate/i), '$.payload.line == 3');
+    await chooseAction(user, 'SwitchWallScene');
+    await user.click(screen.getByRole('button', { name: /create draft/i }));
+    await screen.findAllByRole('alert');
+
+    expect(screen.getByRole('combobox', { name: /^wall$/i })).toHaveAccessibleDescription(/\S/);
+    expect(screen.getByRole('combobox', { name: /target/i })).toHaveAccessibleDescription(/\S/);
+  });
+
+  it('Keeps the wall load failure in the Wall description next to its validation error', async () => {
+    wallsQueryState.current = { data: [], isLoading: false, isError: true } as never;
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fill(user, screen.getByLabelText(/^name$/i), 'switch-line-3');
+    await fill(user, screen.getByLabelText(/trigger kind/i), 'LineStop');
+    await fill(user, screen.getByLabelText(/predicate/i), '$.payload.line == 3');
+    await chooseAction(user, 'SwitchWallScene');
+    await user.click(screen.getByRole('button', { name: /create draft/i }));
+    await screen.findAllByRole('alert');
+
+    expect(screen.getByRole('combobox', { name: /^wall$/i })).toHaveAccessibleDescription(/could not load walls/i);
+    expect(screen.getByRole('combobox', { name: /^wall$/i })).toHaveAccessibleDescription(/wall is required/i);
   });
 });
 

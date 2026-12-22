@@ -101,6 +101,17 @@ describe('WallForm for an operator holding two fabs', () => {
     expect(screen.getByText(MISSING_FAB)).toBeInTheDocument();
   });
 
+  it('Moves focus to the Fab select when a save is refused for a missing fab', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await fillNameAndScenes(user);
+    await submitSettled(user);
+
+    expect(screen.getByLabelText(/^fab$/i)).toHaveFocus();
+    expect(screen.getByLabelText(/^fab$/i)).toHaveAccessibleDescription(MISSING_FAB);
+  });
+
   it('Sends the chosen fab with the new wall', async () => {
     const user = userEvent.setup();
     renderForm();

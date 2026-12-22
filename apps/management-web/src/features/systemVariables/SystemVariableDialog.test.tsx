@@ -349,6 +349,18 @@ describe('SystemVariableDialog — multi-fab (ADR-0114, spec 231 US2)', () => {
     expect(defineMock).not.toHaveBeenCalled();
   });
 
+  it('Moves focus to the Fab select when a save is refused for a missing fab', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fillValidVariable(user);
+    await user.click(screen.getByRole('button', { name: /define/i }));
+    await screen.findByText(/choose which fab/i);
+
+    expect(screen.getByLabelText(/^fab$/i)).toHaveFocus();
+    expect(screen.getByLabelText(/^fab$/i)).toHaveAccessibleDescription(/choose which fab/i);
+  });
+
   /**
    * The Fab `<select>`'s `onChange` sets the value but never clears
    * `fabError`, so the "Choose which fab…" message survives picking a fab and

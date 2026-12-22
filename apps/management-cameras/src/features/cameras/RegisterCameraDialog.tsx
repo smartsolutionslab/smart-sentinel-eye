@@ -7,7 +7,7 @@ import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAssignedFabs, useClearOnClose, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { useForm } from 'react-hook-form';
 
 export interface RegisterCameraDialogProps {
@@ -25,6 +25,7 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
   const fabs = useAssignedFabs();
   const mustChooseFab = fabs.length > 1;
   const [fabId, setFabId] = useState('');
+  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
   const [fabError, setFabError] = useState<string | null>(null);
 
   const {
@@ -63,12 +64,13 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
     reset();
   });
 
-  const onSubmit = handleSubmit(async (input) => {
+  const save = async (input: RegisterCameraInput) => {
     if (mustChooseFab && fabId === '') {
       // Caught here rather than sent: the server answers this with
       // 400 CAMERA_FAB_REQUIRED, which is the right answer to the wrong
       // question when the operator can simply be asked.
       setFabError('Choose which fab this camera belongs to.');
+      fabSelectRef.current?.focus();
       return;
     }
     setFabError(null);
@@ -79,13 +81,13 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
       setFabId('');
       onOpenChange(false);
     }
-  });
+  };
 
   const backendError = problemDetail(error, 'Could not register the camera. Try again.');
 
   // ADR-0151, see useSubmitGuard. It refuses before the missing-fab check too, since nothing should be re-validated
   // mid-request.
-  const handleFormSubmit = useSubmitGuard(isLoading, onSubmit);
+  const handleFormSubmit = useSubmitGuard(isLoading, (event) => handleSubmit(save)(event));
 
   return (
     <Dialog
@@ -103,6 +105,7 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
           <FormField label="Fab" htmlFor="camera-fab-id" error={fabError ?? undefined}>
             <select
               id="camera-fab-id"
+              ref={fabSelectRef}
               className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
               value={fabId}
               onChange={(event) => {
