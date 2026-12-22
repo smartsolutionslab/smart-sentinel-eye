@@ -24,6 +24,9 @@ public static class AuditObservabilityInfrastructureModule
     public const string ContextName = "audit-observability";
     public const string OutboxSchema = "wolverine_audit";
 
+    private static readonly TimeSpan ShortestTimerPeriod = TimeSpan.FromMilliseconds(1);
+    private static readonly TimeSpan LongestTimerPeriod = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
     /// <summary>
     /// Parallel listeners per audit queue (ADR-0124, spec 009 NFR-001).
     ///
@@ -91,8 +94,7 @@ public static class AuditObservabilityInfrastructureModule
             .Bind(builder.Configuration.GetSection(AuditArchiveOptions.SectionName));
         builder.Services.AddScoped<IAuditChunkInventory, TimescaleAuditChunkInventory>();
         builder.Services.AddScoped<IAuditChunkArchiver, AzureBlobAuditChunkArchiver>();
-        builder.Services.AddOptions<AuditRetentionOptions>()
-            .Bind(builder.Configuration.GetSection(AuditRetentionOptions.SectionName));
+        BindRetentionOptions(builder);
         builder.Services.AddHostedService<AuditRetentionHostedService>();
 
         builder.AddWolverineForContext<AuditObservabilityDbContext>(
@@ -103,5 +105,20 @@ public static class AuditObservabilityInfrastructureModule
             useNativeAcks: true);
 
         return builder;
+    }
+
+    internal static void BindRetentionOptions(IHostApplicationBuilder builder)
+    {
+        builder.Services.AddOptions<AuditRetentionOptions>()
+            .Bind(builder.Configuration.GetSection(AuditRetentionOptions.SectionName))
+            .Validate(
+                options => options.TickInterval >= ShortestTimerPeriod && options.TickInterval <= LongestTimerPeriod,
+                $"{AuditRetentionOptions.SectionName}:{nameof(AuditRetentionOptions.TickInterval)} must be between "
+                + $"{ShortestTimerPeriod} and {LongestTimerPeriod}, the range a periodic timer accepts.")
+            .Validate(
+                options => options.RetentionWindow > TimeSpan.Zero,
+                $"{AuditRetentionOptions.SectionName}:{nameof(AuditRetentionOptions.RetentionWindow)} must be greater than zero: "
+                + "anything else archives and drops the chunk still being written.")
+            .ValidateOnStart();
     }
 }
