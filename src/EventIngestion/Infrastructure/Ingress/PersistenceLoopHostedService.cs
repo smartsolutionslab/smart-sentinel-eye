@@ -344,14 +344,9 @@ public sealed partial class PersistenceLoopHostedService(
     {
         var text = $"{error.Code}: {error.Message}";
 
-        // Truncated rather than left to RejectionReason.From's own bound check:
-        // that throw is caught by RecordRejectionAsync's catch, which returns
-        // false and puts the delivery back on `carried` — and since the next
-        // attempt composes the same over-long string, it would stay there
-        // forever.
-        return RejectionReason.From(text.Length <= RejectionReason.MaximumLength
-            ? text
-            : text[..RejectionReason.MaximumLength]);
+        // Every attempt composes the same text, so text the column refuses would
+        // keep the delivery retrying forever.
+        return RejectionReason.Truncating(text);
     }
 
     private async Task<Option<IngestEventBatchResult>> TryStoreBatchAsync(
