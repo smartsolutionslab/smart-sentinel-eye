@@ -13,15 +13,7 @@ import { Provider } from 'react-redux';
 import { CONFLICT_FALLBACK } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { store } from '../../app/store';
 
-/**
- * Spec 231 (#2433) US1 — new behaviour, RED. `LayoutsPage` passes a plain
- * fallback string to `problemDetail` instead of
- * `isStaleConflict(mutationError) ? CONFLICT_FALLBACK : 'Could not apply that
- * change.'`, the pattern OverlaysPage.tsx and RulesPage.tsx already use. Every
- * test here injects an error through `publishState`, since `mutationError` on
- * this page reads `publishState.error ?? archiveState.error ?? branchState.error
- * ?? revertState.error` and publish is first in that chain.
- */
+// Every test injects its error through `publish`: with no timestamps, the chain order puts publish first.
 describe('LayoutsPage — the stale-conflict fallback (spec 231 US1)', () => {
   beforeEach(() => {
     listLayoutsMock.mockReset();
