@@ -22,22 +22,22 @@
     <PackageVersion Include="Moq" Version="4.21.0" />
 
     <!-- Aspire integration testing (Integration.Tests fixture, ADR-0068 — pre-wired so the package resolves) -->
-    <PackageVersion Include="Aspire.Hosting.Testing" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
 
     <!-- Aspire JavaScript integration: AppHost registers management-web, kiosk-web and kiosk-wall as JavaScript apps (ADR-0074) -->
-    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
 
     <!-- Aspire infrastructure resources (ADR-0007 + ADR-0009 + ADR-0010). Version-aligned with
          Yumney's working .NET 10 stack. Keycloak hosting is preview-only at the moment. -->
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Hosting.Keycloak" Version="13.6.5-preview.1.26559.7" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Keycloak" Version="17.0.2-preview.1.26615.6" />
 
     <!-- Aspire client integration for ASP.NET Core services that consume Postgres.
-         On the same 13.x line as the rest of the Aspire family above.
+         On the same line as the rest of the Aspire family above.
          Referenced only by ServiceDefaults; every context calls it through
          PostgresTelemetry.EnrichPostgresDbContext, never directly. -->
-    <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.2" />
 
     <!-- ASP.NET Core auth (ADR-0007 + ADR-0008 + ADR-0023). Plain JwtBearer; no Aspire
          Keycloak client package needed — realm URL comes from the Aspire-injected
@@ -50,11 +50,11 @@
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
 
     <!-- EF Core for state-based contexts (ADR-0009) -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
-    <PackageVersion Include="Npgsql" Version="10.0.3" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageVersion Include="Npgsql" Version="10.0.4" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
 
     <!-- Wolverine (ADR-0042, ADR-0057, ADR-0088). Version-aligned with Yumney. -->
     <PackageVersion Include="WolverineFx" Version="6.60.0" />
@@ -83,13 +83,13 @@
          locally/in CI, so no real Azure subscription is needed. Replaces
          CommunityToolkit.Aspire.Hosting.Minio / .Minio.Client (ADR-0155)
          after MinIO's registry access broke (#2265, #2266, #2267). -->
-    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
 
     <!-- ASP.NET Core / Hosting / Resilience / Service Discovery -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="10.11.0" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery.Yarp" Version="10.11.0" />
@@ -101,10 +101,6 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
-
-    <!-- Transitive pin (Aspire.Hosting -> StreamJsonRpc -> MessagePack): 2.5.302 is hit by GHSA-qhrr-8q5h-9q3h, patched in 2.5.303.
-         Applied through CentralPackageTransitivePinningEnabled; drop once Aspire.Hosting ships a patched floor. -->
-    <PackageVersion Include="MessagePack" Version="2.5.307" />
 
     <!-- Transitive pin (Microsoft.IdentityModel.Tokens -> Microsoft.Bcl.Cryptography): 10.0.2 is hit by GHSA-jhxf-6qff-p2jg, patched in 10.0.16.
          Applied through CentralPackageTransitivePinningEnabled; drop once Microsoft.IdentityModel.Tokens ships a patched floor. -->
