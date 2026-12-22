@@ -165,8 +165,8 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// </summary>
     /// <remarks>
     /// Sends <see cref="NoTokenBody"/> requests until one is refused with
-    /// <c>429</c> (bounded — fails "the window never refused" if
-    /// <see cref="PermitLimit"/> + 1 sends never see one), then shares
+    /// <c>429</c> (bounded by <see cref="ThrottleWindow.DriveUntilRefusedAsync"/>,
+    /// which fails "the window never refused"), then shares
     /// <see cref="PollUntilAdmittedAsync"/>'s condition to observe the window
     /// reopening: poll every <see cref="AlignmentPollInterval"/> until a
     /// non-<c>429</c> answer, bounded by <see cref="AdmissionRecoveryTimeout"/>.
@@ -180,22 +180,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// </remarks>
     private async Task<int> BeginCountingAsync()
     {
-        var refused = false;
-
-        for (var attempt = 0; attempt < PermitLimit + 1; attempt++)
-        {
-            using var response = await PostAsync(NoTokenBody(NewPath()));
-
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                refused = true;
-                break;
-            }
-        }
-
-        refused.ShouldBeTrue(
-            $"the window never refused after {PermitLimit + 1} requests — is another limiter "
-            + "configuration live?");
+        await DriveUntilRefusedAsync();
 
         await PollUntilAdmittedAsync();
 
@@ -220,36 +205,25 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// and <see cref="Repeated_refusals_within_the_same_window_do_not_add_a_second_log_record"/>
     /// assert, this variant restores the precondition those assertions were
     /// always written against: it forces a transition exactly like
-    /// <see cref="BeginCountingAsync"/>, then waits out both the limiter's
-    /// window and the debounce's TTL (the same duration, so one wait clears
-    /// both) before returning — a passive wait, not a request, since the
-    /// limiter's heartbeat replenishes on its own schedule regardless of
-    /// traffic. No permit is spent by this method, so it returns
+    /// <see cref="BeginCountingAsync"/>, observes the window reopen, then
+    /// waits out both that window and the debounce's TTL (the same duration,
+    /// so one wait clears both) before returning — a passive wait, not a
+    /// request, since the limiter's heartbeat replenishes on its own schedule
+    /// regardless of traffic. The admitted probe spent its permit in the
+    /// window before the one it returns in, so it returns
     /// <see cref="PermitLimit"/> in full, unlike <see cref="BeginCountingAsync"/>'s
     /// <c>PermitLimit - 1</c>.
     /// </remarks>
     private async Task<int> BeginCountingWithClearDebounceAsync()
     {
-        var refused = false;
+        await DriveUntilRefusedAsync();
 
-        for (var attempt = 0; attempt < PermitLimit + 1; attempt++)
-        {
-            using var response = await PostAsync(NoTokenBody(NewPath()));
+        // Anchoring the wait at an observed boundary, not at the refusal, puts
+        // the return about two seconds into a fresh window.
+        await PollUntilAdmittedAsync();
 
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                refused = true;
-                break;
-            }
-        }
-
-        refused.ShouldBeTrue(
-            $"the window never refused after {PermitLimit + 1} requests — is another limiter "
-            + "configuration live?");
-
-        // Comfortably longer than both Window and the transition-log
-        // debounce's TTL (the same duration) so heartbeat lateness cannot
-        // leave either one still live.
+        // Longer than both Window and the debounce's TTL (the same duration),
+        // so heartbeat lateness cannot leave either one still live.
         await Task.Delay(Window + TimeSpan.FromSeconds(2));
 
         return PermitLimit;
@@ -613,11 +587,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     [Fact]
     public async Task A_fact_that_starts_just_before_a_window_boundary_still_counts_one_whole_window()
     {
-        for (var i = 0; i < PermitLimit + 1; i++)
-        {
-            await PostAsync(NoTokenBody(NewPath()));
-        }
-
+        await DriveUntilRefusedAsync();
         await PollUntilAdmittedAsync();
         await Task.Delay(Window - TimeSpan.FromMilliseconds(150));
 
@@ -681,6 +651,15 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// </summary>
     private Task<HttpResponseMessage> PostAsync(object body) =>
         aspire.StreamDistributionThrottleProbe.PostAsJsonAsync("/streams/authorize", body);
+
+    private Task DriveUntilRefusedAsync() =>
+        ThrottleWindow.DriveUntilRefusedAsync(
+            PermitLimit,
+            async () =>
+            {
+                using var response = await PostAsync(NoTokenBody(NewPath()));
+                return response.StatusCode;
+            });
 
     /// <summary>
     /// Sends <paramref name="budget"/> no-token requests — each asserted not
