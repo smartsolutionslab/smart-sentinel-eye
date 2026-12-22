@@ -3,6 +3,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+export const NOISE_REGISTER = 'tests/Integration.Tests/Fixtures/RequestLog/noise-register.json';
+export const WIRE_DIRECTORY = 'tests/Integration.Tests/Builders';
+
 export function loadNoiseRegister(file) {
   const document = JSON.parse(readFileSync(file, 'utf8'));
   return new Map((document.entries ?? []).map((entry) => [entry.test, entry.class]));

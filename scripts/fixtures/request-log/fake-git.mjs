@@ -1,6 +1,6 @@
 // A stand-in for `git` for the --pr mode. FAKE_SCENARIO carries { git: { tip, staleTip, head, parent, mergeBase } }.
 // The local `origin/develop` is `staleTip` until a fetch names develop, and the PR head is unknown to merge-base
-// until a fetch names it; `diff --name-only` answers git.changed (by sha or as pull/<n>/head), so the order of the calls is observable.
+// until a fetch names it; `ls-tree` and `show` answer git.files, the committed files of the head by path; `diff --name-only` answers git.changed (by sha or as pull/<n>/head), so the order of the calls is observable.
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -16,6 +16,10 @@ const fail = (message, code = 128) => {
 };
 const developNames = ['origin/develop', 'refs/remotes/origin/develop', 'origin/develop^{commit}'];
 const [command, ...rest] = args;
+const files = git.files ?? { 'tests/Integration.Tests/Fixtures/RequestLog/noise-register.json': '{"entries":[]}' };
+const requireHead = (name) => {
+  if (name !== git.head || !state.headFetched) fail(`bad revision '${name}'`);
+};
 
 if (command === 'fetch') {
   if (rest.some((argument) => /(^|[+/:])develop($|:)/.test(argument))) state.developFetched = true;
@@ -36,6 +40,16 @@ if (command === 'fetch') {
   if (!rest.includes('--name-only')) fail('fake git: only diff --name-only is supported', 1);
   if (!state.headFetched) fail('bad revision');
   console.log((git.changed ?? []).join('\n'));
+} else if (command === 'ls-tree') {
+  const separator = rest.indexOf('--');
+  requireHead(rest[separator - 1]);
+  const listed = Object.keys(files).filter((file) => rest.slice(separator + 1).some((directory) => file.startsWith(`${directory}/`)));
+  process.stdout.write(listed.map((file) => `${file}\0`).join(''));
+} else if (command === 'show') {
+  const [, revision, file] = /^([^:]+):(.+)$/.exec(rest[0]);
+  requireHead(revision);
+  if (files[file] === undefined) fail(`path '${file}' does not exist in '${revision}'`);
+  process.stdout.write(files[file]);
 } else if (command === 'ls-remote') {
   console.log(`${git.tip}\trefs/heads/develop`);
 } else if (command === 'push') {

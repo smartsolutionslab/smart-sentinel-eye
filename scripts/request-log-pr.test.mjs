@@ -37,7 +37,7 @@ const branch = `ci-base/534-${number}`;
 const names = [1, 2, 3, 4].map((shard) => `integration-test-results-${shard}-of-4`);
 
 /** One run's four shard artifacts on disk: a trx with one passing test and a log with one request per shard. */
-function runDirectory(requestPath = '/layouts') {
+function runDirectory(requestPath = '/layouts', overrides = {}) {
   const directory = freshDirectory();
   names.forEach((name, index) => {
     const results = path.join(directory, name, 'tests', 'Integration.Tests', 'TestResults');
@@ -51,7 +51,7 @@ function runDirectory(requestPath = '/layouts') {
         + `<TestDefinitions><UnitTest name="${test}" id="t"><Execution id="e" />`
         + `<TestMethod className="${test.slice(0, separator)}" name="${test.slice(separator + 1)}" /></UnitTest></TestDefinitions></TestRun>`,
     );
-    const request = { test, invocation: 1, seq: 1, method: 'POST', path: requestPath, query: '', target: 'api', headers: {}, body: { name: 'wall' } };
+    const request = { test, invocation: 1, seq: 1, method: 'POST', path: requestPath, query: '', target: 'api', headers: {}, body: { name: 'wall' }, ...overrides };
     writeFileSync(
       path.join(results, 'request-log', `shard-${index + 1}.jsonl`),
       `${JSON.stringify(request)}\n${JSON.stringify({ end: true, test, invocation: 1, unscoped: 0 })}\n`,
@@ -347,4 +347,61 @@ test('a slice that changes only a wire file is still compared', () => {
   const outcome = sandbox.invoke(pullRequest(freshOut()));
 
   assert.equal(outcome.status, 0, report(outcome));
+});
+
+// The rules come from the pull request's head, whatever checkout runs the program.
+const registerPath = 'tests/Integration.Tests/Fixtures/RequestLog/noise-register.json';
+const wirePath = 'tests/Integration.Tests/Builders/Foo/OnlyInHead.wire.json';
+const emptyRegister = JSON.stringify({ entries: [] });
+
+const compareAtHead = (files, baseDirectory, sliceDirectory) =>
+  world(scenario({
+    git: { tip, staleTip, head, parent: tip, mergeBase: tip, changed: [], files },
+    artifacts: { 100: artifactsOf(baseDirectory, 7001), 200: artifactsOf(sliceDirectory, 8001) },
+  })).invoke(pullRequest(freshOut()));
+
+test('a wire file that only the pull request head has is applied', () => {
+  const wire = { method: 'POST', path: '/only-in-head', absentEqualsNull: ['note'], verbatim: [] };
+
+  const outcome = compareAtHead(
+    { [registerPath]: emptyRegister, [wirePath]: JSON.stringify(wire) },
+    runDirectory('/only-in-head'),
+    runDirectory('/only-in-head', { body: { name: 'wall', note: null } }),
+  );
+
+  assert.equal(outcome.status, 0, report(outcome));
+  assert.match(outcome.stdout, /\| allowed \| 4 \|/);
+});
+
+test('a wire file that only the local checkout has is not applied', () => {
+  const local = JSON.parse(readFileSync(path.join(here, '..', 'tests', 'Integration.Tests', 'Builders', 'LayoutComposition', 'CreateLayoutBody.wire.json'), 'utf8'));
+  assert.ok(local.path === '/layouts' && local.absentEqualsNull.includes('tiles[].overlayIdentifier'), 'the checkout allows this difference');
+
+  const outcome = compareAtHead(
+    { [registerPath]: emptyRegister },
+    runDirectory('/layouts', { body: { tiles: [{ camera: 'a' }] } }),
+    runDirectory('/layouts', { body: { tiles: [{ camera: 'a', overlayIdentifier: null }] } }),
+  );
+
+  assert.equal(outcome.status, 1, report(outcome));
+});
+
+test('the noise register is the one of the pull request head', () => {
+  const entries = [1, 2, 3, 4].map((shard) => ({ test: `SmartSentinelEye.Integration.Tests.Shard${shard}.Tests.Does_${shard}`, class: 'if-match-value' }));
+
+  const outcome = compareAtHead(
+    { [registerPath]: JSON.stringify({ entries }) },
+    runDirectory('/layouts', { headers: { 'if-match': '"0"' } }),
+    runDirectory('/layouts', { headers: { 'if-match': '"1"' } }),
+  );
+
+  assert.equal(outcome.status, 0, report(outcome));
+  assert.match(outcome.stdout, /\| register \| 4 \|/);
+});
+
+test('the summary names the commit the rules were read at', () => {
+  const outcome = world(scenario()).invoke(pullRequest(freshOut()));
+
+  assert.equal(outcome.status, 0, report(outcome));
+  assert.ok(outcome.stdout.includes(head), report(outcome));
 });

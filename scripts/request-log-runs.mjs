@@ -6,6 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { NOISE_REGISTER, WIRE_DIRECTORY } from './request-log-inputs.mjs';
+
 const WORKFLOW = 'ci.yml';
 const SHARDS = [1, 2, 3, 4];
 const ARTIFACT_NAMES = SHARDS.map((shard) => `integration-test-results-${shard}-of-4`);
@@ -67,6 +69,20 @@ export function downloadRuns(baseRun, sliceRun, out, notes = []) {
   download(baseRun, baseDirectory, provenance, `base run ${baseRun}`);
   download(sliceRun, sliceDirectory, provenance, `slice run ${sliceRun}`);
   return { baseDirectory, sliceDirectory, labels: { base: `run ${baseRun}`, slice: `run ${sliceRun}` }, provenance };
+}
+
+/** Copies the noise register and the wire files as committed at `commit`, so the local checkout does not matter. */
+export function exportRules(commit, out) {
+  const directory = mkdtempSync(path.join(out, 'rules-'));
+  const wireFiles = git('ls-tree', '-r', '-z', '--name-only', '--full-tree', commit, '--', WIRE_DIRECTORY)
+    .split('\0')
+    .filter((file) => file.endsWith('.wire.json'));
+  for (const file of [NOISE_REGISTER, ...wireFiles]) {
+    const target = path.join(directory, file);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, git('show', `${commit}:${file}`));
+  }
+  return { noiseRegister: path.join(directory, NOISE_REGISTER), wireDirectory: path.join(directory, WIRE_DIRECTORY) };
 }
 
 function fullRunOf(commit) {
@@ -132,9 +148,9 @@ export async function resolvePullRequest(number) {
 
   const sliceRun = sliceRunOf(head);
   const existing = fullRunOf(tip);
-  if (existing !== undefined) return { baseRun: existing, sliceRun, notes: [] };
+  if (existing !== undefined) return { head, baseRun: existing, sliceRun, notes: [] };
 
   const branch = `${BASE_BRANCH_PREFIX}${number}`;
   const baseRun = await dispatchBaseRun(tip, branch);
-  return { baseRun, sliceRun, notes: [`Base run dispatched on branch ${branch}.`] };
+  return { head, baseRun, sliceRun, notes: [`Base run dispatched on branch ${branch}.`] };
 }
