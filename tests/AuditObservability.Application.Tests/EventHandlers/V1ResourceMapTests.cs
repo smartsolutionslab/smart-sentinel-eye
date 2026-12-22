@@ -757,4 +757,16 @@ public class V1ResourceMapTests
         unmapped.ShouldBeEmpty(
             $"Mapping-table row names a type V1ResourceMap.Default does not map: {string.Join(", ", unmapped.Select(type => type.FullName))}.");
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void A_value_request_with_a_blank_variable_name_is_recorded_without_a_resource_identifier(string name)
+    {
+        var request = ((SystemVariableValueRequestedV1)SystemVariableValueRequestedCase().Factory()) with { Name = name };
+
+        var mapped = map.Lookup(typeof(SystemVariableValueRequestedV1), request);
+
+        mapped.ResourceIdentifier.HasValue.ShouldBeFalse();
+    }
 }

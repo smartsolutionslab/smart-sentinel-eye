@@ -125,7 +125,8 @@ public sealed partial class V1ResourceMap
                 kind,
                 instance => Identify(pick((TEvent)instance)));
 
+        // A blank identifier would throw here, and the audit row would be lost to the dead-letter queue.
         private static ResourceIdentifier? Identify(object? raw) =>
-            raw is null ? null : ResourceIdentifier.From(raw.ToString()!);
+            raw?.ToString() is { } text && !string.IsNullOrWhiteSpace(text) ? ResourceIdentifier.From(text) : null;
     }
 }
