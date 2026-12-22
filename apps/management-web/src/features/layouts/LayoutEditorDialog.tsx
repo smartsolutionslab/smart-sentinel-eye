@@ -38,9 +38,11 @@ export interface LayoutEditorDialogProps {
   onOpenChange: (open: boolean) => void;
   /** When set the dialog edits an existing draft (US4); otherwise it creates. */
   editTarget?: LayoutEditTarget;
+  /** Where focus goes on close when the button that opened the dialog is gone. */
+  focusFallback?: () => void;
 }
 
-export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEditorDialogProps) {
+export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallback }: LayoutEditorDialogProps) {
   const isEdit = editTarget !== undefined;
   const [createLayoutDraft, createState] = useCreateLayoutDraftMutation();
   const [editDraftRevision, editState] = useEditDraftRevisionMutation();
@@ -115,6 +117,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget }: LayoutEdi
   return (
     <Dialog
       open={open}
+      focusFallback={focusFallback}
       onOpenChange={(next) => {
         if (!next) reset(defaultValues);
         onOpenChange(next);

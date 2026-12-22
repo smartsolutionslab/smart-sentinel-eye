@@ -402,13 +402,14 @@ export function LayoutsPage() {
         <p>Kiosks showing this layout will be sent away from it immediately.</p>
       </RevisionActionConfirmation>
 
-      <LayoutEditorDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <LayoutEditorDialog open={createOpen} onOpenChange={setCreateOpen} focusFallback={focusHeading} />
       <LayoutEditorDialog
         open={editTarget !== undefined}
         onOpenChange={(next) => {
           if (!next) setEditTarget(undefined);
         }}
         editTarget={editTarget}
+        focusFallback={focusHeading}
       />
     </section>
   );
