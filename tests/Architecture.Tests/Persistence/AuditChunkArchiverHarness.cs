@@ -53,7 +53,8 @@ internal sealed record AuditChunkArchiverHarness(
         var options = new DbContextOptionsBuilder<AuditObservabilityDbContext>()
             .UseNpgsql("Host=unused;Database=unused;Username=unused;Password=unused")
             .AddInterceptors(new SuppressOpenInterceptor(), rows, materialization)
-            .ConfigureWarnings(warnings => warnings.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
+            // Each materialization interceptor needs its own EF provider; cached, they use up the process-wide limit.
+            .EnableServiceProviderCaching(false)
             .Options;
         AzureBlobAuditChunkArchiver archiver = new(
             service,
