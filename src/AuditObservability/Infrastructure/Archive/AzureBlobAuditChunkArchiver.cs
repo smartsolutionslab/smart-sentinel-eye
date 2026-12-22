@@ -26,6 +26,10 @@ public sealed class AzureBlobAuditChunkArchiver(
     IOptions<AuditArchiveOptions> options,
     ILogger<AzureBlobAuditChunkArchiver> logger) : IAuditChunkArchiver
 {
+    // GZipStream leaves out the final block and the trailer when nothing was written, and gzip -t rejects that.
+    private static readonly byte[] EmptyGzipMember =
+        [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0xff, 0x03, 0x00, 0, 0, 0, 0, 0, 0, 0, 0];
+
     public async Task<ChunkArchiveResult> ArchiveChunkAsync(
         AuditChunk chunk,
         CancellationToken cancellationToken)
@@ -92,14 +96,22 @@ public sealed class AzureBlobAuditChunkArchiver(
         var rowCount = 0;
         try
         {
+            await using var enumerator = rows.GetAsyncEnumerator(cancellationToken);
+            if (!await enumerator.MoveNextAsync())
+            {
+                await sink.WriteAsync(EmptyGzipMember, cancellationToken);
+                return (await sink.CompleteAsync(cancellationToken), 0);
+            }
+
             await using GZipStream gz = new(sink, CompressionLevel.Optimal, leaveOpen: true);
             await using StreamWriter writer = new(gz, leaveOpen: true);
-            await foreach (var row in rows.WithCancellation(cancellationToken))
+            do
             {
-                var json = JsonSerializer.Serialize(BlobAuditRow.From(row));
+                var json = JsonSerializer.Serialize(BlobAuditRow.From(enumerator.Current));
                 await writer.WriteLineAsync(json.AsMemory(), cancellationToken);
                 rowCount++;
             }
+            while (await enumerator.MoveNextAsync());
         }
         catch
         {
