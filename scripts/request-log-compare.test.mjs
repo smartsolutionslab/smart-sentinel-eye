@@ -854,6 +854,43 @@ test('members sent in another order inside a verbatim member of an array element
   assert.equal(outcomeOf(result, alpha), 'different');
 });
 
+test('members sent in another order inside a verbatim array element are different', () => {
+  const result = compareTiles(
+    { verbatim: ['tiles[]'] },
+    [{ camera: 'a', column: 1 }],
+    [{ column: 1, camera: 'a' }],
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('an absent member against null inside a verbatim array element is different even when the wire file lists the member', () => {
+  const result = compareTiles(
+    { verbatim: ['tiles[]'], absentEqualsNull: ['tiles[].overlayIdentifier'] },
+    [{ camera: 'a' }],
+    [{ camera: 'a', overlayIdentifier: null }],
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
+test('a difference outside a verbatim array element is allowed and the element is not named', () => {
+  const result = compareBodies(
+    { verbatim: ['tiles[]'] },
+    { name: 'wall', tiles: [{ camera: 'a', column: 1 }] },
+    { tiles: [{ camera: 'a', column: 1 }], name: 'wall' },
+  );
+
+  assert.equal(outcomeOf(result, alpha), 'allowed');
+  assert.deepEqual(differencesOf(result, alpha), ['POST /layouts: member order differs at body']);
+});
+
+test('members sent in another order in a body that is verbatim at its root are different', () => {
+  const result = compareBodies({ verbatim: [''] }, { name: 'wall', columns: 3 }, { columns: 3, name: 'wall' });
+
+  assert.equal(outcomeOf(result, alpha), 'different');
+});
+
 test('an absent member against null at a top-level member the wire file lists is allowed', () => {
   const result = compare(
     { requests: { [alpha]: [request({ body: { name: 'wall' } })] } },

@@ -86,6 +86,7 @@ export function lineDiff(base, slice) {
 }
 
 function normalise(node, wire, memberPath) {
+  if (wire.verbatim.has(memberPath)) return node;
   if (Array.isArray(node)) return node.map((item) => normalise(item, wire, `${memberPath}[]`));
   if (!(node instanceof Members)) return node;
 
@@ -93,12 +94,13 @@ function normalise(node, wire, memberPath) {
   for (const [name, value] of node.pairs) {
     const here = memberPath === '' ? name : `${memberPath}.${name}`;
     if (wire.absentEqualsNull.has(here) && value === null) continue;
-    kept.push([name, wire.verbatim.has(here) ? value : normalise(value, wire, here)]);
+    kept.push([name, normalise(value, wire, here)]);
   }
   return new Members(kept.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
 }
 
 function describeBody(base, slice, wire, memberPath, differences) {
+  if (wire.verbatim.has(memberPath)) return;
   if (base instanceof Members && slice instanceof Members) {
     const names = [...new Set([...base.pairs, ...slice.pairs].map(([name]) => name))];
     const order = (members) => members.pairs.map(([name]) => name).filter((name) => base.has(name) && slice.has(name));
@@ -106,7 +108,7 @@ function describeBody(base, slice, wire, memberPath, differences) {
     for (const name of names) {
       const here = memberPath === '' ? name : `${memberPath}.${name}`;
       if (base.has(name) !== slice.has(name)) differences.push(`${here}: absent against null`);
-      else if (!wire.verbatim.has(here)) describeBody(base.get(name), slice.get(name), wire, here, differences);
+      else describeBody(base.get(name), slice.get(name), wire, here, differences);
     }
   } else if (Array.isArray(base) && Array.isArray(slice)) {
     base.forEach((item, index) => describeBody(item, slice[index], wire, `${memberPath}[]`, differences));
