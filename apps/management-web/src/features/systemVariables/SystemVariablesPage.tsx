@@ -18,6 +18,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
+import { latestRefusal } from '../latestRefusal';
 import { ArchiveConfirmation } from '../ArchiveConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
@@ -86,7 +87,7 @@ export function SystemVariablesPage() {
 
   const { isLoading: saving } = setValueState;
   const { isLoading: archiving } = archiveState;
-  const mutationError = setValueState.error ?? archiveState.error;
+  const mutationError = latestRefusal(setValueState, archiveState);
 
   const variables = data ?? [];
 
@@ -150,7 +151,7 @@ export function SystemVariablesPage() {
 
       <ul className="flex flex-col gap-2">
         {variables.map((variable) => {
-          const inProgress = saving;
+          const inProgress = saving || archiving;
           const editValue = pendingEdit[variable.variableIdentifier];
           const archiveUnavailable = inProgress || archiving;
           return (
