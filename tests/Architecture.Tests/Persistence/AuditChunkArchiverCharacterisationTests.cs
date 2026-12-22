@@ -193,6 +193,17 @@ public class AuditChunkArchiverCharacterisationTests
     }
 
     [Fact]
+    public async Task A_chunk_with_no_rows_is_a_complete_gzip_member_that_standard_tools_accept()
+    {
+        byte[] finalBlockAndZeroTrailer = [0x03, 0x00, 0, 0, 0, 0, 0, 0, 0, 0];
+        var harness = Build(EmptyTable);
+
+        await harness.Archiver.ArchiveChunkAsync(Chunk, default);
+
+        harness.Blob.CommittedBytes!.TakeLast(finalBlockAndZeroTrailer.Length).ShouldBe(finalBlockAndZeroTrailer);
+    }
+
+    [Fact]
     public async Task A_probe_that_fails_with_anything_but_not_found_propagates_before_any_upload()
     {
         var harness = Build();
