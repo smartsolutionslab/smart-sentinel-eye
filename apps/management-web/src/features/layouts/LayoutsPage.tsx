@@ -23,7 +23,7 @@ import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton'
 import { DropdownMenu, type MenuEntry } from '@smart-sentinel-eye/shared/ui/primitives/DropdownMenu';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
-import { ArchiveConfirmation } from '../ArchiveConfirmation';
+import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
@@ -318,7 +318,7 @@ export function LayoutsPage() {
         The kiosk sentence stays conditional (spec 036 FR-008). Archiving a draft
         disturbs no kiosk.
       */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         subject={
           archiveFor.target === null
             ? null
@@ -339,7 +339,7 @@ export function LayoutsPage() {
           <strong>the tiles are kept</strong>.
         </p>
         <p>Kiosks showing this layout will be sent away from it immediately.</p>
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       {/*
         Spec 038 FR-005/FR-006. A DIFFERENT confirmation, not the same one with
@@ -351,7 +351,7 @@ export function LayoutsPage() {
         offer to bring anything back: none of those happen. A discarded draft is
         gone, and editing afterwards branches a NEW draft from the live revision.
       */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         verb="Discard"
         subject={
           discardFor.target === null
@@ -377,10 +377,10 @@ export function LayoutsPage() {
             published and kiosks are unaffected.
           </p>
         )}
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       {/* Revert raises the same archived event as Archive, so the wall goes dark the same way. */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         verb="Revert"
         subject={
           revertFor.target === null ? null : `revision ${revertFor.target.revisionNumber} of ${revertFor.target.name}`
@@ -400,7 +400,7 @@ export function LayoutsPage() {
           becomes a draft, and <strong>the tiles are kept</strong>.
         </p>
         <p>Kiosks showing this layout will be sent away from it immediately.</p>
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       <LayoutEditorDialog open={createOpen} onOpenChange={setCreateOpen} />
       <LayoutEditorDialog

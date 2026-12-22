@@ -19,7 +19,7 @@ import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton'
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { latestRefusal } from '../latestRefusal';
-import { ArchiveConfirmation } from '../ArchiveConfirmation';
+import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
@@ -224,7 +224,7 @@ export function SystemVariablesPage() {
           nothing can give it another afterwards. Verified from
           Variable.Archive setting Value to Unset and SetValue refusing once
           archived. */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         subject={archiveFor.target === null ? null : `variable ${archiveFor.target.name}`}
         onCancel={archiveFor.cancel}
         pending={archiving}
@@ -241,7 +241,7 @@ export function SystemVariablesPage() {
           The variable&rsquo;s current value is cleared, and it can never be given another. Anything that sets it will
           be refused from now on.
         </p>
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       <SystemVariableDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </section>
