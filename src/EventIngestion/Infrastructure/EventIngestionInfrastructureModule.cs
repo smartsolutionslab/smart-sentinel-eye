@@ -37,6 +37,8 @@ public static class EventIngestionInfrastructureModule
     public const string ContextName = "event-ingestion";
     public const string OutboxSchema = "wolverine_event_ingestion";
 
+    private static readonly TimeSpan LongestTimerDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
     public static IHostApplicationBuilder AddEventIngestionInfrastructure(this IHostApplicationBuilder builder)
     {
         Ensure.That(builder).IsNotNull();
@@ -277,16 +279,31 @@ public static class EventIngestionInfrastructureModule
                 .AddMeter(IngestVolume.MeterName)
                 .AddMeter(IngestChannelSaturation.MeterName));
 
-        // FR-005: how long a failing write keeps being retried before the
-        // delivery is recorded and released. Bound out here rather than in the
-        // loop because the right answer is how long a plant's outages last.
-        builder.Services.AddOptions<IngestRetryOptions>()
-            .Bind(builder.Configuration.GetSection(IngestRetryOptions.SectionName));
+        BindIngestRetryOptions(builder);
 
         // Spec 175: the direct-write concurrency bound, read by the
         // IngestWriteLimiter factory above.
         builder.Services.AddOptions<IngestWriteOptions>()
             .Bind(builder.Configuration.GetSection(IngestWriteOptions.SectionName));
+    }
+
+    internal static void BindIngestRetryOptions(IHostApplicationBuilder builder)
+    {
+        // How long a failing write is retried is how long a plant's outages last, so it is configuration.
+        builder.Services.AddOptions<IngestRetryOptions>()
+            .Bind(builder.Configuration.GetSection(IngestRetryOptions.SectionName))
+            .Validate(
+                options => options.InitialBackoff > TimeSpan.Zero,
+                $"{IngestRetryOptions.SectionName}:{nameof(IngestRetryOptions.InitialBackoff)} must be greater than zero: "
+                + "the backoff doubles it, so zero retries a failing delivery in a tight loop.")
+            .Validate(
+                options => options.MaximumBackoff >= options.InitialBackoff && options.MaximumBackoff <= LongestTimerDelay,
+                $"{IngestRetryOptions.SectionName}:{nameof(IngestRetryOptions.MaximumBackoff)} must be at least "
+                + $"{nameof(IngestRetryOptions.InitialBackoff)} and at most {LongestTimerDelay}, the longest delay a timer accepts.")
+            .Validate(
+                options => options.MaximumRetryWindow >= TimeSpan.Zero,
+                $"{IngestRetryOptions.SectionName}:{nameof(IngestRetryOptions.MaximumRetryWindow)} must not be negative.")
+            .ValidateOnStart();
     }
 
     private static void AddMqttIngress(IHostApplicationBuilder builder)
