@@ -24,7 +24,7 @@ import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton'
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArchiveConfirmation } from '../ArchiveConfirmation';
+import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
@@ -353,7 +353,7 @@ export function OverlaysPage() {
         using it, rather than navigating the kiosk away. Still conditional on
         Published (spec 036 FR-008).
       */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         subject={
           archiveFor.target === null
             ? null
@@ -376,7 +376,7 @@ export function OverlaysPage() {
           <strong>the label is kept</strong>.
         </p>
         <p>Kiosks using this overlay will stop showing it.</p>
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       {/*
         Spec 038 FR-005/FR-006. A DIFFERENT confirmation, not the same one with
@@ -388,7 +388,7 @@ export function OverlaysPage() {
         offer to bring anything back: none of those happen. A discarded draft is
         gone, and editing afterwards branches a NEW draft from the live revision.
       */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         verb="Discard"
         subject={
           discardFor.target === null
@@ -414,10 +414,10 @@ export function OverlaysPage() {
             published and kiosks are unaffected.
           </p>
         )}
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       {/* Revert raises the same archived event as Archive, so kiosks stop showing the overlay the same way. */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         verb="Revert"
         subject={
           revertFor.target === null ? null : `revision ${revertFor.target.revisionNumber} of ${revertFor.target.name}`
@@ -439,7 +439,7 @@ export function OverlaysPage() {
           becomes a draft, and <strong>the label is kept</strong>.
         </p>
         <p>Kiosks using this overlay will stop showing it.</p>
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
     </section>
   );
 }

@@ -25,7 +25,7 @@ import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotic
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { RuleDialog } from './RuleDialog';
 import { latestRefusal } from '../latestRefusal';
-import { ArchiveConfirmation } from '../ArchiveConfirmation';
+import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
@@ -216,7 +216,7 @@ export function RulesPage() {
           own history, not this one restored. Taken from Rule's own
           documentation. Deliberately silent on whether evaluation stops: that
           was not checked, so it is not claimed. */}
-      <ArchiveConfirmation
+      <RevisionActionConfirmation
         subject={archiveFor.target === null ? null : `rule ${archiveFor.target.name}`}
         onCancel={archiveFor.cancel}
         pending={archiving}
@@ -229,7 +229,7 @@ export function RulesPage() {
           The rule cannot be published again. Authoring a replacement means cloning it, which creates a new rule with
           its own history.
         </p>
-      </ArchiveConfirmation>
+      </RevisionActionConfirmation>
 
       <RuleDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </section>
