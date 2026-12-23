@@ -27,6 +27,7 @@ import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
+import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
 import { latestRefusal } from '../latestRefusal';
@@ -107,6 +108,12 @@ export function LayoutsPage() {
 
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
+
+  const { track, rowNameRef } = useFocusAfterAction(
+    visible.map((chain) => ({ key: chain.layoutIdentifier, revisions: chain.revisions })),
+    focusHeading,
+    isFetching,
+  );
 
   // Edit-after-publish (US4): branch a new draft off the baseline, then open the
   // designer pre-loaded with that baseline's grid + tiles. The branch copies the
@@ -238,7 +245,13 @@ export function LayoutsPage() {
           return (
             <li key={chain.layoutIdentifier} className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3">
               <header className="flex items-center justify-between">
-                <h2 className="text-lg font-medium">{chain.name}</h2>
+                <h2
+                  ref={rowNameRef(chain.layoutIdentifier)}
+                  tabIndex={-1}
+                  className="text-lg font-medium focus:outline-none"
+                >
+                  {chain.name}
+                </h2>
                 <span className="text-xs text-fg-muted">{revisionSummary(live, draft, summarised)}</span>
               </header>
               <p className="mt-1 text-xs text-fg-muted font-mono">{chain.layoutIdentifier}</p>
@@ -250,11 +263,15 @@ export function LayoutsPage() {
                     unavailable={disabled}
                     onClick={() => {
                       if (disabled) return;
-                      void publishRevision({
-                        layoutIdentifier: chain.layoutIdentifier,
-                        revisionNumber: draft.revisionNumber,
-                        version: chain.version,
-                      });
+                      track(
+                        chain.layoutIdentifier,
+                        'draft',
+                        publishRevision({
+                          layoutIdentifier: chain.layoutIdentifier,
+                          revisionNumber: draft.revisionNumber,
+                          version: chain.version,
+                        }),
+                      );
                     }}
                   >
                     Publish
@@ -327,11 +344,15 @@ export function LayoutsPage() {
         onCancel={archiveFor.cancel}
         pending={archiving}
         onConfirm={archiveFor.confirm((target) => {
-          void archiveRevision({
-            layoutIdentifier: target.layoutIdentifier,
-            revisionNumber: target.revisionNumber,
-            version: target.version,
-          });
+          track(
+            target.layoutIdentifier,
+            'live',
+            archiveRevision({
+              layoutIdentifier: target.layoutIdentifier,
+              revisionNumber: target.revisionNumber,
+              version: target.version,
+            }),
+          );
         })}
       >
         <p>
@@ -361,11 +382,15 @@ export function LayoutsPage() {
         onCancel={discardFor.cancel}
         pending={archiving}
         onConfirm={discardFor.confirm((target) => {
-          void archiveRevision({
-            layoutIdentifier: target.layoutIdentifier,
-            revisionNumber: target.revisionNumber,
-            version: target.version,
-          });
+          track(
+            target.layoutIdentifier,
+            'draft',
+            archiveRevision({
+              layoutIdentifier: target.layoutIdentifier,
+              revisionNumber: target.revisionNumber,
+              version: target.version,
+            }),
+          );
         })}
       >
         <p>
@@ -388,11 +413,15 @@ export function LayoutsPage() {
         onCancel={revertFor.cancel}
         pending={reverting}
         onConfirm={revertFor.confirm((target) => {
-          void revertRevision({
-            layoutIdentifier: target.layoutIdentifier,
-            revisionNumber: target.revisionNumber,
-            version: target.version,
-          });
+          track(
+            target.layoutIdentifier,
+            'live',
+            revertRevision({
+              layoutIdentifier: target.layoutIdentifier,
+              revisionNumber: target.revisionNumber,
+              version: target.version,
+            }),
+          );
         })}
       >
         <p>

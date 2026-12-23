@@ -22,12 +22,13 @@ import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanne
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
+import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
 import { latestRefusal } from '../latestRefusal';
@@ -106,25 +107,11 @@ export function OverlaysPage() {
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
 
-  // Revert and Archive take the live revision, and with it the button that held focus.
-  const rowNames = useRef(new Map<string, ComponentRef<'h2'>>());
-  const [focusAfterAction, setFocusAfterAction] = useState<{ overlayIdentifier: string } | null>(null);
-  const settledFocus = useRef<{ overlayIdentifier: string } | null>(null);
-  // A refused action never takes the button away, so its intent must not outlive it.
-  const dropIntentWhenRefused = (intent: { overlayIdentifier: string }) => (result: object) => {
-    if ('error' in result) setFocusAfterAction((current) => (current === intent ? null : current));
-  };
-  useEffect(() => {
-    if (focusAfterAction === null || settledFocus.current === focusAfterAction) return;
-    const { overlayIdentifier } = focusAfterAction;
-    const row = visible.find((chain) => chain.overlayIdentifier === overlayIdentifier);
-    if (row !== undefined && chainView(row.revisions).live !== undefined) return;
-    settledFocus.current = focusAfterAction;
-    if (!focusIsFree()) return;
-    const rowName = rowNames.current.get(overlayIdentifier);
-    if (rowName === undefined) focusHeading();
-    else rowName.focus();
-  });
+  const { track, rowNameRef } = useFocusAfterAction(
+    visible.map((chain) => ({ key: chain.overlayIdentifier, revisions: chain.revisions })),
+    focusHeading,
+    isFetching,
+  );
 
   // Spec 152 US2, spec 305 (#2350) FR-002: the branch is itself a write, so
   // it happens first and only on success does the page navigate — to the
@@ -194,10 +181,7 @@ export function OverlaysPage() {
             <li key={chain.overlayIdentifier} className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3">
               <header className="flex items-center justify-between">
                 <h2
-                  ref={(element) => {
-                    if (element === null) rowNames.current.delete(chain.overlayIdentifier);
-                    else rowNames.current.set(chain.overlayIdentifier, element);
-                  }}
+                  ref={rowNameRef(chain.overlayIdentifier)}
                   tabIndex={-1}
                   className="text-lg font-medium focus:outline-none"
                 >
@@ -216,11 +200,15 @@ export function OverlaysPage() {
                     unavailable={disabled}
                     onClick={() => {
                       if (disabled) return;
-                      void publishRevision({
-                        overlayIdentifier: chain.overlayIdentifier,
-                        revisionNumber: draft.revisionNumber,
-                        version: chain.version,
-                      });
+                      track(
+                        chain.overlayIdentifier,
+                        'draft',
+                        publishRevision({
+                          overlayIdentifier: chain.overlayIdentifier,
+                          revisionNumber: draft.revisionNumber,
+                          version: chain.version,
+                        }),
+                      );
                     }}
                   >
                     Publish
@@ -362,13 +350,15 @@ export function OverlaysPage() {
         onCancel={archiveFor.cancel}
         pending={archiving}
         onConfirm={archiveFor.confirm((target) => {
-          const intent = { overlayIdentifier: target.overlayIdentifier };
-          setFocusAfterAction(intent);
-          void archiveRevision({
-            overlayIdentifier: target.overlayIdentifier,
-            revisionNumber: target.revisionNumber,
-            version: target.version,
-          }).then(dropIntentWhenRefused(intent));
+          track(
+            target.overlayIdentifier,
+            'live',
+            archiveRevision({
+              overlayIdentifier: target.overlayIdentifier,
+              revisionNumber: target.revisionNumber,
+              version: target.version,
+            }),
+          );
         })}
       >
         <p>
@@ -398,11 +388,15 @@ export function OverlaysPage() {
         onCancel={discardFor.cancel}
         pending={archiving}
         onConfirm={discardFor.confirm((target) => {
-          void archiveRevision({
-            overlayIdentifier: target.overlayIdentifier,
-            revisionNumber: target.revisionNumber,
-            version: target.version,
-          });
+          track(
+            target.overlayIdentifier,
+            'draft',
+            archiveRevision({
+              overlayIdentifier: target.overlayIdentifier,
+              revisionNumber: target.revisionNumber,
+              version: target.version,
+            }),
+          );
         })}
       >
         <p>
@@ -425,13 +419,15 @@ export function OverlaysPage() {
         onCancel={revertFor.cancel}
         pending={reverting}
         onConfirm={revertFor.confirm((target) => {
-          const intent = { overlayIdentifier: target.overlayIdentifier };
-          setFocusAfterAction(intent);
-          void revertRevision({
-            overlayIdentifier: target.overlayIdentifier,
-            revisionNumber: target.revisionNumber,
-            version: target.version,
-          }).then(dropIntentWhenRefused(intent));
+          track(
+            target.overlayIdentifier,
+            'live',
+            revertRevision({
+              overlayIdentifier: target.overlayIdentifier,
+              revisionNumber: target.revisionNumber,
+              version: target.version,
+            }),
+          );
         })}
       >
         <p>
@@ -441,14 +437,6 @@ export function OverlaysPage() {
         <p>Kiosks using this overlay will stop showing it.</p>
       </RevisionActionConfirmation>
     </section>
-  );
-}
-
-// A confirmation that is still closing holds focus, and on unmount returns it to a button that may already be gone.
-function focusIsFree(): boolean {
-  const active = document.activeElement;
-  return (
-    active === null || active === document.body || active.closest('[role="alertdialog"][data-state="closed"]') !== null
   );
 }
 
