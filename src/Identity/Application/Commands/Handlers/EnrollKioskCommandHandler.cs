@@ -36,7 +36,7 @@ public sealed class EnrollKioskCommandHandler(
             return Failure(EnrollKioskFailures.KioskAlreadyEnrolled(clientId.Value));
         }
 
-        var created = await CreateInKeycloakAsync(KioskRepresentation(clientId, fab), fab, cancellationToken);
+        var created = await CreateInKeycloakAsync(RuntimeKeycloakClient.ForKiosk(clientId, fab), fab, cancellationToken);
         if (created.IsFailure)
         {
             return Failure(created.Error);
@@ -74,23 +74,6 @@ public sealed class EnrollKioskCommandHandler(
             return Failure(EnrollKioskFailures.InvalidName(ex.Message));
         }
     }
-
-    private static KeycloakClientRepresentation KioskRepresentation(ClientId clientId, FabIdentifier fab) =>
-        new(
-            ClientId: clientId.Value,
-            Name: $"Kiosk {clientId.Value}",
-            ServiceAccountsEnabled: true,
-            StandardFlowEnabled: false,
-            DirectAccessGrantsEnabled: false,
-            PublicClient: false,
-            DefaultClientScopes:
-                [.. KeycloakScopeBundles.Kiosk, KeycloakScopeBundles.AudienceScope, KeycloakScopeBundles.GroupsScope],
-            OptionalClientScopes: Array.Empty<string>(),
-            Attributes: new Dictionary<string, string>
-            {
-                ["sse.kind"] = "kiosk",
-                ["sse.fab"] = fab.Value,
-            });
 
     private async Task<Result<KeycloakClientCredentials, EnrollKioskError>> CreateInKeycloakAsync(
         KeycloakClientRepresentation representation,

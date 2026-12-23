@@ -38,7 +38,7 @@ public sealed class RegisterDeviceCommandHandler(
             return Failure(RegisterDeviceFailures.DeviceAlreadyRegistered(clientId.Value));
         }
 
-        var representation = DeviceRepresentation(clientId, deviceType, deviceIdentifier, fab);
+        var representation = RuntimeKeycloakClient.ForDevice(clientId, deviceType, deviceIdentifier, fab);
         var created = await CreateInKeycloakAsync(representation, fab, cancellationToken);
         if (created.IsFailure)
         {
@@ -86,29 +86,6 @@ public sealed class RegisterDeviceCommandHandler(
             return Failure(RegisterDeviceFailures.InvalidDeviceIdentifier(ex.Message));
         }
     }
-
-    private static KeycloakClientRepresentation DeviceRepresentation(
-        ClientId clientId,
-        string deviceType,
-        string deviceIdentifier,
-        FabIdentifier fab) =>
-        new(
-            ClientId: clientId.Value,
-            Name: $"{deviceType} {deviceIdentifier}",
-            ServiceAccountsEnabled: true,
-            StandardFlowEnabled: false,
-            DirectAccessGrantsEnabled: false,
-            PublicClient: false,
-            DefaultClientScopes:
-                [.. KeycloakScopeBundles.Device, KeycloakScopeBundles.AudienceScope, KeycloakScopeBundles.GroupsScope],
-            OptionalClientScopes: Array.Empty<string>(),
-            Attributes: new Dictionary<string, string>
-            {
-                ["sse.kind"] = "device",
-                ["sse.deviceType"] = deviceType,
-                ["sse.deviceIdentifier"] = deviceIdentifier,
-                ["sse.fab"] = fab.Value,
-            });
 
     private async Task<Result<KeycloakClientCredentials, RegisterDeviceError>> CreateInKeycloakAsync(
         KeycloakClientRepresentation representation,
