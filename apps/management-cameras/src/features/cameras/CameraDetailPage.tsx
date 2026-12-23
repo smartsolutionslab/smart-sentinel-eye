@@ -2,7 +2,7 @@ import { camerasApi, useGetCameraQuery } from '@smart-sentinel-eye/shared/api/ca
 import { Badge } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { useAssignedFabs, useLatestAccessToken, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
-import { type ComponentRef, useRef, useState, type ReactNode } from 'react';
+import { type ComponentRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
@@ -74,6 +74,25 @@ export function CameraDetailPage() {
   // what both the gate below and every render site read, so neither can
   // disagree about which identifier is on screen.
   const record = refused ? undefined : error !== undefined ? currentData : camera;
+
+  // Retiring takes Retire camera, Rename and Correct the address with it, so focus would fall to <body>.
+  // Only a retirement this page confirmed owes the move: another operator's takes nothing from this one.
+  const retiredNow = record?.status === RETIRED;
+  const owed = useRef(false);
+  useEffect(() => {
+    owed.current = false;
+  }, [cameraIdentifier]);
+  useEffect(() => {
+    if (!owed.current || !retiredNow) return;
+    const active = document.activeElement;
+    // The confirmation is still open, so the refetch beat its closing: wait for the next render.
+    if (active?.closest('[role="alertdialog"][data-state="open"]')) return;
+    owed.current = false;
+    // A confirmation that is still closing holds focus, and on unmount returns it to a button that is already gone.
+    if (active === null || active === document.body || active.closest('[role="alertdialog"]') !== null) {
+      headingRef.current?.focus();
+    }
+  });
 
   // `data` may still be the previous identifier's record (see above); while
   // this identifier's first response is in flight and nothing has failed,
@@ -180,6 +199,7 @@ export function CameraDetailPage() {
         onOpenChange={setEditing}
         cameraIdentifier={record.cameraIdentifier}
         fabId={fabId}
+        focusFallback={() => headingRef.current?.focus()}
       />
 
       <RenameCameraDialog
@@ -189,6 +209,7 @@ export function CameraDetailPage() {
         version={record.version}
         currentName={record.name}
         fabId={fabId}
+        focusFallback={() => headingRef.current?.focus()}
       />
 
       <RetireCameraDialog
@@ -197,6 +218,9 @@ export function CameraDetailPage() {
         cameraIdentifier={record.cameraIdentifier}
         name={record.name}
         fabId={fabId}
+        onRetired={() => {
+          owed.current = true;
+        }}
       />
 
       {/* FR-007. A retired camera opens and says so — the record outlives the

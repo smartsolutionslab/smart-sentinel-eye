@@ -25,6 +25,8 @@ export interface RenameCameraDialogProps {
   currentName: string;
   /** Named only when the server cannot infer the fab. */
   fabId?: string;
+  /** Where focus goes on close when the Rename button is gone. */
+  focusFallback?: () => void;
 }
 
 /**
@@ -50,6 +52,7 @@ export function RenameCameraDialog({
   version,
   currentName,
   fabId,
+  focusFallback,
 }: RenameCameraDialogProps) {
   const [renameCamera, { isLoading, error, reset: resetMutationState }] = useRenameCameraMutation();
 
@@ -101,6 +104,7 @@ export function RenameCameraDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Rename camera"
+      focusFallback={focusFallback}
       description="The camera keeps its address, its identifier and its history."
     >
       <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">

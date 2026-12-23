@@ -29,6 +29,7 @@ import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
+import { useFocusAfterStateAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { DryRunPanel } from './DryRunPanel';
 
@@ -49,7 +50,13 @@ export function RulesPage() {
   // Spec 036. Nullable subject rather than a boolean, matching dryRunFor above:
   // this page already holds two other open-states, and a subject carries the
   // name and version the confirmation and the request both need.
-  const archiveFor = useConfirmTarget<{ name: string; version: number; fab: string }>();
+  const archiveFor = useConfirmTarget<{
+    ruleIdentifier: string;
+    name: string;
+    version: number;
+    fab: string;
+    state: RuleState;
+  }>();
 
   const {
     data: rules,
@@ -62,6 +69,11 @@ export function RulesPage() {
   const [archiveRule, archiveState] = useArchiveRuleMutation();
 
   const { isLoading: archiving } = archiveState;
+  const { track, rowNameRef } = useFocusAfterStateAction(
+    (rules ?? []).map((rule) => ({ key: rule.ruleIdentifier, state: rule.state })),
+    focusHeading,
+    isFetching,
+  );
   const changing = publishState.isLoading || archiving;
 
   // SwitchWallScene's wording ("Switch Line 3 rotation to Line 3 fault
@@ -84,7 +96,15 @@ export function RulesPage() {
   const mutationError = latestRefusal(publishState, archiveState);
 
   const columns: DataTableColumn<Rule>[] = [
-    { id: 'name', header: 'Name', cell: (rule) => <span className="font-medium">{rule.name}</span> },
+    {
+      id: 'name',
+      header: 'Name',
+      cell: (rule) => (
+        <span ref={rowNameRef(rule.ruleIdentifier)} tabIndex={-1} className="font-medium focus:outline-none">
+          {rule.name}
+        </span>
+      ),
+    },
     {
       // Always rendered, not only for a multi-fab operator: a name is unique
       // per fab rather than globally, so without it two rows can read
@@ -134,7 +154,11 @@ export function RulesPage() {
               unavailable={changing}
               onClick={() => {
                 if (changing) return;
-                void publishRule({ name: rule.name, version: rule.version, fabId: rule.fab });
+                track(
+                  rule.ruleIdentifier,
+                  rule.state,
+                  publishRule({ name: rule.name, version: rule.version, fabId: rule.fab }),
+                );
               }}
             >
               Publish
@@ -147,7 +171,13 @@ export function RulesPage() {
               unavailable={changing}
               onClick={() => {
                 if (changing) return;
-                archiveFor.ask({ name: rule.name, version: rule.version, fab: rule.fab });
+                archiveFor.ask({
+                  ruleIdentifier: rule.ruleIdentifier,
+                  name: rule.name,
+                  version: rule.version,
+                  fab: rule.fab,
+                  state: rule.state,
+                });
               }}
             >
               Archive
@@ -223,7 +253,11 @@ export function RulesPage() {
         onCancel={archiveFor.cancel}
         pending={archiving}
         onConfirm={archiveFor.confirm((target) => {
-          void archiveRule({ name: target.name, version: target.version, fabId: target.fab });
+          track(
+            target.ruleIdentifier,
+            target.state,
+            archiveRule({ name: target.name, version: target.version, fabId: target.fab }),
+          );
         })}
       >
         <p>This cannot be undone.</p>
