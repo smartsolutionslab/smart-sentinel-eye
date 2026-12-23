@@ -18,6 +18,9 @@ namespace SmartSentinelEye.SystemVariables.Domain.Variable;
 /// </summary>
 public abstract record VariableValue : IValueObject
 {
+    /// <summary>What the 512-character column leaves for a text once its <c>String|</c> tag is written.</summary>
+    public const int MaximumTextLength = 505;
+
     private VariableValue() { }
 
     /// <summary>
@@ -33,6 +36,8 @@ public abstract record VariableValue : IValueObject
 
         if (type == VariableType.String)
         {
+            Ensure.That(raw, nameof(raw)).HasMaxLength(MaximumTextLength);
+
             return new StringValue(raw);
         }
         if (type == VariableType.Number)
