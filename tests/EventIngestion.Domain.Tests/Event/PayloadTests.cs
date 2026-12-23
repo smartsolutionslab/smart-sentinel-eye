@@ -106,4 +106,32 @@ public class PayloadTests
     {
         Should.NotThrow(() => Payload.From(json));
     }
+
+    [Theory]
+    [InlineData("1e308", 423)]
+    [InlineData("1e308", 10_000)]
+    [InlineData("1e-1074", 8_000)]
+    [InlineData("-1.5E+300", 5_000)]
+    public void From_string_rejects_a_payload_whose_numbers_grow_too_large_when_written_out(string number, int count)
+    {
+        var payload = ArrayOf(number, count);
+        Encoding.UTF8.GetByteCount(payload).ShouldBeLessThanOrEqualTo(Payload.MaximumBytes);
+
+        Should.Throw<ArgumentException>(() => Payload.From(payload));
+    }
+
+    [Theory]
+    [InlineData("1", 32_000)]
+    [InlineData("1e308", 422)]
+    [InlineData("1.5e-7", 9_000)]
+    [InlineData("-1.1754944e-38", 2_600)]
+    public void From_string_accepts_a_payload_whose_numbers_grow_moderately_when_written_out(string number, int count)
+    {
+        var payload = ArrayOf(number, count);
+
+        Payload.From(payload).Value.ShouldBe(payload);
+    }
+
+    private static string ArrayOf(string number, int count) =>
+        $"[{string.Join(',', Enumerable.Repeat(number, count))}]";
 }

@@ -21,6 +21,9 @@ public sealed record Payload : IValueObject<string>
     private const int MaximumIntegerDigits = 309;
     private const int MaximumFractionDigits = 1_074;
 
+    // jsonb writes exponents out in full, so a few bytes can come back as a thousand, for every row of a listed page.
+    private const int MaximumWrittenOutBytes = 2 * MaximumBytes;
+
     public string Value { get; }
 
     private Payload(string canonicalJson) => Value = canonicalJson;
@@ -93,9 +96,20 @@ public sealed record Payload : IValueObject<string>
         }
     }
 
+    // Persistence read only: jsonb returns longer text than was accepted, so the ingest checks do not hold for it.
+    // Every write goes through From.
+    public static Payload FromStored(string storedJson)
+    {
+        Ensure.That(storedJson).IsNotNull();
+        using var document = JsonDocument.Parse(storedJson);
+
+        return new Payload(JsonSerializer.Serialize(document.RootElement));
+    }
+
     // jsonb refuses U+0000 and extreme numbers, and would do so again on every retry.
     private static void EnsureStorable(ReadOnlySpan<byte> canonicalJson, string parameterName)
     {
+        long writtenOutBytes = canonicalJson.Length;
         Utf8JsonReader reader = new(canonicalJson);
         while (reader.Read())
         {
@@ -105,36 +119,51 @@ public sealed record Payload : IValueObject<string>
                     "Payload must not contain the character U+0000: the event store cannot hold it.", parameterName);
             }
 
-            if (reader.TokenType == JsonTokenType.Number && !FitsDouble(reader.ValueSpan))
+            if (reader.TokenType == JsonTokenType.Number)
             {
-                throw new ArgumentException(
-                    "Payload contains a number outside the range of a double.", parameterName);
+                writtenOutBytes += GrowthWhenWrittenOut(reader.ValueSpan, parameterName);
             }
         }
-    }
 
-    private static bool FitsDouble(ReadOnlySpan<byte> number)
-    {
-        var exponent = 0;
-        var exponentMark = number.IndexOfAny((byte)'e', (byte)'E');
-        if (exponentMark >= 0)
+        if (writtenOutBytes > MaximumWrittenOutBytes)
         {
-            var written = number[(exponentMark + 1)..];
-            if (!int.TryParse(written, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
-            {
-                return false;
-            }
+            throw new ArgumentException(
+                $"Payload must be no more than {MaximumWrittenOutBytes} bytes with its numbers written out; "
+                + $"got {writtenOutBytes}.",
+                parameterName);
+        }
+    }
 
-            number = number[..exponentMark];
+    private static long GrowthWhenWrittenOut(ReadOnlySpan<byte> number, string parameterName)
+    {
+        var exponentMark = number.IndexOfAny((byte)'e', (byte)'E');
+        var mantissa = exponentMark < 0 ? number : number[..exponentMark];
+        var exponent = 0;
+        if (exponentMark >= 0
+            && !int.TryParse(
+                number[(exponentMark + 1)..],
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out exponent))
+        {
+            throw OutsideDoubleRange(parameterName);
         }
 
-        var point = number.IndexOf((byte)'.');
-        var integerDigits = (point < 0 ? number.Length : point) - (number[0] == (byte)'-' ? 1 : 0);
-        var fractionDigits = point < 0 ? 0 : number.Length - point - 1;
+        var point = mantissa.IndexOf((byte)'.');
+        var sign = mantissa[0] == (byte)'-' ? 1 : 0;
+        var integerDigits = (long)(point < 0 ? mantissa.Length : point) - sign + exponent;
+        var fractionDigits = (long)(point < 0 ? 0 : mantissa.Length - point - 1) - exponent;
+        if (integerDigits > MaximumIntegerDigits || fractionDigits > MaximumFractionDigits)
+        {
+            throw OutsideDoubleRange(parameterName);
+        }
 
-        return (long)integerDigits + exponent <= MaximumIntegerDigits
-            && (long)fractionDigits - exponent <= MaximumFractionDigits;
+        var writtenOut = sign + Math.Max(1, integerDigits) + (fractionDigits > 0 ? 1 + fractionDigits : 0);
+        return Math.Max(0, writtenOut - number.Length);
     }
+
+    private static ArgumentException OutsideDoubleRange(string parameterName) =>
+        new("Payload contains a number outside the range of a double.", parameterName);
 
     public sealed override string ToString() => Value;
 }

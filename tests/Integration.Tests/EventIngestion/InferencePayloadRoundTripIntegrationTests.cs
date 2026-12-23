@@ -27,8 +27,8 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 ///
 /// <para>
 /// <b>Half B does not see the raw stored bytes, and does not claim to.</b> The
-/// EF read converter is <c>value => Payload.From(value)</c>
-/// (<c>EventConfiguration.cs:73</c>), so the column's own <c>::text</c> output is
+/// EF read converter is <c>value => Payload.FromStored(value)</c>
+/// (<c>EventConfiguration</c>), so the column's own <c>::text</c> output is
 /// re-parsed and re-written before this test can look at it — whitespace and
 /// string escaping differ from the raw bytes and are unobservable either way
 /// (spec 101 §2.3, §4). What Half B pins is the form a caller of
@@ -37,7 +37,7 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 ///
 /// <para>
 /// <b>Half A compares object keys as a set, on purpose.</b> The column is
-/// <c>jsonb</c> (<c>EventConfiguration.cs:72</c>), which re-sorts every object's
+/// <c>jsonb</c> (<c>EventConfiguration</c>), which re-sorts every object's
 /// keys by (byte length, then bytewise) and would fail an order-sensitive
 /// assertion on perfectly correct code. What <c>jsonb</c> <em>does</em> preserve
 /// is array order and length at every depth — which is precisely the property

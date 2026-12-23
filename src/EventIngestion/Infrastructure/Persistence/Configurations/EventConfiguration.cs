@@ -80,7 +80,7 @@ public sealed class EventConfiguration : IEntityTypeConfiguration<EventAggregate
         builder.Property(eventEntity => eventEntity.Payload)
             .HasColumnName("payload")
             .HasColumnType("jsonb")
-            .HasConversion(payload => payload.Value, value => Payload.From(value))
+            .HasConversion(payload => payload.Value, value => Payload.FromStored(value))
             .IsRequired();
 
         builder.Property(eventEntity => eventEntity.Version)
