@@ -37,7 +37,8 @@ export function ReconnectingScreen({ attempt, onRetryNow }: { attempt: number; o
       </Button>
 
       <p className="text-sm text-fg-muted" data-testid="identity-reconnecting-attempt">
-        Attempt {attempt}
+        {/* Zero follows Try now, which may join a request already out; a bare "Attempt 0" reads as if nothing happened. */}
+        {attempt === 0 ? 'Trying now…' : `Attempt ${attempt}`}
       </p>
     </main>
   );

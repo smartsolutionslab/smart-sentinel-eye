@@ -429,7 +429,6 @@ describe('Try now while an attempt is out', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  // Hand-built double: the screen hides "Try now" during an attempt, so the hook's retryNow is the only way in.
   it.each([
     { outcome: 'resolves null', settle: (held: Held[]) => held[0]?.resolve(null) },
     {
