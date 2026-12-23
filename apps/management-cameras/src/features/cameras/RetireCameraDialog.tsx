@@ -10,6 +10,7 @@ export interface RetireCameraDialogProps {
   name: string;
   /** Named only when the server cannot infer the fab. */
   fabId?: string;
+  onRetired?: () => void;
 }
 
 /**
@@ -30,7 +31,14 @@ export interface RetireCameraDialogProps {
  * here or on the page afterwards says the camera *was* retired by this
  * operator, because the endpoint answers `204` whether or not it was (FR-012).
  */
-export function RetireCameraDialog({ open, onOpenChange, cameraIdentifier, name, fabId }: RetireCameraDialogProps) {
+export function RetireCameraDialog({
+  open,
+  onOpenChange,
+  cameraIdentifier,
+  name,
+  fabId,
+  onRetired,
+}: RetireCameraDialogProps) {
   const [retireCamera, { isLoading, error, reset }] = useRetireCameraMutation();
 
   async function confirm() {
@@ -40,6 +48,7 @@ export function RetireCameraDialog({ open, onOpenChange, cameraIdentifier, name,
     // looking. A dialog that closes either way reports failure to an empty
     // screen.
     if (!('error' in outcome)) {
+      onRetired?.();
       onOpenChange(false);
     }
   }

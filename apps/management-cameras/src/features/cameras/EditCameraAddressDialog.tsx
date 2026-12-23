@@ -28,6 +28,8 @@ export interface EditCameraAddressDialogProps {
   cameraIdentifier: string;
   /** Named only when the server cannot infer the fab. */
   fabId?: string;
+  /** Where focus goes on close when the Correct the address button is gone. */
+  focusFallback?: () => void;
 }
 
 /**
@@ -38,7 +40,13 @@ export interface EditCameraAddressDialogProps {
  * #1850), so offering it would fail on submit.
  * </p>
  */
-export function EditCameraAddressDialog({ open, onOpenChange, cameraIdentifier, fabId }: EditCameraAddressDialogProps) {
+export function EditCameraAddressDialog({
+  open,
+  onOpenChange,
+  cameraIdentifier,
+  fabId,
+  focusFallback,
+}: EditCameraAddressDialogProps) {
   // Spec 438 / ADR-0179: the listing and detail carry only the address's origin, so the dialog reads the
   // full address itself, on open, and quotes the version of that read (ADR-0113) rather than the page's.
   const {
@@ -55,6 +63,7 @@ export function EditCameraAddressDialog({ open, onOpenChange, cameraIdentifier, 
       open={open}
       onOpenChange={onOpenChange}
       title="Correct the address"
+      focusFallback={focusFallback}
       description="The camera keeps its name, its identifier and its history."
     >
       {isError ? (

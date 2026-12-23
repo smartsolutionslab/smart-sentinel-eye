@@ -23,6 +23,7 @@ import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useConfirmTarget } from '../useConfirmTarget';
+import { useFocusAfterStateAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { SystemVariableDialog } from './SystemVariableDialog';
 
@@ -41,7 +42,13 @@ export function SystemVariablesPage() {
   const [pendingEdit, setPendingEdit] = useState<Record<string, string>>({});
   // Spec 036. Nullable subject, not a boolean: this page already holds a dialog
   // and per-row edit state, and the subject carries what the wording needs.
-  const archiveFor = useConfirmTarget<{ name: string; version: number; fab: string }>();
+  const archiveFor = useConfirmTarget<{
+    variableIdentifier: string;
+    name: string;
+    version: number;
+    fab: string;
+    state: VariableState;
+  }>();
 
   // Asked of the server rather than filtered here (#2015). Archived variables
   // no longer come back by default, so a client-side filter over an unfiltered
@@ -90,6 +97,11 @@ export function SystemVariablesPage() {
   const mutationError = latestRefusal(setValueState, archiveState);
 
   const variables = data ?? [];
+  const { track, rowNameRef } = useFocusAfterStateAction(
+    variables.map((variable) => ({ key: variable.variableIdentifier, state: variable.state })),
+    focusHeading,
+    isFetching,
+  );
 
   const onValueSubmit = async (variable: Variable) => {
     const raw = pendingEdit[variable.variableIdentifier];
@@ -160,7 +172,13 @@ export function SystemVariablesPage() {
               className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3"
             >
               <header className="flex items-center justify-between">
-                <h2 className="text-lg font-medium">{variable.name}</h2>
+                <h2
+                  ref={rowNameRef(variable.variableIdentifier)}
+                  tabIndex={-1}
+                  className="text-lg font-medium focus:outline-none"
+                >
+                  {variable.name}
+                </h2>
                 <span className="text-xs text-fg-muted">
                   {variable.fab} · {variable.type} · {variable.state}
                 </span>
@@ -204,6 +222,8 @@ export function SystemVariablesPage() {
                       // already in flight.
                       if (archiveUnavailable) return;
                       archiveFor.ask({
+                        variableIdentifier: variable.variableIdentifier,
+                        state: variable.state,
                         name: variable.name,
                         version: variable.version,
                         fab: variable.fab,
@@ -229,11 +249,15 @@ export function SystemVariablesPage() {
         onCancel={archiveFor.cancel}
         pending={archiving}
         onConfirm={archiveFor.confirm((target) => {
-          void archiveVariable({
-            name: target.name,
-            version: target.version,
-            fabId: target.fab,
-          });
+          track(
+            target.variableIdentifier,
+            target.state,
+            archiveVariable({
+              name: target.name,
+              version: target.version,
+              fabId: target.fab,
+            }),
+          );
         })}
       >
         <p>This cannot be undone.</p>
