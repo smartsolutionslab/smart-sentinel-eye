@@ -217,6 +217,22 @@ describe('LayoutGrid — a re-read that a frame asked for and that failed', () =
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 
+  it('Re-reads on the ladder when the re-read a hub reconnect asked for fails', async () => {
+    serve({ data: published(), fulfilledTimeStamp: 1 });
+    const view = render(page());
+    act(() => {
+      h.lifecycle?.onReconnected?.();
+    });
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    serve({ data: published(), error: failed(), fulfilledTimeStamp: 1 });
+    view.rerender(page());
+    await advance(0);
+
+    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByTestId('layout-tile')).toHaveLength(1);
+  });
+
   it('Retries the frame’s re-read when the frame landed after the store fulfilled but before the render that shows it', async () => {
     serve({ data: published(), fulfilledTimeStamp: 1 });
     const view = render(page());
