@@ -170,6 +170,31 @@ export default [
       ],
     },
   },
+  // Module Federation shares only what app code imports, so a slice reached from inside
+  // `shared` loads again in the remote, and the host store has no middleware for the copy.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/api/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            NO_EXTENSION_PATTERN,
+            {
+              regex: '^(@smart-sentinel-eye/shared/api(/.*)?|(\\.\\./)+api(/.*)?)$',
+              caseSensitive: true,
+              importNamePattern: '^use[A-Z]|Api$',
+              allowTypeImports: true,
+              message:
+                'A federated remote would load a second instance of this API slice, which the host ' +
+                'store does not know. Call the query hook in the app and pass its result in.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // ADR-0169 — a composite in apps/shared does not assume a Redux store. A
   // component under `src/ui/composites/**` must render without a Redux
   // `<Provider>` in the tree: it takes data and callbacks as props, and the
@@ -198,13 +223,6 @@ export default [
   //     `allowTypeImports: true` instead (#2801) — a type-only import of a
   //     response shape (`import type { StreamHealth }`) names no hook and
   //     reaches no store.
-  //   * The `shared/api` entry's `importNamePattern` (`^use[A-Z]|Api$`) only
-  //     catches a hook or slice object reached directly from `shared/api`.
-  //     The same hook reached through a non-api module under `src/hooks/**`
-  //     (e.g. `useCameraStream`) is invisible to this rule — zero composites
-  //     do this today (#2846/#2847 moved the hook calls to feature-level
-  //     callers, not to a re-exporting hook under composites), but a future
-  //     one could reintroduce the gap this entry closes.
   {
     files: ['src/ui/composites/**/*.{ts,tsx}'],
     ignores: ['src/ui/composites/**/*.test.{ts,tsx}'],

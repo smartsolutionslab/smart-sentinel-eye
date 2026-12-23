@@ -32,9 +32,8 @@ export interface CameraViewerProps {
   /**
    * The current camera's stream health, read fresh for THIS
    * `cameraIdentifier` — never a previous camera's answer (spec 157 FR-001).
-   * Callers get this from `useCameraStream` (`@smart-sentinel-eye/shared/hooks`),
-   * which reads `currentData`, not `data`, from the underlying RTK Query hook
-   * (ADR-0169, #2846: this composite does not call the hook itself).
+   * Callers read `currentData`, not `data`, from `useGetStreamQuery`
+   * (ADR-0169: this composite does not call the hook itself).
    */
   stream: StreamHealth | undefined;
   /** The stream-health query's own error, read alongside `stream` from the same call. */
