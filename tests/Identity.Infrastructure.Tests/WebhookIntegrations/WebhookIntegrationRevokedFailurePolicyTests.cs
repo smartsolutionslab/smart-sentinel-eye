@@ -312,7 +312,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
                 meterListener.EnableMeasurementEvents(instrument);
             }
         };
-        void Record(ReadOnlySpan<KeyValuePair<string, object?>> measurementTags, List<string?> sink)
+        static void Record(ReadOnlySpan<KeyValuePair<string, object?>> measurementTags, List<string?> sink)
         {
             foreach (var tag in measurementTags)
             {

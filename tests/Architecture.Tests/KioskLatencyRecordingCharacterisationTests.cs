@@ -425,7 +425,7 @@ public class KioskLatencyRecordingCharacterisationTests
             KioskSamplerFailures.MeterName,
         ];
 
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<Measurement> recorded = [];
         private readonly MeterListener listener = new();
 

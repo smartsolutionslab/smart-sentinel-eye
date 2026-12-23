@@ -436,7 +436,7 @@ public sealed class ClipCueHostedServiceTests
     /// <summary>Answers <c>GET /v3/paths/get/{path}</c> per path, changeable mid-test.</summary>
     private sealed class MutableCameraSimHandler : HttpMessageHandler
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly Dictionary<string, Func<HttpResponseMessage>> responders = new(StringComparer.Ordinal);
 
         public void SetReady(string path, DateTimeOffset readyTime) =>

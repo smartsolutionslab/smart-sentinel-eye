@@ -7,7 +7,7 @@ internal sealed class RequestLogSink(string path)
 {
     internal const string EnvironmentVariable = "INTEGRATION_REQUEST_LOG";
 
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
 
     internal string Path { get; } = path;
 

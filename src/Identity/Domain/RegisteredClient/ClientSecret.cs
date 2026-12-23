@@ -25,7 +25,7 @@ public sealed class ClientSecret : IValueObject<string>, IEquatable<ClientSecret
     private readonly string hash;
     private string? plaintext;
     private bool revealed;
-    private readonly object gate = new();
+    private readonly Lock gate = new();
 
     public string Value => hash;
 

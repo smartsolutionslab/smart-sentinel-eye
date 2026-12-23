@@ -87,7 +87,7 @@ public class RuleCacheSeederIntegrationTests(AspireFixture aspire) : IAsyncLifet
 
     private sealed class RecordingLogger : ILogger<RuleCacheSeederHostedService>
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<(LogLevel Level, string Message)> entries = [];
 
         public List<(LogLevel Level, string Message)> Snapshot()

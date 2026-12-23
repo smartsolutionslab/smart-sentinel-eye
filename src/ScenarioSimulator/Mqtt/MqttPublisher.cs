@@ -65,7 +65,7 @@ public sealed class MqttPublisher : IAsyncDisposable
     private readonly TokenHolder token = new();
     private readonly MqttBackoff backoff;
 
-    private readonly object startGate = new();
+    private readonly Lock startGate = new();
 
     private CancellationTokenSource? loopCancellation;
     private Task? loop;

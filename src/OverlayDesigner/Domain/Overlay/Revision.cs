@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.OverlayDesigner.Domain.Overlay;
@@ -32,6 +33,10 @@ public sealed class Revision
     /// single-query materialization strategy implicitly ordering by key
     /// rather than on a contract this type owns and enforces itself.
     /// </summary>
+    [SuppressMessage(
+        "Major Code Smell",
+        "S2365:Properties should not make collection or array copies",
+        Justification = "The sorted copy is the contract: callers get ordinal order whatever order EF materialised.")]
     public IReadOnlyList<OverlayElement> Elements => [.. elements.OrderBy(element => element.Ordinal.Value)];
 
     public Creation Creation { get; private set; } = null!;

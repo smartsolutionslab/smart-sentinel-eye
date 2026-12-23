@@ -574,7 +574,7 @@ public class ParseFailureRecorderAdversarialTests
     /// </summary>
     private sealed class Ledger
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<DeadLetter> saved = [];
         private readonly Dictionary<string, int> attemptsByTopic = new(StringComparer.Ordinal);
         private int attempts;

@@ -743,7 +743,7 @@ public class InteractionStateTests
     /// <summary>WCAG relative luminance (https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).</summary>
     private static double RelativeLuminance((int R, int G, int B) rgb)
     {
-        double Channel(int value8Bit)
+        static double Channel(int value8Bit)
         {
             var c = value8Bit / 255.0;
             return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);

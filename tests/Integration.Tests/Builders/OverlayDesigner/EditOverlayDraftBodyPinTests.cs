@@ -38,7 +38,7 @@ public sealed class EditOverlayDraftBodyPinTests
     public void The_edit_body_of_three_text_labels_as_written_today_repeats_the_label_shape_per_element()
     {
         // Row A: tests/Integration.Tests/OverlayDesigner/OverlayRevisionLifecycleIntegrationTests.cs:325 (SampleLabelBody at :23), values "X", "B", "C" at the default font size.
-        object Label(string text) => new
+        static object Label(string text) => new
         {
             kind = "Text",
             color = "#9F9F9FD9",
