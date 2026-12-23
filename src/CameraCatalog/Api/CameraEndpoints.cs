@@ -206,7 +206,7 @@ public static partial class CameraEndpoints
 
         var fab = fabResolution.Value;
 
-        RegisterCameraCommand command = new(fab, name, url, ResolveOperator(httpContext));
+        RegisterCameraCommand command = new(fab, name, url, httpContext.User.ToOperatorIdentifier());
 
         return await IdempotentRequest.ExecuteCreateAsync(
             CreateExecution(key, command, request, services),
@@ -266,7 +266,7 @@ public static partial class CameraEndpoints
 
         var fab = fabResolution.Value;
 
-        RetireCameraCommand command = new(fab, CameraIdentifier.From(camera), ResolveOperator(httpContext));
+        RetireCameraCommand command = new(fab, CameraIdentifier.From(camera), httpContext.User.ToOperatorIdentifier());
 
         var result =
             await handler.HandleAsync(command, cancellationToken);
@@ -330,7 +330,7 @@ public static partial class CameraEndpoints
         }
 
         var identifier = CameraIdentifier.From(camera);
-        var actor = ResolveOperator(httpContext);
+        var actor = httpContext.User.ToOperatorIdentifier();
 
         return changingName
             ? await PatchAttributeAsync(
@@ -364,32 +364,6 @@ public static partial class CameraEndpoints
         return result.Match<IResult>(
             onSuccess: _ => Results.NoContent(),
             onFailure: error => error.ToProblem());
-    }
-
-    private static OperatorIdentifier ResolveOperator(HttpContext httpContext)
-    {
-        // The JWT 'sub' claim ends up under different names depending on whether
-        // System.IdentityModel.Tokens.Jwt remapped it (MapInboundClaims=true ->
-        // NameIdentifier URI; false -> raw "sub"). Try the common variants and,
-        // as a last resort, the first Guid-valued claim on the principal.
-        var subject =
-            httpContext.User.FindFirst("sub")?.Value
-            ?? httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? httpContext.User.FindFirst("nameid")?.Value;
-
-        if (subject is null)
-        {
-            var allClaims = string.Join(", ", httpContext.User.Claims.Select(claim => $"{claim.Type}={claim.Value}"));
-            throw new InvalidOperationException(
-                $"Authenticated principal is missing the subject claim. Available claims: {allClaims}");
-        }
-
-        if (!Guid.TryParse(subject, out var subjectId))
-        {
-            throw new InvalidOperationException($"Subject claim is not a valid Guid: {subject}.");
-        }
-
-        return OperatorIdentifier.From(subjectId);
     }
 
     /// <summary>

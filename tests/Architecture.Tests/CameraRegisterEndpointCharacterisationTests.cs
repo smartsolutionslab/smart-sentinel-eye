@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Moq;
 using SmartSentinelEye.CameraCatalog.Api.Requests;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 using SmartSentinelEye.ServiceDefaults.Idempotency;
 using SmartSentinelEye.Shared.Kernel;
@@ -16,7 +17,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// <para>
 /// The real register handler runs; only the repository behind it is a double. A caller who holds
 /// no fab is refused by <see cref="FabAuthorizationException"/> thrown out of the delegate, and a
-/// principal with no subject claim by the <see cref="InvalidOperationException"/> that resolving
+/// principal with no subject claim by the <see cref="UnattributableOperatorException"/> that resolving
 /// the operator raises; the global exception handler maps them in the running service, and an
 /// in-process drive does not include that handler, so the throw is what is pinned.
 /// </para>
@@ -148,10 +149,9 @@ public class CameraRegisterEndpointCharacterisationTests
     {
         await using var host = new CameraCatalogEndpointHost();
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(
+        await Should.ThrowAsync<UnattributableOperatorException>(
             Post(host, Json(ValidRegistration()), CameraCatalogEndpointHost.WithoutSubject("dresden")));
 
-        thrown.Message.ShouldBe("Authenticated principal is missing the subject claim. Available claims: groups=/fabs/dresden");
         host.Cameras.Verify(cameras => cameras.Add(It.IsAny<Camera>()), Times.Never);
     }
 

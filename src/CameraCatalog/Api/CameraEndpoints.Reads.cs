@@ -79,7 +79,7 @@ public static partial class CameraEndpoints
         GetCameraAddressQuery query = new(
             fabResolution.Value,
             CameraIdentifier.From(camera),
-            ResolveOperator(httpContext));
+            httpContext.User.ToOperatorIdentifier());
 
         var result =
             await handler.HandleAsync(query, cancellationToken);
