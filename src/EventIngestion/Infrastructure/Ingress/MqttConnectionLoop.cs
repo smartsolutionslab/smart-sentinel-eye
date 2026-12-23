@@ -233,7 +233,15 @@ internal sealed class MqttConnectionLoop
         var topic = options.SubscribeTopic;
         try
         {
-            await client.SubscribeAsync(topic, MqttQualityOfServiceLevel.AtLeastOnce, cancellationToken);
+            var answer = await client.SubscribeAsync(topic, MqttQualityOfServiceLevel.AtLeastOnce, cancellationToken);
+
+            // The broker's refusal is an answer, not an exception.
+            var refusal = answer.Items.FirstOrDefault(item => item.ResultCode >= MqttClientSubscribeResultCode.UnspecifiedError);
+            if (refusal is not null)
+            {
+                throw new InvalidOperationException($"the broker refused the subscription ({refusal.ResultCode})");
+            }
+
             logger.MqttSubscriberResubscribed(topic);
             return true;
         }
