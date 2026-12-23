@@ -105,4 +105,14 @@ public class VariableValueTests
         Action act = () => VariableValue.Unset.Instance.Render(BooleanLabels.Default);
         act.ShouldThrow<InvalidOperationException>();
     }
+
+    [Fact]
+    public void A_text_that_fills_the_column_is_accepted_and_one_character_more_is_refused()
+    {
+        const int columnLength = 512;
+        var longest = new string('x', columnLength - "String|".Length);
+
+        VariableValue.From(VariableType.String, longest).ShouldBe(new VariableValue.StringValue(longest));
+        Should.Throw<ArgumentException>(() => VariableValue.From(VariableType.String, longest + "x"));
+    }
 }
