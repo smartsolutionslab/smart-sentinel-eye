@@ -5,6 +5,7 @@ import { setAccessTokenProvider, setOnSessionExpired, setSessionRenewer } from '
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { oidcConfig } from './app/auth';
 import { NavigationProvider } from './app/navigation/NavigationProvider';
+import { useHeadingFocus } from './features/useHeadingFocus';
 import { createAppRouter } from './app/router';
 import { useResetApiCachesOnSubjectChange } from './app/useResetApiCachesOnSubjectChange';
 
@@ -72,16 +73,10 @@ function AuthGate() {
 
   if (sessionExpired || expiredUnrenewed) {
     return (
-      <Centered>
-        <h1 className="text-2xl font-semibold">Session expired</h1>
-        <p className="text-fg-muted">Your session could not be renewed. Sign in to continue.</p>
-        <Button
-          variant="primary"
-          onClick={() => void auth.signinRedirect({ state: { returnTo: window.location.pathname } })}
-        >
-          Sign in
-        </Button>
-      </Centered>
+      <SessionExpired
+        signInError={auth.error?.source === 'signinRedirect' ? auth.error.message : undefined}
+        onSignIn={() => void auth.signinRedirect({ state: { returnTo: window.location.pathname } })}
+      />
     );
   }
 
@@ -145,6 +140,24 @@ function RoutedApp() {
     <NavigationProvider>
       <RouterProvider router={router} />
     </NavigationProvider>
+  );
+}
+
+function SessionExpired({ signInError, onSignIn }: { signInError: string | undefined; onSignIn: () => void }) {
+  const { headingRef, focusHeading } = useHeadingFocus();
+  // The screen replaces the console on a timer, so focus would otherwise fall to <body> unannounced.
+  useEffect(focusHeading, [focusHeading]);
+  return (
+    <Centered>
+      <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
+        Session expired
+      </h1>
+      <p className="text-fg-muted">Your session could not be renewed. Sign in to continue.</p>
+      {signInError !== undefined && <p role="alert">{signInError}</p>}
+      <Button variant="primary" onClick={onSignIn}>
+        Sign in
+      </Button>
+    </Centered>
   );
 }
 
