@@ -10,9 +10,11 @@ import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
+import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 
 const PAGE_SIZE = 50;
+const LOAD_FAILED = 'Could not load the audit trail.';
 
 interface FilterDraft {
   fabId: string;
@@ -215,7 +217,7 @@ export function AuditPage() {
         failed={error !== undefined}
         retrying={isFetching}
         onRecovered={() => headingRef.current?.focus()}
-        message="Could not load the audit trail."
+        message={problemDetail(error, LOAD_FAILED) ?? LOAD_FAILED}
         onRetry={() => refetch()}
       />
 
