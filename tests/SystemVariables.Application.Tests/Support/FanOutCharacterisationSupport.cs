@@ -39,7 +39,8 @@ internal sealed class ListedReverseIndex(
 
     public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber) => throw new NotSupportedException();
 
-    public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts) =>
+    public bool TrySeedOverlayReferences(
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null) =>
         throw new NotSupportedException();
 
     public IReadOnlyCollection<Guid> AllOverlays() => throw new NotSupportedException();

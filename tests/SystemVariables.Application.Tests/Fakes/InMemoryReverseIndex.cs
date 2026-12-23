@@ -36,7 +36,8 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         return true;
     }
 
-    public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts) => false;
+    public bool TrySeedOverlayReferences(
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null) => false;
 
     private void RemoveOverlayInternal(Guid overlayIdentifier)
     {

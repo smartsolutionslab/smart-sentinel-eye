@@ -166,7 +166,13 @@ public sealed class ReverseIndexSeederHostedService(
                 continue;
             }
 
-            if (reverseIndex.TrySeedOverlayReferences(id, ExtractElementTexts(elementsElement)))
+            int? revisionNumber = overlay.TryGetProperty("revisionNumber", out var revisionElement)
+                && revisionElement.ValueKind == JsonValueKind.Number
+                && revisionElement.TryGetInt32(out var listed)
+                    ? listed
+                    : null;
+
+            if (reverseIndex.TrySeedOverlayReferences(id, ExtractElementTexts(elementsElement), revisionNumber))
             {
                 seeded++;
             }

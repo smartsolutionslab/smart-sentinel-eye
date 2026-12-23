@@ -58,6 +58,19 @@ public class ReverseIndexSeederHostedServiceTests
         }
         """;
 
+    [Fact]
+    public async Task The_seed_records_the_listed_revision_so_an_older_archive_does_not_remove_the_overlay()
+    {
+        InMemoryReverseIndex index = new();
+        var harness = SeederHarness.Create(new(ScriptedOverlayDesigner.Respond(HttpStatusCode.OK, PublishedListing)), index);
+        await harness.StartAsync();
+        await SeederHarness.WaitForFirstLogAsync(harness.Logger);
+        await harness.StopAsync();
+
+        index.TryRemoveOverlay(Overlay, 2).ShouldBeFalse();
+        index.LookupLabelTexts(Overlay).ShouldNotBeNull();
+    }
+
     // ---- a refusal (FR-004) ----
 
     /// <summary>
