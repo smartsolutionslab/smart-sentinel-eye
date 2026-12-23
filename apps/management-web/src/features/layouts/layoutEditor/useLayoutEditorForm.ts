@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import type {
   Layout,
@@ -60,8 +60,8 @@ export function useLayoutEditorForm({
     reset,
   } = form;
 
-  // Re-seed when the target changes between opens, and once when the dialog's own read seeds it.
-  useEffect(() => {
+  // A layout effect, so the seed lands in the commit that unlocks the designer and no input can precede it.
+  useLayoutEffect(() => {
     reset(defaultValues);
   }, [defaultValues, reset]);
 
