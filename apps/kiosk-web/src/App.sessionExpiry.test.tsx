@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore } from 'oidc-client-ts';
 
@@ -503,4 +503,36 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
     },
     TEST_TIMEOUT,
   );
+
+  it(
+    'A ladder attempt the provider has not answered keeps Reconnecting, the attempt number and Try now on screen',
+    async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      await startRestart();
+      answers.token = outage;
+      renderApp();
+      await screen.findByTestId('identity-reconnecting', undefined, SETTLE);
+
+      answers.token = hold;
+      await waitFor(() => expect(pending.length).toBeGreaterThan(0), LADDER);
+
+      expect(screen.getByTestId('identity-reconnecting')).toBeInTheDocument();
+      expect(screen.getByTestId('identity-reconnecting-attempt')).toHaveTextContent(/Attempt \d+/);
+      expect(screen.queryByText('Signing in…')).not.toBeInTheDocument();
+
+      act(() => screen.getByRole('button', { name: 'Try now' }).click());
+      expect(screen.getByTestId('identity-reconnecting-attempt')).toHaveTextContent('Trying now…');
+    },
+    TEST_TIMEOUT,
+  );
+
+  it('A screen with no verdict yet shows Signing in… while the provider answers', async () => {
+    await startRestart();
+    answers.token = hold;
+    renderApp();
+
+    await screen.findByText('Signing in…', undefined, SETTLE);
+
+    expect(screen.queryByTestId('identity-reconnecting')).not.toBeInTheDocument();
+  });
 });

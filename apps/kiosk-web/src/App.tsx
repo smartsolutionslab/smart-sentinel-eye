@@ -48,6 +48,15 @@ function AuthGate() {
     );
   }
 
+  // A standing verdict outranks `isLoading`: each ladder attempt raises it, and
+  // swapping the screen for "Signing in…" would hide the attempt number and Try now.
+  // **A screen that still holds a working token keeps showing its wall.** A
+  // renewal failing in the background is not a reason to blank a display that
+  // has something valid to show; only losing the session is.
+  if (identityFailure === 'recoverable' && !auth.isAuthenticated) {
+    return <ReconnectingScreen attempt={attempt} onRetryNow={retryNow} />;
+  }
+
   // `isLoading` is also raised for the whole of a silent renewal; a display that
   // holds a session keeps its wall through it (spec 439), or the wall's own
   // notice and renewal state would be unmounted by the very renewal they started.
@@ -57,13 +66,6 @@ function AuthGate() {
         <p>Signing in…</p>
       </main>
     );
-  }
-
-  // **A screen that still holds a working token keeps showing its wall.** A
-  // renewal failing in the background is not a reason to blank a display that
-  // has something valid to show; only losing the session is.
-  if (identityFailure === 'recoverable' && !auth.isAuthenticated) {
-    return <ReconnectingScreen attempt={attempt} onRetryNow={retryNow} />;
   }
 
   // Anything that reached the provider layer without being classified is
