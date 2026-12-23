@@ -72,7 +72,7 @@ public sealed partial class PersistenceLoopHostedService(
     /// duration. Bounded at all because QoS 1 redelivers forever: without a
     /// stopping rule, one permanently unstorable delivery is retried for ever.
     /// </summary>
-    private readonly Dictionary<EventIdentifier, DateTimeOffset> failingSince = [];
+    private readonly Dictionary<(FabIdentifier Fab, EventIdentifier Identifier), DateTimeOffset> failingSince = [];
 
     /// <summary>Deliveries still failing; retried on the next cycle.</summary>
     private readonly List<IngestDelivery> carried = [];
@@ -185,16 +185,21 @@ public sealed partial class PersistenceLoopHostedService(
             refused[(refusal.Envelope.Fab, refusal.Envelope.Identifier)] = refusal.Reason;
         }
 
+        var stored = 0;
         foreach (var delivery in arrived)
         {
             var ending = refused.TryGetValue((delivery.Envelope.Fab, delivery.Envelope.Identifier), out var reason)
                 ? Ending.Rejected(Because(reason))
                 : Ending.Stored;
+            if (ending.Outcome == Outcome.Stored)
+            {
+                stored++;
+            }
 
             await CompleteAsync(delivery, ending, cancellationToken);
         }
 
-        return arrived.Count - refused.Count;
+        return stored;
     }
 
     /// <summary>
@@ -209,7 +214,7 @@ public sealed partial class PersistenceLoopHostedService(
         foreach (var delivery in deliveries)
         {
             var ending = await StoreOneAsync(delivery, cancellationToken);
-            if (ending.Outcome == Outcome.Failed && Exhausted(delivery.Envelope.Identifier, window))
+            if (ending.Outcome == Outcome.Failed && Exhausted(delivery.Envelope, window))
             {
                 ending = Ending.Rejected(RejectionReason.From($"not storable after {window} of retrying"));
             }
@@ -262,13 +267,13 @@ public sealed partial class PersistenceLoopHostedService(
         {
             if (ending.Outcome == Outcome.Stored)
             {
-                NoteRecovery(identifier);
+                NoteRecovery(delivery.Envelope);
                 await delivery.Completion.StoredAsync(cancellationToken);
             }
             else
             {
                 await delivery.Completion.AbandonedAsync(cancellationToken);
-                failingSince.Remove(identifier);
+                failingSince.Remove(KeyOf(delivery.Envelope));
             }
         }
         catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
@@ -408,7 +413,7 @@ public sealed partial class PersistenceLoopHostedService(
         }
         catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
-            NoteFailure(envelope.Identifier);
+            NoteFailure(envelope);
             if (IsMissingPartition(ex))
             {
                 logger.NoStorageForFab(envelope.Identifier, envelope.Fab, ex);
@@ -476,9 +481,9 @@ public sealed partial class PersistenceLoopHostedService(
     /// reporting those as recovered would be the loss this feature exists to
     /// stop, reported as a success.
     /// </summary>
-    private void NoteRecovery(EventIdentifier identifier)
+    private void NoteRecovery(EventEnvelope envelope)
     {
-        if (failingSince.Remove(identifier))
+        if (failingSince.Remove(KeyOf(envelope)))
         {
             recovered++;
         }
@@ -491,16 +496,14 @@ public sealed partial class PersistenceLoopHostedService(
     /// A restart costs the delivery a fresh window, which during an outage is
     /// the right answer anyway.
     /// </summary>
-    private void NoteFailure(EventIdentifier identifier)
-    {
-        if (!failingSince.ContainsKey(identifier))
-        {
-            failingSince[identifier] = clock.UtcNow;
-        }
-    }
+    private void NoteFailure(EventEnvelope envelope) => failingSince.TryAdd(KeyOf(envelope), clock.UtcNow);
 
-    private bool Exhausted(EventIdentifier identifier, TimeSpan window) =>
-        failingSince.TryGetValue(identifier, out var since)
+    // An identifier is unique within a fab only.
+    private static (FabIdentifier Fab, EventIdentifier Identifier) KeyOf(EventEnvelope envelope) =>
+        (envelope.Fab, envelope.Identifier);
+
+    private bool Exhausted(EventEnvelope envelope, TimeSpan window) =>
+        failingSince.TryGetValue(KeyOf(envelope), out var since)
         && clock.UtcNow - since >= window;
 
     /// <summary>
