@@ -72,8 +72,10 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
   }, [navigate, onUnavailable]);
 
   const getToken = useLatestAccessToken(auth.user?.access_token);
-  const { data, isLoading, error, refetch, rereadLayout, published, tiles, items, wallCredential, wallFab } =
-    useLayoutData(layoutIdentifier, auth.user?.access_token);
+  const { data, isLoading, error, rereadLayout, published, tiles, items, wallCredential, wallFab } = useLayoutData(
+    layoutIdentifier,
+    auth.user?.access_token,
+  );
 
   // Spec 045: the wall's playout control loop. Only this page sees every tile,
   // which is why the decision lives here and the actuation lives in the tile.
@@ -105,7 +107,7 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
     ...overlayHub.handlers,
     onReconnected: () => {
       overlayHub.forgetPublishedRevisions();
-      void refetch();
+      rereadLayout();
     },
   });
 

@@ -114,6 +114,7 @@ describe('LayoutGrid — live updates and alignment wiring', () => {
   });
 
   it('refetches the layout after the hub reconnects, and only then', () => {
+    refetch.mockReturnValueOnce(refetchResult('q1'));
     render(page());
     expect(refetch).not.toHaveBeenCalled();
 

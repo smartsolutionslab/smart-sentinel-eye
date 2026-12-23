@@ -10,6 +10,7 @@ import type {
 import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import type { OverlaySnapshotInput } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { store } from '../app/store';
+import { refetchResult } from '../features/cell/layoutFrameFixtures';
 
 // Import this module FIRST in a test file: its `vi.mock` calls only reach modules
 // loaded after it, and `store` below loads the real API slices.
@@ -273,7 +274,7 @@ export function mockLayout(layout: Layout) {
     data: layout,
     isLoading: false,
     error: undefined,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => refetchResult('refetch')),
   });
 }
 
