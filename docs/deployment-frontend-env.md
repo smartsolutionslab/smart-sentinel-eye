@@ -4,8 +4,8 @@ Spec 011 (`specs/011-frontend-247-resilience/contracts/resilience-interfaces.md`
 
 Both SPAs (`management-web`, `kiosk-web`) are static Vite builds. Every
 runtime origin they need is injected at build time via `VITE_*`
-variables. **Production builds fail loudly at module load when a
-required variable is missing** — a deliberate guard (FR-010) against
+variables. **A production build without a required variable fails, and a
+bundle that lacks one anyway throws at module load** — a deliberate guard (FR-010) against
 bundles that silently fall back to `localhost` or same-origin and
 malfunction only at runtime on the fab floor.
 
@@ -37,9 +37,8 @@ step it applies to (`management-web` needs all five; `kiosk-web` needs
 only the first three; a remote app's own build needs none of them — it
 serves no API client and reaches no hub), or the Ingress must serve
 `/hubs` on the app origin, in which case `VITE_LAYOUT_HUB_URL=/hubs/layouts`
-is still set explicitly. Verify a candidate bundle by loading it once:
-a missing variable throws `VITE_… must be set in production builds` in
-the console on first paint.
+is still set explicitly. `vite build` stops with the names of the
+missing variables.
 
 ## One origin (spec 491, ADR-0192)
 

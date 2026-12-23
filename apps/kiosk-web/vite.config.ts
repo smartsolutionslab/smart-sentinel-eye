@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { kioskBase } from './src/app/kioskBase.ts';
+import { requireBuildEnv } from '../shared/src/build/requireBuildEnv.ts';
 import { fontPreload } from '../shared/src/ui/fonts/fontPreload.ts';
 
 // The realtime SignalR hub (LayoutComposition) stays OFF the API gateway — it's
@@ -39,6 +40,7 @@ export default defineConfig(({ command, mode }) => {
     // Two dev servers run from this directory; they must not share the dependency optimiser's cache.
     cacheDir: command === 'serve' && base === kioskBase('wall') ? 'node_modules/.vite-wall' : undefined,
     plugins: [
+      requireBuildEnv(['VITE_API_GATEWAY_URL', 'VITE_KEYCLOAK_URL', 'VITE_LAYOUT_HUB_URL']),
       react(),
       // Every kiosk screen's initial <h1> and its overlay labels (fontWeight: 600)
       // are both Sans SemiBold Latin1; Sans Regular Latin1 is for body text. Both
