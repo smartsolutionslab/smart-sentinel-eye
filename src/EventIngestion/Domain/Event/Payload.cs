@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using SmartSentinelEye.Shared.Kernel;
@@ -15,6 +16,10 @@ namespace SmartSentinelEye.EventIngestion.Domain.Event;
 public sealed record Payload : IValueObject<string>
 {
     public const int MaximumBytes = 64 * 1024;
+
+    // The span of a double, which is what every reader of a payload parses a number into, and well inside what jsonb holds.
+    private const int MaximumIntegerDigits = 309;
+    private const int MaximumFractionDigits = 1_074;
 
     public string Value { get; }
 
@@ -41,11 +46,8 @@ public sealed record Payload : IValueObject<string>
                 $"Payload must be no more than {MaximumBytes} bytes; got {buffer.Length}.",
                 nameof(document));
         }
-        if (ContainsNullCharacter(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)))
-        {
-            throw new ArgumentException(
-                "Payload must not contain the character U+0000: the event store cannot hold it.", nameof(document));
-        }
+        EnsureStorable(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), nameof(document));
+
         return new Payload(Encoding.UTF8.GetString(buffer.ToArray()));
     }
 
@@ -91,19 +93,47 @@ public sealed record Payload : IValueObject<string>
         }
     }
 
-    // PostgreSQL's jsonb refuses the escape, and would do so again on every retry.
-    private static bool ContainsNullCharacter(ReadOnlySpan<byte> canonicalJson)
+    // jsonb refuses U+0000 and extreme numbers, and would do so again on every retry.
+    private static void EnsureStorable(ReadOnlySpan<byte> canonicalJson, string parameterName)
     {
         Utf8JsonReader reader = new(canonicalJson);
         while (reader.Read())
         {
             if (reader.ValueIsEscaped && reader.GetString()!.Contains('\0', StringComparison.Ordinal))
             {
-                return true;
+                throw new ArgumentException(
+                    "Payload must not contain the character U+0000: the event store cannot hold it.", parameterName);
+            }
+
+            if (reader.TokenType == JsonTokenType.Number && !FitsDouble(reader.ValueSpan))
+            {
+                throw new ArgumentException(
+                    "Payload contains a number outside the range of a double.", parameterName);
             }
         }
+    }
 
-        return false;
+    private static bool FitsDouble(ReadOnlySpan<byte> number)
+    {
+        var exponent = 0;
+        var exponentMark = number.IndexOfAny((byte)'e', (byte)'E');
+        if (exponentMark >= 0)
+        {
+            var written = number[(exponentMark + 1)..];
+            if (!int.TryParse(written, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+            {
+                return false;
+            }
+
+            number = number[..exponentMark];
+        }
+
+        var point = number.IndexOf((byte)'.');
+        var integerDigits = (point < 0 ? number.Length : point) - (number[0] == (byte)'-' ? 1 : 0);
+        var fractionDigits = point < 0 ? 0 : number.Length - point - 1;
+
+        return (long)integerDigits + exponent <= MaximumIntegerDigits
+            && (long)fractionDigits - exponent <= MaximumFractionDigits;
     }
 
     public sealed override string ToString() => Value;

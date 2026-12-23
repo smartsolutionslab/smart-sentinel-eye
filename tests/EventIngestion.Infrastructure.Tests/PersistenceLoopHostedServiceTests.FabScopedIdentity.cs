@@ -139,6 +139,7 @@ public partial class PersistenceLoopHostedServiceTests
 
         await harness.RunUntilAsync(() => harness.Attempts > 40, TimeSpan.FromSeconds(2));
 
+        harness.Attempts.ShouldBeGreaterThan(4, "the loop must have been retrying for the upper bound to mean anything");
         harness.Attempts.ShouldBeLessThan(40, "nothing is being stored, so each wait must be twice the last");
     }
 
