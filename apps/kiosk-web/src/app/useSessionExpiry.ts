@@ -317,7 +317,7 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
 
   // Whether this page has held a session since it loaded. It distinguishes a
   // *restart* — signed in before, never in this page's life — from a session
-  // expiring mid-run, which already had a path and keeps it (spec 011 FR-013).
+  // expiring mid-run, which already had a path and keeps it.
   const authenticatedThisLife = useRef(false);
 
   // **Spend the stored grant before asking a person** (spec 049).

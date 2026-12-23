@@ -476,6 +476,53 @@ describe('Try now while an attempt is out', () => {
       await waitFor(() => expect(result.current.attempt).not.toBe(0));
 
       expect(result.current.attempt).toBe(1);
+      expect(signinSilent, 'the replacement joined the request in the air').toHaveBeenCalledTimes(2);
+    },
+    LADDER_TEST_TIMEOUT,
+  );
+
+  it(
+    'Try now while an attempt is out asks again, and advances once, when that attempt was answered before the replacement ran',
+    async () => {
+      window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+      const held: Held[] = [];
+      const signinSilent = vi
+        .fn()
+        .mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
+        .mockImplementation(() => {
+          const attemptHeld = {} as Held;
+          const promise = new Promise((resolve, reject) => {
+            attemptHeld.resolve = resolve;
+            attemptHeld.reject = reject;
+          });
+          held.push(attemptHeld);
+          return promise;
+        });
+      const auth = authWith({
+        settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
+        signinSilent,
+      } as unknown as Partial<AuthContextProps>);
+
+      const { result } = renderHook(() => useSessionExpiry(auth));
+      await waitFor(() => expect(result.current.attempt).toBe(1));
+      await waitFor(() => expect(signinSilent).toHaveBeenCalledTimes(2));
+
+      // No await between the two: the answer lands after the replacement is scheduled and before its timer fires.
+      act(() => result.current.retryNow());
+      held[0]?.resolve(null);
+      await act(async () => {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      });
+      expect(signinSilent).toHaveBeenCalledTimes(3);
+      expect(result.current.attempt, 'the replaced attempt did not act on its answer').toBe(0);
+
+      await act(async () => {
+        held[1]?.resolve(null);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(result.current.attempt).toBe(1));
+
+      expect(signinSilent).toHaveBeenCalledTimes(3);
     },
     LADDER_TEST_TIMEOUT,
   );
