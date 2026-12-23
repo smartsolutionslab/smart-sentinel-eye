@@ -129,11 +129,10 @@ async function archiveByName(page: Page, name: string): Promise<Outcome> {
   try {
     await archive.click({ timeout: 15_000 });
 
-    // The confirmation, when there is one. Some rows archive directly.
     const confirmation = page.getByRole('alertdialog');
-    if ((await confirmation.count()) > 0) {
-      await confirmation.getByRole('button', { name: /^archive$/i }).click({ timeout: 15_000 });
-    }
+    await confirmation.getByRole('button', { name: /^archive$/i }).click({ timeout: 15_000 });
+    // While the dialog closes the list is aria-hidden, so every row reads as gone.
+    await expect(confirmation).toHaveCount(0, { timeout: 15_000 });
 
     // **Success has two shapes, and only one of them is the badge.** The row may
     // show "Archived", or it may leave the list entirely — and waiting for a
