@@ -89,7 +89,11 @@ public class PayloadTests
     [InlineData("""{"a\u0000b":1}""")]
     [InlineData("""["ok",{"deep":["\u0000"]}]""")]
     [InlineData("""{"text":"a\ud800b"}""")]
-    public void From_string_rejects_text_the_event_store_cannot_hold(string json)
+    [InlineData("""{"v":1e309}""")]
+    [InlineData("""{"v":-1E+200000}""")]
+    [InlineData("""{"v":1e-1075}""")]
+    [InlineData("""{"v":1e99999999999}""")]
+    public void From_string_rejects_what_the_event_store_cannot_hold(string json)
     {
         Should.Throw<ArgumentException>(() => Payload.From(json));
     }
@@ -97,7 +101,8 @@ public class PayloadTests
     [Theory]
     [InlineData("""{"text":"a\\u0000b"}""")]
     [InlineData("""{"text":"\ud83d\ude00"}""")]
-    public void From_string_accepts_an_escaped_backslash_and_a_full_surrogate_pair(string json)
+    [InlineData("""{"v":[0,-12.5,1.7e308,5e-324]}""")]
+    public void From_string_accepts_what_the_event_store_can_hold(string json)
     {
         Should.NotThrow(() => Payload.From(json));
     }

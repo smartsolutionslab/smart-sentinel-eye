@@ -73,6 +73,22 @@ public class MqttEnvelopeParsingTests
         result.Error.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("""{"text":"a\u0000b"}""")]
+    [InlineData("""{"text":"a\ud800b"}""")]
+    [InlineData("""{"v":1e200000}""")]
+    public void A_delivery_whose_payload_the_event_store_cannot_hold_is_rejected_rather_than_thrown(string payload)
+    {
+        var body = Encode(
+            """{"eventId":"01977f5a-6e3d-7c3a-8f1a-000000000009","kind":"Alarm","occurredAt":"2026-09-17T08:00:00Z","payload":"""
+            + payload + "}");
+
+        var result = MqttSubscriberHostedService.TryParseEnvelope(Topic, body);
+
+        result.Envelope.ShouldBeNull();
+        result.Error.ShouldNotBeNull().ShouldStartWith("payload rejected");
+    }
+
     [Fact]
     public void A_payload_over_64_KB_is_rejected_with_a_readable_reason()
     {
