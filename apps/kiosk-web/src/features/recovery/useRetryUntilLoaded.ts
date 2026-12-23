@@ -1,13 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { jitteredReconnectDelayMs } from '@smart-sentinel-eye/shared/realtime/reconnectLadder';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
-
-// The values layoutHub.ts uses for its reconnect ladder; copied because that helper is private and kiosk tests mock the module.
-const LADDER_MS: readonly number[] = [0, 2_000, 5_000, 10_000, 30_000];
-
-function jitteredDelayMs(position: number): number {
-  const base = LADDER_MS[Math.min(position, LADDER_MS.length - 1)]!;
-  return Math.round(base * (0.8 + Math.random() * 0.4));
-}
 
 export interface UseRetryUntilLoadedOptions {
   query: 'layout' | 'wall';
@@ -92,7 +85,7 @@ export function useRetryUntilLoaded({
             }
           });
         inFlightRef.current = attempt;
-      }, jitteredDelayMs(positionRef.current));
+      }, jitteredReconnectDelayMs(positionRef.current));
     };
     const pending = inFlightRef.current;
     if (pending === undefined) {

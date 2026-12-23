@@ -28,6 +28,7 @@
     "./format/cameraLabel": "./src/format/cameraLabel.ts",
     "./realtime/layoutHub": "./src/realtime/layoutHub.ts",
     "./realtime/hubUrl": "./src/realtime/hubUrl.ts",
+    "./realtime/reconnectLadder": "./src/realtime/reconnectLadder.ts",
     "./observability/resilienceLog": "./src/observability/resilienceLog.ts",
     "./observability/kioskLatency": "./src/observability/kioskLatency.ts",
     "./observability/wallAlignment": "./src/observability/wallAlignment.ts",
