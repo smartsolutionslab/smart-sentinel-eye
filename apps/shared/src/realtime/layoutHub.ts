@@ -1,6 +1,7 @@
 import { HubConnectionBuilder, type HubConnection, HubConnectionState, type IRetryPolicy } from '@microsoft/signalr';
 import { logResilienceEvent } from '../observability/resilienceLog';
 import { layoutHubUrl } from './hubUrl';
+import { jitteredReconnectDelayMs } from './reconnectLadder';
 
 /**
  * Lean lifecycle frame (spec 010, ADR-0112 §3): no tile set — the picker
@@ -155,19 +156,9 @@ export interface LayoutHubConfig {
   accessTokenFactory: () => string | Promise<string>;
 }
 
-// Unbounded reconnect ladder (spec 011 FR-006, research R4): 0/2/5/10/30 s,
-// then every 30 s. Full ±20% jitter keeps 20 kiosks (and their restart loops)
-// from synchronizing reconnects after a backend restart (SC-005).
-const RETRY_LADDER_MS: readonly number[] = [0, 2_000, 5_000, 10_000, 30_000];
-
-function jitteredRetryDelayMs(previousRetryCount: number): number {
-  const base = RETRY_LADDER_MS[Math.min(previousRetryCount, RETRY_LADDER_MS.length - 1)] ?? 30_000;
-  return Math.round(base * (0.8 + Math.random() * 0.4));
-}
-
 // Never returns null — a permanent give-up state is forbidden (FR-006).
 const unboundedRetryPolicy: IRetryPolicy = {
-  nextRetryDelayInMilliseconds: (context) => jitteredRetryDelayMs(context.previousRetryCount),
+  nextRetryDelayInMilliseconds: (context) => jitteredReconnectDelayMs(context.previousRetryCount),
 };
 
 /**
@@ -246,7 +237,7 @@ function createResilientHandle(connection: HubConnection, callbacks: LayoutHubCa
     restartTimer = setTimeout(() => {
       restartTimer = undefined;
       void tryStart();
-    }, jitteredRetryDelayMs(restartAttempt));
+    }, jitteredReconnectDelayMs(restartAttempt));
     restartAttempt += 1;
   };
 
