@@ -25,15 +25,26 @@ public sealed record Payload : IValueObject<string>
     {
         Ensure.That(document).IsNotNull();
         using MemoryStream buffer = new();
-        using (Utf8JsonWriter writer = new(buffer))
+        try
         {
+            using Utf8JsonWriter writer = new(buffer);
             document.WriteTo(writer);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new ArgumentException(
+                "Payload contains half a surrogate pair, which is not text.", nameof(document), ex);
         }
         if (buffer.Length > MaximumBytes)
         {
             throw new ArgumentException(
                 $"Payload must be no more than {MaximumBytes} bytes; got {buffer.Length}.",
                 nameof(document));
+        }
+        if (ContainsNullCharacter(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)))
+        {
+            throw new ArgumentException(
+                "Payload must not contain the character U+0000: the event store cannot hold it.", nameof(document));
         }
         return new Payload(Encoding.UTF8.GetString(buffer.ToArray()));
     }
@@ -78,6 +89,21 @@ public sealed record Payload : IValueObject<string>
             throw new ArgumentException(
                 "Payload is not valid JSON: " + ex.Message, nameof(rawJson), ex);
         }
+    }
+
+    // PostgreSQL's jsonb refuses the escape, and would do so again on every retry.
+    private static bool ContainsNullCharacter(ReadOnlySpan<byte> canonicalJson)
+    {
+        Utf8JsonReader reader = new(canonicalJson);
+        while (reader.Read())
+        {
+            if (reader.ValueIsEscaped && reader.GetString()!.Contains('\0', StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public sealed override string ToString() => Value;
