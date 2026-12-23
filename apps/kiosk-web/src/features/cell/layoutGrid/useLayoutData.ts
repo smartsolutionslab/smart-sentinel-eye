@@ -51,16 +51,18 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
     });
   };
 
+  const published = data?.revisions.find((revision) => revision.state === 'Published');
+
+  // Held data with nothing published shows no grid, and the screen leaves only once the read answers; retry it.
   useRetryUntilLoaded({
     query: 'layout',
     identifier: layoutIdentifier,
     error,
     data,
     refetch,
-    owed: rereadOwed,
+    owed: rereadOwed || (data !== undefined && published === undefined),
   });
 
-  const published = data?.revisions.find((revision) => revision.state === 'Published');
   const tiles = published?.tiles ?? [];
   const items = published === undefined ? [] : buildGridItems(published.gridRows, published.gridCols, tiles);
   const wallCredential = useWallCredential(
