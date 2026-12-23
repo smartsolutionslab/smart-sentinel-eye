@@ -546,6 +546,9 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Initial and maximum backoff, when a test needs the loop to sit in one.</summary>
         public TimeSpan? Backoff { get; init; }
 
+        /// <summary>Maximum backoff alone, when a test needs to see the backoff grow.</summary>
+        public TimeSpan? MaximumBackoff { get; init; }
+
         /// <summary>Where the loop writes, when a test asserts on what it said.</summary>
         public ILogger<PersistenceLoopHostedService>? Logger { get; init; }
 
@@ -630,7 +633,7 @@ public partial class PersistenceLoopHostedServiceTests
                     // than one that sits out the five-minute production window.
                     MaximumRetryWindow = Window ?? RetryWindow,
                     InitialBackoff = Backoff ?? TimeSpan.FromMilliseconds(10),
-                    MaximumBackoff = Backoff ?? TimeSpan.FromMilliseconds(50),
+                    MaximumBackoff = MaximumBackoff ?? Backoff ?? TimeSpan.FromMilliseconds(50),
                 }),
                 clock,
                 Logger ?? NullLogger<PersistenceLoopHostedService>.Instance);

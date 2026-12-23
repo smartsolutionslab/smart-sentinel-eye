@@ -1,5 +1,7 @@
 using SmartSentinelEye.EventIngestion.Application.Ingress;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
+using SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 
@@ -98,5 +100,66 @@ public partial class PersistenceLoopHostedServiceTests
         var deadLetter = harness.DeadLetters.ShouldHaveSingleItem();
         deadLetter.Fab.ShouldBe(MunichFab);
         deadLetter.Error.Value.ShouldContain("EVENT_OCCURRED_AT_TOO_FAR_IN_FUTURE");
+    }
+
+    [Fact]
+    public async Task One_fabs_success_is_not_counted_as_the_recovery_of_another_fabs_event_with_the_same_identifier()
+    {
+        var identifier = EventIdentifier.New();
+        RecordingCompletion munich = new();
+        RecordingCompletion dresden = new();
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        Harness harness = new(
+            FabDelivery(DresdenFab, identifier, dresden),
+            FabDelivery(MunichFab, identifier, munich))
+        {
+            PoisonPayload = "dresden",
+            Logger = logger,
+        };
+
+        await harness.RunUntilAsync(() => munich.Stored == 1 && dresden.Abandoned == 1, FabScopedTimeout);
+
+        dresden.Abandoned.ShouldBe(1);
+        logger.Entries.ShouldNotContain(
+            entry => entry.Message.StartsWith("Ingest recovered", StringComparison.Ordinal),
+            "munich's event never failed and dresden's was never stored");
+    }
+
+    [Fact]
+    public async Task Refused_duplicates_in_one_batch_are_not_progress_and_do_not_hold_the_backoff_down()
+    {
+        Harness harness = new()
+        {
+            ChannelOverride = new FailingEventThenRefusedDuplicates(),
+            PoisonPayload = "dresden",
+            Window = TimeSpan.FromMinutes(1),
+            Backoff = TimeSpan.FromMilliseconds(5),
+            MaximumBackoff = TimeSpan.FromSeconds(30),
+        };
+
+        await harness.RunUntilAsync(() => harness.Attempts > 40, TimeSpan.FromSeconds(2));
+
+        harness.Attempts.ShouldBeLessThan(40, "nothing is being stored, so each wait must be twice the last");
+    }
+
+    private sealed class FailingEventThenRefusedDuplicates : IIngestChannel
+    {
+        public int CurrentDepth => 0;
+
+        public ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public Task<IReadOnlyList<IngestDelivery>> ReadBatchAsync(int maximum, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<IngestDelivery>>(
+                [FabDelivery(DresdenFab, EventIdentifier.New(), new RecordingCompletion())]);
+
+        public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum)
+        {
+            var identifier = EventIdentifier.New();
+            return
+            [
+                FabDelivery(MunichFab, identifier, new RecordingCompletion(), Now.AddDays(30)),
+                FabDelivery(MunichFab, identifier, new RecordingCompletion(), Now.AddDays(30)),
+            ];
+        }
     }
 }
