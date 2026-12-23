@@ -44,8 +44,8 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
     {
         var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
 
-        await DropStorageAsync();
-        output.WriteLine($"dropped events_{Fab} — writes for this fab now fail");
+        await TakeStorageAwayAsync();
+        output.WriteLine($"detached events_{Fab} — writes for this fab now fail");
 
         try
         {
@@ -80,8 +80,8 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         const int burst = 8_000;
         var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
 
-        await DropStorageAsync();
-        output.WriteLine($"dropped events_{Fab} — writes for this fab now fail");
+        await TakeStorageAwayAsync();
+        output.WriteLine($"detached events_{Fab} — writes for this fab now fail");
 
         try
         {
@@ -181,20 +181,11 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         return (total, distinct);
     }
 
-    private Task DropStorageAsync() => ExecuteAsync($"DROP TABLE IF EXISTS events_{Fab};");
+    // Detached, not dropped: other tests' rows and the months the rollover built ahead must come back with it.
+    private Task TakeStorageAwayAsync() => ExecuteAsync($"ALTER TABLE events DETACH PARTITION events_{Fab};");
 
-    private async Task RestoreStorageAsync()
-    {
-        var now = DateTime.UtcNow;
-        await ExecuteAsync($"""
-            CREATE TABLE IF NOT EXISTS events_{Fab} PARTITION OF events
-                FOR VALUES IN ('{Fab}') PARTITION BY RANGE (ingested_at);
-            """);
-        await ExecuteAsync($"""
-            CREATE TABLE IF NOT EXISTS "events_{Fab}_{now:yyyyMM}" PARTITION OF events_{Fab}
-                FOR VALUES FROM ('{now:yyyy-MM}-01') TO ('{now.AddMonths(1):yyyy-MM}-01');
-            """);
-    }
+    private Task RestoreStorageAsync() =>
+        ExecuteAsync($"ALTER TABLE events ATTACH PARTITION events_{Fab} FOR VALUES IN ('{Fab}');");
 
     private async Task ExecuteAsync(string sql)
     {
