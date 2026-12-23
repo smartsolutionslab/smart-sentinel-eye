@@ -65,6 +65,18 @@ public class ListEventsQueryHandlerTests
             .Build();
 
     [Fact]
+    public async Task A_cursor_whose_time_overflows_returns_InvalidCursor()
+    {
+        // base64("99999999999999999999.<identifier>")
+        const string overflowing = "OTk5OTk5OTk5OTk5OTk5OTk5OTkuMDAwMDAwMTMwMDAwNDAwMDgwMDAwMDAwMDAwMDAwMDA=";
+        ListEventsQueryHandler handler = new(new TestEventQuerySource([]));
+
+        var result = await handler.HandleAsync(Query(cursor: overflowing), CancellationToken.None);
+
+        result.Error.ShouldBeOfType<ListEventsError.InvalidCursor>();
+    }
+
+    [Fact]
     public async Task Malformed_cursor_returns_InvalidCursor()
     {
         ListEventsQueryHandler handler = new(new TestEventQuerySource([]));

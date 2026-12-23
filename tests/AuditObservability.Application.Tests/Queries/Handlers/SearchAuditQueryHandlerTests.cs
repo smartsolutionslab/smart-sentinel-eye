@@ -223,6 +223,18 @@ public class SearchAuditQueryHandlerTests
     }
 
     [Fact]
+    public async Task Rejects_a_cursor_whose_time_overflows()
+    {
+        // base64("99999999999999999999.<identifier>")
+        const string overflowing = "OTk5OTk5OTk5OTk5OTk5OTk5OTkuMDAwMDAwMTMwMDAwNDAwMDgwMDAwMDAwMDAwMDAwMDA=";
+        SearchAuditQueryHandler handler = new(new TestAuditEventQuerySource([]));
+
+        var result = await handler.HandleAsync(DefaultQuery(cursor: overflowing), default);
+
+        result.Error.ShouldBeOfType<SearchAuditError.InvalidCursor>();
+    }
+
+    [Fact]
     public async Task Rejects_an_unparseable_cursor()
     {
         SearchAuditQueryHandler handler = new(new TestAuditEventQuerySource([]));
