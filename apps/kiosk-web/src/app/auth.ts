@@ -137,5 +137,7 @@ export const oidcConfig: AuthProviderProps & UserManagerSettings = {
       document.title,
       returnPath(state?.returnTo, import.meta.env.BASE_URL, window.location.origin),
     );
+    // replaceState emits no popstate, so the router, built while the address was the callback, would never see it.
+    window.dispatchEvent(new window.PopStateEvent('popstate', { state: {} }));
   },
 };
