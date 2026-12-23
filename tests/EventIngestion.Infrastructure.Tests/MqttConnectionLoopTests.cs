@@ -130,6 +130,19 @@ public class MqttConnectionLoopTests
         loop.Client.SubscribedTopics.ShouldAllBe(topic => topic == Topic);
     }
 
+    [Fact]
+    public async Task A_subscription_the_broker_refuses_is_reported_and_tried_again()
+    {
+        using var loop = LoopUnderTest.Start(
+            client => client.SubscribeAnswer = MqttClientSubscribeResultCode.NotAuthorized);
+
+        (await LoopUnderTest.WaitUntilAsync(() => loop.Client.ConnectAttempts >= 2)).ShouldBeTrue(
+            "connected but not listening: the refusal must drop the connection so the next attempt subscribes again");
+
+        loop.Logger.Entries.ShouldContain(entry => entry.Message.Contains("could not subscribe", StringComparison.Ordinal));
+        loop.Logger.Entries.ShouldNotContain(entry => entry.Message.Contains("subscribed to", StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// Gap 4. <c>ConnectingFailedAsync</c> — the v4 event that re-minted after a
     /// refusal — does not exist on a plain client. Minting before <em>every</em>

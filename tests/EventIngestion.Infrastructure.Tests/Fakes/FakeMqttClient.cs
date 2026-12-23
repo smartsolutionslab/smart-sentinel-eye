@@ -243,6 +243,9 @@ internal sealed class FakeMqttClient : IMqttClient
         return new MqttClientConnectResult { ResultCode = MqttClientConnectResultCode.Success };
     }
 
+    /// <summary>What the broker answers a SUBSCRIBE with; a refusal is an answer, not an exception.</summary>
+    public MqttClientSubscribeResultCode SubscribeAnswer { get; set; } = MqttClientSubscribeResultCode.GrantedQoS1;
+
     /// <summary>
     /// <b>Refuses a SUBSCRIBE on a client that is not connected</b>, with the
     /// same type the real one throws. Without this the fake models a broker that
@@ -267,7 +270,7 @@ internal sealed class FakeMqttClient : IMqttClient
         MqttClientSubscribeResult granted = new(
             packetIdentifier: 1,
             items: [.. options.TopicFilters.Select(filter =>
-                new MqttClientSubscribeResultItem(filter, MqttClientSubscribeResultCode.GrantedQoS1))],
+                new MqttClientSubscribeResultItem(filter, SubscribeAnswer))],
             reasonString: string.Empty,
             userProperties: []);
 
