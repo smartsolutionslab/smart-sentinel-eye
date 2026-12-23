@@ -188,6 +188,18 @@ describe('LayoutEditorDialog - a revision that has left draft', () => {
     expect(editDraftMock).not.toHaveBeenCalled();
   });
 
+  it('Keeps the designer unchangeable when a later read shows as a draft a revision an earlier read lacked', async () => {
+    renderDialog();
+
+    await readSettles(withoutRevision(7));
+    expect(await screen.findByText('This revision is no longer a draft.')).toBeInTheDocument();
+
+    await readSettles(draftRead(8));
+
+    expect(gridChoice()).toBeDisabled();
+    expect(gridChoice().closest('[aria-busy]')).toBeNull();
+  });
+
   it('Announces that the revision is no longer a draft from a status region that was there before the read answered', async () => {
     renderDialog();
 
