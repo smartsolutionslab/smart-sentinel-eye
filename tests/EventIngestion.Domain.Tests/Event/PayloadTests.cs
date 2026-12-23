@@ -83,4 +83,22 @@ public class PayloadTests
         using var doc = JsonDocument.Parse("{\"cycleId\":\"abc\"}");
         Payload.From(doc.RootElement).Value.ShouldBe("{\"cycleId\":\"abc\"}");
     }
+
+    [Theory]
+    [InlineData("""{"text":"a\u0000b"}""")]
+    [InlineData("""{"a\u0000b":1}""")]
+    [InlineData("""["ok",{"deep":["\u0000"]}]""")]
+    [InlineData("""{"text":"a\ud800b"}""")]
+    public void From_string_rejects_text_the_event_store_cannot_hold(string json)
+    {
+        Should.Throw<ArgumentException>(() => Payload.From(json));
+    }
+
+    [Theory]
+    [InlineData("""{"text":"a\\u0000b"}""")]
+    [InlineData("""{"text":"\ud83d\ude00"}""")]
+    public void From_string_accepts_an_escaped_backslash_and_a_full_surrogate_pair(string json)
+    {
+        Should.NotThrow(() => Payload.From(json));
+    }
 }
