@@ -825,3 +825,9 @@ test('the_integration_shard_coverage_guard_has_headroom_over_its_slowest_run_and
   const step = minutesOf(build?.text);
   assert.ok(step > 0 && step < job, `the build step must carry a timeout-minutes below the job's ${job}, got ${step}`);
 });
+
+test('the_e2e_failure_step_prints_dead_resource_output_through_the_scrubber_and_never_tails_the_raw_log', () => {
+  const run = stepsOf(workflow, 'e2e-shards').find((step) => step.name === 'AppHost log (on failure or cancellation)')?.run ?? '';
+  assert.match(run, /node scripts\/dump-dead-resource-logs\.mjs/);
+  assert.doesNotMatch(run, /^\s*tail .*apphost\.log\s*(\|\| true)?$/m, 'apphost.log must not be printed unscrubbed');
+});
