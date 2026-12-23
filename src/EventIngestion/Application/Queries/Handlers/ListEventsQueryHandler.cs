@@ -172,7 +172,7 @@ public sealed class ListEventsQueryHandler(IEventQuerySource events)
             var id = Guid.ParseExact(raw[(dot + 1)..], "N");
             return (new DateTimeOffset(ticks, TimeSpan.Zero), id);
         }
-        catch (Exception ex) when (ex is FormatException or ArgumentException)
+        catch (Exception ex) when (ex is FormatException or ArgumentException or OverflowException)
         {
             return null;
         }
