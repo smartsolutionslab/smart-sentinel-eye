@@ -334,7 +334,7 @@ public sealed class RotateWebhookClientCommandHandler(
 
         var secret = await CallKeycloakAsync(async () =>
             (await keycloak.CreateClientAsync(
-                WebhookRepresentation(clientId, integrationName, fab),
+                RuntimeKeycloakClient.ForWebhook(clientId, integrationName, fab),
                 fabGroupPath: $"/fabs/{fab.Value}",
                 cancellationToken)).ClientSecret);
         if (secret.IsFailure)
@@ -355,31 +355,6 @@ public sealed class RotateWebhookClientCommandHandler(
         await clients.SaveAsync(cancellationToken);
         return Success(new RotationOutcome(aggregate, secret.Value));
     }
-
-    private static KeycloakClientRepresentation WebhookRepresentation(
-        ClientId clientId,
-        string integrationName,
-        FabIdentifier fab) =>
-        new(
-            ClientId: clientId.Value,
-            Name: $"Webhook {integrationName}",
-            ServiceAccountsEnabled: true,
-            StandardFlowEnabled: false,
-            DirectAccessGrantsEnabled: false,
-            PublicClient: false,
-            DefaultClientScopes:
-            [
-                .. KeycloakScopeBundles.WebhookIntegration,
-                KeycloakScopeBundles.AudienceScope,
-                KeycloakScopeBundles.GroupsScope,
-            ],
-            OptionalClientScopes: Array.Empty<string>(),
-            Attributes: new Dictionary<string, string>
-            {
-                ["sse.kind"] = "webhook",
-                ["sse.integrationName"] = integrationName,
-                ["sse.fab"] = fab.Value,
-            });
 
     private readonly record struct PreparedRotation(ClientId ClientId, Option<RegisteredClientAggregate> Existing);
 

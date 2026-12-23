@@ -25,7 +25,7 @@ public static class KeycloakScopeBundles
 {
     /// <summary>
     /// The client scope that puts this product's API in a token's <c>aud</c>
-    /// claim (spec 069). Appended at the call sites rather than added to a
+    /// claim. Appended by <see cref="RuntimeKeycloakClient"/> rather than added to a
     /// bundle: the bundles are permission sets, and
     /// <c>KioskScopeParityTests</c> compares <see cref="Kiosk"/> against the
     /// realm's <c>kiosk-web</c> client without filtering the bundle side.
@@ -42,7 +42,7 @@ public static class KeycloakScopeBundles
 
     /// <summary>
     /// Puts <c>/fabs/&lt;id&gt;</c> into the token via the realm's
-    /// group-membership mapper. Not a permission — appended at the call sites
+    /// group-membership mapper. Not a permission — appended by the factory
     /// for the same reason as <see cref="AudienceScope"/>: the bundles are
     /// permission sets, and comparisons against them (e.g.
     /// <c>RuntimeClientAudienceTests</c>) must not see it filtered in or out.

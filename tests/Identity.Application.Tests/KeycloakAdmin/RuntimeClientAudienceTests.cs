@@ -149,6 +149,32 @@ public class RuntimeClientAudienceTests
         + "The audience is appended to the bundle, not substituted for it — a client that names "
         + "the API but may do nothing is the same outage wearing a different hat.";
 
+    [Fact]
+    public async Task Each_persona_is_sent_to_keycloak_as_exactly_this_client()
+    {
+        const string flags = "serviceAccounts=True standardFlow=False directAccess=False public=False optional=[]";
+
+        Describe(await EnrolledKioskAsync()).ShouldBe(
+            "kiosk.munich.3 'Kiosk kiosk.munich.3' " + flags
+            + " scopes=[sse.cameras.read,sse.streams.read,sse.layouts.read,sse.overlays.read,sse.variables.read,sse.events.write,sse-audience,sse-groups]"
+            + " attributes=[sse.kind=kiosk,sse.fab=munich]");
+        Describe(await RegisteredDeviceAsync()).ShouldBe(
+            "plc.munich.station-4 'plc station-4' " + flags
+            + " scopes=[sse.cameras.read,sse.events.publish,sse-audience,sse-groups]"
+            + " attributes=[sse.kind=device,sse.deviceType=plc,sse.deviceIdentifier=station-4,sse.fab=munich]");
+        Describe(await RotatedWebhookClientAsync()).ShouldBe(
+            "webhook-qa 'Webhook qa' " + flags
+            + " scopes=[sse.events.write,sse-audience,sse-groups]"
+            + " attributes=[sse.kind=webhook,sse.integrationName=qa,sse.fab=munich]");
+    }
+
+    private static string Describe(KeycloakClientRepresentation client) =>
+        $"{client.ClientId} '{client.Name}' serviceAccounts={client.ServiceAccountsEnabled} "
+        + $"standardFlow={client.StandardFlowEnabled} directAccess={client.DirectAccessGrantsEnabled} "
+        + $"public={client.PublicClient} optional=[{string.Join(',', client.OptionalClientScopes)}] "
+        + $"scopes=[{string.Join(',', client.DefaultClientScopes)}] "
+        + $"attributes=[{string.Join(',', client.Attributes.Select(attribute => $"{attribute.Key}={attribute.Value}"))}]";
+
     private static async Task<KeycloakClientRepresentation> EnrolledKioskAsync()
     {
         InMemoryRegisteredClientRepository clients = new();
