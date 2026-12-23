@@ -187,10 +187,25 @@ test('operator edits a saved layout draft in place, onto the same revision', asy
     }
   });
 
+  // The dialog's own read holds a second tile the list row lacks, so only the seed can show it.
+  const chainRead = (url: URL) => /\/layouts\/[0-9a-f-]{36}$/.test(url.pathname);
+  await page.route(chainRead, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const layout = await response.json();
+    const [draft] = layout.revisions;
+    const [tile] = draft.tiles;
+    draft.gridCols = 2;
+    draft.tiles = [tile, { ...tile, col: tile.col + 1 }];
+    return route.fulfill({ response, json: layout });
+  });
+
   await row.getByRole('button', { name: /^edit draft$/i }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('#layout-name')).toHaveCount(0);
+  await expect(page.locator('#tile-1-camera').locator('option:checked')).toHaveText(cameraName);
   await expect(page.locator('#tile-0-camera').locator('option:checked')).toHaveText(cameraName);
+  await page.unroute(chainRead);
 
   await page.getByRole('radio', { name: '1×2' }).click();
   await page.locator('#tile-0-camera').selectOption({ label: cameraName });
