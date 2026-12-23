@@ -1,4 +1,4 @@
-import { useCameraStream } from '@smart-sentinel-eye/shared/hooks/useCameraStream';
+import { useGetStreamQuery } from '@smart-sentinel-eye/shared/api/streams.api';
 import { CameraViewer } from '@smart-sentinel-eye/shared/ui/composites/CameraViewer';
 import type { CameraViewerProps } from '@smart-sentinel-eye/shared/ui/composites/CameraViewer';
 
@@ -10,6 +10,7 @@ import type { CameraViewerProps } from '@smart-sentinel-eye/shared/ui/composites
  * (`apps/kiosk-web/src/features/cell/CameraTile.tsx`).
  */
 export function CameraDetailViewer(props: Omit<CameraViewerProps, 'stream' | 'queryError'>) {
-  const { stream, error } = useCameraStream(props.cameraIdentifier);
+  // `currentData`, not `data`: `data` keeps the previous camera's stream until the new one answers.
+  const { currentData: stream, error } = useGetStreamQuery(props.cameraIdentifier, { pollingInterval: 5000 });
   return <CameraViewer {...props} stream={stream} queryError={error} />;
 }
