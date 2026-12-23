@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { federation } from '@module-federation/vite';
+import { requireBuildEnv } from '../shared/src/build/requireBuildEnv.ts';
 import { fontPreload } from '../shared/src/ui/fonts/fontPreload.ts';
 import { devProxy } from './src/app/devProxy.ts';
 
@@ -81,6 +82,13 @@ const EVENT_INGESTION_REMOTE_ORIGIN = 'http://localhost:5177';
 
 export default defineConfig({
   plugins: [
+    requireBuildEnv([
+      'VITE_API_GATEWAY_URL',
+      'VITE_KEYCLOAK_URL',
+      'VITE_LAYOUT_HUB_URL',
+      'VITE_CAMERAS_REMOTE_URL',
+      'VITE_EVENT_INGESTION_REMOTE_URL',
+    ]),
     react(),
     // The sign-in screen's <h1> and body text are this app's first-paint
     // faces: Sans SemiBold for the heading, Sans Regular for the body.

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import type { Plugin, ResolvedConfig } from 'vite';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import viteConfig from '../../vite.config';
 
@@ -45,6 +46,19 @@ function resolve({
 }
 
 const wallCache = 'node_modules/.vite-wall';
+
+describe('A kiosk build without its origins', () => {
+  it('Stops and names all three', () => {
+    const plugins = resolve({ command: 'build' }).plugins as Plugin[];
+    const check = plugins.find((plugin) => plugin.name === 'require-build-env')?.configResolved as (
+      config: ResolvedConfig,
+    ) => void;
+
+    expect(() => check({ command: 'build', env: {} } as unknown as ResolvedConfig)).toThrow(
+      'VITE_API_GATEWAY_URL, VITE_KEYCLOAK_URL, VITE_LAYOUT_HUB_URL must be set',
+    );
+  });
+});
 
 describe('The wall keeps its own Vite dependency cache', () => {
   it.each(['wall', 'WALL', 'Wall'])('Gives a wall dev server its own dependency cache for mode %s', (kioskMode) => {
