@@ -326,6 +326,21 @@ public class AuditReadEndpointAdversarialTests
         response.Body.ShouldNotContain(BerlinIdentifier.ToString());
     }
 
+    [Theory]
+    [InlineData("?actor=00000000-0000-0000-0000-000000000000")]
+    [InlineData("?eventKind=not%20a%20kind")]
+    [InlineData("?eventKind=")]
+    [InlineData("?resourceIdentifier=%20")]
+    public async Task A_search_filter_that_cannot_be_read_is_refused_as_invalid_input(string query)
+    {
+        await using Host host = new(AllRows());
+
+        var response = await host.SendAsync(SearchRoute, WithGroups("/fabs/munich"), new InProcessRequest(Query: query));
+
+        response.Status.ShouldBe(400, response.Body);
+        response.Body.ShouldContain("AUDIT_INVALID_INPUT");
+    }
+
     [Fact]
     public async Task A_munich_search_without_a_fab_returns_exactly_its_row_and_the_not_applicable_row()
     {

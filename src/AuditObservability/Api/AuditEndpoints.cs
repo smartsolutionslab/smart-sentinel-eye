@@ -100,6 +100,12 @@ public static class AuditEndpoints
             await fabGuard.EnsureAccessAsync(user, parsed.Value, cancellationToken);
         }
 
+        // Behind the guard, as in GetTimeline: a caller refused a fab must not learn whether its filters were well-formed.
+        if (TryRefuseFilters(actor, eventKind, resourceIdentifier, out var filterProblem))
+        {
+            return filterProblem;
+        }
+
         var callerFabs = FabClaims.AssignedFabs(user);
 
         SearchAuditQuery query = new(
@@ -117,6 +123,24 @@ public static class AuditEndpoints
         var result = await handler.HandleAsync(query, cancellationToken);
 
         return result.Match<IResult>(onSuccess: Results.Ok, onFailure: error => error.ToProblem());
+    }
+
+    private static bool TryRefuseFilters(
+        Guid? actor,
+        string? eventKind,
+        string? resourceIdentifier,
+        [NotNullWhen(true)] out IResult? problem) =>
+        IsRefused(actor, value => ActorIdentifier.From(value!.Value), out problem)
+        || IsRefused(eventKind, value => EventKind.From(value!), out problem)
+        || IsRefused(resourceIdentifier, value => ResourceIdentifier.From(value!), out problem);
+
+    private static bool IsRefused<TRaw, TValue>(
+        TRaw? raw,
+        Func<TRaw?, TValue> parse,
+        [NotNullWhen(true)] out IResult? problem)
+    {
+        problem = null;
+        return raw is not null && !BoundaryParse.TryParse(() => parse(raw), "AUDIT_INVALID_INPUT", out _, out problem);
     }
 
     [SuppressMessage(
