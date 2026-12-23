@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
 using SmartSentinelEye.StreamDistribution.Application.EventHandlers;
@@ -111,6 +112,60 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             "the unit tests add the policy to their own host, so only this scan notices the module dropping it");
     }
 
+    [Theory]
+    [InlineData(typeof(CameraRegisteredV1))]
+    [InlineData(typeof(CameraAddressChangedV1))]
+    public async Task The_camera_event_chains_carry_no_failure_rule_of_their_own(Type messageType)
+    {
+        var graph = await DiscoverAsync();
+        var chain = graph.ChainFor(messageType).ShouldNotBeNull();
+
+        chain.Failures.ShouldBeEmpty("a retry lets a retire land between two attempts and be undone by the second");
+        chain.Failures.MaximumAttempts.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(typeof(CameraRegisteredV1))]
+    [InlineData(typeof(CameraAddressChangedV1))]
+    public async Task A_database_outage_is_moved_to_the_error_queue_without_a_retry(Type messageType)
+    {
+        var graph = await DiscoverAsync();
+        var chain = graph.ChainFor(messageType).ShouldNotBeNull();
+        var rules = Combine(chain.Failures, graph.Failures);
+
+        var continuation = Determine(rules, new NpgsqlException("connection refused"), new Envelope { Attempts = 1 });
+
+        continuation.GetType().Name.ShouldBe("MoveToErrorQueue");
+    }
+
+    [Fact]
+    public void The_retire_policy_file_holds_the_retire_rule_and_no_other()
+    {
+        var root = RepositoryRoot();
+        var policy = SourcesToScan(root).Single(file => IsRetirePolicy(root, file));
+        var source = Regex.Replace(File.ReadAllText(policy), @"\s+", " ");
+        source.ShouldContain(RetireRule, Case.Sensitive);
+
+        var rest = source.Replace(RetireRule, string.Empty).Replace("RetireStreamFailurePolicy : IHandlerPolicy", string.Empty);
+
+        ForbiddenRegistration().IsMatch(rest).ShouldBeFalse("a second rule in this file would escape the source scan");
+    }
+
+    [Fact]
+    public void No_handler_carries_a_wolverine_failure_attribute()
+    {
+        var root = RepositoryRoot();
+
+        SourcesToScan(root)
+            .Where(file => FailureAttribute().IsMatch(File.ReadAllText(file)))
+            .Select(file => Path.GetRelativePath(root, file))
+            .ShouldBeEmpty("an attribute adds the same rule as a policy, without naming one");
+    }
+
+    private const string RetireRule =
+        "var chain = chains.FirstOrDefault(candidate => candidate.MessageType == typeof(CameraRetiredV1)); "
+        + "chain?.OnException<DbUpdateConcurrencyException>() .RetryWithCooldown(";
+
     // Both are internal to Wolverine and are what its own pipeline calls to pick the continuation for a failed
     // attempt; there is no public way to ask a chain what it would do. A rename in Wolverine fails these tests loudly.
     private static FailureRuleCollection Combine(FailureRuleCollection chainRules, FailureRuleCollection graphRules) =>
@@ -157,4 +212,7 @@ public partial class CameraEventFailurePolicyCharacterisationTests
 
     [GeneratedRegex(@"Policies\s*\.\s*Add\b|OnException\b|OnAnyException\b|MaximumAttempts\b|IHandlerPolicy\b")]
     private static partial Regex ForbiddenRegistration();
+
+    [GeneratedRegex(@"\[\s*(Wolverine\s*\.\s*(ErrorHandling|Attributes)\s*\.\s*)?(MaximumAttempts|ScheduleRetry|RetryNow|RequeueOn|MoveToErrorQueueOn)")]
+    private static partial Regex FailureAttribute();
 }
