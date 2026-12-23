@@ -200,6 +200,15 @@ const endEveryPendingRequest = () => {
   for (const request of pending.splice(0)) request.reject();
 };
 
+// Ending a request lets its continuation run a moment later, and that continuation can start another;
+// settled once a short flush after the last ending finds nothing new in flight.
+const settleEndedRequests = async () => {
+  do {
+    endEveryPendingRequest();
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+  } while (pending.length > 0);
+};
+
 const releaseEveryPendingRequest = () => {
   for (const request of pending.splice(0)) request.resolve();
 };
@@ -229,6 +238,8 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
     manager.stopSilentRenew();
     await manager.events.unload();
     cleanup();
+    // While this test still owns the spies and the storage the continuations write to.
+    await settleEndedRequests();
     window.localStorage.clear();
     window.sessionStorage.clear();
     vi.unstubAllGlobals();
