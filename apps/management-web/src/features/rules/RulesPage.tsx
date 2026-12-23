@@ -208,7 +208,9 @@ export function RulesPage() {
         />
       )}
 
-      {dryRunFor !== null && <DryRunPanel ruleName={dryRunFor.name} fabId={dryRunFor.fab} />}
+      {dryRunFor !== null && (
+        <DryRunPanel key={`${dryRunFor.fab}/${dryRunFor.name}`} ruleName={dryRunFor.name} fabId={dryRunFor.fab} />
+      )}
 
       {/* Spec 036 FR-005. Says what an operator loses, not merely that it is
           permanent: an archived rule cannot be published again, and the only
