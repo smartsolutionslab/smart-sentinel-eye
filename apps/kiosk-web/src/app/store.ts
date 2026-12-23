@@ -17,6 +17,8 @@ export const store = configureStore({
     [systemVariablesApi.reducerPath]: systemVariablesApi.reducer,
     [wallsApi.reducerPath]: wallsApi.reducer,
   },
+  // The cache can hold secret-bearing responses; a production build must not expose them to the browser extension.
+  devTools: import.meta.env.DEV,
   middleware: (getDefault) =>
     getDefault().concat(
       camerasApi.middleware,
