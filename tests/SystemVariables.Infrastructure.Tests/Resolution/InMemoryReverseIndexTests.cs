@@ -303,6 +303,46 @@ public class InMemoryReverseIndexTests
         index.LookupOverlays("seeded").ShouldBeEmpty();
     }
 
+    [Fact]
+    public void A_superseded_revisions_archive_does_not_remove_an_overlay_the_seed_loaded_at_a_later_one()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 2).ShouldBeTrue();
+
+        index.TryRemoveOverlay(overlay, 1).ShouldBeFalse();
+        index.LookupOverlays("seeded").ShouldBe([overlay]);
+
+        index.TryRemoveOverlay(overlay, 2).ShouldBeTrue();
+        index.LookupOverlays("seeded").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_superseded_revisions_archive_handled_before_the_seed_does_not_keep_the_later_revision_out()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.TryRemoveOverlay(overlay, 1);
+
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 2).ShouldBeTrue();
+
+        index.LookupOverlays("seeded").ShouldBe([overlay]);
+    }
+
+    [Fact]
+    public void An_archive_handled_before_the_seed_keeps_the_revision_it_names_out()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.TryRemoveOverlay(overlay, 1);
+        index.TryRemoveOverlay(overlay, 2);
+
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 2).ShouldBeFalse();
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 1).ShouldBeFalse();
+
+        index.AllOverlays().ShouldBeEmpty();
+    }
+
     // ---- an archive names its revision ----
 
     [Fact]

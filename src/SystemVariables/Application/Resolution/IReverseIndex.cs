@@ -24,7 +24,7 @@ public interface IReverseIndex
     /// <summary>
     /// Removes every reference from the given overlay and drops its
     /// cached label text, unless the index holds the overlay at a different
-    /// revision recorded by a publish. That is a superseded revision's archive,
+    /// revision recorded by a publish or the seed. That is a superseded revision's archive,
     /// which can arrive after its successor's publish. Returns
     /// <see langword="false"/> only in that case and then changes nothing;
     /// otherwise it removes and returns <see langword="true"/>.
@@ -32,10 +32,12 @@ public interface IReverseIndex
     bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber);
 
     /// <summary>
-    /// Applies a listing entry only if no event has set or removed the overlay.
+    /// Applies a listing entry unless an event has published the overlay or archived the
+    /// revision it lists, and records that revision.
     /// Returns whether it was applied.
     /// </summary>
-    bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts);
+    bool TrySeedOverlayReferences(
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null);
 
     /// <summary>
     /// Returns the overlay identifiers whose labels reference the

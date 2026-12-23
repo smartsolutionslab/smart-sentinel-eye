@@ -238,7 +238,8 @@ public class ReverseIndexSeederBranchCharacterisationTests
         public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts) =>
             Upserts.Add((overlayIdentifier, labelTexts));
 
-        public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
+        public bool TrySeedOverlayReferences(
+            Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null)
         {
             Upserts.Add((overlayIdentifier, labelTexts));
             return true;

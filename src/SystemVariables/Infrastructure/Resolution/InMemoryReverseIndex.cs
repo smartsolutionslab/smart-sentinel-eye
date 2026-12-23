@@ -22,17 +22,18 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     private readonly ConcurrentDictionary<string, HashSet<Guid>> byName = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, IReadOnlyList<string>> labelsByOverlay = new();
 
-    // Overlays an event has upserted or removed since the process started. The
-    // seed's listing yields to these (spec 465, FR-006): absence from
-    // labelsByOverlay cannot tell "archived" from "never seen". Bounded by the
-    // number of overlays; never cleared. The gate makes "checked untouched, then
-    // written" atomic against the event writes.
-    private readonly ConcurrentDictionary<Guid, byte> touchedByEvent = new();
+    // What events have done to an overlay since the process started. The seed's listing
+    // yields to a publish, and to an archive of the revision it lists: absence from
+    // labelsByOverlay cannot tell "archived" from "never seen". Never cleared; bounded by
+    // the revisions published and archived. The gate makes "checked, then written" atomic
+    // against the event writes.
+    private readonly HashSet<Guid> publishedByEvent = [];
+    private readonly Dictionary<Guid, HashSet<int>> revisionsArchivedByEvent = [];
     private readonly object gate = new();
 
     // An archive naming a revision other than the recorded one is ignored: a superseded
     // revision's archive can overtake its successor's publish, which travels on a
-    // separate queue (ADR-0088). Entries the seed wrote have no revision. Read and
+    // separate queue (ADR-0088). An entry seeded without a revision has none. Read and
     // written only under gate, so check-then-remove stays atomic.
     private readonly ConcurrentDictionary<Guid, int> publishedRevisionByOverlay = new();
 
@@ -41,7 +42,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         Ensure.That(labelTexts).IsNotNull();
         lock (gate)
         {
-            touchedByEvent[overlayIdentifier] = 0;
+            publishedByEvent.Add(overlayIdentifier);
             Write(overlayIdentifier, labelTexts);
             publishedRevisionByOverlay[overlayIdentifier] = revisionNumber;
         }
@@ -56,7 +57,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
                 return false;
             }
 
-            touchedByEvent[overlayIdentifier] = 0;
+            NoteArchived(overlayIdentifier, revisionNumber);
             RemoveOverlayInternal(overlayIdentifier);
             labelsByOverlay.TryRemove(overlayIdentifier, out _);
             publishedRevisionByOverlay.TryRemove(overlayIdentifier, out _);
@@ -64,20 +65,42 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         }
     }
 
-    public bool TrySeedOverlayReferences(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
+    public bool TrySeedOverlayReferences(
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null)
     {
         Ensure.That(labelTexts).IsNotNull();
         lock (gate)
         {
-            if (touchedByEvent.ContainsKey(overlayIdentifier))
+            if (publishedByEvent.Contains(overlayIdentifier) || WasArchived(overlayIdentifier, revisionNumber))
             {
                 return false;
             }
 
             Write(overlayIdentifier, labelTexts);
+            if (revisionNumber is { } listed)
+            {
+                publishedRevisionByOverlay[overlayIdentifier] = listed;
+            }
+
             return true;
         }
     }
+
+    private void NoteArchived(Guid overlayIdentifier, int revisionNumber)
+    {
+        if (!revisionsArchivedByEvent.TryGetValue(overlayIdentifier, out var archived))
+        {
+            archived = [];
+            revisionsArchivedByEvent[overlayIdentifier] = archived;
+        }
+
+        archived.Add(revisionNumber);
+    }
+
+    // A listing that names no revision cannot be told apart from the archived one, so it yields.
+    private bool WasArchived(Guid overlayIdentifier, int? revisionNumber) =>
+        revisionsArchivedByEvent.TryGetValue(overlayIdentifier, out var archived)
+        && (revisionNumber is not { } listed || archived.Contains(listed));
 
     private void Write(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
     {
