@@ -36,7 +36,7 @@ namespace SmartSentinelEye.Automation.Application.Tests.Fakes;
 public sealed class InMemoryRuleCache : IRuleCache
 {
     private readonly ConcurrentDictionary<(string Fab, string TriggerSource, string TriggerKind), List<CompiledRule>> byTrigger = new();
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly List<(string Fab, string TriggerSource, string TriggerKind)> lookups = [];
 
     /// <summary>

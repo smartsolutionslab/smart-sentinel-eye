@@ -189,7 +189,7 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
     private sealed class PagesHandler(Func<int, CancellationToken, Task<string>> bodyForPage) : HttpMessageHandler
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<int> requestedPages = [];
 
         public IReadOnlyList<int> RequestedPages

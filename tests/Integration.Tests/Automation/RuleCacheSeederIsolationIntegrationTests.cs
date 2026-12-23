@@ -154,7 +154,7 @@ public class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IA
 
     private sealed class RecordingLogger : ILogger<RuleCacheSeederHostedService>
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<(LogLevel Level, string Message, Exception? Exception)> entries = [];
 
         public List<(LogLevel Level, string Message, Exception? Exception)> Snapshot()

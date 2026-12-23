@@ -29,7 +29,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     // against the event writes.
     private readonly HashSet<Guid> publishedByEvent = [];
     private readonly Dictionary<Guid, HashSet<int>> revisionsArchivedByEvent = [];
-    private readonly object gate = new();
+    private readonly Lock gate = new();
 
     // An archive naming a revision other than the recorded one is ignored: a superseded
     // revision's archive can overtake its successor's publish, which travels on a

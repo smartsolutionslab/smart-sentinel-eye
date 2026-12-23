@@ -271,7 +271,7 @@ public class ParseFailureRecorderReleaseTests
 
     private sealed class Ledger
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<DeadLetter> saved = [];
         private int attempts;
 

@@ -273,7 +273,7 @@ public class ParseFailureRecorderTests
 
     private sealed class ScriptedDeadLetterRepository : IDeadLetterRepository
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly Queue<Exception?> script = new();
         private readonly List<DeadLetter> added = [];
         private readonly List<DeadLetter> saved = [];

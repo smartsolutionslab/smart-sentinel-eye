@@ -28,7 +28,7 @@ namespace SmartSentinelEye.Identity.Application.Tests.Fakes;
 /// </summary>
 internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly List<ScheduledTimer> timers = [];
     private DateTimeOffset now = start;
 

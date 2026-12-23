@@ -380,7 +380,7 @@ public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire)
 
     private sealed class SynchronizedLogger<T> : ILogger<T>
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly List<(LogLevel Level, string Message)> entries = [];
 
         public List<(LogLevel Level, string Message)> Snapshot()

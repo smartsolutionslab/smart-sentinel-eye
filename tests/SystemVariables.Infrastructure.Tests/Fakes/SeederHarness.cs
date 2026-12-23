@@ -94,7 +94,7 @@ internal sealed class SeederHarness
 /// </summary>
 internal sealed class ScriptedOverlayDesigner(params ScriptedOverlayDesigner.Step[] steps) : HttpMessageHandler
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private int requestCount;
 
     public delegate Task<HttpResponseMessage> Step(HttpRequestMessage request, CancellationToken cancellationToken);

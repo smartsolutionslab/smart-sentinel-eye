@@ -18,7 +18,7 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 /// </summary>
 internal sealed class SchedulingTimeProvider(DateTimeOffset start) : TimeProvider
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly List<ScheduledTimer> timers = [];
     private DateTimeOffset now = start;
 
