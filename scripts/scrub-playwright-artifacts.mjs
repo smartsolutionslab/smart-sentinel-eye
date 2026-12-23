@@ -112,6 +112,7 @@
 
 import { closeSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { unzipSync, zipSync } from 'fflate';
 
 const DEFAULT_DIRECTORIES = ['test-results', 'playwright-report'];
@@ -126,7 +127,7 @@ const JSON_TOKEN_FIELD_PATTERN = /"(access_token|refresh_token|id_token|client_s
 const FORM_TOKEN_FIELD_PATTERN = /(access_token|refresh_token|id_token|client_secret|password)=[^&\s"']*/g;
 const BEARER_HEADER_PATTERN = /Bearer\s+[A-Za-z0-9._~+/-]{20,}/g;
 
-function applyPatternBackstop(text) {
+export function applyPatternBackstop(text) {
   return text
     .replace(JWT_PATTERN, '[REDACTED-JWT]')
     .replace(JSON_TOKEN_FIELD_PATTERN, '"$1":"[REDACTED]"')
@@ -958,4 +959,4 @@ function main() {
   process.exit(failedCount > 0 ? 1 : 0);
 }
 
-main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

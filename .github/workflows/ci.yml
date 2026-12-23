@@ -812,7 +812,7 @@ jobs:
       - name: AppHost log (on failure or cancellation)
         if: failure() || cancelled()
         run: |
-          tail -n 300 apphost.log || true
+          node scripts/dump-dead-resource-logs.mjs --apphost-log apphost.log --status "$GITHUB_WORKSPACE/stack-status.tsv" --lines 300
           echo "--- stack-status.tsv ---"
           cat "$GITHUB_WORKSPACE/stack-status.tsv" 2>/dev/null || echo "(no status report was ever written)"
 
