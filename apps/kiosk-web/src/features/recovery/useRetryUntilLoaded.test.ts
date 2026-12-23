@@ -91,4 +91,32 @@ describe('useRetryUntilLoaded', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(refetch.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('A read that succeeds while the held layout is still unpublished ends the episode, so the next failure retries at once and is logged', async () => {
+    const refetch = vi.fn(() => Promise.resolve());
+    const held = { name: 'x' };
+    const view = renderHook(
+      ({ error, data }: Props) =>
+        useRetryUntilLoaded({ query: 'layout', identifier: 'l-1', error, data, refetch, retryWhileHeld: true }),
+      { initialProps: { error: { status: 502 } as unknown, data: held as unknown } },
+    );
+    for (const step of [0, 2_000, 5_000, 10_000, 30_000]) {
+      await vi.advanceTimersByTimeAsync(step);
+    }
+    const before = refetch.mock.calls.length;
+
+    view.rerender({ error: undefined, data: held });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refetch).toHaveBeenCalledTimes(before);
+
+    view.rerender({ error: { status: 502 }, data: held });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(refetch).toHaveBeenCalledTimes(before + 1);
+    expect(logResilienceEvent.mock.calls.map((call) => call[1])).toEqual([
+      'failed→retrying',
+      'retrying→recovered',
+      'failed→retrying',
+    ]);
+  });
 });

@@ -211,6 +211,23 @@ describe('LayoutGrid — a failed refetch', () => {
     expect(refetch).not.toHaveBeenCalled();
   });
 
+  it('Re-reads on the ladder while it holds a layout with no Published revision and the refetch is in error', async () => {
+    serve({ data: layoutOf([tileAt(0, 0)], { state: 'Archived' }), error: failed() });
+    const view = render(page());
+
+    await advance(0);
+    expect(refetch).toHaveBeenCalledTimes(1);
+    await advance(2_000);
+    expect(refetch).toHaveBeenCalledTimes(2);
+
+    serve({ data: published() });
+    view.rerender(page());
+    await advance(120_000);
+
+    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByTestId('camera-tile')).toHaveLength(2);
+  });
+
   it('Shows the unavailable fallback with its action, not the loading screen, while a ladder retry is in flight after a failed first load', async () => {
     // RTK's actual shape: isLoading is true again on every retry while nothing has loaded.
     serve({ error: failed(), isLoading: true, isFetching: true });
