@@ -1,5 +1,6 @@
 using Moq;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -165,10 +166,9 @@ public class CameraPatchEndpointCharacterisationTests
     {
         await using var host = new CameraCatalogEndpointHost();
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(
+        await Should.ThrowAsync<UnattributableOperatorException>(
             Send(host, Guid.NewGuid(), TooLongName(), CameraCatalogEndpointHost.WithoutSubject("dresden"), ifMatch: "3"));
 
-        thrown.Message.ShouldBe("Authenticated principal is missing the subject claim. Available claims: groups=/fabs/dresden");
         host.Cameras.VerifyNoOtherCalls();
     }
 
@@ -177,7 +177,7 @@ public class CameraPatchEndpointCharacterisationTests
     {
         await using var host = new CameraCatalogEndpointHost();
 
-        await Should.ThrowAsync<InvalidOperationException>(
+        await Should.ThrowAsync<UnattributableOperatorException>(
             Send(host, Guid.NewGuid(), """{"name":"Dock 2"}""", CameraCatalogEndpointHost.WithoutSubject("dresden"), ifMatch: "3"));
 
         host.Cameras.VerifyNoOtherCalls();
