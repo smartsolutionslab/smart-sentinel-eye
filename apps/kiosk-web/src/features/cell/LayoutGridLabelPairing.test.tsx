@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import type { Layout, LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 import type { LayoutHubCallbacks } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { store } from '../../app/store';
+import { withCurrentData } from '../../test/withCurrentData';
 
 /**
  * Spec 301 (#2348) US1, T005 — the premise test.
@@ -58,7 +59,7 @@ vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) =>
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/overlays.api')>();
   return {
     ...actual,
-    useGetOverlayQuery: (...args: unknown[]) => getOverlayMock(...args),
+    useGetOverlayQuery: (...args: unknown[]) => withCurrentData(getOverlayMock(...args)),
   };
 });
 

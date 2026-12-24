@@ -24,7 +24,9 @@ export function useTileOverlay({ tile, unavailable, onLabelVerdict }: TileOverla
   // is `undefined` on the wire, never `null` — `LayoutTile` itself stays
   // untouched (FR-001).
   const overlayIdentifier = boundOverlayIn(tile.overlayIdentifier);
-  const { data: overlay } = useGetOverlayQuery(overlayIdentifier ?? '', {
+  // Not `data`: a republished layout keeps the tile mounted, and `data` would go on answering with the
+  // overlay the tile bound before.
+  const { currentData: overlay } = useGetOverlayQuery(overlayIdentifier ?? '', {
     skip: overlayIdentifier === null,
   });
 
