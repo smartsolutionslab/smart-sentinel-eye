@@ -235,6 +235,20 @@ describe('layout hub resilience (spec 011 FR-006/007)', () => {
     expect(connection.startCalls).toBe(1);
   });
 
+  it('Reports no outage when it is stopped while still connecting', async () => {
+    const states: LayoutHubConnectionState[] = [];
+    const handle = createClient({ onStateChange: (state) => states.push(state) });
+    let abandon: (reason: Error) => void = () => undefined;
+    lastConnection().startImpl = () => new Promise((_resolve, reject) => (abandon = reject));
+
+    const starting = handle.start();
+    await handle.stop();
+    abandon(new Error('The connection was stopped during negotiation.'));
+    await starting;
+
+    expect(states).toEqual(['connecting']);
+  });
+
   it('Emits connecting→connected→degraded→connected across connect, drop, reconnect', async () => {
     const states: LayoutHubConnectionState[] = [];
     const handle = createClient({ onStateChange: (state) => states.push(state) });
