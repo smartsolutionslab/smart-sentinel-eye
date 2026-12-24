@@ -33,8 +33,16 @@ function isValidVariableName(name: string): boolean {
 export const createRuleSchema = z
   .object({
     name: ruleNameSchema,
-    triggerSource: z.string().trim().min(1, 'Trigger source is required'),
-    triggerKind: z.string().trim().min(1, 'Trigger kind is required'),
+    triggerSource: z
+      .string()
+      .trim()
+      .min(1, 'Trigger source is required')
+      .max(16, 'Trigger source must be 16 characters or fewer'),
+    triggerKind: z
+      .string()
+      .trim()
+      .min(1, 'Trigger kind is required')
+      .max(128, 'Trigger kind must be 128 characters or fewer'),
     predicate: predicateSchema,
     actionType: z.enum(['SetVariableValue', 'HighlightOverlay', 'SwitchWallScene']),
     variableName: z.string().trim().max(64).optional(),
