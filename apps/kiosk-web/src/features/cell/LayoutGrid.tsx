@@ -106,7 +106,7 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
     },
     ...overlayHub.handlers,
     onReconnected: () => {
-      overlayHub.forgetPublishedRevisions();
+      overlayHub.forgetPushedOverlayState();
       rereadLayout();
     },
   });
