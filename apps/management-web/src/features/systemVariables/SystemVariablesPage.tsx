@@ -6,19 +6,12 @@ import {
   type Variable,
   type VariableState,
 } from '@smart-sentinel-eye/shared/api/systemVariables.api';
-import {
-  CONFLICT_FALLBACK,
-  isConflict,
-  isStaleConflict,
-  problemDetail,
-} from '@smart-sentinel-eye/shared/api/problemDetail';
-import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { latestRefusal } from '../latestRefusal';
+import { RefusalNotice } from '../RefusalNotice';
 import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
@@ -147,15 +140,7 @@ export function SystemVariablesPage() {
         onRetry={() => refetch()}
       />
 
-      {mutationError !== undefined && (
-        <FaultNotice>
-          {problemDetail(
-            mutationError,
-            isStaleConflict(mutationError) ? CONFLICT_FALLBACK : 'Could not apply that change.',
-          )}{' '}
-          {isConflict(mutationError) && <LinkButton onClick={() => void refetch()}>Reload</LinkButton>}
-        </FaultNotice>
-      )}
+      <RefusalNotice error={mutationError} onReload={() => void refetch()} />
 
       {(isLoading || isFetching) && <p className="text-sm text-fg-muted">Loading…</p>}
 
