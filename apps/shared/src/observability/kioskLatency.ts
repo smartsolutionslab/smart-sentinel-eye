@@ -1,4 +1,5 @@
 import { gatewayApiUrl } from '../api/gateway';
+import { inboundVideoStatIn } from './inboundVideoStat';
 
 /**
  * Reports the two latency legs a kiosk can observe (spec 040, ADR-0122).
@@ -227,15 +228,6 @@ export interface DecodeSample {
  * </p>
  */
 const REQUIRED_DECODE_FIELDS = ['framesDecoded', 'totalProcessingDelay', 'totalDecodeTime'] as const;
-
-/** The first inbound video stat of a report, or null when it carries none. */
-function inboundVideoStatIn(report: Map<string, unknown>): Record<string, unknown> | null {
-  for (const value of report.values()) {
-    const stat = value as Record<string, unknown>;
-    if (stat['type'] === 'inbound-rtp' && stat['kind'] === 'video') return stat;
-  }
-  return null;
-}
 
 /**
  * Times the receive-to-decoded fragment: the first packet of a frame arriving

@@ -1,3 +1,5 @@
+import { inboundVideoStatIn } from './inboundVideoStat';
+
 /**
  * The arithmetic behind a wall showing one instant (spec 045, ADR-0128).
  *
@@ -73,15 +75,6 @@ const REQUIRED_LAG_FIELDS = [
   'totalProcessingDelay',
   'framesDecoded',
 ] as const;
-
-/** The first inbound video stat of a report, or null when it carries none. */
-function inboundVideoStatIn(report: Map<string, unknown>): Record<string, unknown> | null {
-  for (const value of report.values()) {
-    const stat = value as Record<string, unknown>;
-    if (stat['type'] === 'inbound-rtp' && stat['kind'] === 'video') return stat;
-  }
-  return null;
-}
 
 /**
  * Reads a tile's lag counters from its receiver statistics, or null when the
