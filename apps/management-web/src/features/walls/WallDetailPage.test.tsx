@@ -101,6 +101,21 @@ describe('WallDetailPage — the stale-conflict toast (spec 258 US1, WALL_STALE)
     expect(refetchMock).toHaveBeenCalled();
   });
 
+  it('Keeps the wall and its controls when reading it again fails, and offers to retry', () => {
+    getWallMock.mockReturnValue({
+      data: wall(),
+      isLoading: false,
+      isFetching: false,
+      error: { status: 500 },
+      refetch: refetchMock,
+    });
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Line 3 rotation' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('Does not automatically retry the switch after a WALL_STALE refusal', () => {
     switchState = { isLoading: false, error: refusal(409, 'WALL_STALE') };
     renderPage();
