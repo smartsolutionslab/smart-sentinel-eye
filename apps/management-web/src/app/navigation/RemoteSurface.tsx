@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { loadRemote, registerRemotes } from '@module-federation/runtime';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
+import { describeError } from '../describeError';
 import { RemoteLoadFailure } from './RemoteLoadFailure';
 import { onSharedVersionMismatch } from './mismatchRuntimePlugin';
 import { remotes } from './remotes';
@@ -53,10 +54,6 @@ const failedRemotes = new Set<string>();
 // (CLAUDE.md: no speculative generality).
 function exposedModuleKey(remote: string): string {
   return `${remote}/${remote.charAt(0).toUpperCase()}${remote.slice(1)}Surface`;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
