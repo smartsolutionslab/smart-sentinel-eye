@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from 'react';
-import { useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
+import { useFabChoice, useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateLayoutDraftMutation, useEditDraftRevisionMutation } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
 import {
@@ -12,6 +12,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { ChainRecoveryNotice } from '@smart-sentinel-eye/shared/ui/composites/ChainRecoveryNotice';
+import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { useAuth } from 'react-oidc-context';
 import { useStoredDraft } from '../useStoredDraft';
@@ -20,12 +21,10 @@ import { isSameTiling } from './gridDesignerModel';
 import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
-import { NewLayoutFabField } from './layoutEditor/NewLayoutFabField';
 import type { LayoutEditTarget } from './layoutEditor/layoutEditTarget';
 import { useDraftSeed } from './layoutEditor/useDraftSeed';
 import { useLayoutChain } from './layoutEditor/useLayoutChain';
 import { useLayoutEditorForm } from './layoutEditor/useLayoutEditorForm';
-import { useNewLayoutFab } from './layoutEditor/useNewLayoutFab';
 import { useSaveGate } from './layoutEditor/useSaveGate';
 import { useTileView } from './layoutEditor/useTileView';
 import { useCameraPicker } from './layoutEditor/useCameraPicker';
@@ -70,7 +69,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   const awaitingSeed = isEdit && seed === undefined;
 
   useResetMutationsOnClose(open, createState, editState);
-  const newLayoutFab = useNewLayoutFab(open);
+  const newLayoutFab = useFabChoice(open, 'Choose which fab this layout belongs to.');
 
   const {
     cameraFilter,
@@ -149,7 +148,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
             <Input id="layout-name" autoFocus {...register('name')} />
           </FormField>
         )}
-        {!isEdit && <NewLayoutFabField {...newLayoutFab} />}
+        {!isEdit && <FabChoiceField id="layout-fab-id" choice={newLayoutFab} />}
         <CameraFilterField
           cameraFilter={cameraFilter}
           setCameraFilter={setCameraFilter}
