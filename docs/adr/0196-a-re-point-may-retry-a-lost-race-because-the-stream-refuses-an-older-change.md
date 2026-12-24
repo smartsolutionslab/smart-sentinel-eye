@@ -1,6 +1,6 @@
 # ADR-0196: A re-point may retry a lost race, because the stream refuses an older change
 
-**Status:** Proposed. On 2026-12-24 the owner chose this option for #3567 over the two alternatives below; it is accepted when the owner approves the pull request that carries it.
+**Status:** **Accepted** by the owner on 2026-12-24, on #3570, over the two alternatives below.
 **Date:** 2026-12-24
 **Amends:** ADR-0182 (Decision 3, the condition "terminal", for one more named write), ADR-0113 (through ADR-0182)
 **Relates to:** ADR-0088, ADR-0189, specs 385, 403 and 436, issues 2783 and 3567
