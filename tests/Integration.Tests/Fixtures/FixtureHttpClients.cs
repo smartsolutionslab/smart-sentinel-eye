@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Http.Resilience;
+using Polly;
 using SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 using SmartSentinelEye.ServiceDefaults.Resilience;
 using SmartSentinelEye.Shared.Kernel;
@@ -39,6 +41,9 @@ internal static class FixtureHttpClients
         // project calls. Unless the fixture applies it here, its clients keep the
         // library's own predicate, which reads the outcome and never the method —
         // so a POST is retried exactly like a GET (#2129).
-        http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
+        var resilience = http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
+
+        // All clients share one breaker, so failures one test provokes would refuse the next test's requests.
+        resilience.Configure(options => options.CircuitBreaker.ShouldHandle = static _ => PredicateResult.False());
     }
 }
