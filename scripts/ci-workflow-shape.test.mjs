@@ -826,6 +826,28 @@ test('the_integration_shard_coverage_guard_has_headroom_over_its_slowest_run_and
   assert.ok(step > 0 && step < job, `the build step must carry a timeout-minutes below the job's ${job}, got ${step}`);
 });
 
+// Steps that report on a run that already went wrong are exempt: they have to run after a timeout.
+const unboundedRunSteps = (text) =>
+  testJobs.flatMap((job) => {
+    const limit = minutesOf(jobBlock(text, job).split(/^ {6}- /m)[0]);
+    return stepsOf(text, job)
+      .filter((step) => step.run && !/^ {8}if: .*(always|cancelled)\(\)/m.test(step.text))
+      .filter((step) => !(minutesOf(step.text) > 0 && minutesOf(step.text) < limit))
+      .map((step) => `${job}: "${step.name}" needs a timeout-minutes below the job's ${limit}`);
+  });
+
+test('every_working_run_step_of_a_gated_job_times_out_before_its_job', () => {
+  assert.deepEqual(unboundedRunSteps(workflow), []);
+});
+
+test('a_step_without_a_limit_or_with_the_limit_of_its_job_is_reported', () => {
+  const steps = (limit) => `jobs:\n  frontend:\n    timeout-minutes: 15\n    steps:\n      - name: Test\n${limit}        run: pnpm test\n`;
+  assert.equal(unboundedRunSteps(steps('')).length, 1);
+  assert.equal(unboundedRunSteps(steps('        timeout-minutes: 15\n')).length, 1);
+  assert.deepEqual(unboundedRunSteps(steps('        timeout-minutes: 14\n')), []);
+  assert.deepEqual(unboundedRunSteps(steps('        if: always()\n')), []);
+});
+
 test('the_e2e_failure_step_prints_dead_resource_output_through_the_scrubber_and_never_tails_the_raw_log', () => {
   const run = stepsOf(workflow, 'e2e-shards').find((step) => step.name === 'AppHost log (on failure or cancellation)')?.run ?? '';
   assert.match(run, /node scripts\/dump-dead-resource-logs\.mjs/);

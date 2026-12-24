@@ -93,6 +93,7 @@ jobs:
           cache: pnpm
 
       - name: Install
+        timeout-minutes: 4
         run: pnpm install --frozen-lockfile
 
       - name: Set up .NET (10.0.401, the global.json pin)
@@ -108,6 +109,7 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Restore
+        timeout-minutes: 4
         # -p:Configuration=Release so the NuGet audit runs under the same
         # config as the build. TreatWarningsAsErrors is Release-only, so a
         # default (Debug) restore leaves NU1902/NU1903 as warnings and a
@@ -130,8 +132,10 @@ jobs:
       # still fails the step.
       - name: Format check
         run: dotnet format SmartSentinelEye.slnx --verify-no-changes --no-restore --exclude-diagnostics IDE1006
+        timeout-minutes: 6
 
       - name: Build (Release)
+        timeout-minutes: 6
         run: dotnet build SmartSentinelEye.slnx -c Release --no-restore
 
       # Spec 218: build-artifact reuse across jobs was tried and measured
@@ -159,6 +163,7 @@ jobs:
       # omission this step exists to remove (#2064). A trait is the one selector
       # a new class cannot silently fall outside of.
       - name: Docker-free fixture logic tests
+        timeout-minutes: 4
         run: |
           # #2409: same hang-watchdog reasoning as coverage-check.ps1's
           # $testArgs comment — a silent hang here reads as `cancelled`, not
@@ -183,12 +188,15 @@ jobs:
       # enforces the ADR-0065 gate. Previously the suite ran twice — a plain
       # test step plus coverage-check rebuilding and re-running it.
       - name: Unit + architecture tests + coverage gate (ADR-0065)
+        # Above the slowest suite plus the 3 min hang watchdog, so its dump comes first.
+        timeout-minutes: 11
         shell: pwsh
         run: pwsh scripts/coverage-check.ps1 -Configuration Release -NoBuild
 
       # The node guards run in every bucket, and a red .NET step above must
       # not hide them.
       - name: Node guards
+        timeout-minutes: 4
         if: success() || failure()
         run: pnpm test:guards
 
@@ -257,6 +265,7 @@ jobs:
           cache: pnpm
 
       - name: Install
+        timeout-minutes: 4
         run: pnpm install --frozen-lockfile
 
       # The repo has declared a Prettier convention since it had a frontend —
@@ -265,12 +274,15 @@ jobs:
       # files had drifted out of it unnoticed (#1910). Enforced here rather than
       # left to the next person to rediscover.
       - name: Format check
+        timeout-minutes: 4
         run: pnpm format:check
 
       - name: Lint
+        timeout-minutes: 4
         run: pnpm lint
 
       - name: Typecheck
+        timeout-minutes: 4
         run: pnpm typecheck
 
       # `pnpm test` runs the workspace's `test` script, which caps
@@ -282,6 +294,7 @@ jobs:
       # (spec 216 §R2 materialised). This is a resource decision, not a
       # performance one — do not revert it to shave wall-clock time.
       - name: Test
+        timeout-minutes: 13
         run: pnpm test
 
   # Spec 218: sharded 4 ways. Modeled from fixed-cost math
@@ -341,15 +354,20 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Verify Docker is available
+        timeout-minutes: 2
         run: docker info
 
       - name: Restore
+        timeout-minutes: 5
         run: dotnet restore tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -p:Configuration=Release
 
       - name: Build integration tests (Release)
+        timeout-minutes: 8
         run: dotnet build tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -c Release --no-restore
 
       - name: Run integration tests
+        # Above the slowest suite plus the 12 min hang watchdog, so its dump comes first.
+        timeout-minutes: 24
         # #2410: blame-hang watchdog, sized against this job's own measured
         # timing (specs/167-a-slow-hang-that-fails-loudly/spec.md §2-3), not
         # copied from `backend`'s (#2409) 3-minute figure — that population
@@ -505,8 +523,8 @@ jobs:
       # #2410: the outermost of three layers. --blame-hang (above) and
       # AspireFixture's own StartupTimeout (AspireFixture.cs) both depend on
       # something inside the test host noticing the hang and unwinding
-      # cleanly enough to throw or dump. If neither does, the job runs to
-      # its 30-minute timeout-minutes wall and everything with it is lost --
+      # cleanly enough to throw or dump. If neither does, the run step hits
+      # its own timeout-minutes and the test host's state is lost --
       # the same gap 709d56c8 (#2137) closed for e2e's apphost.log. That
       # job's AppHost is a separate `dotnet run` process with a redirected
       # log file; this job's AppHost runs in-process via
@@ -589,6 +607,7 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Restore
+        timeout-minutes: 5
         run: dotnet restore tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -p:Configuration=Release
 
       - name: Build integration tests (Release)
@@ -596,6 +615,7 @@ jobs:
         run: dotnet build tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -c Release --no-restore
 
       - name: Verify the shards cover exactly today's test set
+        timeout-minutes: 5
         run: |
           set -euo pipefail
           proj=tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj
@@ -722,9 +742,11 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Verify Docker is available
+        timeout-minutes: 2
         run: docker info
 
       - name: Install web dependencies
+        timeout-minutes: 5
         run: pnpm install --frozen-lockfile
 
       - name: Cache Playwright browsers
@@ -735,17 +757,21 @@ jobs:
           restore-keys: playwright-${{ runner.os }}-
 
       - name: Install Playwright Chromium
+        timeout-minutes: 10
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Ensure the ASP.NET dev cert exists (Keycloak HTTPS)
+        timeout-minutes: 2
         run: dotnet dev-certs https
 
       - name: Build the stack (Release)
+        timeout-minutes: 10
         run: |
           dotnet restore SmartSentinelEye.slnx -p:Configuration=Release
           dotnet build SmartSentinelEye.slnx -c Release --no-restore
 
       - name: Plan this shard
+        timeout-minutes: 3
         run: |
           pnpm exec playwright test --list --reporter=json > "$RUNNER_TEMP/report.json"
           node scripts/e2e-shard-plan.mjs plan \
@@ -757,11 +783,13 @@ jobs:
       # `--test-list` drops an entry it does not recognise and still exits 0, so
       # the list is read back through Playwright before the stack boots.
       - name: Check the shard list against Playwright
+        timeout-minutes: 3
         run: |
           pnpm exec playwright test --test-list "$RUNNER_TEMP/shard.list" --list > "$RUNNER_TEMP/shard.listing"
           node scripts/e2e-shard-plan.mjs check --plan "$RUNNER_TEMP/shard.list" --listing "$RUNNER_TEMP/shard.listing"
 
       - name: Boot the Aspire stack (run mode) in the background
+        timeout-minutes: 2
         env:
           # Without this, `dotnet run` hands over to `aspire run`, and the PID and
           # log below belong to the CLI instead of the AppHost.
@@ -773,9 +801,11 @@ jobs:
           echo "AppHost PID $(cat apphost.pid)"
 
       - name: Wait for the stack to be ready
+        timeout-minutes: 20
         run: bash scripts/wait-for-e2e-stack.sh
 
       - name: Run the Playwright e2e suite
+        timeout-minutes: 30
         # No standalone `--`: pnpm forwards it into `playwright test`, which then
         # ignores the flags after it.
         run: pnpm test:e2e --test-list "$RUNNER_TEMP/shard.list"
@@ -899,9 +929,11 @@ jobs:
           cache: pnpm
 
       - name: Install web dependencies
+        timeout-minutes: 3
         run: pnpm install --frozen-lockfile
 
       - name: Verify the shards partition the e2e suite
+        timeout-minutes: 3
         run: |
           pnpm exec playwright test --list --reporter=json > "$RUNNER_TEMP/report.json"
           pnpm exec playwright test --list > "$RUNNER_TEMP/full.listing"
