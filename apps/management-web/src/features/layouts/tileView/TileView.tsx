@@ -6,9 +6,8 @@ import {
   useListOverlaysQuery,
   type OverlayElement,
 } from '@smart-sentinel-eye/shared/api/overlays.api';
-import { useGetStreamQuery } from '@smart-sentinel-eye/shared/api/streams.api';
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
-import { FrameGrabber } from '@smart-sentinel-eye/shared/ui/composites/FrameGrabber';
+import { CameraFrameGrabber } from '../../CameraFrameGrabber';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { OverlayDraftForm, type OverlayEditTarget } from '../../overlays/OverlayDraftForm';
@@ -37,30 +36,6 @@ export interface TileViewProps {
   onAssignOverlay: (cellIndex: number, overlayIdentifier: string) => void;
   getToken: () => Promise<string | null>;
   canEditOverlays: boolean;
-}
-
-/** Module scope: `FrameGrabber` takes the stream as a prop and must not remount with this view. */
-function BackdropGrabber({
-  cameraIdentifier,
-  getToken,
-  onCaptured,
-  onFailed,
-}: {
-  cameraIdentifier: string;
-  getToken: () => Promise<string | null>;
-  onCaptured: (dataUrl: string) => void;
-  onFailed: () => void;
-}) {
-  const { currentData: stream } = useGetStreamQuery(cameraIdentifier);
-  return (
-    <FrameGrabber
-      cameraIdentifier={cameraIdentifier}
-      stream={stream}
-      getToken={getToken}
-      onCaptured={onCaptured}
-      onFailed={onFailed}
-    />
-  );
 }
 
 type TileViewBodyProps = Omit<TileViewProps, 'open' | 'onOpenChange'> & {
@@ -264,7 +239,7 @@ function TileViewBody({
 
       {resolvers}
       {queue.capturingCamera !== null && (
-        <BackdropGrabber
+        <CameraFrameGrabber
           key={queue.capturingCamera}
           cameraIdentifier={queue.capturingCamera}
           getToken={getToken}

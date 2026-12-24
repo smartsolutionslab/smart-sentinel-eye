@@ -4,7 +4,6 @@ import {
   type OverlayElement,
 } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { MAX_ELEMENTS } from '@smart-sentinel-eye/shared/api/overlays.schema';
-import { useGetStreamQuery } from '@smart-sentinel-eye/shared/api/streams.api';
 import { useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
@@ -14,7 +13,7 @@ import { OverlayEditor, type OverlayEditorValue } from '@smart-sentinel-eye/shar
 import { useAuth } from 'react-oidc-context';
 import { OverlayLayerList } from '@smart-sentinel-eye/shared/ui/composites/OverlayLayerList';
 import { layerName } from '@smart-sentinel-eye/shared/ui/composites/overlayLayers';
-import { FrameGrabber } from '@smart-sentinel-eye/shared/ui/composites/FrameGrabber';
+import { CameraFrameGrabber } from '../CameraFrameGrabber';
 import type { OverlayEditTarget } from './overlayDraftForm/overlayEditTarget';
 import { DEFAULT_INPUT, useOverlayDraftFormState } from './overlayDraftForm/useOverlayDraftFormState';
 import { useElementSelection } from './overlayDraftForm/useElementSelection';
@@ -70,41 +69,6 @@ function isSameElements(left: OverlayElement[], right: OverlayElement[]): boolea
 
 /** Phase-6 should-fix 4 (#2350) — `readOnly`'s `OverlayEditor.onChange` override. */
 function noop(): void {}
-
-/**
- * ADR-0169 (issue #2847): `FrameGrabber` takes `stream` as a prop rather than
- * calling `useGetStreamQuery` itself, so this wrapper — which does have a
- * `<Provider>` above it — is where that call happens. `currentData`, not
- * `data` (spec 157 FR-002): this component is mounted per capture and never
- * re-propped, so its `cameraIdentifier` cannot change on a mounted instance
- * and the two spellings are indistinguishable today. Closed anyway so no
- * instance of the `data`-with-a-variable-argument shape stays live in this
- * file family. Module scope, not inline in `OverlayDraftForm`'s render — a
- * component defined inside another component's body would remount every
- * render, dropping its own WHEP session.
- */
-function OverlayDraftFormFrameGrabber({
-  cameraIdentifier,
-  getToken,
-  onCaptured,
-  onFailed,
-}: {
-  cameraIdentifier: string;
-  getToken: () => Promise<string | null>;
-  onCaptured: (dataUrl: string) => void;
-  onFailed: () => void;
-}) {
-  const { currentData: stream } = useGetStreamQuery(cameraIdentifier);
-  return (
-    <FrameGrabber
-      cameraIdentifier={cameraIdentifier}
-      stream={stream}
-      getToken={getToken}
-      onCaptured={onCaptured}
-      onFailed={onFailed}
-    />
-  );
-}
 
 export function OverlayDraftForm({
   editTarget,
@@ -266,7 +230,7 @@ export function OverlayDraftForm({
                 resolveFailed={resolveFailed}
                 cameras={cameras}
                 renderFrameGrabber={({ cameraIdentifier, onCaptured, onFailed }) => (
-                  <OverlayDraftFormFrameGrabber
+                  <CameraFrameGrabber
                     cameraIdentifier={cameraIdentifier}
                     getToken={getToken}
                     onCaptured={onCaptured}
