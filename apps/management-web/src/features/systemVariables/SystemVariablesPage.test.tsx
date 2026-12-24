@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
@@ -186,6 +186,21 @@ describe('SystemVariablesPage', () => {
     await user.click(screen.getByRole('button', { name: /set value/i }));
 
     expect(input).toHaveValue('99.5');
+  });
+
+  it('Keeps what was typed while the previous value was still being saved', async () => {
+    let finishSaving: (result: unknown) => void = () => undefined;
+    setValueMock.mockImplementation(() => new Promise((resolve) => (finishSaving = resolve)));
+    listMock.mockReturnValue({ data: [variable()], isLoading: false, error: undefined, refetch: vi.fn() });
+    renderPage();
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: /set value/i }));
+
+    fireEvent.change(input, { target: { value: '12' } });
+    await act(async () => finishSaving({ data: 'noop' }));
+
+    expect(input).toHaveValue('12');
   });
 
   it('Surfaces a rejected write instead of swallowing it', async () => {

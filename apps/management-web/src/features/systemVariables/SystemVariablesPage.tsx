@@ -124,6 +124,8 @@ export function SystemVariablesPage() {
     if ('error' in result) return;
 
     setPendingEdit((prev) => {
+      // Typing continues while a save is in flight; only the saved text may go.
+      if (prev[variable.variableIdentifier] !== raw) return prev;
       const next = { ...prev };
       delete next[variable.variableIdentifier];
       return next;
