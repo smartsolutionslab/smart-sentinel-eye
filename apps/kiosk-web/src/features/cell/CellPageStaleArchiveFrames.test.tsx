@@ -307,6 +307,44 @@ describe('CellPage', () => {
       expect(unavailableBadgeIn(tileA!), 'revision 3 is live; the archive names revision 2').not.toBeInTheDocument();
     });
 
+    it('Drops the flag on a reconnect, because the republish may have been missed while the hub was down', () => {
+      aWallWithTileABoundTo('ov-1');
+      renderPage();
+      const [tileA] = tiles();
+
+      archive('ov-1', 1);
+      expect(unavailableBadgeIn(tileA!)).toBeInTheDocument();
+      reconnect();
+
+      expect(unavailableBadgeIn(tileA!), 'the re-read overlay has a published revision').not.toBeInTheDocument();
+    });
+
+    it('Reads the overlay again on its archive frame, so a dropped flag has a current answer behind it', () => {
+      aWallWithTileABoundTo('ov-1');
+      const dispatch = vi.spyOn(store, 'dispatch');
+      renderPage();
+
+      archive('ov-1', 1);
+
+      expect(dispatch).toHaveBeenCalledWith(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: 'ov-1' }]));
+      dispatch.mockRestore();
+    });
+
+    it('Does not flag a rebound overlay that was republished while no tile bound it', () => {
+      aWallWithTileABoundTo('ov-1');
+      const view = renderPage();
+      archive('ov-1', 1);
+
+      aWallWithTileABoundTo('ov-3');
+      view.rerender(thePage());
+      publish('ov-1', 2);
+      aWallWithTileABoundTo('ov-1');
+      view.rerender(thePage());
+      const [tileA] = tiles();
+
+      expect(unavailableBadgeIn(tileA!), 'revision 2 is live').not.toBeInTheDocument();
+    });
+
     it('Does not carry a publish mark into a freshly mounted page', () => {
       aWallWithTileABoundTo('ov-1');
       const first = renderPage();

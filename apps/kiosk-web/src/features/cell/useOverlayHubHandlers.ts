@@ -45,7 +45,7 @@ export interface OverlayHubHandlers {
   /** Stable. Tile → page placeholder verdict (spec 141 site 3). */
   onLabelVerdict: (overlayIdentifier: string, hasPlaceholder: boolean) => void;
   /** Call on hub reconnect. Fresh each render, like `handlers`. */
-  forgetPublishedRevisions: () => void;
+  forgetPushedOverlayState: () => void;
 }
 
 export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: string | undefined): OverlayHubHandlers {
@@ -131,10 +131,10 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       // Before the bound guard: this hook runs above the layout's loading
       // return, so a publish landing during a layout fetch must still be marked.
       lastPublishedRevisionsRef.current.set(message.overlay, message.revisionNumber);
+      setUnavailableOverlays((current) => withRemoved(current, message.overlay));
       if (!boundOverlays.has(message.overlay)) return;
       dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
       dispatch(systemVariablesApi.util.invalidateTags([{ type: 'OverlaySnapshot', id: message.overlay }]));
-      setUnavailableOverlays((current) => withRemoved(current, message.overlay));
     },
     onOverlayArchived: (message) => {
       if (!boundOverlays.has(message.overlay)) return;
@@ -143,6 +143,7 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       const lastPublished = lastPublishedRevisionsRef.current.get(message.overlay);
       if (lastPublished !== undefined && message.revisionNumber !== lastPublished) return;
       setUnavailableOverlays((current) => withAdded(current, message.overlay));
+      dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
     },
     onResolvedOverlayTextChanged: (message) => {
       if (!boundOverlays.has(message.overlay)) return;
@@ -238,12 +239,14 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
     },
   };
 
-  // A Published frame may have been missed while the hub was down; a stale mark would fail open.
-  const forgetPublishedRevisions = () => {
+  // Frames may have been missed while the hub was down: a stale publish mark would fail open, and a
+  // stale archive flag would hide an overlay that is live again. The re-read answers instead.
+  const forgetPushedOverlayState = () => {
     lastPublishedRevisionsRef.current.clear();
+    setUnavailableOverlays((current) => (current.size === 0 ? current : new Set()));
   };
 
-  return { handlers, unavailableOverlays, highlightedOverlays, onLabelVerdict, forgetPublishedRevisions };
+  return { handlers, unavailableOverlays, highlightedOverlays, onLabelVerdict, forgetPushedOverlayState };
 }
 
 /**
