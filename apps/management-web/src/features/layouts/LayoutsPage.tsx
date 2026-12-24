@@ -179,7 +179,7 @@ export function LayoutsPage() {
 
       {(isLoading || isFetching) && <p className="text-sm text-fg-muted">Loading…</p>}
 
-      {!isLoading && visible.length === 0 && <p className="text-sm text-fg-muted">No layouts to show.</p>}
+      {data !== undefined && visible.length === 0 && <p className="text-sm text-fg-muted">No layouts to show.</p>}
 
       <ul className="flex flex-col gap-2">
         {visible.map((chain) => {

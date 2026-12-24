@@ -116,4 +116,20 @@ describe('LayoutsPage retry recovery (spec 429)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Layouts' })).toHaveFocus();
   });
+
+  it('Does not claim the list is empty when it could not be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse({ title: 'PROBLEM', status: 500 }, 500))),
+    );
+    render(
+      <Provider store={createStore()}>
+        <LayoutsPage />
+      </Provider>,
+    );
+
+    await screen.findByRole('button', { name: 'Retry' });
+
+    expect(screen.queryByText(/no layouts/i)).not.toBeInTheDocument();
+  });
 });

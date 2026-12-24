@@ -72,4 +72,20 @@ describe('SystemVariablesPage retry recovery (spec 429)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'System variables' })).toHaveFocus();
   });
+
+  it('Does not claim the list is empty when it could not be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse({ title: 'PROBLEM', status: 500 }, 500))),
+    );
+    render(
+      <Provider store={createStore()}>
+        <SystemVariablesPage />
+      </Provider>,
+    );
+
+    await screen.findByRole('button', { name: 'Retry' });
+
+    expect(screen.queryByText(/no system variables/i)).not.toBeInTheDocument();
+  });
 });

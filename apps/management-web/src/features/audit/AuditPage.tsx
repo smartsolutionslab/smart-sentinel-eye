@@ -226,7 +226,7 @@ export function AuditPage() {
         rows={rows}
         getRowKey={(row) => row.auditIdentifier}
         isLoading={isLoading || isFetching}
-        emptyMessage="No audit events match these filters."
+        emptyMessage={data === undefined ? 'Not loaded.' : 'No audit events match these filters.'}
         caption="Audit trail"
       />
 

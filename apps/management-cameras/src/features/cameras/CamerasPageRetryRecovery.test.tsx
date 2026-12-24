@@ -85,4 +85,22 @@ describe('CamerasPage retry recovery (spec 429)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Cameras' })).toHaveFocus();
   });
+
+  it('Does not claim the list is empty when it could not be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse({ title: 'PROBLEM', status: 500 }, 500))),
+    );
+    render(
+      <Provider store={createStore()}>
+        <MemoryRouter>
+          <CamerasPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await screen.findByRole('button', { name: 'Retry' });
+
+    expect(screen.queryByText(/no cameras/i)).not.toBeInTheDocument();
+  });
 });
