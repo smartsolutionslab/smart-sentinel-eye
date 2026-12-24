@@ -93,6 +93,12 @@ export function CamerasPage() {
 
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const totalCount = data?.count ?? 0;
+  // Cameras retired elsewhere can take away the page the operator is on.
+  const lastPageOffset = Math.max(0, Math.ceil(totalCount / PAGE_SIZE) - 1) * PAGE_SIZE;
+  if (data !== undefined && !isFetching && error === undefined && offset > lastPageOffset) {
+    setOffset(lastPageOffset);
+  }
+
   const showingFrom = totalCount === 0 ? 0 : offset + 1;
   const showingTo = Math.min(offset + items.length, totalCount);
   // ADR-0151: hoisted once each so Previous/Next's `unavailable` prop and its
