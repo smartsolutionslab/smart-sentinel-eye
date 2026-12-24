@@ -32,6 +32,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX path re-point failed for camera {Camera}; the stream already holds the new address.")]
     public static partial void PathRepointFailed(this ILogger logger, Exception exception, CameraIdentifier camera);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "MediaMTX has no path {Path} for camera {Camera} yet; the stream holds the new address and the source repair sweep applies it.")]
+    public static partial void PathToRepointMissing(this ILogger logger, CameraIdentifier camera, MediaMtxPath path);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Re-pointed stream {Stream} for camera {Camera} at path {Path}.")]
     public static partial void RepointedStream(this ILogger logger, StreamIdentifier stream, CameraIdentifier camera, MediaMtxPath path);
 
