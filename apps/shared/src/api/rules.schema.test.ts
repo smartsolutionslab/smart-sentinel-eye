@@ -169,3 +169,22 @@ describe('createRuleSchema — the two existing action types (characterisation, 
     expect(result.success).toBe(true);
   });
 });
+
+describe('createRuleSchema — the lengths the server allows', () => {
+  const highlight = {
+    actionType: 'HighlightOverlay',
+    overlayIdentifier: '123e4567-e89b-12d3-a456-426614174000',
+    durationMs: 5000,
+  };
+
+  it.each([
+    ['triggerSource', 16],
+    ['triggerKind', 128],
+  ])('Accepts a %s of %i characters and refuses a longer one', (field, limit) => {
+    const accepted = createRuleSchema.safeParse(baseRule({ ...highlight, [field]: 'a'.repeat(limit) }));
+    const refused = createRuleSchema.safeParse(baseRule({ ...highlight, [field]: 'a'.repeat(limit + 1) }));
+
+    expect(accepted.success).toBe(true);
+    expect(issuePaths(refused)).toEqual([field]);
+  });
+});
