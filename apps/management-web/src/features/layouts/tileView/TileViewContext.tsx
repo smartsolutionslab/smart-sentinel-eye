@@ -1,6 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query';
 import { useGetOverlayQuery, type OverlayElement } from '@smart-sentinel-eye/shared/api/overlays.api';
-import type { DesignerCell, GridDesignerValue } from '../gridDesignerModel';
+import { coveredBy, type DesignerCell, type GridDesignerValue } from '../gridDesignerModel';
 import { cellSizePx, displaySizePx, type DisplayShape, type SizePx } from './displayShapes';
 import { revisionToShow, useResolvedElements } from './shownOverlay';
 import { TileFrame } from './TileFrame';
@@ -59,6 +59,7 @@ export interface TileViewContextProps {
  */
 export function TileViewContext({ grid, cells, openIndex, shape, stills, openElements }: TileViewContextProps) {
   if (cells.length < 2) return null;
+  const covered = coveredBy(cells);
   const display = displaySizePx(shape, CONTEXT_AREA);
   return (
     <section aria-label="The tile among the layout’s other tiles" className="flex flex-col gap-2">
@@ -72,18 +73,20 @@ export function TileViewContext({ grid, cells, openIndex, shape, stills, openEle
           gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))`,
         }}
       >
-        {cells.map((cell, index) => (
-          <ContextTile
-            key={index}
-            cell={cell}
-            index={index}
-            open={index === openIndex}
-            grid={grid}
-            shape={shape}
-            still={stills[cell.cameraIdentifier]}
-            elementsOverride={index === openIndex ? openElements : undefined}
-          />
-        ))}
+        {cells.map((cell, index) =>
+          covered.has(index) ? null : (
+            <ContextTile
+              key={index}
+              cell={cell}
+              index={index}
+              open={index === openIndex}
+              grid={grid}
+              shape={shape}
+              still={stills[cell.cameraIdentifier]}
+              elementsOverride={index === openIndex ? openElements : undefined}
+            />
+          ),
+        )}
       </div>
     </section>
   );
