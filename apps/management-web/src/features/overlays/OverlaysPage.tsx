@@ -10,24 +10,16 @@ import {
   type OverlayTextElement,
   type OverlayRevisionState,
 } from '@smart-sentinel-eye/shared/api/overlays.api';
-import {
-  CONFLICT_FALLBACK,
-  isConflict,
-  isStaleConflict,
-  problemDetail,
-} from '@smart-sentinel-eye/shared/api/problemDetail';
 import { revisionSummary } from '@smart-sentinel-eye/shared/format/revisionSummary';
-import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
+import { RefusalNotice } from '../RefusalNotice';
+import { RevisionConfirmations, useRevisionConfirmations, type RevisionTarget } from '../RevisionConfirmations';
 import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
-import { useConfirmTarget } from '../useConfirmTarget';
 import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
@@ -39,33 +31,7 @@ export function OverlaysPage() {
   const { headingRef, focusHeading } = useHeadingFocus();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<OverlayRevisionState | 'All'>('All');
-  // Spec 036, narrowed by spec 038. The `published` flag is gone: Archive is
-  // offered only when a live revision exists and targets that revision, so the
-  // flag was true every time this opened. The case it used to cover is now a
-  // different confirmation entirely.
-  const archiveFor = useConfirmTarget<{
-    overlayIdentifier: string;
-    name: string;
-    revisionNumber: number;
-    version: number;
-  }>();
-  const revertFor = useConfirmTarget<{
-    overlayIdentifier: string;
-    name: string;
-    revisionNumber: number;
-    version: number;
-  }>();
-  // Spec 038 FR-005. Its own state, because it is its own action on its own
-  // revision. `liveRevision` is undefined when nothing is published, which
-  // decides whether the confirmation can honestly reassure the operator that
-  // the overlay stays as it is.
-  const discardFor = useConfirmTarget<{
-    overlayIdentifier: string;
-    name: string;
-    revisionNumber: number;
-    version: number;
-    liveRevision: number | undefined;
-  }>();
+  const confirmations = useRevisionConfirmations();
 
   // Spec 317 (#2751): strikes need a refresh, and a passive tab otherwise
   // never refetches on its own.
@@ -142,19 +108,7 @@ export function OverlaysPage() {
         onRetry={() => refetch()}
       />
 
-      {mutationError !== undefined && (
-        <FaultNotice>
-          {problemDetail(
-            mutationError,
-            isStaleConflict(mutationError) ? CONFLICT_FALLBACK : 'Could not apply that change.',
-          )}{' '}
-          {isConflict(mutationError) && (
-            // Reload, never retry: retrying replays the same stale intent over
-            // whoever wrote in between.
-            <LinkButton onClick={() => void refetch()}>Reload</LinkButton>
-          )}
-        </FaultNotice>
-      )}
+      <RefusalNotice error={mutationError} onReload={() => void refetch()} />
 
       {(isLoading || isFetching) && <p className="text-sm text-fg-muted">Loading…</p>}
 
@@ -222,8 +176,8 @@ export function OverlaysPage() {
                       // ADR-0151 focus-return: refuse a second confirmation
                       // while a mutation on this row is already in flight.
                       if (disabled) return;
-                      discardFor.ask({
-                        overlayIdentifier: chain.overlayIdentifier,
+                      confirmations.discard.ask({
+                        chain: chain.overlayIdentifier,
                         name: chain.name,
                         revisionNumber: draft.revisionNumber,
                         version: chain.version,
@@ -284,8 +238,8 @@ export function OverlaysPage() {
                     unavailable={disabled}
                     onClick={() => {
                       if (disabled) return;
-                      revertFor.ask({
-                        overlayIdentifier: chain.overlayIdentifier,
+                      confirmations.revert.ask({
+                        chain: chain.overlayIdentifier,
                         name: chain.name,
                         revisionNumber: live.revisionNumber,
                         version: chain.version,
@@ -309,8 +263,8 @@ export function OverlaysPage() {
                       // ADR-0151 focus-return: refuse a second confirmation
                       // while a mutation on this row is already in flight.
                       if (disabled) return;
-                      archiveFor.ask({
-                        overlayIdentifier: chain.overlayIdentifier,
+                      confirmations.archive.ask({
+                        chain: chain.overlayIdentifier,
                         name: chain.name,
                         revisionNumber: live.revisionNumber,
                         version: chain.version,
@@ -326,118 +280,23 @@ export function OverlaysPage() {
         })}
       </ul>
 
-      {/*
-        Spec 037 FR-011/FR-012 replaces spec 036's sentence here, same as
-        LayoutsPage and for the same reason: ADR-0121 makes a fully-archived
-        chain recoverable by editing it, so "can never be edited or published
-        again" stopped being true.
-
-        Do not collapse this into "This cannot be undone" — now false in the
-        other direction. What is still true is that the overlay goes out of
-        service and kiosks stop showing it.
-
-        The kiosk consequence differs in kind from a layout's and the wording
-        follows it — an archived overlay is marked unavailable in the cells
-        using it, rather than navigating the kiosk away. Still conditional on
-        Published (spec 036 FR-008).
-      */}
-      <RevisionActionConfirmation
-        subject={
-          archiveFor.target === null
-            ? null
-            : `revision ${archiveFor.target.revisionNumber} of ${archiveFor.target.name}`
-        }
-        onCancel={archiveFor.cancel}
-        pending={archiving}
-        onConfirm={archiveFor.confirm((target) => {
-          track(
-            target.overlayIdentifier,
-            'live',
-            archiveRevision({
-              overlayIdentifier: target.overlayIdentifier,
-              revisionNumber: target.revisionNumber,
-              version: target.version,
-            }),
-          );
-        })}
-      >
-        <p>
-          This takes the overlay out of service. You can bring it back later by editing it, and{' '}
-          <strong>the label is kept</strong>.
-        </p>
-        <p>Kiosks using this overlay will stop showing it.</p>
-      </RevisionActionConfirmation>
-
-      {/*
-        Spec 038 FR-005/FR-006. A DIFFERENT confirmation, not the same one with
-        softer words — the two must not sound alike, because one word doing both
-        jobs is what let this row tell an operator their live overlay was going
-        out of service when it was discarding a draft.
-
-        It must not say "out of service", must not mention kiosks, and must not
-        offer to bring anything back: none of those happen. A discarded draft is
-        gone, and editing afterwards branches a NEW draft from the live revision.
-      */}
-      <RevisionActionConfirmation
-        verb="Discard"
-        subject={
-          discardFor.target === null
-            ? null
-            : `draft revision ${discardFor.target.revisionNumber} of ${discardFor.target.name}`
-        }
-        onCancel={discardFor.cancel}
-        pending={archiving}
-        onConfirm={discardFor.confirm((target) => {
-          track(
-            target.overlayIdentifier,
-            'draft',
-            archiveRevision({
-              overlayIdentifier: target.overlayIdentifier,
-              revisionNumber: target.revisionNumber,
-              version: target.version,
-            }),
-          );
-        })}
-      >
-        <p>
-          This throws away the draft. <strong>The work in it cannot be recovered.</strong>
-        </p>
-        {discardFor.target?.liveRevision !== undefined && (
-          <p>
-            {discardFor.target.name} stays exactly as it is — revision {discardFor.target.liveRevision} is still
-            published and kiosks are unaffected.
-          </p>
-        )}
-      </RevisionActionConfirmation>
-
-      {/* Revert raises the same archived event as Archive, so kiosks stop showing the overlay the same way. */}
-      <RevisionActionConfirmation
-        verb="Revert"
-        subject={
-          revertFor.target === null ? null : `revision ${revertFor.target.revisionNumber} of ${revertFor.target.name}`
-        }
-        onCancel={revertFor.cancel}
-        pending={reverting}
-        onConfirm={revertFor.confirm((target) => {
-          track(
-            target.overlayIdentifier,
-            'live',
-            revertRevision({
-              overlayIdentifier: target.overlayIdentifier,
-              revisionNumber: target.revisionNumber,
-              version: target.version,
-            }),
-          );
-        })}
-      >
-        <p>
-          This takes the overlay out of service until a draft is published. Revision {revertFor.target?.revisionNumber}{' '}
-          becomes a draft, and <strong>the label is kept</strong>.
-        </p>
-        <p>Kiosks using this overlay will stop showing it.</p>
-      </RevisionActionConfirmation>
+      <RevisionConfirmations
+        confirmations={confirmations}
+        noun="overlay"
+        kept="the label is kept"
+        kioskConsequence="Kiosks using this overlay will stop showing it."
+        archiving={archiving}
+        reverting={reverting}
+        onArchive={(target) => track(target.chain, 'live', archiveRevision(revisionOf(target)))}
+        onDiscard={(target) => track(target.chain, 'draft', archiveRevision(revisionOf(target)))}
+        onRevert={(target) => track(target.chain, 'live', revertRevision(revisionOf(target)))}
+      />
     </section>
   );
+}
+
+function revisionOf({ chain, revisionNumber, version }: RevisionTarget) {
+  return { overlayIdentifier: chain, revisionNumber, version };
 }
 
 function containsRevisionIn(chain: Overlay, state: OverlayRevisionState): boolean {
