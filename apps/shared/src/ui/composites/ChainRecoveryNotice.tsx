@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '../primitives/ConfirmDialog';
 import { LinkButton } from '../primitives/LinkButton';
 
 export interface ChainRecoveryNoticeProps {
@@ -14,6 +15,10 @@ export interface ChainRecoveryNoticeProps {
   backendError: string | null;
   /** Whether the submit-refused banner offers a Reload control. */
   offerReload: boolean;
+  /** Starts the re-read when the operator chose Reload. Defaults to `onReRead`. */
+  onReload?: () => void;
+  /** Asked on a Reload click: whether going through with it throws away edits the operator has not saved. */
+  reloadDiscardsEdits?: () => boolean;
   /** Called once, when a re-read the operator started with Retry succeeds. Never called for Reload (FR-008). */
   onReadRecovered: () => void;
   /** Whether Save can be used once the read succeeds; when `false` the announcement does not promise it. Defaults to `true`. */
@@ -61,11 +66,14 @@ export function ChainRecoveryNotice({
   onReRead,
   backendError,
   offerReload,
+  onReload = onReRead,
+  reloadDiscardsEdits,
   onReadRecovered,
   saveAvailable = true,
 }: ChainRecoveryNoticeProps) {
   const [origin, setOrigin] = useState<RecoveryOrigin | null>(null);
   const [announcement, setAnnouncement] = useState({ text: '', token: 0 });
+  const [confirmingReload, setConfirmingReload] = useState(false);
   // Bumped only when Retry's own re-read is refused a *second* (or later)
   // time — the `key` that forces the alert `<p>` below to genuinely
   // remount rather than merely flip its `role` attribute (blocker 1,
@@ -297,7 +305,14 @@ export function ChainRecoveryNotice({
     // consecutive successful undos both write 'Undone' with nothing
     // between them).
     setAnnouncement((previous) => ({ text: reReadingAnnouncement(noun), token: previous.token + 1 }));
-    onReRead();
+    if (kind === 'reload') onReload();
+    else onReRead();
+  }
+
+  function requestReload() {
+    if (reReading) return;
+    if (reloadDiscardsEdits?.() === true) setConfirmingReload(true);
+    else activate('reload');
   }
 
   // `origin !== 'reload'` (blocker 2, phase-6 review): without it, a
@@ -384,16 +399,26 @@ export function ChainRecoveryNotice({
             // `backendError` but the dialog's close effect, so it stays
             // mounted and focused through its own re-read, success or
             // failure alike (FR-008, blocker 2).
-            <LinkButton
-              className="aria-disabled:cursor-progress"
-              aria-disabled={reReading}
-              onClick={() => activate('reload')}
-            >
+            <LinkButton className="aria-disabled:cursor-progress" aria-disabled={reReading} onClick={requestReload}>
               Reload
             </LinkButton>
           )}
         </p>
       )}
+      <ConfirmDialog
+        open={confirmingReload}
+        onOpenChange={setConfirmingReload}
+        title={`Reload this ${noun}?`}
+        confirmLabel="Discard and reload"
+        cancelLabel="Keep editing"
+        onConfirm={() => {
+          setConfirmingReload(false);
+          activate('reload');
+        }}
+      >
+        <p>Someone else saved this draft while you were editing. Reloading shows their version.</p>
+        <p>Your unsaved changes will be lost.</p>
+      </ConfirmDialog>
     </>
   );
 }

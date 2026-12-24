@@ -46,6 +46,7 @@ export function useOverlayDraftFormState(
     handleSubmit,
     formState: { errors },
     reset,
+    getValues,
   } = useForm<CreateOverlayDraftInput>({
     resolver: zodResolver(createOverlayDraftSchema),
     defaultValues,
@@ -64,5 +65,23 @@ export function useOverlayDraftFormState(
   useEffect(() => {
     reset(defaultValues);
   }, [defaultValues, reset]);
-  return { control, register, handleSubmit, errors, reset, defaultValues, fields, append, move, remove, elements };
+
+  function hasUnsavedChanges() {
+    return JSON.stringify(getValues('elements')) !== JSON.stringify(defaultValues.elements);
+  }
+
+  return {
+    control,
+    register,
+    handleSubmit,
+    errors,
+    reset,
+    defaultValues,
+    fields,
+    append,
+    move,
+    remove,
+    elements,
+    hasUnsavedChanges,
+  };
 }

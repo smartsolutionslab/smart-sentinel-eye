@@ -26,6 +26,8 @@ import { OverlapStatus } from './overlayDraftForm/OverlapStatus';
 import { TextErrorAlert } from './overlayDraftForm/TextErrorAlert';
 import { useSaveGate } from './overlayDraftForm/useSaveGate';
 import { useUnmountMutationReset } from './overlayDraftForm/useUnmountMutationReset';
+import { useStoredDraft } from '../useStoredDraft';
+import { useMemo } from 'react';
 import { Controller } from 'react-hook-form';
 
 export type { OverlayEditTarget };
@@ -60,6 +62,10 @@ export interface OverlayDraftFormProps {
   backdropCameraIdentifier?: string;
   /** Spec 466. Told the live element set after every edit, so a host can show it before it is saved. */
   onElementsChange?: (elements: OverlayElement[]) => void;
+}
+
+function isSameElements(left: OverlayElement[], right: OverlayElement[]): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 
 /** Phase-6 should-fix 4 (#2350) — `readOnly`'s `OverlayEditor.onChange` override. */
@@ -115,6 +121,22 @@ export function OverlayDraftForm({
   const [editDraftOverlayRevision, editState] = useEditDraftOverlayRevisionMutation();
 
   const { currentChain, chainFailed, chainFetching, refetchChain } = useDraftChain(editTarget?.overlayIdentifier);
+  const storedRevision = currentChain?.revisions?.find(
+    (revision) => revision.revisionNumber === editTarget?.revisionNumber && revision.state === 'Draft',
+  );
+  const { draft, baseVersion, replaced, adoptNextRead } = useStoredDraft({
+    draftKey: editTarget && `${editTarget.overlayIdentifier}/${editTarget.revisionNumber}`,
+    seed: editTarget?.elements,
+    stored: storedRevision?.elements,
+    version: currentChain?.version,
+    reading: chainFetching,
+    readFailed: chainFailed,
+    isSame: isSameElements,
+  });
+  const shownTarget = useMemo(
+    () => (editTarget === undefined || draft === undefined ? editTarget : { ...editTarget, elements: draft }),
+    [editTarget, draft],
+  );
   const { isLoading, error } = isEdit ? editState : createState;
 
   // `auth?.`: this form is exercised in tests with no `<AuthProvider>`, where `useAuth()` returns undefined.
@@ -123,8 +145,20 @@ export function OverlayDraftForm({
 
   useUnmountMutationReset(createState, editState);
 
-  const { control, register, handleSubmit, errors, reset, defaultValues, fields, append, move, remove, elements } =
-    useOverlayDraftFormState(editTarget, onElementsChange);
+  const {
+    control,
+    register,
+    handleSubmit,
+    errors,
+    reset,
+    defaultValues,
+    fields,
+    append,
+    move,
+    remove,
+    elements,
+    hasUnsavedChanges,
+  } = useOverlayDraftFormState(shownTarget, onElementsChange);
   const {
     selectedIndex,
     selectedId,
@@ -149,12 +183,12 @@ export function OverlayDraftForm({
       // itself was natively `disabled`, so this really was unreachable
       // through the UI; now the button is `aria-disabled` (clickable) and
       // the form's submit guard is the one that actually keeps this
-      // unreached — this still narrows `currentChain` for the `.version`
-      // read below, and stays as a second line of defence rather than
+      // unreached — this still narrows `baseVersion` for the request
+      // below, and stays as a second line of defence rather than
       // trusting the caller. Not the silent no-op `LayoutEditorDialog.tsx:183`
       // uses, which this deliberately does not copy (that button gives no
       // explanation at all).
-      if (currentChain === undefined) return;
+      if (baseVersion === undefined) return;
       // FR-018: the whole set, all N elements — not just the one the form
       // shows. `ReplaceElements`/FR-006 make an edit a wholesale replacement,
       // so sending only the one element the editor shows would silently
@@ -162,7 +196,7 @@ export function OverlayDraftForm({
       const result = await editDraftOverlayRevision({
         overlayIdentifier: editTarget.overlayIdentifier,
         revisionNumber: editTarget.revisionNumber,
-        version: currentChain.version,
+        version: baseVersion,
         elements: input.elements,
       });
       if (!('error' in result)) {
@@ -274,8 +308,13 @@ export function OverlayDraftForm({
         onReRead={() => void refetchChain()}
         backendError={backendError}
         offerReload={offerReload}
+        reloadDiscardsEdits={() => replaced && hasUnsavedChanges()}
+        onReload={() => {
+          if (replaced || !hasUnsavedChanges()) adoptNextRead();
+          void refetchChain();
+        }}
         onReadRecovered={() => saveRef.current?.focus()}
-        saveAvailable={!saveBlocked}
+        saveAvailable={!saveBlocked && !replaced}
       />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>

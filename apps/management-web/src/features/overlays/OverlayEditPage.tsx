@@ -84,10 +84,10 @@ export function OverlayEditPage() {
 
   // plan.md step 4, "Seed once": captured from the first `currentData` that
   // resolves to a Draft revision, and never overwritten again while this
-  // key is current — a later read (Retry, a conflict's own refetch) only
-  // ever updates `currentChain`/the If-Match version inside
-  // `OverlayDraftForm` itself, never this seed, which is what keeps an
-  // in-progress edit from being wiped by a background refetch.
+  // key is current — a later read (Retry, a conflict's own refetch)
+  // never touches this seed, which is what keeps an in-progress edit from
+  // being wiped by a background refetch. The version a save sends, and the
+  // draft a Reload adopts, belong to `useStoredDraft` in `OverlayDraftForm`.
   //
   // `useState` + a synchronous reset during render — React's own documented
   // "adjusting state when a prop changes" pattern — not a ref: this project's
