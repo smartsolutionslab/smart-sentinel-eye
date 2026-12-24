@@ -1,10 +1,11 @@
 import { useGetWallQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useParams } from 'react-router-dom';
 import { LayoutGrid } from '../cell/LayoutGrid';
+import { FullScreen } from '../FullScreen';
 import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
 
 interface Showing {
@@ -181,14 +182,5 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
       onUnavailable={stayOnWall}
       headerTitle={data.name}
     />
-  );
-}
-
-function FullScreen({ message, action }: { message: string; action?: ReactNode }) {
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-base p-8 text-center">
-      <p className="text-lg">{message}</p>
-      {action}
-    </main>
   );
 }
