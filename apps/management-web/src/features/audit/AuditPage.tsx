@@ -248,7 +248,8 @@ export function AuditPage() {
           onClick={() => {
             // ADR-0151: without this, activating Next on the terminal page
             // sets cursor: undefined — the FIRST page, not a no-op.
-            if (onTerminalPage) return;
+            // While a search is loading, `data` still holds the previous search's cursor.
+            if (nextUnavailable) return;
             setApplied((current: SearchAuditInput) => ({ ...current, cursor: data?.nextCursor ?? undefined }));
             setSelected(null);
           }}
