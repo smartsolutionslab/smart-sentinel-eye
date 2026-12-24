@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import type { CameraSummary } from '@smart-sentinel-eye/shared/api/cameras.api';
+import type { PublishedOverlay } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { GridDesigner } from './GridDesigner';
 import { buildCells, type GridDesignerValue } from './gridDesignerModel';
 
@@ -242,5 +243,39 @@ describe('GridDesigner — an empty list under a filter is not an empty fab', ()
     const select = screen.getByLabelText(/^Camera$/i);
 
     expect(within(select).getByRole('option', { name: /no cameras in this fab/i })).toBeInTheDocument();
+  });
+});
+
+describe('GridDesigner — a tile keeps showing the overlay it holds', () => {
+  const OVERLAY = '44444444-4444-4444-4444-444444444444';
+  const published = { overlayIdentifier: OVERLAY, name: 'Line 3 label' } as PublishedOverlay;
+
+  function OverlayHarness({ overlays, loading = false }: { overlays: PublishedOverlay[]; loading?: boolean }) {
+    const cells = buildCells(1, 1);
+    cells[0]!.overlayIdentifier = OVERLAY;
+    const form = useForm<GridDesignerValue>({
+      defaultValues: { name: 'wall', grid: { rows: 1, cols: 1 }, cells },
+    });
+
+    return (
+      <GridDesigner form={form} cameras={[]} overlays={overlays} camerasLoading={false} overlaysLoading={loading} />
+    );
+  }
+
+  it('Shows it once the overlay list arrives after the designer was opened', () => {
+    const { rerender } = render(<OverlayHarness overlays={[]} loading />);
+
+    rerender(<OverlayHarness overlays={[published]} />);
+
+    expect(screen.getByLabelText(/^Overlay$/i)).toHaveDisplayValue('Line 3 label');
+  });
+
+  it('Does not show an overlay that is no longer offered as no overlay', () => {
+    render(<OverlayHarness overlays={[]} />);
+
+    const select = screen.getByLabelText(/^Overlay$/i);
+
+    expect(select).toHaveValue(OVERLAY);
+    expect(select).toHaveDisplayValue(/not in the published list/i);
   });
 });
