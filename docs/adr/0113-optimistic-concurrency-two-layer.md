@@ -3,7 +3,7 @@
 **Status:** **Accepted** (amends ADR-0043)
 **Date:** 2026-08-01
 **Supersedes:** ADR-0043 in part (three specific points, below)
-**Amended by:** ADR-0182 (accepted 2026-10-22) — a terminal, idempotent, fixed-transition message write that reloads on each attempt may retry a lost race; everything else keeps the prohibition below. ADR-0196 — a second named write, the stream re-point, whose aggregate refuses an older change.
+**Amended by:** ADR-0182 (accepted 2026-10-22) — a terminal, idempotent, fixed-transition message write that reloads on each attempt may retry a lost race; everything else keeps the prohibition below. ADR-0196 (accepted 2026-12-24) — a second named write, the stream re-point, whose aggregate refuses an older change.
 **Superseded by:** —
 
 ## Context
