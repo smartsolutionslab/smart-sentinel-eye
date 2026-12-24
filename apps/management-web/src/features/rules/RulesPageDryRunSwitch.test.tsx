@@ -5,11 +5,11 @@ import { useState } from 'react';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
 
-function rule(name: string) {
+function rule(name: string, fab = 'munich') {
   return {
-    ruleIdentifier: `id-${name}`,
+    ruleIdentifier: `id-${fab}-${name}`,
     version: 0,
-    fab: 'munich',
+    fab,
     name,
     triggerSource: 'plc',
     triggerKind: 'PlcCycleStart',
@@ -46,7 +46,7 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 vi.mock('@smart-sentinel-eye/shared/api/rules.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@smart-sentinel-eye/shared/api/rules.api')>()),
   useListRulesQuery: () => ({
-    data: [rule('first-rule'), rule('second-rule')],
+    data: [rule('first-rule'), rule('second-rule'), rule('first-rule', 'berlin')],
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -88,5 +88,22 @@ describe('RulesPage - switching the dry run between rules', () => {
 
     expect(screen.getByTestId('dry-run-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('dry-run-result')).not.toBeInTheDocument();
+  });
+
+  it('Treats a rule of the same name in another fab as a different rule', async () => {
+    const user = userEvent.setup();
+    render(
+      <Provider store={store}>
+        <RulesPage />
+      </Provider>,
+    );
+
+    await user.click(within(screen.getAllByRole('row')[1]!).getByRole('button', { name: 'Dry run' }));
+
+    const berlin = screen.getAllByRole('row')[3]!;
+    await user.click(within(berlin).getByRole('button', { name: 'Dry run' }));
+
+    expect(screen.getByTestId('dry-run-panel')).toBeInTheDocument();
+    expect(within(berlin).getByRole('button', { name: 'Hide dry run' })).toBeInTheDocument();
   });
 });
