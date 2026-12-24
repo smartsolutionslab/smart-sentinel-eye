@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
-import { useAssignedFabs, useClearOnClose, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { createRuleSchema, type CreateRuleInput } from '@smart-sentinel-eye/shared/api/rules.schema';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { Select, type SelectOption } from '@smart-sentinel-eye/shared/ui/primitives/Select';
+import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { FormErrorSummary } from '@smart-sentinel-eye/shared/ui/composites/FormErrorSummary';
 import { AelHelpPanel } from './AelHelpPanel';
@@ -52,20 +53,13 @@ const NEXT_TARGET_OPTION: SelectOption = { value: TARGET_NEXT, label: 'Next scen
 export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
   const [createRule, { isLoading, error, reset: resetMutationState }] = useCreateRuleMutation();
 
-  // An operator in one fab has it inferred and is never asked (ADR-0114); one
-  // in several must choose, because any tie-break would file the rule under a
-  // fab they did not pick. `fabId` is deliberately not part of the form: it
-  // travels as a query parameter, and createRuleSchema mirrors the body.
-  const fabs = useAssignedFabs();
-  const mustChooseFab = fabs.length > 1;
-  const [fabId, setFabId] = useState('');
-  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
-  const [fabError, setFabError] = useState<string | null>(null);
+  // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
+  const fabChoice = useFabChoice(open, 'Choose which fab this rule belongs to.');
   // The fab a SwitchWallScene rule's wall choices are narrowed to (A4): the
   // chosen fab for a multi-fab operator, or the single fab that is inferred
   // for everyone else. Empty until a multi-fab operator picks one, which is
   // exactly when the wall select should offer nothing yet.
-  const currentFab = mustChooseFab ? fabId : (fabs[0] ?? '');
+  const currentFab = fabChoice.mustChoose ? fabChoice.fabId : (fabChoice.fabs[0] ?? '');
 
   const {
     register,
@@ -85,8 +79,6 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
   useClearOnClose(open, () => {
     resetMutationState();
     reset(DEFAULT_INPUT);
-    setFabId('');
-    setFabError(null);
   });
 
   // The action tag decides which part of the form is live — the same
@@ -144,7 +136,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
   // all), which would make that assertion unreachable rather than true. The
   // placeholder still tells the operator why the list is empty; it is just
   // not paired with `disabled` for this one state.
-  const noFabChosenYet = mustChooseFab && fabId === '';
+  const noFabChosenYet = fabChoice.mustChoose && fabChoice.fabId === '';
   const wallSelectDisabled = wallsLoading;
   const wallPlaceholder = noFabChosenYet
     ? 'Choose a fab first…'
@@ -168,20 +160,12 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
     sceneTarget === 'Next' ? TARGET_NEXT : sceneTarget === 'Layout' ? targetLayoutIdentifier : undefined;
 
   const onSubmit = handleSubmit(async (values) => {
-    if (mustChooseFab && fabId === '') {
-      // Caught here rather than sent: the server answers this with
-      // 400 RULE_FAB_REQUIRED, which is the right answer to the wrong
-      // question when the operator can simply be asked.
-      setFabError('Choose which fab this rule belongs to.');
-      fabSelectRef.current?.focus();
-      return;
-    }
-    setFabError(null);
+    if (!fabChoice.confirm()) return;
 
-    const result = await createRule(mustChooseFab ? { ...values, fabId } : values);
+    const result = await createRule({ ...values, ...fabChoice.fabArgument() });
     if (!('error' in result)) {
       reset(DEFAULT_INPUT);
-      setFabId('');
+      fabChoice.clear();
       onOpenChange(false);
     }
   });
@@ -201,35 +185,16 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
           <Input id="rule-name" placeholder="high-oee-on-fast-cycle" {...register('name')} />
         </FormField>
 
-        {mustChooseFab && (
-          <FormField label="Fab" htmlFor="rule-fab-id" error={fabError ?? undefined}>
-            <select
-              id="rule-fab-id"
-              ref={fabSelectRef}
-              className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
-              value={fabId}
-              onChange={(event) => {
-                setFabId(event.target.value);
-                setFabError(null);
-                // The wall list is narrowed to the chosen fab (A4): a wall
-                // (and the target it named) picked under the previous fab is
-                // not necessarily in the new one's list, and submitting it
-                // unseen is exactly the FR-010(b) silent-drop this guards
-                // against — mirrors the wall-change handler below.
-                setValue('wallIdentifier', undefined);
-                setValue('sceneTarget', undefined);
-                setValue('targetLayoutIdentifier', undefined);
-              }}
-            >
-              <option value="">Choose a fab…</option>
-              {fabs.map((fab) => (
-                <option key={fab} value={fab}>
-                  {fab}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
+        <FabChoiceField
+          id="rule-fab-id"
+          choice={fabChoice}
+          onChosen={() => {
+            // The wall list is narrowed to the chosen fab, so a wall picked under the previous one must not be submitted unseen.
+            setValue('wallIdentifier', undefined);
+            setValue('sceneTarget', undefined);
+            setValue('targetLayoutIdentifier', undefined);
+          }}
+        />
 
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Trigger source" htmlFor="rule-source" error={errors.triggerSource?.message}>
