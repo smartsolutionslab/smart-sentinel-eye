@@ -1,9 +1,9 @@
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListWallsQuery, type Wall } from '@smart-sentinel-eye/shared/api/walls.api';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import type { ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useNavigate } from 'react-router-dom';
+import { FullScreen } from '../FullScreen';
 import { LiveUpdatesBadge } from '../revocation/LiveUpdatesBadge';
 import { useLayoutLifecycle } from '../revocation/useLayoutLifecycle';
 
@@ -122,15 +122,6 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
           </ul>
         </>
       )}
-    </main>
-  );
-}
-
-function FullScreen({ message, action }: { message: string; action?: ReactNode }) {
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-base p-8 text-center">
-      <p className="text-lg">{message}</p>
-      {action}
     </main>
   );
 }

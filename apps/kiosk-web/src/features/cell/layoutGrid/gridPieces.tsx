@@ -1,5 +1,5 @@
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 
 export function EmptyCell({ style }: { style: CSSProperties }) {
   return (
@@ -19,25 +19,6 @@ export function gridPlacementStyle(row: number, col: number, rowSpan: number, co
     gridRow: `${row + 1} / span ${rowSpan}`,
     gridColumn: `${col + 1} / span ${colSpan}`,
   };
-}
-
-export function FullScreen({
-  message,
-  action,
-  header,
-}: {
-  message: string;
-  action?: ReactNode;
-  /** A `WallHeader` to keep visible through this placeholder (see `wallHeader` in `LayoutGrid`). */
-  header?: ReactNode;
-}) {
-  return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-base p-8 text-center">
-      {header}
-      <p className="text-lg">{message}</p>
-      {action}
-    </main>
-  );
 }
 
 /** The persistent title bar; `onBack` renders the "Back" button (CellPage only — a wall page offers no way to leave, PD-6). */
