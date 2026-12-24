@@ -34,6 +34,8 @@ const EMPTY_DRAFT: FilterDraft = {
   until: '',
 };
 
+const TEXT_FIELDS = ['fabId', 'eventKind', 'resourceKind', 'actorUsername'] as const;
+
 /**
  * A `datetime-local` input reports a bare wall clock (`2026-09-17T08:00`) with
  * no UTC offset. Sent verbatim it is resolved in the *server's* zone — UTC in a
@@ -52,10 +54,10 @@ function toInstant(wallClock: string): string | undefined {
 
 function toQuery(draft: FilterDraft): SearchAuditInput {
   const query: SearchAuditInput = { pageSize: PAGE_SIZE };
-  if (draft.fabId !== '') query.fabId = draft.fabId;
-  if (draft.eventKind !== '') query.eventKind = draft.eventKind;
-  if (draft.resourceKind !== '') query.resourceKind = draft.resourceKind;
-  if (draft.actorUsername !== '') query.actorUsername = draft.actorUsername;
+  for (const field of TEXT_FIELDS) {
+    const text = draft[field].trim();
+    if (text !== '') query[field] = text;
+  }
   if (draft.since !== '') query.since = toInstant(draft.since);
   if (draft.until !== '') query.until = toInstant(draft.until);
   return query;

@@ -237,6 +237,21 @@ describe('AuditPage', () => {
     );
   });
 
+  it('Drops the spaces around a pasted filter, and a filter of nothing but spaces', async () => {
+    const user = userEvent.setup();
+    searchMock.mockReturnValue(result([]));
+
+    renderPage();
+    await user.type(screen.getByLabelText('Actor'), ' admin@munich.test ');
+    await user.type(screen.getByLabelText('Event kind'), '   ');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(searchMock).toHaveBeenLastCalledWith(
+      { pageSize: 50, actorUsername: 'admin@munich.test' },
+      expect.anything(),
+    );
+  });
+
   it('The date filters name the clock they are interpreted in', () => {
     searchMock.mockReturnValue(result([]));
     renderPage();
