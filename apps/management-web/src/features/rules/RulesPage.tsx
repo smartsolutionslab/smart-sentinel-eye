@@ -11,20 +11,13 @@ import {
 } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
-import {
-  CONFLICT_FALLBACK,
-  isConflict,
-  isStaleConflict,
-  problemDetail,
-} from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { LinkButton } from '@smart-sentinel-eye/shared/ui/primitives/LinkButton';
 import { Badge, type BadgeTone } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
-import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { RuleDialog } from './RuleDialog';
 import { latestRefusal } from '../latestRefusal';
+import { RefusalNotice } from '../RefusalNotice';
 import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
 import { PageHeading } from '../PageHeading';
 import { StateFilter } from '../StateFilter';
@@ -203,19 +196,7 @@ export function RulesPage() {
 
       <StateFilter options={STATE_FILTERS} value={stateFilter} onChange={setStateFilter} />
 
-      {mutationError !== undefined && (
-        <FaultNotice>
-          {problemDetail(
-            mutationError,
-            isStaleConflict(mutationError) ? CONFLICT_FALLBACK : 'Could not apply that change.',
-          )}{' '}
-          {isConflict(mutationError) && (
-            // Reload, never retry: retrying replays the same stale intent over
-            // whoever wrote in between.
-            <LinkButton onClick={() => void refetch()}>Reload</LinkButton>
-          )}
-        </FaultNotice>
-      )}
+      <RefusalNotice error={mutationError} onReload={() => void refetch()} />
 
       <RetryBanner
         failed={error !== undefined}
