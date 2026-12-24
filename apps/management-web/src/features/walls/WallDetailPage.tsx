@@ -3,8 +3,9 @@ import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api'
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
+import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useDispatch } from 'react-redux';
 import { useParams } from 'react-router-dom';
@@ -32,7 +33,14 @@ export function WallDetailPage() {
   const { wallIdentifier = '' } = useParams<{ wallIdentifier: string }>();
   const auth = useAuth();
   const dispatch = useDispatch<AppDispatch>();
-  const { data: wall, isLoading, error, refetch } = useGetWallQuery(wallIdentifier, { skip: wallIdentifier === '' });
+  const headingRef = useRef<ComponentRef<'h1'>>(null);
+  const {
+    data: wall,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetWallQuery(wallIdentifier, { skip: wallIdentifier === '' });
   const [switchWallScene, switchState] = useSwitchWallSceneMutation();
   const { data: layoutsData } = useListLayoutsQuery('Published');
 
@@ -113,7 +121,7 @@ export function WallDetailPage() {
   if (isLoading) {
     return <p className="p-6 text-sm text-fg-muted">Loading…</p>;
   }
-  if (error !== undefined || wall === undefined) {
+  if (wall === undefined) {
     return <p className="p-6 text-sm text-accent-fault">Could not load this wall.</p>;
   }
 
@@ -125,7 +133,9 @@ export function WallDetailPage() {
   return (
     <section className="p-6">
       <header className="mb-2 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{wall.name}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
+          {wall.name}
+        </h1>
         <Button
           unavailable={switchState.isLoading}
           onClick={() => {
@@ -136,6 +146,14 @@ export function WallDetailPage() {
           Next
         </Button>
       </header>
+
+      <RetryBanner
+        failed={error !== undefined}
+        retrying={isFetching}
+        onRecovered={() => headingRef.current?.focus()}
+        message="Could not refresh this wall."
+        onRetry={() => refetch()}
+      />
 
       <p data-testid="wall-showing" className="mb-4 text-sm text-fg-muted">
         Showing: {nameFor(wall.showing)}
