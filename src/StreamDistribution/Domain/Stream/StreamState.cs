@@ -9,9 +9,9 @@ namespace SmartSentinelEye.StreamDistribution.Domain.Stream;
 ///   Provisioning -> Healthy (first frame decoded)
 ///   Provisioning -> Degraded (no frame within ~10 s)
 ///   Healthy      -> Degraded (10 s without a frame)
-///   Degraded     -> Healthy  (3 consecutive frames)
+///   Degraded     -> Healthy  (one ready observation)
 ///   Degraded     -> Offline  (5 min stuck in Degraded)
-///   Offline      -> Healthy  (3 consecutive frames)
+///   Offline      -> Healthy  (one ready observation)
 ///   any          -> Retired  (its camera was retired; spec 028 FR-008)
 ///
 /// <para>
