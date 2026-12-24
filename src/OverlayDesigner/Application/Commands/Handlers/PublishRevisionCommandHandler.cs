@@ -32,7 +32,7 @@ public sealed class PublishRevisionCommandHandler(
         // on top of stale intent.
         if (overlay.Version != expectedVersion)
         {
-            return Failure(PublishRevisionFailures.OverlayRevisionStale(overlayIdentifier.Value, expectedVersion, overlay.Version));
+            return Failure(PublishRevisionFailures.OverlayRevisionStale(overlay.Name.Value, expectedVersion, overlay.Version));
         }
         var revision = overlay.Revisions.SingleOrDefault(candidate => candidate.Number == revisionNumber);
         if (revision is null)

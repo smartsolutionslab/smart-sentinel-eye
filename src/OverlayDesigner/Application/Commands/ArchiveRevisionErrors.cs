@@ -23,10 +23,10 @@ public abstract record ArchiveRevisionError(string Code, string Message, HttpSta
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record OverlayRevisionStale(Guid Overlay, int ExpectedVersion, int ActualVersion)
+    public sealed record OverlayRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : ArchiveRevisionError(
             "OVERLAY_REVISION_STALE",
-            $"Overlay {Overlay} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Overlay '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -44,6 +44,6 @@ public static class ArchiveRevisionFailures
     public static ArchiveRevisionError OverlayRevisionNotFound(Guid overlay, int revisionNumber) =>
         new ArchiveRevisionError.OverlayRevisionNotFound(overlay, revisionNumber);
 
-    public static ArchiveRevisionError OverlayRevisionStale(Guid overlay, int expectedVersion, int actualVersion) =>
-        new ArchiveRevisionError.OverlayRevisionStale(overlay, expectedVersion, actualVersion);
+    public static ArchiveRevisionError OverlayRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new ArchiveRevisionError.OverlayRevisionStale(name, expectedVersion, actualVersion);
 }

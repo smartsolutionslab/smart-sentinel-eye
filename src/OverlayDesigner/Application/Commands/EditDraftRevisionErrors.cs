@@ -30,10 +30,10 @@ public abstract record EditDraftRevisionError(string Code, string Message, HttpS
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record OverlayRevisionStale(Guid Overlay, int ExpectedVersion, int ActualVersion)
+    public sealed record OverlayRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : EditDraftRevisionError(
             "OVERLAY_REVISION_STALE",
-            $"Overlay {Overlay} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Overlay '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 
     /// <summary>Spec 150 FR-003 — a revision must carry at least one label.</summary>
@@ -68,8 +68,8 @@ public static class EditDraftRevisionFailures
     public static EditDraftRevisionError NotADraft(string fromState) =>
         new EditDraftRevisionError.NotADraft(fromState);
 
-    public static EditDraftRevisionError OverlayRevisionStale(Guid overlay, int expectedVersion, int actualVersion) =>
-        new EditDraftRevisionError.OverlayRevisionStale(overlay, expectedVersion, actualVersion);
+    public static EditDraftRevisionError OverlayRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new EditDraftRevisionError.OverlayRevisionStale(name, expectedVersion, actualVersion);
 
     public static EditDraftRevisionError EmptyElementSet() =>
         new EditDraftRevisionError.EmptyElementSet();

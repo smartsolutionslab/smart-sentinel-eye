@@ -13,15 +13,15 @@ public class LayoutRevisionStaleErrorTests
 {
     private const string ExpectedCode = "LAYOUT_REVISION_STALE";
 
-    private static readonly Guid Layout = Guid.CreateVersion7();
+    private const string Name = "Main wall";
 
     private static ApiError[] EveryStaleCase() =>
     [
-        new PublishRevisionError.LayoutRevisionStale(Layout, 3, 4),
-        new ArchiveRevisionError.LayoutRevisionStale(Layout, 3, 4),
-        new BranchDraftRevisionError.LayoutRevisionStale(Layout, 3, 4),
-        new EditDraftRevisionError.LayoutRevisionStale(Layout, 3, 4),
-        new RevertRevisionError.LayoutRevisionStale(Layout, 3, 4),
+        new PublishRevisionError.LayoutRevisionStale(Name, 3, 4),
+        new ArchiveRevisionError.LayoutRevisionStale(Name, 3, 4),
+        new BranchDraftRevisionError.LayoutRevisionStale(Name, 3, 4),
+        new EditDraftRevisionError.LayoutRevisionStale(Name, 3, 4),
+        new RevertRevisionError.LayoutRevisionStale(Name, 3, 4),
     ];
 
     [Fact]

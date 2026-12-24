@@ -59,10 +59,10 @@ public abstract record BranchDraftRevisionError(string Code, string Message, Htt
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record LayoutRevisionStale(Guid Layout, int ExpectedVersion, int ActualVersion)
+    public sealed record LayoutRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : BranchDraftRevisionError(
             "LAYOUT_REVISION_STALE",
-            $"Layout {Layout} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Layout '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -83,6 +83,6 @@ public static class BranchDraftRevisionFailures
     public static BranchDraftRevisionError LayoutNameTaken(Guid layout, string name, string fab) =>
         new BranchDraftRevisionError.LayoutNameTaken(layout, name, fab);
 
-    public static BranchDraftRevisionError LayoutRevisionStale(Guid layout, int expectedVersion, int actualVersion) =>
-        new BranchDraftRevisionError.LayoutRevisionStale(layout, expectedVersion, actualVersion);
+    public static BranchDraftRevisionError LayoutRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new BranchDraftRevisionError.LayoutRevisionStale(name, expectedVersion, actualVersion);
 }

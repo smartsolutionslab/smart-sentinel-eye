@@ -325,7 +325,7 @@ public class OverlayDraftEndpointCharacterisationTests
 
         response.Status.ShouldBe(409);
         response.Body.ShouldBe(
-            $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"OVERLAY_REVISION_STALE","status":409,"detail":"Overlay {{existing.Id.Value}} has changed since version 5 (now 0). Re-read it and reapply the change."}""");
+            $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"OVERLAY_REVISION_STALE","status":409,"detail":"Overlay '{{existing.Name.Value}}' has changed since version 5 (now 0). Re-read it and reapply the change."}""");
         host.Overlays.Verify(overlays => overlays.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 

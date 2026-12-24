@@ -329,7 +329,7 @@ public class LayoutEndpointCharacterisationTests
         var response = await Revision(host, command, layout.Id.Value, "1", Caller(CallerFabs), ifMatch: "5");
 
         response.Status.ShouldBe(409);
-        response.Body.ShouldBe(Stale(layout.Id.Value));
+        response.Body.ShouldBe(Stale(layout.Name.Value));
         host.Layouts.Verify(layouts => layouts.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -455,7 +455,7 @@ public class LayoutEndpointCharacterisationTests
         var response = await Patch(host, layout.Id.Value, "1", Json(ValidEdit()), Caller(CallerFabs), ifMatch: "5");
 
         response.Status.ShouldBe(409);
-        response.Body.ShouldBe(Stale(layout.Id.Value));
+        response.Body.ShouldBe(Stale(layout.Name.Value));
     }
 
     [Fact]
@@ -503,8 +503,8 @@ public class LayoutEndpointCharacterisationTests
     private static string RevisionNotFound(Guid identifier) =>
         $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"LAYOUT_REVISION_NOT_FOUND","status":404,"detail":"Layout {{identifier}} has no revision 7."}""";
 
-    private static string Stale(Guid identifier) =>
-        $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"LAYOUT_REVISION_STALE","status":409,"detail":"Layout {{identifier}} has changed since version 5 (now 0). Re-read it and reapply the change."}""";
+    private static string Stale(string name) =>
+        $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"LAYOUT_REVISION_STALE","status":409,"detail":"Layout '{{name}}' has changed since version 5 (now 0). Re-read it and reapply the change."}""";
 
     private static string InvalidInput(string detail) =>
         $$"""{"type":"{{BadRequestType}}","title":"LAYOUT_INVALID_INPUT","status":400,"detail":"{{detail}}"}""";

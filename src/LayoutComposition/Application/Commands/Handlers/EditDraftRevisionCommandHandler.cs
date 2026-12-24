@@ -88,7 +88,7 @@ public sealed class EditDraftRevisionCommandHandler(
         if (layout.Version != expectedVersion)
         {
             return Option<EditDraftRevisionError>.Some(
-                EditDraftRevisionFailures.LayoutRevisionStale(layoutIdentifier.Value, expectedVersion, layout.Version));
+                EditDraftRevisionFailures.LayoutRevisionStale(layout.Name.Value, expectedVersion, layout.Version));
         }
 
         var revision = layout.Revisions.SingleOrDefault(candidate => candidate.Number == revisionNumber);

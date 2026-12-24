@@ -31,7 +31,7 @@ public sealed class RevertRevisionCommandHandler(
         // on top of stale intent.
         if (layout.Version != expectedVersion)
         {
-            return Failure(RevertRevisionFailures.LayoutRevisionStale(layoutIdentifier.Value, expectedVersion, layout.Version));
+            return Failure(RevertRevisionFailures.LayoutRevisionStale(layout.Name.Value, expectedVersion, layout.Version));
         }
         var revision = layout.Revisions.SingleOrDefault(candidate => candidate.Number == revisionNumber);
         if (revision is null)

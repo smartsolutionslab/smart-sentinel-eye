@@ -33,7 +33,7 @@ public class StaleVersionRejectionTests
             new PublishRevisionCommand(overlay.Id, OverlayRevisionNumber.One, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, overlay);
         overlay.Revisions.Single().State.ShouldBe(OverlayRevisionState.Draft);
     }
 
@@ -48,7 +48,7 @@ public class StaleVersionRejectionTests
             new ArchiveRevisionCommand(overlay.Id, OverlayRevisionNumber.One, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, overlay);
         overlay.Revisions.Single().State.ShouldBe(OverlayRevisionState.Draft);
     }
 
@@ -64,7 +64,7 @@ public class StaleVersionRejectionTests
             new BranchDraftRevisionCommand(overlay.Id, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, overlay);
         overlay.Revisions.Count.ShouldBe(1);
     }
 
@@ -80,7 +80,7 @@ public class StaleVersionRejectionTests
             new RevertRevisionCommand(overlay.Id, OverlayRevisionNumber.One, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, overlay);
         overlay.Revisions.Single().State.ShouldBe(OverlayRevisionState.Published);
     }
 
@@ -100,7 +100,7 @@ public class StaleVersionRejectionTests
                 Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, overlay);
         overlay.Revisions.Single().Elements.Single().Text!.Value.ShouldBe(originalText);
     }
 
@@ -118,10 +118,12 @@ public class StaleVersionRejectionTests
         result.IsSuccess.ShouldBeTrue();
     }
 
-    private static void ShouldBeStale(bool isFailure, ApiError error)
+    private static void ShouldBeStale(bool isFailure, ApiError error, Overlay overlay)
     {
         isFailure.ShouldBeTrue();
         error.Code.ShouldBe("OVERLAY_REVISION_STALE");
+        error.Message.ShouldBe(
+            $"Overlay '{overlay.Name.Value}' has changed since version {Stale} (now {overlay.Version}). Re-read it and reapply the change.");
     }
 
     private static OperatorIdentifier Editor() => OperatorIdentifier.From(Guid.CreateVersion7());

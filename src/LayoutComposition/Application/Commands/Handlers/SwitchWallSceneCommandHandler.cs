@@ -37,7 +37,7 @@ public sealed class SwitchWallSceneCommandHandler(
         var wall = found.Value;
 
         LayoutIdentifier? namedLayout = target is SceneTarget.Layout layout ? layout.Value : null;
-        var refusal = RefuseBeforeLookup(wall, wallIdentifier, expectedVersion, namedLayout);
+        var refusal = RefuseBeforeLookup(wall, expectedVersion, namedLayout);
         if (refusal.HasValue)
         {
             return Failure(refusal.Value);
@@ -68,14 +68,13 @@ public sealed class SwitchWallSceneCommandHandler(
 
     private static Option<SwitchWallSceneError> RefuseBeforeLookup(
         Wall wall,
-        WallIdentifier wallIdentifier,
         int expectedVersion,
         LayoutIdentifier? namedLayout)
     {
         if (wall.Version != expectedVersion)
         {
             return Option<SwitchWallSceneError>.Some(
-                SwitchWallSceneFailures.Stale(wallIdentifier.Value, expectedVersion, wall.Version));
+                SwitchWallSceneFailures.Stale(wall.Name.Value, expectedVersion, wall.Version));
         }
 
         return namedLayout is { } requested && !wall.Scenes.Contains(requested)

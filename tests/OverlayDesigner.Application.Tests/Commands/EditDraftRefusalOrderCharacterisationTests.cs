@@ -243,7 +243,7 @@ public class EditDraftRefusalOrderCharacterisationTests
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("OVERLAY_REVISION_STALE");
         result.Error.Message.ShouldBe(
-            $"Overlay {overlay.Id.Value} has changed since version 7 (now 0). Re-read it and reapply the change.");
+            $"Overlay '{overlay.Name.Value}' has changed since version 7 (now 0). Re-read it and reapply the change.");
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
     }
 

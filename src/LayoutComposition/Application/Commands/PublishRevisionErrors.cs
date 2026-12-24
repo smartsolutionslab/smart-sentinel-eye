@@ -33,10 +33,10 @@ public abstract record PublishRevisionError(string Code, string Message, HttpSta
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record LayoutRevisionStale(Guid Layout, int ExpectedVersion, int ActualVersion)
+    public sealed record LayoutRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : PublishRevisionError(
             "LAYOUT_REVISION_STALE",
-            $"Layout {Layout} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Layout '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -57,6 +57,6 @@ public static class PublishRevisionFailures
     public static PublishRevisionError InvalidStateTransition(string fromState) =>
         new PublishRevisionError.InvalidStateTransition(fromState);
 
-    public static PublishRevisionError LayoutRevisionStale(Guid layout, int expectedVersion, int actualVersion) =>
-        new PublishRevisionError.LayoutRevisionStale(layout, expectedVersion, actualVersion);
+    public static PublishRevisionError LayoutRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new PublishRevisionError.LayoutRevisionStale(name, expectedVersion, actualVersion);
 }

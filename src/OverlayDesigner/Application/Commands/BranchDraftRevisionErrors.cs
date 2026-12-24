@@ -65,10 +65,10 @@ public abstract record BranchDraftRevisionError(string Code, string Message, Htt
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record OverlayRevisionStale(Guid Overlay, int ExpectedVersion, int ActualVersion)
+    public sealed record OverlayRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : BranchDraftRevisionError(
             "OVERLAY_REVISION_STALE",
-            $"Overlay {Overlay} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Overlay '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -89,6 +89,6 @@ public static class BranchDraftRevisionFailures
     public static BranchDraftRevisionError OverlayNameTaken(Guid overlay, string name) =>
         new BranchDraftRevisionError.OverlayNameTaken(overlay, name);
 
-    public static BranchDraftRevisionError OverlayRevisionStale(Guid overlay, int expectedVersion, int actualVersion) =>
-        new BranchDraftRevisionError.OverlayRevisionStale(overlay, expectedVersion, actualVersion);
+    public static BranchDraftRevisionError OverlayRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new BranchDraftRevisionError.OverlayRevisionStale(name, expectedVersion, actualVersion);
 }
