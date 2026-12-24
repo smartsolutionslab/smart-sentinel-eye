@@ -1,13 +1,13 @@
-import { useAssignedFabs, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateWallMutation, type CreateWallInput } from '@smart-sentinel-eye/shared/api/walls.api';
 import { createWallSchema, MIN_SCENES } from '@smart-sentinel-eye/shared/api/walls.schema';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
+import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef, useState, type ComponentRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { PublishedLayout } from '@smart-sentinel-eye/shared/api/layouts.api';
 
@@ -31,13 +31,8 @@ const EMPTY: CreateWallInput = { name: '', scenes: [] };
 export function WallForm({ onSaved }: WallFormProps) {
   const [createWall, { isLoading, error }] = useCreateWallMutation();
 
-  // An operator in one fab has it inferred; one in several must choose, because the server refuses to guess.
-  // `fabId` is not a form field: it travels on the query string, not in the body.
-  const fabs = useAssignedFabs();
-  const mustChooseFab = fabs.length > 1;
-  const [fabId, setFabId] = useState('');
-  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
-  const [fabError, setFabError] = useState<string | null>(null);
+  // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
+  const fabChoice = useFabChoice(true, 'Choose which fab this wall belongs to.');
   const { data, isLoading: layoutsLoading, isError: layoutsFailed } = useListLayoutsQuery('Published');
   const published = data?.published ?? [];
   const nameFor = (layoutIdentifier: string): string =>
@@ -84,17 +79,12 @@ export function WallForm({ onSaved }: WallFormProps) {
   };
 
   const onSubmit = handleSubmit(async (value) => {
-    if (mustChooseFab && fabId === '') {
-      setFabError('Choose which fab this wall belongs to.');
-      fabSelectRef.current?.focus();
-      return;
-    }
-    setFabError(null);
+    if (!fabChoice.confirm()) return;
 
-    const result = await createWall(mustChooseFab ? { ...value, fabId } : value);
+    const result = await createWall({ ...value, ...fabChoice.fabArgument() });
     if (!('error' in result)) {
       reset(EMPTY);
-      setFabId('');
+      fabChoice.clear();
       onSaved?.(result.data);
     }
   });
@@ -110,27 +100,7 @@ export function WallForm({ onSaved }: WallFormProps) {
         <Input id="wall-name" autoFocus {...register('name')} />
       </FormField>
 
-      {mustChooseFab && (
-        <FormField label="Fab" htmlFor="wall-fab-id" error={fabError ?? undefined}>
-          <select
-            id="wall-fab-id"
-            ref={fabSelectRef}
-            className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
-            value={fabId}
-            onChange={(event) => {
-              setFabId(event.target.value);
-              setFabError(null);
-            }}
-          >
-            <option value="">Choose a fab…</option>
-            {fabs.map((fab) => (
-              <option key={fab} value={fab}>
-                {fab}
-              </option>
-            ))}
-          </select>
-        </FormField>
-      )}
+      <FabChoiceField id="wall-fab-id" choice={fabChoice} />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-fg-primary">Scenes</legend>

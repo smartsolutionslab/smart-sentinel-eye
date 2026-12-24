@@ -7,5 +7,6 @@ export {
   type RevocationSource,
 } from './useRevocationFallback';
 export { useAssignedFabs } from './useAssignedFabs';
+export { useFabChoice, type FabChoice } from './useFabChoice';
 export { useLatestAccessToken } from './useLatestAccessToken';
 export { useClearOnClose, useResetOnOpen, useSubmitGuard } from './useFormDialog';

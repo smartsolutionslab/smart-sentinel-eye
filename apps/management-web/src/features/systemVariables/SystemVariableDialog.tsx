@@ -4,11 +4,12 @@ import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
+import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { FormErrorSummary } from '@smart-sentinel-eye/shared/ui/composites/FormErrorSummary';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useAssignedFabs, useClearOnClose, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 export interface SystemVariableDialogProps {
@@ -24,16 +25,8 @@ const DEFAULT_INPUT: DefineVariableInput = {
 export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialogProps) {
   const [defineVariable, { isLoading, error, reset: resetMutationState }] = useDefineVariableMutation();
 
-  // An operator in one fab has it inferred and is never asked (ADR-0114); one
-  // in several must choose, because any tie-break would file the variable
-  // under a fab they did not pick. `fabId` is deliberately not part of the
-  // form: it travels as a query parameter, and defineVariableSchema mirrors
-  // the body.
-  const fabs = useAssignedFabs();
-  const mustChooseFab = fabs.length > 1;
-  const [fabId, setFabId] = useState('');
-  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
-  const [fabError, setFabError] = useState<string | null>(null);
+  // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
+  const fabChoice = useFabChoice(open, 'Choose which fab this variable belongs to.');
 
   const {
     register,
@@ -51,8 +44,6 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
   useClearOnClose(open, () => {
     resetMutationState();
     reset(DEFAULT_INPUT);
-    setFabId('');
-    setFabError(null);
   });
 
   // As in RuleDialog: react-hook-form's watch() is opaque to React Compiler,
@@ -68,20 +59,12 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
   }, [selectedType, unregister]);
 
   const onSubmit = handleSubmit(async (input) => {
-    if (mustChooseFab && fabId === '') {
-      // Caught here rather than sent: the server answers this with
-      // 400 VARIABLE_FAB_REQUIRED, which is the right answer to the wrong
-      // question when the operator can simply be asked.
-      setFabError('Choose which fab this variable belongs to.');
-      fabSelectRef.current?.focus();
-      return;
-    }
-    setFabError(null);
+    if (!fabChoice.confirm()) return;
 
-    const result = await defineVariable(mustChooseFab ? { ...input, fabId } : input);
+    const result = await defineVariable({ ...input, ...fabChoice.fabArgument() });
     if (!('error' in result)) {
       reset(DEFAULT_INPUT);
-      setFabId('');
+      fabChoice.clear();
       onOpenChange(false);
     }
   });
@@ -113,27 +96,7 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
           <Input id="variable-name" autoFocus {...register('name')} />
         </FormField>
 
-        {mustChooseFab && (
-          <FormField label="Fab" htmlFor="variable-fab-id" error={fabError ?? undefined}>
-            <select
-              id="variable-fab-id"
-              ref={fabSelectRef}
-              className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
-              value={fabId}
-              onChange={(event) => {
-                setFabId(event.target.value);
-                setFabError(null);
-              }}
-            >
-              <option value="">Choose a fab…</option>
-              {fabs.map((fab) => (
-                <option key={fab} value={fab}>
-                  {fab}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
+        <FabChoiceField id="variable-fab-id" choice={fabChoice} />
         <FormField label="Type" htmlFor="variable-type" error={errors.type?.message}>
           <select
             id="variable-type"

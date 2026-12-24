@@ -13,7 +13,7 @@ import {
   type GridDesignerValue,
 } from '../gridDesignerModel';
 import type { LayoutEditTarget } from './layoutEditTarget';
-import type { NewLayoutFab } from './useNewLayoutFab';
+import type { FabChoice } from '@smart-sentinel-eye/shared/hooks';
 
 const EMPTY_CREATE: GridDesignerValue = {
   name: '',
@@ -27,7 +27,7 @@ interface LayoutEditorFormInput {
   seed: LayoutRevision | undefined;
   createLayoutDraft: ReturnType<typeof useCreateLayoutDraftMutation>[0];
   editDraftRevision: ReturnType<typeof useEditDraftRevisionMutation>[0];
-  newLayoutFab: NewLayoutFab;
+  newLayoutFab: FabChoice;
   onOpenChange: (open: boolean) => void;
 }
 

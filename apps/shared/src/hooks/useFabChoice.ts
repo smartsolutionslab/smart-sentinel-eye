@@ -1,9 +1,7 @@
 import { useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { useAssignedFabs } from '@smart-sentinel-eye/shared/hooks';
+import { useAssignedFabs } from './useAssignedFabs';
 
-export const MISSING_FAB_MESSAGE = 'Choose which fab this layout belongs to.';
-
-export interface NewLayoutFab {
+export interface FabChoice {
   fabs: readonly string[];
   mustChoose: boolean;
   fabId: string;
@@ -17,8 +15,11 @@ export interface NewLayoutFab {
   clear: () => void;
 }
 
-// An operator in one fab has it inferred; one in several must choose, because the server refuses to guess.
-export function useNewLayoutFab(open: boolean): NewLayoutFab {
+/**
+ * The fab a new resource is filed under. An operator in one fab has it inferred; one in several must
+ * choose, because the server refuses to guess (ADR-0114). The choice is cleared whenever `open` turns false.
+ */
+export function useFabChoice(open: boolean, missingFabMessage: string): FabChoice {
   const fabs = useAssignedFabs();
   const mustChoose = fabs.length > 1;
   const [fabId, setFabId] = useState('');
@@ -47,7 +48,7 @@ export function useNewLayoutFab(open: boolean): NewLayoutFab {
     },
     confirm: () => {
       if (mustChoose && fabId === '') {
-        setFabError(MISSING_FAB_MESSAGE);
+        setFabError(missingFabMessage);
         fabSelectRef.current?.focus();
         return false;
       }

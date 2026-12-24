@@ -4,10 +4,10 @@ import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
+import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useAssignedFabs, useClearOnClose, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useForm } from 'react-hook-form';
 
 export interface RegisterCameraDialogProps {
@@ -18,15 +18,8 @@ export interface RegisterCameraDialogProps {
 export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialogProps) {
   const [registerCamera, { isLoading, error, reset: resetMutationState }] = useRegisterCameraMutation();
 
-  // An operator in one fab has it inferred and is never asked (ADR-0114); one
-  // in several must choose, because any tie-break would file the camera under
-  // a fab they did not pick. `fabId` is deliberately not part of the form: it
-  // travels as a query parameter, and registerCameraSchema mirrors the body.
-  const fabs = useAssignedFabs();
-  const mustChooseFab = fabs.length > 1;
-  const [fabId, setFabId] = useState('');
-  const fabSelectRef = useRef<ComponentRef<'select'>>(null);
-  const [fabError, setFabError] = useState<string | null>(null);
+  // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
+  const fabChoice = useFabChoice(open, 'Choose which fab this camera belongs to.');
 
   const {
     register,
@@ -38,26 +31,6 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
     defaultValues: { name: '', rtspUrl: '' },
   });
 
-  // fabId/fabError are cleared here, during render, rather than from the
-  // close effect below: this component (unlike RuleDialog/SystemVariableDialog)
-  // never calls react-hook-form's watch(), so nothing makes React Compiler skip
-  // it, and react-hooks/set-state-in-effect flags a raw useState setter reached
-  // from an effect (even indirectly, through a useEffectEvent-wrapped
-  // callback) as a synchronous, cascading-render-inducing setState-in-effect.
-  // Comparing against the last-seen `open` and setting state unconditionally
-  // in the render body is React's own documented fix for exactly this shape —
-  // "Adjusting some state when a prop changes"
-  // (https://react.dev/learn/you-might-not-need-an-effect) — and it sidesteps
-  // the rule instead of suppressing it.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (!open) {
-      setFabId('');
-      setFabError(null);
-    }
-  }
-
   // Runs on every close and once on mount while closed; why it watches `open` and not onOpenChange is in useClearOnClose.
   useClearOnClose(open, () => {
     resetMutationState();
@@ -65,20 +38,12 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
   });
 
   const save = async (input: RegisterCameraInput) => {
-    if (mustChooseFab && fabId === '') {
-      // Caught here rather than sent: the server answers this with
-      // 400 CAMERA_FAB_REQUIRED, which is the right answer to the wrong
-      // question when the operator can simply be asked.
-      setFabError('Choose which fab this camera belongs to.');
-      fabSelectRef.current?.focus();
-      return;
-    }
-    setFabError(null);
+    if (!fabChoice.confirm()) return;
 
-    const result = await registerCamera(mustChooseFab ? { ...input, fabId } : input);
+    const result = await registerCamera({ ...input, ...fabChoice.fabArgument() });
     if (!('error' in result)) {
       reset();
-      setFabId('');
+      fabChoice.clear();
       onOpenChange(false);
     }
   };
@@ -101,27 +66,7 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
           <Input id="register-camera-name" autoFocus {...register('name')} />
         </FormField>
 
-        {mustChooseFab && (
-          <FormField label="Fab" htmlFor="camera-fab-id" error={fabError ?? undefined}>
-            <select
-              id="camera-fab-id"
-              ref={fabSelectRef}
-              className="w-full rounded-md border border-fg-muted/30 bg-transparent p-2 text-sm"
-              value={fabId}
-              onChange={(event) => {
-                setFabId(event.target.value);
-                setFabError(null);
-              }}
-            >
-              <option value="">Choose a fab…</option>
-              {fabs.map((fab) => (
-                <option key={fab} value={fab}>
-                  {fab}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
+        <FabChoiceField id="camera-fab-id" choice={fabChoice} />
         <FormField label="RTSP URL" htmlFor="register-camera-url" error={errors.rtspUrl?.message}>
           <Input id="register-camera-url" placeholder="rtsp://10.0.5.12/h264" {...register('rtspUrl')} />
         </FormField>
