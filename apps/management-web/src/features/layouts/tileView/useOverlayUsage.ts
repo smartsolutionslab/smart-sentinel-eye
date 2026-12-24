@@ -20,7 +20,9 @@ export function useOverlayUsage({ overlayIdentifier, layoutIdentifier, cells }: 
   const { data, isError } = useListLayoutsQuery(undefined);
   if (data === undefined) return { count: null, failed: isError };
 
-  const inOpenLayout = cells.filter((cell) => cell.overlayIdentifier === overlayIdentifier).length;
+  const inOpenLayout = cells.filter(
+    (cell) => cell.cameraIdentifier !== '' && cell.overlayIdentifier === overlayIdentifier,
+  ).length;
   // A draft usually repeats the published revision's tiles, so a layout counts by its fullest open
   // revision rather than by both.
   const elsewhere = data.chains

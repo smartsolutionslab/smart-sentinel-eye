@@ -25,6 +25,11 @@ describe('nearestFirst — the order the stills are taken in', () => {
     const cells = [cell(0, 0, 'a'), cell(0, 1, 'a'), cell(0, 2, 'b')];
     expect(nearestFirst(cells, 0)).toEqual(['a', 'b']);
   });
+
+  it('leaves out a tile that has no camera yet', () => {
+    const cells = [cell(0, 0, 'a'), cell(0, 1, ''), cell(0, 2, 'b')];
+    expect(nearestFirst(cells, 0)).toEqual(['a', 'b']);
+  });
 });
 
 describe('useNeighbourStills — one capture queue for the whole view', () => {

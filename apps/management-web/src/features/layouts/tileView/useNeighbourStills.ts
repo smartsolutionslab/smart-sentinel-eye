@@ -4,7 +4,8 @@ import type { DesignerCell } from '../gridDesignerModel';
 
 /**
  * The cameras to take a still of: the open tile's first, then the others nearest first by the
- * distance between tile middles (ties by row, then column). A camera is named once.
+ * distance between tile middles (ties by row, then column). A camera is named once,
+ * and a tile without one is left out.
  */
 export function nearestFirst(cells: readonly DesignerCell[], openIndex: number): string[] {
   const open = cells[openIndex];
@@ -18,7 +19,9 @@ export function nearestFirst(cells: readonly DesignerCell[], openIndex: number):
       return { cell, distance: (at.row - from.row) ** 2 + (at.col - from.col) ** 2 };
     })
     .sort((a, b) => a.distance - b.distance || a.cell.row - b.cell.row || a.cell.col - b.cell.col);
-  return [...new Set([open, ...others.map((entry) => entry.cell)].map((cell) => cell.cameraIdentifier))];
+  return [...new Set([open, ...others.map((entry) => entry.cell)].map((cell) => cell.cameraIdentifier))].filter(
+    (camera) => camera !== '',
+  );
 }
 
 /**
