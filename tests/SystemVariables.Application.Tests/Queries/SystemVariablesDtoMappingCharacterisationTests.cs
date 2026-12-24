@@ -55,6 +55,25 @@ public class SystemVariablesDtoMappingCharacterisationTests
     }
 
     [Fact]
+    public async Task A_number_is_shown_as_it_was_entered()
+    {
+        var variable = new VariableBuilder()
+            .WithFab("hamburg")
+            .Named("oeeLine1")
+            .OfType(VariableType.Number)
+            .WithInitialValue(new VariableValue.NumberValue(23.4))
+            .DefinedBy(Definer)
+            .At(Created)
+            .Build();
+        GetVariableQueryHandler handler = new(new TestVariableQuerySource([variable]));
+
+        var result = await handler.HandleAsync(
+            new GetVariableQuery([Hamburg], VariableName.From("oeeLine1")), CancellationToken.None);
+
+        result.Value.Value.ShouldBe("23.4");
+    }
+
+    [Fact]
     public async Task A_non_boolean_variable_maps_null_labels()
     {
         var variable = new VariableBuilder()
