@@ -20,19 +20,29 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// <see cref="Changing_an_undeclared_pair_is_404"/> needs a pair that has
 /// <i>never</i> been declared: <c>munich</c> + <c>webhook</c>. That test
 /// never successfully declares it (it asserts 404 on a change attempt), so
-/// the pair stays undeclared afterward. Every other test either restores no
-/// state (it never reaches a successful write), uses
-/// <see cref="EventSourceModeApi.SetAsync"/> (idempotent, safe from any run
-/// in any order), or declares and then restores to discovery in a
-/// <c>finally</c> (<see cref="A_repeated_declare_with_the_same_idempotency_key_replays_the_same_201"/>,
-/// phase 5/6 fix: the pair it originally reserved, <c>dresden</c> +
+/// the pair stays undeclared afterward. Hamburg's pairs are undeclared after
+/// every test (<see cref="DisposeAsync"/>);
+/// <see cref="A_repeated_declare_with_the_same_idempotency_key_replays_the_same_201"/>
+/// undeclares its own dresden pair in a <c>finally</c> (phase 5/6 fix: the pair it originally reserved, <c>dresden</c> +
 /// <c>webhook</c>, was later claimed by an unrelated spec for a real
 /// delivery, so "never declared elsewhere" stopped holding).
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class EventSourceModeIntegrationTests(AspireFixture aspire)
+public class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // A declared source holds or refuses unregistered kinds, which later tests file in hamburg.
+    public async Task DisposeAsync()
+    {
+        using var hamburg = await ClientFor(HamburgOperator);
+        foreach (var source in new[] { "plc", "inference", "manual", "webhook" })
+        {
+            await UndeclareAsync(hamburg, source);
+        }
+    }
+
     [Fact]
     public async Task A_declared_mode_is_listed_back()
     {

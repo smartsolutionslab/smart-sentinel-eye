@@ -93,6 +93,21 @@ public class FixtureRetryPolicyTests
         server.Attempts.ShouldBe(4, "PUT is idempotent under RFC 9110, so the retry must survive the fix.");
     }
 
+    [Fact]
+    public async Task Failures_one_test_provokes_do_not_stop_the_requests_of_the_next()
+    {
+        (var client, var server) = Build();
+
+        // Past the standard breaker's minimum throughput of 100.
+        for (var request = 0; request < 150; request++)
+        {
+            using var refused = await client.PostAsync(
+                "https://x.test/events", new StringContent("{}"), CancellationToken.None);
+        }
+
+        server.Attempts.ShouldBe(150, "every request must reach the service, however many before it failed.");
+    }
+
     private static (HttpClient Client, CountingHandler Server) Build(bool throwInstead = false)
     {
         CountingHandler server = new(throwInstead);
