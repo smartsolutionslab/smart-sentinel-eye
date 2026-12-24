@@ -12,6 +12,7 @@ import { WallDetailPage } from '../features/walls/WallDetailPage';
 import { NotAvailable } from './navigation/NotAvailable';
 import { useNavigation } from './navigation/NavigationProvider';
 import { RemoteSurface } from './navigation/RemoteSurface';
+import { RemoteUnavailable } from './navigation/RemoteUnavailable';
 import { useVisibleEntries } from './navigation/useVisibleEntries';
 import { ShellLayout, SurfaceCrash } from './ShellLayout';
 
@@ -33,8 +34,8 @@ import { ShellLayout, SurfaceCrash } from './ShellLayout';
  * visible — this only changes what renders while that is undetermined, not
  * when the gate passes.
  */
-function Gated({ path, children }: { path: string; children: ReactNode }) {
-  const { status } = useNavigation();
+function Gated({ path, remote, children }: { path: string; remote?: string; children: ReactNode }) {
+  const { status, failedRemotes } = useNavigation();
   const visible = useVisibleEntries();
 
   if (visible.some((entry) => entry.path === path)) {
@@ -43,6 +44,10 @@ function Gated({ path, children }: { path: string; children: ReactNode }) {
 
   if (status === 'loading') {
     return <Loading />;
+  }
+
+  if (remote !== undefined && failedRemotes.has(remote)) {
+    return <RemoteUnavailable />;
   }
 
   return <NotAvailable />;
@@ -57,7 +62,7 @@ function Gated({ path, children }: { path: string; children: ReactNode }) {
  * entry at all it shows the empty-navigation message.
  */
 function FirstVisibleSurface() {
-  const { status } = useNavigation();
+  const { status, failedRemotes } = useNavigation();
   const visible = useVisibleEntries();
 
   if (status === 'loading') {
@@ -68,6 +73,10 @@ function FirstVisibleSurface() {
   const element = first !== undefined ? SURFACE_ELEMENTS[first.path] : undefined;
   if (element !== undefined) {
     return <>{element}</>;
+  }
+
+  if (failedRemotes.size > 0) {
+    return <RemoteUnavailable />;
   }
 
   return <Centered>No surfaces are available to your account.</Centered>;
@@ -158,7 +167,7 @@ export const createAppRouter = () =>
         {
           path: 'cameras/*',
           element: (
-            <Gated path="/cameras">
+            <Gated path="/cameras" remote="cameras">
               <RemoteSurface key="cameras" remote="cameras" />
             </Gated>
           ),
@@ -167,7 +176,7 @@ export const createAppRouter = () =>
         {
           path: 'event-ingestion/*',
           element: (
-            <Gated path="/event-ingestion">
+            <Gated path="/event-ingestion" remote="eventIngestion">
               <RemoteSurface key="eventIngestion" remote="eventIngestion" />
             </Gated>
           ),

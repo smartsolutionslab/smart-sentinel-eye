@@ -14,6 +14,8 @@ interface NavigationContextValue {
   readonly status: 'loading' | 'ready';
   readonly entries: readonly NavEntry[];
   readonly remoteFor: (path: string) => string | undefined;
+  /** Remotes whose manifest was not accepted: what they offer is unknown, not forbidden. */
+  readonly failedRemotes: ReadonlySet<string>;
 }
 
 const NavigationContext = createContext<NavigationContextValue | undefined>(undefined);
@@ -107,6 +109,7 @@ export function NavigationProvider({
   // for — only the one-time fetch loop below needs to run.
   const [entries, setEntries] = useState<readonly NavEntry[]>(shellEntries);
   const [remoteForPath, setRemoteForPath] = useState<ReadonlyMap<string, string>>(new Map());
+  const [failedRemotes, setFailedRemotes] = useState<ReadonlySet<string>>(new Set());
   const [status, setStatus] = useState<'loading' | 'ready'>(() => (remotes.length === 0 ? 'ready' : 'loading'));
 
   useEffect(() => {
@@ -127,20 +130,25 @@ export function NavigationProvider({
       if (cancelled) return;
 
       const acceptedBasePaths: string[] = [];
+      const failed = new Set<string>();
+      const reject = (remote: string, reason: string) => {
+        failed.add(remote);
+        logResilienceEvent('navigation', 'manifest-rejected', { remote, reason });
+      };
 
       for (const { remote, result } of outcomes) {
         if (!result.ok) {
-          logResilienceEvent('navigation', 'manifest-rejected', { remote: remote.name, reason: result.reason });
+          reject(remote.name, result.reason);
           continue;
         }
 
         const { manifest } = result;
 
         if (manifest.remote !== remote.name) {
-          logResilienceEvent('navigation', 'manifest-rejected', {
-            remote: remote.name,
-            reason: `manifest declares remote "${manifest.remote}", which does not match the registered remote "${remote.name}"`,
-          });
+          reject(
+            remote.name,
+            `manifest declares remote "${manifest.remote}", which does not match the registered remote "${remote.name}"`,
+          );
           continue;
         }
 
@@ -149,10 +157,7 @@ export function NavigationProvider({
           acceptedBasePaths.some((basePath) => pathsCollide(basePath, manifest.basePath));
 
         if (collides) {
-          logResilienceEvent('navigation', 'manifest-rejected', {
-            remote: remote.name,
-            reason: `basePath "${manifest.basePath}" collides with an already-accepted entry`,
-          });
+          reject(remote.name, `basePath "${manifest.basePath}" collides with an already-accepted entry`);
           continue;
         }
 
@@ -165,7 +170,8 @@ export function NavigationProvider({
         });
       }
 
-      if (!cancelled) setStatus('ready');
+      setFailedRemotes(failed);
+      setStatus('ready');
     })();
 
     return () => {
@@ -174,8 +180,8 @@ export function NavigationProvider({
   }, [remotes, manifestTimeoutMs]);
 
   const value = useMemo<NavigationContextValue>(
-    () => ({ status, entries, remoteFor: (path: string) => remoteForPath.get(path) }),
-    [status, entries, remoteForPath],
+    () => ({ status, entries, remoteFor: (path: string) => remoteForPath.get(path), failedRemotes }),
+    [status, entries, remoteForPath, failedRemotes],
   );
 
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
