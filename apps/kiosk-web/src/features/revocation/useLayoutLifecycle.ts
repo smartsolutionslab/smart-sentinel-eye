@@ -30,7 +30,7 @@ export interface UseLayoutLifecycleOptions {
   onResolvedOverlayTextChanged?: (message: ResolvedOverlayTextChangedMessage) => void;
   /** Called when an overlay highlight is requested (spec 010 US3). */
   onOverlayHighlightChanged?: (message: OverlayHighlightChangedMessage) => void;
-  /** Called after a successful SignalR reconnect. */
+  /** Called once the hub is connected, first time included: frames from before then were missed. */
   onReconnected?: () => void;
   /**
    * Disable while the user isn't signed in yet. The hub requires
@@ -57,7 +57,7 @@ export interface UseLayoutLifecycleResult {
 /**
  * Subscribes to the LayoutLifecycle SignalR hub for the lifetime of the
  * component. The hub handle owns unbounded (re)connect retries (spec 011
- * FR-006); on every reconnect this hook reconciles the full pushed state
+ * FR-006); on every connect this hook reconciles the full pushed state
  * (FR-008): the Published layout list (covers revocation), the overlay
  * list, every mounted per-overlay query, and the resolved-text snapshots.
  */
@@ -83,6 +83,15 @@ export function useLayoutLifecycle(options: UseLayoutLifecycleOptions): UseLayou
       return undefined;
     }
 
+    const reconcile = () => {
+      dispatch(layoutsApi.util.invalidateTags([{ type: 'LayoutList', id: 'ALL' }]));
+      dispatch(overlaysApi.util.invalidateTags([{ type: 'OverlayList', id: 'ALL' }]));
+      dispatch(overlaysApi.util.invalidateTags(['Overlay']));
+      dispatch(systemVariablesApi.util.invalidateTags([{ type: 'OverlaySnapshot', id: 'ALL' }]));
+      optionsRef.current.onReconnected?.();
+    };
+    let everSettled = false;
+
     const hub = createLayoutHubClient(
       {
         accessTokenFactory: () => optionsRef.current.accessTokenFactory(),
@@ -94,14 +103,17 @@ export function useLayoutLifecycle(options: UseLayoutLifecycleOptions): UseLayou
         onOverlayArchived: (message) => optionsRef.current.onOverlayArchived?.(message),
         onResolvedOverlayTextChanged: (message) => optionsRef.current.onResolvedOverlayTextChanged?.(message),
         onOverlayHighlightChanged: (message) => optionsRef.current.onOverlayHighlightChanged?.(message),
-        onStateChange: (state) => setDegraded(state === 'degraded'),
+        onStateChange: (state) => {
+          setDegraded(state === 'degraded');
+          if (state === 'connecting' || everSettled) return;
+          everSettled = true;
+          // What was published between the page's first reads and this first connect was never pushed. A
+          // first connect that follows a failure is reported through `onReconnected` instead.
+          if (state === 'connected') reconcile();
+        },
         onReconnected: () => {
           logResilienceEvent('hub', 'reconnected-reconciliation');
-          dispatch(layoutsApi.util.invalidateTags([{ type: 'LayoutList', id: 'ALL' }]));
-          dispatch(overlaysApi.util.invalidateTags([{ type: 'OverlayList', id: 'ALL' }]));
-          dispatch(overlaysApi.util.invalidateTags(['Overlay']));
-          dispatch(systemVariablesApi.util.invalidateTags([{ type: 'OverlaySnapshot', id: 'ALL' }]));
-          optionsRef.current.onReconnected?.();
+          reconcile();
         },
       },
     );
