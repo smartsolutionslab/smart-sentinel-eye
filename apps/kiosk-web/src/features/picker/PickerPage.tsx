@@ -39,7 +39,7 @@ export function PickerPage() {
     <>
       <PickerBody
         isLoading={isLoading}
-        hasError={error !== undefined}
+        hasError={error !== undefined && data === undefined}
         published={data?.published ?? []}
         walls={walls ?? []}
         onRetry={() => void refetch()}

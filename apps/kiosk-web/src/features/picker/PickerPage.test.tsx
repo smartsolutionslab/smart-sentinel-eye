@@ -179,4 +179,17 @@ describe('PickerPage', () => {
     expect(screen.getByText(/no layouts published yet/i)).toBeInTheDocument();
     expect(screen.getByTestId('live-updates-degraded')).toBeInTheDocument();
   });
+
+  it('Keeps the layouts it has when reading them again fails', () => {
+    listLayoutsMock.mockReturnValue({
+      data: { chains: [], published: [published()] },
+      isLoading: false,
+      error: { status: 'FETCH_ERROR' },
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    expect(screen.getByText('Line-1')).toBeInTheDocument();
+    expect(screen.queryByText(/could not load layouts/i)).not.toBeInTheDocument();
+  });
 });
