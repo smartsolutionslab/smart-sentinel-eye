@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { parseNavManifest, type NavEntry } from '@smart-sentinel-eye/shared/navigation/navManifest';
+import { describeError } from '../describeError';
 import { remotes as defaultRemotes, type RemoteDescriptor } from './remotes';
 import { shellEntries } from './shellEntries';
 
@@ -35,10 +36,6 @@ export interface NavigationProviderProps {
   readonly remotes?: readonly RemoteDescriptor[];
   readonly manifestTimeoutMs?: number;
   readonly children: ReactNode;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** Equal, or one a path-segment-wise prefix of the other (FR-015's collision rule). */

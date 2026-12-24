@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useRouteError } from 'react-
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { CommandPalette } from '@smart-sentinel-eye/shared/ui/primitives/CommandPalette';
+import { describeError } from './describeError';
 import { RemoteLoadFailure } from './navigation/RemoteLoadFailure';
 import { useVisibleEntries } from './navigation/useVisibleEntries';
 
@@ -181,10 +182,6 @@ function NavItem({ to, children, ref }: { to: string; children: ReactNode; ref?:
       {children}
     </NavLink>
   );
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function CrashPanel({
