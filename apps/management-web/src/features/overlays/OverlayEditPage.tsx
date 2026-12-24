@@ -1,6 +1,7 @@
 import { useGetOverlayQuery, type OverlayElement } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
+import { isNotFound } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { DEFAULT_OVERLAY_COLOR } from '@smart-sentinel-eye/shared/api/overlays.schema';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -196,12 +197,6 @@ export function OverlayEditPage() {
         canvasHeightPx={fit?.heightPx}
       />
     </section>
-  );
-}
-
-function isNotFound(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && 'status' in error && (error as { status: unknown }).status === 404
   );
 }
 
