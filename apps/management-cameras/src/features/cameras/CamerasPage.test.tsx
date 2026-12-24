@@ -255,6 +255,33 @@ describe('CamerasPage — Previous and Next keep focus while unavailable (spec 2
     expect(lastCall?.[0]).toMatchObject({ offset: 50 });
   });
 
+  it('Goes back to the last page when the page it was on no longer exists', () => {
+    let count = 52;
+    listCamerasMock.mockImplementation(({ offset }: { offset: number }) => ({
+      data: { items: populatedPage().items.slice(0, Math.max(0, count - offset)), count, offset, limit: 50 },
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
+    }));
+    const view = render_page();
+    // The first page holds two of its fifty rows here, so Next is available.
+    fireEvent.click(screen.getByRole('button', { name: /^next$/i }));
+    expect(screen.getByText('Showing 51–52 of 52')).toBeInTheDocument();
+
+    count = 50;
+    view.rerender(
+      <Provider store={store}>
+        <MemoryRouter>
+          <CamerasPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    expect(listCamerasMock.mock.calls.at(-1)?.[0]).toMatchObject({ offset: 0 });
+    expect(screen.queryByText(/no cameras registered yet/i)).not.toBeInTheDocument();
+  });
+
   it('Marks Next unavailable, not natively disabled, on the last page', () => {
     listCamerasMock.mockReturnValue({
       data: populatedPage(),
