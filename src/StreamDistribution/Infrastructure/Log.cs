@@ -118,6 +118,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "StreamHealthWatcher poll iteration failed; will retry next tick.")]
     public static partial void StreamHealthWatcherPollFailed(this ILogger logger, Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "The health of camera {Camera} could not be reported; the sweep goes on and the next one tries it again.")]
+    public static partial void StreamHealthReportFailed(this ILogger logger, Guid camera, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX health sweep failed; skipping this tick for every stream.")]
     public static partial void HealthSweepFailed(this ILogger logger, Exception exception);
 

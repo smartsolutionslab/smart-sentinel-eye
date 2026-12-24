@@ -183,13 +183,26 @@ public class StreamHealthWatcherScopeTests
         sweep.Handled.Select(handled => handled.Camera).ShouldBe([live, alsoLive]);
     }
 
+    [Fact]
+    public async Task A_camera_whose_report_fails_does_not_end_the_sweep_for_the_ones_after_it()
+    {
+        var failing = Camera(2);
+
+        var sweep = await DispatchAsync(
+            [Stream(Camera(1)), Stream(failing), Stream(Camera(3))], _ => Unready, failingCamera: failing);
+
+        sweep.Handled.Select(handled => handled.Camera).ShouldBe([Camera(1), Camera(3)]);
+        sweep.Scopes.ShouldAllBe(scope => scope.Disposed);
+    }
+
     private static async Task<Sweep> DispatchAsync(
         IReadOnlyList<(Guid Camera, MediaMtxPath Path, StreamState State)> streams,
         Func<MediaMtxPath, RtspPathHealth> health,
         IEnumerable<MediaMtxPath>? excludeFromBatch = null,
-        Exception? batchFailure = null)
+        Exception? batchFailure = null,
+        Guid? failingCamera = null)
     {
-        Recorder recorder = new();
+        Recorder recorder = new() { FailingCamera = failingCamera };
 
         ServiceCollection services = new();
         services.AddSingleton(recorder);
@@ -229,6 +242,8 @@ public class StreamHealthWatcherScopeTests
 
         public IReadOnlyList<(object Handler, Guid Camera)> Handled => handled;
 
+        public Guid? FailingCamera { get; init; }
+
         public void Record(object handler, Guid camera) => handled.Add((handler, camera));
     }
 
@@ -237,6 +252,11 @@ public class StreamHealthWatcherScopeTests
         public Task<Result<StreamState, ReportStreamHealthError>> HandleAsync(
             ReportStreamHealthCommand command, CancellationToken cancellationToken)
         {
+            if (command.Camera.Value == recorder.FailingCamera)
+            {
+                throw new InvalidOperationException("the row could not be saved");
+            }
+
             recorder.Record(this, command.Camera.Value);
 
             return Task.FromResult(Result<StreamState, ReportStreamHealthError>.Success(StreamState.Degraded));

@@ -149,7 +149,8 @@ public sealed class StreamHealthWatcher(
 
             var declareOffline = ShouldDeclareOffline(cameraGuid, observation, state, now);
 
-            await ReportInOwnScopeAsync(new(CameraIdentifier.From(cameraGuid), observation, declareOffline), cancellationToken);
+            ReportStreamHealthCommand command = new(CameraIdentifier.From(cameraGuid), observation, declareOffline);
+            await ReportKeepingTheSweepAliveAsync(command, cancellationToken);
         }
     }
 
@@ -193,6 +194,19 @@ public sealed class StreamHealthWatcher(
             ? ((int)outcome.Status.Value).ToString(CultureInfo.InvariantCulture)
             : "-";
         logger.HealthSweepStillFailing(outcome.ExceptionType.Name, status);
+    }
+
+    // One camera's failure must not cost every later camera its report; the next sweep tries it again.
+    private async Task ReportKeepingTheSweepAliveAsync(ReportStreamHealthCommand command, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ReportInOwnScopeAsync(command, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.StreamHealthReportFailed(command.Camera.Value, ex);
+        }
     }
 
     private async Task ReportInOwnScopeAsync(ReportStreamHealthCommand command, CancellationToken cancellationToken)
