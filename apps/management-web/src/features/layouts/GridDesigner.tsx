@@ -176,6 +176,9 @@ export function GridDesigner({
     return retained === undefined ? cameras : [...cameras, retained];
   };
 
+  const cameraListed = (selected: string): boolean =>
+    optionsFor(selected).some((option) => option.cameraIdentifier === selected);
+
   // Document-wide radio grouping, and this component can be mounted more than
   // once on a page (two dialogs, or a future side-by-side preview) — a
   // hardcoded `name` would cross-wire two instances' groups. Mirrors
@@ -314,6 +317,9 @@ export function GridDesigner({
                   <option value="">
                     {emptyCameraLabel(camerasLoading, camerasFailed, cameras.length === 0, cameraFilterActive)}
                   </option>
+                  {populated && !camerasLoading && !cameraListed(camera) && (
+                    <option value={camera}>Assigned camera (not in the camera list)</option>
+                  )}
                   {optionsFor(camera).map((cameraOption) => (
                     <option key={cameraOption.cameraIdentifier} value={cameraOption.cameraIdentifier}>
                       {cameraLabel(cameraOption, ambiguousCameraNames)}

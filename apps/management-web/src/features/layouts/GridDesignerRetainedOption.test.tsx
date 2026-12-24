@@ -91,6 +91,15 @@ describe('GridDesigner — a filtered-out camera stays on its own tile', () => {
     expect(within(select).getByRole('option', { name: /Line 2 Furnace/i })).toBeInTheDocument();
   });
 
+  it('Says so when a tile holds a camera the list does not know, instead of painting the tile empty', () => {
+    render(<Harness cameras={[camera(CAMERA_B, 'Bay 4 Inlet')]} selected={CAMERA_A} />);
+
+    const select = screen.getByLabelText(/^Camera$/i);
+
+    expect(select).toHaveValue(CAMERA_A);
+    expect(select).toHaveDisplayValue('Assigned camera (not in the camera list)');
+  });
+
   /**
    * The control's *value* is the part that matters. An option present but not
    * selected would still show the operator an empty tile.
@@ -111,17 +120,14 @@ describe('GridDesigner — a filtered-out camera stays on its own tile', () => {
     expect(select).toHaveDisplayValue(/Line 2 Furnace/);
   });
 
-  /**
-   * Without the retained entry there is nothing to fall back to, and the tile
-   * does go blank. Asserted so the guard above is known to be doing the work —
-   * a test that passes with and without the mechanism proves nothing.
-   */
-  it('Goes blank without the retained camera, which is what the retention prevents', () => {
+  // The counterpart of the two tests above: only the retained entry can supply the name.
+  it('Cannot name the camera without the retained entry', () => {
     render(<Harness cameras={[camera(CAMERA_B, 'Bay 4 Inlet')]} knownCameras={new Map()} selected={CAMERA_A} />);
 
     const select = screen.getByLabelText(/^Camera$/i);
 
-    expect(select).not.toHaveValue(CAMERA_A);
+    expect(select).not.toHaveDisplayValue(/Line 2 Furnace/);
+    expect(within(select).queryByRole('option', { name: /Line 2 Furnace/i })).not.toBeInTheDocument();
   });
 
   it('Leaves an unfiltered tile exactly as it was', () => {
