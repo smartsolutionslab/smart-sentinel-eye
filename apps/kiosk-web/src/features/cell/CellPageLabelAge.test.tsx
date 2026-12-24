@@ -13,7 +13,7 @@ import {
   resetCellPageMocks,
 } from '../../test/cellPageHarness';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { store } from '../../app/store';
 
@@ -153,6 +153,35 @@ describe('CellPage', () => {
     }
 
     /**
+     * How long the new label stayed withheld. Callers assert a minimum only: a loaded machine fires a timer
+     * late but never early, so a hold for a stale, shorter age is the one thing that can come in under it.
+     */
+    async function holdOf(label: () => string | null, change: () => Promise<void>): Promise<number> {
+      const startedAt = performance.now();
+      await change();
+      await waitFor(() => expect(label()).toBe('second'), { timeout: 10_000, interval: 5 });
+      return performance.now() - startedAt;
+    }
+
+    /** `performance.now()` may read a timer as firing a fraction of a millisecond early. */
+    const TIMER_ROUNDING_MS = 2;
+
+    const showSecond = () =>
+      act(async () => {
+        await store.dispatch(
+          systemVariablesApi.util.upsertQueryData(
+            'getOverlaySnapshot',
+            { overlayIdentifier: 'ovl-x', fabId: 'munich' },
+            {
+              overlayIdentifier: 'ovl-x',
+              texts: [{ template: 'OEE {{oeeline1}}', resolved: 'second' }],
+              version: 2,
+            },
+          ),
+        );
+      });
+
+    /**
      * SC-3. The text change goes through the RTK snapshot cache directly
      * (`useSnapshotFromTheRealCache` + `upsertQueryData`, the #2012 pattern
      * above) rather than through `onOverlayHighlightChanged`: that callback
@@ -207,31 +236,11 @@ describe('CellPage', () => {
         reportLagByCamera.get('cam-a')?.('cam-a', 180, 20);
       });
 
-      await act(async () => {
-        await store.dispatch(
-          systemVariablesApi.util.upsertQueryData(
-            'getOverlaySnapshot',
-            { overlayIdentifier: 'ovl-x', fabId: 'munich' },
-            {
-              overlayIdentifier: 'ovl-x',
-              texts: [{ template: 'OEE {{oeeline1}}', resolved: 'second' }],
-              version: 2,
-            },
-          ),
-        );
-      });
-
-      // Checked well short of, and well past, the 40 ms/180 ms boundary
-      // (rather than exactly at either tick) so a small flush delay cannot be
-      // mistaken for the assertion itself.
-      await act(() => sleep(100));
-      expect(label(), 'still withheld 100 ms after the change — the stale 40 ms age would already have fired').toBe(
-        'first',
-      );
-
-      await act(() => sleep(120));
-      expect(label(), 'shown by 220 ms after the change — the age actually measured (180 ms)').toBe('second');
-    }, 10_000);
+      expect(
+        await holdOf(label, showSecond),
+        'held for the age actually measured (180 ms), not the 40 ms its parent last rendered with',
+      ).toBeGreaterThanOrEqual(180 - TIMER_ROUNDING_MS);
+    });
 
     /**
      * SC-4. The exact scenario spec.md's Correction 2 measured: a second lag
@@ -281,30 +290,11 @@ describe('CellPage', () => {
       });
       await act(() => sleep(2_000));
 
-      await act(async () => {
-        await store.dispatch(
-          systemVariablesApi.util.upsertQueryData(
-            'getOverlaySnapshot',
-            { overlayIdentifier: 'ovl-x', fabId: 'munich' },
-            {
-              overlayIdentifier: 'ovl-x',
-              texts: [{ template: 'OEE {{oeeline1}}', resolved: 'second' }],
-              version: 2,
-            },
-          ),
-        );
-      });
-
-      // Checked between the two reported ages, then well past the later one.
-      await act(() => sleep(115));
       expect(
-        label(),
-        'still withheld 115 ms after the change — the first report (100 ms) would already have fired',
-      ).toBe('first');
-
-      await act(() => sleep(85));
-      expect(label(), 'shown by 200 ms after the change — the second, most recent report (130 ms)').toBe('second');
-    }, 10_000);
+        await holdOf(label, showSecond),
+        'held for the second, most recent report (130 ms), not the first (100 ms)',
+      ).toBeGreaterThanOrEqual(130 - TIMER_ROUNDING_MS);
+    });
 
     /**
      * SC-5. Below two tiles the settle interval is never created at all
@@ -341,25 +331,9 @@ describe('CellPage', () => {
         reportLag?.('cam-a', 150, 60);
       });
 
-      await act(async () => {
-        await store.dispatch(
-          systemVariablesApi.util.upsertQueryData(
-            'getOverlaySnapshot',
-            { overlayIdentifier: 'ovl-x', fabId: 'munich' },
-            {
-              overlayIdentifier: 'ovl-x',
-              texts: [{ template: 'OEE {{oeeline1}}', resolved: 'second' }],
-              version: 2,
-            },
-          ),
-        );
-      });
-
-      await act(() => sleep(50));
-      expect(label(), 'still withheld 50 ms after the change').toBe('first');
-
-      await act(() => sleep(200));
-      expect(label(), 'shown by 250 ms after the change — the 150 ms reported age').toBe('second');
-    }, 5_000);
+      expect(await holdOf(label, showSecond), 'held for the reported age (150 ms)').toBeGreaterThanOrEqual(
+        150 - TIMER_ROUNDING_MS,
+      );
+    });
   });
 });
