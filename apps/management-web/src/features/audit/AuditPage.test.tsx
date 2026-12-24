@@ -283,6 +283,19 @@ describe('AuditPage — Next keeps focus on the terminal page (spec 273 A1)', ()
 
     expect(searchMock.mock.calls.length).toBe(callsBefore);
   });
+
+  it('Does not page on with the cursor of the previous search while a new one is loading', () => {
+    // RTK Query keeps the previous search's rows and cursor in `data` until the new answer arrives.
+    searchMock.mockReturnValue({ ...result([auditRow()], 'cursor-of-the-previous-search'), isFetching: true });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /^next$/i }));
+
+    expect(searchMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ cursor: 'cursor-of-the-previous-search' }),
+      expect.anything(),
+    );
+  });
 });
 
 /**
