@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { store } from '../../app/store';
+import type { LayoutHubCallbacks } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { CONFLICT_FALLBACK } from '@smart-sentinel-eye/shared/api/problemDetail';
 
 /**
@@ -44,6 +45,18 @@ vi.mock('react-router-dom', async (importOriginal) => {
     useParams: () => ({ wallIdentifier: 'wall-1' }),
   };
 });
+
+vi.mock('react-oidc-context', () => ({
+  useAuth: () => ({ isAuthenticated: true, user: { access_token: 'token' } }),
+}));
+
+let hubCallbacks: LayoutHubCallbacks | undefined;
+vi.mock('@smart-sentinel-eye/shared/realtime/layoutHub', () => ({
+  createLayoutHubClient: (_config: unknown, callbacks: LayoutHubCallbacks) => {
+    hubCallbacks = callbacks;
+    return { start: () => Promise.resolve(), stop: () => Promise.resolve() };
+  },
+}));
 
 const { WallDetailPage } = await import('./WallDetailPage');
 
@@ -204,5 +217,36 @@ describe('WallDetailPage — Show keeps focus while unavailable (spec 273 W2)', 
     fireEvent.click(screen.getAllByRole('button', { name: /^show$/i })[0]!);
 
     expect(switchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('WallDetailPage — live updates', () => {
+  const NOTICE = /live updates are unavailable/i;
+
+  beforeEach(() => {
+    switchState = { isLoading: false };
+    hubCallbacks = undefined;
+    getWallMock.mockReset();
+    getWallMock.mockReturnValue({ data: wall(), isLoading: false, error: undefined, refetch: refetchMock });
+  });
+
+  it('Says so while the hub cannot be reached, and stops saying so once it is back', () => {
+    renderPage();
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    act(() => hubCallbacks?.onStateChange?.('degraded'));
+    expect(status).toHaveTextContent(NOTICE);
+
+    act(() => hubCallbacks?.onStateChange?.('connected'));
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it('Says nothing while the first connection is still being made', () => {
+    renderPage();
+
+    act(() => hubCallbacks?.onStateChange?.('connecting'));
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });

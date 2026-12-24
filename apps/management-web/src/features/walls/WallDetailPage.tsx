@@ -4,7 +4,7 @@ import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentin
 import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useDispatch } from 'react-redux';
 import { useParams } from 'react-router-dom';
@@ -46,6 +46,8 @@ export function WallDetailPage() {
   // eslint-disable-next-line react-hooks/refs -- see above
   accessTokenRef.current = auth?.user?.access_token;
 
+  const [liveUpdatesDown, setLiveUpdatesDown] = useState(false);
+
   useEffect(() => {
     if (auth?.isAuthenticated !== true || wallIdentifier === '') {
       return undefined;
@@ -68,6 +70,7 @@ export function WallDetailPage() {
         // be received until the next switch happens to fire
         // `onWallSceneChanged`.
         onStateChange: (state) => {
+          setLiveUpdatesDown(state === 'degraded');
           if (state === 'connected') {
             dispatch(wallsApi.util.invalidateTags([{ type: 'Wall', id: wallIdentifier }]));
           }
@@ -136,6 +139,11 @@ export function WallDetailPage() {
 
       <p data-testid="wall-showing" className="mb-4 text-sm text-fg-muted">
         Showing: {nameFor(wall.showing)}
+      </p>
+
+      {/* Mounted before its text: a live region inserted together with its text is not reliably announced. */}
+      <p role="status" className={liveUpdatesDown ? 'mb-4 text-sm text-fg-muted' : 'sr-only'}>
+        {liveUpdatesDown && 'Live updates are unavailable. A switch made elsewhere may not show here.'}
       </p>
 
       {backendError !== null && <FaultNotice>{backendError}</FaultNotice>}
