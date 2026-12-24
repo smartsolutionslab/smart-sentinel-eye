@@ -175,6 +175,14 @@ describe('TileView — the tile among its neighbours', () => {
     expect(tiles[0]).toHaveStyle({ gridRow: '1 / span 2', gridColumn: '1 / span 1' });
   });
 
+  it('leaves out a cell that a spanning tile covers', async () => {
+    const empty: DesignerCell = { ...cell(1, 0, 'c'), cameraIdentifier: '', overlayIdentifier: '' };
+    render(view([cell(0, 0, 'a', 2, 1), cell(0, 1, 'b'), empty, cell(1, 1, 'd')], 3));
+
+    const tiles = await screen.findAllByTestId('context-tile');
+    expect(tiles.map((tile) => tile.getAttribute('data-cell-index'))).toEqual(['0', '1', '3']);
+  });
+
   it('shows each neighbour’s own overlay over its own picture', async () => {
     render(view(FOUR, 0));
 
