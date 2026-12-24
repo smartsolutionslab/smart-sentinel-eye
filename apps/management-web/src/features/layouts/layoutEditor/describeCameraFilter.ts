@@ -28,7 +28,10 @@ export function describeCameraFilter({
   // notice already reading "Showing 200 of 600 cameras." — two totals for one
   // list, adjacent, disagreeing. The notice is the more informative of the
   // two, so this one stands down rather than competing with it.
-  if (!filtering) return camerasTruncated ? '' : `${cameraItems.length} cameras.`;
+  if (!filtering) {
+    if (camerasTruncated) return '';
+    return cameraItems.length === 1 ? '1 camera.' : `${cameraItems.length} cameras.`;
+  }
   if (cameraItems.length === 0) return `No camera matches “${cameraFilter.trim()}”.`;
 
   // **Not `cameras.count`.** On a mid-walk page failure the client sets that
