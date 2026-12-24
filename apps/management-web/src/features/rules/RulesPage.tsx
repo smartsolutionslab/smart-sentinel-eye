@@ -44,9 +44,7 @@ export function RulesPage() {
   const { headingRef, focusHeading } = useHeadingFocus();
   const [stateFilter, setStateFilter] = useState<RuleState | undefined>(undefined);
   const [dialogOpen, setDialogOpen] = useState(false);
-  // Holds the fab as well as the name: a dry run is fab-scoped, and the row
-  // is the only place the fab is known without asking again.
-  const [dryRunFor, setDryRunFor] = useState<{ name: string; fab: string } | null>(null);
+  const [dryRunFor, setDryRunFor] = useState<Rule | null>(null);
   // Spec 036. Nullable subject rather than a boolean, matching dryRunFor above:
   // this page already holds two other open-states, and a subject carries the
   // name and version the confirmation and the request both need.
@@ -94,6 +92,9 @@ export function RulesPage() {
   // silence on publish: the list still refetches, the row flips to Published —
   // by the *other* operator — and the refusal reads as success.
   const mutationError = latestRefusal(publishState, archiveState);
+
+  // By identifier: a name is unique per fab, not across the fabs this list spans.
+  const isDryRunning = (rule: Rule) => dryRunFor?.ruleIdentifier === rule.ruleIdentifier;
 
   const columns: DataTableColumn<Rule>[] = [
     {
@@ -183,12 +184,8 @@ export function RulesPage() {
               Archive
             </Button>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setDryRunFor(dryRunFor?.name === rule.name ? null : { name: rule.name, fab: rule.fab })}
-          >
-            {dryRunFor?.name === rule.name ? 'Hide dry run' : 'Dry run'}
+          <Button type="button" variant="ghost" onClick={() => setDryRunFor(isDryRunning(rule) ? null : rule)}>
+            {isDryRunning(rule) ? 'Hide dry run' : 'Dry run'}
           </Button>
         </div>
       ),
@@ -239,7 +236,7 @@ export function RulesPage() {
       )}
 
       {dryRunFor !== null && (
-        <DryRunPanel key={`${dryRunFor.fab}/${dryRunFor.name}`} ruleName={dryRunFor.name} fabId={dryRunFor.fab} />
+        <DryRunPanel key={dryRunFor.ruleIdentifier} ruleName={dryRunFor.name} fabId={dryRunFor.fab} />
       )}
 
       {/* Spec 036 FR-005. Says what an operator loses, not merely that it is
