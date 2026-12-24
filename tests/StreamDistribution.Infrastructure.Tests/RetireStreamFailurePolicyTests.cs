@@ -123,7 +123,7 @@ public class RetireStreamFailurePolicyTests
     [Theory]
     [InlineData(typeof(CameraRegisteredV1))]
     [InlineData(typeof(CameraAddressChangedV1))]
-    public async Task A_lost_concurrency_race_on_the_other_camera_events_is_still_dead_lettered_on_the_first_attempt(
+    public async Task The_retire_policy_leaves_a_lost_race_on_the_other_camera_events_to_the_error_queue(
         Type messageType)
     {
         var graph = await DiscoverAsync();

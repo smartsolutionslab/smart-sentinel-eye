@@ -60,7 +60,11 @@ public static class StreamDistributionInfrastructureModule
             moduleQueuePrefix: ContextName,
             outboxSchema: OutboxSchema,
             postgresConnectionName: StreamDistributionPersistenceModule.DatabaseConnectionName,
-            configureMore: opts => opts.Policies.Add<RetireStreamFailurePolicy>());
+            configureMore: opts =>
+            {
+                opts.Policies.Add<RetireStreamFailurePolicy>();
+                opts.Policies.Add<RepointStreamFailurePolicy>();
+            });
 
         return builder;
     }

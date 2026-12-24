@@ -24,8 +24,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests;
 /// Pinned: (1) with Wolverine's real handler discovery over the StreamDistribution Application assembly, each of
 /// the two chains combined with the graph's rules send an <see cref="InvalidOperationException"/> to the error queue
 /// on every attempt, with no retry (the plan's "three attempts" is not what the default does), with the
-/// <see cref="RetireStreamFailurePolicy"/> of ADR-0182 applied. (2) No StreamDistribution source other than that one
-/// policy file (spec 436) and its one registration call, and not the shared <c>AddWolverineForContext</c>, mentions a
+/// <see cref="RetireStreamFailurePolicy"/> of ADR-0182 and the <see cref="RepointStreamFailurePolicy"/> of ADR-0196
+/// applied. (2) No StreamDistribution source other than those two policy files and their registration calls, and not
+/// the shared <c>AddWolverineForContext</c>, mentions a
 /// handler policy, an exception rule or an attempt count.
 /// </para>
 ///
@@ -50,6 +51,7 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             opts.Discovery.IncludeAssembly(typeof(CameraRegisteredIntegrationEventHandler).Assembly);
             opts.StubAllExternalTransports();
             opts.Policies.Add<RetireStreamFailurePolicy>();
+            opts.Policies.Add<RepointStreamFailurePolicy>();
         });
 
         using var host = builder.Build();
@@ -87,16 +89,21 @@ public partial class CameraEventFailurePolicyCharacterisationTests
     {
         var root = RepositoryRoot();
         var offenders = SourcesToScan(root)
-            .Where(file => !IsRetirePolicy(root, file))
-            .Where(file => ForbiddenRegistration().IsMatch(File.ReadAllText(file).Replace(RetireRegistration, string.Empty)))
+            .Where(file => !IsPolicy(root, file, RetirePolicy) && !IsPolicy(root, file, RepointPolicy))
+            .Where(file => ForbiddenRegistration().IsMatch(
+                File.ReadAllText(file)
+                    .Replace(Registration(RetirePolicy), string.Empty)
+                    .Replace(Registration(RepointPolicy), string.Empty)))
             .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
             .ToList();
 
         offenders.ShouldBeEmpty("a failure rule would replace the default for the two camera event handlers too");
     }
 
-    [Fact]
-    public void The_module_registers_the_retire_failure_policy_with_wolverine()
+    [Theory]
+    [InlineData(RetirePolicy)]
+    [InlineData(RepointPolicy)]
+    public void The_module_registers_the_failure_policy_with_wolverine(string policy)
     {
         var module = Path.Combine(
             RepositoryRoot(),
@@ -106,19 +113,16 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             "StreamDistributionInfrastructureModule.cs");
         File.Exists(module).ShouldBeTrue("the module file the registration is read from must be found");
 
-        File.ReadAllText(module).ShouldContain(
-            "configureMore: opts => " + RetireRegistration,
-            Case.Sensitive,
+        Regex.Replace(File.ReadAllText(module), @"\s+", " ").ShouldMatch(
+            @"configureMore: opts => \{[^}]*" + Regex.Escape(Registration(policy)),
             "the unit tests add the policy to their own host, so only this scan notices the module dropping it");
     }
 
-    [Theory]
-    [InlineData(typeof(CameraRegisteredV1))]
-    [InlineData(typeof(CameraAddressChangedV1))]
-    public async Task The_camera_event_chains_carry_no_failure_rule_of_their_own(Type messageType)
+    [Fact]
+    public async Task The_registration_chain_carries_no_failure_rule_of_its_own()
     {
         var graph = await DiscoverAsync();
-        var chain = graph.ChainFor(messageType).ShouldNotBeNull();
+        var chain = graph.ChainFor<CameraRegisteredV1>().ShouldNotBeNull();
 
         chain.Failures.ShouldBeEmpty("a retry lets a retire land between two attempts and be undone by the second");
         chain.Failures.MaximumAttempts.ShouldBeNull();
@@ -138,15 +142,18 @@ public partial class CameraEventFailurePolicyCharacterisationTests
         continuation.GetType().Name.ShouldBe("MoveToErrorQueue");
     }
 
-    [Fact]
-    public void The_retire_policy_file_holds_the_retire_rule_and_no_other()
+    [Theory]
+    [InlineData(RetirePolicy, nameof(CameraRetiredV1))]
+    [InlineData(RepointPolicy, nameof(CameraAddressChangedV1))]
+    public void A_policy_file_holds_its_own_rule_and_no_other(string policyName, string messageName)
     {
         var root = RepositoryRoot();
-        var policy = SourcesToScan(root).Single(file => IsRetirePolicy(root, file));
+        var policy = SourcesToScan(root).Single(file => IsPolicy(root, file, policyName));
         var source = Regex.Replace(File.ReadAllText(policy), @"\s+", " ");
-        source.ShouldContain(RetireRule, Case.Sensitive);
+        var rule = RuleFor(messageName);
+        source.ShouldContain(rule, Case.Sensitive);
 
-        var rest = source.Replace(RetireRule, string.Empty).Replace("RetireStreamFailurePolicy : IHandlerPolicy", string.Empty);
+        var rest = source.Replace(rule, string.Empty).Replace($"{policyName} : IHandlerPolicy", string.Empty);
 
         ForbiddenRegistration().IsMatch(rest).ShouldBeFalse("a second rule in this file would escape the source scan");
     }
@@ -162,8 +169,11 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             .ShouldBeEmpty("an attribute adds the same rule as a policy, without naming one");
     }
 
-    private const string RetireRule =
-        "var chain = chains.FirstOrDefault(candidate => candidate.MessageType == typeof(CameraRetiredV1)); "
+    private const string RetirePolicy = nameof(RetireStreamFailurePolicy);
+    private const string RepointPolicy = nameof(RepointStreamFailurePolicy);
+
+    private static string RuleFor(string messageName) =>
+        $"var chain = chains.FirstOrDefault(candidate => candidate.MessageType == typeof({messageName})); "
         + "chain?.OnException<DbUpdateConcurrencyException>() .RetryWithCooldown(";
 
     // Both are internal to Wolverine and are what its own pipeline calls to pick the continuation for a failed
@@ -180,11 +190,11 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
         ?? throw new InvalidOperationException($"Wolverine no longer has FailureRuleCollection.{name}.");
 
-    private const string RetireRegistration = "opts.Policies.Add<RetireStreamFailurePolicy>()";
+    private static string Registration(string policy) => $"opts.Policies.Add<{policy}>()";
 
-    private static bool IsRetirePolicy(string root, string file) =>
+    private static bool IsPolicy(string root, string file, string policy) =>
         Path.GetRelativePath(root, file).Replace('\\', '/')
-        == "src/StreamDistribution/Infrastructure/RetireStreamFailurePolicy.cs";
+        == $"src/StreamDistribution/Infrastructure/{policy}.cs";
 
     private static IEnumerable<string> SourcesToScan(string root)
     {
