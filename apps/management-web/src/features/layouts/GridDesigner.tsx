@@ -199,7 +199,7 @@ export function GridDesigner({
             arrow-key selection from the platform, for free, which the button
             markup never had. The `<fieldset>`/`<legend>` above already names
             the group, so nothing here repeats it with `role`/`aria-label`. */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {GRID_PRESETS.map((preset) => {
             const active = grid.rows === preset.rows && grid.cols === preset.cols;
             return (
