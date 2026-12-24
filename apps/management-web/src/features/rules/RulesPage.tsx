@@ -231,7 +231,11 @@ export function RulesPage() {
           getRowKey={(rule) => rule.ruleIdentifier}
           isLoading={isLoading}
           caption="Automation rules"
-          emptyMessage="No rules yet. Create one to start reacting to fab events."
+          emptyMessage={
+            stateFilter === undefined
+              ? 'No rules yet. Create one to start reacting to fab events.'
+              : `No ${stateFilter.toLowerCase()} rules.`
+          }
         />
       )}
 
