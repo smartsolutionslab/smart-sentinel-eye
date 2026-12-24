@@ -356,4 +356,42 @@ describe('useLabelDelay', () => {
     });
     expect(reported).toEqual([100]);
   });
+
+  it('Does not take a label back that was shown because its hold was released early', () => {
+    const { result, rerender } = renderHook(
+      ({ text, age }: { text: string | undefined; age: number | null }) => useLabelDelay(text, age),
+      { initialProps: { text: 'first' as string | undefined, age: 100 as number | null } },
+    );
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    rerender({ text: 'second', age: 100 });
+    rerender({ text: 'second', age: null });
+    expect(result.current).toBe('second');
+
+    rerender({ text: 'second', age: 100 });
+    expect(result.current).toBe('second');
+  });
+
+  it('Keeps a label moving that changes faster than its hold', () => {
+    const { result, rerender } = renderHook(
+      ({ text, age }: { text: string | undefined; age: number | null }) => useLabelDelay(text, age),
+      { initialProps: { text: 'value 0' as string | undefined, age: 150 as number | null } },
+    );
+
+    // Ten changes 100 ms apart, each inside the 150 ms hold of the one before it.
+    for (let change = 1; change <= 10; change += 1) {
+      rerender({ text: `value ${change}`, age: 150 });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+    }
+
+    expect(result.current).not.toBe('value 0');
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(result.current).toBe('value 10');
+  });
 });

@@ -66,15 +66,12 @@ export function useLabelDelay<T>(
   // from mount — the label vanishes and never returns. The second is a label
   // that changed while the age was briefly unreadable, then reverted to its
   // predecessor the moment the age came back. Found in review.
-  const [adjustedFor, setAdjustedFor] = useState<T | undefined>(value);
-  if (value !== adjustedFor) {
-    setAdjustedFor(value);
-    if (!holding) {
-      setShown(value);
-    }
+  if (!holding && shown !== value) {
+    setShown(value);
   }
 
   const delayRef = useRef(delay);
+  const latestValue = useRef(value);
   const reportRef = useRef(onHeld);
   useEffect(() => {
     // Read inside the effect rather than named as a dependency: the age is a
@@ -82,6 +79,7 @@ export function useLabelDelay<T>(
     // timer on each sample would let a label be held indefinitely and never
     // arrive — the mechanism silently eating the value it exists to align.
     delayRef.current = delay;
+    latestValue.current = value;
     reportRef.current = onHeld;
   });
 
@@ -90,10 +88,15 @@ export function useLabelDelay<T>(
   const pending = useRef<{ timer: number; startedAt: number } | null>(null);
 
   useEffect(() => {
-    const scheduled = delayRef.current;
-    if (value === undefined || !isWorthDelaying(scheduled)) {
-      return undefined;
+    if (value === undefined) {
+      window.clearTimeout(pending.current?.timer);
+      pending.current = null;
+      return;
     }
+    const scheduled = delayRef.current;
+    // A hold in flight is left to run and then shows the latest label. Starting it again on every
+    // change would never show a label that changes faster than the hold.
+    if (pending.current !== null || !isWorthDelaying(scheduled)) return;
 
     // `performance.now()`, never `Date.now()`: fab clocks are PTP-stepped and an
     // epoch comparison can measure the step instead of the hold. CellPage
@@ -102,7 +105,7 @@ export function useLabelDelay<T>(
 
     const timer = window.setTimeout(() => {
       pending.current = null;
-      setShown(value);
+      setShown(latestValue.current);
       // **The achieved hold, not the one that was asked for** (FR-015). A timer
       // fires late under load, and reporting `scheduled` would make the metric
       // agree with itself no matter what the browser actually did — a dashboard
@@ -111,18 +114,15 @@ export function useLabelDelay<T>(
     }, scheduled);
 
     pending.current = { timer, startedAt };
-
-    // A later label always wins, and this cleanup is the whole of why (FR-012):
-    // React runs it before re-running the effect, so the superseded timer is
-    // cancelled rather than left to fire behind its replacement. A dropped
-    // cleanup leaves an operator reading a stale value that looks live.
-    return () => {
-      window.clearTimeout(timer);
-      if (pending.current?.timer === timer) {
-        pending.current = null;
-      }
-    };
   }, [value]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(pending.current?.timer);
+      pending.current = null;
+    },
+    [],
+  );
 
   // A hold released by the derivation above — the tile stopped reporting an age,
   // or its age jumped past the cap, both of which a live jittering measurement
