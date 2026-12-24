@@ -207,6 +207,10 @@ test('operator edits a saved layout draft in place, onto the same revision', asy
   await expect(page.locator('#tile-0-camera').locator('option:checked')).toHaveText(cameraName);
   await page.unroute(chainRead);
 
+  // Content wider than the dialog puts part of the designer out of sight, and moving focus scrolls it sideways.
+  const hiddenWidth = await page.getByRole('dialog').evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
+  expect(hiddenWidth).toBe(0);
+
   await page.getByRole('radio', { name: '1×2' }).click();
   await page.locator('#tile-0-camera').selectOption({ label: cameraName });
   await page.locator('#tile-1-camera').selectOption({ label: cameraName });
