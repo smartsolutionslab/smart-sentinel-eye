@@ -260,6 +260,8 @@ export function GridDesigner({
           const camera = selectedCameraOf(index);
           const populated = camera !== '';
           const { rowSpan, colSpan } = cellsValue[index] ?? cell;
+          const overlay = cellsValue[index]?.overlayIdentifier ?? '';
+          const overlayListed = overlay === '' || overlays.some((option) => option.overlayIdentifier === overlay);
           const cameraField = register(`cells.${index}.cameraIdentifier`);
 
           return (
@@ -324,8 +326,13 @@ export function GridDesigner({
                   id={`tile-${index}-overlay`}
                   className={SELECT_CLASS}
                   {...register(`cells.${index}.overlayIdentifier`)}
+                  // Controlled for the camera select's reason: the options arrive after mount.
+                  value={overlay}
                 >
                   <option value="">{overlaysLoading ? 'Loading overlays…' : '(none)'}</option>
+                  {!overlaysLoading && !overlayListed && (
+                    <option value={overlay}>Assigned overlay (not in the published list)</option>
+                  )}
                   {overlays.map((overlay) => (
                     <option key={overlay.overlayIdentifier} value={overlay.overlayIdentifier}>
                       {overlay.name}
