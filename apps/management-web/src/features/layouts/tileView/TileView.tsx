@@ -11,7 +11,7 @@ import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentin
 import { FrameGrabber } from '@smart-sentinel-eye/shared/ui/composites/FrameGrabber';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
-import { OverlayDraftForm } from '../../overlays/OverlayDraftForm';
+import { OverlayDraftForm, type OverlayEditTarget } from '../../overlays/OverlayDraftForm';
 import { SELECT_CLASS, type DesignerCell, type GridDesignerValue } from '../gridDesignerModel';
 import { DEFAULT_DISPLAY_SHAPE, DISPLAY_SHAPES, cellSizePx, fitWithinPx, type SizePx } from './displayShapes';
 import { revisionToShow, useResolvedElements } from './shownOverlay';
@@ -83,7 +83,9 @@ function TileViewBody({
   const shape = DISPLAY_SHAPES.find((candidate) => candidate.key === shapeKey) ?? DEFAULT_DISPLAY_SHAPE;
 
   const { overlayIdentifier } = cell;
-  const { data: overlay } = useGetOverlayQuery(overlayIdentifier === '' ? skipToken : overlayIdentifier);
+  const { data: overlay, isFetching: readingOverlay } = useGetOverlayQuery(
+    overlayIdentifier === '' ? skipToken : overlayIdentifier,
+  );
   const { data: published } = useListOverlaysQuery('Published');
   const { revision, notice: overlayNotice } = revisionToShow(overlayIdentifier === '' ? undefined : overlay);
 
@@ -94,6 +96,7 @@ function TileViewBody({
   const [branchDraft] = useBranchDraftOverlayRevisionMutation();
   const [editing, setEditing] = useState(false);
   const [making, setMaking] = useState(false);
+  const [editTarget, setEditTarget] = useState<OverlayEditTarget>();
   const [liveElements, setLiveElements] = useState<OverlayElement[] | null>(null);
   const [draftError, setDraftError] = useState<unknown>(undefined);
   const usage = useOverlayUsage({ overlayIdentifier, layoutIdentifier, cells });
@@ -119,26 +122,23 @@ function TileViewBody({
   }
   function stopEditing() {
     setEditing(false);
+    setEditTarget(undefined);
     setLiveElements(null);
   }
-  const editingDraft = editing ? draft : undefined;
-  // Stable across the renders an edit causes: the form re-seeds itself whenever this changes.
-  const editTarget = useMemo(
-    () =>
-      editingDraft === undefined
-        ? undefined
-        : {
-            overlayIdentifier,
-            revisionNumber: editingDraft.revisionNumber,
-            name: overlay?.name ?? '',
-            elements: editingDraft.elements,
-          },
-    [overlayIdentifier, editingDraft, overlay?.name],
-  );
+  // Taken once, from a settled read: the form re-seeds itself whenever this changes, and a later
+  // read would replace the operator's unsaved edits.
+  if (editing && editTarget === undefined && draft !== undefined && !readingOverlay) {
+    setEditTarget({
+      overlayIdentifier,
+      revisionNumber: draft.revisionNumber,
+      name: overlay?.name ?? '',
+      elements: draft.elements,
+    });
+  }
 
   const shownElements = useMemo<readonly OverlayElement[]>(
-    () => (editingDraft !== undefined && liveElements !== null ? liveElements : (revision?.elements ?? [])),
-    [editingDraft, liveElements, revision],
+    () => (editTarget !== undefined && liveElements !== null ? liveElements : (revision?.elements ?? [])),
+    [editTarget, liveElements, revision],
   );
   const { elements, resolvers } = useResolvedElements(shownElements);
 
@@ -203,7 +203,7 @@ function TileViewBody({
         openIndex={cellIndex}
         shape={shape}
         stills={queue.stills}
-        openElements={editingDraft !== undefined && liveElements !== null ? liveElements : undefined}
+        openElements={editTarget !== undefined && liveElements !== null ? liveElements : undefined}
       />
 
       <div role="status" className="text-sm text-fg-muted">

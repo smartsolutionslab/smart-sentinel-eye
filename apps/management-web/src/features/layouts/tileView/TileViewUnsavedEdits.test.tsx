@@ -1,0 +1,223 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@smart-sentinel-eye/shared/test/responses';
+import { createApiStore } from '@smart-sentinel-eye/shared/store';
+
+// The gateway origin is read when the module loads, and Node's `Request` rejects a relative URL.
+vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
+
+vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/layouts.api')>();
+  const data = { chains: [], published: [] };
+  return { ...actual, useListLayoutsQuery: () => ({ data, isLoading: false, isError: false }) };
+});
+
+vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/systemVariables.api')>();
+  return {
+    ...actual,
+    useResolveOverlayTextQuery: ({ text }: { text: string }) => ({
+      data: { resolvedText: text, placeholders: [] },
+      isLoading: false,
+      isError: false,
+    }),
+  };
+});
+
+vi.mock('@smart-sentinel-eye/shared/api/streams.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/streams.api')>();
+  return { ...actual, useGetStreamQuery: () => ({ currentData: undefined, data: undefined }) };
+});
+
+vi.mock('@smart-sentinel-eye/shared/ui/composites/FrameGrabber', () => ({ FrameGrabber: () => null }));
+
+vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/cameras.api')>();
+  const data = { items: [], count: 0, complete: true };
+  return {
+    ...actual,
+    useListAllCameraChoicesQuery: () => ({
+      data,
+      currentData: data,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    }),
+  };
+});
+
+const MINE = 'Mine';
+const ORIGINAL = 'Original';
+const THEIRS = 'Theirs';
+const OVERLAY = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+
+const { overlaysApi } = await import('@smart-sentinel-eye/shared/api/overlays.api');
+const { TileView } = await import('./TileView');
+
+const label = (text: string) => ({
+  kind: 'Text',
+  color: '#9F9F9FD9',
+  text,
+  normalizedX: 0.1,
+  normalizedY: 0.1,
+  normalizedWidth: 0.3,
+  normalizedHeight: 0.08,
+  fontSizePx: 32,
+});
+
+/** Answers like the real endpoint: a PATCH under any version but the stored one is refused. */
+function overlayServer() {
+  const stored = { version: 0, text: ORIGINAL };
+  const fetchMock = vi.fn(async (request: Request) => {
+    if (request.method === 'PATCH') {
+      const sent = Number(request.headers.get('if-match')?.replaceAll('"', ''));
+      if (sent !== stored.version) {
+        const detail = `Overlay 'Hall 1' has changed since version ${sent} (now ${stored.version}).`;
+        return jsonResponse({ title: 'OVERLAY_REVISION_STALE', status: 409, detail }, 409);
+      }
+      const body = (await request.json()) as { elements: Array<{ text: string }> };
+      stored.text = body.elements[0]!.text;
+      stored.version += 1;
+      return jsonResponse(1);
+    }
+    if (!request.url.includes(OVERLAY)) return jsonResponse([]);
+    return jsonResponse({
+      overlayIdentifier: OVERLAY,
+      version: stored.version,
+      name: 'Hall 1',
+      createdAt: '2026-05-27T10:00:00Z',
+      createdBy: '22222222-2222-2222-2222-222222222222',
+      revisions: [
+        {
+          revisionIdentifier: '00000000-0000-0000-0000-000000000001',
+          revisionNumber: 1,
+          state: 'Draft',
+          elements: [label(stored.text)],
+          createdAt: '2026-05-27T10:00:00Z',
+          createdBy: '22222222-2222-2222-2222-222222222222',
+          publishedAt: null,
+          archivedAt: null,
+        },
+      ],
+    });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return stored;
+}
+
+const labelText = () => screen.getByTestId('overlay-editor-text');
+const save = () => screen.getByRole('button', { name: /^save draft$/i });
+const preview = () => screen.getByTestId('tile-view-display');
+
+async function openEditing(user: ReturnType<typeof userEvent.setup>) {
+  const store = createApiStore([overlaysApi]);
+  render(
+    <Provider store={store}>
+      <TileView
+        open
+        onOpenChange={vi.fn()}
+        grid={{ rows: 1, cols: 1 }}
+        cells={[
+          {
+            cameraIdentifier: '11111111-1111-1111-1111-111111111111',
+            overlayIdentifier: OVERLAY,
+            row: 0,
+            col: 0,
+            rowSpan: 1,
+            colSpan: 1,
+          },
+        ]}
+        cellIndex={0}
+        onAssignOverlay={vi.fn()}
+        getToken={() => Promise.resolve('token')}
+        canEditOverlays
+      />
+    </Provider>,
+  );
+  await user.click(await screen.findByRole('button', { name: /edit this overlay/i }));
+  await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+  expect(labelText()).toHaveValue(ORIGINAL);
+  return store;
+}
+
+async function retype(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.clear(labelText());
+  await user.type(labelText(), text);
+}
+
+async function refusedSave(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(save());
+  await screen.findByText(/has changed since version 0/);
+  await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+}
+
+describe("TileView - the operator's unsaved overlay edits", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("Keeps the operator's edits when a save is refused", async () => {
+    const user = userEvent.setup();
+    const stored = overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+    Object.assign(stored, { version: 1, text: THEIRS });
+
+    await refusedSave(user);
+
+    expect(labelText()).toHaveValue(MINE);
+    expect(preview()).toHaveTextContent(MINE);
+    expect(stored).toEqual({ version: 1, text: THEIRS });
+  });
+
+  it("Keeps the operator's edits when another read brings a changed draft", async () => {
+    const user = userEvent.setup();
+    const stored = overlayServer();
+    const store = await openEditing(user);
+    await retype(user, MINE);
+    Object.assign(stored, { version: 1, text: THEIRS });
+
+    act(() => {
+      store.dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: OVERLAY }]));
+    });
+    await waitFor(() =>
+      expect(overlaysApi.endpoints.getOverlay.select(OVERLAY)(store.getState()).data?.version).toBe(1),
+    );
+
+    expect(labelText()).toHaveValue(MINE);
+  });
+
+  it('Asks before Reload discards the edits, then shows the stored draft in the form and on the tile', async () => {
+    const user = userEvent.setup();
+    const stored = overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+    Object.assign(stored, { version: 1, text: THEIRS });
+    await refusedSave(user);
+
+    await user.click(screen.getByRole('button', { name: /^reload$/i }));
+    const question = await screen.findByRole('alertdialog');
+    await user.click(within(question).getByRole('button', { name: /^discard and reload$/i }));
+
+    await waitFor(() => expect(labelText()).toHaveValue(THEIRS));
+    await waitFor(() => expect(preview()).toHaveTextContent(THEIRS));
+  });
+
+  it('Starts from what was just saved when editing is opened again straight after a save', async () => {
+    const user = userEvent.setup();
+    const stored = overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+    await user.click(save());
+
+    await user.click(await screen.findByRole('button', { name: /edit this overlay/i }));
+
+    await waitFor(() => expect(labelText()).toHaveValue(MINE));
+    await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+    await retype(user, 'Again');
+    await user.click(save());
+    await waitFor(() => expect(stored).toEqual({ version: 2, text: 'Again' }));
+  });
+});
