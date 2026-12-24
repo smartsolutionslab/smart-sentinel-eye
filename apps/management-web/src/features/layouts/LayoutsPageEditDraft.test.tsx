@@ -241,7 +241,7 @@ describe('LayoutsPage — Edit draft', () => {
     expect(button).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it("Keeps the operator's edits when the chain is read again after the designer has seeded, and saves them under the newer version", async () => {
+  it("Keeps the operator's edits when the chain is read again after the designer has seeded, but never saves them over that newer draft", async () => {
     const user = userEvent.setup();
     showing(liveWithDraft());
     renderPage();
@@ -269,7 +269,7 @@ describe('LayoutsPage — Edit draft', () => {
     expect(editDraftMock).toHaveBeenCalledWith({
       layoutIdentifier: LAYOUT,
       revisionNumber: 2,
-      version: READ_VERSION + 1,
+      version: READ_VERSION,
       grid: { rows: 1, cols: 2 },
       tiles: [
         { cameraIdentifier: CAMERA_A, overlayIdentifier: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 },

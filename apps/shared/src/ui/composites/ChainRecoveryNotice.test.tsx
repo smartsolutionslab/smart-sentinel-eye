@@ -93,3 +93,47 @@ describe('ChainRecoveryNotice', () => {
     expect(onReadRecovered).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ChainRecoveryNotice: Reload that would discard edits', () => {
+  const stale = { readFailed: false, backendError: 'Someone else changed this.', offerReload: true };
+
+  it('Asks first, and neither reads nor announces a read until the operator agrees', async () => {
+    const user = userEvent.setup();
+    const onReRead = vi.fn();
+    const onReload = vi.fn();
+    renderNotice({ ...stale, onReRead, onReload, reloadDiscardsEdits: () => true });
+
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Your unsaved changes will be lost.');
+    expect(onReload).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Re-reading the layout/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Discard and reload' }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(onReRead).not.toHaveBeenCalled();
+    expect(screen.getByText(/Re-reading the layout/)).toBeInTheDocument();
+  });
+
+  it('Reads nothing when the operator keeps editing', async () => {
+    const user = userEvent.setup();
+    const onReload = vi.fn();
+    renderNotice({ ...stale, onReload, reloadDiscardsEdits: () => true });
+
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+
+    expect(onReload).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('Reloads without asking when there is nothing to lose', async () => {
+    const user = userEvent.setup();
+    const onReload = vi.fn();
+    renderNotice({ ...stale, onReload, reloadDiscardsEdits: () => false });
+
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+
+    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});

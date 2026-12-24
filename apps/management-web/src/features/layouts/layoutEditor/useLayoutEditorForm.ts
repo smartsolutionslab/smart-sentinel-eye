@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import type {
-  Layout,
   LayoutRevision,
   useCreateLayoutDraftMutation,
   useEditDraftRevisionMutation,
@@ -24,7 +23,7 @@ const EMPTY_CREATE: GridDesignerValue = {
 
 interface LayoutEditorFormInput {
   editTarget: LayoutEditTarget | undefined;
-  currentChain: Layout | undefined;
+  version: number | undefined;
   seed: LayoutRevision | undefined;
   createLayoutDraft: ReturnType<typeof useCreateLayoutDraftMutation>[0];
   editDraftRevision: ReturnType<typeof useEditDraftRevisionMutation>[0];
@@ -34,7 +33,7 @@ interface LayoutEditorFormInput {
 
 export function useLayoutEditorForm({
   editTarget,
-  currentChain,
+  version,
   seed,
   createLayoutDraft,
   editDraftRevision,
@@ -69,15 +68,15 @@ export function useLayoutEditorForm({
     const tiles = tilesFromCells(value.cells);
     if (editTarget !== undefined) {
       // FR-002: kept as defence-in-depth alongside `saveBlocked` in useSaveGate (spec
-      // 160 FR-002). It narrows `currentChain` for the `.version` read next,
+      // 160 FR-002). It narrows `version` for the request below,
       // and — now that the button is `aria-disabled` rather than natively
       // disabled — the form's submit guard, not this check, is what actually
       // keeps this unreached through the UI.
-      if (currentChain === undefined) return;
+      if (version === undefined) return;
       const result = await editDraftRevision({
         layoutIdentifier: editTarget.layoutIdentifier,
         revisionNumber: editTarget.revisionNumber,
-        version: currentChain.version,
+        version,
         grid: value.grid,
         tiles,
       });
@@ -101,5 +100,10 @@ export function useLayoutEditorForm({
     }
   });
 
-  return { form, register, errors, reset, defaultValues, onSubmit };
+  function hasUnsavedChanges() {
+    const { grid, cells } = form.getValues();
+    return JSON.stringify([grid, cells]) !== JSON.stringify([defaultValues.grid, defaultValues.cells]);
+  }
+
+  return { form, register, errors, reset, defaultValues, onSubmit, hasUnsavedChanges };
 }

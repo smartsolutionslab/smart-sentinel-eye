@@ -497,6 +497,9 @@ draft, which the server copied verbatim from the same live revision the row show
   the open counts once it settles. ([J6])
 - **FR-015**: Reads after the seed MUST update the `If-Match` version only. They MUST NOT re-seed the designer, so the
   operator's edits survive Retry, Reload and the refetch a refused save starts. (Spec 305 FR-003.)
+  *(Amended 2026-12-24, #3464: a later read moves the version only while it still holds the draft the designer was seeded
+  from. If the stored draft has changed, Save stays refused until the operator chooses Reload, which asks before it discards
+  unsaved edits and then re-seeds the designer. This supersedes the residual R1 and the scenario note above.)*
 - **FR-016**: In edit mode Save MUST be unavailable, and a submit MUST send nothing, until the designer is seeded (FR-013) and
   whenever a fresh read shows the target revision is not a Draft or is absent. While a fresh read shows it is not a Draft, the
   dialog MUST show "This revision is no longer a draft." (spec 305 FR-007's wording). Once shown for an open, it stays for that

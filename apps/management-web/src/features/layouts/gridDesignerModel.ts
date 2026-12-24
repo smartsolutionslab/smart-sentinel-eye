@@ -6,7 +6,7 @@ import {
   spansOverlap,
   type LayoutTileInput,
 } from '@smart-sentinel-eye/shared/api/layouts.schema';
-import type { LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
+import type { LayoutRevision, LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 
 /**
  * One cell of the designer grid. The grid is rendered *dense* — one cell per
@@ -108,6 +108,13 @@ export function cellsFromTiles(rows: number, cols: number, tiles: ReadonlyArray<
     colSpan: tile.colSpan,
   }));
   return buildCells(rows, cols, existing);
+}
+
+/** Whether two revisions lay out the same wall, whatever order their tiles arrive in. */
+export function isSameTiling(left: LayoutRevision, right: LayoutRevision): boolean {
+  const cellsOf = (revision: LayoutRevision) =>
+    JSON.stringify(cellsFromTiles(revision.gridRows, revision.gridCols, revision.tiles));
+  return left === right || cellsOf(left) === cellsOf(right);
 }
 
 /** Filter the dense cells into the sparse `tiles` wire shape (drops empties). */

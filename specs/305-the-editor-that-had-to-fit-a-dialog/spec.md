@@ -177,6 +177,9 @@ spec's to change.
   chain, using the named revision's `elements` (whole set — spec 150 FR-018 / spec 300
   FR-019 unchanged) and the chain's `name`. Later refetches (Retry, the conflict's tag
   invalidation) update the If-Match version only and **never reseed** the form.
+  *(Amended 2026-12-24, #3464: a later read moves the version only while it still holds the draft the form was
+  seeded from. If the stored draft has changed, Save stays refused until the operator chooses Reload, which asks before
+  it discards unsaved edits and then reseeds the form.)*
 - **FR-004** Save success and Cancel both navigate to `/overlays`. Browser Back behaves as
   navigation, discarding unsaved edits — the same outcome as Esc/Cancel on the dialog today.
 - **FR-005** Every editing behaviour of the dialog is preserved: the Text element found by

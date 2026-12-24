@@ -14,7 +14,9 @@ import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { ChainRecoveryNotice } from '@smart-sentinel-eye/shared/ui/composites/ChainRecoveryNotice';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { useAuth } from 'react-oidc-context';
+import { useStoredDraft } from '../useStoredDraft';
 import { GridDesigner } from './GridDesigner';
+import { isSameTiling } from './gridDesignerModel';
 import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
@@ -51,6 +53,18 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     editTarget?.layoutIdentifier,
   );
   const { seed, notDraft } = useDraftSeed(editTarget, { currentChain, chainFetching, chainFailed, requestId });
+  const storedRevision = currentChain?.revisions?.find(
+    (revision) => revision.revisionNumber === editTarget?.revisionNumber && revision.state === 'Draft',
+  );
+  const { draft, baseVersion, replaced, adoptNextRead } = useStoredDraft({
+    draftKey: editTarget && `${editTarget.layoutIdentifier}/${editTarget.revisionNumber}`,
+    seed,
+    stored: storedRevision,
+    version: currentChain?.version,
+    reading: chainFetching,
+    readFailed: chainFailed,
+    isSame: isSameTiling,
+  });
   const { isLoading, error } = isEdit ? editState : createState;
   const notDraftNoticeRef = useRef<ComponentRef<'p'>>(null);
   const awaitingSeed = isEdit && seed === undefined;
@@ -73,10 +87,10 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   } = useCameraPicker(open);
   const { data: overlays, isLoading: overlaysLoading } = useListOverlaysQuery('Published');
 
-  const { form, register, errors, reset, defaultValues, onSubmit } = useLayoutEditorForm({
+  const { form, register, errors, reset, defaultValues, onSubmit, hasUnsavedChanges } = useLayoutEditorForm({
     editTarget,
-    currentChain,
-    seed,
+    version: baseVersion,
+    seed: draft,
     createLayoutDraft,
     editDraftRevision,
     newLayoutFab,
@@ -180,9 +194,14 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
           onReRead={() => void refetchChain()}
           backendError={backendError}
           offerReload={staleConflict || notDraftRefusal}
+          reloadDiscardsEdits={() => replaced && hasUnsavedChanges()}
+          onReload={() => {
+            if (replaced || !hasUnsavedChanges()) adoptNextRead();
+            void refetchChain();
+          }}
           // A Save blocked for good is no place to land; the reason is.
           onReadRecovered={() => (notDraft ? notDraftNoticeRef.current?.focus() : saveRef.current?.focus())}
-          saveAvailable={!saveBlocked}
+          saveAvailable={!saveBlocked && !replaced}
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
