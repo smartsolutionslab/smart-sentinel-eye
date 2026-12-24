@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.StreamDistribution.Application.Commands;
@@ -99,6 +100,54 @@ public class RepointStreamCommandHandlerTests
         // cleanup rather than a redo.
         streams.Streams.Single().SourceUrl.Value.ShouldBe(CorrectedUrl);
         streams.SaveCallCount.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task A_path_MediaMTX_does_not_have_yet_is_a_success_and_keeps_the_new_address()
+    {
+        var camera = CameraIdentifier.From(Guid.CreateVersion7());
+        InMemoryStreamRepository streams = new();
+        await SeedAsync(streams, camera);
+
+        FakeRtspGateway gateway = new()
+        {
+            OnRepointPath = (_, _) => throw new HttpRequestException(
+                HttpRequestError.Unknown, "MediaMTX answered 404.", null, HttpStatusCode.NotFound),
+        };
+
+        var result =
+            await NewHandler(streams, gateway).HandleAsync(
+                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Value.ShouldBe(streams.Streams.Single().Id);
+        streams.Streams.Single().SourceUrl.Value.ShouldBe(CorrectedUrl);
+        streams.SaveCallCount.ShouldBeGreaterThan(0);
+        gateway.AddCalls.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task Any_other_refusal_by_MediaMTX_is_still_a_failure(HttpStatusCode status)
+    {
+        var camera = CameraIdentifier.From(Guid.CreateVersion7());
+        InMemoryStreamRepository streams = new();
+        await SeedAsync(streams, camera);
+
+        FakeRtspGateway gateway = new()
+        {
+            OnRepointPath = (_, _) => throw new HttpRequestException(
+                HttpRequestError.Unknown, "MediaMTX refused.", null, status),
+        };
+
+        var result =
+            await NewHandler(streams, gateway).HandleAsync(
+                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None), CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("STREAM_RTSP_GATEWAY_UNAVAILABLE");
     }
 
     [Fact]

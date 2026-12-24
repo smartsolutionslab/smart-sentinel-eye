@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
@@ -61,6 +62,13 @@ public sealed class RepointStreamCommandHandler(
         try
         {
             await rtsp.RepointPathAsync(stream.Path, rtspSourceUrl, cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Registration saves the stream before it adds the path. The periodic
+            // sweep gives the path the saved address once it exists, or adds it.
+            logger.PathToRepointMissing(stream.Camera, stream.Path);
+            return Success(Option<StreamIdentifier>.Some(stream.Id));
         }
         catch (HttpRequestException ex)
         {
