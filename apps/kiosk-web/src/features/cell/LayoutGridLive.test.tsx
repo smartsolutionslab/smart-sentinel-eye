@@ -6,6 +6,7 @@ import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle
 import { store } from '../../app/store';
 import { layoutOf, tileAt } from './layoutGridGapFixtures';
 import { archivedFrame, refetchResult } from './layoutFrameFixtures';
+import { withCurrentData } from '../../test/withCurrentData';
 
 /**
  * Spec 480: how `LayoutGrid` wires the live-update hub and the wall alignment
@@ -28,7 +29,7 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 });
 vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/overlays.api')>();
-  return { ...actual, useGetOverlayQuery: (...args: unknown[]) => h.overlayQuery(...args) };
+  return { ...actual, useGetOverlayQuery: (...args: unknown[]) => withCurrentData(h.overlayQuery(...args)) };
 });
 vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/systemVariables.api')>();

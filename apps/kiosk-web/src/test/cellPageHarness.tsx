@@ -11,6 +11,7 @@ import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariabl
 import type { OverlaySnapshotInput } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { store } from '../app/store';
 import { refetchResult } from '../features/cell/layoutFrameFixtures';
+import { withCurrentData } from './withCurrentData';
 
 // Import this module FIRST in a test file: its `vi.mock` calls only reach modules
 // loaded after it, and `store` below loads the real API slices.
@@ -35,7 +36,7 @@ vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) =>
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/overlays.api')>();
   return {
     ...actual,
-    useGetOverlayQuery: (...args: unknown[]) => getOverlayMock(...args),
+    useGetOverlayQuery: (...args: unknown[]) => withCurrentData(getOverlayMock(...args)),
   };
 });
 

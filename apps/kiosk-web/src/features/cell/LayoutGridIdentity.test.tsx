@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle';
 import { store } from '../../app/store';
 import { boxEl, layoutOf, overlayOf, textEl, tileAt, type ElementFixture } from './layoutGridGapFixtures';
+import { withCurrentData } from '../../test/withCurrentData';
 
 /**
  * Spec 480 (SC-006): the identity and count figures of the wall's render path,
@@ -39,7 +40,7 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 });
 vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/overlays.api')>();
-  return { ...actual, useGetOverlayQuery: (...args: unknown[]) => h.overlayQuery(...args) };
+  return { ...actual, useGetOverlayQuery: (...args: unknown[]) => withCurrentData(h.overlayQuery(...args)) };
 });
 vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/systemVariables.api')>();
