@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
@@ -157,6 +157,16 @@ describe('RulesPage', () => {
     listMock.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: vi.fn() });
     renderPage();
     expect(screen.getByText(/no rules yet/i)).toBeInTheDocument();
+  });
+
+  it('Says that no rule has the chosen state, not that there are no rules', () => {
+    listMock.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: vi.fn() });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archived' }));
+
+    expect(screen.getByText('No archived rules.')).toBeInTheDocument();
+    expect(screen.queryByText(/no rules yet/i)).not.toBeInTheDocument();
   });
 
   it('Groups the state filters under the name Filter by state', () => {
