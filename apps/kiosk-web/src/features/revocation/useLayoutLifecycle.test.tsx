@@ -116,6 +116,33 @@ describe('useLayoutLifecycle', () => {
     expect(payloadsOf(systemVariablesApi.util.invalidateTags)).toContainEqual([{ type: 'OverlaySnapshot', id: 'ALL' }]);
   });
 
+  it('Reads everything again once on the first connect, for what changed before the hub was listening', () => {
+    const onReconnected = vi.fn();
+    renderHook(() => useLayoutLifecycle({ accessTokenFactory: () => 'token', onReconnected }), { wrapper });
+
+    act(() => {
+      capturedCallbacks?.onStateChange?.('connecting');
+      capturedCallbacks?.onStateChange?.('connected');
+    });
+
+    expect(onReconnected).toHaveBeenCalledTimes(1);
+  });
+
+  it('Reads everything again once, not twice, when the first connect succeeds only after a failure', () => {
+    const onReconnected = vi.fn();
+    renderHook(() => useLayoutLifecycle({ accessTokenFactory: () => 'token', onReconnected }), { wrapper });
+
+    // The order in which the hub handle reports a recovery.
+    act(() => {
+      capturedCallbacks?.onStateChange?.('connecting');
+      capturedCallbacks?.onStateChange?.('degraded');
+      capturedCallbacks?.onStateChange?.('connected');
+      capturedCallbacks?.onReconnected?.();
+    });
+
+    expect(onReconnected).toHaveBeenCalledTimes(1);
+  });
+
   // Spec 011 FR-007: the degraded flag drives the discreet badge; it flips
   // with the hub's state events and clears on reconnection.
   it('Flips degraded with the hub state events', () => {
