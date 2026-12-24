@@ -161,4 +161,28 @@ describe('createAppRouter — route visibility follows the session’s granted s
     expect(registerRemotesMock).not.toHaveBeenCalled();
     expect(loadRemoteMock).not.toHaveBeenCalled();
   });
+
+  it('Says that a surface could not be loaded, not that the account may not see it, when its remote is unreachable', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderAppAt('/cameras', managerWith(userWithScope('openid sse.cameras.read sse.audit.read')));
+
+    expect(await screen.findByRole('heading', { name: 'This surface could not be loaded' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.queryByText(/not available to your account/i)).not.toBeInTheDocument();
+  });
+
+  it('Does not blame the account at "/" when its only surface belongs to an unreachable remote', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderAppAt('/', managerWith(userWithScope('openid sse.cameras.read')));
+
+    expect(await screen.findByRole('heading', { name: 'This surface could not be loaded' })).toBeInTheDocument();
+    expect(screen.queryByText(/no surfaces are available/i)).not.toBeInTheDocument();
+  });
+
+  it('Still refuses a shell surface the account may not see while a remote is unreachable', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderAppAt('/audit', managerWith(userWithScope('openid sse.cameras.read')));
+
+    expect(await screen.findByRole('heading', { name: 'Not available to your account' })).toBeInTheDocument();
+  });
 });
