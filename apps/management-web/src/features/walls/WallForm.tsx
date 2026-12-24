@@ -38,7 +38,7 @@ export function WallForm({ onSaved }: WallFormProps) {
   const [fabId, setFabId] = useState('');
   const fabSelectRef = useRef<ComponentRef<'select'>>(null);
   const [fabError, setFabError] = useState<string | null>(null);
-  const { data, isLoading: layoutsLoading } = useListLayoutsQuery('Published');
+  const { data, isLoading: layoutsLoading, isError: layoutsFailed } = useListLayoutsQuery('Published');
   const published = data?.published ?? [];
   const nameFor = (layoutIdentifier: string): string =>
     published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
@@ -135,7 +135,12 @@ export function WallForm({ onSaved }: WallFormProps) {
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-fg-primary">Scenes</legend>
         {layoutsLoading && <p className="text-sm text-fg-muted">Loading layouts…</p>}
-        {!layoutsLoading && published.length < MIN_SCENES && (
+        {layoutsFailed && data === undefined && (
+          <span role="alert" className="text-sm text-accent-fault">
+            The layouts could not be loaded.
+          </span>
+        )}
+        {data !== undefined && published.length < MIN_SCENES && (
           <p className="text-sm text-fg-muted">Publish at least two layouts before creating a wall.</p>
         )}
         {published.map((layout: PublishedLayout) => (

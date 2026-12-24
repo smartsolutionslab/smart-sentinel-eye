@@ -178,4 +178,12 @@ describe('WallForm — Save keeps focus while a create request is in flight (spe
 
     expect(createWallMock).not.toHaveBeenCalled();
   });
+
+  it('Does not ask for more published layouts when the layouts could not be read', () => {
+    listLayoutsMock.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+    renderForm();
+
+    expect(screen.queryByText(/publish at least two layouts/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('The layouts could not be loaded.');
+  });
 });
