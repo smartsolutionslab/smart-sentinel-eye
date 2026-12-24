@@ -7,30 +7,27 @@ interface CanvasGesturesInput {
   emitNormalized: (nextX: number, nextY: number, nextWidth: number, nextHeight: number, boundary: Boundary) => void;
   canvasWidthPx: number;
   canvasHeightPx: number;
-  pixelWidth: number;
-  pixelHeight: number;
+  normalizedWidth: number;
+  normalizedHeight: number;
+}
+
+interface PixelPosition {
+  x: number;
+  y: number;
+}
+
+interface PixelSize {
+  offsetWidth: number;
+  offsetHeight: number;
 }
 
 export function useCanvasGestures({
   emitNormalized,
   canvasWidthPx,
   canvasHeightPx,
-  pixelWidth,
-  pixelHeight,
+  normalizedWidth,
+  normalizedHeight,
 }: CanvasGesturesInput) {
-  const emitGeometry = useCallback(
-    (xPx: number, yPx: number, widthPx: number, heightPx: number) => {
-      emitNormalized(
-        xPx / canvasWidthPx,
-        yPx / canvasHeightPx,
-        widthPx / canvasWidthPx,
-        heightPx / canvasHeightPx,
-        'atomic',
-      );
-    },
-    [canvasWidthPx, canvasHeightPx, emitNormalized],
-  );
-
   // Spec 151 FR-013/FR-014: the live readout. `onDrag`/`onResize` hold the
   // in-flight geometry in local state, through the same `clamp01`/`clampSize`
   // the stop handlers use (via `emitNormalized`), so the readout never shows
@@ -44,56 +41,61 @@ export function useCanvasGestures({
   // reading correctly across the handoff.
   const [preview, setPreview] = useState<OverlayGeometry | null>(null);
 
-  const geometryFromPixels = useCallback(
-    (xPx: number, yPx: number, widthPx: number, heightPx: number): OverlayGeometry => ({
-      x: clamp01(xPx / canvasWidthPx),
-      y: clamp01(yPx / canvasHeightPx),
-      width: clampSize(widthPx / canvasWidthPx),
-      height: clampSize(heightPx / canvasHeightPx),
+  const showPreview = useCallback(
+    ({ x, y, width, height }: OverlayGeometry) =>
+      setPreview({ x: clamp01(x), y: clamp01(y), width: clampSize(width), height: clampSize(height) }),
+    [],
+  );
+
+  const commitGeometry = useCallback(
+    ({ x, y, width, height }: OverlayGeometry) => {
+      emitNormalized(x, y, width, height, 'atomic');
+      setPreview(null);
+    },
+    [emitNormalized],
+  );
+
+  // A size the gesture did not change comes from the stored value, never from the pixels on screen:
+  // those are raised to a grabbable minimum.
+  const movedTo = useCallback(
+    (position: PixelPosition): OverlayGeometry => ({
+      x: position.x / canvasWidthPx,
+      y: position.y / canvasHeightPx,
+      width: normalizedWidth,
+      height: normalizedHeight,
     }),
-    [canvasWidthPx, canvasHeightPx],
+    [canvasWidthPx, canvasHeightPx, normalizedWidth, normalizedHeight],
+  );
+
+  const resizedTo = useCallback(
+    (direction: string, ref: PixelSize, position: PixelPosition): OverlayGeometry => ({
+      ...movedTo(position),
+      ...(/left|right/i.test(direction) && { width: ref.offsetWidth / canvasWidthPx }),
+      ...(/top|bottom/i.test(direction) && { height: ref.offsetHeight / canvasHeightPx }),
+    }),
+    [canvasWidthPx, canvasHeightPx, movedTo],
   );
 
   const handleDrag = useCallback(
-    (_e: unknown, data: { x: number; y: number }) => {
-      setPreview(geometryFromPixels(data.x, data.y, pixelWidth, pixelHeight));
-    },
-    [geometryFromPixels, pixelWidth, pixelHeight],
+    (_e: unknown, data: PixelPosition) => showPreview(movedTo(data)),
+    [showPreview, movedTo],
   );
 
   const handleDragStop = useCallback(
-    (_e: unknown, data: { x: number; y: number }) => {
-      emitGeometry(data.x, data.y, pixelWidth, pixelHeight);
-      setPreview(null);
-    },
-    [pixelWidth, pixelHeight, emitGeometry],
+    (_e: unknown, data: PixelPosition) => commitGeometry(movedTo(data)),
+    [commitGeometry, movedTo],
   );
 
   const handleResize = useCallback(
-    (
-      _e: unknown,
-      _dir: string,
-      ref: { offsetWidth: number; offsetHeight: number },
-      _delta: unknown,
-      position: { x: number; y: number },
-    ) => {
-      setPreview(geometryFromPixels(position.x, position.y, ref.offsetWidth, ref.offsetHeight));
-    },
-    [geometryFromPixels],
+    (_e: unknown, direction: string, ref: PixelSize, _delta: unknown, position: PixelPosition) =>
+      showPreview(resizedTo(direction, ref, position)),
+    [showPreview, resizedTo],
   );
 
   const handleResizeStop = useCallback(
-    (
-      _e: unknown,
-      _dir: string,
-      ref: { offsetWidth: number; offsetHeight: number },
-      _delta: unknown,
-      position: { x: number; y: number },
-    ) => {
-      emitGeometry(position.x, position.y, ref.offsetWidth, ref.offsetHeight);
-      setPreview(null);
-    },
-    [emitGeometry],
+    (_e: unknown, direction: string, ref: PixelSize, _delta: unknown, position: PixelPosition) =>
+      commitGeometry(resizedTo(direction, ref, position)),
+    [commitGeometry, resizedTo],
   );
 
   return { preview, handleDrag, handleDragStop, handleResize, handleResizeStop };

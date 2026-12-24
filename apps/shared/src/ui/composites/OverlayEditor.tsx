@@ -162,8 +162,8 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
     emitNormalized,
     canvasWidthPx,
     canvasHeightPx,
-    pixelWidth,
-    pixelHeight,
+    normalizedWidth: value.normalizedWidth,
+    normalizedHeight: value.normalizedHeight,
   });
 
   // Spec 151 FR-006, plan.md §3c: one field, spread onto `value`. Deliberately

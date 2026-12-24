@@ -113,6 +113,12 @@ function resize(width: number, height: number, x: number, y: number): void {
   });
 }
 
+function resizeStopFrom(direction: string, width: number, height: number): void {
+  act(() => {
+    rnd().onResizeStop({}, direction, { offsetWidth: width, offsetHeight: height }, {}, { x: 80, y: 45 });
+  });
+}
+
 function resizeStop(width: number, height: number, x: number, y: number): void {
   act(() => {
     rnd().onResizeStop({}, 'bottomRight', { offsetWidth: width, offsetHeight: height }, {}, { x, y });
@@ -223,6 +229,37 @@ describe('OverlayEditor pointer gestures (spec 478 gap-fill)', () => {
       commitTyped('Width', '50');
 
       expect(onChange.mock.calls[0]![0]).toMatchObject({ normalizedWidth: 0.5, normalizedX: 0.1 });
+    });
+  });
+
+  describe('an element smaller than its grabbable size', () => {
+    const SMALL = { normalizedWidth: 0.01, normalizedHeight: 0.005 };
+
+    it('Keeps its own size when it is moved', () => {
+      const onChange = vi.fn();
+      render(<OverlayEditor value={buildLabel(SMALL)} onChange={onChange} />);
+
+      drag(160, 90);
+      expect(field('Width')).toHaveValue('1');
+      expect(field('Height')).toHaveValue('0.5');
+
+      dragStop(160, 90);
+      expect(onChange).toHaveBeenCalledWith({ ...buildLabel(SMALL), normalizedX: 0.2, normalizedY: 0.2 });
+    });
+
+    it('Keeps its height when only a side is resized, and its width when only the bottom is', () => {
+      const onChange = vi.fn();
+      render(<OverlayEditor value={buildLabel(SMALL)} onChange={onChange} />);
+
+      resizeStopFrom('right', 80, 16);
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ normalizedWidth: 0.1, normalizedHeight: 0.005 }),
+      );
+
+      resizeStopFrom('bottom', 24, 45);
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ normalizedWidth: 0.01, normalizedHeight: 0.1 }),
+      );
     });
   });
 
