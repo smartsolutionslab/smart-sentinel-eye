@@ -32,7 +32,7 @@ public sealed class BranchDraftRevisionCommandHandler(
         // on top of stale intent.
         if (overlay.Version != expectedVersion)
         {
-            return Failure(BranchDraftRevisionFailures.OverlayRevisionStale(overlayIdentifier.Value, expectedVersion, overlay.Version));
+            return Failure(BranchDraftRevisionFailures.OverlayRevisionStale(overlay.Name.Value, expectedVersion, overlay.Version));
         }
         var refusal = await RefuseUnrecoverableAsync(overlay, overlayIdentifier, cancellationToken);
         if (refusal.HasValue)

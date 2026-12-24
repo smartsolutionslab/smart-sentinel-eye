@@ -31,7 +31,7 @@ public sealed class RevertRevisionCommandHandler(
         // on top of stale intent.
         if (overlay.Version != expectedVersion)
         {
-            return Failure(RevertRevisionFailures.OverlayRevisionStale(overlayIdentifier.Value, expectedVersion, overlay.Version));
+            return Failure(RevertRevisionFailures.OverlayRevisionStale(overlay.Name.Value, expectedVersion, overlay.Version));
         }
         var revision = overlay.Revisions.SingleOrDefault(candidate => candidate.Number == revisionNumber);
         if (revision is null)

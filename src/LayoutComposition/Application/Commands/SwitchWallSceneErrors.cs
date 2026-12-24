@@ -16,10 +16,10 @@ public abstract record SwitchWallSceneError(string Code, string Message, HttpSta
             $"Wall {Wall} does not exist.",
             HttpStatusCode.NotFound);
 
-    public sealed record Stale(Guid Wall, int ExpectedVersion, int ActualVersion)
+    public sealed record Stale(string Name, int ExpectedVersion, int ActualVersion)
         : SwitchWallSceneError(
             "WALL_STALE",
-            $"Wall {Wall} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Wall '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 
     /// <summary>US1-11: the target names a layout that is not among the wall's scenes.</summary>
@@ -45,8 +45,8 @@ public static class SwitchWallSceneFailures
 {
     public static SwitchWallSceneError WallNotFound(Guid wall) => new SwitchWallSceneError.WallNotFound(wall);
 
-    public static SwitchWallSceneError Stale(Guid wall, int expectedVersion, int actualVersion) =>
-        new SwitchWallSceneError.Stale(wall, expectedVersion, actualVersion);
+    public static SwitchWallSceneError Stale(string name, int expectedVersion, int actualVersion) =>
+        new SwitchWallSceneError.Stale(name, expectedVersion, actualVersion);
 
     public static SwitchWallSceneError SceneNotInSet(Guid layout) => new SwitchWallSceneError.SceneNotInSet(layout);
 

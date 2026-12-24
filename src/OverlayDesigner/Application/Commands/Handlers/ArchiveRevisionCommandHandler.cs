@@ -32,7 +32,7 @@ public sealed class ArchiveRevisionCommandHandler(
         // on top of stale intent.
         if (overlay.Version != expectedVersion)
         {
-            return Failure(ArchiveRevisionFailures.OverlayRevisionStale(overlayIdentifier.Value, expectedVersion, overlay.Version));
+            return Failure(ArchiveRevisionFailures.OverlayRevisionStale(overlay.Name.Value, expectedVersion, overlay.Version));
         }
         if (overlay.Revisions.All(revision => revision.Number != revisionNumber))
         {

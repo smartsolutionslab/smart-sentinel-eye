@@ -29,10 +29,10 @@ public abstract record RevertRevisionError(string Code, string Message, HttpStat
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record OverlayRevisionStale(Guid Overlay, int ExpectedVersion, int ActualVersion)
+    public sealed record OverlayRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : RevertRevisionError(
             "OVERLAY_REVISION_STALE",
-            $"Overlay {Overlay} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Overlay '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -53,6 +53,6 @@ public static class RevertRevisionFailures
     public static RevertRevisionError NotPublished(string fromState) =>
         new RevertRevisionError.NotPublished(fromState);
 
-    public static RevertRevisionError OverlayRevisionStale(Guid overlay, int expectedVersion, int actualVersion) =>
-        new RevertRevisionError.OverlayRevisionStale(overlay, expectedVersion, actualVersion);
+    public static RevertRevisionError OverlayRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new RevertRevisionError.OverlayRevisionStale(name, expectedVersion, actualVersion);
 }

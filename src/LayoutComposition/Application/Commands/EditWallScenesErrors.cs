@@ -21,10 +21,10 @@ public abstract record EditWallScenesError(string Code, string Message, HttpStat
     /// ADR-0113 Layer 1: the caller's view of the wall has since moved.
     /// 409, not 412, consistent with <c>LAYOUT_REVISION_STALE</c>.
     /// </summary>
-    public sealed record Stale(Guid Wall, int ExpectedVersion, int ActualVersion)
+    public sealed record Stale(string Name, int ExpectedVersion, int ActualVersion)
         : EditWallScenesError(
             "WALL_STALE",
-            $"Wall {Wall} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Wall '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 
     public sealed record TooFewScenes(int Count)
@@ -72,8 +72,8 @@ public static class EditWallScenesFailures
 {
     public static EditWallScenesError WallNotFound(Guid wall) => new EditWallScenesError.WallNotFound(wall);
 
-    public static EditWallScenesError Stale(Guid wall, int expectedVersion, int actualVersion) =>
-        new EditWallScenesError.Stale(wall, expectedVersion, actualVersion);
+    public static EditWallScenesError Stale(string name, int expectedVersion, int actualVersion) =>
+        new EditWallScenesError.Stale(name, expectedVersion, actualVersion);
 
     public static EditWallScenesError TooFewScenes(int count) => new EditWallScenesError.TooFewScenes(count);
 

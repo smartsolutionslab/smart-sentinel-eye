@@ -29,10 +29,10 @@ public abstract record RevertRevisionError(string Code, string Message, HttpStat
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record LayoutRevisionStale(Guid Layout, int ExpectedVersion, int ActualVersion)
+    public sealed record LayoutRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : RevertRevisionError(
             "LAYOUT_REVISION_STALE",
-            $"Layout {Layout} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Layout '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -53,6 +53,6 @@ public static class RevertRevisionFailures
     public static RevertRevisionError NotPublished(string fromState) =>
         new RevertRevisionError.NotPublished(fromState);
 
-    public static RevertRevisionError LayoutRevisionStale(Guid layout, int expectedVersion, int actualVersion) =>
-        new RevertRevisionError.LayoutRevisionStale(layout, expectedVersion, actualVersion);
+    public static RevertRevisionError LayoutRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new RevertRevisionError.LayoutRevisionStale(name, expectedVersion, actualVersion);
 }

@@ -34,7 +34,7 @@ public sealed class EditWallScenesCommandHandler(
         // has since moved. Checked before any mutation.
         if (wall.Version != expectedVersion)
         {
-            return Failure(EditWallScenesFailures.Stale(wallIdentifier.Value, expectedVersion, wall.Version));
+            return Failure(EditWallScenesFailures.Stale(wall.Name.Value, expectedVersion, wall.Version));
         }
 
         var setViolation = Wall.ValidateScenes(newScenes);

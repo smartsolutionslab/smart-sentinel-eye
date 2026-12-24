@@ -37,7 +37,7 @@ public sealed class EditDraftRevisionCommandHandler(
         // on top of stale intent.
         if (overlay.Version != expectedVersion)
         {
-            return Failure(EditDraftRevisionFailures.OverlayRevisionStale(overlayIdentifier.Value, expectedVersion, overlay.Version));
+            return Failure(EditDraftRevisionFailures.OverlayRevisionStale(overlay.Name.Value, expectedVersion, overlay.Version));
         }
 
         var refusal = RefuseUnlessDraft(overlay, overlayIdentifier, revisionNumber);

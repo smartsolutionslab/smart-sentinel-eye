@@ -294,7 +294,7 @@ public class WallEndpointCharacterisationTests
         var response = await PutScenes(host, wall.Id.Value, Json(ValidScenes()), Caller(CallerFabs), ifMatch: "5");
 
         response.Status.ShouldBe(409);
-        response.Body.ShouldBe(Stale(wall.Id.Value));
+        response.Body.ShouldBe(Stale(wall.Name.Value));
         host.Walls.Verify(walls => walls.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -429,7 +429,7 @@ public class WallEndpointCharacterisationTests
         var response = await Switch(host, wall.Id.Value, """{"target":"next"}""", Caller(CallerFabs), ifMatch: "5");
 
         response.Status.ShouldBe(409);
-        response.Body.ShouldBe(Stale(wall.Id.Value));
+        response.Body.ShouldBe(Stale(wall.Name.Value));
         host.Walls.Verify(walls => walls.SaveAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -467,8 +467,8 @@ public class WallEndpointCharacterisationTests
     private static string WallNotFound(Guid identifier) =>
         $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"WALL_NOT_FOUND","status":404,"detail":"Wall {{identifier}} does not exist."}""";
 
-    private static string Stale(Guid identifier) =>
-        $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"WALL_STALE","status":409,"detail":"Wall {{identifier}} has changed since version 5 (now 0). Re-read it and reapply the change."}""";
+    private static string Stale(string name) =>
+        $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"WALL_STALE","status":409,"detail":"Wall '{{name}}' has changed since version 5 (now 0). Re-read it and reapply the change."}""";
 
     private static CreateWallRequest ValidCreate() => new("Lobby", [FirstScene, SecondScene]);
 

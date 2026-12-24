@@ -32,7 +32,7 @@ public sealed class PublishRevisionCommandHandler(
         // on top of stale intent.
         if (layout.Version != expectedVersion)
         {
-            return Failure(PublishRevisionFailures.LayoutRevisionStale(layoutIdentifier.Value, expectedVersion, layout.Version));
+            return Failure(PublishRevisionFailures.LayoutRevisionStale(layout.Name.Value, expectedVersion, layout.Version));
         }
         var revision = layout.Revisions.SingleOrDefault(candidate => candidate.Number == revisionNumber);
         if (revision is null)

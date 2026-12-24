@@ -82,10 +82,10 @@ public abstract record EditDraftRevisionError(string Code, string Message, HttpS
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
     /// </summary>
-    public sealed record LayoutRevisionStale(Guid Layout, int ExpectedVersion, int ActualVersion)
+    public sealed record LayoutRevisionStale(string Name, int ExpectedVersion, int ActualVersion)
         : EditDraftRevisionError(
             "LAYOUT_REVISION_STALE",
-            $"Layout {Layout} has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
+            $"Layout '{Name}' has changed since version {ExpectedVersion} (now {ActualVersion}). Re-read it and reapply the change.",
             HttpStatusCode.Conflict);
 }
 
@@ -121,6 +121,6 @@ public static class EditDraftRevisionFailures
     public static EditDraftRevisionError GridTooLarge() =>
         new EditDraftRevisionError.GridTooLarge();
 
-    public static EditDraftRevisionError LayoutRevisionStale(Guid layout, int expectedVersion, int actualVersion) =>
-        new EditDraftRevisionError.LayoutRevisionStale(layout, expectedVersion, actualVersion);
+    public static EditDraftRevisionError LayoutRevisionStale(string name, int expectedVersion, int actualVersion) =>
+        new EditDraftRevisionError.LayoutRevisionStale(name, expectedVersion, actualVersion);
 }

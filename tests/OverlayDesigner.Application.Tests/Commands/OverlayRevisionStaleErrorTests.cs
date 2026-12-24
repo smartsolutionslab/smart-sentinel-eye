@@ -15,15 +15,15 @@ public class OverlayRevisionStaleErrorTests
 {
     private const string ExpectedCode = "OVERLAY_REVISION_STALE";
 
-    private static readonly Guid Overlay = Guid.CreateVersion7();
+    private const string Name = "Main wall";
 
     private static ApiError[] EveryStaleCase() =>
     [
-        new PublishRevisionError.OverlayRevisionStale(Overlay, 3, 4),
-        new ArchiveRevisionError.OverlayRevisionStale(Overlay, 3, 4),
-        new BranchDraftRevisionError.OverlayRevisionStale(Overlay, 3, 4),
-        new EditDraftRevisionError.OverlayRevisionStale(Overlay, 3, 4),
-        new RevertRevisionError.OverlayRevisionStale(Overlay, 3, 4),
+        new PublishRevisionError.OverlayRevisionStale(Name, 3, 4),
+        new ArchiveRevisionError.OverlayRevisionStale(Name, 3, 4),
+        new BranchDraftRevisionError.OverlayRevisionStale(Name, 3, 4),
+        new EditDraftRevisionError.OverlayRevisionStale(Name, 3, 4),
+        new RevertRevisionError.OverlayRevisionStale(Name, 3, 4),
     ];
 
     [Fact]

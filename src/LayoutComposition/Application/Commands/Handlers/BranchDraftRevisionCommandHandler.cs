@@ -32,7 +32,7 @@ public sealed class BranchDraftRevisionCommandHandler(
         // on top of stale intent.
         if (layout.Version != expectedVersion)
         {
-            return Failure(BranchDraftRevisionFailures.LayoutRevisionStale(layoutIdentifier.Value, expectedVersion, layout.Version));
+            return Failure(BranchDraftRevisionFailures.LayoutRevisionStale(layout.Name.Value, expectedVersion, layout.Version));
         }
 
         var refusal = await RefuseUnbranchableAsync(layout, layoutIdentifier, cancellationToken);

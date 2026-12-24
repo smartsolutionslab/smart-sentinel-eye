@@ -32,7 +32,7 @@ public sealed class ArchiveRevisionCommandHandler(
         // on top of stale intent.
         if (layout.Version != expectedVersion)
         {
-            return Failure(ArchiveRevisionFailures.LayoutRevisionStale(layoutIdentifier.Value, expectedVersion, layout.Version));
+            return Failure(ArchiveRevisionFailures.LayoutRevisionStale(layout.Name.Value, expectedVersion, layout.Version));
         }
         if (layout.Revisions.All(revision => revision.Number != revisionNumber))
         {

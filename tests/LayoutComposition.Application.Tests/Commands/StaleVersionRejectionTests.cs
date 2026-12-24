@@ -33,7 +33,7 @@ public class StaleVersionRejectionTests
             new PublishRevisionCommand([Munich], layout.Id, LayoutRevisionNumber.One, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, layout);
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Draft);
     }
 
@@ -47,7 +47,7 @@ public class StaleVersionRejectionTests
             new ArchiveRevisionCommand([Munich], layout.Id, LayoutRevisionNumber.One, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, layout);
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Draft);
     }
 
@@ -62,7 +62,7 @@ public class StaleVersionRejectionTests
             new BranchDraftRevisionCommand([Munich], layout.Id, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, layout);
         layout.Revisions.Count.ShouldBe(1);
     }
 
@@ -77,7 +77,7 @@ public class StaleVersionRejectionTests
             new RevertRevisionCommand([Munich], layout.Id, LayoutRevisionNumber.One, Editor(), Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, layout);
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Published);
     }
 
@@ -97,7 +97,7 @@ public class StaleVersionRejectionTests
                 Stale),
             CancellationToken.None);
 
-        ShouldBeStale(result.IsFailure, result.Error);
+        ShouldBeStale(result.IsFailure, result.Error, layout);
         layout.Revisions.Single().Tiles.Single().Camera.Value.ShouldBe(originalCamera);
     }
 
@@ -114,10 +114,12 @@ public class StaleVersionRejectionTests
         result.IsSuccess.ShouldBeTrue();
     }
 
-    private static void ShouldBeStale(bool isFailure, ApiError error)
+    private static void ShouldBeStale(bool isFailure, ApiError error, Layout layout)
     {
         isFailure.ShouldBeTrue();
         error.Code.ShouldBe("LAYOUT_REVISION_STALE");
+        error.Message.ShouldBe(
+            $"Layout '{layout.Name.Value}' has changed since version {Stale} (now {layout.Version}). Re-read it and reapply the change.");
     }
 
     private static OperatorIdentifier Editor() => OperatorIdentifier.From(Guid.CreateVersion7());
