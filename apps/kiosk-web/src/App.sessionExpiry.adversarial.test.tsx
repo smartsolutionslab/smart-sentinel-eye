@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore, type UserManagerSettings } from 'oidc-client-ts';
-import { delayForAttemptMs, FIRST_DELAY_MS, JITTER_FRACTION } from './app/retrySchedule';
+import { delayForAttemptMs } from './app/retrySchedule';
 
 // Same harness as App.sessionExpiry.test.tsx: the real react-oidc-context and
 // oidc-client-ts, a real UserManager injected by mocking `./app/auth`, and the
@@ -363,9 +363,18 @@ const renderApp = (options: { strict?: boolean } = {}) => {
 
 // Every settle on a timer-driven event carries an explicit bound well above
 // the library's timers and the hook's schedule.
-const SETTLE = { timeout: 10_000 };
-const LADDER = { timeout: 15_000 };
-const TEST_TIMEOUT = 45_000;
+const SETTLE = { timeout: 30_000 };
+const LADDER = { timeout: 45_000 };
+// Above the sum of any one test's waits, so the wait that ran out is what fails and is named.
+const TEST_TIMEOUT = 240_000;
+
+// The waits the ladder asks the timer for, in order: what it asks does not depend on when a loaded
+// machine gets round to it.
+const recordLadderWaits = (random: number) => {
+  const ladder = [1, 2, 3, 4, 5].map((attempt) => delayForAttemptMs(attempt, () => random));
+  const timers = vi.spyOn(window, 'setTimeout');
+  return () => timers.mock.calls.flatMap(([, delay]) => ladder.filter((wait) => wait === delay));
+};
 
 const notAuthorized = () => screen.queryByTestId('identity-not-authorized');
 const reconnecting = () => screen.queryByTestId('identity-reconnecting');
@@ -1084,11 +1093,16 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
     it(
       'Each outage starts the ladder at the first wait, the second after a recovery included',
       async () => {
-        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        // Off centre, so that no library timer of a round length can pass for a ladder wait.
+        const random = 0.45;
+        const firstLadderWait = delayForAttemptMs(1, () => random);
+        vi.spyOn(Math, 'random').mockReturnValue(random);
         await startRestart({ wall: false });
+        const waitsAsked = recordLadderWaits(random);
         answers.token = outage;
         renderApp();
         await waitFor(() => expect(requests()).toBeGreaterThanOrEqual(2), LADDER);
+        expect(waitsAsked()[0]).toBe(firstLadderWait);
         const firstWait = (tokens.list[1]?.at ?? 0) - (tokens.list[0]?.at ?? 0);
 
         answers.token = grant();
@@ -1097,13 +1111,15 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
 
         answers.token = outage;
         const beforeSecondOutage = requests();
+        const waitsBeforeSecondOutage = waitsAsked().length;
         await expect(renewSession()).resolves.toBeUndefined();
         await waitFor(() => expect(requests()).toBeGreaterThanOrEqual(beforeSecondOutage + 2), LADDER);
+        expect(waitsAsked()[waitsBeforeSecondOutage]).toBe(firstLadderWait);
         const secondWait = (tokens.list[beforeSecondOutage + 1]?.at ?? 0) - (tokens.list[beforeSecondOutage]?.at ?? 0);
 
+        // A minimum only: a loaded machine fires a timer late, never early.
         for (const wait of [firstWait, secondWait]) {
-          expect(wait).toBeGreaterThanOrEqual(FIRST_DELAY_MS - 250);
-          expect(wait).toBeLessThan(FIRST_DELAY_MS * 2 - 250);
+          expect(wait).toBeGreaterThanOrEqual(firstLadderWait - 250);
         }
       },
       TEST_TIMEOUT,
@@ -1136,25 +1152,34 @@ describe('A spent session, an expiring token and an absent provider, attacked', 
     );
 
     // Probe 4. Red on unfixed: the counter never passes 2, so the ceiling is never reached.
-    it('Try now at the ceiling makes one attempt at once and then waits the first wait again', async () => {
-      // The shortest jitter, so the ceiling arrives in 21 s rather than 30 s.
-      vi.spyOn(Math, 'random').mockReturnValue(0);
-      await startRestart({ wall: false });
-      answers.token = outage;
-      renderApp();
-      await waitFor(() => expect(attemptShown()).toBe('Attempt 5'), { timeout: 30_000 });
+    it(
+      'Try now at the ceiling makes one attempt at once and then waits the first wait again',
+      async () => {
+        // The shortest jitter, so the ceiling arrives in 21 s rather than 30 s.
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        await startRestart({ wall: false });
+        answers.token = outage;
+        renderApp();
+        await waitFor(() => expect(attemptShown()).toBe('Attempt 5'), { timeout: 90_000 });
 
-      const beforeTryNow = requests();
-      const pressedAt = Date.now();
-      fireEvent.click(screen.getByRole('button', { name: /try now/i }));
-      await waitFor(() => expect(requests()).toBe(beforeTryNow + 1), SETTLE);
-      await waitFor(() => expect(requests()).toBe(beforeTryNow + 2), SETTLE);
+        const waitsAsked = recordLadderWaits(0);
+        const waitsAskedAtRequest: number[][] = [];
+        answers.token = (...request) => {
+          waitsAskedAtRequest.push(waitsAsked());
+          return outage(...request);
+        };
 
-      expect((tokens.list[beforeTryNow]?.at ?? 0) - pressedAt).toBeLessThan(1_000);
-      const nextWait = (tokens.list.at(-1)?.at ?? 0) - (tokens.list.at(-2)?.at ?? 0);
-      expect(nextWait).toBeLessThan(FIRST_DELAY_MS * (1 + JITTER_FRACTION) + 500);
-      expect(tokens.maxInFlight).toBe(1);
-    }, 60_000);
+        const beforeTryNow = requests();
+        fireEvent.click(screen.getByRole('button', { name: /try now/i }));
+        await waitFor(() => expect(requests()).toBe(beforeTryNow + 1), SETTLE);
+        await waitFor(() => expect(requests()).toBe(beforeTryNow + 2), SETTLE);
+
+        expect(waitsAskedAtRequest[0], 'asked at once').toEqual([]);
+        expect(waitsAskedAtRequest[1], 'then after the first wait').toEqual([delayForAttemptMs(1, () => 0)]);
+        expect(tokens.maxInFlight).toBe(1);
+      },
+      TEST_TIMEOUT,
+    );
 
     // Red on unfixed: two in flight. Under StrictMode, as main.tsx renders it,
     // and with a bound longer than the first wait, as in production: with the

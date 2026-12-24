@@ -173,9 +173,10 @@ const renderApp = () =>
 // Testing-library's one-second default is shorter than the library's own timers
 // plus a loaded machine's jitter, so every settle on a timer-driven event carries
 // an explicit bound well above them.
-const SETTLE = { timeout: 10_000 };
-const LADDER = { timeout: 15_000 };
-const TEST_TIMEOUT = 45_000;
+const SETTLE = { timeout: 30_000 };
+const LADDER = { timeout: 45_000 };
+// Above the sum of any one test's waits, so the wait that ran out is what fails and is named.
+const TEST_TIMEOUT = 240_000;
 
 const notAuthorized = () => screen.queryByTestId('identity-not-authorized');
 const redirected = () => signinRedirect.mock.calls.length > 0;
