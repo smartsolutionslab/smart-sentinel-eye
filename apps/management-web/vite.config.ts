@@ -134,6 +134,15 @@ export default defineConfig({
     strictPort: true,
     proxy: devProxy(gatewayOrigin, { cameras: CAMERAS_REMOTE_ORIGIN, eventIngestion: EVENT_INGESTION_REMOTE_ORIGIN }),
   },
+  optimizeDeps: {
+    // Federation hides what `shared` imports from the scan of index.html; found late, it forces a reload mid-sign-in.
+    entries: [
+      'index.html',
+      '../shared/src/**/*.{ts,tsx}',
+      '!../shared/src/**/*.test.{ts,tsx}',
+      '!../shared/src/test/**',
+    ],
+  },
   build: {
     target: 'esnext',
   },

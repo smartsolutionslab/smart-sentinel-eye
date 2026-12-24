@@ -94,6 +94,15 @@ export default defineConfig({
           }),
         ]),
   ],
+  optimizeDeps: {
+    // index.html imports nothing and federation hides what `shared` imports; dependencies found late force a reload.
+    entries: [
+      'src/CamerasSurface.tsx',
+      '../shared/src/**/*.{ts,tsx}',
+      '!../shared/src/**/*.test.{ts,tsx}',
+      '!../shared/src/test/**',
+    ],
+  },
   server: {
     port: 5176,
     strictPort: true,
