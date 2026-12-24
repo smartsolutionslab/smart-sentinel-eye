@@ -248,6 +248,8 @@ function createResilientHandle(connection: HubConnection, callbacks: LayoutHubCa
     try {
       await connection.start();
     } catch {
+      // Stopping while still negotiating rejects the start; that is not an outage.
+      if (stopped) return;
       emitState('degraded');
       scheduleRestart();
       return;
