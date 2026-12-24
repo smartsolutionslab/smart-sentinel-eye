@@ -89,15 +89,19 @@ test.describe('self-hosted fonts (spec 261, issue #2333)', () => {
   test('once fonts are ready, the body computes IBM Plex Sans and both weights are usable (E2)', async ({ page }) => {
     await gotoSignInScreen(page);
 
-    const result = await page.evaluate(() => ({
-      bodyFontFamily: getComputedStyle(document.body).fontFamily,
-      regularUsable: document.fonts.check('400 16px "IBM Plex Sans"'),
-      semiboldUsable: document.fonts.check('600 16px "IBM Plex Sans"'),
-    }));
+    // `load`, not `check` alone: a face loads only once text uses it, and no text here has to be Regular.
+    const result = await page.evaluate(async () => {
+      const usable = async (font: string) => (await document.fonts.load(font)).length > 0 && document.fonts.check(font);
+      return {
+        bodyFontFamily: getComputedStyle(document.body).fontFamily,
+        regularUsable: await usable('400 16px "IBM Plex Sans"'),
+        semiboldUsable: await usable('600 16px "IBM Plex Sans"'),
+      };
+    });
 
     expect(result.bodyFontFamily, 'document.body’s computed font-family').toMatch(/^"?IBM Plex Sans"?/);
-    expect(result.regularUsable, 'document.fonts.check(\'400 16px "IBM Plex Sans"\') must be true').toBe(true);
-    expect(result.semiboldUsable, 'document.fonts.check(\'600 16px "IBM Plex Sans"\') must be true').toBe(true);
+    expect(result.regularUsable, 'IBM Plex Sans 400 must load and be usable').toBe(true);
+    expect(result.semiboldUsable, 'IBM Plex Sans 600 must load and be usable').toBe(true);
   });
 
   test('exactly two font preload links exist, each resolving to a font the page requested exactly once (E3)', async ({
