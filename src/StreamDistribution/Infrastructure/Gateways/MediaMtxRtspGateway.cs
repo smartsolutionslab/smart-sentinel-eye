@@ -59,7 +59,7 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
         Ensure.That(rtspSourceUrl).IsNotNull().IsNotNullOrWhiteSpace();
 
         // POST /v3/config/paths/add/{name}
-        // Body: { "source": "rtsp://..." } — MediaMTX pulls the source on demand.
+        // Body: { "source": "rtsp://..." } — MediaMTX pulls the source continuously.
         // FFmpeg fallback for non-H.264 inputs is implicit: MediaMTX
         // re-packetizes H.264 and transparently transcodes everything else
         // using the bundled FFmpeg binary (configured via `runOnDemand`-style
