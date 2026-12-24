@@ -118,6 +118,18 @@ describe('useOverlayUsage — how many tiles use an overlay', () => {
     expect(result.current.count).toBe(3);
   });
 
+  it('leaves out a cell without a camera, which saving drops', () => {
+    const { result } = renderHook(() =>
+      useOverlayUsage({
+        overlayIdentifier: OVERLAY,
+        layoutIdentifier: undefined,
+        cells: [cell(OVERLAY), { ...cell(OVERLAY, 1), cameraIdentifier: '' }],
+      }),
+    );
+
+    expect(result.current.count).toBe(1);
+  });
+
   it('does not know the count while the layouts are loading, and says so when they cannot be read', () => {
     listState = { isLoading: true, isError: false };
     const loading = renderHook(() =>
