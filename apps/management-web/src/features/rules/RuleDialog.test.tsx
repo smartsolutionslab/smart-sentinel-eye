@@ -40,6 +40,11 @@ async function chooseWall(user: ReturnType<typeof userEvent.setup>, wallName: st
   await user.click(await screen.findByRole('option', { name: wallName }));
 }
 
+async function chooseOverlay(user: ReturnType<typeof userEvent.setup>, overlayName: string) {
+  await user.click(screen.getByRole('combobox', { name: /^overlay$/i }));
+  await user.click(await screen.findByRole('option', { name: overlayName }));
+}
+
 async function chooseTarget(user: ReturnType<typeof userEvent.setup>, targetLabel: string) {
   await user.click(screen.getByRole('combobox', { name: /target/i }));
   await user.click(await screen.findByRole('option', { name: targetLabel }));
@@ -111,6 +116,27 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
   return {
     ...actual,
     useListLayoutsQuery: () => layoutsQueryState.current,
+  };
+});
+
+const OVERLAY = '123e4567-e89b-12d3-a456-426614174000';
+
+const DEFAULT_OVERLAYS = {
+  data: {
+    chains: [] as unknown[],
+    published: [{ overlayIdentifier: OVERLAY, name: 'Line 3 speed', revisionNumber: 1, elements: [] }] as unknown[],
+  } as { chains: unknown[]; published: unknown[] } | undefined,
+  isLoading: false,
+  isError: false,
+};
+
+const overlaysQueryState = { current: DEFAULT_OVERLAYS };
+
+vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/overlays.api')>();
+  return {
+    ...actual,
+    useListOverlaysQuery: () => overlaysQueryState.current,
   };
 });
 
@@ -191,6 +217,7 @@ describe('RuleDialog', () => {
     mutationState.current = { isLoading: false, error: undefined, reset: vi.fn() };
     wallsQueryState.current = { data: DEFAULT_WALLS, isLoading: false };
     layoutsQueryState.current = { data: { chains: [], published: DEFAULT_PUBLISHED_LAYOUTS }, isLoading: false };
+    overlaysQueryState.current = DEFAULT_OVERLAYS;
   });
 
   /**
@@ -409,7 +436,7 @@ describe('RuleDialog', () => {
 
     await fillValidRule(user);
     await chooseAction(user, 'HighlightOverlay');
-    await fill(user, screen.getByLabelText(/overlay/i), '123e4567-e89b-12d3-a456-426614174000');
+    await chooseOverlay(user, 'Line 3 speed');
     await fill(user, screen.getByLabelText(/duration/i), '5000');
     await user.click(screen.getByRole('button', { name: /create draft/i }));
 
@@ -418,6 +445,45 @@ describe('RuleDialog', () => {
     expect(payload).not.toHaveProperty('variableName');
     expect(payload).not.toHaveProperty('valueExpression');
     expect(payload).toEqual(expect.objectContaining({ actionType: 'HighlightOverlay' }));
+  });
+
+  it('Offers the published overlays by name and submits the identifier of the chosen one', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await fillValidRule(user);
+    await chooseAction(user, 'HighlightOverlay');
+    await chooseOverlay(user, 'Line 3 speed');
+    await fill(user, screen.getByLabelText(/duration/i), '5000');
+    await user.click(screen.getByRole('button', { name: /create draft/i }));
+
+    expect(createMock.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ overlayIdentifier: OVERLAY }));
+  });
+
+  it.each([
+    {
+      state: 'are still loading',
+      query: { data: undefined, isLoading: true, isError: false },
+      says: 'Loading overlays…',
+    },
+    {
+      state: 'could not be read',
+      query: { data: undefined, isLoading: false, isError: true },
+      says: 'Overlays unavailable',
+    },
+    {
+      state: 'are not there yet',
+      query: { data: { chains: [], published: [] }, isLoading: false, isError: false },
+      says: 'No published overlays',
+    },
+  ])('Says so when the overlays $state', async ({ query, says }) => {
+    overlaysQueryState.current = query;
+    const user = userEvent.setup();
+    renderDialog();
+
+    await chooseAction(user, 'HighlightOverlay');
+
+    expect(screen.getByRole('combobox', { name: /^overlay$/i })).toHaveTextContent(says);
   });
 
   it('Still requires the variable fields after the action has been toggled there and back', async () => {
@@ -468,7 +534,7 @@ describe('RuleDialog', () => {
     await fill(user, screen.getByLabelText(/variable name/i), 'oeeLine1');
     await chooseAction(user, 'HighlightOverlay');
 
-    expect(screen.getByLabelText(/overlay/i)).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: /^overlay$/i })).toHaveTextContent('Choose an overlay…');
     expect(screen.getByLabelText(/duration/i)).toHaveValue(null);
   });
 
@@ -480,7 +546,7 @@ describe('RuleDialog', () => {
     await fill(user, screen.getByLabelText(/trigger kind/i), 'PlcCycleStart');
     await fill(user, screen.getByLabelText(/predicate/i), '$.payload.cycleTime <= 30');
     await chooseAction(user, 'HighlightOverlay');
-    await fill(user, screen.getByLabelText(/overlay/i), '123e4567-e89b-12d3-a456-426614174000');
+    await chooseOverlay(user, 'Line 3 speed');
     await fill(user, screen.getByLabelText(/duration/i), '5000');
 
     await chooseAction(user, 'SetVariableValue');
@@ -504,7 +570,7 @@ describe('RuleDialog', () => {
     await fill(user, screen.getByLabelText(/value expression/i), '1000');
 
     await chooseAction(user, 'HighlightOverlay');
-    await fill(user, screen.getByLabelText(/overlay/i), '123e4567-e89b-12d3-a456-426614174000');
+    await chooseOverlay(user, 'Line 3 speed');
 
     expect(screen.getByLabelText(/duration/i)).toHaveValue(null);
 
@@ -525,7 +591,7 @@ describe('RuleDialog', () => {
     await fill(user, screen.getByLabelText(/predicate/i), '$.payload.cycleTime <= 30');
 
     await chooseAction(user, 'HighlightOverlay');
-    await fill(user, screen.getByLabelText(/overlay/i), '123e4567-e89b-12d3-a456-426614174000');
+    await chooseOverlay(user, 'Line 3 speed');
 
     await user.click(screen.getByRole('button', { name: /create draft/i }));
 
@@ -543,7 +609,7 @@ describe('RuleDialog', () => {
     await fill(user, screen.getByLabelText(/value expression/i), '42');
 
     await chooseAction(user, 'HighlightOverlay');
-    await fill(user, screen.getByLabelText(/overlay/i), '123e4567-e89b-12d3-a456-426614174000');
+    await chooseOverlay(user, 'Line 3 speed');
     await chooseAction(user, 'SetVariableValue');
 
     expect(screen.getByLabelText(/variable name/i)).toHaveValue('');

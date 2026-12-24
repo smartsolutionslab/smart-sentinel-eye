@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { createRuleSchema, type CreateRuleInput } from '@smart-sentinel-eye/shared/api/rules.schema';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
@@ -152,6 +153,19 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
   const layoutName = (layoutIdentifier: string): string =>
     layoutsData?.published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
 
+  const { data: overlaysData, isLoading: overlaysLoading, isError: overlaysError } = useListOverlaysQuery('Published');
+  const overlayOptions: readonly SelectOption[] = (overlaysData?.published ?? []).map((overlay) => ({
+    value: overlay.overlayIdentifier,
+    label: overlay.name,
+  }));
+  const overlayPlaceholder = overlaysLoading
+    ? 'Loading overlays…'
+    : overlaysError
+      ? 'Overlays unavailable'
+      : overlayOptions.length === 0
+        ? 'No published overlays'
+        : 'Choose an overlay…';
+
   const targetOptions: readonly SelectOption[] = [
     NEXT_TARGET_OPTION,
     ...(selectedWall?.scenes.map((sceneId) => ({ value: sceneId, label: layoutName(sceneId) })) ?? []),
@@ -261,7 +275,24 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
         {actionType === 'HighlightOverlay' && (
           <div key="highlight-overlay" className="grid grid-cols-2 gap-3">
             <FormField label="Overlay" htmlFor="rule-overlay" error={errors.overlayIdentifier?.message}>
-              <Input id="rule-overlay" placeholder="overlay identifier" {...register('overlayIdentifier')} />
+              <Controller
+                name="overlayIdentifier"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    id="rule-overlay"
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                    options={overlayOptions}
+                    placeholder={overlayPlaceholder}
+                    disabled={overlaysLoading}
+                    aria-invalid={errors.overlayIdentifier !== undefined}
+                    aria-describedby={errors.overlayIdentifier === undefined ? undefined : 'rule-overlay-error'}
+                  />
+                )}
+              />
             </FormField>
             <FormField label="Duration (ms)" htmlFor="rule-duration" error={errors.durationMs?.message}>
               <Input
