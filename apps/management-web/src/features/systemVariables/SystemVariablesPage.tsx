@@ -159,7 +159,9 @@ export function SystemVariablesPage() {
 
       {(isLoading || isFetching) && <p className="text-sm text-fg-muted">Loading…</p>}
 
-      {!isLoading && variables.length === 0 && <p className="text-sm text-fg-muted">No system variables to show.</p>}
+      {data !== undefined && variables.length === 0 && (
+        <p className="text-sm text-fg-muted">No system variables to show.</p>
+      )}
 
       <ul className="flex flex-col gap-2">
         {variables.map((variable) => {

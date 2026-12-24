@@ -149,6 +149,17 @@ export function CamerasPage() {
     [streamsByCamera],
   );
 
+  // A miss, an empty catalogue and a list that could not be read are different facts: told "no cameras"
+  // for the wrong one, an operator registers a duplicate or takes the fab for empty.
+  const emptyMessage = () => {
+    if (data === undefined) return 'Not loaded.';
+    return fragment === '' ? 'No cameras registered yet.' : `No camera matches “${fragment}”.`;
+  };
+  const shownRange = () => {
+    if (data === undefined) return '';
+    return totalCount === 0 ? 'No cameras' : `Showing ${showingFrom}–${showingTo} of ${totalCount}`;
+  };
+
   const onSortChange = (next: DataTableSort<CameraSortField>) => {
     setSort(next);
     setOffset(0);
@@ -196,20 +207,12 @@ export function CamerasPage() {
         sort={sort}
         onSortChange={onSortChange}
         isLoading={isLoading || isFetching}
-        emptyMessage={
-          /*
-            **A miss and an empty catalogue are different facts.** An operator
-            told "no cameras registered yet" while filtering concludes the fab
-            is empty; one told nothing at all concludes the camera is gone and
-            registers a duplicate, which is refused because names are unique.
-          */
-          fragment === '' ? 'No cameras registered yet.' : `No camera matches “${fragment}”.`
-        }
+        emptyMessage={emptyMessage()}
         caption="Registered cameras"
       />
 
       <footer className="mt-3 flex items-center justify-between text-sm text-fg-muted">
-        <span>{totalCount === 0 ? 'No cameras' : `Showing ${showingFrom}–${showingTo} of ${totalCount}`}</span>
+        <span>{shownRange()}</span>
         <div className="flex gap-2">
           <Button
             variant="secondary"

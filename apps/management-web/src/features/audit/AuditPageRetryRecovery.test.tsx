@@ -76,4 +76,20 @@ describe('AuditPage retry recovery (spec 429)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Audit' })).toHaveFocus();
   });
+
+  it('Does not claim the list is empty when it could not be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse({ title: 'PROBLEM', status: 500 }, 500))),
+    );
+    render(
+      <Provider store={createStore()}>
+        <AuditPage />
+      </Provider>,
+    );
+
+    await screen.findByRole('button', { name: 'Retry' });
+
+    expect(screen.queryByText(/no audit events/i)).not.toBeInTheDocument();
+  });
 });

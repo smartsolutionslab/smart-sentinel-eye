@@ -44,7 +44,7 @@ export function WallsPage() {
       />
 
       {isLoading && <p className="text-sm text-fg-muted">Loading…</p>}
-      {!isLoading && walls.length === 0 && <p className="text-sm text-fg-muted">No walls to show.</p>}
+      {data !== undefined && walls.length === 0 && <p className="text-sm text-fg-muted">No walls to show.</p>}
 
       <ul className="flex flex-col gap-2">
         {walls.map((wall) => (
