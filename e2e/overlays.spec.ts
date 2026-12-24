@@ -486,8 +486,11 @@ test('a stale-version conflict does not cost the keyboard operator their place a
     const rowOne = pageOne.getByRole('listitem').filter({ hasText: name });
     await rowOne.getByRole('button', { name: /^edit draft$/i }).click();
     await expect(pageOne).toHaveURL(/\/overlays\/[^/]+\/revisions\/1\/edit$/);
+    // Before the first read lands the editor drops input, and the save would carry the unchanged draft.
+    const saveButtonOne = pageOne.getByRole('button', { name: /^save draft$/i });
+    await expect(saveButtonOne).toHaveAttribute('aria-disabled', 'false');
     await pageOne.getByTestId('overlay-editor-text').fill('E2E First Writer');
-    await pageOne.getByRole('button', { name: /^save draft$/i }).click();
+    await saveButtonOne.click();
     await expect(pageOne).toHaveURL(/\/overlays$/);
 
     // Slow only the second context's PATCH, so the pending window is
@@ -585,8 +588,20 @@ test('a stale-version conflict does not cost the keyboard operator their place a
     });
     await expect(saveButtonTwo).toBeFocused();
 
-    // Gate-open pairing (rule 2, tasks.md): pressing it now actually saves,
-    // onto the recovered version.
+    // Pressing it again must not overwrite the first writer's draft.
+    const refusedAgain = pageTwo.waitForResponse((response) => response.request().method() === 'PATCH');
+    await pageTwo.keyboard.press('Enter');
+    expect((await refusedAgain).status()).toBe(409);
+    await expect(saveButtonTwo).toBeFocused();
+
+    // Reload shows the first writer's draft, and a save from there goes through.
+    await alertTwo.getByRole('button', { name: 'Reload' }).click();
+    await pageTwo.getByRole('button', { name: 'Discard and reload' }).click();
+    const textTwo = pageTwo.getByTestId('overlay-editor-text');
+    await expect(textTwo).toHaveValue('E2E First Writer', { timeout: FIRST_WRITE_TIMEOUT_MS });
+    await textTwo.fill('E2E Second Writer');
+    await expect(saveButtonTwo).toHaveAttribute('aria-disabled', 'false');
+    await saveButtonTwo.focus();
     await pageTwo.keyboard.press('Enter');
     await expect(pageTwo).toHaveURL(/\/overlays$/, { timeout: FIRST_WRITE_TIMEOUT_MS });
   } finally {
