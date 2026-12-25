@@ -146,6 +146,30 @@ public class FabResolutionTests
                 With(), fabId: "", new DefaultFabAuthorizationGuard(), default));
     }
 
+    // ---- reads: one odd group costs that group only ----
+
+    [Fact]
+    public void A_name_the_context_cannot_parse_is_left_out()
+    {
+        var usable = FabResolution.ParseUsable(["munich", "odd", "dresden"], ParseAllButOdd, "PROBE_FAB_REQUIRED");
+
+        usable.Value.ShouldBe(["MUNICH", "DRESDEN"]);
+    }
+
+    [Fact]
+    public void With_no_usable_name_left_the_contexts_code_and_detail_are_answered()
+    {
+        var usable = FabResolution.ParseUsable(["odd"], ParseAllButOdd, "PROBE_FAB_REQUIRED", "Nothing usable.");
+
+        var problem = usable.Error.ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+        problem.ProblemDetails.Title.ShouldBe("PROBE_FAB_REQUIRED");
+        problem.ProblemDetails.Detail.ShouldBe("Nothing usable.");
+    }
+
+    private static string ParseAllButOdd(string name) =>
+        name == "odd" ? throw new ArgumentException("not a fab name", nameof(name)) : name.ToUpperInvariant();
+
     private static ClaimsPrincipal With(params string[] groups) =>
         new(new ClaimsIdentity(
             groups.Select(g => new Claim(DefaultFabAuthorizationGuard.GroupClaimType, g))));

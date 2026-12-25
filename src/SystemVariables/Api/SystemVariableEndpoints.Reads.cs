@@ -183,35 +183,6 @@ public static partial class SystemVariableEndpoints
         var resolved = await FabResolution.ResolveForReadAsync(
             user, fabId, fabGuard, cancellationToken);
 
-        // Per entry, not all-or-nothing. A single group under /fabs/ that is
-        // not a usable fab name — a sub-group, or a name outside this context's
-        // grammar — would otherwise fail the whole read, hiding every variable
-        // in the fabs the caller legitimately holds. Mirrors RulesEndpoints,
-        // where that was a real defect.
-        List<FabIdentifier> fabs = [];
-        foreach (var candidate in resolved)
-        {
-            try
-            {
-                fabs.Add(FabIdentifier.From(candidate));
-            }
-            catch (ArgumentException)
-            {
-                // Skipped, not reported: there is no logger at this layer, and
-                // a caller cannot act on a message about someone else's group
-                // configuration. If nothing is usable the request still fails
-                // below, so a wholly-malformed group set is not silent.
-            }
-        }
-
-        if (fabs.Count == 0)
-        {
-            return Result<IReadOnlyList<FabIdentifier>, IResult>.Failure(Results.Problem(
-                title: "VARIABLE_FAB_REQUIRED",
-                detail: "None of your fab groups is a usable fab name.",
-                statusCode: StatusCodes.Status400BadRequest));
-        }
-
-        return Result<IReadOnlyList<FabIdentifier>, IResult>.Success(fabs);
+        return FabResolution.ParseUsable(resolved, FabIdentifier.From, "VARIABLE_FAB_REQUIRED");
     }
 }
