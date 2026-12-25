@@ -3,6 +3,8 @@ using JasperFx.CodeGeneration.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
@@ -37,13 +39,13 @@ public class RetireStreamProductionLikeTests
     private static readonly DateTimeOffset Moment =
         DateTimeOffset.Parse("2026-08-24T11:00:00Z", CultureInfo.InvariantCulture);
 
-    private static IHost BuildHost(Script script)
+    private static IHost BuildHost(Script script, RetireStreamFailurePolicyTests.FakeGateway? gateway = null)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services
             .AddLogging()
             .AddSingleton(script)
-            .AddSingleton<IRtspGateway, RetireStreamFailurePolicyTests.FakeGateway>()
+            .AddSingleton<IRtspGateway>(gateway ?? new RetireStreamFailurePolicyTests.FakeGateway())
             .AddSingleton<IClock, RetireStreamFailurePolicyTests.FixedClock>()
             .AddSingleton<IJourneyOrigin, NoJourneys>()
             .AddScoped<IEventBus, AmbientEventBus>()
@@ -101,6 +103,29 @@ public class RetireStreamProductionLikeTests
         script.Repositories.ShouldAllBe(repository => repository.Loads == 1);
         script.Announcements.Count.ShouldBe(1);
         script.Announcements[0].FromState.ShouldBe(StreamState.Degraded.Value);
+    }
+
+    public static TheoryData<Exception> NoAnswer =>
+    [
+        new HttpRequestException("MediaMTX unreachable"),
+        new TimeoutRejectedException(),
+        new BrokenCircuitException(),
+    ];
+
+    [Theory]
+    [MemberData(nameof(NoAnswer))]
+    public async Task A_retire_is_announced_even_when_mediamtx_does_not_answer(Exception failure)
+    {
+        Script script = new();
+        using var host = BuildHost(script, new RetireStreamFailurePolicyTests.FakeGateway { RemoveFailure = failure });
+        await host.StartAsync();
+
+        await host.Services.GetRequiredService<IMessageBus>().SendAsync(Retired(script.Camera));
+        await script.Committed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await Task.WhenAny(script.Announced.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+
+        script.Announcements.Count.ShouldBe(1);
+        script.Announcements[0].ToState.ShouldBe(StreamState.Retired.Value);
     }
 
     private static CameraRetiredV1 Retired(CameraIdentifier camera) =>

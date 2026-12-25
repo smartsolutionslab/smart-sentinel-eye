@@ -52,7 +52,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Re-point attempt failed for camera {Camera}: {Code} {Message}.")]
     public static partial void RepointAttemptFailed(this ILogger logger, CameraIdentifier camera, string code, string message);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Retire attempt failed for camera {Camera}: {Code} {Message}.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Camera {Camera}'s stream is retired but its path could not be removed; the periodic sweep will: {Code} {Message}.")]
     public static partial void RetireAttemptFailed(this ILogger logger, CameraIdentifier camera, string code, string message);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Camera {Camera} was registered without a fab; no stream provisioned (spec 016 FR-004).")]

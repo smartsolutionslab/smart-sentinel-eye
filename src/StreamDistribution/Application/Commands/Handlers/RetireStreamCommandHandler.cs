@@ -45,12 +45,10 @@ public sealed class RetireStreamCommandHandler(
         {
             await rtsp.RemovePathAsync(stream.Path, cancellationToken);
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            // The retirement is already durable, so this is not lost work — it
-            // is unfinished cleanup. Reported as a failure so the outbox
-            // redelivers; Retire is idempotent, so the retry removes the path
-            // without announcing a second retirement.
+            // Any exception: a timeout or an open circuit is not an HttpRequestException.
+            // The retirement is already durable; the periodic sweep removes the path.
             logger.PathRemovalFailed(ex, camera);
             return Failure(RetireStreamFailures.RtspGatewayUnavailable(ex.Message));
         }

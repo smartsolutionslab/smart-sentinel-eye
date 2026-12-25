@@ -93,6 +93,7 @@ internal sealed class SourceRepairGateway : IRtspGateway
 internal sealed class SourceRepairSnapshot : IStreamSourceSnapshot
 {
     private readonly Dictionary<MediaMtxPath, StreamSourceUrl> live = [];
+    private readonly HashSet<MediaMtxPath> retired = [];
 
     public List<StreamSourceUrl> Served { get; } = [];
 
@@ -109,7 +110,11 @@ internal sealed class SourceRepairSnapshot : IStreamSourceSnapshot
 
     public void Commit(MediaMtxPath path, string source) => live[path] = StreamSourceUrl.FromStored(source);
 
-    public void Retire(MediaMtxPath path) => live.Remove(path);
+    public void Retire(MediaMtxPath path)
+    {
+        live.Remove(path);
+        retired.Add(path);
+    }
 
     public StreamSourceUrl Committed(MediaMtxPath path) => live[path];
 
@@ -152,4 +157,9 @@ internal sealed class SourceRepairSnapshot : IStreamSourceSnapshot
 
         return Task.FromResult(answer);
     }
+
+    public Task<IReadOnlyList<MediaMtxPath>> ListRetiredAsync(
+        IReadOnlyList<MediaMtxPath> paths,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MediaMtxPath>>([.. paths.Where(retired.Contains)]);
 }

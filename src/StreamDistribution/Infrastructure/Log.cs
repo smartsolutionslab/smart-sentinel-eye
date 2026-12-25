@@ -43,6 +43,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler removed MediaMTX path {Path} whose earlier removal failed: its stream is not live.")]
     public static partial void ReconcilerRemovedPendingReaddedPath(this ILogger logger, MediaMtxPath path);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sweep removed MediaMTX path {Path}: its stream is retired.")]
+    public static partial void SweepRemovedRetiredPath(this ILogger logger, MediaMtxPath path);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "MediaMtxReconciler startup pass complete. Configured={Configured}, expected={Expected}, removed={Removed}, readded={Readded}.")]
     public static partial void ReconcilerStartupPassComplete(this ILogger logger, int configured, int expected, int removed, int readded);
 

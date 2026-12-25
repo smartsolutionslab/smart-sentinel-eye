@@ -19,8 +19,7 @@ namespace SmartSentinelEye.StreamDistribution.Application.Commands;
 /// success, not a failure. A camera registered without a resolvable fab is
 /// never provisioned one (spec 016 FR-004), and reporting that as a failure
 /// would have the outbox redeliver the retirement forever for a camera that
-/// never had a stream to retire. <c>None</c> says nothing was there; every
-/// actual failure is transient and worth retrying.
+/// never had a stream to retire. <c>None</c> says nothing was there.
 /// </para>
 /// </summary>
 public sealed record RetireStreamCommand(CameraIdentifier Camera)

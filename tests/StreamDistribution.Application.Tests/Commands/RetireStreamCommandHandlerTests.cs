@@ -80,8 +80,7 @@ public class RetireStreamCommandHandlerTests
         var result =
             await NewHandler(streams, gateway).HandleAsync(new RetireStreamCommand(camera), CancellationToken.None);
 
-        // Reported as a failure so the outbox redelivers and the path removal is
-        // retried — unfinished cleanup, not lost work.
+        // Unfinished cleanup, not lost work: the periodic sweep removes the path.
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("STREAM_RTSP_GATEWAY_UNAVAILABLE");
 
