@@ -211,12 +211,11 @@ public class AuditRetentionAdversarialTests
         failedPass.ShouldBeNull("a chunk failure that is not our shutdown stays inside that chunk");
         retryPass.ShouldBeNull();
         retention.Dropped.ShouldBe([stale.ChunkIdentifier]);
-        var dropScope = retention.Completed.Single(call => call.Operation == RetentionOperation.Drop).Scope;
-        retention.Completed.Where(call => call.Scope == dropScope).Select(call => call.Operation).ShouldBe(
-            [RetentionOperation.Archive, RetentionOperation.Publish, RetentionOperation.Commit, RetentionOperation.Drop]);
-        retention.ReleasedFor(stale.ChunkIdentifier).ShouldBe(
-            step == RetentionOperation.Drop ? 2 : 1,
-            "only a failure after the commit costs a second announcement");
+        retention.Completed.Select(call => call.Operation).TakeLast(step == RetentionOperation.Drop ? 5 : 4).ShouldBe(
+            step == RetentionOperation.Drop
+                ? [RetentionOperation.Archive, RetentionOperation.Publish, RetentionOperation.Commit, RetentionOperation.Archive, RetentionOperation.Drop]
+                : [RetentionOperation.Archive, RetentionOperation.Publish, RetentionOperation.Commit, RetentionOperation.Drop]);
+        retention.ReleasedFor(stale.ChunkIdentifier).ShouldBe(1, "a chunk is announced once, whichever step failed");
     }
 
     [Fact]

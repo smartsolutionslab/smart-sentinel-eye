@@ -35,6 +35,10 @@ public sealed class AuditRetentionHostedService(
     /// </summary>
     private const string OriginName = "archive audit chunk";
 
+    // Content hash per announced chunk that is not dropped yet, so a failed drop does not announce the chunk again.
+    // Lost on a restart, which costs a second announcement rather than none.
+    private readonly Dictionary<Guid, string> announcedChunks = [];
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var opts = options.Value;
@@ -150,31 +154,16 @@ public sealed class AuditRetentionHostedService(
         {
             var result = await deps.Archiver.ArchiveChunkAsync(chunk, cancellationToken);
 
-            AuditChunkArchivedV1 @event = new(
-                chunk.ChunkIdentifier,
-                FabId: null,
-                result.RowCount,
-                chunk.OccurredFrom,
-                chunk.OccurredUntil,
-                clock.UtcNow,
-                result.ArchiveObjectKey,
-                result.ContentMd5,
-                Metadata: new EventMetadata(Guid.CreateVersion7(), clock.UtcNow, null, null));
-            await deps.Events.PublishAsync(@event, cancellationToken);
-
-            // Spec 021. Publishing captures the message into the outbox; this
-            // releases it. Nothing else here writes through EF, so this commit
-            // saves no rows — it exists because a publish with no accompanying
-            // write has no commit to ride on, and without it the announcement
-            // sits in the outbox for ever.
-            //
-            // The atomicity the rest of the feature buys is vacuous here: there
-            // is no row for the message to share a fate with. What it does buy
-            // is that the send survives a crash, which the previous
-            // straight-to-broker publish did not.
-            await deps.Commit.CommitAsync(cancellationToken);
+            var alreadyAnnounced = announcedChunks.TryGetValue(chunk.ChunkIdentifier, out var announcedMd5)
+                && announcedMd5 == result.ContentMd5;
+            if (!alreadyAnnounced)
+            {
+                await AnnounceAsync(deps, chunk, result, cancellationToken);
+                announcedChunks[chunk.ChunkIdentifier] = result.ContentMd5;
+            }
 
             await deps.Inventory.DropChunkAsync(chunk, cancellationToken);
+            announcedChunks.Remove(chunk.ChunkIdentifier);
 
             logger.ArchivedChunk(chunk.ChunkIdentifier, result.RowCount, result.AlreadyArchived, result.ArchiveObjectKey);
         }
@@ -192,6 +181,28 @@ public sealed class AuditRetentionHostedService(
             journey.Failed(ex);
             logger.ArchiveChunkFailed(ex, chunk.ChunkIdentifier);
         }
+    }
+
+    private async Task AnnounceAsync(
+        RetentionDependencies deps,
+        AuditChunk chunk,
+        ChunkArchiveResult result,
+        CancellationToken cancellationToken)
+    {
+        AuditChunkArchivedV1 @event = new(
+            chunk.ChunkIdentifier,
+            FabId: null,
+            result.RowCount,
+            chunk.OccurredFrom,
+            chunk.OccurredUntil,
+            clock.UtcNow,
+            result.ArchiveObjectKey,
+            result.ContentMd5,
+            Metadata: new EventMetadata(Guid.CreateVersion7(), clock.UtcNow, null, null));
+        await deps.Events.PublishAsync(@event, cancellationToken);
+
+        // Nothing is written through EF here, so without this commit the announcement never leaves the outbox.
+        await deps.Commit.CommitAsync(cancellationToken);
     }
 
     /// <summary>The per-sweep scoped collaborators (own a DbContext / outbox session).</summary>
