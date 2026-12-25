@@ -94,7 +94,7 @@ export function AuditPage() {
     error,
     refetch,
     requestId,
-  } = useSearchAuditQuery(applied, { refetchOnFocus: true });
+  } = useSearchAuditQuery(applied, { refetchOnFocus: true, refetchOnMountOrArgChange: true });
 
   // Spec 310 (#2725). Three consecutive 403 refreshes of this applied query
   // take the stale rows off screen, leaving only the existing failure banner.
@@ -126,15 +126,21 @@ export function AuditPage() {
   // a page transition never marks Next unavailable until its own response lands.
   const nextUnavailable = onTerminalPage || isFetching;
 
+  // The same query again is the same cache entry, which on its own would send nothing.
+  const search = (query: SearchAuditInput) => {
+    if (JSON.stringify(query) === JSON.stringify(applied)) void refetch();
+    else setApplied(query);
+  };
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    setApplied(toQuery(draft));
+    search(toQuery(draft));
     setSelected(null);
   };
 
   const onClear = () => {
     setDraft(EMPTY_DRAFT);
-    setApplied({ pageSize: PAGE_SIZE });
+    search({ pageSize: PAGE_SIZE });
     setSelected(null);
   };
 
