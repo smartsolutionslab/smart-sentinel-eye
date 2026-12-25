@@ -91,6 +91,10 @@ export function CamerasPage() {
   // over by `fetched` alone.
   const data = refused ? undefined : error !== undefined ? currentData : fetched;
 
+  // Only a list with nothing to show yet replaces its rows: a re-read of the same list must not take
+  // the link an operator is on, or is pressing, off the page.
+  const awaitingRows = isLoading || (isFetching && (data === undefined || currentData === undefined));
+
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const totalCount = data?.count ?? 0;
   // Cameras retired elsewhere can take away the page the operator is on.
@@ -108,18 +112,20 @@ export function CamerasPage() {
 
   const visibleCameraIds = useMemo(() => items.map((row) => row.cameraIdentifier), [items]);
 
-  const { data: streams } = useListStreamsQuery(visibleCameraIds, {
+  const { data: streams, error: streamsError } = useListStreamsQuery(visibleCameraIds, {
     pollingInterval: STREAM_POLL_MS,
     skip: visibleCameraIds.length === 0,
   });
 
   const streamsByCamera = useMemo(() => {
     const map = new Map<string, StreamHealth>();
+    // RTK Query keeps the last answer through an outage, and a health nobody can read any more is unknown.
+    if (streamsError !== undefined) return map;
     for (const stream of streams ?? []) {
       map.set(stream.cameraIdentifier, stream);
     }
     return map;
-  }, [streams]);
+  }, [streams, streamsError]);
 
   const columns = useMemo<DataTableColumn<CameraSummary, CameraSortField>[]>(
     () => [
@@ -212,7 +218,7 @@ export function CamerasPage() {
         getRowKey={(row) => row.cameraIdentifier}
         sort={sort}
         onSortChange={onSortChange}
-        isLoading={isLoading || isFetching}
+        isLoading={awaitingRows}
         emptyMessage={emptyMessage()}
         caption="Registered cameras"
       />
