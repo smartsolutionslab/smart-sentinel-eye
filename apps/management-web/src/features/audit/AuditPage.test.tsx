@@ -214,9 +214,11 @@ describe('AuditPage', () => {
     const since = screen.getByLabelText(/^Since/i);
     since.setAttribute('type', 'text');
     fireEvent.change(since, { target: { value: 'not-a-date' } });
+    await user.type(screen.getByLabelText(/^Fab/i), 'munich');
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
-    const issued = searchMock.mock.calls.at(-1)?.[0] as { since?: string };
+    const issued = searchMock.mock.calls.at(-1)?.[0] as { fabId?: string; since?: string };
+    expect(issued.fabId).toBe('munich');
     expect(issued.since).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
   });

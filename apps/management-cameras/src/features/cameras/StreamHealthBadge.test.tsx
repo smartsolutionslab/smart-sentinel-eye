@@ -60,13 +60,16 @@ describe('StreamHealthBadge', () => {
    * entry carries a call-site alpha modifier on its border colour (e.g.
    * `border-accent-active` at 40%).
    */
-  it('Carries no call-site alpha modifier or border class, for any state', () => {
-    render(<StreamHealthBadge stream={streamWith({ state: 'Degraded' })} />);
+  it.each<StreamState>(['Provisioning', 'Healthy', 'Degraded', 'Offline'])(
+    'Carries no call-site alpha modifier or border class when %s',
+    (state) => {
+      render(<StreamHealthBadge stream={streamWith({ state })} />);
 
-    const pill = screen.getByText('Degraded');
-    const offending = pill.className.split(/\s+/).filter((token) => /\/\d+$|^border/.test(token));
-    expect(offending).toEqual([]);
-  });
+      const pill = screen.getByText(state);
+      const offending = pill.className.split(/\s+/).filter((token) => /\/\d+$|^border/.test(token));
+      expect(offending).toEqual([]);
+    },
+  );
 
   /**
    * Spec 297 (issue #2635) T008, FR-006. RED: today's lookup

@@ -449,9 +449,10 @@ describe('Kiosk app shell: a silent renewal does not take the wall away (spec 43
       },
     } as never;
 
-    renderApp();
+    const { container } = renderApp();
 
     expect(screen.queryByText('Signing in…')).not.toBeInTheDocument();
+    expect(container).not.toBeEmptyDOMElement();
   });
 
   it('Still shows the signing-in screen on the first load, before any user is held', () => {

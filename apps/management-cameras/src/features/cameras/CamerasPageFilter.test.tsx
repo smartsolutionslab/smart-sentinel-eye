@@ -102,6 +102,9 @@ describe('CamerasPage — finding a camera by name', () => {
     const field = screen.getByLabelText(/find a camera/i);
     await user.click(field);
     await user.paste('furn');
+    await vi.waitFor(() =>
+      expect(listCamerasMock).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'furn' }), expect.anything()),
+    );
     await user.clear(field);
 
     // Spec 317 (#2751): see the comment on the first `toHaveBeenLastCalledWith` above.
@@ -164,7 +167,11 @@ describe('CamerasPage — finding a camera by name', () => {
    * decide whether to keep looking.
    */
   it('Counts the matches in the footer, not the catalogue', async () => {
-    listCamerasMock.mockReturnValue({ data: page(2, 2), isLoading: false, isFetching: false });
+    listCamerasMock.mockImplementation(({ name }: { name?: string }) => ({
+      data: name === 'furn' ? page(2, 2) : page(50, 250),
+      isLoading: false,
+      isFetching: false,
+    }));
     const user = userEvent.setup();
     renderPage();
 
@@ -172,6 +179,6 @@ describe('CamerasPage — finding a camera by name', () => {
     await user.click(field);
     await user.paste('furn');
 
-    expect(await screen.findByText(/Showing 1–2 of 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/Showing 1–2 of 2$/)).toBeInTheDocument();
   });
 });
