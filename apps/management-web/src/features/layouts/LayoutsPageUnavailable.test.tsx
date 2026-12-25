@@ -165,6 +165,7 @@ describe('LayoutsPage — More actions trigger keeps focus while unavailable (sp
     const menu = await screen.findByRole('menu');
     await user.click(within(menu).getByRole('menuitem', { name: /^revert$/i }));
 
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(revertMock).not.toHaveBeenCalled();
   });
 });

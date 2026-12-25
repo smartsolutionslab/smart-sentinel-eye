@@ -523,7 +523,9 @@ describe('fonts.css (spec 261 US1/US2, issue #2333)', () => {
  */
 function collectNonAsciiCharacters(): Map<number, string> {
   const appsRoot = path.resolve(fontsDir, '..', '..', '..', '..');
-  const trees = ['kiosk-web', 'management-web', 'shared'].map((app) => path.join(appsRoot, app, 'src'));
+  const trees = ['kiosk-web', 'management-cameras', 'management-event-ingestion', 'management-web', 'shared'].map(
+    (app) => path.join(appsRoot, app, 'src'),
+  );
 
   const found = new Map<number, string>();
 

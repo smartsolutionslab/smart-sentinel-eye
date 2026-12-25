@@ -60,6 +60,16 @@ vi.mock('react-router-dom', async (importOriginal) => {
   };
 });
 
+// Which scene the page shows is the prop it hands to the grid.
+vi.mock('../cell/LayoutGrid', () => ({
+  LayoutGrid: ({ headerTitle, layoutIdentifier }: { headerTitle: string; layoutIdentifier: string }) => (
+    <>
+      <h1>{headerTitle}</h1>
+      <p data-testid="scene">{layoutIdentifier}</p>
+    </>
+  ),
+}));
+
 const { WallPage } = await import('./WallPage');
 
 interface Wall {
@@ -112,10 +122,8 @@ describe('WallPage', () => {
     renderPage();
 
     expect(getWallMock).toHaveBeenCalledWith('wall-1', expect.anything());
-    // The page renders whatever surface shows the current scene's grid
-    // (LayoutGrid, per plan.md §6.3) — asserted structurally, without
-    // depending on that component's own internals.
     expect(screen.getByText('Line 3 rotation')).toBeInTheDocument();
+    expect(screen.getByTestId('scene')).toHaveTextContent('scene-a');
   });
 
   it('Discards a WallSceneChanged frame whose sceneVersion is not greater than the one rendered (US1-16)', () => {
@@ -127,7 +135,7 @@ describe('WallPage', () => {
     });
 
     expect(screen.getByText('Line 3 rotation')).toBeInTheDocument();
-    expect(screen.queryByText(/scene-b/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('scene')).toHaveTextContent('scene-a');
   });
 
   it('Applies a WallSceneChanged frame whose sceneVersion is strictly greater (US1-3)', () => {
@@ -138,12 +146,7 @@ describe('WallPage', () => {
       capturedCallbacks.onWallSceneChanged?.({ wall: 'wall-1', showing: 'scene-b', sceneVersion: 1 });
     });
 
-    // The rendered grid must now key off 'scene-b', not 'scene-a' — asserted
-    // via the mocked query having been re-derived with the new showing scene.
-    // Concretely: since the page owns local state for `showing`, the easiest
-    // externally-observable proof is that it no longer treats scene-a as current;
-    // once LayoutGrid exists, this should assert LayoutGrid's `layoutIdentifier` prop.
-    expect(getWallMock).toHaveBeenCalled();
+    expect(screen.getByTestId('scene')).toHaveTextContent('scene-b');
   });
 
   it('Re-reads the wall when the hub reconnects (US1-17)', () => {

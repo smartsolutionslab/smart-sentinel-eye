@@ -139,6 +139,9 @@ describe('CamerasPage — the filter without a pointer', () => {
     await user.click(field);
     await user.paste('furn');
 
-    expect(await screen.findByRole('table', { name: /registered cameras/i })).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(listCamerasMock).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'furn' }), expect.anything()),
+    );
+    expect(screen.getByRole('table', { name: /registered cameras/i })).toBeInTheDocument();
   });
 });
