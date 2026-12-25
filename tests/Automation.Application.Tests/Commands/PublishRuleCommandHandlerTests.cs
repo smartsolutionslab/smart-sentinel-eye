@@ -38,6 +38,7 @@ public class PublishRuleCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         seeded.State.ShouldBe(RuleState.Active);
         cache.Count.ShouldBe(1);
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]
@@ -69,11 +70,15 @@ public class PublishRuleCommandHandlerTests
             NullLogger<PublishRuleCommandHandler>.Instance);
 
         await handler.HandleAsync(new PublishRuleCommand(FabIdentifier.From("munich"), seeded.Name, 0), CancellationToken.None);
-        var second = await handler.HandleAsync(
+        PublishRuleCommandHandler later = new(
+            repo, cache, new FakeClock(Now.AddHours(2)),
+            NullLogger<PublishRuleCommandHandler>.Instance);
+        var second = await later.HandleAsync(
             new PublishRuleCommand(FabIdentifier.From("munich"), seeded.Name, 0), CancellationToken.None);
 
         second.IsSuccess.ShouldBeTrue();
         seeded.State.ShouldBe(RuleState.Active);
+        seeded.PublishedAt!.Value.ShouldBe(Now.AddHours(1));
     }
 
     [Fact]

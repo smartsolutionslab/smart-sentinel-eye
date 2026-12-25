@@ -76,6 +76,7 @@ public class IngestEventQuarantineTests
         held.Fab.ShouldBe(Berlin);
         held.Topic.Value.ShouldBe(DeliveryTopic.ForEnvelope(Berlin, Source.Manual, DeviceIdentifier.From("station-4")).Value);
         held.RawPayload.Value.ShouldBe(envelope.Payload.Value, "the held payload must be captured verbatim");
+        deadLetters.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

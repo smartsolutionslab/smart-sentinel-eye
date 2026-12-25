@@ -45,6 +45,7 @@ public class DisableDeviceCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         keycloak.Disabled.ShouldContain("plc-station-4");
         repo.Clients.ShouldHaveSingleItem().DisabledAt.ShouldNotBeNull();
+        repo.Clients[0].Version.Value.ShouldBe(1, "a save is what moves the version");
     }
 
     [Fact]

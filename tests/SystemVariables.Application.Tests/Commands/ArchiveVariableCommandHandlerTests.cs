@@ -33,6 +33,7 @@ public class ArchiveVariableCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         v.State.ShouldBe(VariableState.Archived);
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

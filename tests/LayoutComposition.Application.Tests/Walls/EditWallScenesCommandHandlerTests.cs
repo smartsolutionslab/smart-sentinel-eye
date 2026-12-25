@@ -49,6 +49,8 @@ public class EditWallScenesCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Showing.ShouldBe(a.Value);
         result.Value.Scenes.ShouldBe([a.Value, c.Value]);
+        wall.SceneVersion.ShouldBe(SceneVersion.Initial);
+        walls.SaveCallCount.ShouldBe(1);
     }
 
     /// <summary>US1-15.</summary>

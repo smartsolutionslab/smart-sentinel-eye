@@ -40,6 +40,7 @@ public class RegisterEventTypeCommandHandlerTests
         deadLetters.PromoteHeldAsyncCalls.ShouldBe(1);
         deadLetters.PromoteHeldAsyncCallArgs.ShouldHaveSingleItem().ShouldBe((Berlin, NobodyDeclaredThis));
         eventTypes.EventTypes.ShouldHaveSingleItem();
+        eventTypes.SaveCallCount.ShouldBe(1);
     }
 
     /// <summary>

@@ -57,6 +57,7 @@ public class CreateWallCommandHandlerTests
         created.Id.ShouldBe(result.Value);
         created.Showing.ShouldBe(a);
         created.Scenes.ShouldBe([a, b]);
+        walls.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

@@ -46,6 +46,7 @@ public class SourceModeCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         repo.SourceModes.ShouldHaveSingleItem().Fab.ShouldBe(Dresden);
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]
@@ -107,6 +108,7 @@ public class SourceModeCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         repo.SourceModes.ShouldHaveSingleItem().Mode.ShouldBe(EventTypeMode.Discovery);
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     /// <summary>
@@ -199,6 +201,7 @@ public class SourceModeCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         repo.SourceModes.ShouldBeEmpty("undeclared means no row (spec 269 FR-003)");
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

@@ -31,6 +31,7 @@ public class RevertRevisionCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Draft);
+        layouts.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

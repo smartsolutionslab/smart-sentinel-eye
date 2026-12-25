@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 using SmartSentinelEye.LayoutComposition.Application.Queries.Handlers;
 using SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
+using SmartSentinelEye.LayoutComposition.Domain.Tests.Layout.Builders;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.OverlayDesigner;
 
@@ -21,12 +22,22 @@ public class OverlayRevisionArchivedV1HandlerTests
     [Fact]
     public async Task Relays_the_overlay_archive_onto_the_broadcaster()
     {
+        var overlay = Guid.CreateVersion7();
+        var builder = new LayoutBuilder()
+            .WithFab(FabIdentifier.From("dresden"))
+            .WithOverlay(OverlayIdentifier.From(overlay))
+            .At(Moment);
+        var layout = builder.Build();
+        layout.Publish(LayoutRevisionNumber.One, builder.Operator, builder.Clock);
+        InMemoryLayoutRepository layouts = new();
+        layouts.Add(layout);
+
         FakeLayoutLifecycleBroadcaster broadcaster = new();
         OverlayRevisionArchivedV1Handler handler = new(
             broadcaster,
-            new FabsReferencingOverlayQueryHandler(new InMemoryLayoutQuerySource(new InMemoryLayoutRepository())), NullLogger<OverlayRevisionArchivedV1Handler>.Instance);
+            new FabsReferencingOverlayQueryHandler(new InMemoryLayoutQuerySource(layouts)),
+            NullLogger<OverlayRevisionArchivedV1Handler>.Instance);
 
-        var overlay = Guid.CreateVersion7();
         OverlayRevisionArchivedV1 message = new(
             Overlay: overlay,
             RevisionNumber: 2,
@@ -40,5 +51,6 @@ public class OverlayRevisionArchivedV1HandlerTests
         notification.Overlay.ShouldBe(overlay);
         notification.RevisionNumber.ShouldBe(2);
         notification.ArchivedAt.ShouldBe(Moment);
+        notification.Fabs.Select(fab => fab.Value).ShouldBe(["dresden"]);
     }
 }

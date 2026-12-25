@@ -40,6 +40,7 @@ public class PublishRevisionCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         overlay.Revisions.Single().State.ShouldBe(OverlayRevisionState.Published);
+        overlays.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

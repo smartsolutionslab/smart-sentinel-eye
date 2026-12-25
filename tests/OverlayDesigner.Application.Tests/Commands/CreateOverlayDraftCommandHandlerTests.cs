@@ -37,6 +37,7 @@ public class CreateOverlayDraftCommandHandlerTests
         created.Id.ShouldBe(result.Value);
         created.Name.Value.ShouldBe("Line-1 Title");
         created.Revisions.Single().State.ShouldBe(OverlayRevisionState.Draft);
+        overlays.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

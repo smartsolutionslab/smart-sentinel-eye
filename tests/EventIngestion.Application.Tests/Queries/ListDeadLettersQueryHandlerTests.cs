@@ -39,7 +39,7 @@ public class ListDeadLettersQueryHandlerTests
     public async Task Caps_at_MaximumLimit_when_caller_asks_for_more()
     {
         List<DeadLetter> seed = [];
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i <= ListDeadLettersQueryHandler.MaximumLimit; i++)
         {
             seed.Add(Captured($"fab/munich/plc/{i}", Munich, BaseMoment.AddSeconds(i)));
         }
@@ -49,7 +49,7 @@ public class ListDeadLettersQueryHandlerTests
             await handler.HandleAsync(Query([Munich], 10_000), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Count.ShouldBe(5);
+        result.Value.Count.ShouldBe(ListDeadLettersQueryHandler.MaximumLimit);
     }
 
     /// <summary>Spec 018 FR-009 — every row carries another plant's raw payload.</summary>

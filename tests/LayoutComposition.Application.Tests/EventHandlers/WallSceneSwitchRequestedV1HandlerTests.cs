@@ -6,6 +6,7 @@ using SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 using SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
 using SmartSentinelEye.LayoutComposition.Domain.Tests.Wall.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
+using SmartSentinelEye.LayoutComposition.Domain.Wall.Events;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.LayoutComposition;
 
@@ -88,6 +89,8 @@ public class WallSceneSwitchRequestedV1HandlerTests
 
         wall.Showing.ShouldBe(b);
         wall.SceneVersion.Value.ShouldBe(1);
+        walls.EventsAtSave.OfType<WallSceneSwitchedDomainEvent>().ShouldHaveSingleItem().Cause.ShouldBe(
+            new SceneSwitchCause.Rule(RuleIdentifier.From(rule), CausingEventIdentifier.From(causingEvent)));
     }
 
     [Fact]
@@ -101,10 +104,13 @@ public class WallSceneSwitchRequestedV1HandlerTests
         walls.Add(wall);
         var handler = Handler(walls, AllPublishedIn(Munich, a, b), new FakeDedupStore());
 
-        await handler.Handle(
-            Request(wall, "Next", null, Guid.CreateVersion7(), Guid.CreateVersion7()), CancellationToken.None);
+        var rule = Guid.CreateVersion7();
+        var causingEvent = Guid.CreateVersion7();
+        await handler.Handle(Request(wall, "Next", null, rule, causingEvent), CancellationToken.None);
 
         wall.Showing.ShouldBe(b);
+        walls.EventsAtSave.OfType<WallSceneSwitchedDomainEvent>().ShouldHaveSingleItem().Cause.ShouldBe(
+            new SceneSwitchCause.Rule(RuleIdentifier.From(rule), CausingEventIdentifier.From(causingEvent)));
     }
 
     /// <summary>

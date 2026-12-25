@@ -34,6 +34,7 @@ public class DefineVariableCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         repo.Variables.Count.ShouldBe(1);
         repo.Variables[0].Value.ShouldBeOfType<VariableValue.Unset>();
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

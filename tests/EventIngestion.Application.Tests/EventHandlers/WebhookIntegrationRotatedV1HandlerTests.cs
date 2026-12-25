@@ -47,6 +47,7 @@ public class WebhookIntegrationRotatedV1HandlerTests
 
         integration.ValidationMode.ShouldBe(BearerValidationMode.Jwt);
         integration.KeycloakClientId!.Value.ShouldBe("webhook-qa");
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

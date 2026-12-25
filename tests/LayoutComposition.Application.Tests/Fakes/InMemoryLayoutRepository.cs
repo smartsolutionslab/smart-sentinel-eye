@@ -8,6 +8,7 @@ namespace SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
 public sealed class InMemoryLayoutRepository : ILayoutRepository
 {
     private readonly List<Layout> layouts = [];
+    private readonly List<IDomainEvent> eventsAtSave = [];
 
     public IReadOnlyList<Layout> Layouts => layouts;
 
@@ -44,10 +45,17 @@ public sealed class InMemoryLayoutRepository : ILayoutRepository
         layouts.Add(layout);
     }
 
+    public int SaveCallCount { get; private set; }
+
+    /// <summary>What a save handed on: the events are gone from the aggregate afterwards.</summary>
+    public IReadOnlyList<IDomainEvent> EventsAtSave => eventsAtSave;
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var layout in layouts)
         {
+            eventsAtSave.AddRange(layout.PendingEvents);
             layout.ClearPendingEvents();
         }
         return Task.CompletedTask;

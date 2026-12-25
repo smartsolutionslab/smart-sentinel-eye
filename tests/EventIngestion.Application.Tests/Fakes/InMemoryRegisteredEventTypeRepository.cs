@@ -52,8 +52,11 @@ public sealed class InMemoryRegisteredEventTypeRepository : IRegisteredEventType
         eventTypes.Add(eventType);
     }
 
+    public int SaveCallCount { get; private set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var eventType in eventTypes)
         {
             var wasAlreadyPersisted = !persisted.Add(eventType.Id.Value);

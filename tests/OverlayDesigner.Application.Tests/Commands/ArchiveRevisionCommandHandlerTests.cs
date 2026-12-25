@@ -41,6 +41,7 @@ public class ArchiveRevisionCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         overlay.Revisions.Single().State.ShouldBe(OverlayRevisionState.Archived);
+        overlays.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

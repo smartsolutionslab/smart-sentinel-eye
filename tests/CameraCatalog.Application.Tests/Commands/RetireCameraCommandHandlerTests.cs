@@ -26,12 +26,14 @@ public class RetireCameraCommandHandlerTests
     {
         InMemoryCameraRepository cameras = new();
         var camera = await SeedAsync(cameras, "munich", "line-3-inlet");
+        var savesBefore = cameras.SaveCallCount;
 
         var result =
             await Handler(cameras).HandleAsync(Command("munich", camera.Id), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         camera.Status.ShouldBe(CameraStatus.Decommissioned);
+        (cameras.SaveCallCount - savesBefore).ShouldBe(1);
     }
 
     [Fact]

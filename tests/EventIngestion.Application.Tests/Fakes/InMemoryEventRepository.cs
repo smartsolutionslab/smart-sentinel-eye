@@ -12,6 +12,8 @@ public sealed class InMemoryEventRepository : IEventRepository
 
     public IReadOnlyList<EventAggregate> Events => events;
 
+    public int CommittedCount => committed;
+
     /// <summary>
     /// When set, the next <see cref="SaveAsync"/> throws it and discards
     /// everything added since the last successful save — the all-or-nothing
