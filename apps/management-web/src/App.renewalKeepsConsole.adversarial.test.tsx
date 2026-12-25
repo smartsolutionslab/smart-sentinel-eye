@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { useEffect } from 'react';
 import { cleanup, render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -427,6 +428,8 @@ const openNewLayoutEditorWithUnsavedName = async (name: string) => {
 const signInFromSessionExpired = () => fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
 describe('A failed renewal keeps the console, adversarially', () => {
+  virtualTimePerTest();
+
   beforeEach(() => {
     window.history.pushState({}, '', '/layouts');
     tokenRequests.count = 0;

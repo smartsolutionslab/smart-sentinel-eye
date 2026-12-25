@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import type { AuthContextProps } from 'react-oidc-context';
 import { ErrorResponse } from 'oidc-client-ts';
@@ -39,6 +40,8 @@ const authWith = (overrides: Partial<AuthContextProps> = {}) =>
     },
     ...overrides,
   }) as unknown as AuthContextProps;
+
+virtualTimePerTest();
 
 describe('The renewer keeps its contract (spec 051 T011)', () => {
   beforeEach(() => {

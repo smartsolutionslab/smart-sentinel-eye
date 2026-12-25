@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { cleanup, render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore } from 'oidc-client-ts';
@@ -339,6 +340,8 @@ const grantedRenewal = () =>
   json(200, { access_token: 'NEW-TOKEN', token_type: 'Bearer', expires_in: 3600, refresh_token: 'REFRESH-2' });
 
 describe('A failed renewal keeps the console', () => {
+  virtualTimePerTest();
+
   beforeEach(() => {
     window.history.pushState({}, '', '/layouts');
     tokenRequests.count = 0;

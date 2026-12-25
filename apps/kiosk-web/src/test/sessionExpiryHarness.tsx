@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore, type UserManagerSettings } from 'oidc-client-ts';
+import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { delayForAttemptMs } from '../app/retrySchedule';
 
 // The real react-oidc-context and oidc-client-ts, a real UserManager injected by mocking `app/auth`,
@@ -442,6 +443,8 @@ export const failAutomaticRenewal = async (options: ScreenOptions, answer: Token
 
 /** Called once per file, inside its outermost describe. */
 export const freshScreenPerTest = () => {
+  virtualTimePerTest();
+
   beforeEach(() => {
     window.history.replaceState({}, '', LAYOUT_PATH);
     tokens.list = [];
