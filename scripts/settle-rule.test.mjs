@@ -31,7 +31,7 @@
 //     satisfied".
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test from 'node:test';
@@ -41,23 +41,20 @@ import { RESTRICTED_SYNTAX } from '../eslint.frontend-imports.mjs';
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixturesRoot = path.join(repositoryRoot, 'scripts', 'fixtures', 'settle-rule');
 
-const sharedApp = path.join(repositoryRoot, 'apps', 'shared');
-const managementWebApp = path.join(repositoryRoot, 'apps', 'management-web');
-const kioskWebApp = path.join(repositoryRoot, 'apps', 'kiosk-web');
+// Every app that lints itself, found rather than listed: a list kept two newer apps out unnoticed.
+const appsRoot = path.join(repositoryRoot, 'apps');
+const apps = readdirSync(appsRoot)
+  .filter((name) => existsSync(path.join(appsRoot, name, 'eslint.config.js')))
+  .map((name) => [name, path.join(appsRoot, name)]);
 
-// All three apps carry their own COPY of the ADR-0150 config block (no
-// shared eslint config exists to lint through once) — see the contention-file
-// note in the project guide. Lint every fixture through all three, not just
-// `apps/shared`: a fat-fingered selector or dropped combinator in ONE app's
-// copy (`NewExpression` -> `NewExpresion`, say) would otherwise go
-// undetected as long as `apps/shared`'s copy stayed correct, because the
-// per-app fixture population is zero in the real repo either way (#2392
-// phase 6 finding 1).
-const apps = [
-  ['shared', sharedApp],
-  ['management-web', managementWebApp],
-  ['kiosk-web', kioskWebApp],
-];
+test('every frontend app is covered', () => {
+  for (const name of ['kiosk-web', 'management-cameras', 'management-event-ingestion', 'management-web', 'shared']) {
+    assert.ok(
+      apps.some(([found]) => found === name),
+      `${name} was not found under apps/`,
+    );
+  }
+});
 
 const severityOf = (entry) => (Array.isArray(entry) ? entry[0] : entry);
 
@@ -133,19 +130,8 @@ for (const [appName, appRoot] of apps) {
 }
 
 test('the rule is registered at error in every app that has tests', async () => {
-  const cases = [
-    [sharedApp, path.join(sharedApp, 'src', 'ui', 'composites', 'CameraViewer.test.tsx')],
-    [
-      managementWebApp,
-      // Spec 305 (#2350) deleted `OverlayEditorDialog`/its test file; the
-      // editor's own behaviour now lives in `OverlayDraftForm` (phase-6
-      // review nit N4).
-      path.join(managementWebApp, 'src', 'features', 'overlays', 'OverlayDraftForm.test.tsx'),
-    ],
-    [kioskWebApp, path.join(kioskWebApp, 'src', 'app', 'wallMode.test.ts')],
-  ];
-
-  for (const [appRoot, testFile] of cases) {
+  for (const [, appRoot] of apps) {
+    const testFile = path.join(appRoot, 'src', 'features', 'Example.test.tsx');
     const eslint = new ESLint({ cwd: appRoot });
     const configuration = await eslint.calculateConfigForFile(testFile);
     const entry = configuration.rules?.['no-restricted-syntax'];
