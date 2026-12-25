@@ -112,7 +112,43 @@ const labelText = () => screen.getByTestId('overlay-editor-text');
 const save = () => screen.getByRole('button', { name: /^save draft$/i });
 const preview = () => screen.getByTestId('tile-view-display');
 
-async function openEditing(user: ReturnType<typeof userEvent.setup>) {
+/** A published overlay whose first edit makes a draft; its reads can be made to fail. */
+function publishedOverlayServer() {
+  let failing = false;
+  let branches = 0;
+  const revision = (revisionNumber: number, state: string) => ({
+    revisionIdentifier: `00000000-0000-0000-0000-00000000000${revisionNumber}`,
+    revisionNumber,
+    state,
+    elements: [label(ORIGINAL)],
+    createdAt: '2026-05-27T10:00:00Z',
+    createdBy: '22222222-2222-2222-2222-222222222222',
+    publishedAt: state === 'Published' ? '2026-05-27T10:00:00Z' : null,
+    archivedAt: null,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'POST') {
+        branches += 1;
+        return jsonResponse(2);
+      }
+      if (!request.url.includes(OVERLAY)) return jsonResponse([]);
+      if (failing) return jsonResponse({ title: 'Unavailable', status: 503 }, 503);
+      return jsonResponse({
+        overlayIdentifier: OVERLAY,
+        version: branches,
+        name: 'Hall 1',
+        createdAt: '2026-05-27T10:00:00Z',
+        createdBy: '22222222-2222-2222-2222-222222222222',
+        revisions: [revision(1, 'Published'), ...(branches > 0 ? [revision(2, 'Draft')] : [])],
+      });
+    }),
+  );
+  return { fail: (value: boolean) => (failing = value), branched: () => branches };
+}
+
+function renderView() {
   const store = createApiStore([overlaysApi]);
   render(
     <Provider store={store}>
@@ -137,6 +173,11 @@ async function openEditing(user: ReturnType<typeof userEvent.setup>) {
       />
     </Provider>,
   );
+  return store;
+}
+
+async function openEditing(user: ReturnType<typeof userEvent.setup>) {
+  const store = renderView();
   await user.click(await screen.findByRole('button', { name: /edit this overlay/i }));
   await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
   expect(labelText()).toHaveValue(ORIGINAL);
@@ -249,5 +290,30 @@ describe("TileView - the operator's unsaved overlay edits", () => {
     await user.keyboard('{Escape}');
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('Offers to read the overlay again when that fails after its draft was made', async () => {
+    const user = userEvent.setup();
+    const { fail, branched } = publishedOverlayServer();
+    renderView();
+    const edit = await screen.findByRole('button', { name: /edit this overlay/i });
+    fail(true);
+    await user.click(edit);
+
+    const alert = await screen.findByText(/could not read this overlay/i);
+    expect(alert).toBeInTheDocument();
+    fail(false);
+    await user.click(screen.getByRole('button', { name: /^retry$/i }));
+
+    await waitFor(() => expect(labelText()).toHaveValue(ORIGINAL));
+    expect(branched()).toBe(1);
+  });
+
+  it('Says so when the overlay could not be read at all', async () => {
+    const { fail } = publishedOverlayServer();
+    fail(true);
+    renderView();
+
+    expect(await screen.findByText(/could not read this overlay/i)).toBeInTheDocument();
   });
 });
