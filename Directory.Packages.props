@@ -58,7 +58,6 @@
 
     <!-- Wolverine (ADR-0042, ADR-0057, ADR-0088). Version-aligned with Yumney. -->
     <PackageVersion Include="WolverineFx" Version="6.68.4" />
-    <PackageVersion Include="WolverineFx.Http" Version="6.40.0" />
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.68.4" />
     <PackageVersion Include="WolverineFx.Postgresql" Version="6.68.4" />
     <!-- DeadLetterDepthHealthCheck reads RabbitMqTransport from Wolverine.RabbitMQ.Internal, which is

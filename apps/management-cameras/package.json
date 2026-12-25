@@ -15,14 +15,12 @@
     "@smart-sentinel-eye/shared": "workspace:*",
     "@hookform/resolvers": "7.0.22",
     "@reduxjs/toolkit": "2.16.0",
-    "clsx": "2.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.93.0",
     "react-oidc-context": "3.3.1",
     "react-redux": "9.3.1",
-    "react-router-dom": "7.18.8",
-    "zod": "4.6.7"
+    "react-router-dom": "7.18.8"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
