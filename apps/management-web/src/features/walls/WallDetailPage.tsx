@@ -60,15 +60,24 @@ export function WallDetailPage() {
       return undefined;
     }
 
+    // The list too: it names the scene each wall shows, and the operator goes back to it from here.
+    const readAgain = () =>
+      dispatch(
+        wallsApi.util.invalidateTags([
+          { type: 'Wall', id: wallIdentifier },
+          { type: 'WallList', id: 'ALL' },
+        ]),
+      );
+
     const hub = createLayoutHubClient(
       { accessTokenFactory: () => accessTokenRef.current ?? '' },
       {
         onWallSceneChanged: (message) => {
           if (message.wall !== wallIdentifier) return;
-          dispatch(wallsApi.util.invalidateTags([{ type: 'Wall', id: wallIdentifier }]));
+          readAgain();
         },
         onReconnected: () => {
-          dispatch(wallsApi.util.invalidateTags([{ type: 'Wall', id: wallIdentifier }]));
+          readAgain();
         },
         // Same reasoning as WallPage's own onStateChange (kiosk-web): also
         // re-read on the hub's very first connect, not only on recovery —
@@ -79,7 +88,7 @@ export function WallDetailPage() {
         onStateChange: (state) => {
           setLiveUpdatesDown(state === 'degraded');
           if (state === 'connected') {
-            dispatch(wallsApi.util.invalidateTags([{ type: 'Wall', id: wallIdentifier }]));
+            readAgain();
           }
         },
       },
