@@ -76,7 +76,10 @@ internal static class EventIngestStore
             // The caller is told, which is the whole point: a 202 followed by
             // silence is what this replaces. Nothing has been stored and
             // nothing has been buffered, so retrying is safe and is the
-            // caller's to decide.
+            // caller's to decide. The cause stays here: the answer does not carry it.
+            scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(typeof(EventIngestStore))
+                .EventNotStored(envelope.Identifier, envelope.Fab, ex);
             return Result<Guid, IResult>.Failure(Results.Problem(
                 title: "EVENT_NOT_STORED",
                 detail: "The event could not be stored and has not been accepted. Retry.",

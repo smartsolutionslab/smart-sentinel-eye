@@ -19,4 +19,9 @@ internal static partial class Log
     public static partial void RevokedWebhookIntegrationDeliveryRefused(
         this ILogger logger, WebhookIntegrationName name, WebhookIntegrationIdentifier identifier,
         FabIdentifier fab, RevokedAt revokedAt);
+
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "Event {Identifier} for fab {Fab} could not be stored; the caller was told to retry.")]
+    public static partial void EventNotStored(
+        this ILogger logger, EventIdentifier identifier, FabIdentifier fab, Exception exception);
 }

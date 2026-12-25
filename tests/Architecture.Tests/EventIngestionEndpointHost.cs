@@ -277,7 +277,7 @@ internal sealed class EventIngestionEndpointHost : IAsyncDisposable
 
     internal sealed record HostResponse(int Status, string Body, string Location);
 
-    internal sealed record LoggedMessage(LogLevel Level, string Text);
+    internal sealed record LoggedMessage(LogLevel Level, string Text, Exception? Exception = null);
 
     /// <summary>Keeps every record the endpoints log, so the revoked-delivery log can be counted.</summary>
     internal sealed class CapturingLoggerProvider : ILoggerProvider
@@ -322,7 +322,7 @@ internal sealed class EventIngestionEndpointHost : IAsyncDisposable
                 TState state,
                 Exception? exception,
                 Func<TState, Exception?, string> formatter) =>
-                owner.Add(new LoggedMessage(logLevel, formatter(state, exception)));
+                owner.Add(new LoggedMessage(logLevel, formatter(state, exception), exception));
         }
     }
 
