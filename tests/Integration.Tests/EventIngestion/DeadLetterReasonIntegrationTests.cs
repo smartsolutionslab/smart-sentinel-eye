@@ -111,6 +111,27 @@ public class DeadLetterReasonIntegrationTests(AspireFixture aspire, ITestOutputH
             "an operator holding only fab hamburg saw a munich row — the richer reason widened fab scoping");
     }
 
+    [Fact]
+    public async Task A_refused_event_published_twice_has_one_dead_letter()
+    {
+        var topic = $"fab/{SkewedFab}/plc/{SkewedDevice}";
+        var kind = $"ClockDrift{Guid.CreateVersion7():N}"[..20];
+        var laterKind = $"ClockDrift{Guid.NewGuid():N}"[..20];
+        var occurredAt = DateTimeOffset.UtcNow.AddHours(1);
+        var eventIdentifier = Guid.CreateVersion7();
+
+        await PublishAsync(topic, kind, occurredAt, eventIdentifier);
+        (await WaitForDeadLetterAsync(kind, TimeSpan.FromMinutes(2))).ShouldNotBeNullOrEmpty();
+
+        await PublishAsync(topic, kind, occurredAt, eventIdentifier);
+
+        // Recorded after the repeat, so its row shows that the repeat has been dealt with.
+        await PublishAsync(topic, laterKind, occurredAt);
+        (await WaitForDeadLetterAsync(laterKind, TimeSpan.FromMinutes(2))).ShouldNotBeNullOrEmpty();
+
+        (await CountDeadLettersAsync(kind)).ShouldBe(1);
+    }
+
     /// <summary>
     /// The dead letter is matched on the payload rather than the topic, same
     /// as <see cref="PoisonDeliveryEscapeIntegrationTests"/>: the escape
@@ -151,7 +172,8 @@ public class DeadLetterReasonIntegrationTests(AspireFixture aspire, ITestOutputH
             .SingleAsync();
     }
 
-    private async Task PublishAsync(string topic, string kind, DateTimeOffset occurredAt)
+    private async Task PublishAsync(
+        string topic, string kind, DateTimeOffset occurredAt, Guid? eventIdentifier = null)
     {
         using var keycloak = aspire.CreateKeycloakClient();
         using FormUrlEncodedContent form = new(new Dictionary<string, string>
@@ -181,7 +203,7 @@ public class DeadLetterReasonIntegrationTests(AspireFixture aspire, ITestOutputH
         var published = await client.PublishAsync(
             new MqttApplicationMessageBuilder()
                 .WithTopic(topic)
-                .WithPayload(Payload(kind, occurredAt))
+                .WithPayload(Payload(kind, occurredAt, eventIdentifier ?? Guid.CreateVersion7()))
                 .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce)
                 .Build());
         published.IsSuccess.ShouldBeTrue($"the broker refused publish to {topic}");
@@ -189,8 +211,8 @@ public class DeadLetterReasonIntegrationTests(AspireFixture aspire, ITestOutputH
         await client.DisconnectAsync();
     }
 
-    private static string Payload(string kind, DateTimeOffset occurredAt) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
-        .WithEventId(Guid.CreateVersion7())
+    private static string Payload(string kind, DateTimeOffset occurredAt, Guid eventIdentifier) => JsonSerializer.Serialize(new PlantEventPayloadBuilder()
+        .WithEventId(eventIdentifier)
         .WithKind(kind)
         .WithOccurredAt(occurredAt.ToString("O", CultureInfo.InvariantCulture))
         // The kind is repeated inside the payload because the dead letter

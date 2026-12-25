@@ -46,6 +46,12 @@ public sealed class DeadLetter : AggregateRoot<DeadLetterIdentifier>
     /// </summary>
     public Kind? Kind { get; private set; }
 
+    /// <summary>
+    /// The event the delivery carried; <c>null</c> for a parse failure, which has none, and for rows
+    /// captured before this was recorded.
+    /// </summary>
+    public EventIdentifier? Event { get; private set; }
+
     /// <summary>The hold lifecycle state (spec 317 FR-003).</summary>
     public HoldState State { get; private set; } = null!;
 
@@ -74,7 +80,8 @@ public sealed class DeadLetter : AggregateRoot<DeadLetterIdentifier>
         RejectionReason error,
         DeadLetterReason reason,
         Kind? kind,
-        IClock clock)
+        IClock clock,
+        EventIdentifier? @event = null)
     {
         Ensure.That(topic).IsNotNull();
         Ensure.That(rawPayload).IsNotNull();
@@ -106,6 +113,7 @@ public sealed class DeadLetter : AggregateRoot<DeadLetterIdentifier>
             Error = error,
             Reason = reason,
             Kind = kind,
+            Event = @event,
             State = HoldState.Held,
             RejectedAt = RejectedAt.From(clock.UtcNow),
         };

@@ -83,6 +83,11 @@ internal sealed class EventIngestionEndpointHost : IAsyncDisposable
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Option<RegisteredEventType>.None);
         DeadLetters
+            .Setup(deadLetters => deadLetters.ExistingAsync(
+                It.IsAny<IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<(FabIdentifier Fab, EventIdentifier Identifier)>());
+        DeadLetters
             .Setup(deadLetters => deadLetters.PromoteHeldAsync(It.IsAny<FabIdentifier>(), It.IsAny<Kind>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(0);
         Authentication

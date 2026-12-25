@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.Shared.Kernel;
@@ -80,6 +81,12 @@ public sealed class DeadLetterConfiguration : IEntityTypeConfiguration<DeadLette
             .HasMaxLength(Kind.MaximumLength)
             .HasConversion(kind => kind!.Value, value => Kind.From(value))
             .IsRequired(false);
+
+        builder.Property(deadLetter => deadLetter.Event)
+            .HasColumnName("event_id")
+            .HasConversion(new ValueConverter<EventIdentifier, Guid>(
+                @event => @event.Value, value => EventIdentifier.From(value)))
+            .IsRequired(false);
     }
 
     private static void ConfigureStateAndVersionColumns(EntityTypeBuilder<DeadLetter> builder)
@@ -117,6 +124,12 @@ public sealed class DeadLetterConfiguration : IEntityTypeConfiguration<DeadLette
         // clean-up (plan.md §4).
         builder.HasIndex(deadLetter => new { deadLetter.Fab, deadLetter.Reason, deadLetter.State })
             .HasDatabaseName("ix_dead_letters_fab_reason_state");
+
+        // One dead letter per event; a parse failure has no event and is left out.
+        builder.HasIndex(deadLetter => new { deadLetter.Fab, deadLetter.Event })
+            .HasDatabaseName("ux_dead_letters_fab_event_id")
+            .HasFilter("event_id IS NOT NULL")
+            .IsUnique();
 
         builder.Ignore(deadLetter => deadLetter.PendingEvents);
     }

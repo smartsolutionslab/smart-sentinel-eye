@@ -112,6 +112,36 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
         }
     }
 
+    [Fact]
+    public async Task A_held_event_published_twice_has_one_dead_letter()
+    {
+        using var berlin = await BerlinClientAsync();
+        try
+        {
+            await SetAsync(berlin, "inference", "discovery");
+            var topic = $"fab/{Fab}/inference/discovery-mqtt-3";
+            var kind = UniqueKind();
+            var laterKind = UniqueKind();
+            var eventIdentifier = Guid.CreateVersion7();
+
+            await PublishAsync(topic, kind, eventIdentifier);
+            await WaitForHeldRowAsync(berlin, kind, TimeSpan.FromMinutes(2));
+            await PublishAsync(topic, kind, eventIdentifier);
+
+            // Held after the repeat, so its row shows that the repeat has been dealt with.
+            await PublishAsync(topic, laterKind);
+            await WaitForHeldRowAsync(berlin, laterKind, TimeSpan.FromMinutes(2));
+
+            var listed = await berlin.GetFromJsonAsync<JsonElement>(
+                "/events/dead-letters?reason=UnknownEventType&limit=1000");
+            listed.EnumerateArray().Count(row => row.GetProperty("kind").GetString() == kind).ShouldBe(1);
+        }
+        finally
+        {
+            await UndeclareAsync(berlin, "inference");
+        }
+    }
+
     /// <summary>Q1, option A (spec.md §4's default scenario) — asserted here too, alongside the hold cases.</summary>
     [Fact]
     public async Task An_undeclared_source_still_admits_an_unknown_kind_with_201()
@@ -186,7 +216,7 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
         }
     }
 
-    private async Task PublishAsync(string topic, string kind)
+    private async Task PublishAsync(string topic, string kind, Guid? eventIdentifier = null)
     {
         using var keycloak = aspire.CreateKeycloakClient();
         using FormUrlEncodedContent form = new(new Dictionary<string, string>
@@ -217,7 +247,7 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
             new MqttApplicationMessageBuilder()
                 .WithTopic(topic)
                 .WithPayload(JsonSerializer.Serialize(new PlantEventPayloadBuilder()
-                    .WithEventId(Guid.CreateVersion7())
+                    .WithEventId(eventIdentifier ?? Guid.CreateVersion7())
                     .WithKind(kind)
                     .WithOccurredAt(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
                     .WithNote($"spec 317 discovery-hold MQTT probe {kind}")
