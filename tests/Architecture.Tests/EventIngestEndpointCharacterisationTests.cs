@@ -409,6 +409,23 @@ public class EventIngestEndpointCharacterisationTests
     }
 
     [Fact]
+    public async Task An_event_that_could_not_be_stored_is_refused_and_the_cause_is_logged()
+    {
+        await using var host = new EventIngestionEndpointHost();
+        InvalidOperationException cause = new("storage is away");
+        host.Events
+            .Setup(events => events.SaveAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(cause);
+
+        var response = await host.SendAsync("POST", Manual, Caller("dresden"), bodyJson: ValidBody);
+
+        response.Status.ShouldBe(503);
+        response.Body.ShouldContain("EVENT_NOT_STORED");
+        response.Body.ShouldNotContain(cause.Message);
+        host.Logs.Messages.ShouldContain(message => message.Exception == cause);
+    }
+
+    [Fact]
     public async Task List_parses_the_filters_before_the_fab_is_resolved()
     {
         await using var host = new EventIngestionEndpointHost();

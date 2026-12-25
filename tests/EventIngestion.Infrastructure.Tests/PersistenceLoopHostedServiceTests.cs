@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using SmartSentinelEye.EventIngestion.Application.Commands;
 using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Ingress;
@@ -63,6 +64,29 @@ public partial class PersistenceLoopHostedServiceTests
         completion.Stored.ShouldBe(1);
         completion.Abandoned.ShouldBe(0);
         harness.Attempts.ShouldBe(3, "two failures then the write that succeeded");
+    }
+
+    [Fact]
+    public async Task A_delivery_that_is_retried_is_not_reported_as_dropped()
+    {
+        RecordingCompletion missingPartition = new();
+        RecordingCompletion otherFault = new();
+        RecordingLogger<PersistenceLoopHostedService> logger = new();
+        PostgresException noPartition = new("no partition of relation \"events\" found for row", "ERROR", "ERROR", PostgresErrorCodes.CheckViolation);
+        Harness harness = new(Delivery("a", missingPartition), Delivery("b", otherFault))
+        {
+            // The batch as a whole, then each delivery by itself.
+            SaveFailures = [noPartition, noPartition, new InvalidOperationException("storage is away")],
+            Window = TimeSpan.FromSeconds(30),
+            Logger = logger,
+        };
+
+        await harness.RunUntilAsync(() => missingPartition.Stored == 1 && otherFault.Stored == 1);
+
+        var errors = logger.Entries.Where(entry => entry.Level == LogLevel.Error).Select(entry => entry.Message).ToArray();
+        errors.Length.ShouldBe(2);
+        errors.ShouldAllBe(message => message.Contains("retried", StringComparison.Ordinal));
+        errors.ShouldAllBe(message => !message.Contains("dropped", StringComparison.Ordinal));
     }
 
     /// <summary>

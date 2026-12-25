@@ -17,7 +17,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Ingest failed for {Identifier} ({Source}/{Device}): {Code}.")]
     public static partial void IngestFailed(this ILogger logger, EventIdentifier identifier, Source source, DeviceIdentifier device, string code);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Ingest dispatch faulted for {Identifier} in fab {Fab}; the envelope is dropped and the loop continues.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Ingest dispatch faulted for {Identifier} in fab {Fab}; the envelope is kept and retried.")]
     public static partial void IngestDispatchFaulted(this ILogger logger, EventIdentifier identifier, FabIdentifier fab, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "MQTT subscriber started; subscribed to topic '{Topic}' at QoS 1.")]
@@ -111,10 +111,8 @@ internal static partial class Log
 
     // Spec 019 FR-008. Says the cause, not just that something failed: no
     // events_<fab> partition exists, so nothing this fab sends can be stored
-    // until provisioning runs. The envelope is still dropped — what a loop
-    // should do with an envelope it cannot persist is #1546, and answering it
-    // here for one cause would leave the loop with two behaviours to reconcile.
-    [LoggerMessage(Level = LogLevel.Error, Message = "No event storage for fab {Fab}; {Identifier} is dropped. A partition for this fab is missing — provisioning has not run since it was added.")]
+    // until provisioning runs.
+    [LoggerMessage(Level = LogLevel.Error, Message = "No event storage for fab {Fab}; {Identifier} is kept and retried. A partition for this fab is missing — provisioning has not run since it was added.")]
     public static partial void NoStorageForFab(this ILogger logger, EventIdentifier identifier, FabIdentifier fab, Exception exception);
 
     // Spec 020 FR-006. The pair matters more than either line: an interruption
