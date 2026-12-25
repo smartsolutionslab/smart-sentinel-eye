@@ -132,4 +132,7 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Revocation status of integration '{IntegrationName}' could not be confirmed after rotating webhook client '{ClientId}'; the client was left enabled and the rotation is announced.")]
     public static partial void RotationRecheckStatusUnverifiable(this ILogger logger, string integrationName, ClientId clientId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook client '{ClientId}' for integration '{IntegrationName}' was revoked while its secret was being rotated, and the disable could not be repeated afterwards. It may still be enabled in Keycloak; check it there. The orphaned-client sweep normally disables it within about an hour.")]
+    public static partial void CouldNotRepeatDisableAfterSecretRoll(this ILogger logger, Exception exception, string integrationName, ClientId clientId);
 }

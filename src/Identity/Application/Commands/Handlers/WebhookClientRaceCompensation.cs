@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Identity.Application.EventHandlers;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.CQRS;
@@ -10,6 +11,7 @@ using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredCli
 namespace SmartSentinelEye.Identity.Application.Commands.Handlers;
 
 internal sealed class WebhookClientRaceCompensation(
+    IKeycloakAdminClient keycloak,
     IWebhookIntegrationStatusLookup integrationStatus,
     ICommandHandler<DisableWebhookClientCommand, Result<RegisteredClientIdentifier, DisableWebhookClientError>> disableWebhookClient,
     IEventBus events,
@@ -126,7 +128,7 @@ internal sealed class WebhookClientRaceCompensation(
             return await RetryAfterFailedDisableAsync(aggregate, check);
         }
 
-        return await AcknowledgeRaceDisableAsync(result, check);
+        return await AcknowledgeRaceDisableAsync(result, check, cancellationToken);
     }
 
     // Cancellation while reading is caught only for an existing client: its
@@ -213,7 +215,8 @@ internal sealed class WebhookClientRaceCompensation(
 
     private async Task<bool> AcknowledgeRaceDisableAsync(
         Result<RegisteredClientIdentifier, DisableWebhookClientError> result,
-        WebhookClientRaceCheck check)
+        WebhookClientRaceCheck check,
+        CancellationToken cancellationToken)
     {
         var (clientId, fab, integrationName, _, logging) = check;
 
@@ -225,10 +228,15 @@ internal sealed class WebhookClientRaceCompensation(
             // filters out Disabled rows at the database level, so it finds
             // nothing rather than a conflict. Mirrors
             // WebhookIntegrationRevokedIntegrationEventHandler's own
-            // NotFound handling for the identical reason — the client is
+            // NotFound handling for the identical reason — the row is
             // disabled either way.
             if (result.Error is DisableWebhookClientError.WebhookClientNotFound)
             {
+                if (check.RolledExistingSecret)
+                {
+                    await DisableAgainAfterSecretRollAsync(check, cancellationToken);
+                }
+
                 LogAlreadyDisabled(check);
                 return true;
             }
@@ -244,6 +252,25 @@ internal sealed class WebhookClientRaceCompensation(
         logging.Disabled(integrationName, clientId);
 
         return true;
+    }
+
+    // Keycloak writes the whole client back when it rolls a secret, so a disable
+    // that landed during the roll can be overwritten although it answered success.
+    // A failure is only logged: a retry message would find the row disabled and
+    // stop. OrphanedClientSweep is the backstop, unless its guards skip the client.
+    private async Task DisableAgainAfterSecretRollAsync(
+        WebhookClientRaceCheck check,
+        CancellationToken cancellationToken)
+    {
+        var (clientId, _, integrationName, _, _) = check;
+        try
+        {
+            await keycloak.DisableClientAsync(clientId.Value, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.CouldNotRepeatDisableAfterSecretRoll(ex, integrationName, clientId);
+        }
     }
 
     private static void LogAlreadyDisabled(WebhookClientRaceCheck check)

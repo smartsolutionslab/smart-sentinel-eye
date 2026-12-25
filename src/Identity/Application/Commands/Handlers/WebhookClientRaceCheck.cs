@@ -8,4 +8,7 @@ internal readonly record struct WebhookClientRaceCheck(
     FabIdentifier Fab,
     string IntegrationName,
     bool DisablesOnUnverifiable,
-    WebhookClientRaceLogging Logging);
+    WebhookClientRaceLogging Logging)
+{
+    public bool RolledExistingSecret => !DisablesOnUnverifiable;
+}

@@ -123,6 +123,7 @@ public sealed class RotateWebhookClientCommandHandler(
 
     private WebhookClientRaceCompensation RaceCompensation() =>
         new(
+            keycloak,
             integrationStatus,
             disableWebhookClient,
             events,
