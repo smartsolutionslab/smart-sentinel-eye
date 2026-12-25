@@ -112,7 +112,7 @@ public class RetireStreamFailurePolicyTests
     }
 
     [Fact]
-    public async Task An_unreachable_gateway_on_a_retire_is_still_dead_lettered_on_the_first_attempt()
+    public async Task Any_other_failure_of_a_retire_is_still_dead_lettered_on_the_first_attempt()
     {
         var graph = await DiscoverAsync();
 
@@ -207,8 +207,15 @@ public class RetireStreamFailurePolicyTests
     {
         public List<MediaMtxPath> Removed { get; } = [];
 
+        public Exception? RemoveFailure { get; init; }
+
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken)
         {
+            if (RemoveFailure is { } failure)
+            {
+                throw failure;
+            }
+
             Removed.Add(path);
             return Task.CompletedTask;
         }

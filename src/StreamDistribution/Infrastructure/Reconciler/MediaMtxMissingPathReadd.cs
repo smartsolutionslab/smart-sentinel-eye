@@ -43,7 +43,28 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
             refusals.Remove(path);
         }
 
+        await RemoveRetiredPathsAsync(gateway, snapshot, [.. present.Where(path => !live.ContainsKey(path))], cancellationToken);
+
         return readded;
+    }
+
+    // MediaMTX may not have answered when the stream was retired.
+    private async Task RemoveRetiredPathsAsync(
+        IRtspGateway gateway,
+        IStreamSourceSnapshot snapshot,
+        IReadOnlyList<MediaMtxPath> pathsWithoutLiveStream,
+        CancellationToken cancellationToken)
+    {
+        if (pathsWithoutLiveStream.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var path in await snapshot.ListRetiredAsync(pathsWithoutLiveStream, cancellationToken))
+        {
+            await gateway.RemovePathAsync(path, cancellationToken);
+            logger.SweepRemovedRetiredPath(path);
+        }
     }
 
     private async Task RetryPendingTakeBacksAsync(

@@ -37,4 +37,17 @@ internal sealed class StreamSourceSnapshot(StreamDistributionDbContext context) 
             ? Option<StreamSourceUrl>.None
             : Option<StreamSourceUrl>.Some(streams[0].SourceUrl);
     }
+
+    public async Task<IReadOnlyList<MediaMtxPath>> ListRetiredAsync(
+        IReadOnlyList<MediaMtxPath> paths,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(paths).IsNotNull();
+
+        return await context.Streams
+            .AsNoTracking()
+            .Where(stream => stream.State == StreamState.Retired && paths.Contains(stream.Path))
+            .Select(stream => stream.Path)
+            .ToListAsync(cancellationToken);
+    }
 }

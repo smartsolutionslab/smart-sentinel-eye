@@ -43,14 +43,8 @@ public sealed class CameraRetiredIntegrationEventHandler(
 
         if (result.IsFailure)
         {
+            // Throwing here would discard the announcement of a retirement that is already committed.
             logger.RetireAttemptFailed(camera, result.Error.Code, result.Error.Message);
-
-            // Wolverine treats an exception as a retry signal. The only failure
-            // this command reports is the SFU being unreachable, and by then the
-            // stream is already terminal — so the retry finishes the teardown
-            // rather than redoing the retirement.
-            throw new InvalidOperationException(
-                $"RetireStreamCommand failed for camera {camera}: {result.Error.Code}");
         }
     }
 }

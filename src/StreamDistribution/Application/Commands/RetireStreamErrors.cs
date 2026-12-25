@@ -10,9 +10,9 @@ namespace SmartSentinelEye.StreamDistribution.Application.Commands;
 /// <para>
 /// One case, and deliberately so. A missing stream is not here — it is a
 /// success carrying <c>None</c>, for the reason given on the command. What
-/// remains is the SFU being unreachable, which is transient: the aggregate is
-/// already terminal by the time the gateway is called, so a retry finishes the
-/// teardown rather than redoing the retirement.
+/// remains is the SFU not removing the path: the aggregate is already terminal
+/// by the time the gateway is called, so only cleanup is left, and the periodic
+/// sweep finishes it.
 /// </para>
 /// </summary>
 public abstract record RetireStreamError(string Code, string Message, HttpStatusCode Status)

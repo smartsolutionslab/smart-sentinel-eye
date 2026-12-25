@@ -11,8 +11,9 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Persistence;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
 /// <summary>
-/// Runs <see cref="MediaMtxSourceRepair"/> and re-adds a live
-/// stream's missing path (<see cref="MediaMtxMissingPathReadd"/>) every
+/// Runs <see cref="MediaMtxSourceRepair"/>, then re-adds a live
+/// stream's missing path and removes a retired stream's leftover one
+/// (<see cref="MediaMtxMissingPathReadd"/>) every
 /// <see cref="MediaMtxSourceRepairOptions.Interval"/>. The startup pass covers
 /// t=0, so the first sweep is one interval after the application started — and
 /// never before it: since ADR-0171 every gateway call authorizes through this
