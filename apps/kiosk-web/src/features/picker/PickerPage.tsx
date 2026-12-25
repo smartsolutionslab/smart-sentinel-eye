@@ -4,6 +4,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { useAuth } from 'react-oidc-context';
 import { useNavigate } from 'react-router-dom';
 import { FullScreen } from '../FullScreen';
+import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
 import { LiveUpdatesBadge } from '../revocation/LiveUpdatesBadge';
 import { useLayoutLifecycle } from '../revocation/useLayoutLifecycle';
 
@@ -22,7 +23,14 @@ export function PickerPage() {
   // Spec 258 US1: walls are listed alongside layouts. A wall's own scene
   // pointer moves via SignalR once the kiosk is on `/walls/:id` (WallPage);
   // the picker just needs the current list to route to one.
-  const { data: walls } = useListWallsQuery();
+  const { data: walls, error: wallsError, refetch: refetchWalls } = useListWallsQuery();
+  useRetryUntilLoaded({
+    query: 'wall-list',
+    identifier: 'ALL',
+    error: wallsError,
+    data: walls,
+    refetch: refetchWalls,
+  });
 
   const { degraded } = useLayoutLifecycle({
     accessTokenFactory: () => auth.user?.access_token ?? '',

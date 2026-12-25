@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { layoutsApi } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { wallsApi } from '@smart-sentinel-eye/shared/api/walls.api';
 import { overlaysApi } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
@@ -58,7 +59,7 @@ export interface UseLayoutLifecycleResult {
  * Subscribes to the LayoutLifecycle SignalR hub for the lifetime of the
  * component. The hub handle owns unbounded (re)connect retries (spec 011
  * FR-006); on every connect this hook reconciles the full pushed state
- * (FR-008): the Published layout list (covers revocation), the overlay
+ * (FR-008): the Published layout list (covers revocation), the wall list, the overlay
  * list, every mounted per-overlay query, and the resolved-text snapshots.
  */
 export function useLayoutLifecycle(options: UseLayoutLifecycleOptions): UseLayoutLifecycleResult {
@@ -85,6 +86,7 @@ export function useLayoutLifecycle(options: UseLayoutLifecycleOptions): UseLayou
 
     const reconcile = () => {
       dispatch(layoutsApi.util.invalidateTags([{ type: 'LayoutList', id: 'ALL' }]));
+      dispatch(wallsApi.util.invalidateTags([{ type: 'WallList', id: 'ALL' }]));
       dispatch(overlaysApi.util.invalidateTags([{ type: 'OverlayList', id: 'ALL' }]));
       dispatch(overlaysApi.util.invalidateTags(['Overlay']));
       dispatch(systemVariablesApi.util.invalidateTags([{ type: 'OverlaySnapshot', id: 'ALL' }]));
