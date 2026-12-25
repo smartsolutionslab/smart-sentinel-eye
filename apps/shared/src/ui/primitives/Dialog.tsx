@@ -12,6 +12,8 @@ export interface DialogProps {
   size?: 'default' | 'wide';
   /** Receives focus on close when the opener has left the page; without it focus falls to the body. */
   focusFallback?: () => void;
+  /** Prevent the default to keep the dialog open. Radix sees Escape before any handler inside the dialog does. */
+  onEscapeKeyDown?: RadixDialog.DialogContentProps['onEscapeKeyDown'];
 }
 
 export function Dialog({
@@ -22,6 +24,7 @@ export function Dialog({
   children,
   size = 'default',
   focusFallback,
+  onEscapeKeyDown,
 }: DialogProps) {
   // No Trigger is mounted, so Radix has nothing to restore focus to; capture
   // the opener ourselves (same mechanism as ConfirmDialog).
@@ -50,6 +53,7 @@ export function Dialog({
             for a point inside the dialog). A strictly higher tier removes the
             tie instead of relying on paint order. */}
         <RadixDialog.Content
+          onEscapeKeyDown={onEscapeKeyDown}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const opener = previouslyFocusedRef.current;
