@@ -2,7 +2,7 @@
 import { renderHook } from '@testing-library/react';
 import type { FormEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { useClearOnClose, useResetOnOpen, useSubmitGuard } from './useFormDialog';
+import { useClearOnClose, useOpening, useResetOnOpen, useSubmitGuard } from './useFormDialog';
 
 function formEvent() {
   const preventDefault = vi.fn();
@@ -172,5 +172,39 @@ describe('useSubmitGuard', () => {
     result.current(formEvent().event);
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useOpening', () => {
+  const renderOpening = (open: boolean) => renderHook((props) => useOpening(props.open), { initialProps: { open } });
+
+  it('Is still current while the form stays open, however often it renders', () => {
+    const { result, rerender } = renderOpening(true);
+    const isCurrent = result.current();
+
+    rerender({ open: true });
+
+    expect(isCurrent()).toBe(true);
+  });
+
+  it('Is over once the form is closed, and stays over when it is opened again', () => {
+    const { result, rerender } = renderOpening(true);
+    const isCurrent = result.current();
+
+    rerender({ open: false });
+    expect(isCurrent()).toBe(false);
+
+    rerender({ open: true });
+    expect(isCurrent()).toBe(false);
+    expect(result.current()()).toBe(true);
+  });
+
+  it('Is over once the form is unmounted', () => {
+    const { result, unmount } = renderOpening(true);
+    const isCurrent = result.current();
+
+    unmount();
+
+    expect(isCurrent()).toBe(false);
   });
 });

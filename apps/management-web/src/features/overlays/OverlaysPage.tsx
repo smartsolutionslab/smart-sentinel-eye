@@ -13,7 +13,7 @@ import {
 import { revisionSummary } from '@smart-sentinel-eye/shared/format/revisionSummary';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
+import { useOpening, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RefusalNotice } from '../RefusalNotice';
@@ -85,9 +85,11 @@ export function OverlaysPage() {
   // here. A URL carries no list state (spec 305's declared scope decision),
   // so `OverlayEditPage` re-reads the chain itself; this page no longer
   // needs a baseline to seed anything with.
+  const opening = useOpening(true);
   const onEdit = async (chain: Overlay) => {
+    const isCurrent = opening();
     const result = await branchDraft({ overlayIdentifier: chain.overlayIdentifier, version: chain.version });
-    if ('error' in result) return;
+    if ('error' in result || !isCurrent()) return;
     navigate(`/overlays/${chain.overlayIdentifier}/revisions/${result.data}/edit`);
   };
 

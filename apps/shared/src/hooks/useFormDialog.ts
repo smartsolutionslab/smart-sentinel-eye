@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useEffectEvent } from 'react';
+import { type FormEvent, useEffect, useEffectEvent, useRef } from 'react';
 
 /**
  * Runs `clear` whenever the dialog is closed (and when it mounts closed).
@@ -79,5 +79,26 @@ export function useSubmitGuard(blocked: boolean, onSubmit: (event: FormEvent) =>
       return;
     }
     void onSubmit(event);
+  };
+}
+
+/**
+ * A form can be cancelled while its request runs, and its answer must then not close, clear or navigate away from
+ * whatever the operator has open by that time. Call the returned function before sending; the check it gives back is
+ * true only while the form has stayed open since. A form mounted only while it is open passes `true`.
+ */
+export function useOpening(open: boolean): () => () => boolean {
+  const openings = useRef(0);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    return () => {
+      openings.current += 1;
+    };
+  }, [open]);
+
+  return () => {
+    const mine = openings.current;
+    return () => openings.current === mine;
   };
 }

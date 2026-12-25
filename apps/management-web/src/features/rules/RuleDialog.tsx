@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
-import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useClearOnClose, useFabChoice, useOpening, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { createRuleSchema, type CreateRuleInput } from '@smart-sentinel-eye/shared/api/rules.schema';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
@@ -171,11 +171,13 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
   const targetValue =
     sceneTarget === 'Next' ? TARGET_NEXT : sceneTarget === 'Layout' ? targetLayoutIdentifier : undefined;
 
+  const opening = useOpening(open);
   const onSubmit = handleSubmit(async (values) => {
     if (!fabChoice.confirm()) return;
 
+    const isCurrent = opening();
     const result = await createRule({ ...values, ...fabChoice.fabArgument() });
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       reset(DEFAULT_INPUT);
       fabChoice.clear();
       onOpenChange(false);

@@ -87,6 +87,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   const { data: overlays, isLoading: overlaysLoading } = useListOverlaysQuery('Published');
 
   const { form, register, errors, reset, defaultValues, onSubmit, hasUnsavedChanges } = useLayoutEditorForm({
+    open,
     editTarget,
     version: baseVersion,
     seed: draft,
