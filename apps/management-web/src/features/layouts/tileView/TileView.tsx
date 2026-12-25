@@ -9,6 +9,7 @@ import {
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { CameraFrameGrabber } from '../../CameraFrameGrabber';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
+import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { OverlayDraftForm, type OverlayEditTarget } from '../../overlays/OverlayDraftForm';
 import { SELECT_CLASS, type DesignerCell, type GridDesignerValue } from '../gridDesignerModel';
@@ -58,9 +59,12 @@ function TileViewBody({
   const shape = DISPLAY_SHAPES.find((candidate) => candidate.key === shapeKey) ?? DEFAULT_DISPLAY_SHAPE;
 
   const { overlayIdentifier } = cell;
-  const { data: overlay, isFetching: readingOverlay } = useGetOverlayQuery(
-    overlayIdentifier === '' ? skipToken : overlayIdentifier,
-  );
+  const {
+    data: overlay,
+    isFetching: readingOverlay,
+    isError: overlayUnread,
+    refetch: readOverlayAgain,
+  } = useGetOverlayQuery(overlayIdentifier === '' ? skipToken : overlayIdentifier);
   const { data: published } = useListOverlaysQuery('Published');
   const { revision, notice: overlayNotice } = revisionToShow(overlayIdentifier === '' ? undefined : overlay);
 
@@ -186,6 +190,15 @@ function TileViewBody({
           <p key={notice}>{notice}</p>
         ))}
       </div>
+
+      {overlayIdentifier !== '' && (
+        <RetryBanner
+          message="Could not read this overlay."
+          failed={overlayUnread}
+          retrying={readingOverlay}
+          onRetry={() => readOverlayAgain()}
+        />
+      )}
 
       <TileViewReadout elements={elements} />
 
