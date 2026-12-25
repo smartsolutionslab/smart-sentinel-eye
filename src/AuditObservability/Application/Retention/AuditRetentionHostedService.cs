@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -35,6 +36,9 @@ public sealed class AuditRetentionHostedService(
     /// </summary>
     private const string OriginName = "archive audit chunk";
 
+    // The audit lag accepted during an outage; a full tick would keep expired chunks for another day.
+    private static readonly TimeSpan FailedPassRetryDelay = TimeSpan.FromMinutes(5);
+
     // Content hash per announced chunk that is not dropped yet, so a failed drop does not announce the chunk again.
     // Lost on a restart, which costs a second announcement rather than none.
     private readonly Dictionary<Guid, string> announcedChunks = [];
@@ -48,12 +52,20 @@ public sealed class AuditRetentionHostedService(
         try
         {
             // Run once at startup so a restart catches up immediately.
-            await RunOnceSafelyAsync(stoppingToken);
-
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            do
             {
-                await RunOnceSafelyAsync(stoppingToken);
+                var succeeded = await RunOnceSafelyAsync(stoppingToken);
+                var nextWait = succeeded || opts.TickInterval < FailedPassRetryDelay
+                    ? opts.TickInterval
+                    : FailedPassRetryDelay;
+
+                // Setting the period restarts the wait, so an unchanged one is left alone.
+                if (timer.Period != nextWait)
+                {
+                    timer.Period = nextWait;
+                }
             }
+            while (await timer.WaitForNextTickAsync(stoppingToken));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -62,19 +74,26 @@ public sealed class AuditRetentionHostedService(
     }
 
     // An escaping exception would stop the host (BackgroundServiceExceptionBehavior.StopHost).
-    private async Task RunOnceSafelyAsync(CancellationToken cancellationToken)
+    private async Task<bool> RunOnceSafelyAsync(CancellationToken cancellationToken)
     {
         try
         {
             await RunOnceAsync(cancellationToken);
+            return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
+        catch (Exception exception) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.RetentionSweepInterrupted(exception);
+            return false;
+        }
         catch (Exception exception)
         {
             logger.RetentionSweepFailed(exception);
+            return false;
         }
     }
 
@@ -174,6 +193,12 @@ public sealed class AuditRetentionHostedService(
             journey.Failed(cancelled);
             throw;
         }
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested || IsUnreachable(ex))
+        {
+            // Every other chunk would fail the same way, so the pass ends here and reports the cause once.
+            journey.Failed(ex);
+            throw;
+        }
         catch (Exception ex)
         {
             // Leave the chunk in place; next sweep retries. NFR-004
@@ -204,6 +229,14 @@ public sealed class AuditRetentionHostedService(
         // Nothing is written through EF here, so without this commit the announcement never leaves the outbox.
         await deps.Commit.CommitAsync(cancellationToken);
     }
+
+    private static bool IsUnreachable(Exception exception) => exception switch
+    {
+        SocketException => true,
+        AggregateException aggregate => aggregate.InnerExceptions.Any(IsUnreachable),
+        { InnerException: { } inner } => IsUnreachable(inner),
+        _ => false,
+    };
 
     /// <summary>The per-sweep scoped collaborators (own a DbContext / outbox session).</summary>
     private sealed record RetentionDependencies(
