@@ -147,6 +147,16 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
    */
   const beginReauthentication = useCallback(
     (cause?: unknown) => {
+      // A redirect that failed never left the page, so nothing is coming back; only a person can try again.
+      const redirectFailed = () => {
+        redirectStarted.current = false;
+        logResilienceEvent('session', 'expired→final');
+        setSessionExpired(true);
+      };
+      if ((cause as { source?: unknown } | undefined)?.source === 'signinRedirect') {
+        redirectFailed();
+        return;
+      }
       if (redirectStarted.current) {
         return;
       }
@@ -161,11 +171,15 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
         redirectStarted.current = true;
         window.sessionStorage.setItem(REDIRECT_GUARD_STORAGE_KEY, String(Date.now()));
         logResilienceEvent('session', 'expired→redirecting', { returnTo: window.location.pathname });
-        void auth.signinRedirect({ state: { returnTo: window.location.pathname } });
+        auth.signinRedirect({ state: { returnTo: window.location.pathname } }).catch(redirectFailed);
       };
 
       if (cause !== undefined) {
-        const classified = classifyRenewalFailure(cause, grantOf(auth.settings.scope));
+        // A first sign-in that timed out has no grant for the ladder to renew; only a new sign-in can succeed.
+        const classified =
+          !auth.user && !hasBeenAuthenticated() && describeCause(cause) === 'ErrorTimeout'
+            ? 'interactive'
+            : classifyRenewalFailure(cause, grantOf(auth.settings.scope));
         logResilienceEvent('session', 'renewal→' + classified, { cause: describeCause(cause) });
         // Refused is terminal for the page; a later answer is logged, not acted on.
         if (verdict.current === 'refused') {
