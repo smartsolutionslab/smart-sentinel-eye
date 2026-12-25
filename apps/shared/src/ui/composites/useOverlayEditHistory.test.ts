@@ -357,7 +357,7 @@ describe('useOverlayEditHistory (spec 154, issue #2347)', () => {
   });
 
   describe('I8 — the idle timer is cleaned up on unmount', () => {
-    it('an idle run left open at unmount does not throw once its timer would have elapsed', () => {
+    it('an idle run left open at unmount leaves no timer behind', () => {
       vi.useFakeTimers();
       try {
         const { result, unmount } = setup();
@@ -365,13 +365,11 @@ describe('useOverlayEditHistory (spec 154, issue #2347)', () => {
           result.current.commit(buildLabel({ text: 'Ki' }), { run: 'text' });
         });
 
+        expect(vi.getTimerCount()).toBe(1);
+
         unmount();
 
-        expect(() => {
-          act(() => {
-            vi.advanceTimersByTime(1_000);
-          });
-        }).not.toThrow();
+        expect(vi.getTimerCount()).toBe(0);
       } finally {
         vi.useRealTimers();
       }

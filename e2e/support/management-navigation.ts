@@ -44,3 +44,17 @@ export async function openSection(page: Page, section: ConsoleSection): Promise<
   await clickSidebarLink(page, section);
   await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
 }
+
+/**
+ * Runs `open` and requires the list request it causes to be answered with 200. The heading renders before that answer,
+ * so an absent error alert right after it says nothing.
+ */
+export async function expectListLoads(page: Page, path: string, open: () => Promise<void>): Promise<void> {
+  const [answer] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith(path),
+    ),
+    open(),
+  ]);
+  expect(answer.status(), `GET ${path}`).toBe(200);
+}

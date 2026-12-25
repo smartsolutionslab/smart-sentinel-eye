@@ -108,6 +108,11 @@ test.describe('A wall comes back on its own (spec 051 US1)', () => {
   test('keeps showing its wall when a renewal fails in the background', async ({ page }) => {
     test.setTimeout(300_000);
 
+    // The library renews a minute before a token expires, so this one is renewed within the test.
+    await page.route('**/protocol/openid-connect/token', async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, json: { ...(await answer.json()), expires_in: 90 } });
+    });
     await signInToKiosk(page);
     await openFirstLayout(page);
 
@@ -117,7 +122,11 @@ test.describe('A wall comes back on its own (spec 051 US1)', () => {
     const provider = cutOffTheProvider(page);
     await provider.install();
 
-    await page.waitForTimeout(10_000);
+    await expect
+      .poll(() => provider.state.calls, { message: 'a renewal must actually have failed', timeout: 60_000 })
+      .toBeGreaterThan(0);
+    // Time for the failure to reach the screen, and still well before the token expires.
+    await page.waitForTimeout(3_000);
 
     await expect(page.getByTestId('layout-grid')).toBeVisible();
     await expect(page.getByTestId('identity-reconnecting')).toHaveCount(0);

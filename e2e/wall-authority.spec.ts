@@ -137,29 +137,17 @@ test.describe('A wall display may only show a wall (spec 052 US3)', () => {
 
     const { token, origin } = await signInAndReadToken(page);
 
-    const other = await page.evaluate(
+    const status = await page.evaluate(
       async ([o, t]) => {
         const response = await fetch(`${o}/camera-catalog/cameras?fabId=dresden&limit=50`, {
           headers: { Authorization: `Bearer ${t}` },
         });
-        const text = await response.text();
-        let count: number;
-        try {
-          count = (JSON.parse(text) as { items?: unknown[] }).items?.length ?? 0;
-        } catch {
-          count = 0;
-        }
-        return { status: response.status, count };
+        return response.status;
       },
       [origin, token] as const,
     );
 
-    // Refused outright, or scoped down to nothing. Returning another fab's
-    // cameras is the failure.
-    if (other.status === 200) {
-      expect(other.count, 'a munich wall display must not see dresden cameras').toBe(0);
-    } else {
-      expect([401, 403]).toContain(other.status);
-    }
+    // An empty 200 would not do: this stack has no dresden cameras, so an unscoped read answers that too.
+    expect(status, 'a munich wall display must be refused dresden cameras').toBe(403);
   });
 });
