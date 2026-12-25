@@ -96,4 +96,37 @@ describe('RenameCameraDialog — what resets the form and the mutation state', (
 
     expect(screen.getByLabelText(/^name$/i)).toHaveValue('Line-3-Inlet');
   });
+
+  it('Keeps the typed name and the refusal when the refused save brings in the name someone else gave', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(ui(true, 'Line-3-Inlet'));
+    const field = screen.getByLabelText(/^name$/i);
+    await user.clear(field);
+    await user.type(field, 'line-3-outlet');
+    const error = { status: 409, data: { title: 'CAMERA_VERSION_STALE', detail: 'The camera changed meanwhile.' } };
+    mutationState.current = { ...mutationState.current, error, reset: vi.fn() };
+    rerender(ui(true, 'Line-3-Inlet'));
+
+    rerender(ui(true, 'Line-4-Inlet'));
+
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('line-3-outlet');
+    expect(mutationState.current.reset).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('Starts clean when it is reopened after a refusal', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(ui(true, 'Line-3-Inlet'));
+    await user.type(screen.getByLabelText(/^name$/i), 'x');
+    const reset = vi.fn(() => {
+      mutationState.current = { ...mutationState.current, error: undefined };
+    });
+    mutationState.current = { isLoading: false, error: { status: 409, data: {} }, reset };
+
+    rerender(ui(false, 'Line-4-Inlet'));
+    rerender(ui(true, 'Line-4-Inlet'));
+
+    expect(reset).toHaveBeenCalled();
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Line-4-Inlet');
+  });
 });
