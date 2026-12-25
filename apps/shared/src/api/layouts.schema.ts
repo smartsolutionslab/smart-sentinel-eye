@@ -141,6 +141,5 @@ export const editDraftRevisionSchema = z
   .superRefine(refineGrid);
 
 export type LayoutTileInput = z.infer<typeof tileSchema>;
-export type GridInput = z.infer<typeof gridSchema>;
 export type CreateLayoutDraftInput = z.infer<typeof createLayoutDraftSchema>;
 export type EditDraftRevisionInput = z.infer<typeof editDraftRevisionSchema>;

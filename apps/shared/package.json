@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./api": "./src/api/index.ts",
     "./api/gateway": "./src/api/gateway.ts",
     "./api/cameras.api": "./src/api/cameras.api.ts",
     "./api/cameras.schema": "./src/api/cameras.schema.ts",
@@ -35,7 +34,6 @@
     "./observability/labelDelay": "./src/observability/labelDelay.ts",
     "./streaming": "./src/streaming/index.ts",
     "./streaming/WhepClient": "./src/streaming/WhepClient.ts",
-    "./ui": "./src/ui/index.ts",
     "./ui/primitives/Button": "./src/ui/primitives/Button.tsx",
     "./ui/primitives/Input": "./src/ui/primitives/Input.tsx",
     "./ui/primitives/LinkButton": "./src/ui/primitives/LinkButton.tsx",
