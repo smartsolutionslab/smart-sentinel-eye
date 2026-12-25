@@ -15,5 +15,6 @@ internal static class IntegrationRequestBodyAllowListIdentity
         ("Identity/MqttPublishScopeIntegrationTests.cs", 1, "third-party: Keycloak admin"),
         ("Identity/PasswordPolicyEnforcementIntegrationTests.cs", 3, "third-party: Keycloak admin"),
         ("Identity/RealmProbe.cs", 3, "third-party: Keycloak admin"),
+        ("Identity/RenewalRefusalWordingIntegrationTests.cs", 4, "third-party: Keycloak admin"),
     ];
 }
