@@ -597,6 +597,9 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Holds every dead-letter save open until the loop is stopped.</summary>
         public bool BlockDeadLetterSaveUntilStopped { get; init; }
 
+        /// <summary>The first dead-letter save commits, and then reports a failure.</summary>
+        public bool FirstDeadLetterCommitReportsFailure { get; init; }
+
         /// <summary>Initial and maximum backoff, when a test needs the loop to sit in one.</summary>
         public TimeSpan? Backoff { get; init; }
 
@@ -652,6 +655,7 @@ public partial class PersistenceLoopHostedServiceTests
             repository.BlockAttempt = BlockSaveAttempt;
             deadLetters.SaveFailures = DeadLetterSaveFailures;
             deadLetters.BlockUntilStopped = BlockDeadLetterSaveUntilStopped;
+            deadLetters.FirstCommitReportsFailure = FirstDeadLetterCommitReportsFailure;
 
             ServiceCollection services = new();
             services.AddSingleton<IEventRepository>(repository);
@@ -828,6 +832,8 @@ public partial class PersistenceLoopHostedServiceTests
 
         public bool BlockUntilStopped { get; set; }
 
+        public bool FirstCommitReportsFailure { get; set; }
+
         public void Add(DeadLetter deadLetter)
         {
             captured.Add(deadLetter);
@@ -850,7 +856,21 @@ public partial class PersistenceLoopHostedServiceTests
 
             saved.AddRange(pending);
             pending.Clear();
+
+            if (FirstCommitReportsFailure && saveCalls == 1)
+            {
+                throw new InvalidOperationException("the connection dropped after the commit");
+            }
         }
+
+        public Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
+            IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>>(
+                candidates
+                    .Where(candidate => saved.Any(letter =>
+                        letter.Fab == candidate.Fab && letter.Event == candidate.Identifier))
+                    .ToHashSet());
 
         public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken) =>
             Task.FromResult(0);

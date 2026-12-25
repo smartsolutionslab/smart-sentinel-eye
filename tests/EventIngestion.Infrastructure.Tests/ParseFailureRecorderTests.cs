@@ -345,6 +345,12 @@ public class ParseFailureRecorderTests
 
         private TransientDatabaseException? DefaultOutcome() => FailAlways ? new TransientDatabaseException() : null;
 
+        public Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
+            IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>>(
+                new HashSet<(FabIdentifier Fab, EventIdentifier Identifier)>());
+
         public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }

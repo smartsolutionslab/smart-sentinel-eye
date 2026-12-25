@@ -9,6 +9,13 @@ public interface IDeadLetterRepository
     Task SaveAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Which of <paramref name="candidates"/> already have a dead letter, whatever its reason or state.
+    /// </summary>
+    Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
+        IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Marks every <see cref="HoldState.Held"/>,
     /// <see cref="DeadLetterReason.UnknownEventType"/> row for
     /// <paramref name="fab"/> and <paramref name="kind"/> as

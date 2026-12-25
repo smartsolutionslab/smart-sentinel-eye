@@ -80,7 +80,12 @@ public sealed class IngestEventBatchCommandHandler(
         // so one check answers both "already here" and "already in this batch",
         // per (fab, identifier). Within a batch it is the only thing that stops a
         // duplicate being stored twice: no database index rejects one.
-        HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> seen = [.. already];
+        // Held envelopes are looked up separately: they are on the record as dead letters, not as events.
+        // Only holds, because a refused envelope must still be reported as refused.
+        var held = await deadLetters.ExistingAsync(
+            [.. envelopes.Where(verdicts.Holds).Select(envelope => (envelope.Fab, envelope.Identifier))],
+            cancellationToken);
+        HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> seen = [.. already, .. held];
         Dictionary<Source, long> storedBySource = [];
         var refused = StoreOrRefuse(envelopes, verdicts, seen, storedBySource);
 
@@ -158,7 +163,8 @@ public sealed class IngestEventBatchCommandHandler(
             RejectionReason.From($"{error.Code}: {error.Message}"),
             DeadLetterReason.UnknownEventType,
             envelope.Kind,
-            clock));
+            clock,
+            envelope.Identifier));
     }
 
     /// <summary>

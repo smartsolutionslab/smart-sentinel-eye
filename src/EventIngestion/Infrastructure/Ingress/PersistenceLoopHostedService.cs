@@ -309,6 +309,15 @@ public sealed partial class PersistenceLoopHostedService(
             var deadLetters =
                 scope.ServiceProvider.GetRequiredService<IDeadLetterRepository>();
 
+            // A redelivery, or a save that committed and then failed, is already on the record.
+            var recorded = await deadLetters.ExistingAsync(
+                [(envelope.Fab, envelope.Identifier)], cancellationToken);
+            if (recorded.Count > 0)
+            {
+                logger.IngestAbandoned(envelope.Identifier, envelope.Fab, reason);
+                return true;
+            }
+
             deadLetters.Add(Domain.DeadLetter.DeadLetter.Capture(
                 DeliveryTopic.ForEnvelope(envelope.Fab, envelope.Source, envelope.Device),
                 envelope.Fab,
@@ -316,7 +325,8 @@ public sealed partial class PersistenceLoopHostedService(
                 reason,
                 DeadLetterReason.Refused,
                 envelope.Kind,
-                clock));
+                clock,
+                envelope.Identifier));
             await deadLetters.SaveAsync(cancellationToken);
 
             logger.IngestAbandoned(envelope.Identifier, envelope.Fab, reason);

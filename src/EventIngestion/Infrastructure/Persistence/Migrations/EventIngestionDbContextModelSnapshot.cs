@@ -17,7 +17,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -33,6 +33,10 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
                         .HasColumnName("error");
+
+                    b.Property<Guid?>("Event")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
 
                     b.Property<string>("Fab")
                         .HasMaxLength(32)
@@ -83,6 +87,11 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RejectedAt")
                         .HasDatabaseName("ix_dead_letters_rejected_at");
+
+                    b.HasIndex("Fab", "Event")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dead_letters_fab_event_id")
+                        .HasFilter("event_id IS NOT NULL");
 
                     b.HasIndex("Fab", "Reason", "State")
                         .HasDatabaseName("ix_dead_letters_fab_reason_state");

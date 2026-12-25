@@ -124,6 +124,13 @@ public sealed class IngestEventCommandHandler(
     /// </summary>
     private async Task HoldAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
+        var recorded = await deadLetters.ExistingAsync([(envelope.Fab, envelope.Identifier)], cancellationToken);
+        if (recorded.Count > 0)
+        {
+            logger.IdempotentReDelivery(envelope.Identifier, envelope.Fab);
+            return;
+        }
+
         logger.UnregisteredEventTypeHeld(envelope.Identifier, envelope.Fab, envelope.Source, envelope.Kind);
 
         IngestEventError.EventTypeHeld error = new(
@@ -136,7 +143,8 @@ public sealed class IngestEventCommandHandler(
             RejectionReason.From($"{error.Code}: {error.Message}"),
             DeadLetterReason.UnknownEventType,
             envelope.Kind,
-            clock));
+            clock,
+            envelope.Identifier));
         await deadLetters.SaveAsync(cancellationToken);
     }
 }

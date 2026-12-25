@@ -37,6 +37,22 @@ public sealed class InMemoryDeadLetterRepository : IDeadLetterRepository
         return Task.CompletedTask;
     }
 
+    /// <summary>Lookups that would reach the database; an empty one does not.</summary>
+    public int ExistingQueries { get; private set; }
+
+    public Task<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>> ExistingAsync(
+        IReadOnlyCollection<(FabIdentifier Fab, EventIdentifier Identifier)> candidates,
+        CancellationToken cancellationToken)
+    {
+        ExistingQueries += candidates.Count > 0 ? 1 : 0;
+
+        return Task.FromResult<IReadOnlySet<(FabIdentifier Fab, EventIdentifier Identifier)>>(
+            candidates
+                .Where(candidate => deadLetters.Any(deadLetter =>
+                    deadLetter.Fab == candidate.Fab && deadLetter.Event == candidate.Identifier))
+                .ToHashSet());
+    }
+
     public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken)
     {
         PromoteHeldAsyncCalls++;
