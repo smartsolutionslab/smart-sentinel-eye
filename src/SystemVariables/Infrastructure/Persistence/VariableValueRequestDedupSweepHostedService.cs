@@ -1,7 +1,10 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
+using NpgsqlTypes;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Persistence;
@@ -16,16 +19,17 @@ public sealed class VariableValueRequestDedupSweepHostedService(
     private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
     private static readonly TimeSpan TickInterval = TimeSpan.FromHours(1);
 
-    // NOW() is the clock seen_at is stamped with.
+    // NOW() is the clock seen_at is stamped with. The lower bound skips the index entries earlier batches left behind.
     private const string DeleteExpiredBatchSql =
         """
         DELETE FROM variable_value_request_dedup
         WHERE ctid = ANY (ARRAY(
             SELECT ctid
             FROM variable_value_request_dedup
-            WHERE seen_at < NOW() - {0}
+            WHERE seen_at < NOW() - {0} AND seen_at >= {2}
             ORDER BY seen_at
-            LIMIT {1}));
+            LIMIT {1}))
+        RETURNING seen_at;
         """;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -75,13 +79,17 @@ public sealed class VariableValueRequestDedupSweepHostedService(
         // Batched so no single statement outlives the command timeout or holds a long transaction.
         var swept = 0;
         int deleted;
+        var oldestLeft = DateTime.UnixEpoch;
         do
         {
+            // Filled from the first deleted row: batches go oldest first, so nothing older than any row of one is left.
+            NpgsqlParameter seenAt = new("seen_at", NpgsqlDbType.TimestampTz) { Direction = ParameterDirection.Output };
             deleted = await dbContext.Database.ExecuteSqlRawAsync(
                 DeleteExpiredBatchSql,
-                [Retention, BatchSize],
+                [Retention, BatchSize, oldestLeft, seenAt],
                 cancellationToken);
             swept += deleted;
+            oldestLeft = seenAt.Value as DateTime? ?? oldestLeft;
         }
         while (deleted == BatchSize);
 
