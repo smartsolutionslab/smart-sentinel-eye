@@ -12,7 +12,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@microsoft/signalr": "11.0.0",
     "@reduxjs/toolkit": "2.16.0",
     "@smart-sentinel-eye/shared": "workspace:*",
     "clsx": "2.1.1",
