@@ -118,7 +118,9 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       highlightTimersRef.current.delete(timer);
       // Only revert once the LATEST expiry has passed; a later overlapping
       // highlight pushes the expiry out and keeps the tile lit (US3 sc.3).
-      if (performance.now() >= (highlightExpiryRef.current.get(overlay) ?? 0)) {
+      // Not measured against the clock: it can read a hair before the expiry when the timer runs, and nothing would
+      // look again.
+      if ((highlightExpiryRef.current.get(overlay) ?? 0) <= expireAt) {
         highlightExpiryRef.current.delete(overlay);
         setHighlightedOverlays((current) => withRemoved(current, overlay));
       }
@@ -132,12 +134,15 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       // return, so a publish landing during a layout fetch must still be marked.
       lastPublishedRevisionsRef.current.set(message.overlay, message.revisionNumber);
       setUnavailableOverlays((current) => withRemoved(current, message.overlay));
-      if (!boundOverlays.has(message.overlay)) return;
+      // Bound or not: an unused answer stays cached for a minute, and a tile bound again would be shown it.
       dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
       dispatch(systemVariablesApi.util.invalidateTags([{ type: 'OverlaySnapshot', id: message.overlay }]));
     },
     onOverlayArchived: (message) => {
-      if (!boundOverlays.has(message.overlay)) return;
+      if (!boundOverlays.has(message.overlay)) {
+        dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
+        return;
+      }
       // An archive is genuine only if it names the last published revision; the
       // two frames travel on separate queues (ADR-0088) and can reorder.
       const lastPublished = lastPublishedRevisionsRef.current.get(message.overlay);
@@ -146,7 +151,10 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
     },
     onResolvedOverlayTextChanged: (message) => {
-      if (!boundOverlays.has(message.overlay)) return;
+      if (!boundOverlays.has(message.overlay)) {
+        dispatch(systemVariablesApi.util.invalidateTags([{ type: 'OverlaySnapshot', id: message.overlay }]));
+        return;
+      }
       // Before the version mark, never after (ADR-0145 §1, FR-005). Cheap
       // insurance against a prospective hazard, not a fix for an observed one:
       // `version` is today a single per-overlay counter *shared* across fabs
