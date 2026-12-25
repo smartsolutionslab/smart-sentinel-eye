@@ -462,6 +462,36 @@ public partial class PersistenceLoopHostedServiceTests
         next.Stored.ShouldBe(1, "the loop stopped at the first failed acknowledgement");
     }
 
+    [Fact]
+    public async Task A_delivery_redelivered_after_a_failed_release_gets_a_retry_window_of_its_own()
+    {
+        RecordingCompletion unreleased = new() { ThrowOnAbandoned = true };
+        RecordingCompletion redelivered = new();
+        var first = Delivery("a", unreleased);
+        BoundedIngestChannel channel = new(capacity: 10);
+        Harness harness = new() { ChannelOverride = channel, FailuresBeforeSuccess = int.MaxValue };
+        var attemptsBeforeRedelivery = 0;
+
+        await harness.RunUntilAsync(
+            () => redelivered.Abandoned == 1,
+            TimeSpan.FromSeconds(30),
+            async () =>
+            {
+                await channel.WriteAsync(first, CancellationToken.None);
+                while (unreleased.Abandoned == 0)
+                {
+                    await Task.Delay(10, CancellationToken.None);
+                }
+
+                attemptsBeforeRedelivery = harness.Attempts;
+                await channel.WriteAsync(new IngestDelivery(first.Envelope, redelivered), CancellationToken.None);
+            });
+
+        redelivered.Abandoned.ShouldBe(1);
+        (harness.Attempts - attemptsBeforeRedelivery)
+            .ShouldBeGreaterThan(2, "one batch and one single attempt mean it was given up at its first failure");
+    }
+
     /// <summary>
     /// T009 (spec 317, #2325) — plan.md §6.3/§7. A declared-discovery pair's
     /// held envelope ends <c>Stored</c> on the slow path, same as
@@ -861,6 +891,9 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Stands in for a broker connection that has dropped.</summary>
         public bool ThrowOnStored { get; init; }
 
+        /// <summary>The same dropped connection, met while releasing a recorded delivery.</summary>
+        public bool ThrowOnAbandoned { get; init; }
+
         /// <summary>Thrown from the acknowledgement, after it is counted.</summary>
         public Exception? ThrowOnStoredWith { get; init; }
 
@@ -889,7 +922,9 @@ public partial class PersistenceLoopHostedServiceTests
         public Task AbandonedAsync(CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref abandoned);
-            return Task.CompletedTask;
+            return ThrowOnAbandoned
+                ? Task.FromException(new InvalidOperationException("the delivery is not connected"))
+                : Task.CompletedTask;
         }
     }
 

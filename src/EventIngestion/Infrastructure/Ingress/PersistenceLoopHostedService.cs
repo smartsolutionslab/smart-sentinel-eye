@@ -272,8 +272,9 @@ public sealed partial class PersistenceLoopHostedService(
             }
             else
             {
-                await delivery.Completion.AbandonedAsync(cancellationToken);
+                // Before the release: if that throws, the redelivery must not inherit the used-up window.
                 failingSince.Remove(KeyOf(delivery.Envelope));
+                await delivery.Completion.AbandonedAsync(cancellationToken);
             }
         }
         catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
