@@ -32,6 +32,11 @@ public class EventTests
         raised.Identifier.ShouldBe(@event.Id);
         raised.Source.ShouldBe(@event.Source);
         raised.Device.ShouldBe(@event.Device);
+        raised.Fab.ShouldBe(@event.Fab);
+        raised.Kind.ShouldBe(@event.Kind);
+        raised.OccurredAt.ShouldBe(@event.OccurredAt);
+        raised.IngestedAt.ShouldBe(@event.IngestedAt);
+        raised.Payload.ShouldBe(@event.Payload);
     }
 
     [Fact]

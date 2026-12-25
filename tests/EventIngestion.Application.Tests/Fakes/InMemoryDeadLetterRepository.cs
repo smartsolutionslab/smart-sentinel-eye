@@ -29,7 +29,13 @@ public sealed class InMemoryDeadLetterRepository : IDeadLetterRepository
 
     public void Add(DeadLetter deadLetter) => deadLetters.Add(deadLetter);
 
-    public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public int SaveCallCount { get; private set; }
+
+    public Task SaveAsync(CancellationToken cancellationToken)
+    {
+        SaveCallCount++;
+        return Task.CompletedTask;
+    }
 
     public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken)
     {

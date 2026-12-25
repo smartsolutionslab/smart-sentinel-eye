@@ -40,6 +40,7 @@ public class ArchiveRuleCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         seeded.State.ShouldBe(RuleState.Archived);
         cache.Count.ShouldBe(0);
+        repo.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using SmartSentinelEye.StreamDistribution.Application.Commands;
 using SmartSentinelEye.StreamDistribution.Application.Commands.Handlers;
 using SmartSentinelEye.StreamDistribution.Application.Tests.Fakes;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
+using SmartSentinelEye.StreamDistribution.Domain.Stream.Events;
 using SmartSentinelEye.StreamDistribution.Domain.Tests.Stream.Builders;
 
 namespace SmartSentinelEye.StreamDistribution.Application.Tests.Commands;
@@ -68,6 +69,9 @@ public class ReportStreamHealthCommandHandlerTests
 
         streams.Streams.Single().State.ShouldBe(StreamState.Degraded);
         streams.Streams.Single().LastError!.Value.ShouldBe("source unreachable");
+        var transition = existing.PendingEvents.OfType<StreamHealthChangedDomainEvent>().ShouldHaveSingleItem();
+        transition.FromState.ShouldBe(StreamState.Healthy);
+        transition.ToState.ShouldBe(StreamState.Degraded);
     }
 
     [Fact]

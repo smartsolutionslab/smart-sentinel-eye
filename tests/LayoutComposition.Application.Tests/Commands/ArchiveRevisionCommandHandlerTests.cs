@@ -31,6 +31,7 @@ public class ArchiveRevisionCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Archived);
+        layouts.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

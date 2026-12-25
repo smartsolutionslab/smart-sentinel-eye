@@ -58,8 +58,11 @@ public sealed class InMemorySourceModeRepository : ISourceModeRepository
         persisted.Remove(sourceMode.Id.Value);
     }
 
+    public int SaveCallCount { get; private set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var sourceMode in sourceModes)
         {
             var wasAlreadyPersisted = !persisted.Add(sourceMode.Id.Value);

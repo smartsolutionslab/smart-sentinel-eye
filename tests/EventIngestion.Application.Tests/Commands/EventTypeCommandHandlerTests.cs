@@ -129,6 +129,7 @@ public class EventTypeCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         repo.EventTypes.ShouldHaveSingleItem().State.ShouldBe(RegistrationState.Retired);
+        repo.EventTypes[0].Version.Value.ShouldBe(1, "a save is what moves the version");
     }
 
     /// <summary>

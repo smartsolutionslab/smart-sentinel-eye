@@ -43,6 +43,7 @@ public class RevertRevisionCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         overlay.Revisions.Single().State.ShouldBe(OverlayRevisionState.Draft);
+        overlays.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

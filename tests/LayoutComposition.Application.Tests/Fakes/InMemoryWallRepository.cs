@@ -12,6 +12,7 @@ namespace SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
 public sealed class InMemoryWallRepository : IWallRepository
 {
     private readonly List<Wall> walls = [];
+    private readonly List<IDomainEvent> eventsAtSave = [];
     private Exception? saveException;
 
     public IReadOnlyList<Wall> Walls => walls;
@@ -64,6 +65,11 @@ public sealed class InMemoryWallRepository : IWallRepository
         walls.Add(wall);
     }
 
+    public int SaveCallCount { get; private set; }
+
+    /// <summary>What a save handed on: the events are gone from the aggregate afterwards.</summary>
+    public IReadOnlyList<IDomainEvent> EventsAtSave => eventsAtSave;
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
         if (saveException is { } exception)
@@ -72,8 +78,10 @@ public sealed class InMemoryWallRepository : IWallRepository
             throw exception;
         }
 
+        SaveCallCount++;
         foreach (var wall in walls)
         {
+            eventsAtSave.AddRange(wall.PendingEvents);
             wall.ClearPendingEvents();
         }
         return Task.CompletedTask;

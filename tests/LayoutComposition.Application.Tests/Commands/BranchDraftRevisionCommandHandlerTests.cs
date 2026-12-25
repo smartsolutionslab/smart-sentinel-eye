@@ -32,6 +32,7 @@ public class BranchDraftRevisionCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(2);
         layout.Revisions.Count.ShouldBe(2);
+        layouts.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

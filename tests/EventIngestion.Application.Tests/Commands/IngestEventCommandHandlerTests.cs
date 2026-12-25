@@ -48,6 +48,7 @@ public class IngestEventCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(envelope.Identifier);
         repo.Events.ShouldHaveSingleItem().Id.ShouldBe(envelope.Identifier);
+        repo.CommittedCount.ShouldBe(1);
     }
 
     [Fact]

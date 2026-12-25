@@ -42,6 +42,7 @@ public class DisableKioskCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         keycloak.Disabled.ShouldContain("kiosk-3");
         repo.Clients[0].DisabledAt.ShouldNotBeNull();
+        repo.Clients[0].Version.Value.ShouldBe(1, "a save is what moves the version");
     }
 
     [Fact]

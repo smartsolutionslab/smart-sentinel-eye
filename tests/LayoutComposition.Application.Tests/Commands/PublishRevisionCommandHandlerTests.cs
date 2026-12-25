@@ -35,6 +35,7 @@ public class PublishRevisionCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(LayoutRevisionNumber.One);
         draft.Revisions.Single().State.ShouldBe(LayoutRevisionState.Published);
+        layouts.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]
@@ -114,10 +115,10 @@ public class PublishRevisionCommandHandlerTests
             new PublishRevisionCommand([Munich], layout.Id, draftTwo.Number, op, 0),
             CancellationToken.None);
 
-        // The SaveAsync inside the handler clears events, but we asserted
-        // via state already. The atomic-swap invariant is covered by
-        // LayoutTests in the Domain test project (test asserts events
-        // were raised before SaveAsync clears them).
+        layouts.EventsAtSave.OfType<LayoutRevisionPublishedDomainEvent>().ShouldHaveSingleItem()
+            .RevisionNumber.ShouldBe(draftTwo.Number);
+        layouts.EventsAtSave.OfType<LayoutRevisionArchivedDomainEvent>().ShouldHaveSingleItem()
+            .RevisionNumber.ShouldBe(LayoutRevisionNumber.One);
         layout.Revisions.Single(r => r.State == LayoutRevisionState.Published).Number.ShouldBe(draftTwo.Number);
         layout.Revisions.Single(r => r.Number == LayoutRevisionNumber.One).State.ShouldBe(LayoutRevisionState.Archived);
     }

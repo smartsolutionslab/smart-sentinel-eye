@@ -46,6 +46,7 @@ public class EditDraftRevisionCommandHandlerTests
         var revision = layout.Revisions.Single();
         revision.Grid.ShouldBe(GridDimensions.Default);
         revision.Tiles.Count.ShouldBe(2);
+        layouts.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

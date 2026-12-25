@@ -84,8 +84,11 @@ public sealed class InMemoryWebhookIntegrationRepository : IWebhookIntegrationRe
         integrations.Add(integration);
     }
 
+    public int SaveCallCount { get; private set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var i in integrations)
         {
             // Mirrors AggregateVersionInterceptor.RequiresBump: an Added root

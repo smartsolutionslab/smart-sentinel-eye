@@ -35,8 +35,11 @@ public sealed class InMemoryOverlayRepository : IOverlayRepository
         overlays.Add(overlay);
     }
 
+    public int SaveCallCount { get; private set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var overlay in overlays)
         {
             overlay.ClearPendingEvents();

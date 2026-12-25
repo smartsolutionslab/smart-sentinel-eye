@@ -52,6 +52,8 @@ public class OverlayRevisionPublishedV3HandlerTests
         element.Color.ShouldBe("#FFFFFFD9");
         element.Text.ShouldBe("Hello");
         element.NormalizedX.ShouldBe(0.2m);
+        element.NormalizedY.ShouldBe(0.3m);
+        element.NormalizedWidth.ShouldBe(0.4m);
         element.NormalizedHeight.ShouldBe(0.5m);
         element.FontSizePx.ShouldBe(32);
         notification.PublishedAt.ShouldBe(Moment);

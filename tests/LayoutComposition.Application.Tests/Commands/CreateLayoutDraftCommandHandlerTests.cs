@@ -52,6 +52,7 @@ public class CreateLayoutDraftCommandHandlerTests
         created.Id.ShouldBe(result.Value);
         created.Name.Value.ShouldBe("Line-1");
         created.Revisions.Single().State.ShouldBe(LayoutRevisionState.Draft);
+        layouts.SaveCallCount.ShouldBe(1);
     }
 
     [Fact]

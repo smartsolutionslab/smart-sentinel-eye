@@ -52,8 +52,11 @@ public sealed class InMemoryVariableRepository : IVariableRepository
     /// </summary>
     public Func<IDomainEvent, CancellationToken, Task>? OnDomainEvent { get; set; }
 
+    public int SaveCallCount { get; private set; }
+
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var v in variables)
         {
             if (OnDomainEvent is { } handle)

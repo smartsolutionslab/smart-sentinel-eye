@@ -42,8 +42,11 @@ public sealed class InMemoryRuleRepository : IRuleRepository
         rules.Add(rule);
     }
 
+    public int SaveCallCount { get; private set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
+        SaveCallCount++;
         foreach (var rule in rules)
         {
             rule.ClearPendingEvents();

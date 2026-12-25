@@ -29,12 +29,14 @@ public class ChangeCameraAddressCommandHandlerTests
     {
         InMemoryCameraRepository cameras = new();
         var camera = await SeedAsync(cameras, "munich");
+        var savesBefore = cameras.SaveCallCount;
 
         var result =
             await NewHandler(cameras).HandleAsync(CommandFor(camera, "munich"), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         cameras.Cameras.Single().Url.Value.ShouldBe(CorrectedUrl);
+        (cameras.SaveCallCount - savesBefore).ShouldBe(1);
     }
 
     [Fact]

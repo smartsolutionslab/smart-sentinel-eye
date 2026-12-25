@@ -48,6 +48,7 @@ public class SwitchWallSceneCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Showing.ShouldBe(c.Value);
         result.Value.SceneVersion.ShouldBe(1);
+        walls.SaveCallCount.ShouldBe(1);
     }
 
     /// <summary>US1-5.</summary>
