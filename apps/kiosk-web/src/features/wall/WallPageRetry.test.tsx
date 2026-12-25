@@ -94,6 +94,18 @@ describe('WallPage — a wall that failed to load', () => {
     expect(screen.getByText('Line 3 rotation')).toBeInTheDocument();
   });
 
+  it('Keeps the wall and reads it again on the ladder when the read after a reconnect fails', async () => {
+    const refetch = vi.fn(() => Promise.resolve());
+    getWallMock.mockReturnValue({ data: wall, isLoading: false, error: { status: 502 }, refetch });
+    renderPage();
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Line 3 rotation')).toBeInTheDocument();
+  });
+
   it('Shows the unavailable fallback with its Retry action, not the loading screen, while a ladder retry is in flight after a failed first load', async () => {
     getWallMock.mockReturnValue({
       data: undefined,
