@@ -13,7 +13,7 @@ import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useClearOnClose, useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useForm } from 'react-hook-form';
 
 export interface RenameCameraDialogProps {
@@ -68,11 +68,15 @@ export function RenameCameraDialog({
     defaultValues: { name: currentName },
   });
 
+  useClearOnClose(open, resetMutationState);
+
   // Reopening, or a new currentName while open, restarts from what is stored now. Why the reset is an effect event
   // and why `reset` is not a dependency is in useResetOnOpen (issue #2624).
   useResetOnOpen(
     open,
     () => {
+      // A refused save re-reads the camera, which can bring in the name someone else gave it.
+      if (error !== undefined) return;
       reset({ name: currentName });
       resetMutationState();
     },
