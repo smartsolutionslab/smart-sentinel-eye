@@ -2,6 +2,7 @@ import type { LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useGetOverlayQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
 import type { OverlayElement, OverlayTextElement } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { useEffect } from 'react';
+import { useRetryUntilLoaded } from '../../recovery/useRetryUntilLoaded';
 import { boundOverlayIn } from '../wallBindings';
 
 /** Spec 300 (#2349), ADR-0165: a type guard, not a bare `=== 'Text'` comparison, so `.filter`/narrowing sees a `OverlayTextElement[]` rather than staying `OverlayElement[]`. */
@@ -26,8 +27,20 @@ export function useTileOverlay({ tile, unavailable, onLabelVerdict }: TileOverla
   const overlayIdentifier = boundOverlayIn(tile.overlayIdentifier);
   // Not `data`: a republished layout keeps the tile mounted, and `data` would go on answering with the
   // overlay the tile bound before.
-  const { currentData: overlay } = useGetOverlayQuery(overlayIdentifier ?? '', {
+  const {
+    currentData: overlay,
+    error,
+    refetch,
+  } = useGetOverlayQuery(overlayIdentifier ?? '', {
     skip: overlayIdentifier === null,
+  });
+  useRetryUntilLoaded({
+    query: 'overlay',
+    identifier: overlayIdentifier ?? '',
+    error,
+    data: overlay,
+    refetch,
+    retryWhileHeld: true,
   });
 
   const publishedOverlay = overlay?.revisions.find((r) => r.state === 'Published');

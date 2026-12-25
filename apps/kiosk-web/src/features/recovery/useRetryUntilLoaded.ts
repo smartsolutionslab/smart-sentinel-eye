@@ -3,7 +3,7 @@ import { jitteredReconnectDelayMs } from '@smart-sentinel-eye/shared/realtime/re
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 
 export interface UseRetryUntilLoadedOptions {
-  query: 'layout' | 'wall';
+  query: 'layout' | 'wall' | 'wall-list' | 'overlay' | 'snapshot';
   identifier: string;
   error: unknown;
   data: unknown;

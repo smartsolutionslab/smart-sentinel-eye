@@ -2,6 +2,7 @@ import type { OverlayElement, OverlayRevision, OverlayTextElement } from '@smart
 import { DEFAULT_OVERLAY_COLOR } from '@smart-sentinel-eye/shared/api/overlays.schema';
 import { useGetOverlaySnapshotQuery } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import type { CameraViewerOverlay } from '@smart-sentinel-eye/shared/ui/composites/CameraViewer';
+import { useRetryUntilLoaded } from '../../recovery/useRetryUntilLoaded';
 import { useTemplateMissRefetch } from '../useTemplateMissRefetch';
 import { namedFab } from '../wallBindings';
 
@@ -33,10 +34,19 @@ export function useTileLiveElements({
   // cross-fab request this exists to avoid (spec 141 site 2, FR-004). No
   // fab, no query.
   const snapshotSkipped = overlayIdentifier === null || !hasPlaceholder || namedFab(fab) === null;
-  const { data: snapshot, refetch: refetchSnapshot } = useGetOverlaySnapshotQuery(
-    { overlayIdentifier: overlayIdentifier ?? '', fabId: fab },
-    { skip: snapshotSkipped },
-  );
+  const {
+    data: snapshot,
+    error,
+    refetch: refetchSnapshot,
+  } = useGetOverlaySnapshotQuery({ overlayIdentifier: overlayIdentifier ?? '', fabId: fab }, { skip: snapshotSkipped });
+  useRetryUntilLoaded({
+    query: 'snapshot',
+    identifier: overlayIdentifier ?? '',
+    error,
+    data: snapshot,
+    refetch: refetchSnapshot,
+    retryWhileHeld: true,
+  });
 
   // Spec 301 (#2720, US2): one raw template → resolved lookup, built once
   // per snapshot rather than per element. `Map.get` on a key that is not a
