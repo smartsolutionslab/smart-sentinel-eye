@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
 
-function rule(name: string, fab = 'munich') {
+function rule(name: string, fab = 'munich', state = 'Active') {
   return {
     ruleIdentifier: `id-${fab}-${name}`,
     version: 0,
@@ -15,13 +15,15 @@ function rule(name: string, fab = 'munich') {
     triggerKind: 'PlcCycleStart',
     predicate: 'true',
     action: { kind: 'SetVariableValue', variableName: 'v', valueExpression: '1', overlay: null, durationMs: null },
-    state: 'Active',
+    state,
     createdAt: '2026-05-28T08:00:00Z',
     createdBy: 'operator',
     publishedAt: null,
     archivedAt: null,
   };
 }
+
+const rules = vi.hoisted(() => ({ current: [] as unknown[] }));
 
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
@@ -46,7 +48,7 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 vi.mock('@smart-sentinel-eye/shared/api/rules.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@smart-sentinel-eye/shared/api/rules.api')>()),
   useListRulesQuery: () => ({
-    data: [rule('first-rule'), rule('second-rule'), rule('first-rule', 'berlin')],
+    data: rules.current,
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -69,6 +71,7 @@ const { RulesPage } = await import('./RulesPage');
 describe('RulesPage - switching the dry run between rules', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rules.current = [rule('first-rule'), rule('second-rule'), rule('first-rule', 'berlin')];
   });
 
   it("Does not show the previous rule's result under the next rule", async () => {
@@ -105,5 +108,36 @@ describe('RulesPage - switching the dry run between rules', () => {
 
     expect(screen.getByTestId('dry-run-panel')).toBeInTheDocument();
     expect(within(berlin).getByRole('button', { name: 'Hide dry run' })).toBeInTheDocument();
+  });
+
+  // The server finds a rule by name and skips archived ones, so the answer would be about another rule or none.
+  it('Offers no dry run on an archived rule', () => {
+    rules.current = [rule('first-rule', 'munich', 'Archived'), rule('second-rule')];
+    render(
+      <Provider store={store}>
+        <RulesPage />
+      </Provider>,
+    );
+
+    const [, archived, active] = screen.getAllByRole('row');
+    expect(within(archived as HTMLElement).queryByRole('button', { name: /dry run/i })).not.toBeInTheDocument();
+    expect(within(active as HTMLElement).getByRole('button', { name: /dry run/i })).toBeInTheDocument();
+  });
+
+  it('Closes the dry run once its rule is archived', async () => {
+    const user = userEvent.setup();
+    const page = () => (
+      <Provider store={store}>
+        <RulesPage />
+      </Provider>
+    );
+    const { rerender } = render(page());
+    await user.click(screen.getAllByRole('button', { name: 'Dry run' })[0] as HTMLElement);
+    expect(screen.getByText(/evaluates this rule/i)).toBeInTheDocument();
+
+    rules.current = [rule('first-rule', 'munich', 'Archived'), rule('second-rule')];
+    rerender(page());
+
+    expect(screen.queryByText(/evaluates this rule/i)).not.toBeInTheDocument();
   });
 });
