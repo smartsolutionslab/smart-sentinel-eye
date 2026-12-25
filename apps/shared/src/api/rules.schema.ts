@@ -30,19 +30,30 @@ function isValidVariableName(name: string): boolean {
   return [...name.slice(1)].every((unit) => unit.length === 1 && /^[\p{L}\p{Nd}_]$/u.test(unit));
 }
 
+// Mirror EventIngestion's Source and Kind.
+const EVENT_SOURCES: readonly string[] = ['plc', 'inference', 'manual', 'webhook'];
+const EVENT_KIND = /^[A-Z][\p{L}\p{Nd}]*$/u;
+
 export const createRuleSchema = z
   .object({
     name: ruleNameSchema,
+    // The server stores any trigger, but a rule fires only on an event with exactly this source and kind, so one that no
+    // event can have would never fire and say nothing.
     triggerSource: z
       .string()
       .trim()
       .min(1, 'Trigger source is required')
-      .max(16, 'Trigger source must be 16 characters or fewer'),
+      .refine((source) => source === '' || EVENT_SOURCES.includes(source), {
+        message: `Trigger source must be one of ${EVENT_SOURCES.join(', ')}`,
+      }),
     triggerKind: z
       .string()
       .trim()
       .min(1, 'Trigger kind is required')
-      .max(128, 'Trigger kind must be 128 characters or fewer'),
+      .max(128, 'Trigger kind must be 128 characters or fewer')
+      .refine((kind) => kind === '' || EVENT_KIND.test(kind), {
+        message: 'Trigger kind must start with a capital A-Z and contain only letters and digits, e.g. LineStop',
+      }),
     predicate: predicateSchema,
     actionType: z.enum(['SetVariableValue', 'HighlightOverlay', 'SwitchWallScene']),
     variableName: z.string().trim().max(64).optional(),
