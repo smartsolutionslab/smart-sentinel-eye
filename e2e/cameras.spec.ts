@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
+import { expectListLoads } from './support/management-navigation';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
 // ADR-0108 — cameras vertical slice against the live Aspire stack. An operator
@@ -10,9 +11,8 @@ import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/c
 // service -> DB.
 
 test('operator signs in and the cameras list loads through the gateway', async ({ page }) => {
-  await signInAsOperator(page);
+  await expectListLoads(page, '/camera-catalog/cameras', () => signInAsOperator(page));
 
-  // The authenticated GET /camera-catalog/cameras succeeded: no error alert.
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 

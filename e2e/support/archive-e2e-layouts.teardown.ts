@@ -132,10 +132,9 @@ async function disposableNames(page: Page): Promise<string[]> {
   await page.goto('/layouts');
   await expect(page.getByRole('heading', { name: 'Layouts', exact: true })).toBeVisible();
 
-  // The heading is static, so it proves nothing about the rows. Reading them
-  // before they render returns zero matches and looks exactly like a clean
-  // database — the failure mode that made the camera teardown a silent no-op on
-  // its first run.
+  // Neither the heading nor an absent "Loading…" says the rows have rendered, and reading too early looks
+  // exactly like a clean database. Rows or the empty state do.
+  await expect(page.getByRole('heading', { level: 2 }).or(page.getByText('No layouts to show.')).first()).toBeVisible();
   await expect(page.getByText('Loading…')).toHaveCount(0);
 
   const names: string[] = [];

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
-import { clickSidebarLink, openSection } from './support/management-navigation';
+import { clickSidebarLink, expectListLoads, openSection } from './support/management-navigation';
 import { createOverlayDraft } from './support/management-overlays';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
@@ -22,7 +22,7 @@ const GEOMETRY_ERROR_TEST_IDS = [
 test('operator opens overlays and the list loads through the gateway', async ({ page }) => {
   await signInAsOperator(page);
 
-  await openSection(page, 'Overlays');
+  await expectListLoads(page, '/overlay-designer/overlays', () => openSection(page, 'Overlays'));
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 

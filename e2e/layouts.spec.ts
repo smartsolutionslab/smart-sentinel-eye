@@ -1,7 +1,7 @@
 import { test, expect, type Request } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
 import { registerCameraViaList } from './support/management-cameras';
-import { clickSidebarLink, openSection } from './support/management-navigation';
+import { clickSidebarLink, expectListLoads, openSection } from './support/management-navigation';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
 // ADR-0108 — layouts "read" vertical slice. An operator signs in, opens the
@@ -13,7 +13,7 @@ import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/c
 test('operator opens layouts and the list loads through the gateway', async ({ page }) => {
   await signInAsOperator(page);
 
-  await openSection(page, 'Layouts');
+  await expectListLoads(page, '/layout-composition/layouts', () => openSection(page, 'Layouts'));
   // The Layouts surface renders and the authenticated GET
   // /layout-composition/layouts succeeded: no error alert.
   await expect(page.getByRole('alert')).toHaveCount(0);

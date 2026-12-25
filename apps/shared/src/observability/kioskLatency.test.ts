@@ -23,6 +23,9 @@ import {
  */
 const token = () => Promise.resolve('a-token');
 
+// `send` awaits the token before it calls `fetch`, so asserting an absence on the next line proves nothing.
+const everySendHasHadItsChance = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('reportKioskLatency — the guards', () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -55,18 +58,21 @@ describe('reportKioskLatency — the guards', () => {
    * indistinguishable from a perfect journey and would read as a perfect score
    * for one nobody timed.
    */
-  it('Sends nothing at all for a negative measurement', () => {
+  it('Sends nothing at all for a negative measurement', async () => {
     reportKioskLatency('overlay_draw', 'cam-1', -3, token);
+    await everySendHasHadItsChance();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('Sends nothing for a figure that describes a suspended tab', () => {
+  it('Sends nothing for a figure that describes a suspended tab', async () => {
     reportKioskLatency('receive_to_decoded', 'cam-1', 120_000, token);
+    await everySendHasHadItsChance();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('Sends nothing for a figure that is not a number', () => {
+  it('Sends nothing for a figure that is not a number', async () => {
     reportKioskLatency('overlay_draw', 'cam-1', Number.NaN, token);
+    await everySendHasHadItsChance();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -234,11 +240,7 @@ describe('reportKioskLatency — a caller-supplied throttle', () => {
       elapsedMilliseconds: 18,
     });
 
-    // `send` resolves `getToken` before it ever calls `fetch`, so the network
-    // call — were one going to happen — would not yet have landed on the very
-    // next synchronous line. Give it every chance to, before asserting it
-    // never does.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await everySendHasHadItsChance();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -265,8 +267,9 @@ describe('reportKioskLatency — a caller-supplied throttle', () => {
     expect(throttle).not.toHaveBeenCalled();
   });
 
-  it('Still sends nothing for an invalid figure even when a throttle would admit it', () => {
+  it('Still sends nothing for an invalid figure even when a throttle would admit it', async () => {
     reportKioskLatency('wall_skew', 'cam-1', -3, token, () => true);
+    await everySendHasHadItsChance();
     expect(fetch).not.toHaveBeenCalled();
   });
 

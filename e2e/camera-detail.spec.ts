@@ -131,7 +131,7 @@ test('operator retires a camera, and it leaves the listing but keeps its record'
 
   // FR-010 — gone from the default listing.
   await page.getByRole('link', { name: /back to cameras/i }).click();
-  await expect(page.getByRole('heading', { name: 'Cameras', exact: true })).toBeVisible();
+  await expect(page.getByText(/Showing \d+–\d+ of|No cameras/).first()).toBeVisible();
   await expect(page.getByRole('link', { name })).toHaveCount(0);
 
   // FR-011 — and yet still there, at its own address. Retirement takes a camera

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
-import { openSection } from './support/management-navigation';
+import { expectListLoads, openSection } from './support/management-navigation';
 import { fillRuleForm } from './support/management-rules';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
@@ -65,7 +65,7 @@ test.describe('rules — fab scoping', () => {
 
 async function openRules(page: Page) {
   await signInAsOperator(page);
-  await openSection(page, 'Rules');
+  await expectListLoads(page, '/automation/rules', () => openSection(page, 'Rules'));
   await expect(page.getByRole('alert')).toHaveCount(0);
 }
 

@@ -21,6 +21,9 @@ import { ONE_ORIGIN } from './support/origins';
 
 const SCREENS = 4;
 
+/** Enough for a wait of eight seconds, where the jitter is wide against a loaded machine's own delays. */
+const ATTEMPTS = 5;
+
 /** A signed-in screen whose renewals are cut off, recording when each is attempted. */
 async function screenUnderOutage(
   browser: Browser,
@@ -58,20 +61,21 @@ test('several screens recovering from one outage do not arrive together', async 
     await expect(screen.page.getByTestId('identity-reconnecting')).toBeVisible({ timeout: 60_000 });
   }
 
-  // Let the schedule run far enough that each screen is retrying at its ceiling,
-  // where lockstep would be at its worst.
-  await test.step('let the outage run', () => screens[0]!.page.waitForTimeout(90_000));
+  await expect
+    .poll(() => Math.min(...screens.map((screen) => screen.attempts.length)), { timeout: 60_000 })
+    .toBeGreaterThanOrEqual(ATTEMPTS);
 
-  for (const screen of screens) {
-    expect(screen.attempts.length, 'the interception must actually have fired on every screen').toBeGreaterThan(1);
-  }
+  // The waits between one screen's attempts, not the moments: the screens started one after another, so their
+  // moments differ even when every one of them waits exactly as long as the next.
+  const waits = screens.map(({ attempts }) =>
+    attempts.slice(1, ATTEMPTS).map((attempt, index) => attempt - (attempts[index] ?? 0)),
+  );
+  const spreads = (waits[0] ?? []).map((_, step) => {
+    const sameStep = waits.map((screen) => screen[step] ?? 0);
+    return Math.max(...sameStep) - Math.min(...sameStep);
+  });
 
-  // **The property is the spread.** Jitter existing in the source is not the
-  // claim; attempts landing at measurably different moments is.
-  const latest = screens.map((screen) => screen.attempts.at(-1) ?? 0);
-  const spread = Math.max(...latest) - Math.min(...latest);
-
-  expect(spread, 'screens must not make their attempts at the same instant').toBeGreaterThan(500);
+  expect(Math.max(...spreads), `screens must not all wait equally long: ${JSON.stringify(waits)}`).toBeGreaterThan(500);
 
   await Promise.all(screens.map((screen) => screen.close()));
 });

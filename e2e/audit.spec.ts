@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
-import { openSection } from './support/management-navigation';
+import { expectListLoads, openSection } from './support/management-navigation';
 
 // ADR-0108 — audit "read" vertical slice. An operator signs in, opens the Audit
 // surface, and the trail loads from the audit-observability service *through the
@@ -10,6 +10,6 @@ import { openSection } from './support/management-navigation';
 test('operator opens audit and the trail loads through the gateway', async ({ page }) => {
   await signInAsOperator(page);
 
-  await openSection(page, 'Audit');
+  await expectListLoads(page, '/audit-observability/audit', () => openSection(page, 'Audit'));
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

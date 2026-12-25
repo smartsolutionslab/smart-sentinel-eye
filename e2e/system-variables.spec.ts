@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
-import { openSection } from './support/management-navigation';
+import { expectListLoads, openSection } from './support/management-navigation';
 import { defineVariable } from './support/management-variables';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
@@ -22,7 +22,7 @@ const SLOW_WRITE_DELAY_MS = 20_000;
 test('operator opens system variables and the list loads through the gateway', async ({ page }) => {
   await signInAsOperator(page);
 
-  await openSection(page, 'System variables');
+  await expectListLoads(page, '/system-variables/system-variables', () => openSection(page, 'System variables'));
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
