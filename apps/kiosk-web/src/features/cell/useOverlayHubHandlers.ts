@@ -206,20 +206,27 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       // is that fab — the guard above has already established it equals
       // `wallFab`, and it is the `string` the key needs where `wallFab` is
       // `string | undefined`.
+      //
+      // A read already under way started before this push, so its answer is older and must not replace it.
       dispatch(
-        systemVariablesApi.util.upsertQueryData(
-          'getOverlaySnapshot',
-          { overlayIdentifier: message.overlay, fabId: message.fab },
-          {
-            overlayIdentifier: message.overlay,
-            // Review S2 (#2720): a not-yet-upgraded server on the old wire
-            // shape sends no `texts` field at all — fall back to `[]`
-            // rather than caching `undefined`, which crashes every reader
-            // of this snapshot (`LayoutGrid.tsx`'s `snapshot?.texts.map`)
-            // on a wall that is supposed to run 24/7.
-            texts: message.texts ?? [],
-            version: message.version,
-          },
+        systemVariablesApi.util.upsertQueryEntries(
+          [
+            {
+              endpointName: 'getOverlaySnapshot',
+              arg: { overlayIdentifier: message.overlay, fabId: message.fab },
+              value: {
+                overlayIdentifier: message.overlay,
+                // Review S2 (#2720): a not-yet-upgraded server on the old wire
+                // shape sends no `texts` field at all — fall back to `[]`
+                // rather than caching `undefined`, which crashes every reader
+                // of this snapshot (`LayoutGrid.tsx`'s `snapshot?.texts.map`)
+                // on a wall that is supposed to run 24/7.
+                texts: message.texts ?? [],
+                version: message.version,
+              },
+            },
+          ],
+          { ignoreEarlierFetches: true, keepRequestState: true },
         ),
       );
     },
