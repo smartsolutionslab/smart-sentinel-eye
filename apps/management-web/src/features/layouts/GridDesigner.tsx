@@ -3,7 +3,7 @@ import type { PublishedOverlay } from '@smart-sentinel-eye/shared/api/overlays.a
 import { ambiguousNamesOf, cameraLabel } from '@smart-sentinel-eye/shared/format/cameraLabel';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { useFieldArray, type UseFormReturn } from 'react-hook-form';
 import {
   buildCells,
@@ -185,8 +185,15 @@ export function GridDesigner({
   // `BackdropControls.tsx`'s own `useId()` group name (spec 147).
   const presetGroupName = useId();
 
+  // Trying out a size must not cost tiles: the arrow keys pass through smaller grids on the way to a larger one. As long
+  // as nothing else has changed the cells, each size is built from the ones before the first resize.
+  const resized = useRef<{ from: DesignerCell[]; to: string } | null>(null);
+
   const selectPreset = (rows: number, cols: number) => {
-    const next = buildCells(rows, cols, getValues('cells'));
+    const current = getValues('cells');
+    const from = resized.current?.to === JSON.stringify(current) ? resized.current.from : current;
+    const next = buildCells(rows, cols, from);
+    resized.current = { from, to: JSON.stringify(next) };
     setValue('grid', { rows, cols }, { shouldValidate: false });
     replace(next);
   };
