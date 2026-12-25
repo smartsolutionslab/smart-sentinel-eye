@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 
 // gateway.ts resolves the API origin at module load (rules.api.test.ts /
 // OverlayEditorDialogChainRetention.test.tsx stub it the same way): stub the
@@ -708,6 +709,8 @@ describe('CameraTile — a tile reassigned from camera A to camera B (spec 157)'
   });
 
   describe('A stream read answered 403 stops the tile', () => {
+    virtualTimePerTest();
+
     const REAL_POLLS_TIMEOUT_MS = 40_000;
 
     /** Every WHEP POST to camera A is refused 401, so the tile sits on the ladder. */

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { UserManager, User, WebStorageStateStore } from 'oidc-client-ts';
@@ -213,6 +214,8 @@ const settleEndedRequests = async () => {
 const releaseEveryPendingRequest = () => {
   for (const request of pending.splice(0)) request.resolve();
 };
+
+virtualTimePerTest();
 
 describe('A spent session, an expiring token and an absent provider on a kiosk screen', () => {
   beforeEach(() => {

@@ -284,7 +284,11 @@ describe('A verdict is final, logged by its cause and acted on once', () => {
       stall.ms = 0;
       stall.fired = false;
     };
-    beforeEach(resetStall);
+    beforeEach(() => {
+      resetStall();
+      // The stall blocks the thread until the clock has moved on, which only a real one does.
+      vi.useRealTimers();
+    });
     afterEach(resetStall);
 
     const expectNeverRedirected = () => {
