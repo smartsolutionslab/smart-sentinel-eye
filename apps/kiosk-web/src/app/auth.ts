@@ -127,11 +127,12 @@ export const oidcConfig: AuthProviderProps & UserManagerSettings = {
   // guard and land back on the layout the kiosk was showing (deep-link
   // restoration through the OIDC state round-trip).
   onSigninCallback: (user) => {
-    if (typeof window === 'undefined') {
+    // No user: this is the hidden renewal frame, which shares the page's guard and completed no sign-in.
+    if (typeof window === 'undefined' || user === undefined) {
       return;
     }
     window.sessionStorage.removeItem(REDIRECT_GUARD_STORAGE_KEY);
-    const state = user?.state as { returnTo?: unknown } | undefined;
+    const state = user.state as { returnTo?: unknown } | undefined;
     window.history.replaceState(
       {},
       document.title,

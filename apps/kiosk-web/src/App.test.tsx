@@ -355,6 +355,17 @@ describe('Kiosk app shell', () => {
     expect(window.sessionStorage.getItem('sse.auth.redirectGuard')).toBeNull();
   });
 
+  it('Keeps the guard when a hidden renewal frame runs the callback', () => {
+    // The frame shares this tab's session storage, and its callback carries no user.
+    window.sessionStorage.setItem('sse.auth.redirectGuard', '1');
+    window.history.replaceState({}, '', '/oidc/callback');
+
+    oidcConfig.onSigninCallback?.(undefined);
+
+    expect(window.sessionStorage.getItem('sse.auth.redirectGuard')).toBe('1');
+    expect(window.location.pathname).toBe('/oidc/callback');
+  });
+
   it('Falls back to the root when the callback state has no usable return path', () => {
     window.history.replaceState({}, '', '/somewhere');
 
