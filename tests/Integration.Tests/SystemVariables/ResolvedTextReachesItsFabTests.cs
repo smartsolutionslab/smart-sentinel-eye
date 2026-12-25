@@ -388,6 +388,57 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
         }
     }
 
+    [Fact]
+    public async Task Two_variables_of_one_overlay_changed_at_the_same_time_both_reach_the_newest_frame()
+    {
+        const int Rounds = 15;
+
+        using var firstOperator = await aspire.CreateAdminClientAsync("system-variables");
+        using var secondOperator = await aspire.CreateAdminClientAsync("system-variables");
+        var first = await DefineNumberInMunichAsync(firstOperator);
+        var second = await DefineNumberInMunichAsync(firstOperator);
+        await PublishOnAMunichWallAsync(
+            firstOperator, $"A {{{{{first}}}}} B {{{{{second}}}}}", first);
+
+        (var munich, _) = await ListenAsync(await AdminTokenAsync());
+
+        await using (munich)
+        {
+            ConcurrentQueue<(long Version, string? Text)> frames = new();
+            munich.On<JsonElement>(
+                nameof(ILayoutLifecycleClient.ResolvedOverlayTextChanged),
+                payload => frames.Enqueue((
+                    payload.GetProperty("version").GetInt64(),
+                    payload.GetProperty("texts")[0].GetProperty("resolved").GetString())));
+
+            // The writes only overlap by chance, so one round could pass without the guarantee.
+            List<string> stale = [];
+            for (var value = 1; value <= Rounds; value++)
+            {
+                frames.Clear();
+                var responses = await Task.WhenAll(
+                    VariableRequests.SetValueAsync(firstOperator, first, $"{value}"),
+                    VariableRequests.SetValueAsync(secondOperator, second, $"{value}"));
+                responses.ShouldAllBe(response => response.IsSuccessStatusCode);
+
+                var stopwatch = Stopwatch.StartNew();
+                while (frames.Count < 2 && stopwatch.Elapsed < FrameWindow)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(20));
+                }
+
+                frames.Count.ShouldBe(2, "each write announces its overlay's text once");
+                var newest = frames.MaxBy(frame => frame.Version).Text;
+                if (newest != $"A {value} B {value}")
+                {
+                    stale.Add($"{newest} instead of A {value} B {value}");
+                }
+            }
+
+            stale.ShouldBeEmpty("a wall keeps the highest version, so it would go on showing an old value");
+        }
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     /// <summary>
@@ -509,8 +560,15 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
     private async Task<(string VariableName, Guid Overlay)> AMunichOverlayBoundToAVariableAsync()
     {
         using var variables = await aspire.CreateAdminClientAsync("system-variables");
-        using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
 
+        var variableName = await DefineNumberInMunichAsync(variables);
+        var overlay = await PublishOnAMunichWallAsync(variables, $"Line 1: {{{{{variableName}}}}}", variableName);
+
+        return (variableName, overlay);
+    }
+
+    private static async Task<string> DefineNumberInMunichAsync(HttpClient variables)
+    {
         var variableName = VariableRequests.UniqueName();
         (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
             .WithName(variableName)
@@ -520,13 +578,19 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
             .WithFalsyLabel((string?)null)
             .Build())).EnsureSuccessStatusCode();
 
-        var overlay = await OverlayRequests.PublishWithLabelAsync(
-            overlays, $"Line 1: {{{{{variableName}}}}}", "Res");
+        return variableName;
+    }
+
+    private async Task<Guid> PublishOnAMunichWallAsync(HttpClient variables, string label, string awaitedVariable)
+    {
+        using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
+
+        var overlay = await OverlayRequests.PublishWithLabelAsync(overlays, label, "Res");
 
         await PublishAMunichLayoutReferencingAsync(overlay);
-        await OverlaySnapshotReadiness.WaitUntilResolvableAsync(variables, overlay, variableName);
+        await OverlaySnapshotReadiness.WaitUntilResolvableAsync(variables, overlay, awaitedVariable);
 
-        return (variableName, overlay);
+        return overlay;
     }
 
     private async Task PublishAMunichLayoutReferencingAsync(Guid overlay)
