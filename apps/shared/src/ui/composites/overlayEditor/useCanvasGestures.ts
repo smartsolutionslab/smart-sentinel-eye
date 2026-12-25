@@ -7,6 +7,8 @@ interface CanvasGesturesInput {
   emitNormalized: (nextX: number, nextY: number, nextWidth: number, nextHeight: number, boundary: Boundary) => void;
   canvasWidthPx: number;
   canvasHeightPx: number;
+  normalizedX: number;
+  normalizedY: number;
   normalizedWidth: number;
   normalizedHeight: number;
 }
@@ -25,6 +27,8 @@ export function useCanvasGestures({
   emitNormalized,
   canvasWidthPx,
   canvasHeightPx,
+  normalizedX,
+  normalizedY,
   normalizedWidth,
   normalizedHeight,
 }: CanvasGesturesInput) {
@@ -57,14 +61,16 @@ export function useCanvasGestures({
 
   // A size the gesture did not change comes from the stored value, never from the pixels on screen:
   // those are raised to a grabbable minimum.
+  // Nor does a position: pixels divided back do not always give the stored number, and a plain click
+  // would then count as an edit.
   const movedTo = useCallback(
     (position: PixelPosition): OverlayGeometry => ({
-      x: position.x / canvasWidthPx,
-      y: position.y / canvasHeightPx,
+      x: position.x === normalizedX * canvasWidthPx ? normalizedX : position.x / canvasWidthPx,
+      y: position.y === normalizedY * canvasHeightPx ? normalizedY : position.y / canvasHeightPx,
       width: normalizedWidth,
       height: normalizedHeight,
     }),
-    [canvasWidthPx, canvasHeightPx, normalizedWidth, normalizedHeight],
+    [canvasWidthPx, canvasHeightPx, normalizedX, normalizedY, normalizedWidth, normalizedHeight],
   );
 
   const resizedTo = useCallback(

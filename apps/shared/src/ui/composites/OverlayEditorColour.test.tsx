@@ -162,6 +162,30 @@ describe('OverlayEditor colour control', () => {
     expect(lastRndProps!.style).toMatchObject(overlayShapeStyle({ kind: 'Box', color: '#D32F2F80' }));
   });
 
+  it('Undoes a whole drag of the opacity slider in one step', () => {
+    render(<Controlled initial={box()} />);
+    const slider = screen.getByLabelText('Opacity');
+
+    for (const value of ['120', '110', '100']) fireEvent.change(slider, { target: { value } });
+    fireEvent.pointerUp(slider);
+    pressUndo();
+
+    expect(hexField().value).toBe('#D32F2F80');
+  });
+
+  it('Keeps two opacity drags apart, however quickly the second one follows', () => {
+    render(<Controlled initial={box()} />);
+    const slider = screen.getByLabelText('Opacity');
+
+    fireEvent.change(slider, { target: { value: '100' } });
+    fireEvent.pointerUp(slider);
+    fireEvent.change(slider, { target: { value: '90' } });
+    fireEvent.pointerUp(slider);
+    pressUndo();
+
+    expect(hexField().value).toBe('#D32F2F64');
+  });
+
   it('Refuses a too-bright hex in the editor without emitting', () => {
     const emitted: OverlayEditorValue[] = [];
     render(<Controlled initial={label()} spy={(next) => emitted.push(next)} />);
