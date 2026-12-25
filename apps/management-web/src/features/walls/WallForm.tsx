@@ -1,4 +1,4 @@
-import { useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useFabChoice, useOpening, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateWallMutation, type CreateWallInput } from '@smart-sentinel-eye/shared/api/walls.api';
 import { createWallSchema, MIN_SCENES } from '@smart-sentinel-eye/shared/api/walls.schema';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
@@ -78,11 +78,13 @@ export function WallForm({ onSaved }: WallFormProps) {
     setValue('scenes', next, { shouldValidate: true });
   };
 
+  const opening = useOpening(true);
   const onSubmit = handleSubmit(async (value) => {
     if (!fabChoice.confirm()) return;
 
+    const isCurrent = opening();
     const result = await createWall({ ...value, ...fabChoice.fabArgument() });
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       reset(EMPTY);
       fabChoice.clear();
       onSaved?.(result.data);

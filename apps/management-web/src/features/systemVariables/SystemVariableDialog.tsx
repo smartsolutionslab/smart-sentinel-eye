@@ -8,7 +8,7 @@ import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoi
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { FormErrorSummary } from '@smart-sentinel-eye/shared/ui/composites/FormErrorSummary';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useClearOnClose, useFabChoice, useOpening, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -58,11 +58,13 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
     if (selectedType !== 'Boolean') unregister(['truthyLabel', 'falsyLabel']);
   }, [selectedType, unregister]);
 
+  const opening = useOpening(open);
   const onSubmit = handleSubmit(async (input) => {
     if (!fabChoice.confirm()) return;
 
+    const isCurrent = opening();
     const result = await defineVariable({ ...input, ...fabChoice.fabArgument() });
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       reset(DEFAULT_INPUT);
       fabChoice.clear();
       onOpenChange(false);

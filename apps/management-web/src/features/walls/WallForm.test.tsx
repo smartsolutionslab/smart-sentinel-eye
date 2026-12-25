@@ -130,6 +130,28 @@ describe('WallForm', () => {
 
     expect(saveButton).toHaveAttribute('aria-busy', 'true');
   });
+
+  it('Does not report a wall as saved when the form was left before the answer came', async () => {
+    const user = userEvent.setup();
+    let answer: (result: { data: string }) => void = () => {};
+    createWallMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const onSaved = vi.fn();
+    const { unmount } = render(
+      <Provider store={store}>
+        <WallForm onSaved={onSaved} />
+      </Provider>,
+    );
+    await user.type(screen.getByLabelText(/name/i), 'Line 3 rotation');
+    await user.click(screen.getByRole('checkbox', { name: /layout a/i }));
+    await user.click(screen.getByRole('checkbox', { name: /layout b/i }));
+    await user.click(screen.getByRole('button', { name: /save|create/i }));
+    expect(createWallMock).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await act(async () => answer({ data: 'wall-1' }));
+
+    expect(onSaved).not.toHaveBeenCalled();
+  });
 });
 
 /**

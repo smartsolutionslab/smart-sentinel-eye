@@ -4,7 +4,7 @@ import {
   type OverlayElement,
 } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { MAX_ELEMENTS } from '@smart-sentinel-eye/shared/api/overlays.schema';
-import { useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
+import { useLatestAccessToken, useOpening } from '@smart-sentinel-eye/shared/hooks';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { ChainRecoveryNotice } from '@smart-sentinel-eye/shared/ui/composites/ChainRecoveryNotice';
@@ -141,7 +141,9 @@ export function OverlayDraftForm({
 
   const cameras = useCameraChoices();
 
+  const opening = useOpening(true);
   const onSubmit = handleSubmit(async (input) => {
+    const isCurrent = opening();
     if (editTarget !== undefined) {
       // FR-013: kept as defence-in-depth alongside `saveBlocked` below (spec
       // 160 FR-002). Before spec 160 this was the only guard and the button
@@ -164,14 +166,14 @@ export function OverlayDraftForm({
         version: baseVersion,
         elements: input.elements,
       });
-      if (!('error' in result)) {
+      if (!('error' in result) && isCurrent()) {
         reset(defaultValues);
         onDone();
       }
       return;
     }
     const result = await createOverlayDraft(input);
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       reset(DEFAULT_INPUT);
       onDone();
     }

@@ -7,7 +7,7 @@ import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useClearOnClose, useFabChoice, useOpening, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useForm } from 'react-hook-form';
 
 export interface RegisterCameraDialogProps {
@@ -37,11 +37,13 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
     reset();
   });
 
+  const opening = useOpening(open);
   const save = async (input: RegisterCameraInput) => {
     if (!fabChoice.confirm()) return;
 
+    const isCurrent = opening();
     const result = await registerCamera({ ...input, ...fabChoice.fabArgument() });
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       reset();
       fabChoice.clear();
       onOpenChange(false);

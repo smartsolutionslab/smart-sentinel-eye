@@ -225,4 +225,28 @@ describe('RegisterCameraDialog', () => {
 
     expect(registerMock).toHaveBeenCalledTimes(1);
   });
+
+  it('Leaves a dialog opened again alone when the answer to the cancelled one arrives', async () => {
+    const user = userEvent.setup();
+    let answer: (result: { data: string }) => void = () => {};
+    registerMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const onOpenChange = vi.fn();
+    const ui = (open: boolean) => (
+      <Provider store={store}>
+        <RegisterCameraDialog open={open} onOpenChange={onOpenChange} />
+      </Provider>
+    );
+    const { rerender } = render(ui(true));
+    await fillValidCamera(user);
+    await user.click(screen.getByRole('button', { name: /^register$/i }));
+    expect(registerMock).toHaveBeenCalledTimes(1);
+
+    rerender(ui(false));
+    rerender(ui(true));
+    await user.type(screen.getByLabelText(/name/i), 'Line-2-South');
+    await act(async () => answer({ data: 'camera-1' }));
+
+    expect(screen.getByLabelText(/name/i)).toHaveValue('Line-2-South');
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
 });

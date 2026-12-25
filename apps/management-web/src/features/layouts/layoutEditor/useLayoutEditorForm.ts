@@ -13,7 +13,7 @@ import {
   type GridDesignerValue,
 } from '../gridDesignerModel';
 import type { LayoutEditTarget } from './layoutEditTarget';
-import type { FabChoice } from '@smart-sentinel-eye/shared/hooks';
+import { useOpening, type FabChoice } from '@smart-sentinel-eye/shared/hooks';
 
 const EMPTY_CREATE: GridDesignerValue = {
   name: '',
@@ -22,6 +22,7 @@ const EMPTY_CREATE: GridDesignerValue = {
 };
 
 interface LayoutEditorFormInput {
+  open: boolean;
   editTarget: LayoutEditTarget | undefined;
   version: number | undefined;
   seed: LayoutRevision | undefined;
@@ -32,6 +33,7 @@ interface LayoutEditorFormInput {
 }
 
 export function useLayoutEditorForm({
+  open,
   editTarget,
   version,
   seed,
@@ -64,7 +66,9 @@ export function useLayoutEditorForm({
     reset(defaultValues);
   }, [defaultValues, reset]);
 
+  const opening = useOpening(open);
   const onSubmit = handleSubmit(async (value) => {
+    const isCurrent = opening();
     const tiles = tilesFromCells(value.cells);
     if (editTarget !== undefined) {
       // FR-002: kept as defence-in-depth alongside `saveBlocked` in useSaveGate (spec
@@ -80,7 +84,7 @@ export function useLayoutEditorForm({
         grid: value.grid,
         tiles,
       });
-      if (!('error' in result)) {
+      if (!('error' in result) && isCurrent()) {
         reset(defaultValues);
         onOpenChange(false);
       }
@@ -93,7 +97,7 @@ export function useLayoutEditorForm({
       tiles,
       ...newLayoutFab.fabArgument(),
     });
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       reset(EMPTY_CREATE);
       newLayoutFab.clear();
       onOpenChange(false);

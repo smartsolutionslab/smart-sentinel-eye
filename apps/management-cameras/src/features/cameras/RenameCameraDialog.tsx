@@ -13,7 +13,7 @@ import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useClearOnClose, useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useClearOnClose, useOpening, useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useForm } from 'react-hook-form';
 
 export interface RenameCameraDialogProps {
@@ -83,6 +83,7 @@ export function RenameCameraDialog({
     currentName,
   );
 
+  const opening = useOpening(open);
   const onSubmit = handleSubmit(async (input) => {
     // FR-010. `input.name` reaches the server exactly as typed. The schema
     // trims surrounding whitespace and does nothing else — no lower-casing,
@@ -90,12 +91,13 @@ export function RenameCameraDialog({
     // normalising here would turn a real correction into a silent no-op, which
     // is the trap spec 033 found in three separate server-side layers.
     const rename = { cameraIdentifier, name: input.name, version };
+    const isCurrent = opening();
     const result = await renameCamera(fabId === undefined ? rename : { ...rename, fabId });
 
     // Left open on failure, deliberately. What the operator typed stays in the
     // field so they are not made to retype it, and the refusal is next to the
     // input it is about (FR-011).
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       onOpenChange(false);
     }
   });

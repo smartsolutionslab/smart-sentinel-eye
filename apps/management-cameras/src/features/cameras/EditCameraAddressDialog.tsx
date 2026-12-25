@@ -19,7 +19,7 @@ import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useOpening, useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { useForm } from 'react-hook-form';
 
 export interface EditCameraAddressDialogProps {
@@ -123,14 +123,16 @@ function AddressForm({ open, onOpenChange, cameraIdentifier, fabId, address }: A
     resetMutationState();
   });
 
+  const opening = useOpening(open);
   const onSubmit = handleSubmit(async (input) => {
     const change = { cameraIdentifier, rtspUrl: input.rtspUrl, version: address.version };
+    const isCurrent = opening();
     const result = await changeAddress(fabId === undefined ? change : { ...change, fabId });
 
     // Left open on failure, deliberately. What the operator typed stays in the
     // field so they are not made to retype it, and the refusal is next to the
     // input it is about.
-    if (!('error' in result)) {
+    if (!('error' in result) && isCurrent()) {
       onOpenChange(false);
     }
   });
