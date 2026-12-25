@@ -58,7 +58,8 @@ export function Select({
   }
 
   return (
-    <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled} name={name}>
+    // Radix reads `undefined` as "uncontrolled" and keeps showing the value it had last.
+    <RadixSelect.Root value={value ?? ''} onValueChange={onValueChange} disabled={disabled} name={name}>
       <RadixSelect.Trigger
         id={id}
         ref={ref}

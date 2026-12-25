@@ -976,7 +976,7 @@ describe('RuleDialog — SwitchWallScene (spec 296 US2, new behaviour, RED)', ()
           version: 0,
           fab: 'munich',
           name: 'Line 4 Wall',
-          scenes: ['layout-b'],
+          scenes: ['layout-b', 'layout-a'],
           showing: 'layout-b',
           sceneVersion: 0,
           showingSince: '2026-01-01T00:00:00Z',
@@ -993,7 +993,7 @@ describe('RuleDialog — SwitchWallScene (spec 296 US2, new behaviour, RED)', ()
 
     await chooseWall(user, 'Line 4 Wall');
 
-    expect(screen.getByRole('combobox', { name: /target/i })).not.toHaveTextContent('Line 3 rotation');
+    expect(screen.getByRole('combobox', { name: /target/i })).toHaveTextContent('Choose a target…');
   });
 
   it('Ties the Wall and Target errors to their selects', async () => {
