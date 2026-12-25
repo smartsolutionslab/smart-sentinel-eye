@@ -4,13 +4,22 @@ import { useCallback, useRef, useState, type BaseSyntheticEvent, type ComponentR
 interface SaveGateInput {
   isLoading: boolean;
   isEdit: boolean;
+  notDraft?: boolean;
   currentChain: { version: number } | undefined;
   chainFetching: boolean;
   chainFailed: boolean;
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }
 
-export function useSaveGate({ isLoading, isEdit, currentChain, chainFetching, chainFailed, onSubmit }: SaveGateInput) {
+export function useSaveGate({
+  isLoading,
+  isEdit,
+  notDraft = false,
+  currentChain,
+  chainFetching,
+  chainFailed,
+  onSubmit,
+}: SaveGateInput) {
   // Spec 156 (issue #2372). The chain read is the only thing blocking
   // Save (FR-013, see `OverlayDraftForm`'s `onSubmit`), so an operator clicks Retry *in order to* Save —
   // focus lands there, not restored to wherever it was, when the operator's
@@ -47,7 +56,7 @@ export function useSaveGate({ isLoading, isEdit, currentChain, chainFetching, ch
   // Reload keeps its OWN arm mounted instead, and Reload itself is the way
   // out there (`ChainRecoveryNotice.tsx`'s `chainArmActive` definition).
   const saveBlocked =
-    isLoading || colourRefused || (isEdit && (currentChain === undefined || chainFetching || chainFailed));
+    isLoading || colourRefused || notDraft || (isEdit && (currentChain === undefined || chainFetching || chainFailed));
 
   // FR-003: `aria-disabled` restores implicit form submission (a natively
   // disabled default button suppresses Enter-to-submit; `aria-disabled` does

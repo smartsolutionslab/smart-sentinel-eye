@@ -46,6 +46,7 @@ const label = (text: string) => ({
 /** Answers like the real endpoint: a PATCH under any version but the stored one is refused. */
 function overlayServer() {
   const stored = { version: 0, text: ORIGINAL };
+  let state = 'Draft';
   const saves: string[] = [];
   const fetchMock = vi.fn(async (request: Request) => {
     if (request.method === 'PATCH') {
@@ -54,6 +55,10 @@ function overlayServer() {
       if (sent !== stored.version) {
         const detail = `Overlay 'Hall 1' has changed since version ${sent} (now ${stored.version}).`;
         return jsonResponse({ title: 'OVERLAY_REVISION_STALE', status: 409, detail }, 409);
+      }
+      if (state !== 'Draft') {
+        const detail = `Revision is in state '${state}'; only Draft revisions can be edited in place.`;
+        return jsonResponse({ title: 'OVERLAY_REVISION_NOT_DRAFT', status: 409, detail }, 409);
       }
       const body = (await request.json()) as { elements: Array<{ text: string }> };
       stored.text = body.elements[0]!.text;
@@ -70,7 +75,7 @@ function overlayServer() {
         {
           revisionIdentifier: '00000000-0000-0000-0000-000000000001',
           revisionNumber: 1,
-          state: 'Draft',
+          state,
           elements: [label(stored.text)],
           createdAt: '2026-05-27T10:00:00Z',
           createdBy: '22222222-2222-2222-2222-222222222222',
@@ -81,7 +86,11 @@ function overlayServer() {
     });
   });
   vi.stubGlobal('fetch', fetchMock);
-  return { stored, saves };
+  const publishElsewhere = () => {
+    state = 'Published';
+    stored.version += 1;
+  };
+  return { stored, saves, publishElsewhere };
 }
 
 const labelText = () => screen.getByTestId('overlay-editor-text');
@@ -203,5 +212,25 @@ describe("OverlayEditPage - Reload shows the other writer's draft", () => {
     await user.click(save());
 
     await waitFor(() => expect(server.stored).toEqual({ version: 2, text: MINE }));
+  });
+
+  it('Stops offering Save, says why and keeps the edits once the revision was published elsewhere', async () => {
+    const user = userEvent.setup();
+    const server = overlayServer();
+    await openEditor();
+    await retype(user, MINE);
+    server.publishElsewhere();
+    await user.click(save());
+    await screen.findByText(/has changed since version 0/);
+
+    await user.click(reload());
+
+    await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'true'));
+    expect(save()).toHaveAccessibleDescription(
+      'This revision has left draft, so these changes can no longer be saved to it.',
+    );
+    expect(labelText()).toHaveValue(MINE);
+    await user.click(save());
+    expect(server.saves).toEqual(['If-Match 0']);
   });
 });

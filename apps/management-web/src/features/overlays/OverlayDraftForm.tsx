@@ -14,6 +14,7 @@ import { useAuth } from 'react-oidc-context';
 import { OverlayLayerList } from '@smart-sentinel-eye/shared/ui/composites/OverlayLayerList';
 import { layerName } from '@smart-sentinel-eye/shared/ui/composites/overlayLayers';
 import { CameraFrameGrabber } from '../CameraFrameGrabber';
+import { NotADraftNotice } from '../NotADraftNotice';
 import type { OverlayEditTarget } from './overlayDraftForm/overlayEditTarget';
 import { DEFAULT_INPUT, useOverlayDraftFormState } from './overlayDraftForm/useOverlayDraftFormState';
 import { useElementSelection } from './overlayDraftForm/useElementSelection';
@@ -27,7 +28,7 @@ import { useSaveGate } from './overlayDraftForm/useSaveGate';
 import { useUnmountMutationReset } from './overlayDraftForm/useUnmountMutationReset';
 import { useStoredDraft } from '../useStoredDraft';
 import clsx from 'clsx';
-import { useMemo } from 'react';
+import { useId, useMemo, useRef, type ComponentRef } from 'react';
 import { Controller } from 'react-hook-form';
 
 export type { OverlayEditTarget };
@@ -86,9 +87,12 @@ export function OverlayDraftForm({
   const [editDraftOverlayRevision, editState] = useEditDraftOverlayRevisionMutation();
 
   const { currentChain, chainFailed, chainFetching, refetchChain } = useDraftChain(editTarget?.overlayIdentifier);
-  const storedRevision = currentChain?.revisions?.find(
-    (revision) => revision.revisionNumber === editTarget?.revisionNumber && revision.state === 'Draft',
+  const readRevision = currentChain?.revisions?.find(
+    (revision) => revision.revisionNumber === editTarget?.revisionNumber,
   );
+  // Published or discarded elsewhere: no re-read brings the draft back, so Save must not stay on offer.
+  const notDraft = readRevision !== undefined && readRevision.state !== 'Draft';
+  const storedRevision = notDraft ? undefined : readRevision;
   const { draft, baseVersion, replaced, adoptNextRead } = useStoredDraft({
     draftKey: editTarget && `${editTarget.overlayIdentifier}/${editTarget.revisionNumber}`,
     seed: editTarget?.elements,
@@ -181,9 +185,12 @@ export function OverlayDraftForm({
 
   const { backendError, offerReload } = describeSaveRefusal(error);
 
+  const notDraftNoticeId = useId();
+  const notDraftNoticeRef = useRef<ComponentRef<'p'>>(null);
   const { saveRef, saveBlocked, onColourValidityChange, handleFormSubmit } = useSaveGate({
     isLoading,
     isEdit,
+    notDraft,
     currentChain,
     chainFetching,
     chainFailed,
@@ -256,6 +263,15 @@ export function OverlayDraftForm({
       </div>
       <OverlapStatus elements={elements} rows={fields} />
       {selectedIsText && <TextErrorAlert errors={errors} selectedIndex={selectedIndex} />}
+      {isEdit && (
+        <NotADraftNotice
+          id={notDraftNoticeId}
+          ref={notDraftNoticeRef}
+          message={
+            notDraft ? 'This revision has left draft, so these changes can no longer be saved to it.' : undefined
+          }
+        />
+      )}
       {/*
         Not gated on `isEdit`: the chain query is `skipToken` outside edit
         mode, so `chainFailed`/`chainFetching` are already inert there, and
@@ -275,7 +291,7 @@ export function OverlayDraftForm({
           if (replaced || !hasUnsavedChanges()) adoptNextRead();
           void refetchChain();
         }}
-        onReadRecovered={() => saveRef.current?.focus()}
+        onReadRecovered={() => (notDraft ? notDraftNoticeRef : saveRef).current?.focus()}
         saveAvailable={!saveBlocked && !replaced}
       />
       <div className="flex justify-end gap-2">
@@ -291,7 +307,13 @@ export function OverlayDraftForm({
           what defines the gate; `handleFormSubmit` on the form is what
           actually enforces it now that the button stays clickable.
         */}
-        <Button ref={saveRef} type="submit" unavailable={saveBlocked} className="aria-disabled:cursor-progress">
+        <Button
+          ref={saveRef}
+          type="submit"
+          unavailable={saveBlocked}
+          aria-describedby={notDraft ? notDraftNoticeId : undefined}
+          className="aria-disabled:cursor-progress"
+        >
           {isLoading ? 'Saving…' : isEdit ? 'Save draft' : 'Save as draft'}
         </Button>
       </div>

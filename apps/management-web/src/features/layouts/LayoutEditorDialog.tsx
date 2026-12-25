@@ -17,6 +17,7 @@ import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { useAuth } from 'react-oidc-context';
 import { useStoredDraft } from '../useStoredDraft';
 import { GridDesigner } from './GridDesigner';
+import { NotADraftNotice } from '../NotADraftNotice';
 import { isSameTiling } from './gridDesignerModel';
 import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
@@ -175,19 +176,12 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
             onOpenTileView={setTileViewIndex}
           />
         </fieldset>
-        {/* Mounted before its text: a live region inserted together with its text is not reliably announced. */}
         {isEdit && (
-          <p
+          <NotADraftNotice
             id={NOT_DRAFT_NOTICE_ID}
             ref={notDraftNoticeRef}
-            role="status"
-            // A status is not named by its content, so it names itself: focus on it then carries the sentence.
-            aria-labelledby={NOT_DRAFT_NOTICE_ID}
-            tabIndex={-1}
-            className={notDraft ? 'text-sm text-fg-muted focus:outline-none' : 'sr-only'}
-          >
-            {notDraft && 'This revision is no longer a draft.'}
-          </p>
+            message={notDraft ? 'This revision is no longer a draft.' : undefined}
+          />
         )}
         <ChainRecoveryNotice
           noun="layout"
