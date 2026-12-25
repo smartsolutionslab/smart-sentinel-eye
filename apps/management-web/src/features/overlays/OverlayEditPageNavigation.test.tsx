@@ -146,7 +146,8 @@ describe('OverlayEditPage navigation — B never inherits A (spec 305, re-pins O
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /^save draft$/i })).toHaveAttribute('aria-disabled', 'false'),
     );
-    expect(screen.getByTestId('overlay-editor-text')).toHaveValue('Line A');
+    // Save can come free one render before the form takes A's text over.
+    await waitFor(() => expect(screen.getByTestId('overlay-editor-text')).toHaveValue('Line A'));
 
     // Navigate the SAME mounted page instance from A's URL to B's — not an
     // unmount and a fresh mount.
