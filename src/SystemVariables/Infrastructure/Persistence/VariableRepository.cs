@@ -59,6 +59,12 @@ public sealed class VariableRepository(
             .Select(entry => entry.Entity)
             .ToArray();
 
+        // A concurrent change to another variable of the same overlay must wait at the version row until
+        // this one commits, or each resolves the other's old value. The commit below ends the transaction.
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         // Dispatch first, then commit the rows and the messages together (spec
         // 021 FR-001). The handler behind this one is the only one of the twelve
         // that reads as well as publishes, which is why this repository landed

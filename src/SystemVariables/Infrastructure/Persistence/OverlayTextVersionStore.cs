@@ -31,7 +31,7 @@ public sealed class OverlayTextVersionStore(SystemVariablesDbContext dbContext) 
         Ensure.That(overlayIdentifiers).IsNotNull();
 
         // Sorted, not just de-duplicated (phase-6 review). This statement runs
-        // inside Wolverine's ambient pre-commit transaction (ADR-0088), so the
+        // inside the transaction VariableRepository.SaveAsync commits, so the
         // ON CONFLICT DO UPDATE row locks it takes are held until the caller's
         // own commit, not released at the end of this statement. Two
         // concurrent fan-outs sharing two overlays but processing them in
