@@ -13,6 +13,18 @@ export const WAS_AUTHENTICATED_STORAGE_KEY = 'sse.auth.wasAuthenticated';
 // the provider needs interaction — redirecting again would just loop.
 const REDIRECT_GUARD_WINDOW_MS = 60_000;
 
+const DEFAULT_RENEWAL_TIMEOUT_SECONDS = 10;
+
+// Past the library's own timeout, so a request it can still abort reports its own cause first.
+const DEADLINE_GRACE_SECONDS = 5;
+
+class RenewalDeadlineError extends Error {
+  constructor() {
+    super('The renewal did not complete in time');
+    this.name = 'RenewalDeadlineError';
+  }
+}
+
 const redirectGuardIsFresh = (): boolean => {
   const raw = window.sessionStorage.getItem(REDIRECT_GUARD_STORAGE_KEY);
   return raw !== null && Date.now() - Number(raw) < REDIRECT_GUARD_WINDOW_MS;
@@ -102,11 +114,21 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   const inFlightRenewal = useRef<ReturnType<typeof signinSilent> | undefined>(undefined);
   const renew = useCallback(() => {
     if (inFlightRenewal.current !== undefined) return inFlightRenewal.current;
-    const renewal = signinSilent({
+    const request = signinSilent({
       silentRequestTimeoutInSeconds: settings.silentRequestTimeoutInSeconds,
-    }).finally(() => {
-      inFlightRenewal.current = undefined;
     });
+    // The library's timeout stops at the response headers; a body that stalls would hold every caller.
+    const deadlineMs =
+      ((settings.silentRequestTimeoutInSeconds ?? DEFAULT_RENEWAL_TIMEOUT_SECONDS) + DEADLINE_GRACE_SECONDS) * 1000;
+    const renewal: typeof request = new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new RenewalDeadlineError()), deadlineMs);
+      // A settled promise ignores the late answer, and handling it here keeps its rejection from going unhandled.
+      request.then(resolve, reject).finally(() => window.clearTimeout(timer));
+    });
+    const release = () => {
+      if (inFlightRenewal.current === renewal) inFlightRenewal.current = undefined;
+    };
+    renewal.then(release, release);
     inFlightRenewal.current = renewal;
     return renewal;
   }, [signinSilent, settings]);

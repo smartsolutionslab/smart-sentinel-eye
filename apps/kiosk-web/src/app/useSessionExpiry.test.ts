@@ -530,6 +530,76 @@ describe('Try now while an attempt is out', () => {
   );
 });
 
+describe('A renewal whose answer never completes', () => {
+  const LADDER_TEST_TIMEOUT = 60_000;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it(
+    'ends at a deadline, is recoverable, and lets the ladder send the next attempt',
+    async () => {
+      window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+      const held: Held[] = [];
+      const signinSilent = vi.fn().mockImplementation(() => {
+        const attemptHeld = {} as Held;
+        const promise = new Promise((resolve, reject) => {
+          attemptHeld.resolve = resolve;
+          attemptHeld.reject = reject;
+        });
+        held.push(attemptHeld);
+        return promise;
+      });
+      const auth = authWith({
+        settings: { scope: 'openid', silentRequestTimeoutInSeconds: 3 },
+        signinSilent,
+      } as unknown as Partial<AuthContextProps>);
+
+      const { result } = renderHook(() => useSessionExpiry(auth));
+
+      await waitFor(() => expect(result.current.identityFailure).toBe('recoverable'));
+      await waitFor(() => expect(signinSilent.mock.calls.length).toBeGreaterThanOrEqual(2));
+      expect(auth.signinRedirect).not.toHaveBeenCalled();
+    },
+    LADDER_TEST_TIMEOUT,
+  );
+
+  it(
+    'resolves the gateway renewer at the deadline, so the next caller sends a new request',
+    async () => {
+      const held: Held[] = [];
+      const signinSilent = vi.fn().mockImplementation(() => {
+        const attemptHeld = {} as Held;
+        const promise = new Promise((resolve, reject) => {
+          attemptHeld.resolve = resolve;
+          attemptHeld.reject = reject;
+        });
+        held.push(attemptHeld);
+        return promise;
+      });
+      const auth = authWith({
+        settings: { scope: 'openid', silentRequestTimeoutInSeconds: 3 },
+        signinSilent,
+      } as unknown as Partial<AuthContextProps>);
+      renderHook(() => useSessionExpiry(auth));
+
+      await expect(renewer.current?.()).resolves.toBeUndefined();
+
+      held[0]?.resolve({ access_token: 'late' });
+      held[0]?.reject(new Error('late'));
+      await expect(renewer.current?.()).resolves.toBeUndefined();
+      expect(signinSilent.mock.calls.length).toBe(2);
+    },
+    LADDER_TEST_TIMEOUT,
+  );
+});
+
 interface Held {
   resolve: (value: unknown) => void;
   reject: (reason: unknown) => void;
