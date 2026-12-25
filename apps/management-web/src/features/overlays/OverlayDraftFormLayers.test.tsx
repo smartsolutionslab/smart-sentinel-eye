@@ -399,4 +399,21 @@ describe('OverlayDraftForm layers - editor stability', () => {
     observer.disconnect();
     container.remove();
   });
+
+  it.each(['Move A up', 'Move B down'])(
+    'Keeps editing the label that was shown on opening when "%s" reorders the list',
+    async (button) => {
+      const user = userEvent.setup();
+      renderForm(target([text('A'), text('B', { y: 0.5 })]));
+      expect(screen.getByTestId('overlay-editor-text')).toHaveValue('A');
+
+      await user.click(screen.getByRole('button', { name: button }));
+
+      expect(layerChip('A')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('overlay-editor-text')).toHaveValue('A');
+      await replaceLabelText(user, 'A2');
+      await user.click(screen.getByRole('button', { name: /^save draft$/i }));
+      expect(lastBody(editDraftMock).elements.map((element) => element['text'])).toEqual(['B', 'A2']);
+    },
+  );
 });
