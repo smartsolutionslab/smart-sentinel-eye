@@ -173,12 +173,9 @@ async function disposableOnFirstPage(page: Page): Promise<string[]> {
 async function retireAt(page: Page, href: string): Promise<boolean> {
   await page.goto(href);
 
-  // Same trap as the listing, one level down, and it bit: `count()` resolves
-  // immediately, so checking it while the detail page still shows "Loading…"
-  // finds no Retire button and skips the camera as already-retired. A run
-  // retired 2 of ~90 that way and passed, because "no control here" and "not
-  // loaded yet" are the same observation to `count()`.
-  await expect(page.getByText('Loading…')).toHaveCount(0);
+  // The one thing every settled state of this page shows. "No Loading…" is also true of a page
+  // that has not rendered yet, and reading that one finds no Retire button.
+  await expect(page.getByRole('link', { name: /back to cameras/i })).toBeVisible();
 
   if ((await page.getByRole('heading', { name: /no such camera/i }).count()) > 0) return false;
 
