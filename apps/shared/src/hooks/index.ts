@@ -9,4 +9,4 @@ export {
 export { useAssignedFabs } from './useAssignedFabs';
 export { useFabChoice, type FabChoice } from './useFabChoice';
 export { useLatestAccessToken } from './useLatestAccessToken';
-export { useClearOnClose, useOpening, useResetOnOpen, useSubmitGuard } from './useFormDialog';
+export { useClearOnClose, useOpening, useRereadOnOpen, useResetOnOpen, useSubmitGuard } from './useFormDialog';

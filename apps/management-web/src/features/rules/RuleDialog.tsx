@@ -4,7 +4,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
-import { useClearOnClose, useFabChoice, useOpening, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import {
+  useClearOnClose,
+  useFabChoice,
+  useOpening,
+  useRereadOnOpen,
+  useSubmitGuard,
+} from '@smart-sentinel-eye/shared/hooks';
 import { createRuleSchema, type CreateRuleInput } from '@smart-sentinel-eye/shared/api/rules.schema';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
@@ -120,7 +126,8 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
     ...ACTION_FIELDS[actionType],
   ];
 
-  const { data: wallsData, isLoading: wallsLoading, isError: wallsError } = useListWallsQuery();
+  const wallsQuery = useListWallsQuery();
+  const { data: wallsData, isLoading: wallsLoading, isError: wallsError } = wallsQuery;
   const walls = (wallsData ?? []).filter((wall) => wall.fab === currentFab);
   const wallOptions: readonly SelectOption[] = walls.map((wall) => ({ value: wall.wallIdentifier, label: wall.name }));
   const selectedWall = walls.find((wall) => wall.wallIdentifier === wallIdentifier);
@@ -151,7 +158,9 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
 
   const layoutName = useLayoutName();
 
-  const { data: overlaysData, isLoading: overlaysLoading, isError: overlaysError } = useListOverlaysQuery('Published');
+  const overlaysQuery = useListOverlaysQuery('Published');
+  const { data: overlaysData, isLoading: overlaysLoading, isError: overlaysError } = overlaysQuery;
+  useRereadOnOpen(open, wallsQuery, overlaysQuery);
   const overlayOptions: readonly SelectOption[] = (overlaysData?.published ?? []).map((overlay) => ({
     value: overlay.overlayIdentifier,
     label: overlay.name,

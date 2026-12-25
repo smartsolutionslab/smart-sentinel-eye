@@ -103,7 +103,7 @@ vi.mock('@smart-sentinel-eye/shared/api/walls.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/walls.api')>();
   return {
     ...actual,
-    useListWallsQuery: () => wallsQueryState.current,
+    useListWallsQuery: () => ({ ...wallsQueryState.current, refetch: vi.fn() }),
   };
 });
 
@@ -136,7 +136,7 @@ vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) =>
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/overlays.api')>();
   return {
     ...actual,
-    useListOverlaysQuery: () => overlaysQueryState.current,
+    useListOverlaysQuery: () => ({ ...overlaysQueryState.current, refetch: vi.fn() }),
   };
 });
 

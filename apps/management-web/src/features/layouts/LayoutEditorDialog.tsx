@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from 'react';
-import { useFabChoice, useLatestAccessToken } from '@smart-sentinel-eye/shared/hooks';
+import { useFabChoice, useLatestAccessToken, useRereadOnOpen } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateLayoutDraftMutation, useEditDraftRevisionMutation } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
 import {
@@ -84,7 +84,9 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     cameraFilterStatus,
     cameraNoticeId,
   } = useCameraPicker(open);
-  const { data: overlays, isLoading: overlaysLoading } = useListOverlaysQuery('Published');
+  const overlaysQuery = useListOverlaysQuery('Published');
+  const { data: overlays, isLoading: overlaysLoading } = overlaysQuery;
+  useRereadOnOpen(open, overlaysQuery);
 
   const { form, register, errors, reset, defaultValues, onSubmit, hasUnsavedChanges } = useLayoutEditorForm({
     open,
