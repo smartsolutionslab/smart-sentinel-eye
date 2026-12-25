@@ -351,6 +351,14 @@ describe('OverlayDraftForm host contract - readOnly', () => {
     expect(screen.getByTestId('overlay-editor-text')).toHaveValue('Seeded');
   });
 
+  it('Refuses the text field while readOnly instead of dropping what is typed, and offers it afterwards', () => {
+    const { rerender } = renderForm({ editTarget: target([text('Seeded')]), readOnly: true });
+    expect(screen.getByTestId('overlay-editor-text')).toBeDisabled();
+
+    rerender(tree({ editTarget: target([text('Seeded')]), readOnly: false }));
+    expect(screen.getByTestId('overlay-editor-text')).toBeEnabled();
+  });
+
   it('Marks the editor and the layer list busy while readOnly, and neither otherwise', () => {
     const { rerender } = renderForm({ editTarget: target([text('Seeded')]), readOnly: true });
 
