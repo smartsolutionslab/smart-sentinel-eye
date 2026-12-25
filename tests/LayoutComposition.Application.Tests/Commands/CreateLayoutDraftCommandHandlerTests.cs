@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.LayoutComposition.Application.Commands;
 using SmartSentinelEye.LayoutComposition.Application.Commands.Handlers;
@@ -237,6 +238,21 @@ public class CreateLayoutDraftCommandHandlerTests
         // dresden, not munich: everything else defaults to munich, so a fab
         // dropped on the floor would still pass a munich assertion.
         layouts.Layouts.Single().Fab.ShouldBe(Dresden);
+    }
+
+    [Fact]
+    public async Task A_layout_whose_cameras_cannot_be_checked_is_refused_and_not_stored()
+    {
+        InMemoryLayoutRepository layouts = new();
+        CreateLayoutDraftCommandHandler handler = new(
+            layouts, FakeCameraFabGuard.Unreachable(), new FakeClock(FixedMoment), NullLogger<CreateLayoutDraftCommandHandler>.Instance);
+
+        var result = await handler.HandleAsync(
+            Command(Dresden, "Line-9", GridDimensions.Cell, [TileAt(0, 0)]),
+            CancellationToken.None);
+
+        result.Error.ShouldBeOfType<CreateLayoutDraftError.CamerasUnavailable>().Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        layouts.Layouts.ShouldBeEmpty();
     }
 
     /// <summary>

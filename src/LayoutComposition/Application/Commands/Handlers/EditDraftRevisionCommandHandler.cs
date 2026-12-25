@@ -64,8 +64,14 @@ public sealed class EditDraftRevisionCommandHandler(
         IReadOnlyList<Tile> tiles,
         CancellationToken cancellationToken)
     {
-        var outside = await cameraFabs
+        var answer = await cameraFabs
             .CamerasOutsideFabAsync(layout.Fab, [.. tiles.Select(tile => tile.Camera)], cancellationToken);
+        if (!answer.HasValue)
+        {
+            return Option<EditDraftRevisionError>.Some(EditDraftRevisionFailures.CamerasUnavailable());
+        }
+
+        var outside = answer.Value;
         if (outside.Count == 0)
         {
             return Option<EditDraftRevisionError>.None;

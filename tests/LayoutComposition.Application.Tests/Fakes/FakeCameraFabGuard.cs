@@ -1,4 +1,5 @@
 using SmartSentinelEye.LayoutComposition.Application.Tiles;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
 
@@ -52,7 +53,7 @@ public sealed class FakeCameraFabGuard : ICameraFabGuard
         return this;
     }
 
-    public Task<IReadOnlyList<CameraIdentifier>> CamerasOutsideFabAsync(
+    public Task<Option<IReadOnlyList<CameraIdentifier>>> CamerasOutsideFabAsync(
         FabIdentifier fab,
         IReadOnlyList<CameraIdentifier> cameras,
         CancellationToken cancellationToken)
@@ -61,12 +62,12 @@ public sealed class FakeCameraFabGuard : ICameraFabGuard
 
         if (unreachable)
         {
-            throw new HttpRequestException("CameraCatalog is unreachable.");
+            return Task.FromResult(Option<IReadOnlyList<CameraIdentifier>>.None);
         }
 
         if (permissive)
         {
-            return Task.FromResult<IReadOnlyList<CameraIdentifier>>([]);
+            return Task.FromResult(Option<IReadOnlyList<CameraIdentifier>>.Some([]));
         }
 
         IReadOnlyList<CameraIdentifier> outside =
@@ -75,6 +76,6 @@ public sealed class FakeCameraFabGuard : ICameraFabGuard
                 !fabsByCamera.TryGetValue(camera.Value, out var actual) || actual != fab)
         ];
 
-        return Task.FromResult(outside);
+        return Task.FromResult(Option<IReadOnlyList<CameraIdentifier>>.Some(outside));
     }
 }

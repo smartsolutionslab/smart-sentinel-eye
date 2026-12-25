@@ -29,8 +29,14 @@ public sealed class CreateLayoutDraftCommandHandler(
         // FR-014: every tile's camera must be in this layout's fab. Checked
         // before the name lookup because a cross-fab tile is a boundary
         // violation, and a name collision is not.
-        var outside = await cameraFabs
+        var answer = await cameraFabs
             .CamerasOutsideFabAsync(fab, [.. tiles.Select(tile => tile.Camera)], cancellationToken);
+        if (!answer.HasValue)
+        {
+            return Failure(CreateLayoutDraftFailures.CamerasUnavailable());
+        }
+
+        var outside = answer.Value;
         if (outside.Count > 0)
         {
             logger.RefusedCrossFabTiles(fab, outside.Count);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.LayoutComposition.Application.Commands;
@@ -149,6 +150,22 @@ public class DraftRefusalOrderCharacterisationTests
             CancellationToken.None);
 
         result.Error.ShouldBeOfType<EditDraftRevisionError.LayoutRevisionStale>();
+    }
+
+    [Fact]
+    public async Task Edit_while_camera_catalog_is_unreachable_is_refused_and_changes_nothing()
+    {
+        InMemoryLayoutRepository layouts = new();
+        var layout = new LayoutBuilder().At(FixedMoment).Build();
+        layouts.Add(layout);
+        var tilesBefore = layout.Revisions.Single().Tiles.ToArray();
+
+        var result = await NewEditHandler(layouts, FakeCameraFabGuard.Unreachable()).HandleAsync(
+            EditCommand(layout.Id, LayoutRevisionNumber.One, layout.Version),
+            CancellationToken.None);
+
+        result.Error.ShouldBeOfType<EditDraftRevisionError.CamerasUnavailable>().Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        layout.Revisions.Single().Tiles.ShouldBe(tilesBefore);
     }
 
     private static EditDraftRevisionCommandHandler NewEditHandler(
