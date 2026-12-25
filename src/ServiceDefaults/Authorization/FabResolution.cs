@@ -118,4 +118,40 @@ public static class FabResolution
 
         return assigned;
     }
+
+    /// <summary>
+    /// Reads the fab names a read may span as the context's own identifier.
+    /// A group that is no fab name is left out rather than failing the read,
+    /// which would hide every fab the caller does hold; left with none, the
+    /// caller is refused with <paramref name="unusableErrorCode"/>.
+    /// </summary>
+    public static Result<IReadOnlyList<TFab>, IResult> ParseUsable<TFab>(
+        IReadOnlyList<string> fabs,
+        Func<string, TFab> parse,
+        string unusableErrorCode,
+        string unusableDetail = "None of your fab groups is a usable fab name.")
+    {
+        Ensure.That(fabs).IsNotNull();
+        Ensure.That(parse).IsNotNull();
+
+        List<TFab> usable = [];
+        foreach (var candidate in fabs)
+        {
+            try
+            {
+                usable.Add(parse(candidate));
+            }
+            catch (ArgumentException)
+            {
+                // Not reported: a caller cannot act on a message about someone else's group configuration.
+            }
+        }
+
+        return usable.Count == 0
+            ? Result<IReadOnlyList<TFab>, IResult>.Failure(Results.Problem(
+                title: unusableErrorCode,
+                detail: unusableDetail,
+                statusCode: StatusCodes.Status400BadRequest))
+            : Result<IReadOnlyList<TFab>, IResult>.Success(usable);
+    }
 }

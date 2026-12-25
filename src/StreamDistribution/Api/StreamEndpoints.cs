@@ -342,13 +342,6 @@ public static class StreamEndpoints
     /// The fabs a read may span. StreamDistribution's binding of the shared
     /// decision table (ADR-0114) to its own <see cref="FabIdentifier"/>; the
     /// table itself is <see cref="FabResolution"/>, used unchanged.
-    ///
-    /// <para>
-    /// Parsed per entry rather than all-or-nothing, mirroring
-    /// <c>CameraEndpoints</c>: one group under <c>/fabs/</c> that is not a
-    /// usable fab name would otherwise hide every stream in the fabs the caller
-    /// legitimately holds.
-    /// </para>
     /// </summary>
     private static async Task<Result<IReadOnlyList<FabIdentifier>, IResult>> ResolveReadFabsAsync(
         ClaimsPrincipal user,
@@ -359,30 +352,7 @@ public static class StreamEndpoints
         var resolved =
             await FabResolution.ResolveForReadAsync(user, fabId, fabGuard, cancellationToken);
 
-        List<FabIdentifier> fabs = [];
-        foreach (var candidate in resolved)
-        {
-            try
-            {
-                fabs.Add(FabIdentifier.From(candidate));
-            }
-            catch (ArgumentException)
-            {
-                // Skipped, not reported: a caller cannot act on a message about
-                // someone else's group configuration, and if nothing is usable
-                // the request still fails below.
-            }
-        }
-
-        if (fabs.Count == 0)
-        {
-            return Result<IReadOnlyList<FabIdentifier>, IResult>.Failure(Results.Problem(
-                title: "STREAM_FAB_UNUSABLE",
-                detail: "None of your fab groups is a usable fab name.",
-                statusCode: StatusCodes.Status400BadRequest));
-        }
-
-        return Result<IReadOnlyList<FabIdentifier>, IResult>.Success(fabs);
+        return FabResolution.ParseUsable(resolved, FabIdentifier.From, "STREAM_FAB_UNUSABLE");
     }
 
     private static async Task<IResult> AuthorizeWhep(

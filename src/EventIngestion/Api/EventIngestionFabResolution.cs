@@ -60,13 +60,6 @@ internal static class EventIngestionFabResolution
     /// the caller was entitled to the one they named, which is why the context
     /// looked fab-scoped from every angle except this one.
     /// </para>
-    ///
-    /// <para>
-    /// Parsed per entry rather than all-or-nothing. One group under
-    /// <c>/fabs/</c> that is not a usable fab name would otherwise fail the
-    /// whole read, hiding every event in the fabs the caller legitimately
-    /// holds. Mirrors <c>CameraEndpoints</c>, where that was a real defect.
-    /// </para>
     /// </summary>
     public static async Task<Result<IReadOnlyList<FabIdentifier>, IResult>> ResolveReadFabsAsync(
         ClaimsPrincipal user,
@@ -77,29 +70,6 @@ internal static class EventIngestionFabResolution
         var resolved =
             await FabResolution.ResolveForReadAsync(user, fabId, fabGuard, cancellationToken);
 
-        List<FabIdentifier> fabs = [];
-        foreach (var candidate in resolved)
-        {
-            try
-            {
-                fabs.Add(FabIdentifier.From(candidate));
-            }
-            catch (ArgumentException)
-            {
-                // Skipped, not reported: a caller cannot act on a message about
-                // someone else's group configuration, and if nothing is usable
-                // the request still fails below.
-            }
-        }
-
-        if (fabs.Count == 0)
-        {
-            return Result<IReadOnlyList<FabIdentifier>, IResult>.Failure(Results.Problem(
-                title: "EVENT_FAB_REQUIRED",
-                detail: "None of your fab groups is a usable fab name.",
-                statusCode: StatusCodes.Status400BadRequest));
-        }
-
-        return Result<IReadOnlyList<FabIdentifier>, IResult>.Success(fabs);
+        return FabResolution.ParseUsable(resolved, FabIdentifier.From, "EVENT_FAB_REQUIRED");
     }
 }
