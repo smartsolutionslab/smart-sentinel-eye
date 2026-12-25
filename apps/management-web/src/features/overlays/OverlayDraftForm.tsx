@@ -26,6 +26,7 @@ import { TextErrorAlert } from './overlayDraftForm/TextErrorAlert';
 import { useSaveGate } from './overlayDraftForm/useSaveGate';
 import { useUnmountMutationReset } from './overlayDraftForm/useUnmountMutationReset';
 import { useStoredDraft } from '../useStoredDraft';
+import clsx from 'clsx';
 import { useMemo } from 'react';
 import { Controller } from 'react-hook-form';
 
@@ -195,17 +196,12 @@ export function OverlayDraftForm({
         </FormField>
       )}
       {selectedElement !== undefined && (
-        // Phase-6 should-fix 4 (#2350): while `readOnly` (the PLACEHOLDER
-        // seed, before the real chain read has landed), `onChange` is a
-        // no-op rather than `field.onChange` — every mutation path
-        // `OverlayEditor` has (typing, dragging, the keyboard nudges,
-        // undo/redo) funnels through this one callback
-        // (`useOverlayEditHistory`'s own `onChange(next)` calls), so this
-        // closes all of them at once rather than one input channel at a
-        // time. `pointer-events-none` is paired with it only as a visual
-        // cue — the actual guarantee is the no-op, which also holds for a
-        // Tab-focused keyboard edit that no CSS property would stop.
-        <div aria-busy={readOnly || undefined} className={readOnly ? 'pointer-events-none opacity-60' : undefined}>
+        // `disabled` refuses the placeholder's fields visibly; the no-op `onChange` below also covers dragging the label.
+        <fieldset
+          disabled={readOnly}
+          aria-busy={readOnly || undefined}
+          className={clsx('min-w-0', readOnly && 'pointer-events-none opacity-60')}
+        >
           <Controller
             key={editorKey}
             control={control}
@@ -240,7 +236,7 @@ export function OverlayDraftForm({
               />
             )}
           />
-        </div>
+        </fieldset>
       )}
       <div aria-busy={readOnly || undefined} className={readOnly ? 'pointer-events-none opacity-60' : undefined}>
         <OverlayLayerList
