@@ -107,6 +107,7 @@ function overlayServer() {
   return stored;
 }
 
+const onOpenChange = vi.fn();
 const labelText = () => screen.getByTestId('overlay-editor-text');
 const save = () => screen.getByRole('button', { name: /^save draft$/i });
 const preview = () => screen.getByTestId('tile-view-display');
@@ -117,7 +118,7 @@ async function openEditing(user: ReturnType<typeof userEvent.setup>) {
     <Provider store={store}>
       <TileView
         open
-        onOpenChange={vi.fn()}
+        onOpenChange={onOpenChange}
         grid={{ rows: 1, cols: 1 }}
         cells={[
           {
@@ -155,6 +156,7 @@ async function refusedSave(user: ReturnType<typeof userEvent.setup>) {
 
 describe("TileView - the operator's unsaved overlay edits", () => {
   afterEach(() => {
+    onOpenChange.mockClear();
     vi.unstubAllGlobals();
   });
 
@@ -219,5 +221,33 @@ describe("TileView - the operator's unsaved overlay edits", () => {
     await retype(user, 'Again');
     await user.click(save());
     await waitFor(() => expect(stored).toEqual({ version: 2, text: 'Again' }));
+  });
+
+  it('Escape in a position field drops what was typed there, not the whole tile view', async () => {
+    const user = userEvent.setup();
+    overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+    const left = screen.getByLabelText(/^left/i);
+    const stored = (left as { value?: string }).value;
+    await user.clear(left);
+    await user.type(left, '999');
+
+    await user.keyboard('{Escape}');
+
+    expect(left).toHaveValue(stored);
+    expect(labelText()).toHaveValue(MINE);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('Escape outside a field still closes the tile view', async () => {
+    const user = userEvent.setup();
+    overlayServer();
+    await openEditing(user);
+    act(() => save().focus());
+
+    await user.keyboard('{Escape}');
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

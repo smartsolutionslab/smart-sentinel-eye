@@ -265,6 +265,10 @@ export function TileView({ open, onOpenChange, cells, cellIndex, ...rest }: Tile
       title="Tile view"
       description="The tile as it appears on the wall."
       size="wide"
+      onEscapeKeyDown={(event) => {
+        // The overlay's fields use Escape to drop what was typed in them; closing would discard every edit.
+        if (event.target instanceof HTMLElement && event.target.matches('input')) event.preventDefault();
+      }}
     >
       {open && (
         <TileViewBody
