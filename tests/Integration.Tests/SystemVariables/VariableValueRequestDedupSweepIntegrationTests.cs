@@ -65,6 +65,19 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
     }
 
     [Fact]
+    public async Task Every_expired_row_is_deleted_when_the_newest_were_written_first()
+    {
+        var name = NewName();
+        await SeedExpiredNewestFirstAsync(name, (VariableValueRequestDedupSweepHostedService.BatchSize * 2) + 1);
+        using var provider = await CreateProviderAsync();
+        using var sweep = CreateSweep(provider);
+
+        await sweep.RunOnceAsync(CancellationToken.None);
+
+        (await CountByNameAsync(name)).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task A_dedup_row_younger_than_seven_days_survives_the_sweep_and_still_refuses_a_redelivery()
     {
         var name = NewName();
@@ -120,6 +133,21 @@ public class VariableValueRequestDedupSweepIntegrationTests(AspireFixture aspire
             name,
             count,
             age);
+    }
+
+    private async Task SeedExpiredNewestFirstAsync(string name, int count)
+    {
+        await using var context = await aspire.CreateSystemVariablesDbContextAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO variable_value_request_dedup (fab, variable_name, causing_event_identifier, seen_at)
+            SELECT {0}, {1}, gen_random_uuid(), NOW() - INTERVAL '8 days' - second * INTERVAL '1 second'
+              FROM generate_series(1, {2}) AS second;
+            """,
+            Munich.Value,
+            name,
+            count);
     }
 
     private async Task<int> CountAsync(string name, Guid causing)
