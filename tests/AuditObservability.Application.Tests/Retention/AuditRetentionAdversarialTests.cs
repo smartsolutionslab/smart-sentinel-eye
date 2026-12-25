@@ -158,7 +158,7 @@ public class AuditRetentionAdversarialTests
     }
 
     [Fact]
-    public async Task A_database_error_that_races_shutdown_is_logged_once_and_the_worker_still_ends_cleanly()
+    public async Task A_database_error_that_races_shutdown_is_not_an_error_and_the_worker_still_ends_cleanly()
     {
         var torn = new TransientDatabaseException();
         ScriptedRetention retention = new([])
@@ -176,7 +176,8 @@ public class AuditRetentionAdversarialTests
 
         thrown.ShouldBeNull();
         worker.ExecuteTask!.IsFaulted.ShouldBeFalse("a pass that fails during shutdown is a failed pass, not a faulted worker");
-        Errors().ShouldBe([torn]);
+        Errors().ShouldBeEmpty();
+        logger.Entries.Count(entry => ReferenceEquals(entry.Exception, torn)).ShouldBe(1);
     }
 
     [Theory]
