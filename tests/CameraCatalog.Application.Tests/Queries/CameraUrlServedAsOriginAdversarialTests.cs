@@ -78,17 +78,29 @@ public class CameraUrlServedAsOriginAdversarialTests
         AssertServedAsOrigin(result.Value.RtspUrl);
     }
 
-    [Theory]
-    [MemberData(nameof(AdmittedSecretBearingAddresses))]
-    public async Task Listing_serves_an_origin_without_the_tail_for_every_admitted_shape(string url)
+    // One listing of them all: the in-memory query is compiled per call, and a call per address took over a minute.
+    [Fact]
+    public async Task Listing_serves_an_origin_without_the_tail_for_every_admitted_shape()
     {
-        var camera = Register(RtspUrl.From(url), "Line-7", FirstMoment);
+        List<string> addresses = [.. Addresses()];
+        var cameras = addresses
+            .Select((url, index) => Register(RtspUrl.From(url), $"Line-{index:D4}", FirstMoment))
+            .ToList();
+        var handler = new ListCamerasQueryHandler(new InMemoryCameraQuerySource(cameras));
 
-        var result = await new ListCamerasQueryHandler(new InMemoryCameraQuerySource([camera]))
-            .HandleAsync(ListQuery(offset: 0, limit: ListCamerasDefaults.DefaultLimit), CancellationToken.None);
+        List<string> served = [];
+        for (var offset = 0; offset < cameras.Count; offset += ListCamerasDefaults.MaximumLimit)
+        {
+            var page = await handler.HandleAsync(
+                ListQuery(offset, ListCamerasDefaults.MaximumLimit) with { Sort = "name", Order = "asc" },
+                CancellationToken.None);
 
-        result.IsSuccess.ShouldBeTrue();
-        AssertServedAsOrigin(result.Value.Items.Single().RtspUrl);
+            page.IsSuccess.ShouldBeTrue();
+            served.AddRange(page.Value.Items.Select(row => row.RtspUrl));
+        }
+
+        served.Count.ShouldBe(addresses.Count);
+        addresses.Zip(served).ShouldAllBe(pair => IsOriginWithoutTheTail(pair.Second));
     }
 
     [Fact]
@@ -128,13 +140,14 @@ public class CameraUrlServedAsOriginAdversarialTests
             .ShouldAllBe(address => address.StartsWith("rtsp://10.0.5.", StringComparison.Ordinal) && address.EndsWith(":8554", StringComparison.Ordinal));
     }
 
-    private static void AssertServedAsOrigin(string served)
-    {
-        served.ShouldNotBe(UrlRedaction.Unparseable);
-        served.ShouldNotContain(Marker, Case.Insensitive);
-        served.ShouldStartWith("rtsp://", Case.Sensitive);
-        served.IndexOfAny(['/', '?', '#', '@', '%', ';'], "rtsp://".Length).ShouldBe(-1);
-    }
+    private static void AssertServedAsOrigin(string served) =>
+        IsOriginWithoutTheTail(served).ShouldBeTrue($"'{served}' is not a bare origin.");
+
+    private static bool IsOriginWithoutTheTail(string served) =>
+        served != UrlRedaction.Unparseable
+        && !served.Contains(Marker, StringComparison.OrdinalIgnoreCase)
+        && served.StartsWith("rtsp://", StringComparison.Ordinal)
+        && served.IndexOfAny(['/', '?', '#', '@', '%', ';'], "rtsp://".Length) == -1;
 
     private static IEnumerable<string> Addresses() =>
         from scheme in Schemes
