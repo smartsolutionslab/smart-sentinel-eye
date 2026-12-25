@@ -154,13 +154,22 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
                 $"Keycloak refused to strip '{representation.ClientId}'.");
         }
         Stripped.Add(representation.ClientId);
+        Enabled.Add(representation.ClientId);
 
         var secret = $"secret-{representation.ClientId}";
         CurrentSecrets[representation.ClientId] = secret;
         return Task.FromResult(new KeycloakClientCredentials(secret));
     }
 
-    public Task<KeycloakClientCredentials> RotateClientSecretAsync(
+    public HashSet<string> Enabled { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Runs while a secret roll is in flight. Keycloak writes the whole client back when it
+    /// rolls a secret, so a disable that lands meanwhile answers 204 and is then overwritten.
+    /// </summary>
+    public Func<Task>? WhileSecretRolls { get; set; }
+
+    public async Task<KeycloakClientCredentials> RotateClientSecretAsync(
         string clientId, CancellationToken cancellationToken)
     {
         CallCount++;
@@ -173,9 +182,20 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         {
             throw new KeycloakClientNotFoundException(clientId);
         }
+        var wasEnabled = Enabled.Contains(clientId);
+        if (WhileSecretRolls is not null)
+        {
+            await WhileSecretRolls();
+        }
+
+        if (wasEnabled)
+        {
+            Enabled.Add(clientId);
+        }
+
         var secret = $"secret-{clientId}-rotated";
         CurrentSecrets[clientId] = secret;
-        return Task.FromResult(new KeycloakClientCredentials(secret));
+        return new KeycloakClientCredentials(secret);
     }
 
     /// <summary>
@@ -221,6 +241,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         }
 
         Disabled.Add(clientId);
+        Enabled.Remove(clientId);
         return Task.CompletedTask;
     }
 

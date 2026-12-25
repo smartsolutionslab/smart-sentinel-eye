@@ -404,7 +404,7 @@ public class RotateWebhookClientOrderCharacterisationTests
         var result = await harness.RunAsync(RotateIntent(version: 1));
 
         result.IsSuccess.ShouldBeTrue();
-        harness.Log.ShouldBe(["status", "lookup", "save", "rotate-secret", "status", "disable-command"]);
+        harness.Log.ShouldBe(["status", "lookup", "save", "rotate-secret", "status", "disable-command", "disable-client"]);
         harness.Logger.Named("AlreadyDisabledConcurrentlyDuringRotateRevokeRace").ShouldHaveSingleItem();
         harness.Bus.Published.ShouldBeEmpty();
     }
