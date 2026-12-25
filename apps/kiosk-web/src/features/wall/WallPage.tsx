@@ -69,7 +69,8 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
   const { data, isLoading, error, refetch } = useGetWallQuery(wallIdentifier, {
     skip: wallIdentifier === '',
   });
-  useRetryUntilLoaded({ query: 'wall', identifier: wallIdentifier, error, data, refetch });
+  // Held data included: a scene switch missed during an outage is only learned from this read.
+  useRetryUntilLoaded({ query: 'wall', identifier: wallIdentifier, error, data, refetch, retryWhileHeld: true });
 
   // Additive no-op for LayoutGrid's onUnavailable (PD-6): a stable identity
   // (empty deps) so the effect below, and LayoutGrid's own, never see it as
