@@ -237,6 +237,17 @@ describe('A spent session is told apart by its code, its description and the gra
     expect(classifyRenewalFailure(spent(), 'session-bound')).toBe('interactive');
   });
 
+  it.each(
+    ['login_required', 'interaction_required'].flatMap((code) =>
+      shapes.map(({ shape, build }) => ({ code, shape, build })),
+    ),
+  )('Calls $code interactive on a session-bound grant only ($shape)', ({ code, build }) => {
+    const cause = build(new ErrorResponse({ error: code }));
+
+    expect(classifyRenewalFailure(cause, 'session-bound')).toBe('interactive');
+    expect(classifyRenewalFailure(cause, 'outlives-session')).toBe('recoverable');
+  });
+
   it('Finds the spent session through the binding wrapper', () => {
     expect(classifyRenewalFailure(asTheBindingDelivers(spent()), 'session-bound')).toBe('interactive');
   });

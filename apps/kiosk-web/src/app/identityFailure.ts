@@ -123,7 +123,18 @@ const SESSION_ENDED_DESCRIPTION = 'Token is not active';
 
 export type GrantKind = 'session-bound' | 'outlives-session';
 
+// What a provider answers a renewal without a refresh token: only a person can continue.
+const SIGN_IN_NEEDED_CODES: readonly string[] = ['login_required', 'interaction_required'];
+
+const needsSignIn = (cause: unknown): boolean => {
+  const code = codeOf(cause);
+  if (code === undefined) return false;
+
+  return (
+    SIGN_IN_NEEDED_CODES.includes(code) ||
+    (code === 'invalid_grant' && descriptionOf(cause) === SESSION_ENDED_DESCRIPTION)
+  );
+};
+
 export const classifyRenewalFailure = (cause: unknown, grant: GrantKind): IdentityFailureVerdict =>
-  grant === 'session-bound' && codeOf(cause) === 'invalid_grant' && descriptionOf(cause) === SESSION_ENDED_DESCRIPTION
-    ? 'interactive'
-    : classifyIdentityFailure(cause);
+  grant === 'session-bound' && needsSignIn(cause) ? 'interactive' : classifyIdentityFailure(cause);

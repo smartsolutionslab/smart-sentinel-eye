@@ -17,6 +17,7 @@ import {
   notAuthorized,
   outage,
   outlastTheCommitAndItsEffects,
+  reconnecting,
   redirected,
   refusal,
   refusalBody,
@@ -125,6 +126,58 @@ describe('What a refused renewal means for the screen', () => {
       expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
       expect(sessionExpiredHeading()).not.toBeInTheDocument();
       expect(notAuthorized()).not.toBeInTheDocument();
+    });
+  });
+
+  describe('A grant without a refresh token renews through the hidden frame', () => {
+    // The library's own frame needs a browser that loads it; this one answers as Keycloak does.
+    const answerTheFrameWith = (error: string) => {
+      const frames = (manager as unknown as { _iframeNavigator: { prepare: () => Promise<unknown> } })._iframeNavigator;
+      return vi.spyOn(frames, 'prepare').mockImplementation(() =>
+        Promise.resolve({
+          navigate: ({ state }: { state: string }) =>
+            Promise.resolve({ url: `http://localhost/?error=${error}&state=${encodeURIComponent(state)}` }),
+          close: () => undefined,
+        }),
+      );
+    };
+
+    const dropTheRefreshToken = async () => {
+      const user = await manager.getUser();
+      if (user === null) throw new Error('no grant was seeded');
+      user.refresh_token = undefined;
+      await manager.storeUser(user);
+    };
+
+    it.each(['login_required', 'interaction_required'])(
+      'A non-wall screen whose provider answers %s is sent to sign in once and does not keep reconnecting',
+      async (error) => {
+        await startRestart({ wall: false });
+        await dropTheRefreshToken();
+        const frame = answerTheFrameWith(error);
+        renderApp();
+
+        await settleOnAnOutcome();
+        await outlastTheCommitAndItsEffects();
+
+        expect(frame).toHaveBeenCalledTimes(1);
+        expect(signinRedirect).toHaveBeenCalledTimes(1);
+        expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
+        expect(reconnecting()).not.toBeInTheDocument();
+      },
+    );
+
+    it('A wall whose provider answers login_required keeps reconnecting', async () => {
+      await startRestart({ wall: true });
+      await dropTheRefreshToken();
+      answerTheFrameWith('login_required');
+      renderApp();
+
+      await settleOnAnOutcome();
+      await outlastTheCommitAndItsEffects();
+
+      expect(signinRedirect).not.toHaveBeenCalled();
+      expect(reconnecting()).toBeInTheDocument();
     });
   });
 
