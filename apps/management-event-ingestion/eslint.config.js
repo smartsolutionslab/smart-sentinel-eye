@@ -5,6 +5,7 @@ import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import prettier from 'eslint-config-prettier';
 import { frontendImportRules, NO_EXTENSION_PATTERN } from '../../eslint.frontend-imports.mjs';
+import { settleRule } from '../../eslint.settle-rule.mjs';
 
 export default [
   js.configs.recommended,
@@ -71,5 +72,6 @@ export default [
       ],
     },
   },
+  settleRule,
   prettier,
 ];
