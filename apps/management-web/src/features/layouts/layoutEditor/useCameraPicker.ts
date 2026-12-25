@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useListAllCameraChoicesQuery } from '@smart-sentinel-eye/shared/api/cameras.api';
-import { useDebouncedValue } from '@smart-sentinel-eye/shared/hooks';
+import { useDebouncedValue, useRereadOnOpen } from '@smart-sentinel-eye/shared/hooks';
 import { describeCameraFilter } from './describeCameraFilter';
 import { useKnownCameras } from './useKnownCameras';
 
@@ -24,12 +24,14 @@ export function useCameraPicker(open: boolean) {
   // The input keeps reading the raw state; only the query and the status read
   // the settled one, or the field would drop characters.
   const settledFilter = useDebouncedValue(cameraFilter.trim());
+  const camerasQuery = useListAllCameraChoicesQuery({ name: settledFilter || undefined });
   const {
     data: cameras,
     isLoading: camerasLoading,
     isFetching: camerasFetching,
     isError: camerasFailed,
-  } = useListAllCameraChoicesQuery({ name: settledFilter || undefined });
+  } = camerasQuery;
+  useRereadOnOpen(open, camerasQuery);
 
   const knownCameras = useKnownCameras(cameras);
 

@@ -102,3 +102,20 @@ export function useOpening(open: boolean): () => () => boolean {
     return () => openings.current === mine;
   };
 }
+
+/**
+ * Reads the lists a dialog offers again when it opens after they could not be read. The pages keep their dialogs
+ * mounted, so without this the failure stays until the operator leaves the page.
+ */
+export function useRereadOnOpen(
+  open: boolean,
+  ...lists: readonly { isError: boolean; refetch: () => unknown }[]
+): void {
+  const reread = useEffectEvent(() => {
+    for (const list of lists) if (list.isError) list.refetch();
+  });
+
+  useEffect(() => {
+    if (open) reread();
+  }, [open]);
+}

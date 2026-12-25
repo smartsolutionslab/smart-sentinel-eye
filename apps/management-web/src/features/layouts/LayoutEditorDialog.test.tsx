@@ -108,7 +108,7 @@ vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => 
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/cameras.api')>();
   return {
     ...actual,
-    useListAllCameraChoicesQuery: () => cameraChoices,
+    useListAllCameraChoicesQuery: () => ({ ...cameraChoices, refetch: vi.fn() }),
   };
 });
 
