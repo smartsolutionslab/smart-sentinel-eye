@@ -1,5 +1,4 @@
 import { useGetWallQuery, useSwitchWallSceneMutation, wallsApi } from '@smart-sentinel-eye/shared/api/walls.api';
-import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
@@ -10,6 +9,7 @@ import { useAuth } from 'react-oidc-context';
 import { useDispatch } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import type { AppDispatch } from '../../app/store';
+import { useLayoutName } from '../useLayoutName';
 
 /**
  * Spec 258 US1: an admin's Next/Show controls for one wall, and the
@@ -42,7 +42,6 @@ export function WallDetailPage() {
     refetch,
   } = useGetWallQuery(wallIdentifier, { skip: wallIdentifier === '' });
   const [switchWallScene, switchState] = useSwitchWallSceneMutation();
-  const { data: layoutsData } = useListLayoutsQuery('Published');
 
   // Same rationale as WallPage's own accessTokenRef (kiosk-web): a fresh
   // function each render would restart the hub-connect effect below on
@@ -115,8 +114,7 @@ export function WallDetailPage() {
     }
   }, [staleConflict, refetch]);
 
-  const nameFor = (layoutIdentifier: string): string =>
-    layoutsData?.published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
+  const nameFor = useLayoutName();
 
   if (isLoading) {
     return <p className="p-6 text-sm text-fg-muted">Loading…</p>;

@@ -10,7 +10,6 @@ import {
   type RuleState,
 } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
-import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Badge, type BadgeTone } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
@@ -25,6 +24,7 @@ import { useConfirmTarget } from '../useConfirmTarget';
 import { useFocusAfterStateAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { DryRunPanel } from './DryRunPanel';
+import { useLayoutName } from '../useLayoutName';
 
 const STATE_FILTERS: ReadonlyArray<{ label: string; value: RuleState | undefined }> = [
   { label: 'All', value: undefined },
@@ -76,9 +76,7 @@ export function RulesPage() {
   const wallName = (wallIdentifier: string): string =>
     wallsData?.find((wall) => wall.wallIdentifier === wallIdentifier)?.name ?? wallIdentifier;
 
-  const { data: layoutsData } = useListLayoutsQuery('Published');
-  const layoutName = (layoutIdentifier: string): string =>
-    layoutsData?.published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
+  const layoutName = useLayoutName();
 
   // Both of these used to discard their failure. With optimistic concurrency
   // live (ADR-0113) a refusal is routine, and a discarded one is worse than

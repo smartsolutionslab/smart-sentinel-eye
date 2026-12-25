@@ -3,7 +3,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
-import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { useClearOnClose, useFabChoice, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
 import { createRuleSchema, type CreateRuleInput } from '@smart-sentinel-eye/shared/api/rules.schema';
@@ -16,6 +15,7 @@ import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoi
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { FormErrorSummary } from '@smart-sentinel-eye/shared/ui/composites/FormErrorSummary';
 import { AelHelpPanel } from './AelHelpPanel';
+import { useLayoutName } from '../useLayoutName';
 
 export interface RuleDialogProps {
   open: boolean;
@@ -149,9 +149,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
           ? 'No walls in this fab'
           : 'Choose a wall…';
 
-  const { data: layoutsData } = useListLayoutsQuery('Published');
-  const layoutName = (layoutIdentifier: string): string =>
-    layoutsData?.published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
+  const layoutName = useLayoutName();
 
   const { data: overlaysData, isLoading: overlaysLoading, isError: overlaysError } = useListOverlaysQuery('Published');
   const overlayOptions: readonly SelectOption[] = (overlaysData?.published ?? []).map((overlay) => ({
