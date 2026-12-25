@@ -12,6 +12,10 @@ export interface OverlayColorFieldsProps {
   value: Pick<OverlayEditorValue, 'kind' | 'color'>;
   /** Fires once per accepted colour with the canonical upper-case `#RRGGBBAA`. */
   onCommit: (color: string) => void;
+  /** Every step of a drag on the opacity slider; `onCommit` when the host does not tell them apart. */
+  onOpacityChange?: (color: string) => void;
+  /** The drag, or the visit to the slider, is over. */
+  onOpacityEnd?: () => void;
   /** Reports whether the field is free of a refused value; false from a refusal until it is corrected or committed. */
   onValidityChange?: (valid: boolean) => void;
   readOnly?: boolean;
@@ -45,7 +49,14 @@ function alphaOf(color: string): number {
  * Colour for the selected element (spec 463, issue #3108): swatches, a hex field and an opacity
  * range. A Text label's opacity floor is the legibility minimum for its RGB; a shape has none.
  */
-export function OverlayColorFields({ value, onCommit, onValidityChange, readOnly = false }: OverlayColorFieldsProps) {
+export function OverlayColorFields({
+  value,
+  onCommit,
+  onOpacityChange = onCommit,
+  onOpacityEnd,
+  onValidityChange,
+  readOnly = false,
+}: OverlayColorFieldsProps) {
   const instanceId = useId();
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +69,7 @@ export function OverlayColorFields({ value, onCommit, onValidityChange, readOnly
   const current = (value.color ?? DEFAULT_OVERLAY_COLOR).toUpperCase();
   const minimumAlpha = value.kind === 'Text' ? parseInt(minimumTextAlpha(current.slice(1, 7)), 16) : 0;
 
-  function commit(candidate: string): void {
+  function commit(candidate: string, report = onCommit): void {
     const outcome = check(value.kind, candidate);
     if ('error' in outcome) {
       setError(outcome.error);
@@ -66,7 +77,7 @@ export function OverlayColorFields({ value, onCommit, onValidityChange, readOnly
     }
     setDraft(undefined);
     setError(null);
-    onCommit(outcome.color);
+    report(outcome.color);
   }
 
   function commitDraft(): void {
@@ -148,8 +159,10 @@ export function OverlayColorFields({ value, onCommit, onValidityChange, readOnly
           disabled={readOnly}
           onChange={(event) => {
             const alpha = Number(event.target.value).toString(16).toUpperCase().padStart(2, '0');
-            commit(`${current.slice(0, 7)}${alpha}`);
+            commit(`${current.slice(0, 7)}${alpha}`, onOpacityChange);
           }}
+          onPointerUp={onOpacityEnd}
+          onBlur={onOpacityEnd}
           className="w-full accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         />
       </div>

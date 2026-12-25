@@ -21,7 +21,7 @@ export const TEXT_IDLE_MS = 500;
  * commits under the same key absorb into one step, a commit under any other
  * key (or an `'atomic'` boundary) closes whatever run is open first.
  */
-export type RunKey = 'text' | 'fontSize' | `arrow:${'move' | 'resize'}:${'x' | 'y' | 'width' | 'height'}`;
+export type RunKey = 'text' | 'fontSize' | 'opacity' | `arrow:${'move' | 'resize'}:${'x' | 'y' | 'width' | 'height'}`;
 
 /**
  * How a `commit` relates to the undo stack (Decision 2 / FR-002–FR-005).
@@ -51,7 +51,7 @@ export interface UseOverlayEditHistoryResult<T extends OverlayEditorValue = Over
 // comment on `RunKey` and spec.md's "cannot share a rule, and the reason is
 // mechanical" paragraph.
 function isIdleRun(key: RunKey): boolean {
-  return key === 'text' || key === 'fontSize';
+  return key === 'text' || key === 'fontSize' || key === 'opacity';
 }
 
 /**

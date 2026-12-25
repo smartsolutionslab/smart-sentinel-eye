@@ -162,6 +162,8 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
     emitNormalized,
     canvasWidthPx,
     canvasHeightPx,
+    normalizedX: value.normalizedX,
+    normalizedY: value.normalizedY,
     normalizedWidth: value.normalizedWidth,
     normalizedHeight: value.normalizedHeight,
   });
@@ -350,6 +352,8 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
       <OverlayColorFields
         value={value}
         onCommit={handleColorCommit}
+        onOpacityChange={(color) => commit({ ...value, color }, { run: 'opacity' })}
+        onOpacityEnd={() => endRun('opacity')}
         onValidityChange={onColourValidityChange}
         readOnly={readOnly}
       />
