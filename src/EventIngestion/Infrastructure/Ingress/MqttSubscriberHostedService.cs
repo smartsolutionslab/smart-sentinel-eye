@@ -44,6 +44,7 @@ public sealed class MqttSubscriberHostedService(
     private CancellationTokenSource? loopCancellation;
     private Task? loop;
     private readonly ParseFailureRecorder parseFailures = new(scopeFactory, retry.Value, clock, logger);
+    private readonly CancellationTokenSource stopping = new();
 
     // Deliveries this process rejected without being able to name their plant
     // (FR-012). Interlocked because MQTTnet dispatches handlers concurrently.
@@ -82,8 +83,10 @@ public sealed class MqttSubscriberHostedService(
             return;
         }
 
-        var stopping = connection.Client;
-        stopping.ApplicationMessageReceivedAsync -= OnMessageReceived;
+        // The handler stays attached until the client is gone: detached, MQTTnet
+        // acknowledges what arrives, which tells the broker it was stored.
+        await stopping.CancelAsync();
+        var client = connection.Client;
 
         if (loopCancellation is not null)
         {
@@ -97,13 +100,14 @@ public sealed class MqttSubscriberHostedService(
             await loop;
         }
 
-        stopping.ConnectingAsync -= OnConnecting;
+        client.ConnectingAsync -= OnConnecting;
 
         await parseFailures.StopAsync();
 
-        await stopping.TryDisconnectAsync(
+        await client.TryDisconnectAsync(
             MqttClientDisconnectOptionsReason.NormalDisconnection, "shutting down");
-        stopping.Dispose();
+        client.ApplicationMessageReceivedAsync -= OnMessageReceived;
+        client.Dispose();
         loopCancellation?.Dispose();
 
         connection = null;
@@ -121,6 +125,7 @@ public sealed class MqttSubscriberHostedService(
         parseFailures.Dispose();
         loopCancellation?.Dispose();
         connection?.Client.Dispose();
+        stopping.Dispose();
     }
 
     // MQTTnet's event args carry no token, and a boundary must not be skipped.
@@ -135,6 +140,12 @@ public sealed class MqttSubscriberHostedService(
         // restart lost an event we had already claimed. The acknowledgement now
         // waits for the write and travels with the envelope.
         args.AutoAcknowledge = false;
+
+        // Declined: unacknowledged, the broker resends it on the next connection.
+        if (stopping.IsCancellationRequested)
+        {
+            return;
+        }
 
         var topic = args.ApplicationMessage.Topic;
         var body = Body(args.ApplicationMessage);
@@ -155,10 +166,17 @@ public sealed class MqttSubscriberHostedService(
         }
 
         // May block only on a full channel, which the broker's in-flight window
-        // normally prevents.
-        await channel.WriteAsync(
-            new IngestDelivery(result.Envelope, new MqttDeliveryCompletion(args)),
-            CancellationToken.None);
+        // normally prevents; stopping ends the wait so the disconnect is not held.
+        try
+        {
+            await channel.WriteAsync(
+                new IngestDelivery(result.Envelope, new MqttDeliveryCompletion(args)),
+                stopping.Token);
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            // Never stored, never acknowledged.
+        }
     }
 
     /// <summary>

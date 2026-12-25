@@ -86,6 +86,65 @@ public class MqttSubscriberAcknowledgementTests
         connection.Packets(Puback).Select(packet => packet.Identifier).ShouldBe([(ushort?)9], because);
     }
 
+    [Fact]
+    public async Task A_delivery_dispatched_while_stopping_is_declined_rather_than_acknowledged_unstored()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var harness = new Harness(
+            attempt => attempt == 1 ? HoldAsync(entered, release.Task) : Task.CompletedTask);
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var connection = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await connection.Subscribed.WaitAsync(Deadline);
+        await connection.PublishAsync(9, "fab/hamburg/plc/dev-2", "{not json"u8.ToArray());
+        await entered.Task.WaitAsync(Deadline);
+
+        var stopping = harness.Subscriber.StopAsync(CancellationToken.None);
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            await connection.PublishAsync(10, "fab/hamburg/plc/dev-3", ValidEvent());
+            await Task.Delay(TimeSpan.FromMilliseconds(300));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await stopping.WaitAsync(Deadline);
+        await connection.Ended.WaitAsync(Deadline);
+
+        var because = "a delivery dispatched while stopping was acknowledged although nothing stored it, "
+            + $"so the broker discarded its copy. Connection 1 received: {Describe(connection)}";
+        connection.Packets(Puback).Select(packet => packet.Identifier).ShouldBe([(ushort?)9], because);
+        harness.Channel.Written.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Stopping_does_not_wait_for_a_handler_blocked_on_a_full_channel()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var harness = new Harness(_ => Task.CompletedTask);
+        harness.Channel.OnWrite = async (_, cancellationToken) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var connection = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await connection.Subscribed.WaitAsync(Deadline);
+        await connection.PublishAsync(11, "fab/hamburg/plc/dev-4", ValidEvent());
+        await entered.Task.WaitAsync(Deadline);
+
+        await harness.Subscriber.StopAsync(CancellationToken.None).WaitAsync(Deadline);
+
+        connection.Packets(Puback).ShouldBeEmpty($"connection 1 received: {Describe(connection)}");
+    }
+
+    private static byte[] ValidEvent() =>
+        Encoding.UTF8.GetBytes(
+            $$$"""{"eventId":"{{{Guid.CreateVersion7()}}}","kind":"Motion","occurredAt":"2026-01-01T00:00:00Z","payload":{}}""");
+
     private static string Describe(BrokerConnection connection)
     {
         var packets = connection.Received.Select(
@@ -154,7 +213,7 @@ public class MqttSubscriberAcknowledgementTests
             });
             Subscriber = new MqttSubscriberHostedService(
                 new MosquittoConnectionFactory(mosquitto, tokens, NullLogger<MosquittoConnectionFactory>.Instance),
-                new RejectingChannel(),
+                Channel,
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 new SystemClock(),
                 mosquitto,
@@ -163,6 +222,8 @@ public class MqttSubscriberAcknowledgementTests
         }
 
         public LoopbackBroker Broker { get; }
+
+        public ScriptedChannel Channel { get; } = new();
 
         public Ledger Ledger { get; } = new();
 
@@ -179,13 +240,23 @@ public class MqttSubscriberAcknowledgementTests
         }
     }
 
-    /// <summary>Every well-formed delivery would be a different test; none is sent.</summary>
-    private sealed class RejectingChannel : IIngestChannel
+    /// <summary>Rejects every write unless a test scripts one, and counts the writes it was handed.</summary>
+    private sealed class ScriptedChannel : IIngestChannel
     {
+        private int written;
+
+        public Func<IngestDelivery, CancellationToken, ValueTask> OnWrite { get; set; } =
+            (_, _) => throw new InvalidOperationException("no well-formed delivery is expected in this test");
+
+        public int Written => Volatile.Read(ref written);
+
         public int CurrentDepth => 0;
 
-        public ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("no well-formed delivery is sent in these tests");
+        public async ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref written);
+            await OnWrite(delivery, cancellationToken);
+        }
 
         public Task<IReadOnlyList<IngestDelivery>> ReadBatchAsync(int maximum, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
