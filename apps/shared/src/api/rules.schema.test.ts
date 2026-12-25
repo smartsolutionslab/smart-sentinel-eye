@@ -177,14 +177,43 @@ describe('createRuleSchema — the lengths the server allows', () => {
     durationMs: 5000,
   };
 
-  it.each([
-    ['triggerSource', 16],
-    ['triggerKind', 128],
-  ])('Accepts a %s of %i characters and refuses a longer one', (field, limit) => {
-    const accepted = createRuleSchema.safeParse(baseRule({ ...highlight, [field]: 'a'.repeat(limit) }));
-    const refused = createRuleSchema.safeParse(baseRule({ ...highlight, [field]: 'a'.repeat(limit + 1) }));
+  it('Accepts a triggerKind of 128 characters and refuses a longer one', () => {
+    const accepted = createRuleSchema.safeParse(baseRule({ ...highlight, triggerKind: 'A'.repeat(128) }));
+    const refused = createRuleSchema.safeParse(baseRule({ ...highlight, triggerKind: 'A'.repeat(129) }));
 
     expect(accepted.success).toBe(true);
-    expect(issuePaths(refused)).toEqual([field]);
+    expect(issuePaths(refused)).toEqual(['triggerKind']);
   });
+});
+
+// The server stores any trigger, but matches it exactly against events that can only be named like this.
+describe('createRuleSchema — a trigger some event can match', () => {
+  const highlight = {
+    actionType: 'HighlightOverlay',
+    overlayIdentifier: '123e4567-e89b-12d3-a456-426614174000',
+    durationMs: 5000,
+  };
+
+  it.each(['plc', 'inference', 'manual', 'webhook', ' plc '])('Accepts the source "%s"', (triggerSource) => {
+    expect(createRuleSchema.safeParse(baseRule({ ...highlight, triggerSource })).success).toBe(true);
+  });
+
+  it.each(['PLC', 'mqtt', 'plc1'])('Refuses the source "%s", which no event has', (triggerSource) => {
+    const refused = createRuleSchema.safeParse(baseRule({ ...highlight, triggerSource }));
+
+    expect(issuePaths(refused)).toEqual(['triggerSource']);
+  });
+
+  it.each(['LineStop', 'A', 'Zone4Überlauf', 'PlcCycleStart'])('Accepts the kind "%s"', (triggerKind) => {
+    expect(createRuleSchema.safeParse(baseRule({ ...highlight, triggerKind })).success).toBe(true);
+  });
+
+  it.each(['line-stop', 'lineStop', 'Line Stop', 'Line_Stop', 'Überlauf', '4Line'])(
+    'Refuses the kind "%s", which no event has',
+    (triggerKind) => {
+      const refused = createRuleSchema.safeParse(baseRule({ ...highlight, triggerKind }));
+
+      expect(issuePaths(refused)).toEqual(['triggerKind']);
+    },
+  );
 });
