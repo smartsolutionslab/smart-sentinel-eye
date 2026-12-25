@@ -1,52 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { federation } from '@module-federation/vite';
+import { sharedSingletons } from '../shared/src/build/sharedSingletons.ts';
 
-// Mirrors apps/management-cameras/vite.config.ts line for line (issue #2780
-// decision record) — read at config-build time, not hand-copied, so a human
-// bump to one side without the other is caught by
-// scripts/singleton-versions.mjs's cross-package comparison.
-function readOwnDependencyVersion(dependencyName: string): string {
-  const manifest: { dependencies?: Record<string, string> } = JSON.parse(
-    readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8'),
-  );
-  const version = manifest.dependencies?.[dependencyName];
-  if (typeof version !== 'string') {
-    throw new Error(`"${dependencyName}" is missing from this package's own package.json dependencies`);
-  }
-  return version;
-}
-
-function readSharedPackageVersion(): string {
-  const manifest: { version: string } = JSON.parse(
-    readFileSync(fileURLToPath(new URL('../shared/package.json', import.meta.url)), 'utf8'),
-  );
-  return manifest.version;
-}
-
-const shared = {
-  react: { singleton: true, strictVersion: true, requiredVersion: readOwnDependencyVersion('react') },
-  'react-dom': { singleton: true, strictVersion: true, requiredVersion: readOwnDependencyVersion('react-dom') },
-  'react-router-dom': {
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: readOwnDependencyVersion('react-router-dom'),
-  },
-  'react-redux': { singleton: true, strictVersion: true, requiredVersion: readOwnDependencyVersion('react-redux') },
-  '@reduxjs/toolkit': {
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: readOwnDependencyVersion('@reduxjs/toolkit'),
-  },
-  'react-oidc-context': {
-    singleton: true,
-    strictVersion: true,
-    requiredVersion: readOwnDependencyVersion('react-oidc-context'),
-  },
-  '@smart-sentinel-eye/shared/': { singleton: true, strictVersion: true, requiredVersion: readSharedPackageVersion() },
-};
+const shared = sharedSingletons(import.meta.url);
 
 // Aspire injects backend service URLs as environment variables (ADR-0074).
 // Dev port 5177 is the next free one after 5173/5174/5175/5176 (issue #2780
