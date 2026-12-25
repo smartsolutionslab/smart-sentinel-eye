@@ -59,7 +59,7 @@ internal sealed class LayoutCompositionEndpointHost : IAsyncDisposable
                 It.IsAny<FabIdentifier>(),
                 It.IsAny<IReadOnlyList<CameraIdentifier>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
+            .ReturnsAsync(Option<IReadOnlyList<CameraIdentifier>>.Some([]));
         Walls
             .Setup(walls => walls.FindAsync(
                 It.IsAny<WallIdentifier>(),

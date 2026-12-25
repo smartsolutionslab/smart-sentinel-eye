@@ -1,5 +1,8 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Polly;
 using SmartSentinelEye.LayoutComposition.Application.Tiles;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.Shared.Kernel;
@@ -29,11 +32,11 @@ namespace SmartSentinelEye.LayoutComposition.Infrastructure.Cameras;
 /// travels.
 /// </para>
 /// </summary>
-public sealed class CameraCatalogFabGuard(HttpClient httpClient) : ICameraFabGuard
+public sealed class CameraCatalogFabGuard(HttpClient httpClient, ILogger<CameraCatalogFabGuard> logger) : ICameraFabGuard
 {
     private const int PageSize = 200;
 
-    public async Task<IReadOnlyList<CameraIdentifier>> CamerasOutsideFabAsync(
+    public async Task<Option<IReadOnlyList<CameraIdentifier>>> CamerasOutsideFabAsync(
         FabIdentifier fab,
         IReadOnlyList<CameraIdentifier> cameras,
         CancellationToken cancellationToken)
@@ -43,14 +46,36 @@ public sealed class CameraCatalogFabGuard(HttpClient httpClient) : ICameraFabGua
 
         if (cameras.Count == 0)
         {
-            return [];
+            return Answer([]);
         }
 
-        var inFab = await CamerasInFabAsync(fab, cancellationToken);
+        HashSet<Guid> inFab;
+        try
+        {
+            inFab = await CamerasInFabAsync(fab, cancellationToken);
+        }
+        catch (Exception ex) when (IsNoAnswer(ex))
+        {
+            logger.CameraCatalogGaveNoAnswer(ex, fab);
+            return Option<IReadOnlyList<CameraIdentifier>>.None;
+        }
 
         // Unknown and other-fab land here together, by construction (FR-015).
-        return [.. cameras.Where(camera => !inFab.Contains(camera.Value)).Distinct()];
+        return Answer([.. cameras.Where(camera => !inFab.Contains(camera.Value)).Distinct()]);
     }
+
+    // ExecutionRejectedException is how the resilience handler reports a timeout or an open circuit. Any other
+    // refusal, a 403 for one, would be the same after a retry and is not an outage.
+    private static bool IsNoAnswer(Exception exception) => exception switch
+    {
+        ExecutionRejectedException => true,
+        HttpRequestException { StatusCode: null or >= HttpStatusCode.InternalServerError } => true,
+        HttpRequestException { StatusCode: HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests } => true,
+        _ => false,
+    };
+
+    private static Option<IReadOnlyList<CameraIdentifier>> Answer(IReadOnlyList<CameraIdentifier> outside) =>
+        Option<IReadOnlyList<CameraIdentifier>>.Some(outside);
 
     private async Task<HashSet<Guid>> CamerasInFabAsync(
         FabIdentifier fab, CancellationToken cancellationToken)

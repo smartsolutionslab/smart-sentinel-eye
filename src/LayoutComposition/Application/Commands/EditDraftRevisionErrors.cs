@@ -42,6 +42,12 @@ public abstract record EditDraftRevisionError(string Code, string Message, HttpS
             $"These cameras are not available in fab '{Fab}': {string.Join(", ", Cameras)}.",
             HttpStatusCode.BadRequest);
 
+    public sealed record CamerasUnavailable()
+        : EditDraftRevisionError(
+            "LAYOUT_CAMERAS_UNAVAILABLE",
+            "The layout was not saved: its cameras could not be checked because the camera service did not answer. Try again shortly.",
+            HttpStatusCode.ServiceUnavailable);
+
     public sealed record GridEmpty()
         : EditDraftRevisionError(
             "LAYOUT_GRID_EMPTY",
@@ -108,6 +114,9 @@ public static class EditDraftRevisionFailures
 
     public static EditDraftRevisionError NotADraft(string fromState) =>
         new EditDraftRevisionError.NotADraft(fromState);
+
+    public static EditDraftRevisionError CamerasUnavailable() =>
+        new EditDraftRevisionError.CamerasUnavailable();
 
     public static EditDraftRevisionError GridEmpty() =>
         new EditDraftRevisionError.GridEmpty();

@@ -38,6 +38,12 @@ public abstract record CreateLayoutDraftError(string Code, string Message, HttpS
             $"These cameras are not available in fab '{Fab}': {string.Join(", ", Cameras)}.",
             HttpStatusCode.BadRequest);
 
+    public sealed record CamerasUnavailable()
+        : CreateLayoutDraftError(
+            "LAYOUT_CAMERAS_UNAVAILABLE",
+            "The layout was not saved: its cameras could not be checked because the camera service did not answer. Try again shortly.",
+            HttpStatusCode.ServiceUnavailable);
+
     public sealed record GridEmpty()
         : CreateLayoutDraftError(
             "LAYOUT_GRID_EMPTY",
@@ -87,6 +93,9 @@ public static class CreateLayoutDraftFailures
 
     public static CreateLayoutDraftError TileCameraOutsideFab(string fab, IReadOnlyList<Guid> cameras) =>
         new CreateLayoutDraftError.TileCameraOutsideFab(fab, cameras);
+
+    public static CreateLayoutDraftError CamerasUnavailable() =>
+        new CreateLayoutDraftError.CamerasUnavailable();
 
     public static CreateLayoutDraftError GridEmpty() =>
         new CreateLayoutDraftError.GridEmpty();

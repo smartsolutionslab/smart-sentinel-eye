@@ -47,6 +47,7 @@ public class LayoutCompositionRouteTableCharacterisationTests
           produces 409 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           produces 403 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           produces 422 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
+          produces 503 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           other Microsoft.AspNetCore.Routing.RouteEndpointBuilder+RouteDiagnosticsMetadata
         /layouts/{layoutIdentifier:guid}
           handler GetOne(layoutIdentifier: System.Guid [], response: Microsoft.AspNetCore.Http.HttpResponse [], handler: SmartSentinelEye.LayoutComposition.Application.Queries.Handlers.GetLayoutQueryHandler [FromServicesAttribute], fabGuard: SmartSentinelEye.ServiceDefaults.Authorization.IFabAuthorizationGuard [FromServicesAttribute], user: System.Security.Claims.ClaimsPrincipal [], cancellationToken: System.Threading.CancellationToken [], fabId: System.String = '' [FromQueryAttribute,OptionalAttribute])
@@ -140,6 +141,7 @@ public class LayoutCompositionRouteTableCharacterisationTests
           produces 400 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           produces 428 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           produces 403 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
+          produces 503 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           other Microsoft.AspNetCore.Routing.RouteEndpointBuilder+RouteDiagnosticsMetadata
         /layouts/{layoutIdentifier:guid}/revisions/{revisionNumber:int}/revert
           handler Revert(layoutIdentifier: System.Guid [], revisionNumber: System.Int32 [], request: Microsoft.AspNetCore.Http.HttpRequest [], handler: SmartSentinelEye.LayoutComposition.Application.Commands.Handlers.RevertRevisionCommandHandler [FromServicesAttribute], fabGuard: SmartSentinelEye.ServiceDefaults.Authorization.IFabAuthorizationGuard [FromServicesAttribute], user: System.Security.Claims.ClaimsPrincipal [], cancellationToken: System.Threading.CancellationToken [])

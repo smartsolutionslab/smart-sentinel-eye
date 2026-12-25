@@ -1,4 +1,5 @@
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.LayoutComposition.Application.Tiles;
 
@@ -31,8 +32,12 @@ public interface ICameraFabGuard
     /// would make FR-014 bypassable by naming an identifier that resolves to
     /// nothing.
     /// </para>
+    ///
+    /// <para>
+    /// <c>None</c> means CameraCatalog gave no answer, so nothing is known about any of the cameras.
+    /// </para>
     /// </summary>
-    Task<IReadOnlyList<CameraIdentifier>> CamerasOutsideFabAsync(
+    Task<Option<IReadOnlyList<CameraIdentifier>>> CamerasOutsideFabAsync(
         FabIdentifier fab,
         IReadOnlyList<CameraIdentifier> cameras,
         CancellationToken cancellationToken);
