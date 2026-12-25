@@ -600,6 +600,84 @@ describe('A renewal whose answer never completes', () => {
   );
 });
 
+describe('A first sign-in whose code exchange timed out', () => {
+  const timeout = () => Object.assign(new Error('Timed out in fetchWithTimeout'), { name: 'ErrorTimeout' });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks for sign-in once instead of starting a ladder that has no grant to renew', async () => {
+    const auth = authWith({ error: timeout() } as unknown as Partial<AuthContextProps>);
+
+    const { result } = renderHook(() => useSessionExpiry(auth));
+
+    await waitFor(() => expect(auth.signinRedirect).toHaveBeenCalledTimes(1));
+    expect(result.current.identityFailure).toBeUndefined();
+    expect(auth.signinSilent).not.toHaveBeenCalled();
+  });
+
+  it('shows the expired screen while the loop guard is fresh instead of redirecting again', async () => {
+    window.sessionStorage.setItem('sse.auth.redirectGuard', String(Date.now()));
+    const auth = authWith({ error: timeout() } as unknown as Partial<AuthContextProps>);
+
+    const { result } = renderHook(() => useSessionExpiry(auth));
+
+    await waitFor(() => expect(result.current.sessionExpired).toBe(true));
+    expect(auth.signinRedirect).not.toHaveBeenCalled();
+  });
+
+  it('stays recoverable for a screen that signed in before, even when the provider holds no user yet', async () => {
+    window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+    const auth = authWith({ error: timeout() } as unknown as Partial<AuthContextProps>);
+
+    const { result } = renderHook(() => useSessionExpiry(auth));
+
+    await waitFor(() => expect(result.current.identityFailure).toBe('recoverable'));
+    expect(auth.signinRedirect).not.toHaveBeenCalled();
+  });
+
+  it('shows the sign-in screen when the redirect itself rejects, and does not wait on a redirect that never happened', async () => {
+    const auth = authWith({
+      error: timeout(),
+      signinRedirect: vi.fn(() => Promise.reject(new Error('discovery timed out'))),
+    } as unknown as Partial<AuthContextProps>);
+
+    const { result } = renderHook(() => useSessionExpiry(auth));
+
+    await waitFor(() => expect(result.current.sessionExpired).toBe(true));
+  });
+
+  it('shows the sign-in screen when the binding reports the redirect failed', async () => {
+    const auth = authWith({ error: timeout() } as unknown as Partial<AuthContextProps>);
+    const { result, rerender } = renderHook(({ current }) => useSessionExpiry(current), {
+      initialProps: { current: auth },
+    });
+    await waitFor(() => expect(auth.signinRedirect).toHaveBeenCalledTimes(1));
+
+    const failed = Object.assign(new Error('discovery timed out'), { name: 'ErrorTimeout', source: 'signinRedirect' });
+    rerender({ current: authWith({ error: failed } as unknown as Partial<AuthContextProps>) });
+
+    await waitFor(() => expect(result.current.sessionExpired).toBe(true));
+  });
+
+  it('still treats a timeout as recoverable when a grant is stored', async () => {
+    const auth = authWith({
+      error: timeout(),
+      user: { access_token: 'old', refresh_token: 'r', expired: true },
+    } as unknown as Partial<AuthContextProps>);
+
+    const { result } = renderHook(() => useSessionExpiry(auth));
+
+    await waitFor(() => expect(result.current.identityFailure).toBe('recoverable'));
+    expect(auth.signinRedirect).not.toHaveBeenCalled();
+  });
+});
+
 interface Held {
   resolve: (value: unknown) => void;
   reject: (reason: unknown) => void;
