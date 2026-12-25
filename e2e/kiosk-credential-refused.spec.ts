@@ -26,7 +26,6 @@ const TOKEN_ENDPOINT = '**/protocol/openid-connect/token';
 async function openTheLiveWall(page: Page): Promise<void> {
   const wall = readLiveVideoWall();
   await page.getByRole('listitem').filter({ hasText: wall.layoutName }).getByRole('button').click();
-  await expect(page.getByTestId('layout-grid')).toBeVisible();
 }
 
 test.describe('The wall knows its own credential (spec 439)', () => {
@@ -53,6 +52,7 @@ test.describe('The wall knows its own credential (spec 439)', () => {
 
     await openTheLiveWall(page);
 
+    await expect(page.getByTestId('layout-grid')).toBeVisible();
     await expect(page.getByText('Access refused').first()).toBeVisible({ timeout: 60_000 });
     expect(unauthorized, 'the 401 interception must actually have fired').toBe(1);
     expect(forbidden, 'the 403 interception must actually have fired').toBeGreaterThan(0);
@@ -89,6 +89,7 @@ test.describe('The wall knows its own credential (spec 439)', () => {
 
     await openTheLiveWall(page);
 
+    // The grid is not waited for: the refusal takes it down again, often before a first look finds it.
     await expect(page.getByTestId('identity-not-authorized')).toBeVisible({ timeout: 60_000 });
     expect(readRefusals, 'the 401 interception must actually have fired').toBeGreaterThan(0);
     expect(tokenCalls, 'the renewal reached the provider').toBeGreaterThan(0);
