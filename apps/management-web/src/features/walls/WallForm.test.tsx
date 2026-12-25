@@ -100,6 +100,30 @@ describe('WallForm', () => {
     expect(createWallMock).not.toHaveBeenCalled();
   });
 
+  it('Lets the operator take back a chosen scene that is no longer published', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderForm();
+    await user.type(screen.getByLabelText(/name/i), 'Line 3 rotation');
+    for (const name of [/layout a/i, /layout b/i, /layout c/i]) {
+      await user.click(screen.getByRole('checkbox', { name }));
+    }
+
+    listLayoutsMock.mockReturnValue({
+      data: { chains: [], published: [publishedLayout('a', 'Layout A'), publishedLayout('b', 'Layout B')] },
+      isLoading: false,
+    });
+    rerender(
+      <Provider store={store}>
+        <WallForm />
+      </Provider>,
+    );
+    await user.click(screen.getByRole('checkbox', { name: /no longer published/i }));
+
+    expect(screen.queryByRole('checkbox', { name: /no longer published/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /save/i }));
+    expect(createWallMock).toHaveBeenCalledWith(expect.objectContaining({ scenes: ['a', 'b'] }));
+  });
+
   it('Refuses to submit a blank name', async () => {
     const user = userEvent.setup();
     renderForm();

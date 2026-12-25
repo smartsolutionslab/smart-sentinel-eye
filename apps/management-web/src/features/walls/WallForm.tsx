@@ -2,20 +2,21 @@ import { useFabChoice, useOpening, useSubmitGuard } from '@smart-sentinel-eye/sh
 import { useCreateWallMutation, type CreateWallInput } from '@smart-sentinel-eye/shared/api/walls.api';
 import { createWallSchema, MIN_SCENES } from '@smart-sentinel-eye/shared/api/walls.schema';
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
-import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
+import { problemCode, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import type { PublishedLayout } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useLayoutName } from '../useLayoutName';
 
 export interface WallFormProps {
   /** Called with the new wall's identifier once creation succeeds. */
   onSaved?: (wallIdentifier: string) => void;
 }
+
+const SCENE_LEFT = new Set(['WALL_SCENE_NOT_FOUND', 'WALL_SCENE_NOT_PUBLISHED']);
 
 const EMPTY: CreateWallInput = { name: '', scenes: [] };
 
@@ -34,7 +35,13 @@ export function WallForm({ onSaved }: WallFormProps) {
 
   // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
   const fabChoice = useFabChoice(true, 'Choose which fab this wall belongs to.');
-  const { data, isLoading: layoutsLoading, isError: layoutsFailed } = useListLayoutsQuery('Published');
+  // The walls page behind the dialog keeps this list cached, so each opening has to ask again.
+  const {
+    data,
+    isLoading: layoutsLoading,
+    isError: layoutsFailed,
+    refetch: rereadLayouts,
+  } = useListLayoutsQuery('Published', { refetchOnMountOrArgChange: true });
   const published = data?.published ?? [];
   const nameFor = useLayoutName();
 
@@ -58,6 +65,14 @@ export function WallForm({ onSaved }: WallFormProps) {
   // react-hook-form's watch() is opaque to React Compiler (see RuleDialog.tsx).
   // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const scenes = watch('scenes');
+
+  // A scene unpublished after it was picked keeps its box: the server refuses the wall until it is taken back.
+  const choices = [
+    ...published,
+    ...scenes
+      .filter((scene) => !published.some((layout) => layout.layoutIdentifier === scene))
+      .map((scene) => ({ layoutIdentifier: scene, name: `${nameFor(scene)} (no longer published)` })),
+  ];
 
   const toggleScene = (layoutIdentifier: string, checked: boolean): void => {
     const next = checked ? [...scenes, layoutIdentifier] : scenes.filter((selected) => selected !== layoutIdentifier);
@@ -89,6 +104,7 @@ export function WallForm({ onSaved }: WallFormProps) {
       fabChoice.clear();
       onSaved?.(result.data);
     }
+    if ('error' in result && SCENE_LEFT.has(problemCode(result.error) ?? '')) void rereadLayouts();
   });
 
   const backendError = problemDetail(error, 'Could not save the wall. Try again.');
@@ -115,14 +131,14 @@ export function WallForm({ onSaved }: WallFormProps) {
         {data !== undefined && published.length < MIN_SCENES && (
           <p className="text-sm text-fg-muted">Publish at least two layouts before creating a wall.</p>
         )}
-        {published.map((layout: PublishedLayout) => (
-          <label key={layout.layoutIdentifier} className="flex items-center gap-2 text-sm text-fg-primary">
+        {choices.map(({ layoutIdentifier, name }) => (
+          <label key={layoutIdentifier} className="flex items-center gap-2 text-sm text-fg-primary">
             <input
               type="checkbox"
-              checked={scenes.includes(layout.layoutIdentifier)}
-              onChange={(event) => toggleScene(layout.layoutIdentifier, event.target.checked)}
+              checked={scenes.includes(layoutIdentifier)}
+              onChange={(event) => toggleScene(layoutIdentifier, event.target.checked)}
             />
-            {layout.name}
+            {name}
           </label>
         ))}
         {errors.scenes?.message !== undefined && (
