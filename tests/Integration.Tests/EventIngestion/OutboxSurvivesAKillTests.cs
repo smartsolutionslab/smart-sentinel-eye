@@ -43,17 +43,18 @@ public class OutboxSurvivesAKillTests(AspireFixture aspire, ITestOutputHelper ou
 {
     private const string OutboxSchema = "wolverine_event_ingestion";
     private const string Broker = "rabbitmq";
+    private const string Service = "event-ingestion";
     private const string Announcement = "WebhookIntegrationRevokedV1";
 
     [Fact]
     public async Task A_revocation_committed_while_the_broker_is_down_is_delivered_after_a_restart_and_the_broker_returning()
     {
-        using var client = await aspire.CreateAdminClientAsync("event-ingestion");
+        using var client = await aspire.CreateAdminClientAsync(Service);
         var name = $"kill-{Guid.NewGuid():N}"[..24];
 
         try
         {
-            await StopBrokerAsync();
+            await StopAsync(Broker);
 
             var created = await client.PostAsJsonAsync(
                 "/webhook-integrations",
@@ -71,17 +72,16 @@ public class OutboxSurvivesAKillTests(AspireFixture aspire, ITestOutputHelper ou
 
             // Deliberately not draining first: the question is what happens to announcements that
             // are committed and not yet released.
-            // event-ingestion waits for the broker (AppHost WaitFor), so it cannot report healthy
-            // until the broker is back: restart without the health wait, return the broker, then wait.
-            await RestartAsync("event-ingestion", awaitHealthy: false);
-            output.WriteLine("restarted event-ingestion");
-
-            await StartBrokerAsync();
-            await WaitForHealthyAsync("event-ingestion");
+            // Stopped while the broker is down and started once it is back: event-ingestion waits for the
+            // broker (AppHost WaitFor), and Aspire fails a start whose dependency is stopped.
+            await StopAsync(Service);
+            output.WriteLine($"stopped {Service} with the announcement pending");
         }
         finally
         {
-            await StartBrokerAsync();
+            // Both are shared by every other test in the collection, so both come back whatever happened.
+            await StartAsync(Broker);
+            await StartAsync(Service);
         }
 
         var pending = await DrainedAsync(TimeSpan.FromMinutes(2));
@@ -110,53 +110,23 @@ public class OutboxSurvivesAKillTests(AspireFixture aspire, ITestOutputHelper ou
         revoked.StatusCode.ShouldBe(HttpStatusCode.OK, await revoked.Content.ReadAsStringAsync());
     }
 
-    private async Task StopBrokerAsync()
+    private async Task StopAsync(string resourceName)
     {
         var commands = aspire.App.Services.GetRequiredService<ResourceCommandService>();
         var stopped = await commands.ExecuteCommandAsync(
-            Broker, KnownResourceCommands.StopCommand, CancellationToken.None);
-        stopped.Success.ShouldBeTrue($"could not stop {Broker}: {stopped.Message}");
+            resourceName, KnownResourceCommands.StopCommand, CancellationToken.None);
+        stopped.Success.ShouldBeTrue($"could not stop {resourceName}: {stopped.Message}");
     }
 
     /// <summary>
     /// Idempotent on a running resource, so it is both the intended second half and the repair after
-    /// a stop that failed: the broker is shared by every other test in the collection.
+    /// a stop that failed.
     /// </summary>
-    private async Task StartBrokerAsync()
+    private async Task StartAsync(string resourceName)
     {
         var commands = aspire.App.Services.GetRequiredService<ResourceCommandService>();
-        await commands.ExecuteCommandAsync(Broker, KnownResourceCommands.StartCommand, CancellationToken.None);
-        await WaitForHealthyAsync(Broker);
-    }
-
-    /// <summary>
-    /// Restarts, and leaves the resource running whatever happens. Spec 020
-    /// learned this the expensive way: without the finally, a restart that fails
-    /// on the runner leaves the service down and every later test in the
-    /// collection fails with an unrelated socket error, burying whichever one
-    /// actually found something.
-    /// </summary>
-    private async Task RestartAsync(string resourceName, bool awaitHealthy = true)
-    {
-        var commands =
-            aspire.App.Services.GetRequiredService<ResourceCommandService>();
-
-        try
-        {
-            var result = await commands.ExecuteCommandAsync(
-                resourceName, KnownResourceCommands.RestartCommand, CancellationToken.None);
-            result.Success.ShouldBeTrue($"could not restart {resourceName}: {result.Message}");
-        }
-        finally
-        {
-            await commands.ExecuteCommandAsync(
-                resourceName, KnownResourceCommands.StartCommand, CancellationToken.None);
-
-            if (awaitHealthy)
-            {
-                await WaitForHealthyAsync(resourceName);
-            }
-        }
+        await commands.ExecuteCommandAsync(resourceName, KnownResourceCommands.StartCommand, CancellationToken.None);
+        await WaitForHealthyAsync(resourceName);
     }
 
     /// <summary>
