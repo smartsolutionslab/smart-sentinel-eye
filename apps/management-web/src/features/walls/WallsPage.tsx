@@ -1,11 +1,11 @@
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
-import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { type ComponentRef, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WallForm } from './WallForm';
+import { useLayoutName } from '../useLayoutName';
 
 /**
  * Spec 258 US1: lists every wall in the operator's fabs and offers "New
@@ -19,10 +19,8 @@ export function WallsPage() {
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
   const { data, isLoading, isFetching, error, refetch } = useListWallsQuery();
-  const { data: layoutsData } = useListLayoutsQuery('Published');
 
-  const nameFor = (layoutIdentifier: string): string =>
-    layoutsData?.published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
+  const nameFor = useLayoutName();
 
   const walls = data ?? [];
 

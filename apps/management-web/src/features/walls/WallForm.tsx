@@ -10,6 +10,7 @@ import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import type { PublishedLayout } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { useLayoutName } from '../useLayoutName';
 
 export interface WallFormProps {
   /** Called with the new wall's identifier once creation succeeds. */
@@ -35,8 +36,7 @@ export function WallForm({ onSaved }: WallFormProps) {
   const fabChoice = useFabChoice(true, 'Choose which fab this wall belongs to.');
   const { data, isLoading: layoutsLoading, isError: layoutsFailed } = useListLayoutsQuery('Published');
   const published = data?.published ?? [];
-  const nameFor = (layoutIdentifier: string): string =>
-    published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
+  const nameFor = useLayoutName();
 
   const {
     register,
