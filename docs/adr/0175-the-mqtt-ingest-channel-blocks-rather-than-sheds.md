@@ -39,6 +39,14 @@ keepalive and forcing a reconnect, which is not free
 this); and the wait itself is currently invisible — `CurrentDepth` is
 exposed as a gauge, blocking duration is not.
 
+**Correction, 2026-12-26** (issue 3384; the decision below is unchanged). On the MQTT path the channel no
+longer holds the subscriber in normal operation. Since spec 020 the MQTT handler is the channel's only
+writer, and the channel holds only deliveries that are not acknowledged yet: at most
+`max_inflight_messages` (2,000), which is below its capacity of 5,000. `Wait` is therefore reachable only
+after repeated reconnects during a stall, and the blocked-duration signal asked for below stays silent on
+this path. The back-pressure that applies in practice is the broker's in-flight window and its queue
+(spec 513).
+
 ## Decision
 
 **Keep `FullMode = BoundedChannelFullMode.Wait`.** The ordering
