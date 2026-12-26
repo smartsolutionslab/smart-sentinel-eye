@@ -60,21 +60,18 @@ describe('A verdict is final, logged by its cause and acted on once', () => {
         await expect(renewSession()).resolves.toBeUndefined();
         await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
 
+        const requestsWhenRefused = requests();
+
         answers.token = outage;
         await expect(renewSession()).resolves.toBeUndefined();
-        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
 
-        // Delivered through the gateway's renewal: the ladder never starts on a refused screen.
         answers.token = refusal(SESSION_ENDED);
         await expect(renewSession()).resolves.toBeUndefined();
-        await waitFor(
-          () => expect(redirected() || verdictsLogged().includes('renewal→interactive')).toBe(true),
-          LADDER,
-        );
         await outlastTheCommitAndItsEffects();
 
         expect(signinRedirect).not.toHaveBeenCalled();
         expect(transitions()).not.toContain('expired→redirecting');
+        expect(requests()).toBe(requestsWhenRefused);
         expect(notAuthorized()).toBeInTheDocument();
       },
       TEST_TIMEOUT,
@@ -95,10 +92,10 @@ describe('A verdict is final, logged by its cause and acted on once', () => {
         await screen.findByTestId('identity-not-authorized', undefined, SETTLE);
         const mountsWhenRefused = wall.mounted;
 
+        const requestsAfterLater = requests();
+
         answers.token = later;
         await expect(renewSession()).resolves.toBeUndefined();
-        await waitFor(() => expect(verdictsLogged()).toContain('renewal→recoverable'), SETTLE);
-        const requestsAfterLater = requests();
 
         answers.token = revokedClient;
         await outlast(delayForAttemptMs(1, () => 0.5) + COMMIT_MARGIN_MS + 1_000);

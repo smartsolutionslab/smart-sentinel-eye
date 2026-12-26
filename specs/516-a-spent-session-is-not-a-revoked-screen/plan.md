@@ -1506,3 +1506,6 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
 ## Complexity Tracking
 
 None.
+
+
+**Amendment 2026-12-26 (#3446):** option (b) is superseded. A refused screen sends Keycloak nothing more: the registered renewer answers `undefined` without a request while the verdict is refused (plan §2l, now built). R12 and R13 were rewritten accordingly. The A3 note on `Session not active` is unchanged until #3451.
