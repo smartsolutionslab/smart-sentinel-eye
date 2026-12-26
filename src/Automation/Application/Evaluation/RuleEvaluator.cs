@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Automation.Application.Ael;
+using SmartSentinelEye.Automation.Application.DTOs;
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -13,8 +14,8 @@ namespace SmartSentinelEye.Automation.Application.Evaluation;
 /// SystemVariable).
 ///
 /// <para>
-/// Runtime errors during predicate / action evaluation are logged
-/// and skipped per rule — one bad rule does not stop the loop
+/// On the live path, runtime errors during predicate / action evaluation
+/// are logged and skipped per rule — one bad rule does not stop the loop
 /// (spec NFR-005 replay-safety + Karpathy guideline §6 trust-
 /// boundary).
 /// </para>
@@ -49,6 +50,28 @@ public sealed class RuleEvaluator(
         }
         return effects;
     }
+
+    public DryRunResultDto EvaluateSingle(Rule rule, EvaluationContext context)
+    {
+        var compiled = CompiledRule.From(rule);
+        if (!Matches(compiled, context))
+        {
+            return DryRunResultMappings.NoMatch();
+        }
+
+        // Only SetVariableValue produces a value; HighlightOverlay and
+        // SwitchWallScene match but have nothing to evaluate.
+        var evaluated = compiled.CompiledValueExpression is null
+            ? null
+            : AelInterpreter.Evaluate(compiled.CompiledValueExpression, context).ToWireString();
+
+        return DryRunResultMappings.Matched(evaluated);
+    }
+
+    // A non-boolean result does not match. Shared so that a dry run cannot
+    // disagree with the live path.
+    private static bool Matches(CompiledRule rule, EvaluationContext context) =>
+        AelInterpreter.Evaluate(rule.CompiledPredicate, context) is AelValue.BoolValue { Value: true };
 
     private void AddEffect(CompiledRule rule, EvaluationContext context, List<RuleActionEffect> effects)
     {
@@ -88,8 +111,7 @@ public sealed class RuleEvaluator(
     {
         try
         {
-            var result = AelInterpreter.Evaluate(rule.CompiledPredicate, context);
-            return result is AelValue.BoolValue { Value: true };
+            return Matches(rule, context);
         }
         // Not an enumerated list of exception types — that list missed
         // FormatException (#2427) and OverflowException. This guards one pure

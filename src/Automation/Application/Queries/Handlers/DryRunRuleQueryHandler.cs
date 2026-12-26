@@ -12,13 +12,16 @@ using SmartSentinelEye.Shared.Kernel;
 namespace SmartSentinelEye.Automation.Application.Queries.Handlers;
 
 /// <summary>
-/// Compiles the stored rule and evaluates it against a caller-supplied sample
+/// Has the rule engine try the stored rule against a caller-supplied sample
 /// event. Deliberately bypasses <c>IRuleCache</c> and goes to the rule as
 /// persisted, so a Draft rule — which is never in the cache — can be tried
 /// before it is published. Nothing is written and no integration event is
 /// raised.
 /// </summary>
-public sealed class DryRunRuleQueryHandler(IRuleQuerySource rules, ILogger<DryRunRuleQueryHandler> logger)
+public sealed class DryRunRuleQueryHandler(
+    IRuleQuerySource rules,
+    IRuleEngine engine,
+    ILogger<DryRunRuleQueryHandler> logger)
     : IQueryHandler<DryRunRuleQuery, Result<DryRunResultDto, DryRunRuleError>>
 {
     public async Task<Result<DryRunResultDto, DryRunRuleError>> HandleAsync(
@@ -138,7 +141,7 @@ public sealed class DryRunRuleQueryHandler(IRuleQuerySource rules, ILogger<DryRu
 
             try
             {
-                return EvaluateCompiled(rule, context);
+                return Success(engine.EvaluateSingle(rule, context));
             }
             // Widened to match RuleEvaluator's filter: a dry run that disagreed
             // with the live pipeline would be worse than no dry run at all, and
@@ -159,27 +162,5 @@ public sealed class DryRunRuleQueryHandler(IRuleQuerySource rules, ILogger<DryRu
                 return Failure(DryRunRuleFailures.EvaluationFailed(reason));
             }
         }
-    }
-
-    private static Result<DryRunResultDto, DryRunRuleError> EvaluateCompiled(Rule rule, EvaluationContext context)
-    {
-        var compiled = CompiledRule.From(rule);
-        var verdict = AelInterpreter.Evaluate(compiled.CompiledPredicate, context);
-
-        // Same truthiness rule as RuleEvaluator — a non-boolean result
-        // does NOT match. A dry run that disagreed with the live
-        // pipeline would be worse than no dry run at all.
-        if (verdict is not AelValue.BoolValue { Value: true })
-        {
-            return Success(DryRunResultMappings.NoMatch());
-        }
-
-        // Only SetVariableValue produces a value; HighlightOverlay and
-        // SwitchWallScene match but have nothing to evaluate.
-        var evaluated = compiled.CompiledValueExpression is null
-            ? null
-            : AelInterpreter.Evaluate(compiled.CompiledValueExpression, context).ToWireString();
-
-        return Success(DryRunResultMappings.Matched(evaluated));
     }
 }

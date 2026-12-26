@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using SmartSentinelEye.Automation.Application.Ael;
+using SmartSentinelEye.Automation.Application.DTOs;
 using SmartSentinelEye.Automation.Application.Evaluation;
 using SmartSentinelEye.Automation.Application.EventHandlers;
 using SmartSentinelEye.Automation.Application.Tests.Fakes;
@@ -45,5 +46,8 @@ public class FabEventIngestedV1HandlerRuleEngineTests
     {
         public IReadOnlyList<RuleActionEffect> Evaluate(
             FabIdentifier fab, string triggerSource, string triggerKind, EvaluationContext context) => [effect];
+
+        public DryRunResultDto EvaluateSingle(Rule rule, EvaluationContext context) =>
+            throw new NotSupportedException();
     }
 }

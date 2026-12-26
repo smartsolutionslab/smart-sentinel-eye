@@ -8,7 +8,8 @@
 > now catches every evaluation failure, not the narrower set described. The
 > substitution proof (§6 step 5, T109) is a handler test with a stub engine: the
 > integration fixture runs services as separate processes, so no stub can be
-> registered into them. US2 is not built here.
+> registered into them. US2 is built too: the dry run decides through
+> `IRuleEngine.EvaluateSingle`, so the §3 description of a second path is past.
 
 **Created**: 2026-09-09
 
