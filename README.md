@@ -385,7 +385,15 @@ API uses to mint kiosk + device clients on demand.
    `http://localhost:5173`, click **Sign in**, and authenticate as
    `admin@munich.test` / `Saffron-Glacier-Tundra-71`. The JWT carries
    `groups: ["/fabs/munich"]` + every `sse.*.write` scope.
-3. **Enroll a kiosk** (admin, `sse.identity.kiosks.write`):
+3. **Enroll a kiosk** (admin, `sse.identity.kiosks.write`). Enrolment is
+   **off by default**, because nothing consumes the secret it reveals, and
+   answers `409 KIOSK_ENROLMENT_DISABLED` until the deployment switches it
+   on. To try it locally, add
+   `"Identity": { "KioskEnrolment": { "Enabled": true } }` to
+   `src/Identity/Api/appsettings.Development.json` (or set
+   `Identity__KioskEnrolment__Enabled=true` for the `identity` service) and
+   restart `identity`; do not commit the change. Listing and disabling
+   kiosks work either way.
    ```bash
    curl -X POST 'http://localhost:5046/kiosks/enroll?fabId=munich' \
      -H 'Authorization: Bearer <admin-token>' \

@@ -1287,6 +1287,8 @@ resource identity : DotnetProjectResource
   [45] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
   [46] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
   [47] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+  [48] EnvironmentAnnotation {  }
+      env Identity__KioskEnrolment__Enabled="true"
 resource identity-rebuilder : ProjectRebuilderResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
   [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/Identity/Api", WorkingDirectoryExplicitlySet=False }
