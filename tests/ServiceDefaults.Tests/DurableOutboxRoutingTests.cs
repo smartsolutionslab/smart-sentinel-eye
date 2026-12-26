@@ -12,8 +12,8 @@ namespace SmartSentinelEye.ServiceDefaults.Tests;
 
 /// <summary>
 /// ADR-0185 decision 1. <c>AddWolverineForContext</c> takes a list of message types
-/// whose RabbitMQ sender is durable; every other type keeps the Inline sender, and the in-process
-/// local queue is untouched.
+/// whose RabbitMQ sender is durable; every other type keeps the Inline sender. A type
+/// this context also handles comes back through the broker, not through an in-process queue.
 ///
 /// <para>
 /// <b>How this runs without Docker</b> (plan R1): <see cref="WolverineOptions.StubAllExternalTransports"/>
@@ -24,7 +24,7 @@ namespace SmartSentinelEye.ServiceDefaults.Tests;
 ///
 /// <para>
 /// <b>Phase 4a (ADR-0144), red first.</b> The facts below that say a type is durable fail until
-/// phase 4b wires <c>durableOutboxMessageTypes</c>; the Inline and local-queue facts are
+/// phase 4b wires <c>durableOutboxMessageTypes</c>; the Inline facts are
 /// characterisation of today and stay green.
 /// </para>
 /// </summary>
@@ -133,31 +133,17 @@ public sealed class DurableOutboxRoutingTests
         BrokerRoutesFor(host, typeof(DurableProbeV1)).ShouldHaveSingleItem().Sender.IsDurable.ShouldBeFalse();
     }
 
-    [Fact]
-    public async Task A_declared_type_with_a_same_context_handler_is_durable_on_the_broker_only()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_type_with_a_same_context_handler_is_sent_through_the_broker_and_nowhere_else(bool declared)
     {
-        using var host = await StartAsync([typeof(LocallyHandledProbeV1)]);
+        using var host = await StartAsync(declared ? [typeof(LocallyHandledProbeV1)] : null);
 
-        var routes = RoutesFor(host, typeof(LocallyHandledProbeV1));
+        var route = RoutesFor(host, typeof(LocallyHandledProbeV1)).ShouldHaveSingleItem();
 
-        routes.Where(route => route.Sender.Destination.Scheme == "rabbitmq").ShouldHaveSingleItem()
-            .Sender.IsDurable.ShouldBeTrue("the broker copy of a declared type is durable");
-        routes.Where(route => route.Sender.Destination.Scheme == "local").ShouldHaveSingleItem()
-            .Sender.IsDurable.ShouldBeFalse("the in-process copy stays in memory");
-    }
-
-    [Fact]
-    public async Task A_same_context_handlers_local_queue_stays_buffered_in_memory()
-    {
-        using var host = await StartAsync([typeof(LocallyHandledProbeV1)]);
-
-        var local = RoutesFor(host, typeof(LocallyHandledProbeV1))
-            .Where(route => route.Sender.Destination.Scheme == "local")
-            .ShouldHaveSingleItem();
-
-        host.Services.GetRequiredService<IWolverineRuntime>()
-            .Endpoints.EndpointFor(local.Sender.Destination)!.Mode
-            .ShouldBe(EndpointMode.BufferedInMemory);
+        route.Sender.Destination.Scheme.ShouldBe("rabbitmq", "a second, in-process copy would run the handler twice");
+        route.Sender.IsDurable.ShouldBe(declared);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// releasing it by commit makes the request lose the version race.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public sealed class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly TimeSpan BlockedDeadline = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan FrameDeadline = TimeSpan.FromSeconds(10);
@@ -56,7 +56,7 @@ public sealed class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture as
         await Task.Delay(SettleWindow);
         var published = race.Frames.Count(frame => frame == PublishedTwo);
         var archived = race.Frames.Count(frame => frame == ArchivedOne);
-        output.WriteLine($"frames for the committed publish: Published={published}, Archived={archived}");
+        (published, archived).ShouldBe((1, 1), "a screen was told about one change more than once");
 
         var refetched = await race.Refetch.Task.WaitAsync(FrameDeadline);
         StateOf(refetched, 2).ShouldBe("Published");

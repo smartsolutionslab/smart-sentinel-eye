@@ -102,19 +102,11 @@ public static class WolverineDefaults
             opts.UseEntityFrameworkCoreTransactions();
             opts.Policies.AutoApplyTransactions();
 
-            // A context that both publishes an integration event and
-            // subscribes to its own copy (a same-context relay, e.g.
-            // LayoutComposition's WallSceneChangedV1Handler broadcasting
-            // after its own WallSceneSwitchedDomainEventHandler publishes)
-            // has a local handler for that message type in its own process.
-            // Wolverine's default local-routing convention treats that as
-            // exclusive: a known local handler makes it route the message
-            // to the in-memory local queue ONLY, silently skipping the
-            // RabbitMQ conventional routing below — so no copy ever reaches
-            // any other subscriber, including AuditObservability, which
-            // every *V1 is required to reach. Additive local routing keeps
-            // the in-process delivery and restores the external one.
-            opts.Policies.ConventionalLocalRoutingIsAdditive();
+            // A context may handle an event it also publishes. Left alone, Wolverine
+            // routes such a type to the in-process queue only, so no other context
+            // receives it. Routed additively, the handler runs twice. Through the
+            // broker alone it runs once, and a declared type stays durable.
+            opts.Policies.DisableConventionalLocalRouting();
 
             opts.UseRabbitMq(new Uri(rabbitConnection))
                 .AutoProvision()
@@ -186,8 +178,7 @@ public static class WolverineDefaults
                     //
                     // Per message type, never per transport: only a declared
                     // type gets a durable sender, every other type keeps the
-                    // Inline default, and local queues stay BufferedInMemory
-                    // (ADR-0185).
+                    // Inline default (ADR-0185).
                     //
                     // A durable send writes its envelope to the outbox inside the
                     // caller's transaction, which needs the DbContext's execution
