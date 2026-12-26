@@ -126,6 +126,12 @@ function framesProduced(videoEl: HTMLVideoElement): number {
   }
 }
 
+/** Why no session should be tried, or null when one should. */
+function offlineMessageFor(streamState: StreamState | undefined, streamError: string | null): string | null {
+  if (streamState === 'Retired') return 'This camera has been retired.';
+  return streamState === 'Offline' ? (streamError ?? 'Stream is offline.') : null;
+}
+
 /**
  * Owns the per-tile stream session state machine (spec 011 data-model §1).
  * "Live" means a frame was decoded into this tile's element — never the WHEP
@@ -206,7 +212,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     [cameraIdentifier],
   );
 
-  const offlineMessage = streamState === 'Offline' ? (streamError ?? 'Stream is offline.') : null;
+  const offlineMessage = offlineMessageFor(streamState, streamError);
 
   // Spec 157 FR-003/FR-006: a camera change must never leave the previous
   // camera's picture on the element, and must never leave `status` at `live`
