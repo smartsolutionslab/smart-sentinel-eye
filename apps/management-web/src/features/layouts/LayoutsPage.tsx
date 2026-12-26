@@ -22,7 +22,7 @@ import { StateFilter, labelled } from '../StateFilter';
 import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
-import { latestRefusal } from '../latestRefusal';
+import { useChainActions } from '../useChainActions';
 import { LayoutEditorDialog, type LayoutEditTarget } from './LayoutEditorDialog';
 
 const STATE_FILTERS = labelled<LayoutRevisionState | 'All'>(['All', 'Draft', 'Published', 'Archived']);
@@ -64,12 +64,12 @@ export function LayoutsPage() {
   const [branchDraft, branchState] = useBranchDraftRevisionMutation();
   const [revertRevision, revertState] = useRevertRevisionMutation();
 
-  const { isLoading: publishing } = publishState;
-  const { isLoading: archiving } = archiveState;
-  const { isLoading: branching } = branchState;
-  const { isLoading: reverting } = revertState;
-
-  const mutationError = latestRefusal(publishState, archiveState, branchState, revertState);
+  const {
+    disabled,
+    archiving,
+    reverting,
+    refusal: mutationError,
+  } = useChainActions(publishState, archiveState, branchState, revertState);
 
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
@@ -142,7 +142,6 @@ export function LayoutsPage() {
           // button that archived a draft while promising the wall was going
           // out of service.
           const { live, draft, newest, summarised, fullyArchived } = chainView(chain.revisions);
-          const disabled = publishing || archiving || branching || reverting;
 
           // Discard draft, Revert and Archive move behind one "More actions"
           // trigger per row. Publish, Edit draft and Edit (new draft) stay
