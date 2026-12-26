@@ -1,5 +1,6 @@
 using System.Globalization;
 using SmartSentinelEye.EventIngestion.Application.Ingress;
+using SmartSentinelEye.EventIngestion.Domain.Event;
 
 namespace SmartSentinelEye.Architecture.Tests;
 
@@ -148,6 +149,32 @@ public class MosquittoQueueLimitTests
             $"memory_limit {memoryLimit} in {ConfPath()} denies allocations before the queue is full: it must hold "
             + $"max_queued_bytes {queuedBytes.Value} + max_queued_messages {queuedMessages.Value} x "
             + $"{PerMessageFloorBytes} B = {needed} bytes, or mosquitto drops the message and disconnects the client.");
+    }
+
+    [Fact]
+    public void The_broker_refuses_a_message_far_larger_than_any_event_but_none_an_event_can_be()
+    {
+        var configured = ReadInteger("message_size_limit");
+
+        configured.ShouldNotBeNull(
+            $"{ConfPath()} sets no message_size_limit, so one message may be 256 MB: enough to exhaust the "
+            + "broker or event-ingestion.");
+        configured.Value.ShouldBeInRange(
+            Payload.MaximumBytes,
+            4 * Payload.MaximumBytes,
+            $"message_size_limit in {ConfPath()} must admit the largest event body ({Payload.MaximumBytes} B) "
+            + "and stay within four times that; 0 means unlimited.");
+    }
+
+    [Fact]
+    public void The_broker_saves_its_queue_at_least_every_minute()
+    {
+        var interval = ReadInteger("autosave_interval");
+
+        interval.ShouldNotBeNull(
+            $"{ConfPath()} sets no autosave_interval, so the broker saves its queue every 30 minutes and a "
+            + "crash loses events it has already acknowledged.");
+        interval.Value.ShouldBeInRange(1, 60, $"autosave_interval in {ConfPath()}; 0 means only on a clean exit.");
     }
 
     // Mosquitto skips blank and comment lines, takes the first two tokens, and the last occurrence wins.
