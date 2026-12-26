@@ -2,7 +2,7 @@ import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useListHeldEventTypesQuery, HELD_EVENT_TYPES_LIMIT } from '@smart-sentinel-eye/shared/api/eventIngestion.api';
 import { usePromoteEventTypeMutation } from '@smart-sentinel-eye/shared/api/eventTypes.api';
-import { isConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
+import { isConflict, problemCode, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { grantedScopes } from '@smart-sentinel-eye/shared/navigation/grantedScopes';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
@@ -43,7 +43,9 @@ export function HeldEventTypesPage() {
   // that outcome is not a fault — it is treated as a non-fault, informational
   // outcome below instead of the FaultNotice should-fix 1 adds for every
   // other rejection.
-  const promoteConflict = isConflict(promoteError);
+  const promoteCode = problemCode(promoteError);
+  const promoteConflict =
+    isConflict(promoteError) && (promoteCode === null || promoteCode === 'EVENT_TYPE_ALREADY_REGISTERED');
   const promoteFault =
     promoteError !== undefined && !promoteConflict
       ? problemDetail(promoteError, 'Could not promote this event type.')

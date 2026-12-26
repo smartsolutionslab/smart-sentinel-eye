@@ -357,4 +357,30 @@ describe('HeldEventTypesPage — Promote (issue #2855, slice 2)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(refetch).toHaveBeenCalled();
   });
+
+  it('Shows a 409 that is not "already registered" as a fault', async () => {
+    useAuthMock.mockReturnValue({ user: { scope: 'sse.events.types.write' } });
+    listHeldEventTypesMock.mockReturnValue({
+      data: [row({ deadLetterIdentifier: 'dl-1', fab: 'munich', kind: 'TemperatureAlarm' })],
+      isLoading: false,
+      error: undefined,
+      refetch: vi.fn(),
+    });
+    const conflict = {
+      status: 409,
+      data: { title: 'IDEMPOTENCY_KEY_IN_PROGRESS', detail: 'The first request is still running.' },
+    };
+    promoteEventTypeMock.mockReturnValue({
+      unwrap: () => {
+        promoteErrorRef.current = conflict;
+        return Promise.reject(conflict);
+      },
+    });
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: /promote/i }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The first request is still running.');
+    expect(screen.queryByText('Already registered — held rows released.')).not.toBeInTheDocument();
+  });
 });
