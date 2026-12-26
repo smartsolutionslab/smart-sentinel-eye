@@ -125,7 +125,7 @@ public sealed class SfuIngestMetricsTests(AspireFixture aspire, ITestOutputHelpe
     {
         var path = await PublishingPathAsync();
 
-        var state = await PathStateAsync(path);
+        var state = await PathStateOnceIngestingAsync(path);
 
         state.GetProperty("ready").GetBoolean().ShouldBeTrue(
             $"the SFU lists '{path}' but is not ingesting it, so metrics are on and the media path is dead");
@@ -264,6 +264,21 @@ public sealed class SfuIngestMetricsTests(AspireFixture aspire, ITestOutputHelpe
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    // A path is ready before its first packet is counted.
+    private async Task<JsonElement> PathStateOnceIngestingAsync(string path)
+    {
+        var deadline = DateTime.UtcNow + ScrapeTimeout;
+        var state = await PathStateAsync(path);
+
+        while (state.GetProperty("inboundBytes").GetInt64() == 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            state = await PathStateAsync(path);
+        }
+
+        return state;
     }
 
     private async Task<string> ScrapeAsync()
