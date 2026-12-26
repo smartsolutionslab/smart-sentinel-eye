@@ -472,10 +472,11 @@ $.payload.note contains "defect"                                # predicate
 
 ```pwsh
 # Unit + architecture tests (fast, no Docker)
-dotnet test --filter "FullyQualifiedName!~SmartSentinelEye.Integration.Tests"
+# Exit code 8 is "no test matched", which is what the integration project answers here.
+dotnet test --filter "FullyQualifiedName!~SmartSentinelEye.Integration.Tests" --ignore-exit-code 8
 
 # Integration tests (slow, requires Docker)
-dotnet test tests/Integration.Tests/
+dotnet test --project tests/Integration.Tests/
 
 # Coverage gate per ADR-0065 (also runs all unit tests)
 pwsh scripts/coverage-check.ps1

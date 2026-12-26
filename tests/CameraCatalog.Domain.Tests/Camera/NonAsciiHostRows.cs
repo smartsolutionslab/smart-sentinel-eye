@@ -67,6 +67,7 @@ internal static class NonAsciiHostRows
         ("a percent-encoded non-ASCII letter", "rtsp://caf%C3%A9/x", UserInfoRefusal),
         ("a percent-encoded ASCII letter", "rtsp://c%41m/x", UserInfoRefusal),
         ("an exclamation mark", "rtsp://ca!m/x", UserInfoRefusal),
+        ("a lone low surrogate", "rtsp://cam\uDC00", UserInfoRefusal),
     ];
 
     public static readonly (string Label, string Address)[] NonAscii =
@@ -96,7 +97,7 @@ internal static class NonAsciiHostRows
         ("fullwidth digits in an IPv4 look-alike", "rtsp://\uFF11\uFF10.0.0.1/x"),
         ("U+0301 combining mark", "rtsp://cam\u0301/x"),
         ("an emoji (a surrogate pair)", "rtsp://cam\uD83D\uDE00/x"),
-        ("a lone low surrogate", "rtsp://cam\uDC00"),
+        ("U+FFFD replacement character", "rtsp://cam\uFFFD"),
         ("fullwidth solidus and equals sign", "rtsp://cam\uFF0Ftoken\uFF1DSECRET"),
         ("Cyrillic a in a host", "rtsp://SECRET-MARKER.c\u0430mera-sim:8554/x"),
         ("U+00FC in a repair-pass host", "rtsp://b\u00FCcher.example/kamera"),

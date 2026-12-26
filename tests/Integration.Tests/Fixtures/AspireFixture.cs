@@ -73,9 +73,9 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     /// <para>
     /// <strong>Coupled to <c>.github/workflows/ci.yml</c>'s <c>integration</c>
     /// job, which nothing enforces.</strong> That job runs <c>dotnet test</c>
-    /// with <c>--blame-hang-timeout 12min</c>, and the ordering is deliberate:
+    /// with <c>--hangdump-timeout 12m</c>, and the ordering is deliberate:
     /// the watchdog must stay <em>above</em> this value with real margin. Below
-    /// it, a boot-phase hang is pre-empted by vstest's generic hang dump — which,
+    /// it, a boot-phase hang is pre-empted by a generic hang dump — which,
     /// because no gated test has been dispatched yet, carries no
     /// "test running when the crash occurred" line at all — instead of the
     /// resource-state table, exit codes and log tail that
@@ -97,7 +97,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     /// is exactly why the coupling is worth writing down: the first person to
     /// raise it has no reason to suspect a CI flag depends on it, and raising it
     /// toward or past 12 min silently degrades every boot-phase diagnostic from
-    /// that commit on. Raise <c>--blame-hang-timeout</c> to match, or accept the
+    /// that commit on. Raise <c>--hangdump-timeout</c> to match, or accept the
     /// degradation knowingly.
     /// </para>
     /// </summary>
