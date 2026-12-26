@@ -7,13 +7,13 @@ namespace SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 
 /// <summary>
 /// Production repository. <see cref="SaveAsync"/> emits an
-/// <c>INSERT ... ON CONFLICT (event_identifier, occurred_at) DO NOTHING</c>
+/// <c>INSERT ... ON CONFLICT (event_identifier, occurred_at, fab_id) DO NOTHING</c>
 /// per pending row so Wolverine at-least-once redeliveries are
 /// absorbed silently — the unique index on
-/// <c>(event_identifier, occurred_at)</c> is the gate (occurred_at is
+/// <c>(event_identifier, occurred_at, fab_id)</c> is the gate (occurred_at is
 /// carried because TimescaleDB forbids a unique index that omits the
 /// hypertable partitioning column; a given event's occurred_at is stable,
-/// so the pair still dedups redeliveries).
+/// and producers choose their identifiers per fab, ADR-0126).
 /// </summary>
 public sealed class AuditEventRepository(AuditObservabilityDbContext dbContext) : IAuditEventRepository
 {
@@ -67,7 +67,7 @@ public sealed class AuditEventRepository(AuditObservabilityDbContext dbContext) 
                 {row.HandlerEnteredAt?.Value},
                 CASE WHEN {row.HandlerEnteredAt?.Value}::timestamptz IS NULL
                      THEN NULL ELSE clock_timestamp() END)
-            ON CONFLICT (event_identifier, occurred_at) DO NOTHING
+            ON CONFLICT (event_identifier, occurred_at, fab_id) DO NOTHING
             """,
             cancellationToken);
     }

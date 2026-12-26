@@ -115,8 +115,8 @@ That is 26 consumed events, which equals the 26 `IIntegrationEvent` records unde
 ## Repositories and services
 
 - `IAuditEventRepository` (`src/AuditObservability/Domain/AuditEvent/IAuditEventRepository.cs:9`): write path only.
-  - `Add(AuditEvent)` stages a row; idempotency on `EventIdentifier` + `OccurredAt` is enforced by the persistence layer's unique index `ux_audit_event_identifier` (`src/AuditObservability/Infrastructure/Persistence/Configurations/AuditEventConfiguration.cs:162`), so callers do not check for prior rows (`src/AuditObservability/Domain/AuditEvent/IAuditEventRepository.cs:19`).
-  - `SaveAsync` persists staged rows, expected to be `INSERT ... ON CONFLICT (event_identifier, occurred_at) DO NOTHING` so an at-least-once redelivery is absorbed (`src/AuditObservability/Domain/AuditEvent/IAuditEventRepository.cs:31`).
+  - `Add(AuditEvent)` stages a row; idempotency on `EventIdentifier`, `OccurredAt` and `Fab` is enforced by the persistence layer's unique index `ux_audit_event_identifier` (`src/AuditObservability/Infrastructure/Persistence/Configurations/AuditEventConfiguration.cs:162`), so callers do not check for prior rows (`src/AuditObservability/Domain/AuditEvent/IAuditEventRepository.cs:19`).
+  - `SaveAsync` persists staged rows, expected to be `INSERT ... ON CONFLICT (event_identifier, occurred_at, fab_id) DO NOTHING` so an at-least-once redelivery is absorbed (`src/AuditObservability/Domain/AuditEvent/IAuditEventRepository.cs:31`).
   - Reads bypass this interface and go through query handlers against the DbContext (entity comment, `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:11`).
 
 No domain services exist in this Domain layer.

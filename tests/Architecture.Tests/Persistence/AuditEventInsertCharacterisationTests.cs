@@ -66,7 +66,7 @@ public class AuditEventInsertCharacterisationTests
             @p14,
             CASE WHEN @p15::timestamptz IS NULL
                  THEN NULL ELSE clock_timestamp() END)
-        ON CONFLICT (event_identifier, occurred_at) DO NOTHING
+        ON CONFLICT (event_identifier, occurred_at, fab_id) DO NOTHING
         """;
 
 

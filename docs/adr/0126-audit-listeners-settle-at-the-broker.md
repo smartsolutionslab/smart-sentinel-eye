@@ -166,3 +166,14 @@ recorded here so the gap is a known one rather than an assumed guard.
   obvious next lever if the remaining gap has to close. It makes each
   message's latency depend on its batch filling, which is the wrong shape
   for a p99 budget, so it was not reached for first.
+
+## Addendum 2026-12-26: the duplicate key includes the fab (#3419)
+
+Decided by the owner. A producer chooses its event identifier, so it is unique
+within a fab, not across fabs. Ingestion already deduplicates per fab, while the
+audit wrote two fabs' events with one identifier and one `occurredAt` as a single
+row. The unique index and the `ON CONFLICT` clause are now
+`(event_identifier, occurred_at, fab_id)`.
+
+The index is `NULLS NOT DISTINCT`. Without it, a redelivered event that names no
+fab would be stored twice.

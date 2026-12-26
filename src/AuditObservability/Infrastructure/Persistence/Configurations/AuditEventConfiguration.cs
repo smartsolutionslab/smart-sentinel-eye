@@ -154,14 +154,14 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
     private static void ConfigureIndexes(EntityTypeBuilder<AuditEventEntity> builder)
     {
         // Idempotency: Wolverine at-least-once redeliveries are absorbed
-        // via INSERT ... ON CONFLICT (event_identifier, occurred_at). The
-        // unique index carries occurred_at because TimescaleDB forbids a
-        // unique index that omits the partitioning column (TS103); since a
-        // given event always carries the same occurred_at, the pair still
-        // uniquely dedups redeliveries.
-        builder.HasIndex(auditEvent => new { auditEvent.EventIdentifier, auditEvent.OccurredAt })
+        // via INSERT ... ON CONFLICT. occurred_at is carried because TimescaleDB
+        // forbids a unique index that omits the partitioning column (TS103).
+        // Without NULLS NOT DISTINCT an event that names no fab would never
+        // count as a duplicate.
+        builder.HasIndex(auditEvent => new { auditEvent.EventIdentifier, auditEvent.OccurredAt, auditEvent.Fab })
             .HasDatabaseName("ux_audit_event_identifier")
-            .IsUnique();
+            .IsUnique()
+            .AreNullsDistinct(false);
 
         // Cross-cutting search.
         builder.HasIndex(auditEvent => new { auditEvent.Actor, auditEvent.OccurredAt })
