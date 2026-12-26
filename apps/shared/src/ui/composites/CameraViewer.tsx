@@ -25,6 +25,8 @@ export interface CameraViewerProps {
   getToken: () => Promise<string | null>;
   /** Told once when the stream server terminally refuses this viewer (a 403; a 401 is retried). */
   onRefused?: (kind: 'unauthorized' | 'forbidden') => void;
+  /** Told when WHEP answers 401, at most once until the stream next goes live; the owner re-reads the stream. */
+  onUnauthorized?: () => void;
   /** Told when the stream reaches live. */
   onLive?: () => void;
   /** Told when a refusal reported through `onRefused` ends without going live. */
@@ -90,6 +92,7 @@ export function CameraViewer({
   cameraIdentifier,
   getToken,
   onRefused,
+  onUnauthorized,
   onLive,
   onRefusalLifted,
   stream,
@@ -108,6 +111,7 @@ export function CameraViewer({
     getToken,
     streamReadRefused: isForbidden(queryError) || isNotFound(queryError),
     onRefused,
+    onUnauthorized,
     onLive,
     onRefusalLifted,
   });

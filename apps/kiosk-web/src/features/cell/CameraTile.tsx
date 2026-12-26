@@ -11,6 +11,7 @@ import type { CameraViewerProps } from '@smart-sentinel-eye/shared/ui/composites
  */
 export function CameraTile(props: Omit<CameraViewerProps, 'stream' | 'queryError'>) {
   // `currentData`, not `data`: `data` keeps the previous camera's stream until the new one answers.
-  const { currentData: stream, error } = useGetStreamQuery(props.cameraIdentifier, { pollingInterval: 5000 });
-  return <CameraViewer {...props} stream={stream} queryError={error} />;
+  const { currentData: stream, error, refetch } = useGetStreamQuery(props.cameraIdentifier, { pollingInterval: 5000 });
+  // A WHEP 401 re-reads the stream, whose own 401 handling renews the session or ends it.
+  return <CameraViewer {...props} stream={stream} queryError={error} onUnauthorized={() => void refetch()} />;
 }
