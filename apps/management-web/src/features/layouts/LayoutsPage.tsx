@@ -15,6 +15,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { DropdownMenu, type MenuEntry } from '@smart-sentinel-eye/shared/ui/primitives/DropdownMenu';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
+import { ChainRow } from '../ChainRow';
 import { RefusalNotice } from '../RefusalNotice';
 import { RevisionConfirmations, useRevisionConfirmations, type RevisionTarget } from '../RevisionConfirmations';
 import { PageHeading } from '../PageHeading';
@@ -195,79 +196,74 @@ export function LayoutsPage() {
           }
 
           return (
-            <li key={chain.layoutIdentifier} className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3">
-              <header className="flex items-center justify-between">
-                <h2
-                  ref={rowNameRef(chain.layoutIdentifier)}
-                  tabIndex={-1}
-                  className="text-lg font-medium focus:outline-none"
+            <ChainRow
+              key={chain.layoutIdentifier}
+              identifier={chain.layoutIdentifier}
+              name={chain.name}
+              nameRef={rowNameRef(chain.layoutIdentifier)}
+              summary={revisionSummary(live, draft, summarised)}
+              detail={
+                summarised !== undefined && <p className="mt-1 text-xs text-fg-muted">{tileSummary(summarised)}</p>
+              }
+            >
+              {draft !== undefined && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  onClick={() => {
+                    if (disabled) return;
+                    track(
+                      chain.layoutIdentifier,
+                      'draft',
+                      publishRevision({
+                        layoutIdentifier: chain.layoutIdentifier,
+                        revisionNumber: draft.revisionNumber,
+                        version: chain.version,
+                      }),
+                    );
+                  }}
                 >
-                  {chain.name}
-                </h2>
-                <span className="text-xs text-fg-muted">{revisionSummary(live, draft, summarised)}</span>
-              </header>
-              <p className="mt-1 text-xs text-fg-muted font-mono">{chain.layoutIdentifier}</p>
-              {summarised !== undefined && <p className="mt-1 text-xs text-fg-muted">{tileSummary(summarised)}</p>}
-              <div className="mt-3 flex gap-2">
-                {draft !== undefined && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    onClick={() => {
-                      if (disabled) return;
-                      track(
-                        chain.layoutIdentifier,
-                        'draft',
-                        publishRevision({
-                          layoutIdentifier: chain.layoutIdentifier,
-                          revisionNumber: draft.revisionNumber,
-                          version: chain.version,
-                        }),
-                      );
-                    }}
-                  >
-                    Publish
-                  </Button>
-                )}
-                {draft !== undefined && (
-                  // Native: it sends nothing, so it is never the control in flight (ADR-0151).
-                  <Button variant="secondary" disabled={disabled} onClick={() => onEditDraft(chain, draft)}>
-                    Edit draft
-                  </Button>
-                )}
-                {/*
+                  Publish
+                </Button>
+              )}
+              {draft !== undefined && (
+                // Native: it sends nothing, so it is never the control in flight (ADR-0151).
+                <Button variant="secondary" disabled={disabled} onClick={() => onEditDraft(chain, draft)}>
+                  Edit draft
+                </Button>
+              )}
+              {/*
                   Offered while a draft is open as well (spec 038 FR-003). That
                   is also the app's route to a chain with two open drafts —
                   recorded as observed rather than fixed, because suppressing it
                   reverses a stated requirement.
                 */}
-                {(live !== undefined || fullyArchived) && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    onClick={() => {
-                      if (disabled) return;
-                      const baseline = live ?? newest;
-                      if (baseline !== undefined) {
-                        void onEdit(chain, baseline);
-                      }
-                    }}
-                  >
-                    Edit (new draft)
-                  </Button>
-                )}
-                {moreActions.length > 0 && (
-                  <DropdownMenu
-                    trigger={
-                      <Button variant="ghost" unavailable={disabled} aria-label={`More actions for ${chain.name}`}>
-                        More actions
-                      </Button>
+              {(live !== undefined || fullyArchived) && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  onClick={() => {
+                    if (disabled) return;
+                    const baseline = live ?? newest;
+                    if (baseline !== undefined) {
+                      void onEdit(chain, baseline);
                     }
-                    entries={moreActions}
-                  />
-                )}
-              </div>
-            </li>
+                  }}
+                >
+                  Edit (new draft)
+                </Button>
+              )}
+              {moreActions.length > 0 && (
+                <DropdownMenu
+                  trigger={
+                    <Button variant="ghost" unavailable={disabled} aria-label={`More actions for ${chain.name}`}>
+                      More actions
+                    </Button>
+                  }
+                  entries={moreActions}
+                />
+              )}
+            </ChainRow>
           );
         })}
       </ul>
