@@ -21,7 +21,7 @@ namespace SmartSentinelEye.Automation.Application.Evaluation;
 /// </summary>
 public sealed class RuleEvaluator(
     IRuleCache cache,
-    ILogger<RuleEvaluator> logger)
+    ILogger<RuleEvaluator> logger) : IRuleEngine
 {
     public IReadOnlyList<RuleActionEffect> Evaluate(
         FabIdentifier fab, string triggerSource, string triggerKind, EvaluationContext context)

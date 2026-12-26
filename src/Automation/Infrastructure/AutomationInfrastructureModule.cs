@@ -69,7 +69,7 @@ public static class AutomationInfrastructureModule
         services
             // Rule cache + evaluator + cold-start seeder.
             .AddSingleton<IRuleCache, InMemoryRuleCache>()
-            .AddScoped<RuleEvaluator>()
+            .AddScoped<IRuleEngine, RuleEvaluator>()
             .AddHostedService<RuleCacheSeederHostedService>()
             // Wolverine subscriber on FabEventIngestedV1 (spec 006 -> 007 bridge).
             // Discovered by Wolverine via assembly scanning; registered as scoped

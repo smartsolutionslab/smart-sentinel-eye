@@ -17,7 +17,7 @@ namespace SmartSentinelEye.Automation.Application.EventHandlers;
 /// <summary>
 /// Wolverine subscriber on <see cref="FabEventIngestedV1"/> (spec
 /// 006 → 007 bridge). Runs each event through the
-/// <see cref="RuleEvaluator"/> and publishes one V1 integration
+/// <see cref="IRuleEngine"/> and publishes one V1 integration
 /// event per resulting action effect.
 ///
 /// <para>
@@ -33,7 +33,7 @@ namespace SmartSentinelEye.Automation.Application.EventHandlers;
 /// </para>
 /// </summary>
 public sealed class FabEventIngestedV1Handler(
-    RuleEvaluator evaluator,
+    IRuleEngine engine,
     IEventBus events,
     IClock clock,
     ILogger<FabEventIngestedV1Handler> logger)
@@ -122,7 +122,7 @@ public sealed class FabEventIngestedV1Handler(
 
         using (document)
         {
-            effects = evaluator.Evaluate(
+            effects = engine.Evaluate(
                 parsedFab,
                 message.Source,
                 message.Kind,
