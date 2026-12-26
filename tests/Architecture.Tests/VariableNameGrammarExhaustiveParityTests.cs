@@ -53,8 +53,8 @@ public class VariableNameGrammarExhaustiveParityTests
         AutomationAccepts(name).ShouldBe(SystemVariablesAccepts(name), Describe(name));
     }
 
-    // Each changes under NFC or NFKC, so a check that normalises first would store a
-    // name SystemVariables does not hold.
+    // NFKC turns three of these into an accepted ASCII name, so a check that
+    // normalises first would admit a name nothing can resolve.
     public static TheoryData<string> NamesNormalisationWouldRewrite =>
     [
         "\u212A",
@@ -65,12 +65,10 @@ public class VariableNameGrammarExhaustiveParityTests
 
     [Theory]
     [MemberData(nameof(NamesNormalisationWouldRewrite))]
-    public void An_accepted_name_is_kept_exactly_as_SystemVariables_keeps_it(string name)
+    public void A_name_that_only_normalisation_would_make_acceptable_is_refused_by_both(string name)
     {
-        var kept = RuleAction.SetVariableValue.From(name, "1").VariableName;
-
-        kept.ShouldBe(VariableName.From(name).Value, Describe(name));
-        kept.ShouldBe(name, Describe(name));
+        AutomationAccepts(name).ShouldBeFalse(Describe(name));
+        SystemVariablesAccepts(name).ShouldBeFalse(Describe(name));
     }
 
     private static bool AutomationAccepts(string name) =>

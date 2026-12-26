@@ -39,7 +39,7 @@ Domain events raised: `VariableDefinedDomainEvent`, `VariableValueChangedDomainE
 |---|---|---|---|
 | `VariableIdentifier` | `Guid` | Non-empty; `New()` mints Guid v7 | `src/SystemVariables/Domain/Variable/VariableIdentifier.cs:17` |
 | `FabIdentifier` | `string` | 2 to 32 characters; lowercase letters, digits or `-`; starts with a lowercase letter | `src/SystemVariables/Domain/Variable/FabIdentifier.cs:73` |
-| `VariableName` | `string` | Not blank, at most 64 characters; starts with a letter, then letters, digits or `_` | `src/SystemVariables/Domain/Variable/VariableName.cs:20` |
+| `VariableName` | `string` | Not blank, at most 64 characters; starts with an ASCII letter, then ASCII letters, digits or `_`; a stored name outside that still loads | `src/SystemVariables/Domain/Variable/VariableName.cs:20` |
 | `VariableType` | `string` | One of `String`, `Number`, `Boolean`; `From` throws on anything else | `src/SystemVariables/Domain/Variable/VariableType.cs:31` |
 | `VariableState` | `string` | One of `Defined`, `Archived`; `From` throws on anything else | `src/SystemVariables/Domain/Variable/VariableState.cs:21` |
 | `VariableValue` | abstract union | Closed hierarchy (private constructor) of `Unset`, `StringValue`, `NumberValue`, `BooleanValue`. `From(type, raw)` parses a wire string: a Number must parse as an invariant-culture float, a Boolean must be exactly `true` or `false`. `ToWireString` and `Render(BooleanLabels)` convert out; rendering `Unset` throws. | `src/SystemVariables/Domain/Variable/VariableValue.cs:29`, `src/SystemVariables/Domain/Variable/VariableValue.cs:40`, `src/SystemVariables/Domain/Variable/VariableValue.cs:52`, `src/SystemVariables/Domain/Variable/VariableValue.cs:96` |

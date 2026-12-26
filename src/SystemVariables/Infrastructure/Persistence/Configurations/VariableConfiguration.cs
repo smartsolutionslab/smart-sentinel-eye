@@ -58,7 +58,7 @@ public sealed class VariableConfiguration : IEntityTypeConfiguration<Variable>
         builder.Property(variable => variable.Name)
             .HasColumnName("name")
             .HasMaxLength(VariableName.MaximumLength)
-            .HasConversion(name => name.Value, value => VariableName.From(value))
+            .HasConversion(name => name.Value, value => VariableName.FromStored(value))
             .IsRequired();
 
         builder.Property(variable => variable.Type)

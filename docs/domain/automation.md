@@ -59,7 +59,7 @@ No method returns a rule to Draft; the type's doc comment says the way back is t
 | `RulePredicate` | `string` | 1 to 4096 chars, not blank (source text compiled elsewhere) | `src/Automation/Domain/Rule/RulePredicate.cs:25` |
 | `RuleState` | `string` | Only `Draft`, `Active`, `Archived`; anything else throws | `src/Automation/Domain/Rule/RuleState.cs:19` |
 | `RuleAction` | abstract base of three variants | Discriminated value; variants below | `src/Automation/Domain/Rule/RuleAction.cs:22` |
-| `SetVariableValue` | variable name, value expression | Name not blank, at most 64; expression not blank, at most 4096 | `src/Automation/Domain/Rule/RuleAction.cs:38` |
+| `SetVariableValue` | variable name, value expression | Name not blank, at most 64, starts with an ASCII letter, then ASCII letters, digits or `_`; expression not blank, at most 4096 | `src/Automation/Domain/Rule/RuleAction.cs:38` |
 | `HighlightOverlay` | `OverlayIdentifier`, `HighlightDuration` | Delegates to both value objects' guards | `src/Automation/Domain/Rule/RuleAction.cs:57` |
 | `SwitchWallScene` | `WallIdentifier`, `SceneTarget` | `Next` target must not carry a layout; `Layout` target requires one; other target text is rejected | `src/Automation/Domain/Rule/RuleAction.cs:84` |
 | `SceneTarget` | abstract base | Closed hierarchy (private constructor): `Next` or `Layout` | `src/Automation/Domain/Rule/SceneTarget.cs:28` |
