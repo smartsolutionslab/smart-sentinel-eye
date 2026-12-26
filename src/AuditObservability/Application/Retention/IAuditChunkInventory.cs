@@ -13,12 +13,16 @@ public interface IAuditChunkInventory
 
     /// <summary>
     /// Drops the one TimescaleDB chunk whose range is exactly
-    /// <c>[chunk.OccurredFrom, chunk.OccurredUntil)</c>. <paramref name="chunk"/>
-    /// must come from <see cref="ListChunksOlderThanAsync"/> — the bounds are
-    /// trusted as a real chunk's own range, and everything inside that window
-    /// is dropped (#2425).
+    /// <c>[chunk.OccurredFrom, chunk.OccurredUntil)</c>, but only while it still
+    /// holds <paramref name="archivedRowCount"/> rows. <paramref name="chunk"/>
+    /// must come from <see cref="ListChunksOlderThanAsync"/>.
     /// </summary>
-    Task DropChunkAsync(AuditChunk chunk, CancellationToken cancellationToken);
+    /// <returns>
+    /// <c>true</c> when the chunk is gone; <c>false</c> when it was kept, because
+    /// rows arrived after the archive or it was in use, and the next pass must
+    /// archive it again.
+    /// </returns>
+    Task<bool> DropChunkAsync(AuditChunk chunk, int archivedRowCount, CancellationToken cancellationToken);
 }
 
 /// <summary>

@@ -15,8 +15,14 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Dropped audit chunk {ChunkIdentifier} ({ChunkName}) from TimescaleDB.")]
     public static partial void DroppedChunk(this ILogger logger, Guid chunkIdentifier, string chunkName);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Audit chunk {ChunkIdentifier} ({OccurredFrom} - {OccurredUntil}) was already dropped from TimescaleDB; drop_chunks returned no rows.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Audit chunk {ChunkIdentifier} ({OccurredFrom} - {OccurredUntil}) was already dropped from TimescaleDB.")]
     public static partial void ChunkAlreadyDropped(this ILogger logger, Guid chunkIdentifier, DateTimeOffset occurredFrom, DateTimeOffset occurredUntil);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Audit chunk {ChunkIdentifier} holds {RowCount} rows but {ArchivedRowCount} were archived; keeping it, the next sweep archives it again.")]
+    public static partial void ChunkKeptRowCountChanged(this ILogger logger, Guid chunkIdentifier, long rowCount, int archivedRowCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Audit chunk {ChunkIdentifier} is in use and could not be locked in time; keeping it for the next sweep.")]
+    public static partial void ChunkKeptLocked(this ILogger logger, Guid chunkIdentifier);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Dropping audit chunk {ChunkIdentifier} removed {Count} TimescaleDB chunks instead of exactly one: {ChunkNames}. The drop has already committed; this indicates the chunk window no longer isolates a single chunk.")]
     public static partial void DroppedMoreThanOneChunk(this ILogger logger, Guid chunkIdentifier, int count, string chunkNames);

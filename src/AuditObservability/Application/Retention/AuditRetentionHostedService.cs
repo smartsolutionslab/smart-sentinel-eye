@@ -13,9 +13,10 @@ namespace SmartSentinelEye.AuditObservability.Application.Retention;
 /// <summary>
 /// Daily retention worker (spec 009 FR-013). Lists chunks past
 /// the configured boundary, hands each to
-/// <see cref="IAuditChunkArchiver"/>, then drops the chunk via
-/// <see cref="IAuditChunkInventory.DropChunkAsync"/> and
-/// publishes <see cref="AuditChunkArchivedV1"/>.
+/// <see cref="IAuditChunkArchiver"/>, publishes
+/// <see cref="AuditChunkArchivedV1"/>, then drops the chunk via
+/// <see cref="IAuditChunkInventory.DropChunkAsync"/>, which keeps
+/// a chunk that gained rows since its archive.
 ///
 /// <para>
 /// The hot loop calls <see cref="RunOnceAsync"/> which tests can
@@ -181,7 +182,11 @@ public sealed class AuditRetentionHostedService(
                 announcedChunks[chunk.ChunkIdentifier] = result.ContentMd5;
             }
 
-            await deps.Inventory.DropChunkAsync(chunk, cancellationToken);
+            if (!await deps.Inventory.DropChunkAsync(chunk, result.RowCount, cancellationToken))
+            {
+                return;
+            }
+
             announcedChunks.Remove(chunk.ChunkIdentifier);
 
             logger.ArchivedChunk(chunk.ChunkIdentifier, result.RowCount, result.AlreadyArchived, result.ArchiveObjectKey);

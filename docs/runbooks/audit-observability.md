@@ -242,6 +242,24 @@ before this fix landed, treat "the chunk will retry" as false for
 that incident — check whether an older, un-archived chunk's data
 was lost when a subsequent chunk was dropped.
 
+### A chunk is archived but kept
+
+Before the drop, the worker locks the chunk against inserts and
+compares its row count with the count it archived. It drops the chunk
+only when they match, and logs a warning when it keeps it:
+
+- `Audit chunk <id> holds <n> rows but <m> were archived`: a late row
+  arrived after the archive read. The next sweep archives the chunk
+  again under the same key, with the late row in it, and announces the
+  new MD5. The later announcement is the one that matches the blob.
+- `Audit chunk <id> is in use and could not be locked in time`: an
+  insert, a compression job or a long read held the chunk for more than
+  two seconds. The next sweep tries again.
+
+One warning needs no action. The same chunk warning on every sweep
+does: look in `pg_locks` for what holds it, or for a source that keeps
+sending old events.
+
 ### Vacuum held back or a migration waiting while an archive runs
 
 One archive statement holds its snapshot and an `AccessShareLock`

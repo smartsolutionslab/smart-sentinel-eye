@@ -160,4 +160,20 @@ message type.
 - **Late rows can be dropped unarchived.** `AzureBlobAuditChunkArchiver.cs:55-57` reads the chunk's rows with no `ORDER BY`, in its own
   context, not tied to the later `drop_chunks`. A row with an old `OccurredAt` that arrives between the read and the drop is dropped
   without being archived. Pre-existing, and in a file #3298 is editing. **Follow-up issue**, filed by the lane coordinator.
+  *(Closed 2026-12-26 by the amendment below.)*
 - **Runbook**: `docs/runbooks/audit-observability.md` is being edited by #3298. Not touched here.
+
+## Amendment, 2026-12-26 (#3359): a chunk is dropped only while it holds what was archived
+
+- **FR-008** In one transaction, the drop MUST lock the chunk's table against inserts, count the chunk's rows, and call `drop_chunks` only
+  if the count equals the number of rows this pass archived. This replaces FR-005's "no change to `IAuditChunkInventory`".
+- **FR-009** On a mismatch the chunk MUST be kept and a warning logged. The next pass archives it again: the content hash differs, so the
+  archive is uploaded under the same key (one atomic commit, spec 503 FR-003) and announced again. The new archive holds every row of the
+  first, because audit rows are only ever added.
+- **FR-010** Each lock wait is bounded by a `lock_timeout` of 2 s. A lock timeout is a chunk not dropped in this pass, not a failed pass.
+- **FR-011** The chunk is identified by its table as well as its range. A late row that arrives after a drop creates a new chunk with the
+  same range and another name, which has its own identifier and archive key and MUST NOT be dropped in place of the first.
+
+The archive read stays unordered (spec 503 FR-002). Observed on TimescaleDB 2.27.1: an insert that waits on the locked chunk succeeds after
+the drop commits and lands in a new chunk, inserts into other chunks are not blocked, and rows in a compressed chunk are counted, late ones
+included.

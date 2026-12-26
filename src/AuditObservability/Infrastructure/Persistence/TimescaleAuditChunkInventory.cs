@@ -1,5 +1,7 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -46,29 +48,81 @@ public sealed class TimescaleAuditChunkInventory(
             row.RangeEnd))];
     }
 
-    public async Task DropChunkAsync(AuditChunk chunk, CancellationToken cancellationToken)
+    public async Task<bool> DropChunkAsync(AuditChunk chunk, int archivedRowCount, CancellationToken cancellationToken)
     {
         Ensure.That(chunk).IsNotNull();
 
         await using var context =
             await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // `drop_chunks` accepts a window and drops every chunk whose range
-        // satisfies `range_start >= newer_than AND range_end <= older_than`.
-        // `older_than` alone (the previous call) drops every *older* chunk
-        // too — not just this one; that silently destroyed un-archived
-        // chunks (#2425). Passing both of this chunk's own bounds narrows
-        // the window to exactly its half-open range. `audit_events` has a
-        // single time dimension and chunk ranges never overlap, so no other
-        // chunk can fall inside this window — a space dimension would break
-        // that premise, which is exactly what the >1 branch below exists to
-        // catch. `drop_chunks` is set-returning — one row per dropped chunk
-        // name — so the result is read rather than treated as a non-query
-        // row count. A window where `newer_than >= older_than` raises a
-        // Postgres error rather than returning zero rows; not reachable
-        // here since a real chunk's own range always has a start before
-        // its end.
-        IReadOnlyList<DroppedChunkRow> dropped = await context.Database
+        // Read committed gives the count its own snapshot, taken after the lock, so it sees every insert the lock waited for.
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        try
+        {
+            if (!await TryLockAgainstInsertsAsync(context, chunk, cancellationToken))
+            {
+                logger.ChunkAlreadyDropped(chunk.ChunkIdentifier, chunk.OccurredFrom, chunk.OccurredUntil);
+                return true;
+            }
+
+            var rowCount = await context.AuditEvents.LongCountAsync(
+                auditEvent => auditEvent.OccurredAt >= chunk.OccurredFrom && auditEvent.OccurredAt < chunk.OccurredUntil,
+                cancellationToken);
+            if (rowCount != archivedRowCount)
+            {
+                logger.ChunkKeptRowCountChanged(chunk.ChunkIdentifier, rowCount, archivedRowCount);
+                return false;
+            }
+
+            var dropped = await DropWindowAsync(context, chunk, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            LogDropped(chunk, dropped);
+            return true;
+        }
+        catch (Exception exception) when (IsLockTimeout(exception))
+        {
+            logger.ChunkKeptLocked(chunk.ChunkIdentifier);
+            return false;
+        }
+    }
+
+    private static async Task<bool> TryLockAgainstInsertsAsync(
+        AuditObservabilityDbContext context, AuditChunk chunk, CancellationToken cancellationToken)
+    {
+        // Late inserts queue behind each lock request, so the wait bounds how long ingestion can stall on it.
+        await context.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", cancellationToken);
+
+        IReadOnlyList<LockableChunkRow> candidates = await context.Database
+            .SqlQuery<LockableChunkRow>(
+                $"""
+                SELECT
+                    chunk_name AS "ChunkName",
+                    format('LOCK TABLE %I.%I IN SHARE ROW EXCLUSIVE MODE', chunk_schema, chunk_name) AS "LockStatement"
+                FROM timescaledb_information.chunks
+                WHERE hypertable_name = 'audit_events'
+                  AND range_start = {chunk.OccurredFrom}
+                  AND range_end = {chunk.OccurredUntil}
+                """)
+            .ToListAsync(cancellationToken);
+
+        // A late row after a drop creates a new chunk with the same range and another name; that one is not archived.
+        var target = candidates.FirstOrDefault(
+            row => DeterministicChunkIdentifier(row.ChunkName) == chunk.ChunkIdentifier);
+        if (target is null)
+        {
+            return false;
+        }
+
+        await context.Database.ExecuteSqlRawAsync(target.LockStatement, cancellationToken);
+        return true;
+    }
+
+    private static async Task<IReadOnlyList<DroppedChunkRow>> DropWindowAsync(
+        AuditObservabilityDbContext context, AuditChunk chunk, CancellationToken cancellationToken) =>
+        // Both bounds: `older_than` alone would also drop every older chunk.
+        await context.Database
             .SqlQuery<DroppedChunkRow>(
                 $"""
                 SELECT drop_chunks(
@@ -78,13 +132,11 @@ public sealed class TimescaleAuditChunkInventory(
                 """)
             .ToListAsync(cancellationToken);
 
+    private void LogDropped(AuditChunk chunk, IReadOnlyList<DroppedChunkRow> dropped)
+    {
         if (dropped.Count == 1)
         {
             logger.DroppedChunk(chunk.ChunkIdentifier, dropped[0].ChunkName);
-        }
-        else if (dropped.Count == 0)
-        {
-            logger.ChunkAlreadyDropped(chunk.ChunkIdentifier, chunk.OccurredFrom, chunk.OccurredUntil);
         }
         else
         {
@@ -92,6 +144,11 @@ public sealed class TimescaleAuditChunkInventory(
                 chunk.ChunkIdentifier, dropped.Count, string.Join(", ", dropped.Select(row => row.ChunkName)));
         }
     }
+
+    // EF wraps an error it considers transient, and a lock timeout is one.
+    private static bool IsLockTimeout(Exception exception) =>
+        (exception as PostgresException ?? exception.InnerException as PostgresException)
+            ?.SqlState == PostgresErrorCodes.LockNotAvailable;
 
     /// <summary>
     /// Stable Guid derived from the Timescale chunk name so the
@@ -109,6 +166,8 @@ public sealed class TimescaleAuditChunkInventory(
     }
 
     private sealed record ChunkRow(string ChunkName, DateTimeOffset RangeStart, DateTimeOffset RangeEnd);
+
+    private sealed record LockableChunkRow(string ChunkName, string LockStatement);
 
     private sealed record DroppedChunkRow(string ChunkName);
 }
