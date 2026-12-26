@@ -176,7 +176,7 @@ public class StreamHealthWatcherAbsenceHoldTests
         private readonly StreamHealthWatcher watcher;
         private readonly ServiceProvider provider;
         private readonly IRtspGateway gateway;
-        private readonly (Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)[] streams;
+        private readonly SweptStream[] streams;
 
         private Harness(IRtspGateway gateway, IReadOnlyList<Guid> cameras)
         {
@@ -196,7 +196,7 @@ public class StreamHealthWatcherAbsenceHoldTests
             streams =
             [
                 .. cameras.Select(camera =>
-                    (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), StreamState.Healthy, (DegradedSince?)null)),
+                    new SweptStream(camera, MediaMtxPath.For(CameraIdentifier.From(camera)), StreamState.Healthy, null, TranscodeMode.Unknown, null)),
             ];
         }
 

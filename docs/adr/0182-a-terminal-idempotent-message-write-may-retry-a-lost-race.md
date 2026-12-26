@@ -119,6 +119,12 @@ non-bumping write as #2743 did for the provision). Removes the race at its sourc
 health record means and what every other concurrency check on the stream sees. A larger, separate change;
 not taken here.
 
+> **Note, 2026-12-26 (issue 3337): partly taken, by decision of the owner.** The watcher no longer reports a stream
+> that is healthy, unchanged in state and transcode mode, and whose last success was recorded less than 30 seconds
+> ago. A change of state or mode is still written on the sweep that sees it. So a healthy row changes about every 30
+> seconds instead of every 2, and `LastSuccessAt` may be about 32 seconds old for a healthy stream, or for one that
+> has just degraded. The race is rarer, not gone: the retries of this ADR and of ADR-0196 stay as they are.
+
 **Catch the conflict inside `RetireStreamCommandHandler` and reload.** Same effect, but hides a retry in
 Application code where ADR-0113 says none exists; a scoped failure policy keeps it visible in
 Infrastructure, beside the other two. Rejected.

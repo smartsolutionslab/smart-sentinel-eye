@@ -15,7 +15,8 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.HealthWatcher;
 /// <summary>
 /// Periodic poll of MediaMTX path health. Every <see cref="PollInterval"/> the
 /// watcher lists every stream that is not retired, asks MediaMTX for its paths, and
-/// dispatches a <see cref="ReportStreamHealthCommand"/> for each it could observe, changed or not.
+/// dispatches a <see cref="ReportStreamHealthCommand"/> for each it could observe, except a healthy
+/// stream that is unchanged and whose last success was recorded less than 30 seconds ago.
 /// The aggregate decides whether that is a transition and raises an event.
 ///
 /// The 5-minute Offline window is measured from the instant the stream
@@ -89,10 +90,16 @@ public sealed class StreamHealthWatcher(
         // hardware that does not exist. Filtered in the query so the rows are
         // never loaded; DispatchAsync skips them again, because that is where it
         // can be asserted without a database (ADR-0103).
-        List<(Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)> streams = await context.Streams
+        var streams = await context.Streams
             .AsNoTracking()
             .Where(stream => stream.State != StreamState.Retired)
-            .Select(stream => new ValueTuple<Guid, MediaMtxPath, StreamState, DegradedSince?>(stream.Camera.Value, stream.Path, stream.State, stream.DegradedSince))
+            .Select(stream => new SweptStream(
+                stream.Camera.Value,
+                stream.Path,
+                stream.State,
+                stream.DegradedSince,
+                stream.TranscodeMode,
+                stream.LastSuccessAt))
             .ToListAsync(cancellationToken);
 
         await DispatchAsync(streams, gateway, cancellationToken);
@@ -104,7 +111,7 @@ public sealed class StreamHealthWatcher(
     /// an in-memory provider and Testcontainers).
     /// </summary>
     internal async Task DispatchAsync(
-        IReadOnlyList<(Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)> streams,
+        IReadOnlyList<SweptStream> streams,
         IRtspGateway gateway,
         CancellationToken cancellationToken)
     {
@@ -119,8 +126,10 @@ public sealed class StreamHealthWatcher(
         var previouslyPresent = pathsPresentInLastSweep;
         pathsPresentInLastSweep = [.. observed.Keys];
 
-        foreach ((var cameraGuid, var path, var state, var degradedSince) in streams)
+        foreach (var stream in streams)
         {
+            (var cameraGuid, var path, var state, var degradedSince, _, _) = stream;
+
             // Before the lookup, so a retired stream costs no scope. The
             // listing query already excludes these; this is the half that a
             // unit test can reach, and it also closes the race where a stream
@@ -143,6 +152,11 @@ public sealed class StreamHealthWatcher(
             var observation = observed.TryGetValue(path, out var found)
                 ? found
                 : new RtspPathHealth(IsReady: false, LastError: "path not registered", LastFrameAt: null, DetectedMode: TranscodeMode.Unknown);
+
+            if (stream.AlreadyRecords(observation, now))
+            {
+                continue;
+            }
 
             var declareOffline = ShouldDeclareOffline(observation, state, degradedSince, now);
 
