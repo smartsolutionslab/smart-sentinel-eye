@@ -192,7 +192,9 @@ numbers; never report a parked PR as delivered.
 rather than a summary of it and issue N+1 starts clean. The phase↔role
 binding is the table in ADR-0144; `.claude/agents/` holds the briefs.
 Those briefs are load-bearing when no human is watching — two of them
-said "NRT disabled" for the eleven days after ADR-0141 enabled it.
+said "NRT disabled" for the eleven days after ADR-0141 enabled it. An ADR
+that changes a locked decision therefore updates the briefs in the same
+change (ADR-0201).
 
 **Phase 4 is two agents in order, and that split is the point.**
 `test-writer` writes tests only, runs them, and returns the **verbatim
@@ -558,6 +560,6 @@ claims a discharge nobody earned.
 | Observability | OpenTelemetry → **one sink per environment**: Aspire dashboard in dev/CI; production sink deferred until there is a production deployment. The dual-sink comparison decision 026 planned never started and is abandoned. | 0000-initial-decisions.md row 026, 0118 |
 | Orchestration | Aspire AppHost (dev) → k3s + Helm (prod) | 0000-initial-decisions.md rows 024-025 |
 
-**Diverges from Yumney on:** `Option<T>` for domain absences (we: `Option<T>` alongside NRT; Yumney: NRT only, no `Option<T>`), `Result<T, Error>` shape, Shouldly vs FluentAssertions, Moq vs NSubstitute, sentence-style vs `Method_Scenario_Expected` test naming, initial test layout (minimal vs full per-layer), **Marten** for event-sourced contexts (Yumney: EF Core), narrower Architecture.Tests scope, no story-ref in commits. See ADRs 0056–0063, 0082, 0083, 0085 for the reasoning per divergence.
+**Diverges from Yumney on:** `Option<T>` for domain absences (we: `Option<T>` alongside NRT; Yumney: NRT only, no `Option<T>`), `Result<T, Error>` shape, Shouldly vs FluentAssertions, Moq vs NSubstitute, sentence-style vs `Method_Scenario_Expected` test naming, initial test layout (minimal vs full per-layer), **Marten** for event-sourced contexts (Yumney: EF Core), no story-ref in commits. See ADRs 0056–0063, 0082, 0085 for the reasoning per divergence.
 
-**Aligns with Yumney on:** NRT enabled (ADR-0141), hand-written VOs, Guid v7 typed IDs, `Identifier` suffix, no shortcuts, per-aggregate Domain folders, per-message-kind Application folders, identifier-noun property naming, custom `Deconstruct(...)`, plural variable names for repository injections, `IValueObject<T>` marker, `MigrationRunner` pattern, AspireFixture pattern (deferred), 90/80/90 coverage gates, hand-rolled `ICommandHandler<T,R>` interfaces with Wolverine dispatcher, `ApiError` with HTTP status, per-module Wolverine queue isolation + eager transactions, no `Co-Authored-By`, rebase-only merge, SonarAnalyzer code-metric limits.
+**Aligns with Yumney on:** NRT enabled (ADR-0141), hand-written VOs, Guid v7 typed IDs, `Identifier` suffix, no shortcuts, per-aggregate Domain folders, per-message-kind Application folders, identifier-noun property naming, custom `Deconstruct(...)`, plural variable names for repository injections, `IValueObject<T>` marker, `MigrationRunner` pattern, AspireFixture pattern (deferred), 90/80/90 coverage gates, hand-rolled `ICommandHandler<T,R>` interfaces with Wolverine dispatcher, `ApiError` with HTTP status, convention guards beside the boundary rules in Architecture.Tests (ADR-0200, supersedes ADR-0083), per-module Wolverine queue isolation + eager transactions, no `Co-Authored-By`, rebase-only merge, SonarAnalyzer code-metric limits.
