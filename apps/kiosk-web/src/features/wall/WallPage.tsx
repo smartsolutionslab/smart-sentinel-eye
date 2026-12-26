@@ -1,5 +1,4 @@
 import { useGetWallQuery } from '@smart-sentinel-eye/shared/api/walls.api';
-import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
@@ -7,6 +6,7 @@ import { useParams } from 'react-router-dom';
 import { LayoutGrid } from '../cell/LayoutGrid';
 import { FullScreen } from '../FullScreen';
 import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
+import { subscribeToLayoutHub } from '../revocation/sharedLayoutHub';
 
 interface Showing {
   layout: string;
@@ -24,9 +24,8 @@ interface Showing {
  * (the wall's own name) with the "Back" button suppressed — a wall page
  * offers no way to leave the wall (PD-6).
  *
- * Owns its own `WallSceneChanged` subscription, separate from `LayoutGrid`'s
- * own layout-lifecycle hub connection: a wall's scene pointer is a
- * different concern from any one layout's overlay/archival lifecycle, and
+ * Owns its own `WallSceneChanged` subscription on the hub connection it
+ * shares with `LayoutGrid`, which therefore stays open across a scene change:
  * this page's callbacks (discard-by-version, reconnect-reread) apply only
  * to the pointer. FR-008: a frame whose `sceneVersion` is not strictly
  * greater than the one currently rendered is discarded (US1-16), and the
@@ -106,50 +105,20 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
       return undefined;
     }
 
-    const hub = createLayoutHubClient(
-      { accessTokenFactory: () => accessTokenRef.current ?? '' },
-      {
-        onWallSceneChanged: (message) => {
-          if (message.wall !== wallIdentifier) return;
-          setShowing((current) => {
-            if (current !== undefined && message.sceneVersion <= current.sceneVersion) {
-              return current;
-            }
-            return { layout: message.showing, sceneVersion: message.sceneVersion };
-          });
-        },
-        onReconnected: () => {
-          void refetch();
-        },
-        // US1-5: also re-read on the hub's very first connect, not only on
-        // recovery — `GET /walls/{id}` usually resolves before SignalR
-        // finishes negotiating, so a switch landing in that gap would
-        // otherwise never be received. `onStateChange` fires on every
-        // connected transition, including the first, and the sceneVersion
-        // gate above makes a redundant read here harmless.
-        onStateChange: (state) => {
-          if (state === 'connected') {
-            void refetch();
+    return subscribeToLayoutHub({
+      accessTokenFactory: () => accessTokenRef.current ?? '',
+      onWallSceneChanged: (message) => {
+        if (message.wall !== wallIdentifier) return;
+        setShowing((current) => {
+          if (current !== undefined && message.sceneVersion <= current.sceneVersion) {
+            return current;
           }
-        },
+          return { layout: message.showing, sceneVersion: message.sceneVersion };
+        });
       },
-    );
-
-    // Same StrictMode-safe deferred start as useLayoutLifecycle (spec 011):
-    // a tick's delay lets the dev double-mount's cleanup cancel this start
-    // before it begins negotiating.
-    let started = false;
-    const startTimer = setTimeout(() => {
-      started = true;
-      void hub.start();
-    }, 0);
-
-    return () => {
-      clearTimeout(startTimer);
-      if (started) {
-        void hub.stop().catch(() => undefined);
-      }
-    };
+      // The first connect included: a switch between the page's read and the connect was never pushed.
+      onConnected: () => void refetch(),
+    });
   }, [auth.isAuthenticated, wallIdentifier, refetch]);
 
   // Render from `data` whenever it's present, even alongside a concurrent
