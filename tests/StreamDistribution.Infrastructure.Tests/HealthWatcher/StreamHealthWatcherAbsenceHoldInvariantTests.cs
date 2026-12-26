@@ -155,7 +155,7 @@ public class StreamHealthWatcherAbsenceHoldInvariantTests
             gateway.Answer = observed;
 
             return watcher.DispatchAsync(
-                [.. order.Select(camera => (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), States[camera]))],
+                [.. order.Select(camera => (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), States[camera], (DegradedSince?)null))],
                 gateway,
                 CancellationToken.None);
         }

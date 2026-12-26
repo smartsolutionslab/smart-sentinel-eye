@@ -90,10 +90,10 @@ public sealed class StreamHealthWatcher(
         // hardware that does not exist. Filtered in the query so the rows are
         // never loaded; DispatchAsync skips them again, because that is where it
         // can be asserted without a database (ADR-0103).
-        List<(Guid Camera, MediaMtxPath Path, StreamState State)> streams = await context.Streams
+        List<(Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)> streams = await context.Streams
             .AsNoTracking()
             .Where(stream => stream.State != StreamState.Retired)
-            .Select(stream => new ValueTuple<Guid, MediaMtxPath, StreamState>(stream.Camera.Value, stream.Path, stream.State))
+            .Select(stream => new ValueTuple<Guid, MediaMtxPath, StreamState, DegradedSince?>(stream.Camera.Value, stream.Path, stream.State, stream.DegradedSince))
             .ToListAsync(cancellationToken);
 
         await DispatchAsync(streams, gateway, cancellationToken);
@@ -105,7 +105,7 @@ public sealed class StreamHealthWatcher(
     /// an in-memory provider and Testcontainers).
     /// </summary>
     internal async Task DispatchAsync(
-        IReadOnlyList<(Guid Camera, MediaMtxPath Path, StreamState State)> streams,
+        IReadOnlyList<(Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)> streams,
         IRtspGateway gateway,
         CancellationToken cancellationToken)
     {
@@ -120,7 +120,7 @@ public sealed class StreamHealthWatcher(
         var previouslyPresent = pathsPresentInLastSweep;
         pathsPresentInLastSweep = [.. observed.Keys];
 
-        foreach ((var cameraGuid, var path, var state) in streams)
+        foreach ((var cameraGuid, var path, var state, _) in streams)
         {
             // Before the lookup, so a retired stream costs no scope. The
             // listing query already excludes these; this is the half that a
