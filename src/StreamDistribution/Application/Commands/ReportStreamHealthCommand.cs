@@ -6,8 +6,8 @@ namespace SmartSentinelEye.StreamDistribution.Application.Commands;
 
 /// <summary>
 /// Reconciles a Stream's stored state with the SFU's observed health.
-/// Dispatched by <c>StreamHealthWatcher</c> (Infrastructure) every poll
-/// when the observation would cause a transition (FR-008 / FR-009).
+/// On every sweep <c>StreamHealthWatcher</c> sends one for each stream it could
+/// observe, changed or not; the aggregate decides what is a transition.
 /// </summary>
 public sealed record ReportStreamHealthCommand(
     CameraIdentifier Camera,
