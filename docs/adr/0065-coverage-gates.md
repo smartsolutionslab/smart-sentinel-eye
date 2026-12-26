@@ -24,7 +24,7 @@ Adopt Yumney's coverage gates **(aligned)**:
 | `<Context>.Infrastructure` | no gate (covered by integration tests) |
 | `<Context>.Api` | no gate (covered by integration tests) |
 
-- **Tool:** coverlet (cobertura output).
+- **Tool:** coverlet (cobertura output), as the `coverlet.MTP` extension of each test project (ADR-0052, "Test runner").
 - **Enforcement:** custom script (PowerShell or Python, adapted from
   Yumney's `scripts/check-coverage-thresholds.py`) runs in CI after
   unit tests. Fails the PR if any layer falls below its threshold.

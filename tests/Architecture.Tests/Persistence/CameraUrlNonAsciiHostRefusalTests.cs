@@ -98,11 +98,11 @@ public class CameraUrlNonAsciiHostRefusalTests
     {
         var rows = Corpus.Select(row => (row.Data.Item2, row.Data.Item3)).ToList();
 
-        rows.Count.ShouldBe(13 + 38 + 21);
+        rows.Count.ShouldBe(13 + 38 + 22);
         rows.Select(row => row.Item1).Distinct(StringComparer.Ordinal).Count().ShouldBe(rows.Count);
         rows.Count(row => row.Item2 == Accepted).ShouldBe(13);
         rows.Count(row => row.Item2 == NonAscii).ShouldBe(38);
-        rows.Count(row => row.Item2 == Older).ShouldBe(21);
+        rows.Count(row => row.Item2 == Older).ShouldBe(22);
     }
 
     private static string Classify(string outcome) => outcome switch

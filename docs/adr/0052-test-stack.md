@@ -3,6 +3,7 @@
 **Status:** Accepted (Shouldly confirmed by ADR-0060; Moq confirmed by ADR-0061)
 **Date:** 2026-05-25
 **Superseded in part by:** ADR-0103 — integration infrastructure is Aspire-only; Testcontainers was never adopted. The Testcontainers references below are historical.
+**Amended:** 2026-12-26 — the tests run on Microsoft.Testing.Platform, not on VSTest (issue 3563). See "Test runner" below.
 
 ## Context
 
@@ -35,6 +36,15 @@ var result = await handler.HandleAsync(cmd, ct);
 result.IsSuccess.ShouldBeTrue();
 result.Value.ShouldBe(expectedId);
 ```
+
+### Test runner
+
+`dotnet test` runs the test projects on **Microsoft.Testing.Platform**, selected in `global.json`. `xunit.v3` brings
+the platform; `Microsoft.NET.Test.Sdk` and `xunit.runner.visualstudio` are gone. Three things follow from it:
+
+- A project is named with `--project`. A `--filter` keeps the VSTest syntax.
+- A run that matches no test fails by itself (exit code 8). CI must not silence that code.
+- Hang dumps, trx reports and coverage are packages of the test project, no longer options of the SDK.
 
 ## Consequences
 

@@ -169,19 +169,14 @@ jobs:
           # $testArgs comment — a silent hang here reads as `cancelled`, not
           # `failure`, and is just as invisible.
           #
-          # #2289: a --filter matching zero tests exits 0 today (measured:
-          # `--filter "Category=NoSuchCategoryAtAll"` prints "No test matches
-          # the given testcase filter" and still exits 0), so a typo'd or
-          # renamed category here would report success having run nothing.
-          # `-- RunConfiguration.TreatNoTestsAsError=true` is a VSTest
-          # run-setting, effective only after a standalone `--`, that turns
-          # that zero-match case into a non-zero exit instead.
-          dotnet test tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
+          # A filter that matches no test fails by itself: Microsoft.Testing.Platform
+          # answers exit code 8.
+          dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
             -c Release \
             --no-build \
             --filter "Category=FixtureLogic" \
-            --blame-hang --blame-hang-dump-type mini --blame-hang-timeout 3min \
-            -- RunConfiguration.TreatNoTestsAsError=true
+            --results-directory tests/Integration.Tests/TestResults \
+            --hangdump --hangdump-type Mini --hangdump-timeout 3m
 
       # Single test pass: coverage-check runs the unit + architecture tests once
       # (with coverage + a .trx), reusing the build above via -NoBuild, and
@@ -208,27 +203,8 @@ jobs:
           path: artifacts/coverage/report
           retention-days: 14
 
-      # #2409: --blame-hang writes a mini-dump (plus a sequence trace) into
-      # the hung host's results directory when it fires. Nothing uploaded
-      # that before, so a real hang's only evidence died with the runner.
-      #
-      # Not scoped to `**/TestResults/` — verified against a real hang
-      # (deliberately induced, see the PR body) that coverage-check.ps1's
-      # loop writes into `artifacts/coverage/raw/<project>/<guid>/`, because
-      # that loop passes its own `--results-directory`; only the ci.yml
-      # fixture-logic step (no override) lands under the vstest default
-      # `TestResults/`.
-      #
-      # The sequence-file glob is deliberately loose (`*Sequence*`, not
-      # anchored to a prefix or suffix): the collector assembly we ran
-      # against writes `Sequence_<guid>.xml` (prefix), confirmed the same
-      # way as the directory above, but `dotnet test --help` in this same
-      # pinned SDK documents the opposite — `<guid>_Sequence.xml` (suffix).
-      # The two disagree, and the help text is exactly what a future reader
-      # checks first, so anchoring to either spelling risks a "fix" into a
-      # glob that matches nothing. Matching both costs nothing here.
-      # `if-no-files-found: ignore` matters: on every normal run this glob
-      # matches nothing, and that must not fail the job.
+      # A hang leaves a mini-dump and a `*_hang.log` naming the tests that were
+      # still running, in each step's own results directory.
       - name: Upload hang/crash diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -236,7 +212,7 @@ jobs:
           name: backend-blame-diagnostics
           path: |
             **/*.dmp
-            **/*Sequence*.xml
+            **/*_hang.log
           retention-days: 14
           if-no-files-found: ignore
 
@@ -368,7 +344,7 @@ jobs:
       - name: Run integration tests
         # Above the slowest suite plus the 12 min hang watchdog, so its dump comes first.
         timeout-minutes: 24
-        # #2410: blame-hang watchdog, sized against this job's own measured
+        # #2410: hang watchdog, sized against this job's own measured
         # timing (specs/167-a-slow-hang-that-fails-loudly/spec.md §2-3), not
         # copied from `backend`'s (#2409) 3-minute figure — that population
         # is fakes-only with near-zero inter-test gaps; this one boots a
@@ -382,14 +358,14 @@ jobs:
         # retry/backoff path). 12min is chosen to clear that ceiling by
         # >5x AND to sit above AspireFixture's own internal
         # `StartupTimeout` (8min, AspireFixture.cs) with margin -- below
-        # StartupTimeout, --blame-hang would pre-empt that mechanism's own
+        # StartupTimeout, the hang dump would pre-empt that mechanism's own
         # richer, resource-named TimeoutException with a generic hang dump
         # that (during fixture boot) has no dispatched test to attribute
         # the hang to.
         #
         # The margin, stated as a figure rather than "with margin": 12min -
         # 8min = 240s. That 240s has to absorb the one failure class
-        # --blame-hang exists to backstop above StartupTimeout (spec.md
+        # the hang dump exists to backstop above StartupTimeout (spec.md
         # §2.6) -- StartupTimeout's own `cts` firing but the cancellation not
         # propagating instantly through some awaited call
         # (WaitForResourceAsync/Docker/Aspire). Measured directly rather
@@ -403,11 +379,11 @@ jobs:
         #   resolve): the fixture's own TimeoutException fired ~30ms after
         #   the nominal 10s -- essentially instant.
         # - DCP/container bring-up inside StartAsync: a first attempt at a
-        #   nominally-correct ordering (--blame-hang-timeout 20s over a 10s
+        #   nominally-correct ordering (a 20s hang timeout over a 10s
         #   StartupTimeout) still lost -- StartAsync's
         #   OperationCanceledException did not surface until ~74s wall
         #   against the 10s cutoff, a ~64s propagation delay, and
-        #   --blame-hang fired first anyway despite the "correct" ordering.
+        #   the hang dump fired first anyway despite the "correct" ordering.
         #
         # So nominal ordering (CI value > StartupTimeout) is not sufficient
         # by itself -- what matters is absolute margin large enough to
@@ -428,7 +404,7 @@ jobs:
         # ordering rather than merely consuming margin. A later slice
         # raising StartupTimeout toward or above 12min would, from that
         # commit on, cause every boot-phase hang to be pre-empted by
-        # --blame-hang's generic dump with no dispatched test to attribute
+        # a generic hang dump with no dispatched test to attribute
         # it to, instead of StartupTimeout's own resource-state/exit-code/
         # log-tail table (spec.md §2.6) -- and nothing on the AspireFixture
         # side flags this coupling today (tracked: #2412). Checked, not
@@ -457,9 +433,6 @@ jobs:
         # did not start (#2004). It refuses without one, so in CI it would be a
         # guaranteed red that says nothing about the code.
         run: |
-          # #2289: same `-- RunConfiguration.TreatNoTestsAsError=true` as the
-          # "Docker-free fixture logic tests" step's comment above.
-          #
           # Spec 218: the shard file (tests/Integration.Tests/ci-shards/
           # shard-N.filter) holds only the OR'd class-membership clause --
           # the three-category exclusion is kept **literal, inline, right
@@ -473,13 +446,13 @@ jobs:
           # category clause into the shard file and broke exactly that guard.
           shard_classes="$(cat "tests/Integration.Tests/ci-shards/shard-${{ matrix.shard }}.filter")"
           export INTEGRATION_REQUEST_LOG="$GITHUB_WORKSPACE/tests/Integration.Tests/TestResults/request-log/shard-${{ matrix.shard }}.jsonl"
-          dotnet test tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
+          dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
             -c Release \
             --no-build \
             --filter "($shard_classes)&Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
-            --logger "trx;LogFileName=integration.trx" \
-            --blame-hang --blame-hang-dump-type mini --blame-hang-timeout 12min \
-            -- RunConfiguration.TreatNoTestsAsError=true
+            --results-directory tests/Integration.Tests/TestResults \
+            --report-trx --report-trx-filename integration.trx \
+            --hangdump --hangdump-type Mini --hangdump-timeout 12m
           # A shard that wrote no request log would read as unlogged for every test.
           test -s "$INTEGRATION_REQUEST_LOG"
 
@@ -488,39 +461,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: integration-test-results-${{ matrix.shard }}-of-4
-          # #2410: --blame-hang writes a mini-dump (and a sequence trace)
-          # into this same dotnet test call's results directory. Unlike
-          # coverage-check.ps1's per-project --results-directory override
-          # (which backend's equivalent step has to work around with a
-          # repo-root-relative **/*.dmp glob), this call site takes no
-          # --results-directory override, so everything lands under the
-          # vstest default TestResults/ -- but verified directly against a
-          # real hang dump (counterfactual 1, PR body), the .trx lands flat
-          # in TestResults/ while the .dmp and Sequence*.xml do not: vstest
-          # writes them one level deeper, under a per-run GUID subfolder
-          # (TestResults/<guid>/...), and a second copy lands three levels
-          # deep (TestResults/<host>_<timestamp>/In/<host>/...). A
-          # single-segment `**/TestResults/*.dmp` (matching only a direct
-          # child of TestResults/) misses both -- the plan's original
-          # anchor assumed the .trx's flat placement generalised to the
-          # blame outputs, and it does not. `**/TestResults/**/*.dmp` (a
-          # second `**` between TestResults/ and the filename) is what
-          # actually matches, confirmed against both nesting depths above.
-          #
-          # *Sequence*, not a prefix/suffix anchor: this pinned SDK's
-          # collector writes `Sequence_<guid>.xml` but `dotnet test --help`
-          # documents the opposite, `<guid>_Sequence.xml` -- the two
-          # disagree (verified against the collector assembly directly),
-          # so the loose glob matches either rather than risking a future
-          # "fix" into one that matches neither.
           path: |
             **/TestResults/*.trx
-            **/TestResults/**/*.dmp
-            **/TestResults/**/*Sequence*.xml
+            **/TestResults/*.dmp
+            **/TestResults/*_hang.log
             **/TestResults/request-log/*.jsonl
           retention-days: 14
 
-      # #2410: the outermost of three layers. --blame-hang (above) and
+      # #2410: the outermost of three layers. The hang dump (above) and
       # AspireFixture's own StartupTimeout (AspireFixture.cs) both depend on
       # something inside the test host noticing the hang and unwinding
       # cleanly enough to throw or dump. If neither does, the run step hits
@@ -624,24 +572,16 @@ jobs:
           # site -- not behind a shell variable -- so IntegrationTestSelectionTests
           # (Architecture.Tests) can still derive it by text-parsing this
           # workflow (see "Run integration tests"'s comment above for why).
-          # Both invocations below also carry
-          # `-- RunConfiguration.TreatNoTestsAsError=true`, same as every
-          # other filtered `dotnet test` call in this file -- a filter that
-          # matches zero tests must fail loudly here too, not just print an
-          # empty list this step's own diffing would still (correctly) catch
-          # as a gap, but for the wrong reason.
-          dotnet test "$proj" -c Release --no-build --list-tests \
+          dotnet test --project "$proj" -c Release --no-build --no-ansi --list-tests \
             --filter "Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
-            -- RunConfiguration.TreatNoTestsAsError=true \
-            | grep "^    " | sed 's/^    //' | sort > /tmp/full.txt
+            | grep "^  [^ ]" | sed 's/^  //' | sort > /tmp/full.txt
 
           : > /tmp/union.txt
           for n in 1 2 3 4; do
             shard_classes="$(cat "tests/Integration.Tests/ci-shards/shard-$n.filter")"
-            dotnet test "$proj" -c Release --no-build --list-tests \
+            dotnet test --project "$proj" -c Release --no-build --no-ansi --list-tests \
               --filter "($shard_classes)&Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
-              -- RunConfiguration.TreatNoTestsAsError=true \
-              | grep "^    " | sed 's/^    //' >> /tmp/union.txt
+              | grep "^  [^ ]" | sed 's/^  //' >> /tmp/union.txt
           done
 
           full_count=$(wc -l < /tmp/full.txt)
