@@ -7,7 +7,6 @@ using MQTTnet.Formatter;
 using MQTTnet.Protocol;
 using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
 
@@ -76,7 +75,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MqttPublishScopeIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class MqttPublishScopeIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const string ProbeClientId = "mqtt-publish-scope-probe";
     private const string ProbeTopic = "sse-probe/publish-scope";
@@ -98,7 +97,7 @@ public class MqttPublishScopeIntegrationTests(AspireFixture aspire, ITestOutputH
         MqttClientPublishReasonCode.NoMatchingSubscribers,
     ];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource cts = new(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications
@@ -114,7 +113,7 @@ public class MqttPublishScopeIntegrationTests(AspireFixture aspire, ITestOutputH
     /// <see cref="DeleteProbeClientIfPresentAsync"/> simply has nothing to
     /// iterate).
     /// </summary>
-    public async Task DisposeAsync() => await DeleteProbeClientIfPresentAsync();
+    public async ValueTask DisposeAsync() => await DeleteProbeClientIfPresentAsync();
 
     /// <summary>
     /// AS-1 — red today. A probe identity without <c>sse.events.publish</c>

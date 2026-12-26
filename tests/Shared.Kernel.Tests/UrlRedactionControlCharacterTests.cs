@@ -65,9 +65,9 @@ public class UrlRedactionControlCharacterTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        InteriorByPosition.Cast<object[]>().Count().ShouldBe((4 * 84) + (2 * 34));
-        Named.Cast<object[]>().Count().ShouldBe(10);
-        RetiredUserInfoRows.Cast<object[]>().Count().ShouldBe(3);
+        InteriorByPosition.Count.ShouldBe((4 * 84) + (2 * 34));
+        Named.Count.ShouldBe(10);
+        RetiredUserInfoRows.Count.ShouldBe(3);
         UrlControlCharacterRows.AsciiMembers.Count.ShouldBe(34);
     }
 }

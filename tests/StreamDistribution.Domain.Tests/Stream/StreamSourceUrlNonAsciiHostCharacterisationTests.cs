@@ -65,7 +65,7 @@ public class StreamSourceUrlNonAsciiHostCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Cast<object[]>().Count().ShouldBe(13);
-        RefusedOnAnOlderRule.Cast<object[]>().Count().ShouldBe(21);
+        Accepted.Count.ShouldBe(13);
+        RefusedOnAnOlderRule.Count.ShouldBe(21);
     }
 }

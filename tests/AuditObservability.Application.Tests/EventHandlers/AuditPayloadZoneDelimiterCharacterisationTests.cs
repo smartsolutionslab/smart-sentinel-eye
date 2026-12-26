@@ -93,8 +93,8 @@ public class AuditPayloadZoneDelimiterCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        DelimiterInsideTheBrackets.Cast<object[]>().Count().ShouldBe(10);
-        UnreadableHostOrUserInfo.Cast<object[]>().Count().ShouldBe(7);
+        DelimiterInsideTheBrackets.Count.ShouldBe(10);
+        UnreadableHostOrUserInfo.Count.ShouldBe(7);
     }
 
     private static async Task<string> ChangePayload(string previous, string url)

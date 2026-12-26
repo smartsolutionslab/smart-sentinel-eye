@@ -97,8 +97,8 @@ public class RtspUrlZoneCharsetCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Cast<object[]>().Count().ShouldBe(21);
-        AcceptedPendingTheOwnersQuestions.Cast<object[]>().Count().ShouldBe(2);
-        RefusedOnAnOlderRule.Cast<object[]>().Count().ShouldBe(9);
+        Accepted.Count.ShouldBe(21);
+        AcceptedPendingTheOwnersQuestions.Count.ShouldBe(2);
+        RefusedOnAnOlderRule.Count.ShouldBe(9);
     }
 }

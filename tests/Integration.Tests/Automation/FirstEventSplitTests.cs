@@ -3,7 +3,6 @@ using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Automation;
 

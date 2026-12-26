@@ -27,16 +27,16 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
     private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_multi_fab_operator_registering_without_naming_a_fab_is_refused()

@@ -5,7 +5,6 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
 

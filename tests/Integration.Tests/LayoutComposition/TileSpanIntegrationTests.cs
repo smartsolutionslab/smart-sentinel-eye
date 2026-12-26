@@ -28,7 +28,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private readonly RealmProbe realm = new(aspire);
 
@@ -41,9 +41,9 @@ public class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     private static readonly string[] ProbeScopes =
         ["sse-identity", "sse-audience", "sse-groups", "sse.audit.read"];
 
-    public Task InitializeAsync() => aspire.ResetLayoutCompositionAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetLayoutCompositionAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_hero_and_thumbnails_wall_is_accepted_and_its_spans_are_read_back()

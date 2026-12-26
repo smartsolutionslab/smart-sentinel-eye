@@ -5,7 +5,6 @@ using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 
@@ -46,21 +45,21 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </summary>
 [Collection(AspireCollection.Name)]
 [Trait("Category", "Disruptive")]
-public class VersionSurvivesARestartTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class VersionSurvivesARestartTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const string ResourceName = "system-variables";
 
     /// <summary>Same reasoning and same figure as <c>ResolvedTextReachesItsFabTests</c>.</summary>
     private static readonly TimeSpan FrameWindow = TimeSpan.FromSeconds(20);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetSystemVariablesAsync();
         await aspire.ResetLayoutCompositionAsync();
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// SC-1 — the push path. Three changes before a restart establish the

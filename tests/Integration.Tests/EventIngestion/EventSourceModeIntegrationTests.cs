@@ -29,12 +29,12 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
     // A declared source holds or refuses unregistered kinds, which later tests file in hamburg.
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         using var hamburg = await ClientFor(HamburgOperator);
         foreach (var source in new[] { "plc", "inference", "manual", "webhook" })

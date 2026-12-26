@@ -21,7 +21,7 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// LayoutLifecycle hub.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ReconnectReconcileIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ReconnectReconcileIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     /// <summary>
     /// How long to keep polling before concluding the reconcile is
@@ -102,12 +102,12 @@ public class ReconnectReconcileIntegrationTests(AspireFixture aspire) : IAsyncLi
     /// </summary>
     private const int ReconcileCeilingMs = 700;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Reconnected_client_reconciles_an_archived_layout_promptly()

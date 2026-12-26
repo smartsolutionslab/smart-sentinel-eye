@@ -146,8 +146,7 @@ public class CameraUrlRefusalAgreementTests
     public void The_corpus_exercises_all_three_outcomes()
     {
         var outcomes = Corpus
-            .Cast<object[]>()
-            .Select(row => (string)row[0])
+            .Select(row => row.Data)
             .Select(address => Outcome(() => RtspUrl.From(address).Value))
             .ToList();
 

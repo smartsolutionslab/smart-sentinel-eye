@@ -1,7 +1,6 @@
 using System.Reflection;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 

@@ -21,7 +21,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RepointStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RepointStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RepointTimeout = TimeSpan.FromSeconds(30);
@@ -29,14 +29,14 @@ public class RepointStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetim
 
     private const string CorrectedUrl = "rtsp://camera-sim:8554/corrected";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Correcting_a_cameras_address_repoints_the_SFU_without_changing_the_path()

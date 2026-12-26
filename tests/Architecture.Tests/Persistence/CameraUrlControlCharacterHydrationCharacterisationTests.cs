@@ -45,7 +45,7 @@ public class CameraUrlControlCharacterHydrationCharacterisationTests
     [Fact]
     public void The_stored_set_holds_exactly_the_rows_the_spec_lists()
     {
-        StoredAddresses.Cast<object[]>().Count().ShouldBe(21);
+        StoredAddresses.Count.ShouldBe(21);
     }
 
     [Theory]

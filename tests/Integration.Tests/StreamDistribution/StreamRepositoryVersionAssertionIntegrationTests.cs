@@ -25,14 +25,14 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class StreamRepositoryVersionAssertionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class StreamRepositoryVersionAssertionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
     private static readonly OperatorIdentifier AnAdmin = OperatorIdentifier.From(Guid.CreateVersion7());
 
-    public async Task InitializeAsync() => await aspire.ResetStreamDistributionAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetStreamDistributionAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// IT-1. A second context retires the row; the first context's assertion,

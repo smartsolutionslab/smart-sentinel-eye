@@ -20,7 +20,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayFrameFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayFrameFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string OperatorPassword = SeededCredentials.OpDresden;
@@ -32,13 +32,13 @@ public class OverlayFrameFabScopingIntegrationTests(AspireFixture aspire) : IAsy
     /// </summary>
     private static readonly TimeSpan SilenceWindow = TimeSpan.FromSeconds(6);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// SC-004, both directions at once: the fab that uses the overlay is told,

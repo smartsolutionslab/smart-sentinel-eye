@@ -13,7 +13,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// state. These tests hit the endpoint directly with various tokens.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string OperatorPassword = SeededCredentials.Op3Munich;
@@ -22,14 +22,14 @@ public class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Authorize_without_a_token_returns_401()

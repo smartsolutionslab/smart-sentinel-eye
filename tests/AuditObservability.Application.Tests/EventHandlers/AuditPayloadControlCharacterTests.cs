@@ -98,7 +98,7 @@ public class AuditPayloadControlCharacterTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        Interior.Cast<object[]>().Count().ShouldBe(7);
+        Interior.Count.ShouldBe(7);
     }
 
     private static string Serialize(string previous, string url) =>

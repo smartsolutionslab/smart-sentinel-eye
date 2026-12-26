@@ -91,9 +91,9 @@ public class RtspUrlAtSignAdversarialTests
     {
         TheoryData<string, string, string> rows = [];
 
-        foreach (var row in RefusedOnAnOlderRule.Cast<object[]>().Where(row => ((string)row[1] == UserInfoRefusal) == userInfo))
+        foreach (var row in RefusedOnAnOlderRule.Where(row => (row.Data.Item2 == UserInfoRefusal) == userInfo))
         {
-            rows.Add((string)row[0], (string)row[1], (string)row[2]);
+            rows.Add(row.Data.Item1, row.Data.Item2, row.Data.Item3);
         }
 
         return rows;
@@ -167,9 +167,9 @@ public class RtspUrlAtSignAdversarialTests
     [Fact]
     public void The_older_rule_rows_are_split_without_losing_one()
     {
-        RefusedOnAnOlderRuleOtherThanUserInfo.Cast<object[]>().Count().ShouldBe(5);
-        RefusedOnTheUserInfoRule.Cast<object[]>().Count().ShouldBe(17);
-        RefusedOnAnOlderRule.Cast<object[]>().Count().ShouldBe(22);
+        RefusedOnAnOlderRuleOtherThanUserInfo.Count.ShouldBe(5);
+        RefusedOnTheUserInfoRule.Count.ShouldBe(17);
+        RefusedOnAnOlderRule.Count.ShouldBe(22);
     }
 
     [Fact]

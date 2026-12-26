@@ -45,7 +45,7 @@ public class CameraUrlEmptyPortRefusalTests
         }
     }
 
-    public static TheoryData<string> Addresses => [.. Corpus.Cast<object[]>().Select(row => (string)row[0])];
+    public static TheoryData<string> Addresses => [.. Corpus.Select(row => row.Data.Item1)];
 
     [Theory]
     [MemberData(nameof(Corpus))]
@@ -76,7 +76,7 @@ public class CameraUrlEmptyPortRefusalTests
     [Fact]
     public void The_corpus_holds_every_outcome_class_row_by_row()
     {
-        var rows = Corpus.Cast<object[]>().Select(row => ((string)row[0], (string)row[1])).ToList();
+        var rows = Corpus.Select(row => (row.Data.Item1, row.Data.Item2)).ToList();
 
         rows.Count.ShouldBe(15 + 24 + 11);
         rows.Select(row => row.Item1).Distinct(StringComparer.Ordinal).Count().ShouldBe(rows.Count);

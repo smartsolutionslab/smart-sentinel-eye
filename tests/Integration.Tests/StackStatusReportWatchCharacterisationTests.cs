@@ -15,7 +15,7 @@ namespace SmartSentinelEye.Integration.Tests;
 /// and must pass unmodified after the loop's signature is reshaped (#3028).
 /// </summary>
 [Trait("Category", "FixtureLogic")]
-public class StackStatusReportWatchCharacterisationTests : IAsyncLifetime
+public sealed class StackStatusReportWatchCharacterisationTests : IAsyncLifetime
 {
     private const string HeaderPrefix = "# stack-status v1 ";
     private static readonly TimeSpan PollTimeout = TimeSpan.FromSeconds(10);
@@ -25,16 +25,16 @@ public class StackStatusReportWatchCharacterisationTests : IAsyncLifetime
 
     public StackStatusReportWatchCharacterisationTests() => System.IO.Directory.CreateDirectory(directory);
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         if (System.IO.Directory.Exists(directory))
         {
             System.IO.Directory.Delete(directory, recursive: true);
         }
 
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     [Fact]

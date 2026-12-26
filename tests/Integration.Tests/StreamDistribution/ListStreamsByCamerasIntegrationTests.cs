@@ -24,18 +24,18 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ListStreamsByCamerasIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ListStreamsByCamerasIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(30);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Five_cameras_settle_into_observable_states_in_the_batch_API_within_30_seconds()

@@ -247,17 +247,17 @@ public class UrlRedactionHostCharsetAdversarialTests
 
         foreach (var row in BackslashAuthorityRows())
         {
-            data.Add((string)row[1]);
+            data.Add(row.Data.Item2);
         }
 
         foreach (var row in NonAsciiOutsideTheAuthorityRows())
         {
-            data.Add((string)row[1]);
+            data.Add(row.Data.Item2);
         }
 
         foreach (var row in AuthorityEdgeRowsThatRefuse())
         {
-            data.Add((string)row[1]);
+            data.Add(row.Data.Item2);
         }
 
         foreach (var row in ControlCharacterRows())

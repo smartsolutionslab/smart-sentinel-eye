@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime;
 using SmartSentinelEye.Automation.Application.Ael;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Automation.Application.Tests.Ael;
 

@@ -37,14 +37,14 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayGeometryValidationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private static OverlayElementBody LabelBody(
         decimal normalizedX = 0.5m,

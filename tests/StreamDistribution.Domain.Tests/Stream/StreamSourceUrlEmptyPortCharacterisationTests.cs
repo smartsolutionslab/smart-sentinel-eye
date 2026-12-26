@@ -77,8 +77,8 @@ public class StreamSourceUrlEmptyPortCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Cast<object[]>().Count().ShouldBe(15);
-        RefusedOnAnOlderRule.Cast<object[]>().Count().ShouldBe(11);
+        Accepted.Count.ShouldBe(15);
+        RefusedOnAnOlderRule.Count.ShouldBe(11);
         EmptyPortRows.OlderRule.Length.ShouldBe(11);
     }
 }

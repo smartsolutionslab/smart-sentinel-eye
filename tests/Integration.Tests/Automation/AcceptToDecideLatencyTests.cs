@@ -5,7 +5,6 @@ using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Automation;
 
@@ -116,7 +115,7 @@ namespace SmartSentinelEye.Integration.Tests.Automation;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class AcceptToDecideLatencyTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class AcceptToDecideLatencyTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const string Fab = "munich";
 
@@ -197,14 +196,14 @@ public class AcceptToDecideLatencyTests(AspireFixture aspire, ITestOutputHelper 
     private readonly List<string> definedVariables = [];
     private readonly List<string> activatedRules = [];
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// Takes the run's variables and rules away again (#2004). A measurement run
     /// writes 120 values to one variable, and a run-mode stack keeps every one of
     /// them forever.
     /// </summary>
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         using var variables = await aspire.CreateAdminClientAsync("system-variables");
         using var rules = await aspire.CreateAdminClientAsync("automation");

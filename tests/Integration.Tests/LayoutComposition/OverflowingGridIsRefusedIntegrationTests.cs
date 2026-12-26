@@ -5,14 +5,14 @@ using SmartSentinelEye.Integration.Tests.Fixtures;
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 
 [Collection(AspireCollection.Name)]
-public class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string OperatorPassword = SeededCredentials.OpDresden;
 
-    public Task InitializeAsync() => aspire.ResetLayoutCompositionAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetLayoutCompositionAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_layout_create_whose_grid_overflows_the_cell_count_is_refused_as_invalid_input()

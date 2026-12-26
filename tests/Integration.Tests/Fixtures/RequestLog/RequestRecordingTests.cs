@@ -102,7 +102,7 @@ public class RequestRecordingTests
         using var content = JsonContent.Create(new { name = "wall" });
         using HttpRequestMessage message = new(HttpMethod.Post, "https://x.test/layouts") { Content = content };
         using var response = await invoker.SendAsync(message, CancellationToken.None);
-        rig.End();
+        RequestLogRig.End();
 
         server.SeenContentType.ShouldBe(nameof(JsonContent));
         server.SeenContentLength.ShouldBeNull("a length known before the server asks means something buffered the content.");

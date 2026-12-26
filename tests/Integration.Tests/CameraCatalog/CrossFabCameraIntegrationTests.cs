@@ -27,11 +27,11 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class CrossFabCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CrossFabCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// Before spec 015 the unique index was on <c>name</c> alone, so the second

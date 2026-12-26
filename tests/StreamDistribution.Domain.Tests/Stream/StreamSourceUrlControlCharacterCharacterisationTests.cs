@@ -134,11 +134,11 @@ public class StreamSourceUrlControlCharacterCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Cast<object[]>().Count().ShouldBe(12);
-        RefusedOnAnOlderRule.Cast<object[]>().Count().ShouldBe(11);
+        Accepted.Count.ShouldBe(12);
+        RefusedOnAnOlderRule.Count.ShouldBe(11);
         UrlControlCharacterRows.WhatAHostEndAcceptsToday.Count.ShouldBe(22);
         UrlControlCharacterRows.NonAsciiWhiteSpace.Count.ShouldBe(18);
-        RefusedOnAnOlderRuleByPosition.Cast<object[]>().Count().ShouldBe((5 * 84) + 62 + (3 * 66));
+        RefusedOnAnOlderRuleByPosition.Count.ShouldBe((5 * 84) + 62 + (3 * 66));
     }
 
     private static string OlderMessage(string position) => position switch

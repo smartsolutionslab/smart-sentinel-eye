@@ -23,7 +23,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class StreamFabDerivationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class StreamFabDerivationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
     private const string OperatorPassword = SeededCredentials.OpMulti;
@@ -31,14 +31,14 @@ public class StreamFabDerivationIntegrationTests(AspireFixture aspire) : IAsyncL
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// Both fabs in one test on purpose. A derivation that hard-coded munich,

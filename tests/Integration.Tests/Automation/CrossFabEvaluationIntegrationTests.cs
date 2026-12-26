@@ -38,14 +38,14 @@ namespace SmartSentinelEye.Integration.Tests.Automation;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class CrossFabEvaluationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CrossFabEvaluationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetAutomationAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// What the cache seeder reads: two Active rules that share a trigger and

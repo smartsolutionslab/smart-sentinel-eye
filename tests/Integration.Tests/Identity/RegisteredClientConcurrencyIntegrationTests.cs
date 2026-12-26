@@ -37,7 +37,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Fab = "munich";
 
@@ -47,7 +47,7 @@ public class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) :
     /// <summary>Rounds attempted before giving up as inconclusive (spec 254 FR-006).</summary>
     private const int MaxRounds = 10;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource cts = new(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications
@@ -62,7 +62,7 @@ public class RegisteredClientConcurrencyIntegrationTests(AspireFixture aspire) :
         await ListWebhooksAsync(identity);
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Disabling_a_device_needs_no_precondition()

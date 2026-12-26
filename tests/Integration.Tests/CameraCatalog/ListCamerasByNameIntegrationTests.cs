@@ -23,11 +23,11 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ListCamerasByNameIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ListCamerasByNameIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// The case the browser's own type-ahead cannot serve: the distinguishing

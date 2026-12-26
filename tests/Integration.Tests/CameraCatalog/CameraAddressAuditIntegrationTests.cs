@@ -17,15 +17,15 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class CameraAddressAuditIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CameraAddressAuditIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string OperatorPassword = SeededCredentials.Op3Munich;
     private const string CorrectedUrl = "rtsp://10.0.5.44/h264";
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_correction_is_audited_once_and_names_the_operator()

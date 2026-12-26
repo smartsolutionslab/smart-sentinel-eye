@@ -34,6 +34,6 @@ public class StreamSourceUrlFromStoredNonAsciiHostTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        Stored.Cast<object[]>().Count().ShouldBe(38);
+        Stored.Count.ShouldBe(38);
     }
 }

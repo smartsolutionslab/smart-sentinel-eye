@@ -23,7 +23,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// <see cref="MediaMtxReconcilerPassCharacterisationTests"/>.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Camera = "0197a1b2-0000-7000-8000-000000000b01";
     private const string PersistedSource = "rtsp://10.0.5.2/h264";
@@ -35,12 +35,12 @@ public class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire)
 
     private static readonly TimeSpan SweepBound = TimeSpan.FromSeconds(30);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetStreamDistributionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task The_sweep_warns_once_for_a_patch_mediamtx_keeps_refusing()

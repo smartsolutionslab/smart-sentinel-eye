@@ -47,11 +47,11 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class TwoPlaceholdersInOneLabelTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class TwoPlaceholdersInOneLabelTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetSystemVariablesAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetSystemVariablesAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// US1 happy path. The assertion is the <b>whole</b> resolved string rather

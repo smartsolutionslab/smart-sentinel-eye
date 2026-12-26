@@ -108,8 +108,7 @@ public class AuditPayloadBracketFoldCharacterisationTests
     private static List<string> Inputs() =>
     [
         .. CameraUrlZoneDelimiterFuzzAdversarialTests.Corpora
-            .Cast<object[]>()
-            .SelectMany(row => CameraUrlZoneDelimiterFuzzAdversarialTests.Generate((string)row[0], (int)row[1])),
+            .SelectMany(row => CameraUrlZoneDelimiterFuzzAdversarialTests.Generate(row.Data.Item1, row.Data.Item2)),
         .. ExplicitRows,
     ];
 

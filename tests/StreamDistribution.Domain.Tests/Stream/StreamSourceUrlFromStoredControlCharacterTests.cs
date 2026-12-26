@@ -59,7 +59,7 @@ public class StreamSourceUrlFromStoredControlCharacterTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Named.Cast<object[]>().Count().ShouldBe(11);
-        ByPosition.Cast<object[]>().Count().ShouldBe((8 * 84) + 22 + (3 * 18));
+        Named.Count.ShouldBe(11);
+        ByPosition.Count.ShouldBe((8 * 84) + 22 + (3 * 18));
     }
 }

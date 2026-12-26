@@ -6,7 +6,6 @@ using MQTTnet.Exceptions;
 using MQTTnet.Formatter;
 using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
 
@@ -56,7 +55,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MqttAudienceIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class MqttAudienceIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const string ApiAudience = "smart-sentinel-eye-api";
 
@@ -67,7 +66,7 @@ public class MqttAudienceIntegrationTests(AspireFixture aspire, ITestOutputHelpe
 
     private string? throwawayClientUuid;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource cts = new(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications
@@ -82,7 +81,7 @@ public class MqttAudienceIntegrationTests(AspireFixture aspire, ITestOutputHelpe
     /// with the next run — and once spec 090 lands it cannot open a broker
     /// session at all, which is the point of the test.
     /// </summary>
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (throwawayClientUuid is null)
         {

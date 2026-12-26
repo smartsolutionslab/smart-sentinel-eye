@@ -39,7 +39,7 @@ public class CameraUrlZoneDelimiterHydrationCharacterisationTests
     [Fact]
     public void The_stored_set_holds_exactly_the_rows_the_spec_lists()
     {
-        StoredAddresses.Cast<object[]>().Count().ShouldBe(15);
+        StoredAddresses.Count.ShouldBe(15);
     }
 
     [Theory]

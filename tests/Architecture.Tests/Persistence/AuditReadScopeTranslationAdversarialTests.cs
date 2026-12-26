@@ -8,7 +8,6 @@ using SmartSentinelEye.AuditObservability.Application.Queries;
 using SmartSentinelEye.AuditObservability.Application.Queries.Handlers;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Architecture.Tests.Persistence;
 

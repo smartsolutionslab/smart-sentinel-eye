@@ -5,7 +5,6 @@ using Npgsql;
 using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 
@@ -16,7 +15,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// issued when it arrives, because that read is what a kiosk does with it.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class LayoutFramesFollowTheCommitAdversarialIntegrationTests(AspireFixture aspire, ITestOutputHelper output)
+public sealed class LayoutFramesFollowTheCommitAdversarialIntegrationTests(AspireFixture aspire, ITestOutputHelper output)
     : IAsyncLifetime
 {
     private const string Published = "LayoutRevisionPublished";
@@ -27,12 +26,12 @@ public class LayoutFramesFollowTheCommitAdversarialIntegrationTests(AspireFixtur
     private static readonly TimeSpan SettleWindow = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan SilenceWindow = TimeSpan.FromSeconds(6);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_revert_that_loses_the_version_race_sends_no_archived_frame_and_the_revision_stays_published()

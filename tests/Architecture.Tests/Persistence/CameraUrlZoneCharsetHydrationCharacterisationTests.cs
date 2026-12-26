@@ -22,7 +22,7 @@ public class CameraUrlZoneCharsetHydrationCharacterisationTests
     [Fact]
     public void The_stored_set_holds_exactly_the_rows_the_spec_lists()
     {
-        StoredAddresses.Cast<object[]>().Count().ShouldBe(7 + 15 + 11 + 10);
+        StoredAddresses.Count.ShouldBe(7 + 15 + 11 + 10);
     }
 
     [Theory]

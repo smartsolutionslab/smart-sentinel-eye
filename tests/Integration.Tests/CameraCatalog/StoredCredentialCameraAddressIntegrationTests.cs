@@ -13,7 +13,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// The marker is synthetic.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class StoredCredentialCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class StoredCredentialCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
@@ -23,9 +23,9 @@ public class StoredCredentialCameraAddressIntegrationTests(AspireFixture aspire)
     private const string Corrected = "rtsp://10.0.5.98/corrected";
     private const string PlainAddress = "rtsp://10.0.5.99/s";
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Reading_a_camera_stored_with_a_credential_serves_the_origin_and_no_marker()

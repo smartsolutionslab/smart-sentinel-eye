@@ -6,11 +6,11 @@ using SmartSentinelEye.Integration.Tests.Fixtures;
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 
 [Collection(AspireCollection.Name)]
-public class RegisterCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RegisterCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Register_a_camera_end_to_end_persists_the_row_and_stages_the_outbox_event()

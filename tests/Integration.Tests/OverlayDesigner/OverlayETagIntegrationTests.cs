@@ -10,14 +10,14 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// so this is the same shape as <c>LayoutETagIntegrationTests</c> on purpose.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayETagIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayETagIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Reading_an_overlay_returns_an_ETag_matching_the_version_in_the_body()

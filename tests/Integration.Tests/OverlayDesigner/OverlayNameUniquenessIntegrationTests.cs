@@ -45,7 +45,7 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     /// <summary>
     /// Enough writers that the race is likely without being so many that the
@@ -54,9 +54,9 @@ public class OverlayNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyn
     /// </summary>
     private const int Writers = 12;
 
-    public Task InitializeAsync() => aspire.ResetOverlayDesignerAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetOverlayDesignerAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     // ---- red: the database does not refuse a duplicate ----------------------
 

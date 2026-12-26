@@ -22,6 +22,6 @@ public class RtspUrlFromStoredEmptyPortTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        Stored.Cast<object[]>().Count().ShouldBe(24);
+        Stored.Count.ShouldBe(24);
     }
 }

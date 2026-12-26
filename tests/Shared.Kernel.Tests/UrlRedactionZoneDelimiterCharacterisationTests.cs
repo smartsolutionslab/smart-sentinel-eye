@@ -54,7 +54,7 @@ public class UrlRedactionZoneDelimiterCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        UnreadableHost.Cast<object[]>().Count().ShouldBe(5);
-        UnreadableUserInfo.Cast<object[]>().Count().ShouldBe(2);
+        UnreadableHost.Count.ShouldBe(5);
+        UnreadableUserInfo.Count.ShouldBe(2);
     }
 }

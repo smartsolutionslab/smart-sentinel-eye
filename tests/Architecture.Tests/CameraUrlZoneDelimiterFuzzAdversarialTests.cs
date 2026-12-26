@@ -76,7 +76,7 @@ public class CameraUrlZoneDelimiterFuzzAdversarialTests
     [Fact]
     public void The_corpora_reach_the_shapes_the_fix_is_about()
     {
-        List<string> corpus = [.. Corpora.Cast<object[]>().SelectMany(row => Generate((string)row[0], (int)row[1]))];
+        List<string> corpus = [.. Corpora.SelectMany(row => Generate(row.Data.Item1, row.Data.Item2))];
 
         // Measured on the six seeds at 50,000 inputs each: 529 accepted (458 once spec 414 refuses an empty port),
         // 77 refused for a delimiter inside the brackets, 168 whose Uri.Host throws, 23 refused as unreadable. The

@@ -12,7 +12,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// Keycloak upgrade means the constant there has to follow.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RenewalRefusalWordingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RenewalRefusalWordingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string ProbePassword = "Renewal-Probe-Pw1";
     private const string ShortSessionSeconds = "3";
@@ -23,7 +23,7 @@ public class RenewalRefusalWordingIntegrationTests(AspireFixture aspire) : IAsyn
 
     private string Username => clientId;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await realm.PlantPasswordGrantClientAsync(clientId, [], CancellationToken.None);
         userId = await realm.CreateUserAsync(Username, CancellationToken.None);
@@ -40,7 +40,7 @@ public class RenewalRefusalWordingIntegrationTests(AspireFixture aspire) : IAsyn
         await PutAsync(admin, $"users/{userId}/reset-password", new { type = "password", value = ProbePassword, temporary = false });
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await realm.DeleteAsync(clientId, CancellationToken.None);
         if (userId.Length > 0)

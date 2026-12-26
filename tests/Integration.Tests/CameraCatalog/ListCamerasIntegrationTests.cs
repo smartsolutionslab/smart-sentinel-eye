@@ -5,11 +5,11 @@ using SmartSentinelEye.Integration.Tests.Fixtures;
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 
 [Collection(AspireCollection.Name)]
-public class ListCamerasIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ListCamerasIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task List_returns_all_registered_cameras_with_default_paging()

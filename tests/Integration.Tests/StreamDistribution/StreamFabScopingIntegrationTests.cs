@@ -15,7 +15,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class StreamFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class StreamFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
     private const string DresdenOperator = "op-dresden@dresden.test";
@@ -24,14 +24,14 @@ public class StreamFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLife
 
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>SC-001 — every row of the listing, not merely most of them.</summary>
     [Fact]

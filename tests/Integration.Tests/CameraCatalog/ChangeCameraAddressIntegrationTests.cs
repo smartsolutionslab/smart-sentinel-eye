@@ -17,7 +17,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string OperatorPassword = SeededCredentials.Op3Munich;
@@ -46,9 +46,9 @@ public class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncL
     /// </summary>
     private const string OriginalUrl = "rtsp://10.0.7.12/h264";
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Correcting_the_address_stores_it_and_advances_the_version()

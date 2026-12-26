@@ -28,7 +28,7 @@ namespace SmartSentinelEye.Integration.Tests.ServiceDefaults;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string OperatorPassword = SeededCredentials.Op3Munich;
@@ -39,9 +39,9 @@ public class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyncLifeti
     /// </summary>
     private const int Writers = 12;
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Concurrent_writers_for_one_name_yield_one_success_and_never_a_fault()

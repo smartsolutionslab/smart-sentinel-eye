@@ -10,18 +10,18 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// expects one DTO per camera that has a provisioned stream.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ListStreamsIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ListStreamsIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task List_returns_one_entry_per_provisioned_camera()
