@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { WebStorageStateStore } from 'oidc-client-ts';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { User, WebStorageStateStore } from 'oidc-client-ts';
 
 vi.stubEnv('VITE_KEYCLOAK_URL', 'http://keycloak.test');
 const { oidcConfig } = await import('./auth');
@@ -105,5 +105,52 @@ describe('A kiosk buys its recovery with no extra authority (spec 049 US1)', () 
    */
   it('Renews before expiry rather than recovering afterwards', () => {
     expect(oidcConfig.automaticSilentRenew).toBe(true);
+  });
+});
+
+describe("The library's own renewal is bounded", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    window.localStorage.clear();
+  });
+
+  it('Gives up on a token request the provider accepts and never answers', async () => {
+    const { userManager } = oidcConfig;
+    if (userManager === undefined) throw new Error('the kiosk configures no manager of its own');
+    const authority = 'http://keycloak.test/realms/smart-sentinel-eye';
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    await userManager.storeUser(
+      new User({
+        access_token: 'OLD',
+        refresh_token: 'REFRESH',
+        token_type: 'Bearer',
+        scope: 'openid',
+        profile: { sub: 'screen', iss: authority, aud: 'kiosk-web', exp: expiresAt, iat: expiresAt - 3600 },
+        expires_at: expiresAt,
+      }),
+    );
+    let tokenRequests = 0;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/.well-known/openid-configuration')) {
+        return Promise.resolve(Response.json({ issuer: authority, token_endpoint: `${authority}/token` }));
+      }
+      tokenRequests += 1;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new globalThis.DOMException('aborted', 'AbortError')));
+      });
+    });
+    vi.useFakeTimers();
+
+    const outcome = vi.fn();
+    // No arguments: how the library's automatic renewal calls it.
+    void userManager.signinSilent().then(
+      () => outcome('granted'),
+      (cause: Error) => outcome(cause.name),
+    );
+    await vi.advanceTimersByTimeAsync(10_500);
+
+    expect(tokenRequests).toBe(1);
+    expect(outcome).toHaveBeenCalledWith('ErrorTimeout');
   });
 });

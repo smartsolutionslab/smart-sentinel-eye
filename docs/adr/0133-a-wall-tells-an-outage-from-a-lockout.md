@@ -153,3 +153,11 @@ resolves null. The doubles carried the code; the library buries it.
   unreadable; it is kept for the log instead.
 - **Put the classification in `apps/shared`.** One consumer, and the management
   console has a person in front of it.
+
+## Addendum 2026-12-26: a failure without a cause (#3452)
+
+Decided by the owner: a wall whose sign-in fails without a recognisable cause
+shows "Session expired" and never opens the provider's page on its own. On any
+other screen a causeless failure still redirects, once per loop-guard window;
+after "Session expired" is shown, only a person or a granted renewal moves the
+screen on.

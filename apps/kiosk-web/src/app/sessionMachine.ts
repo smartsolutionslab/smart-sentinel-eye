@@ -109,10 +109,13 @@ export const describeCause = (cause: unknown): string => {
   return typeof name === 'string' && name !== '' ? name : 'unknown';
 };
 
+const expire = (state: SessionState): SessionStep => ({
+  state: { ...state, expired: true },
+  effects: [log('expired→final')],
+});
+
 const askForSignIn = (state: SessionState, world: SessionWorld): SessionStep => {
-  if (world.loopGuardFresh) {
-    return { state: { ...state, expired: true }, effects: [log('expired→final')] };
-  }
+  if (world.loopGuardFresh) return expire(state);
 
   return {
     state: { ...state, redirecting: true },
@@ -152,9 +155,12 @@ const ruleOnCause = (state: SessionState, cause: unknown, world: SessionWorld): 
   return { state: { ...state, verdict, attempt }, effects: [logged] };
 };
 
-// A cause-less event must not pre-empt the cause that is on its way.
-const ruleWithoutCause = (state: SessionState, world: SessionWorld): SessionStep =>
-  state.redirecting || state.renewing || state.verdict !== undefined ? stay(state) : askForSignIn(state, world);
+// A cause-less event must not pre-empt the cause that is on its way, and "Session expired" waits for a person.
+const ruleWithoutCause = (state: SessionState, world: SessionWorld): SessionStep => {
+  if (state.redirecting || state.renewing || state.expired || state.verdict !== undefined) return stay(state);
+  // Nobody stands at a wall display to answer a credential prompt.
+  return world.grant === 'outlives-session' ? expire(state) : askForSignIn(state, world);
+};
 
 // The renewal an expiry starts is, on a restart, the stored grant's one attempt: the restart must not send it again.
 const startRenewal = (state: SessionState, effects: SessionEffect[]): SessionStep => ({
@@ -177,16 +183,16 @@ const observe = (state: SessionState, auth: ObservedAuth, world: SessionWorld): 
     step = then(step, (next) => startRenewal(next, [log('restart→silent')]));
   }
 
+  if (auth.error !== undefined && auth.error !== step.state.lastError) {
+    step = then(step, (next) => ruleOnCause({ ...next, lastError: auth.error }, auth.error, world));
+  }
+
+  // The rest is ruled after the cause, which the same commit can carry.
   // Only a session lost mid-run; a restart is ruled by its own renewal.
   if (idle && step.state.signedInThisLife) {
     step = then(step, (next) => ruleWithoutCause(next, world));
   }
 
-  if (auth.error !== undefined && auth.error !== step.state.lastError) {
-    step = then(step, (next) => ruleOnCause({ ...next, lastError: auth.error }, auth.error, world));
-  }
-
-  // Ruled after the cause, which the same commit carries.
   if (auth.nullAnswers !== step.state.nullAnswersRuled) {
     step = then(step, (next) =>
       ruleWithoutCause({ ...next, renewing: false, nullAnswersRuled: auth.nullAnswers }, world),
@@ -202,7 +208,7 @@ const answerLadder = (state: SessionState, granted: boolean): SessionStep => {
   if (state.verdict === 'refused') return stay(state);
 
   return {
-    state: { ...state, verdict: undefined, attempt: 0 },
+    state: { ...state, verdict: undefined, attempt: 0, expired: false },
     effects: [log('renewal→recovered', { attempt: state.attempt })],
   };
 };

@@ -1,4 +1,4 @@
-import { WebStorageStateStore } from 'oidc-client-ts';
+import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import type { UserManagerSettings } from 'oidc-client-ts';
 import type { AuthProviderProps } from 'react-oidc-context';
 import { redirectUri, returnPath } from './signinPaths';
@@ -71,7 +71,7 @@ const SCREEN = IS_WALL_DISPLAY
  * useless for anything reading the configuration back — including the tests
  * that assert this kiosk asks for no authority beyond coming back.
  */
-export const oidcConfig: AuthProviderProps & UserManagerSettings = {
+const settings: Omit<AuthProviderProps, 'userManager'> & UserManagerSettings = {
   authority: `${KEYCLOAK_BASE_URL}/realms/smart-sentinel-eye`,
   client_id: SCREEN.clientId,
   redirect_uri: redirectUri(
@@ -117,9 +117,7 @@ export const oidcConfig: AuthProviderProps & UserManagerSettings = {
   // Renew before expiry rather than after it, so a screen that nobody is
   // watching never passes through the expired state on its way back.
   automaticSilentRenew: true,
-  // Bounds discovery and the sign-in code exchange; silentRequestTimeoutInSeconds is derived from it
-  // but reaches only callers that pass it, as the hook's renewals do. The library's automatic
-  // renewal's token request stays unbounded.
+  // Bounds discovery and the sign-in code exchange; silentRequestTimeoutInSeconds is derived from it.
   requestTimeoutInSeconds: 10,
   // The retry ladder is the only retry; the library's own would repeat a timeout every five seconds.
   maxSilentRenewTimeoutRetries: 0,
@@ -141,4 +139,17 @@ export const oidcConfig: AuthProviderProps & UserManagerSettings = {
     // replaceState emits no popstate, so the router, built while the address was the callback, would never see it.
     window.dispatchEvent(new window.PopStateEvent('popstate', { state: {} }));
   },
+};
+
+/** The library's automatic renewal passes no timeout, which drops its own default and lets a request hang forever. */
+class RenewalBoundedUserManager extends UserManager {
+  override signinSilent(args: Parameters<UserManager['signinSilent']>[0] = {}) {
+    const { silentRequestTimeoutInSeconds } = this.settings;
+    return super.signinSilent({ silentRequestTimeoutInSeconds, ...args });
+  }
+}
+
+export const oidcConfig: AuthProviderProps & UserManagerSettings = {
+  ...settings,
+  userManager: new RenewalBoundedUserManager(settings),
 };
