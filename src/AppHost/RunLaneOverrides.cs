@@ -35,7 +35,7 @@ internal static class RunLaneOverrides
     // the baked-in service name is correct there and this override is run-only.
     internal static void WithRunLaneAuthorizeHookAddress(
         this IResourceBuilder<ContainerResource> mediamtx,
-        IResourceBuilder<ProjectResource> streamDistribution,
+        IResourceBuilder<DotnetProjectResource> streamDistribution,
         bool isRunMode)
     {
         if (isRunMode)
@@ -69,7 +69,7 @@ internal static class RunLaneOverrides
     // (many screens sharing one address behind an Ingress) is tracked
     // separately as #2563.
     internal static void WithRunLaneRateBudget(
-        this IResourceBuilder<ProjectResource> apiGateway,
+        this IResourceBuilder<DotnetProjectResource> apiGateway,
         bool isRunMode,
         bool isE2ETests)
     {

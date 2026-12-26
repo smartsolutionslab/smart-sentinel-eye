@@ -11,8 +11,8 @@ internal static class ServiceDependencies
     // CameraCatalog reference on layout-composition in AppHost.cs.
     // One small loop rather than eight copies of the same three calls.
     internal static void WireRevocationListReaders(
-        IEnumerable<IResourceBuilder<ProjectResource>> consumers,
-        IResourceBuilder<ProjectResource> identity,
+        IEnumerable<IResourceBuilder<DotnetProjectResource>> consumers,
+        IResourceBuilder<DotnetProjectResource> identity,
         IResourceBuilder<ParameterResource> revocationListReaderClientSecret)
     {
         foreach (var consumer in consumers)
@@ -47,8 +47,8 @@ internal static class ServiceDependencies
     // database. `WaitForCompletion` defaults to expecting exit code 0, so an
     // aborted run is what stops them, not merely a finished one.
     internal static void GateOnMigrations(
-        IEnumerable<IResourceBuilder<ProjectResource>> dependents,
-        IResourceBuilder<ProjectResource> migrations)
+        IEnumerable<IResourceBuilder<DotnetProjectResource>> dependents,
+        IResourceBuilder<DotnetProjectResource> migrations)
     {
         foreach (var dependent in dependents)
         {

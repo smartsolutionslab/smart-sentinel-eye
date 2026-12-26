@@ -1,6 +1,8 @@
-<Project Sdk="Aspire.AppHost.Sdk/17.0.2">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
     <PackageReference Include="Aspire.Hosting.RabbitMQ" />
@@ -9,22 +11,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CameraCatalog\Api\SmartSentinelEye.CameraCatalog.Api.csproj" />
-    <ProjectReference Include="..\StreamDistribution\Api\SmartSentinelEye.StreamDistribution.Api.csproj" />
-    <ProjectReference Include="..\LayoutComposition\Api\SmartSentinelEye.LayoutComposition.Api.csproj" />
-    <ProjectReference Include="..\SystemVariables\Api\SmartSentinelEye.SystemVariables.Api.csproj" />
-    <ProjectReference Include="..\EventIngestion\Api\SmartSentinelEye.EventIngestion.Api.csproj" />
-    <ProjectReference Include="..\OverlayDesigner\Api\SmartSentinelEye.OverlayDesigner.Api.csproj" />
-    <ProjectReference Include="..\Automation\Api\SmartSentinelEye.Automation.Api.csproj" />
-    <ProjectReference Include="..\Identity\Api\SmartSentinelEye.Identity.Api.csproj" />
-    <ProjectReference Include="..\AuditObservability\Api\SmartSentinelEye.AuditObservability.Api.csproj" />
-    <ProjectReference Include="..\MigrationRunner\SmartSentinelEye.MigrationRunner.csproj" />
-    <ProjectReference Include="..\ScenarioSimulator\SmartSentinelEye.ScenarioSimulator.csproj" />
-    <ProjectReference Include="..\ApiGateway\SmartSentinelEye.ApiGateway.csproj" />
+    <Using Include="Aspire.Hosting.Dotnet" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <IsAspireHost>true</IsAspireHost>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>b82c8f51-95b9-4b1a-832a-a8744b2112a9</UserSecretsId>
@@ -33,11 +25,6 @@
          refuses to build without it. DnxPinned fetches the CLI version that matches the
          Aspire packages, so no machine needs a separately installed `aspire`. -->
     <AspireCliInvocationMode>DnxPinned</AspireCliInvocationMode>
-
-    <!-- AddProject is obsolete in favour of AddDotnetProject, which builds the services
-         at launch instead of with the AppHost. Silenced here until that move, because the
-         format gate fails on any visible warning; ASPIRE012 still reports it. -->
-    <NoWarn>$(NoWarn);CS0618</NoWarn>
   </PropertyGroup>
 
 </Project>
