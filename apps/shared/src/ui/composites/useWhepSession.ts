@@ -16,7 +16,7 @@ export interface WhepSessionOptions {
   /** The stream read answered 403 or 404: stop the session and take no new one until it succeeds. */
   streamReadRefused?: boolean;
   /** Told when the stream server terminally refuses this viewer (a 403). A 401 is retried and never reported. */
-  onRefused?: (kind: 'unauthorized' | 'forbidden') => void;
+  onRefused?: (kind: 'forbidden') => void;
   /** Told when WHEP answers 401, at most once until the session next goes live: the owner re-reads the stream, whose 401 handling renews the session. */
   onUnauthorized?: () => void;
   /** Told when the session reaches live. */
