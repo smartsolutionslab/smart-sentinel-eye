@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
+using SmartSentinelEye.StreamDistribution.Domain.Stream;
 
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 
@@ -53,9 +55,24 @@ public class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
     /// </summary>
     private const int BudgetMilliseconds = 200;
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    private static readonly TimeSpan StreamsTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    private readonly List<CameraIdentifier> registered = [];
+
+    public async Task InitializeAsync() => await aspire.ResetCameraCatalogAsync();
+
+    // The cameras' streams are provisioned after the response; one that lands later turns up in the next test's reset.
+    public async Task DisposeAsync()
+    {
+        await using var context = await aspire.CreateStreamDistributionDbContextAsync();
+        var waited = Stopwatch.StartNew();
+        while (await context.Streams.CountAsync(stream => registered.Contains(stream.Camera)) < registered.Count)
+        {
+            waited.Elapsed.ShouldBeLessThan(StreamsTimeout, "the registered cameras' streams were not all provisioned");
+            await Task.Delay(PollInterval);
+        }
+    }
 
     [Fact]
     public async Task POST_cameras_p95_stays_within_the_command_path_budget()
@@ -79,6 +96,7 @@ public class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
             sw.Stop();
 
             response.EnsureSuccessStatusCode();
+            registered.Add(CameraIdentifier.From(await response.Content.ReadFromJsonAsync<Guid>()));
 
             if (index >= WarmupCount)
             {
