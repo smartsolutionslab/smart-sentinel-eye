@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Net;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Automation.Application.DTOs;
+using SmartSentinelEye.Automation.Application.Evaluation;
 using SmartSentinelEye.Automation.Application.Queries;
 using SmartSentinelEye.Automation.Application.Queries.Handlers;
 using SmartSentinelEye.Automation.Application.Tests.Fakes;
@@ -22,6 +24,9 @@ namespace SmartSentinelEye.Automation.Application.Tests.Queries;
 /// </summary>
 public class RuleQueryRefusalOrderCharacterisationTests
 {
+    private static RuleEvaluator Engine() =>
+        new(new InMemoryRuleCache(), NullLogger<RuleEvaluator>.Instance);
+
     private static readonly IReadOnlyList<FabIdentifier> Munich = [FabIdentifier.From("munich")];
 
     private static readonly IReadOnlyList<FabIdentifier> Both =
@@ -182,7 +187,7 @@ public class RuleQueryRefusalOrderCharacterisationTests
     private static DryRunRuleQueryHandler DryRunHandler(
         IRuleQuerySource source,
         CapturingLogger<DryRunRuleQueryHandler> logger) =>
-        new(source, logger);
+        new(source, Engine(), logger);
 
     [Theory]
     [InlineData("unknown-rule")]

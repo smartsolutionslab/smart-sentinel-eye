@@ -692,8 +692,8 @@ contradicting tribal knowledge.
 **Amendment history.**
 1.15.0 — **the rule engine seam exists** (ADR-0178, issue 1970; 2026-12-26).
 §IX's *Rule engine* row stops recording `IRuleEngine` as absent: the live
-event path decides its effects through it. The rule dry run still calls the AEL
-interpreter directly, and ADR-020's engine tag on rule definitions is not built.
+event path and the rule dry run both decide through it. ADR-020's engine tag on
+rule definitions is not built.
 1.14.0 — **a session-bound screen drops out at the ten-hour ceiling**
 (ADR-0198, issues 3391, 3455; 2026-12-26). §Availability said "about twice a
 day" while the realm's lifetimes made it hourly: every automatic renewal met an

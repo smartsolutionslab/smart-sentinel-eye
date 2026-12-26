@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Automation.Application.Ael;
 using SmartSentinelEye.Automation.Application.DTOs;
+using SmartSentinelEye.Automation.Application.Evaluation;
 using SmartSentinelEye.Automation.Application.Queries;
 using SmartSentinelEye.Automation.Application.Queries.Handlers;
 using SmartSentinelEye.Automation.Application.Tests.Fakes;
@@ -15,6 +16,9 @@ namespace SmartSentinelEye.Automation.Application.Tests.Queries;
 /// <summary>Spec 007 T091 — the three read-side query handlers.</summary>
 public class RuleQueryHandlerTests
 {
+    private static RuleEvaluator Engine() =>
+        new(new InMemoryRuleCache(), NullLogger<RuleEvaluator>.Instance);
+
     // The caller's fabs, not a filter they chose: these suites all act as an
     // operator assigned to munich, which is RuleBuilder's default.
     private static readonly IReadOnlyList<FabIdentifier> Munich = [FabIdentifier.From("munich")];
@@ -192,7 +196,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(rule);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "switch", Sample), CancellationToken.None);
 
         result.Value.Matched.ShouldBeTrue();
@@ -386,7 +390,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(rule);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "cycle", Sample), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
@@ -404,7 +408,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(rule);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "cycle", Sample), CancellationToken.None);
 
         result.Value.Matched.ShouldBeFalse();
@@ -422,7 +426,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(rule);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "highlight", Sample), CancellationToken.None);
 
         result.Value.Matched.ShouldBeTrue();
@@ -437,7 +441,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(draft);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "draft-rule", Sample), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
@@ -450,7 +454,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(new RuleBuilder().WithName("known").Build());
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "missing", Sample), CancellationToken.None);
 
         result.Error.ShouldBeOfType<DryRunRuleError.RuleNotFound>();
@@ -462,7 +466,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(new RuleBuilder().WithName("cycle").Build());
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "cycle", "not json at all"), CancellationToken.None);
 
         result.Error.ShouldBeOfType<DryRunRuleError.SampleEventNotJson>();
@@ -481,7 +485,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(rule);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "missing-field", Sample), CancellationToken.None);
 
         result.IsSuccess.ShouldBeFalse();
@@ -508,7 +512,7 @@ public class RuleQueryHandlerTests
         CapturingLogger<DryRunRuleQueryHandler> logger = new();
 
         var result =
-            await new DryRunRuleQueryHandler(source, logger).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), logger).HandleAsync(
                 new DryRunRuleQuery(Munich, "overflow-rule", overflowSample), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
@@ -554,7 +558,7 @@ public class RuleQueryHandlerTests
         CapturingLogger<DryRunRuleQueryHandler> logger = new();
 
         var result =
-            await new DryRunRuleQueryHandler(source, logger).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), logger).HandleAsync(
                 new DryRunRuleQuery(Munich, "uncompilable", Sample), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
@@ -585,7 +589,7 @@ public class RuleQueryHandlerTests
         CapturingLogger<DryRunRuleQueryHandler> logger = new();
 
         var result =
-            await new DryRunRuleQueryHandler(source, logger).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), logger).HandleAsync(
                 new DryRunRuleQuery(Munich, "uncompilable-value", Sample), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
@@ -614,7 +618,7 @@ public class RuleQueryHandlerTests
         (_, var source) = Seed(rule);
 
         var result =
-            await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
+            await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance).HandleAsync(
                 new DryRunRuleQuery(Munich, "cycle-unchanged", Sample), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
@@ -634,7 +638,7 @@ public class RuleQueryHandlerTests
             .WithName("re-used").WithPredicate("$.payload.cycleTime <= 30").WithClock(Moment.AddMinutes(1)).Build();
         (_, var source) = Seed(archived, live);
 
-        var result = await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance)
+        var result = await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance)
             .HandleAsync(new DryRunRuleQuery(Munich, "re-used", Sample), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue(
@@ -773,7 +777,7 @@ public class RuleQueryHandlerTests
             new RuleBuilder().WithFab("munich").WithName("shared").WithPredicate("$.payload.cycleTime <= 30").Build(),
             new RuleBuilder().WithFab("dresden").WithName("shared").WithPredicate("$.payload.cycleTime <= 30").Build());
 
-        var result = await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance)
+        var result = await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance)
             .HandleAsync(new DryRunRuleQuery(Both, "shared", Sample), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
@@ -790,7 +794,7 @@ public class RuleQueryHandlerTests
             new RuleBuilder().WithFab("dresden").WithName("dresden-only")
                 .WithPredicate("$.payload.cycleTime <= 30").Build());
 
-        var result = await new DryRunRuleQueryHandler(source, NullLogger<DryRunRuleQueryHandler>.Instance)
+        var result = await new DryRunRuleQueryHandler(source, Engine(), NullLogger<DryRunRuleQueryHandler>.Instance)
             .HandleAsync(new DryRunRuleQuery(Both, "dresden-only", Sample), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
