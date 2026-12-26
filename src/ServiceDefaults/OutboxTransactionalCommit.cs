@@ -30,7 +30,7 @@ namespace SmartSentinelEye.ServiceDefaults;
 /// Postgres outbox, so they survive a broker outage or a crash after the commit.
 /// Every other type is released after the commit and sent inline: it is never sent
 /// for a write that rolled back, but it is lost on a crash or a failed send (a
-/// broker outage). Local queues stay in memory.
+/// broker outage).
 /// </para>
 /// </summary>
 public sealed class OutboxTransactionalCommit<TDbContext>(IDbContextOutbox<TDbContext> outbox)

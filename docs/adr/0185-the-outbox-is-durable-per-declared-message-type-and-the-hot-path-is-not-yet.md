@@ -291,6 +291,7 @@ Publish-after-save-then-commit (`RotateWebhookClientCommandHandler.cs:100-115`) 
 publish opens a fresh transaction that the commit then commits.
 
 **Negative: local-queue interplay is unchanged, and the guarantee covers the broker copy only.**
+*(Superseded 2026-12-26, see the addendum on same-context handlers.)*
 `ConventionalLocalRoutingIsAdditive` (`WolverineDefaults.cs:104`) routes a type with a local handler to
 both its exchange and the in-process local queue. Local queues stay `BufferedInMemory`
 (`Endpoint._mode` defaults to `BufferedInMemory`, `Endpoint.cs:110` decompiled), because this ADR touches
@@ -441,3 +442,17 @@ first), Q7 (mixed-caller types to #3103), the camera address in rows 7 and 9 (ke
 under decision 4's narrowed rule). **Latency baseline:** not needed for this ADR (decision 5). It is
 #3103's first question: which figure is the baseline for *event → overlay state*, and what delta is
 unacceptable.
+
+## Addendum 2026-12-26: a same-context handler is fed by the broker only (#3401)
+
+Decided by the owner. A type that its own publishing context also handles was
+routed both to its exchange and to an in-process queue, so the handler ran twice
+for every event: once at once, once when the broker delivered it. The in-process
+route is now off (`DisableConventionalLocalRouting`), and such a handler runs once.
+
+- **What stays:** a declared type is still durable, and its broker delivery is what
+  recovers a crash between commit and send.
+- **What it costs:** a broker round trip before the handler runs, and no delivery at
+  all while the broker is unreachable. Until now the in-process copy still ran then.
+- **Which types:** `LayoutRevisionPublishedV2`, `LayoutRevisionArchivedV1`,
+  `WallSceneChangedV1`, `WebhookClientRaceDisableFailed`, `AuditChunkArchivedV1`.

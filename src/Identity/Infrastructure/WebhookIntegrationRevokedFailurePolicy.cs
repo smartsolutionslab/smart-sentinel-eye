@@ -60,11 +60,7 @@ namespace SmartSentinelEye.Identity.Infrastructure;
 /// and <see cref="WebhookClientRaceDisableFailed"/> into <c>UseDurableInbox()</c>
 /// (Wolverine's <c>Durable</c> mode) specifically so the original delivery is
 /// acknowledged and the retry is tracked in Identity's Postgres inbox instead.
-/// Two chains therefore carry the ladder, not one. The race-disable retry
-/// message is also routed to a local <c>BufferedInMemory</c> queue (additive
-/// conventional routing); that copy's scheduled retries do <b>not</b> survive
-/// a restart, and the RabbitMQ copy, tracked in the durable inbox, is the one
-/// that does.
+/// Two chains therefore carry the ladder, not one.
 /// </para>
 /// </summary>
 public sealed class WebhookIntegrationRevokedFailurePolicy : IHandlerPolicy
