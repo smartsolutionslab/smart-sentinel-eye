@@ -45,4 +45,16 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Renamed camera {Camera} to {CameraName}.")]
     public static partial void RenamedCamera(this ILogger logger, CameraIdentifier camera, CameraName cameraName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected edit of camera {Camera}: not found in the caller's fab.")]
+    public static partial void RejectedCameraConfigurationNotFound(this ILogger logger, CameraIdentifier camera);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected edit of camera {Camera}: expected version {Expected}, actual {Actual}.")]
+    public static partial void RejectedCameraConfigurationStaleVersion(this ILogger logger, CameraIdentifier camera, int expected, int actual);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected edit of camera {Camera}: {CameraName} is already taken in this fab.")]
+    public static partial void RejectedCameraConfigurationNameTaken(this ILogger logger, CameraIdentifier camera, CameraName cameraName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Edited camera {Camera}: name {CameraName}, address {Url}.")]
+    public static partial void ChangedCameraConfiguration(this ILogger logger, CameraIdentifier camera, CameraName cameraName, string url);
 }

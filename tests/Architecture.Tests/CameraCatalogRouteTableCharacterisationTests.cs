@@ -48,7 +48,7 @@ public class CameraCatalogRouteTableCharacterisationTests
           produces 409 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           other Microsoft.AspNetCore.Routing.RouteEndpointBuilder+RouteDiagnosticsMetadata
         /cameras/{camera:guid}
-          handler Patch(camera: System.Guid [FromRouteAttribute], request: SmartSentinelEye.CameraCatalog.Api.Requests.PatchCameraRequest [FromBodyAttribute], addressHandler: SmartSentinelEye.CameraCatalog.Application.Commands.Handlers.ChangeCameraAddressCommandHandler [FromServicesAttribute], renameHandler: SmartSentinelEye.CameraCatalog.Application.Commands.Handlers.RenameCameraCommandHandler [FromServicesAttribute], fabGuard: SmartSentinelEye.ServiceDefaults.Authorization.IFabAuthorizationGuard [FromServicesAttribute], httpContext: Microsoft.AspNetCore.Http.HttpContext [], cancellationToken: System.Threading.CancellationToken [], fabId: System.String = '' [FromQueryAttribute,OptionalAttribute])
+          handler Patch(camera: System.Guid [FromRouteAttribute], request: SmartSentinelEye.CameraCatalog.Api.Requests.PatchCameraRequest [FromBodyAttribute], addressHandler: SmartSentinelEye.CameraCatalog.Application.Commands.Handlers.ChangeCameraAddressCommandHandler [FromServicesAttribute], renameHandler: SmartSentinelEye.CameraCatalog.Application.Commands.Handlers.RenameCameraCommandHandler [FromServicesAttribute], configurationHandler: SmartSentinelEye.CameraCatalog.Application.Commands.Handlers.ChangeCameraConfigurationCommandHandler [FromServicesAttribute], fabGuard: SmartSentinelEye.ServiceDefaults.Authorization.IFabAuthorizationGuard [FromServicesAttribute], httpContext: Microsoft.AspNetCore.Http.HttpContext [], cancellationToken: System.Threading.CancellationToken [], fabId: System.String = '' [FromQueryAttribute,OptionalAttribute])
           methods PATCH
           tags Cameras
           authorize policy=sse.cameras.write roles= schemes=
@@ -56,7 +56,7 @@ public class CameraCatalogRouteTableCharacterisationTests
           other Microsoft.AspNetCore.Http.Metadata.DisableCookieRedirectMetadata
           name PatchCamera
           other Microsoft.AspNetCore.Routing.RouteNameMetadata
-          summary Correct a camera's RTSP address or its name — exactly one per request, each applied under its own version. Requires If-Match with the version from GET /cameras/{camera} or from a listing row. The fab and identifier are immutable. Required scope: sse.cameras.write
+          summary Correct a camera's RTSP address, its name, or both. Both in one request are applied together under one version, or not at all. Requires If-Match with the version from GET /cameras/{camera} or from a listing row. The fab and identifier are immutable. Required scope: sse.cameras.write
           produces 204 System.Void []
           produces 401 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]
           produces 400 Microsoft.AspNetCore.Mvc.ProblemDetails [application/problem+json]

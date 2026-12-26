@@ -107,8 +107,8 @@ public static partial class CameraEndpoints
         writes.MapPatch("/{camera:guid}", Patch)
             .WithName("PatchCamera")
             .WithSummary(
-                "Correct a camera's RTSP address or its name — exactly one per request, each applied under "
-                + "its own version. Requires If-Match with the version from GET /cameras/{camera} or from a "
+                "Correct a camera's RTSP address, its name, or both. Both in one request are applied "
+                + "together under one version, or not at all. Requires If-Match with the version from GET /cameras/{camera} or from a "
                 + "listing row. The fab and identifier are immutable. Required scope: sse.cameras.write")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -274,93 +274,6 @@ public static partial class CameraEndpoints
         // 204 rather than 200: nothing useful comes back. The caller asked for
         // the camera to be retired and it is — returning the aggregate would
         // invite a client to treat the response as a read model.
-        return result.Match<IResult>(
-            onSuccess: _ => Results.NoContent(),
-            onFailure: error => error.ToProblem());
-    }
-
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "ADR-0084 (2026-10-16 amendment): a route handler's parameters are its HTTP contract, "
-            + "pinned by the route-table characterisation baseline; S107 does not apply to them.")]
-    private static async Task<IResult> Patch(
-        [FromRoute] Guid camera,
-        [FromBody] PatchCameraRequest request,
-        [FromServices] ChangeCameraAddressCommandHandler addressHandler,
-        [FromServices] RenameCameraCommandHandler renameHandler,
-        [FromServices] IFabAuthorizationGuard fabGuard,
-        HttpContext httpContext,
-        CancellationToken cancellationToken,
-        [FromQuery] string fabId = "")
-    {
-        Ensure.That(request).IsNotNull();
-
-        // Fab first — before If-Match is read, before the body is parsed, and
-        // before the camera is looked up (FR-007). Answering 428 or 400 for
-        // another fab's camera would confirm that camera exists, which is the
-        // enumeration FR-006 exists to prevent. The cheap checks are the
-        // tempting ones to hoist; they must stay below this.
-        var fabResolution = await ResolveWriteFabAsync(httpContext.User, fabId, fabGuard, cancellationToken);
-        if (fabResolution.IsFailure)
-        {
-            return fabResolution.Error;
-        }
-
-        var fab = fabResolution.Value;
-
-        if (!ConcurrencyHeaders.TryReadExpectedVersion(httpContext.Request, out var expectedVersion, out var precondition))
-        {
-            return precondition;
-        }
-
-        var changingAddress = !string.IsNullOrWhiteSpace(request.RtspUrl);
-        var changingName = !string.IsNullOrWhiteSpace(request.Name);
-
-        // Exactly one. Each attribute has its own command and its own If-Match
-        // check, so a request carrying both would need the second to see a
-        // version the first had already advanced — see PatchCameraRequest for
-        // why that is not built. Neither is a request that expresses nothing.
-        if (changingAddress == changingName)
-        {
-            return Results.Problem(
-                title: "CAMERA_INVALID_REQUEST",
-                detail: ExactlyOneAttribute(changingAddress),
-                statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        var identifier = CameraIdentifier.From(camera);
-        var actor = httpContext.User.ToOperatorIdentifier();
-
-        return changingName
-            ? await PatchAttributeAsync(
-                () => CameraName.From(request.Name),
-                name => renameHandler.HandleAsync(new RenameCameraCommand(fab, identifier, name, expectedVersion, actor), cancellationToken))
-            : await PatchAttributeAsync(
-                () => RtspUrl.From(request.RtspUrl),
-                url => addressHandler.HandleAsync(new ChangeCameraAddressCommand(fab, identifier, url, expectedVersion, actor), cancellationToken));
-    }
-
-    private static string ExactlyOneAttribute(bool changingAddress) =>
-        changingAddress
-            ? "Send either rtspUrl or name, not both: each is applied under its own version."
-            : "Send either rtspUrl or name.";
-
-    private static async Task<IResult> PatchAttributeAsync<TValue, TError>(
-        Func<TValue> parse,
-        Func<TValue, Task<Result<CameraIdentifier, TError>>> apply)
-        where TError : ApiError
-    {
-        if (!BoundaryParse.TryParse(parse, "CAMERA_INVALID_REQUEST", out var value, out var problem))
-        {
-            return problem;
-        }
-
-        var result = await apply(value);
-
-        // 204 rather than 200: the caller asked for the attribute to be a
-        // particular value and it is. The new version travels on the ETag for
-        // a caller making a second change without re-reading.
         return result.Match<IResult>(
             onSuccess: _ => Results.NoContent(),
             onFailure: error => error.ToProblem());

@@ -18,6 +18,7 @@ public static class CameraCatalogApiModule
         services.AddScoped<RetireCameraCommandHandler>();
         services.AddScoped<ChangeCameraAddressCommandHandler>();
         services.AddScoped<RenameCameraCommandHandler>();
+        services.AddScoped<ChangeCameraConfigurationCommandHandler>();
         services.AddScoped<GetCameraQueryHandler>();
         services.AddScoped<ListCamerasQueryHandler>();
         services.AddScoped<GetCameraAddressQueryHandler>();
