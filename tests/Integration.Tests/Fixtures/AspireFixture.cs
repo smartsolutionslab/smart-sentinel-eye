@@ -332,7 +332,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     /// </summary>
     public string MediaMtxApiSecret { get; private set; } = string.Empty;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         string[] parameters =
         [
@@ -573,7 +573,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
             ?? throw new InvalidOperationException("MediaMtxApiSecret parameter resolved to null.");
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         CameraCatalog?.Dispose();
         StreamDistribution?.Dispose();

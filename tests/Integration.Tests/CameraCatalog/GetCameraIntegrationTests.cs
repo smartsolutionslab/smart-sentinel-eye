@@ -15,16 +15,16 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Reading_one_camera_returns_it_with_a_version_on_both_the_ETag_and_the_body()

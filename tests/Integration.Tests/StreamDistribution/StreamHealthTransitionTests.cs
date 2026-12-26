@@ -3,7 +3,6 @@ using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 
@@ -56,7 +55,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class StreamHealthTransitionTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class StreamHealthTransitionTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     /// <summary>
     /// Reaching a first state — container start, the SFU's dial, and a few of
@@ -81,14 +80,14 @@ public class StreamHealthTransitionTests(AspireFixture aspire, ITestOutputHelper
     /// </summary>
     private const string UnreachableRtspUrl = "rtsp://10.0.6.1/h264";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// AS-1. The camera reaches <c>Healthy</c> against the fixture source, then

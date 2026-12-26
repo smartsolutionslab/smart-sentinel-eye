@@ -10,7 +10,6 @@ using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.StreamDistribution;
 using SmartSentinelEye.Shared.Kernel;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 
@@ -51,7 +50,7 @@ namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const string MunichAdminUsername = "admin@munich.test";
     private const string MunichAdminPassword = SeededCredentials.AdminMunich;
@@ -66,13 +65,13 @@ public class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, ITestOu
 
     private static Task<Arrangement>? cachedArrangement;
 
-    public Task InitializeAsync()
+    public ValueTask InitializeAsync()
     {
         cachedArrangement ??= ArrangeOnceAsync();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_stream_with_no_fab_records_a_null_fab_on_its_health_audit_row()

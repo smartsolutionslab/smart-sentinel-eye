@@ -91,7 +91,7 @@ public class RtspUrlControlCharacterTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Named.Cast<object[]>().Count().ShouldBe(15);
-        ByPosition.Cast<object[]>().Count().ShouldBe((8 * 84) + 22 + (3 * 18));
+        Named.Count.ShouldBe(15);
+        ByPosition.Count.ShouldBe((8 * 84) + 22 + (3 * 18));
     }
 }

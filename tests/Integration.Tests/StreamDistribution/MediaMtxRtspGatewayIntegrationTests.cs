@@ -15,14 +15,14 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// prove a guard by counterfactual).
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MediaMtxRtspGatewayIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class MediaMtxRtspGatewayIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Adding_a_path_that_already_exists_succeeds()

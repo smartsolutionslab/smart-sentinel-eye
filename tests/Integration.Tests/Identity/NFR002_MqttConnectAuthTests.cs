@@ -4,7 +4,6 @@ using MQTTnet;
 using MQTTnet.Formatter;
 using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
 
@@ -39,7 +38,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class NFR002_MqttConnectAuthTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class NFR002_MqttConnectAuthTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const int WarmupIterations = 10;
     private const int MeasureIterations = 100;
@@ -54,14 +53,14 @@ public class NFR002_MqttConnectAuthTests(AspireFixture aspire, ITestOutputHelper
     // per-CONNECT Keycloak round-trip would push connects well past this.
     private const double P99CeilingMilliseconds = 50;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource cts = new(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications
             .WaitForResourceAsync("identity", KnownResourceStates.Running, cts.Token);
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// The transport-aware budgets below were calibrated against CI's runner —

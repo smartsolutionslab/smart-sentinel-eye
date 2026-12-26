@@ -28,13 +28,13 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class AbsentDeviceIdentifierIsRefusedIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class AbsentDeviceIdentifierIsRefusedIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Fab = "munich";
 
     private readonly List<string> createdClientIds = [];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource cts = new(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications
@@ -47,7 +47,7 @@ public class AbsentDeviceIdentifierIsRefusedIntegrationTests(AspireFixture aspir
     /// Keycloak is reached); only the green-guard row (a fresh unique
     /// identifier) is expected to leave one behind.
     /// </summary>
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (createdClientIds.Count == 0)
         {

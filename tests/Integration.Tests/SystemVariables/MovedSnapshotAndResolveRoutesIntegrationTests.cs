@@ -19,16 +19,16 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MovedSnapshotAndResolveRoutesIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class MovedSnapshotAndResolveRoutesIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetSystemVariablesAsync();
         await aspire.ResetLayoutCompositionAsync();
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task The_overlay_snapshot_still_resolves_at_its_new_route()

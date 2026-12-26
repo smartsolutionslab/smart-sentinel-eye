@@ -126,10 +126,10 @@ public class UrlRedactionControlCharacterCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        EdgeOnly.Cast<object[]>().Count().ShouldBe(9);
-        NotRawCharacters.Cast<object[]>().Count().ShouldBe(10);
-        EdgeRunsRenderTheOriginForEveryMember.Cast<object[]>().Count().ShouldBe((4 * 84) + (4 * 4));
-        AlreadyThePlaceholder.Cast<object[]>().Count().ShouldBe((7 * 84) + (4 * 80) + (2 * 50));
+        EdgeOnly.Count.ShouldBe(9);
+        NotRawCharacters.Count.ShouldBe(10);
+        EdgeRunsRenderTheOriginForEveryMember.Count.ShouldBe((4 * 84) + (4 * 4));
+        AlreadyThePlaceholder.Count.ShouldBe((7 * 84) + (4 * 80) + (2 * 50));
     }
 
     private static string ExpectedOrigin(string position) => position switch

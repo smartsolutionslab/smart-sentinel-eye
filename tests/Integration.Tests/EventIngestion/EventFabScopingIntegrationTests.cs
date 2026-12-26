@@ -17,16 +17,16 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class EventFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class EventFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
     private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// The leak itself. Before spec 018 this returned <c>200</c> with Munich's

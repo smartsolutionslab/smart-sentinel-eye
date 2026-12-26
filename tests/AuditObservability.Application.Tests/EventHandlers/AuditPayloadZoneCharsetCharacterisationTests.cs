@@ -68,7 +68,7 @@ public class AuditPayloadZoneCharsetCharacterisationTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        ZonesTheValueObjectsWillRefuse.Cast<object[]>().Count().ShouldBe(5);
+        ZonesTheValueObjectsWillRefuse.Count.ShouldBe(5);
     }
 
     private static string Serialize(string previous, string url) =>

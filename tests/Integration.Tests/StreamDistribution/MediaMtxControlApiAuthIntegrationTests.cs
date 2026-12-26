@@ -14,11 +14,11 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// standing in for MediaMTX's own enforcement.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MediaMtxControlApiAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class MediaMtxControlApiAuthIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync() => await aspire.ResetMediaMtxAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetMediaMtxAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task An_uncredentialed_call_into_MediaMtxs_control_API_is_refused()

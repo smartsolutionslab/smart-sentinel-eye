@@ -70,7 +70,7 @@ public class UrlRedactionNonAsciiHostCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        NonAsciiRows.Cast<object[]>().Count().ShouldBe(38);
-        AcceptedRows.Cast<object[]>().Count().ShouldBe(13);
+        NonAsciiRows.Count.ShouldBe(38);
+        AcceptedRows.Count.ShouldBe(13);
     }
 }

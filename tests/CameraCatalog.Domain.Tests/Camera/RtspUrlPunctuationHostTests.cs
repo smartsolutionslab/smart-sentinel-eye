@@ -29,6 +29,6 @@ public class RtspUrlPunctuationHostTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        Hosts.Cast<object[]>().Count().ShouldBe(10);
+        Hosts.Count.ShouldBe(10);
     }
 }

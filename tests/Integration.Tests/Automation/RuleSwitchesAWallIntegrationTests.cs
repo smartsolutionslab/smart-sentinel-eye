@@ -30,20 +30,20 @@ namespace SmartSentinelEye.Integration.Tests.Automation;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
     private const string OperatorPassword = SeededCredentials.OpMulti;
 
     private static readonly TimeSpan EffectDeadline = TimeSpan.FromSeconds(60);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
         await aspire.ResetAutomationAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     // ---- US2-1: both targets round-trip ---------------------------------------
 

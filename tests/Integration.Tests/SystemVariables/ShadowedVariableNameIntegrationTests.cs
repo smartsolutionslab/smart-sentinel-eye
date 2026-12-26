@@ -25,11 +25,11 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ShadowedVariableNameIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ShadowedVariableNameIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetSystemVariablesAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetSystemVariablesAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     public static TheoryData<string> FormerLiteralRouteSegments() => ["snapshot", "resolve"];
 

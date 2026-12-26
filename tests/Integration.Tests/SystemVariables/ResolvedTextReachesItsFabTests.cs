@@ -97,7 +97,7 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string DresdenOperator = "op-dresden@dresden.test";
 
@@ -147,14 +147,14 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
         + "LayoutComposition log for `ResolvedOverlayTextChangedWithoutFab`, which means the "
         + "producer published the event with no fab";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetSystemVariablesAsync();
         await aspire.ResetLayoutCompositionAsync();
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// FR-001, FR-003 and FR-006. The happy path of user story 1: a value set

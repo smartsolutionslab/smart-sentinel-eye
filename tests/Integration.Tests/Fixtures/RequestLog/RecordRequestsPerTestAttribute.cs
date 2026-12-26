@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Xunit.Sdk;
+using Xunit.v3;
 
 [assembly: SmartSentinelEye.Integration.Tests.Fixtures.RequestLog.RecordRequestsPerTest]
 
@@ -15,9 +15,13 @@ internal sealed class RecordRequestsPerTestAttribute : BeforeAfterTestAttribute
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public override void Before(MethodInfo methodUnderTest) => RequestLogScope.Begin(methodUnderTest);
+    public override void Before(MethodInfo methodUnderTest, IXunitTest test) => Begin(methodUnderTest);
 
-    public override void After(MethodInfo methodUnderTest)
+    public override void After(MethodInfo methodUnderTest, IXunitTest test) => End();
+
+    internal static void Begin(MethodInfo method) => RequestLogScope.Begin(method);
+
+    internal static void End()
     {
         var scope = RequestLogScope.Current;
         if (scope is null)

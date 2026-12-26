@@ -13,15 +13,15 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// the value-copy boundary (ADR-0040) end-to-end.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayBindingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayBindingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Bound_overlay_appears_in_GET_layout_and_in_GET_overlay()

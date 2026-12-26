@@ -8,16 +8,16 @@ using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 namespace SmartSentinelEye.Integration.Tests.Automation;
 
 [Collection(AspireCollection.Name)]
-public class LegacyRuleRowApiIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class LegacyRuleRowApiIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly FabIdentifier Fab = FabIdentifier.From("munich");
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetAutomationAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_rule_stored_from_a_name_beginning_with_the_separator_is_listed_with_the_other_rules_of_its_fab()

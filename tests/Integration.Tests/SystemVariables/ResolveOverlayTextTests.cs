@@ -19,7 +19,7 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// shapes (401 anonymous, 403 unscoped, 403 unheld fab).
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ResolveOverlayTextTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ResolveOverlayTextTests(AspireFixture aspire) : IAsyncLifetime
 {
     // Spec 289 / ADR-0163 (2026-09-29): scenario-simulator gained
     // sse.variables.read (it seeds declared Variables[] through
@@ -37,9 +37,9 @@ public class ResolveOverlayTextTests(AspireFixture aspire) : IAsyncLifetime
 
     private readonly RealmProbe realm = new(aspire);
 
-    public Task InitializeAsync() => aspire.ResetSystemVariablesAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetSystemVariablesAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_resolvable_number_placeholder_is_substituted_and_reports_its_row()

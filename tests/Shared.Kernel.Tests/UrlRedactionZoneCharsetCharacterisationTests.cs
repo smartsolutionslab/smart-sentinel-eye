@@ -70,8 +70,8 @@ public class UrlRedactionZoneCharsetCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        AsciiZones.Cast<object[]>().Count().ShouldBe(10);
-        RawNonAsciiInTheZone.Cast<object[]>().Count().ShouldBe(11);
-        PunctuationHosts.Cast<object[]>().Count().ShouldBe(10);
+        AsciiZones.Count.ShouldBe(10);
+        RawNonAsciiInTheZone.Count.ShouldBe(11);
+        PunctuationHosts.Count.ShouldBe(10);
     }
 }

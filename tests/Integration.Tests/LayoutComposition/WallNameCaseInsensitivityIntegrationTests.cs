@@ -13,11 +13,11 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// typed <c>WALL_NAME_TAKEN</c> every other duplicate-name case gets.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class WallNameCaseInsensitivityIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class WallNameCaseInsensitivityIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public Task InitializeAsync() => aspire.ResetLayoutCompositionAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetLayoutCompositionAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_wall_name_differing_only_in_case_from_an_existing_one_is_refused_with_WALL_NAME_TAKEN()

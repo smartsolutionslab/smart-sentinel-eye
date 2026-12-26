@@ -135,7 +135,7 @@ public class CameraUrlAuthorityHostRefusalTests
     [Fact]
     public void The_corpus_exercises_every_outcome_class_row_by_row()
     {
-        var rows = Corpus.Cast<object[]>().Select(row => (string)row[0]).ToList();
+        var rows = Corpus.Select(row => row.Data).ToList();
 
         rows.Count.ShouldBe(42);
 
@@ -173,7 +173,7 @@ public class CameraUrlAuthorityHostRefusalTests
 
     private static string ExpectedClass(string address)
     {
-        var index = ((IEnumerable<object[]>)Corpus).Select(row => (string)row[0]).ToList().IndexOf(address);
+        var index = Corpus.Select(row => row.Data).ToList().IndexOf(address);
 
         if (OlderRuleRows.Contains(address))
         {

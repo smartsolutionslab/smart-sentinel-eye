@@ -37,7 +37,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 ///
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
     private static readonly OperatorIdentifier AnAdmin = OperatorIdentifier.From(Guid.CreateVersion7());
@@ -51,13 +51,13 @@ public class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : IAsyncL
     private const string PathNotRegistered = "path not registered";
     private const string PathNotReady = "not ready";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// IT-3. The assertion must never make a concurrent retire lose (spec 318

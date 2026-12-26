@@ -96,9 +96,9 @@ public class RtspUrlZoneDelimiterCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Cast<object[]>().Count().ShouldBe(11);
-        RefusedOnTheAtSignRule.Cast<object[]>().Count().ShouldBe(2);
-        RefusedOnTheBracketTailRule.Cast<object[]>().Count().ShouldBe(1);
-        RefusedOnTheUserInfoRule.Cast<object[]>().Count().ShouldBe(3);
+        Accepted.Count.ShouldBe(11);
+        RefusedOnTheAtSignRule.Count.ShouldBe(2);
+        RefusedOnTheBracketTailRule.Count.ShouldBe(1);
+        RefusedOnTheUserInfoRule.Count.ShouldBe(3);
     }
 }

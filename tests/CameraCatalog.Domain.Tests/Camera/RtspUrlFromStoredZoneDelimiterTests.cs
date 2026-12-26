@@ -50,7 +50,7 @@ public class RtspUrlFromStoredZoneDelimiterTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        DelimiterInsideTheBrackets.Cast<object[]>().Count().ShouldBe(10);
-        UnreadableHost.Cast<object[]>().Count().ShouldBe(5);
+        DelimiterInsideTheBrackets.Count.ShouldBe(10);
+        UnreadableHost.Count.ShouldBe(5);
     }
 }

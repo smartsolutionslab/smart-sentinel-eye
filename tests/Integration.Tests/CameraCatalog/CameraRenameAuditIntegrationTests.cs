@@ -7,14 +7,14 @@ using SmartSentinelEye.Integration.Tests.Fixtures;
 namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 
 [Collection(AspireCollection.Name)]
-public class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string OperatorPassword = SeededCredentials.Op3Munich;
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_rename_is_audited_with_the_previous_name_and_the_operator()

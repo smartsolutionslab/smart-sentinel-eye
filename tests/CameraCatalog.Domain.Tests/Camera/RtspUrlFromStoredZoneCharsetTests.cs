@@ -22,6 +22,6 @@ public class RtspUrlFromStoredZoneCharsetTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        Stored.Cast<object[]>().Count().ShouldBe(7 + 15 + 11 + 10);
+        Stored.Count.ShouldBe(7 + 15 + 11 + 10);
     }
 }

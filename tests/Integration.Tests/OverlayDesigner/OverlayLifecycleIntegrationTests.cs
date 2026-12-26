@@ -14,14 +14,14 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// 500 ms SLO budget for the synchronous command path.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Create_and_publish_an_overlay_emits_OverlayRevisionPublishedV3_within_500_ms()

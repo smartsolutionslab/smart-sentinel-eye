@@ -27,16 +27,16 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class AggregateVersionConflictIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class AggregateVersionConflictIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly OperatorIdentifier Editor = OperatorIdentifier.From(Guid.CreateVersion7());
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task The_second_of_two_concurrent_writers_is_rejected()

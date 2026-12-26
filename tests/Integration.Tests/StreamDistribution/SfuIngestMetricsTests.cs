@@ -3,7 +3,6 @@ using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 
@@ -31,7 +30,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class SfuIngestMetricsTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class SfuIngestMetricsTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     /// <summary>
     /// Matches <c>RtspTestSourceHealthTests.SettleTimeout</c>, whose reasoning
@@ -71,14 +70,14 @@ public class SfuIngestMetricsTests(AspireFixture aspire, ITestOutputHelper outpu
         "_us", "_ms", "_seconds", "_duration", "_jitter", "_rtt", "_latency", "_time",
     ];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// FR-001 + FR-002. Both halves read one body: the counters a dashboard

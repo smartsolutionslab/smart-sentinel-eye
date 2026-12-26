@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.SignalR.Client;
 using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 
@@ -15,7 +14,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// <c>LayoutRevisionArchived</c> push within 1 s.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class SignalRRevocationIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class SignalRRevocationIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     /// <summary>
     /// <b>Threshold 1 000 ms. Observed 283 ms and 95 ms</b> for
@@ -41,12 +40,12 @@ public class SignalRRevocationIntegrationTests(AspireFixture aspire, ITestOutput
     /// </summary>
     private const int RevocationBudgetMilliseconds = 1000;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Archive_force_disconnects_connected_kiosks_within_one_second()

@@ -5,7 +5,6 @@ using Npgsql;
 using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 
@@ -16,7 +15,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// releasing it by commit makes the request lose the version race.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private static readonly TimeSpan BlockedDeadline = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan FrameDeadline = TimeSpan.FromSeconds(10);
@@ -26,12 +25,12 @@ public class LayoutFramesFollowTheCommitIntegrationTests(AspireFixture aspire, I
     private static readonly Frame ArchivedOne = new("LayoutRevisionArchived", 1);
     private static readonly Frame PublishedTwo = new("LayoutRevisionPublished", 2);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_published_frame_arrives_only_after_its_commit_and_the_refetch_reads_the_new_revision()

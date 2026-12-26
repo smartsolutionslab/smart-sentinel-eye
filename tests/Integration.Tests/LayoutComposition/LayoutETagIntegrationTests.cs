@@ -10,14 +10,14 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// degrades to no check at all (ADR-0113 Layer 1).
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class LayoutETagIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class LayoutETagIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Reading_a_layout_returns_an_ETag_matching_the_version_in_the_body()

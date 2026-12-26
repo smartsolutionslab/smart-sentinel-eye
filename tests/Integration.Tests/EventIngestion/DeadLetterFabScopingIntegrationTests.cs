@@ -36,7 +36,7 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class DeadLetterFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class DeadLetterFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
@@ -48,9 +48,9 @@ public class DeadLetterFabScopingIntegrationTests(AspireFixture aspire) : IAsync
     private const string SimulatorClientId = "scenario-simulator";
     private const string SimulatorClientSecret = "dev-only-scenario-simulator-secret";
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// SC-004. One run, because the three rows only mean anything together:

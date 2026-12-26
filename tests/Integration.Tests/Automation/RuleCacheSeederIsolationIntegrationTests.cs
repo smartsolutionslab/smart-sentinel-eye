@@ -11,19 +11,19 @@ using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 namespace SmartSentinelEye.Integration.Tests.Automation;
 
 [Collection(AspireCollection.Name)]
-public class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RuleCacheSeederIsolationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Source = "isolation-plc";
     private const string Kind = "PlcCycleStart";
 
     private static readonly FabIdentifier Fab = FabIdentifier.From("munich");
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetAutomationAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_rule_stored_from_a_name_beginning_with_the_separator_is_left_out_by_identifier_and_every_other_active_rule_is_seeded_and_counted()

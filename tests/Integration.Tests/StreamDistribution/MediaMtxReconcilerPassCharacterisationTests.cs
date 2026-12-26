@@ -47,7 +47,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MediaMtxReconcilerPassCharacterisationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class MediaMtxReconcilerPassCharacterisationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Orphan1Camera = "0197a1b2-0000-7000-8000-000000000a01";
     private const string KeptCamera = "0197a1b2-0000-7000-8000-000000000a02";
@@ -56,12 +56,12 @@ public class MediaMtxReconcilerPassCharacterisationTests(AspireFixture aspire) :
     private const string MissingGoodCamera = "0197a1b2-0000-7000-8000-000000000a05";
     private const string MissingBadCamera = "0197a1b2-0000-7000-8000-000000000a06";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetStreamDistributionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task The_pass_removes_before_it_re_adds_logs_each_outcome_and_summarises_the_counts()

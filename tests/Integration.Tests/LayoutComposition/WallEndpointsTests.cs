@@ -25,16 +25,16 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class WallEndpointsTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
 
-    public Task InitializeAsync() => aspire.ResetLayoutCompositionAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetLayoutCompositionAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     // ---- US1-1 / US1-2: create -----------------------------------------------
 

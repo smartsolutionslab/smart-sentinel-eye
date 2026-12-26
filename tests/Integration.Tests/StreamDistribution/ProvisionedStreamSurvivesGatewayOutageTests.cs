@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 
@@ -41,19 +40,19 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </remarks>
 [Collection(AspireCollection.Name)]
 [Trait("Category", "Disruptive")]
-public class ProvisionedStreamSurvivesGatewayOutageTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class ProvisionedStreamSurvivesGatewayOutageTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private static readonly TimeSpan StreamTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_stream_row_commits_even_when_the_gateway_is_unreachable()

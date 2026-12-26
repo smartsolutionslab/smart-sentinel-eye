@@ -18,15 +18,15 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class StoredMisreadCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class StoredMisreadCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
     private const string MisreadAddress = "rtsp://admin:12345#@cam/s";
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_camera_stored_with_a_misread_address_is_read_back_by_identifier()

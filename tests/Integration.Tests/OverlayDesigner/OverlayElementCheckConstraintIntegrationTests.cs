@@ -22,14 +22,14 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayElementCheckConstraintIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayElementCheckConstraintIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_box_carrying_both_text_and_font_size_violates_the_presence_check()

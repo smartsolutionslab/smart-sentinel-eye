@@ -23,14 +23,14 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class VariableResidueCleanupTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class VariableResidueCleanupTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetSystemVariablesAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_swept_variable_is_archived_and_gone_from_the_listing()

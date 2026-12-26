@@ -6,7 +6,6 @@ using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 
@@ -17,7 +16,7 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// <c>OverlayRevisionPublished</c> carrying the new Label within 1 s.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     /// <summary>
     /// <b>Threshold 1 000 ms. Observed 110 ms and 57 ms</b> for
@@ -48,12 +47,12 @@ public class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutputHelper
     /// </summary>
     private const int PushBudgetMilliseconds = 1000;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Overlay_republish_pushes_to_connected_clients_within_one_second()

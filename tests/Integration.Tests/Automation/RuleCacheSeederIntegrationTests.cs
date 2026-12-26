@@ -10,19 +10,19 @@ using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 namespace SmartSentinelEye.Integration.Tests.Automation;
 
 [Collection(AspireCollection.Name)]
-public class RuleCacheSeederIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RuleCacheSeederIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Source = "seeder-plc";
     private const string Kind = "PlcCycleStart";
 
     private static readonly FabIdentifier Fab = FabIdentifier.From("munich");
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetAutomationAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_rule_whose_stored_action_does_not_compile_is_left_out_and_every_other_active_rule_is_seeded()

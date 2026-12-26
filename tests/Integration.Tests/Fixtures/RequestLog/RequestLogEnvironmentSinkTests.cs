@@ -14,19 +14,18 @@ public sealed class RequestLogEnvironmentSinkTests : IDisposable
     {
         var environmentLog = Path.Combine(directory, "environment.jsonl");
         var method = typeof(RequestLogEnvironmentSinkTests).GetMethod(nameof(A_real_tests_request_lines_and_end_line_go_to_the_environment_sink_when_its_requests_went_through_a_rig_client))!;
-        RecordRequestsPerTestAttribute attribute = new();
         using RequestLogRig rig = new();
 
         await WithEnvironmentAsync(environmentLog, async () =>
         {
-            attribute.Before(method);
+            RecordRequestsPerTestAttribute.Begin(method);
             try
             {
                 using var response = await rig.Client.GetAsync("https://x.test/cameras");
             }
             finally
             {
-                attribute.After(method);
+                RecordRequestsPerTestAttribute.End();
             }
         });
 

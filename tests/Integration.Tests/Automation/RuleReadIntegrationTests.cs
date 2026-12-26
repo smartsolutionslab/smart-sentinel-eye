@@ -19,14 +19,14 @@ namespace SmartSentinelEye.Integration.Tests.Automation;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RuleReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RuleReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetAutomationAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_rule_can_be_read_back_by_name()

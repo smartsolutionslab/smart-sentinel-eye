@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.ServiceDefaults.Persistence;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.ServiceDefaults;
 

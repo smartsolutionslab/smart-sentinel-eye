@@ -20,7 +20,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
@@ -28,9 +28,9 @@ public class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
     private const string OriginalUrl = "rtsp://10.0.7.12/h264";
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// SC-001. The identifier is what the retire-and-re-register workaround

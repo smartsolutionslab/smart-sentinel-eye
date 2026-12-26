@@ -145,6 +145,8 @@
        is still what suppresses them; loud test methods are valuable, hence
        CA1707's naming-convention relaxation. -->
   <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <!-- xunit.v3 test projects are programs. -->
+    <OutputType>Exe</OutputType>
     <NoWarn>$(NoWarn);S104;S138;S107;S1541;S134;S2699;CA1707;CA1716</NoWarn>
   </PropertyGroup>
 

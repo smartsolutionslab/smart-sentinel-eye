@@ -49,7 +49,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Fab = "munich";
     private const string RevokedCode = "WEBHOOK_INTEGRATION_REVOKED";
@@ -65,7 +65,7 @@ public class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLife
     /// </summary>
     private static readonly int[] StaggersMilliseconds = [0, 0, 0, 5, 15, 30, 60, 120, 250, 500];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         using CancellationTokenSource cts = new(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications
@@ -83,7 +83,7 @@ public class RotateRevokeRaceIntegrationTests(AspireFixture aspire) : IAsyncLife
         (await events.GetAsync("/webhook-integrations?includeRevoked=true", cts.Token)).EnsureSuccessStatusCode();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// Property 1. The control integration is rotated <b>after</b> the revoked

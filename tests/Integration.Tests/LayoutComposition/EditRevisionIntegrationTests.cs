@@ -11,14 +11,14 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// transaction.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class EditRevisionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class EditRevisionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetLayoutCompositionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Publishing_a_new_revision_atomically_archives_the_previous_Published_revision()

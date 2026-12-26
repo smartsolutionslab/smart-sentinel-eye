@@ -18,21 +18,21 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string HamburgOperator = "op-hamburg@hamburg.test";
     private const string HamburgOperatorPassword = SeededCredentials.OpHamburg;
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// Puts hamburg's storage back, so a later run of this collection sees the
     /// stack it expected. Provisioning would restore it on the next migration
     /// pass anyway; this keeps the fixture honest in the meantime.
     /// </summary>
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         var now = DateTime.UtcNow;
         var nextMonth = now.AddMonths(1);

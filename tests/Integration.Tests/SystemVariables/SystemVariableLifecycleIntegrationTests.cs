@@ -18,14 +18,14 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class SystemVariableLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetSystemVariablesAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_defined_variable_is_readable_by_name()

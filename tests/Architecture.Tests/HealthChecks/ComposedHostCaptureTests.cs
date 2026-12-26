@@ -1,3 +1,10 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using System.Runtime.Loader;
+
 namespace SmartSentinelEye.Architecture.Tests.HealthChecks;
 
 /// <summary>
@@ -49,28 +56,12 @@ public class ComposedHostCaptureTests
         thrown.InnerException.Message.ShouldContain("Keycloak base URL not found");
     }
 
-    /// <summary>
-    /// FR-004's other failure shape: an entry point that returns without ever
-    /// reaching <c>HostBuilt</c>. <c>Architecture.Tests</c>' own assembly is
-    /// used as the subject — its Microsoft.NET.Test.Sdk-generated entry point
-    /// returns <c>void</c> immediately when invoked directly with no test-host
-    /// arguments (confirmed by a scratch probe: it neither throws nor starts a
-    /// recursive test run), which is exactly the "returned without building a
-    /// host" shape this guards, and the probe outside the repository confirmed
-    /// it returns in well under a second rather than hanging.
-    /// <para>
-    /// Safe under the pinned xUnit 2.9.3, whose SDK-generated <c>Main</c> is a
-    /// thin shim; revisit on a move to xunit.v3, where that <c>Main</c>
-    /// becomes the in-process test runner itself and invoking it directly
-    /// would no longer "return without building a host" — it would run the
-    /// suite.
-    /// </para>
-    /// </summary>
+    // A generated program: this assembly's own Main would run the whole suite again.
     [Fact]
     public void An_entry_point_that_returns_without_building_a_host_fails_capture()
     {
         var thrown = Should.Throw<AggregateException>(() => ComposedHost.Capture(
-            "SmartSentinelEye.Architecture.Tests",
+            LoadProgramThatReturnsAtOnce(),
             RepositorySource.Root().FullName,
             new Dictionary<string, string?>(),
             configureServices: null,
@@ -78,5 +69,32 @@ public class ComposedHostCaptureTests
 
         thrown.InnerException.ShouldNotBeNull();
         thrown.InnerException.Message.ShouldContain("returned without building a host");
+    }
+
+    private static string LoadProgramThatReturnsAtOnce()
+    {
+        const string name = "ProgramThatReturnsAtOnce";
+        PersistedAssemblyBuilder assembly = new(new AssemblyName(name), typeof(object).Assembly);
+        var program = assembly.DefineDynamicModule(name).DefineType("Program", TypeAttributes.Public);
+        var main = program.DefineMethod(
+            "Main",
+            MethodAttributes.Public | MethodAttributes.Static,
+            typeof(void),
+            [typeof(string[])]);
+        main.GetILGenerator().Emit(OpCodes.Ret);
+        program.CreateType();
+
+        var metadata = assembly.GenerateMetadata(out var instructions, out _);
+        ManagedPEBuilder image = new(
+            PEHeaderBuilder.CreateExecutableHeader(),
+            new MetadataRootBuilder(metadata),
+            instructions,
+            entryPoint: MetadataTokens.MethodDefinitionHandle(main.MetadataToken));
+        BlobBuilder blob = new();
+        image.Serialize(blob);
+
+        using MemoryStream stream = new(blob.ToArray());
+        AssemblyLoadContext.Default.LoadFromStream(stream);
+        return name;
     }
 }

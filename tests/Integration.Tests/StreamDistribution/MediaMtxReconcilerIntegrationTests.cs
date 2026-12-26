@@ -22,16 +22,16 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// without disturbing paths that do correspond to a DB stream.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Reconciler_removes_orphan_paths_and_preserves_paths_with_a_DB_stream()

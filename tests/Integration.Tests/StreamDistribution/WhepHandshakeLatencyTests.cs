@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 
@@ -16,7 +15,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// dominant operator-controlled term in that latency budget.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class WhepHandshakeLatencyTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
+public sealed class WhepHandshakeLatencyTests(AspireFixture aspire, ITestOutputHelper output) : IAsyncLifetime
 {
     private const int Iterations = 20;
     /// <summary>
@@ -46,14 +45,14 @@ public class WhepHandshakeLatencyTests(AspireFixture aspire, ITestOutputHelper o
     /// </summary>
     private const int P95BudgetMilliseconds = 3000;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Whep_auth_hook_p95_stays_under_three_seconds_over_twenty_opens()

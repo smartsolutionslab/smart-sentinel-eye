@@ -28,20 +28,20 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RetireHealthRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RetireHealthRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
     private static readonly OperatorIdentifier AnAdmin = OperatorIdentifier.From(Guid.CreateVersion7());
 
     private const string Source = "rtsp://10.0.5.1/h264";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_health_save_between_the_retires_load_and_save_makes_the_retire_lose_the_race()

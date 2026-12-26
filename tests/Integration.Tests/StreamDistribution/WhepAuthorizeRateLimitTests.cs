@@ -74,7 +74,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string StreamDistributionResource = "stream-distribution";
 
@@ -143,7 +143,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// xUnit 2.9.3 lifecycle hook (spec 251 FR-003) — no per-fact setup is
     /// needed, only the paired <see cref="DisposeAsync"/>.
     /// </summary>
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// Spec 251 FR-003: recovery moves here from each fact's own trailing
@@ -155,7 +155,7 @@ public class WhepAuthorizeRateLimitTests(AspireFixture aspire) : IAsyncLifetime
     /// <see cref="WaitUntilAdmittedAgainAsync"/>, delay included, so this
     /// phase changes only *where* recovery runs, not what it does.
     /// </summary>
-    public Task DisposeAsync() => WaitUntilAdmittedAgainAsync();
+    public async ValueTask DisposeAsync() => await WaitUntilAdmittedAgainAsync();
 
     /// <summary>
     /// Spec 251 FR-001 — the alignment seam. Every limiter-counting fact

@@ -52,7 +52,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class LayoutNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class LayoutNameUniquenessIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string Fab = "munich";
 
@@ -63,9 +63,9 @@ public class LayoutNameUniquenessIntegrationTests(AspireFixture aspire) : IAsync
     /// </summary>
     private const int Writers = 12;
 
-    public Task InitializeAsync() => aspire.ResetLayoutCompositionAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetLayoutCompositionAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     // ---- red: the database does not refuse a duplicate ----------------------
 

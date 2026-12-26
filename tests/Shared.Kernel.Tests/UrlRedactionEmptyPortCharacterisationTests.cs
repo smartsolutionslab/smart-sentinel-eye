@@ -54,6 +54,6 @@ public class UrlRedactionEmptyPortCharacterisationTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        AsciiRows.Cast<object[]>().Count().ShouldBe(23);
+        AsciiRows.Count.ShouldBe(23);
     }
 }

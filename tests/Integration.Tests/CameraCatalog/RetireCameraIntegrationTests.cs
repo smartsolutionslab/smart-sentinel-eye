@@ -16,7 +16,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
@@ -27,9 +27,9 @@ public class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
     // reuse stories read better naming the same camera the spec names.
     private const string ReusedName = "line-3-inlet";
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Retiring_a_camera_succeeds_and_retiring_it_again_announces_nothing_further()

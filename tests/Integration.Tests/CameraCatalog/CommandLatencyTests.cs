@@ -13,7 +13,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// the first N samples as warmup before measuring p95.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const int SampleCount = 100;
     private const int WarmupCount = 10;
@@ -60,10 +60,10 @@ public class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
 
     private readonly List<CameraIdentifier> registered = [];
 
-    public async Task InitializeAsync() => await aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
     // The cameras' streams are provisioned after the response; one that lands later turns up in the next test's reset.
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using var context = await aspire.CreateStreamDistributionDbContextAsync();
         var waited = Stopwatch.StartNew();

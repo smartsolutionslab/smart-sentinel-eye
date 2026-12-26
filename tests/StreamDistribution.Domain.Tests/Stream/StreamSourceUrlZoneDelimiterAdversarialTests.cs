@@ -126,7 +126,7 @@ public class StreamSourceUrlZoneDelimiterAdversarialTests
     [Fact]
     public void The_boundary_rows_sit_exactly_at_the_maximum_length()
     {
-        Refused.Cast<object[]>().Select(row => (string)row[0]).Max(address => address.Length).ShouldBe(2048);
-        AddressesThatWorkedBeforeAndStillDo.Cast<object[]>().Select(row => (string)row[0]).Max(address => address.Length).ShouldBe(2048);
+        Refused.Select(row => row.Data.Item1).Max(address => address.Length).ShouldBe(2048);
+        AddressesThatWorkedBeforeAndStillDo.Select(row => row.Data).Max(address => address.Length).ShouldBe(2048);
     }
 }

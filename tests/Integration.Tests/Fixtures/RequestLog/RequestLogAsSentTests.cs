@@ -48,7 +48,7 @@ public class RequestLogAsSentTests
         message.Headers.TryAddWithoutValidation("Cache-Control", "no-cache,no-store");
         message.Headers.TryAddWithoutValidation("If-Match", " \"3\" ");
         using var response = await invoker.SendAsync(message, CancellationToken.None);
-        rig.End();
+        RequestLogRig.End();
 
         server.SeenHeaders["cache-control"].ShouldBe("no-cache,no-store");
         server.SeenHeaders["if-match"].ShouldBe(" \"3\" ");
@@ -85,7 +85,7 @@ public class RequestLogAsSentTests
             using var response = await invoker.SendAsync(message, CancellationToken.None);
         }
 
-        rig.End();
+        RequestLogRig.End();
 
         return server;
     }

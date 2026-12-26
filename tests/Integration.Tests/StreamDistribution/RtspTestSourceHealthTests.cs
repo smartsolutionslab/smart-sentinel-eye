@@ -28,7 +28,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RtspTestSourceHealthTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RtspTestSourceHealthTests(AspireFixture aspire) : IAsyncLifetime
 {
     /// <summary>
     /// Matches <c>ListStreamsByCamerasIntegrationTests.SettleTimeout</c>. Spec
@@ -45,14 +45,14 @@ public class RtspTestSourceHealthTests(AspireFixture aspire) : IAsyncLifetime
     /// </summary>
     private const string UnreachableRtspUrl = "rtsp://10.0.6.1/h264";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// AS-1. The camera is registered at the URL the AppHost's

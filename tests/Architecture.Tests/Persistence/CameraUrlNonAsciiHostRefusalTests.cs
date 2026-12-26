@@ -48,9 +48,9 @@ public class CameraUrlNonAsciiHostRefusalTests
         get
         {
             TheoryData<string, string> rows = [];
-            foreach (var row in Corpus.Cast<object[]>())
+            foreach (var row in Corpus)
             {
-                rows.Add((string)row[0], (string)row[1]);
+                rows.Add(row.Data.Item1, row.Data.Item2);
             }
 
             return rows;
@@ -96,7 +96,7 @@ public class CameraUrlNonAsciiHostRefusalTests
     [Fact]
     public void The_corpus_holds_every_outcome_class_row_by_row()
     {
-        var rows = Corpus.Cast<object[]>().Select(row => ((string)row[1], (string)row[2])).ToList();
+        var rows = Corpus.Select(row => (row.Data.Item2, row.Data.Item3)).ToList();
 
         rows.Count.ShouldBe(13 + 38 + 21);
         rows.Select(row => row.Item1).Distinct(StringComparer.Ordinal).Count().ShouldBe(rows.Count);

@@ -24,7 +24,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class CameraAddressReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
@@ -41,9 +41,9 @@ public class CameraAddressReadIntegrationTests(AspireFixture aspire) : IAsyncLif
 
     private readonly RealmProbe realm = new(aspire);
 
-    public Task InitializeAsync() => aspire.ResetCameraCatalogAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task A_writer_reads_the_full_address_with_the_version_an_ETag_and_no_store()

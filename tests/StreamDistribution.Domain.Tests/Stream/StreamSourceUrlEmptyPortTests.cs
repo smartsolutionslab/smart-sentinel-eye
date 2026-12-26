@@ -29,6 +29,6 @@ public class StreamSourceUrlEmptyPortTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        Refused.Cast<object[]>().Count().ShouldBe(24);
+        Refused.Count.ShouldBe(24);
     }
 }

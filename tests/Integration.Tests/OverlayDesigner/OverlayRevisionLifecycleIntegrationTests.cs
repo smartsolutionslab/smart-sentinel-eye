@@ -12,14 +12,14 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// (FR-003 atomic-swap on a multi-revision overlay chain).
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private static OverlayElementBody SampleLabelBody(string text = "Production Line 1", int fontSizePx = 48) =>
         new OverlayElementBodyBuilder().WithText(text).WithFontSizePx(fontSizePx).Build();

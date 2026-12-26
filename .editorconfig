@@ -186,6 +186,8 @@ dotnet_diagnostic.S138.severity = none
 dotnet_diagnostic.S107.severity = none
 dotnet_diagnostic.S1541.severity = none
 dotnet_diagnostic.S134.severity = none
+# Tells a test to pass TestContext's token on. No test does yet; the runner's own time limits end a hanging test.
+dotnet_diagnostic.xUnit1051.severity = suggestion
 
 [**/Migrations/*.cs]
 # EF Core generates these files. Don't fight the generator.

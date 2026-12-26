@@ -66,7 +66,7 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class NFR_VariableResolutionLatencyTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class NFR_VariableResolutionLatencyTests(AspireFixture aspire) : IAsyncLifetime
 {
     /// <summary>
     /// A regression ceiling anchored to observation, <b>not</b> constitution
@@ -142,9 +142,9 @@ public class NFR_VariableResolutionLatencyTests(AspireFixture aspire) : IAsyncLi
 
     private const int MeasuredRounds = 5;
 
-    public Task InitializeAsync() => aspire.ResetSystemVariablesAsync();
+    public async ValueTask InitializeAsync() => await aspire.ResetSystemVariablesAsync();
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Value_change_reaches_the_resolved_overlay_text_within_the_leg_budget()

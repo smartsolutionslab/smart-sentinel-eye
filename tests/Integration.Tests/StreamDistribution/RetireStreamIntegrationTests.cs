@@ -16,20 +16,20 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class RetireStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class RetireStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RetireTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
     /// T027. All three halves of FR-008 in one pass, because they are one

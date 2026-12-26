@@ -13,7 +13,7 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures;
 /// <see cref="ResourceNotificationService"/>, so they run without Docker.
 /// </summary>
 [Trait("Category", "FixtureLogic")]
-public class AspireFixtureResourceCaptureTests : IAsyncLifetime
+public sealed class AspireFixtureResourceCaptureTests : IAsyncLifetime
 {
     private static readonly TimeSpan Window = TimeSpan.FromSeconds(2);
 
@@ -151,16 +151,16 @@ public class AspireFixtureResourceCaptureTests : IAsyncLifetime
 
     private readonly List<IDisposable> disposables = [];
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         foreach (var disposable in disposables)
         {
             disposable.Dispose();
         }
 
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private ResourceNotificationService NewNotificationService()

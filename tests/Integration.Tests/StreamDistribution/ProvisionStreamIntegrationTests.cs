@@ -11,19 +11,19 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// and provisions a Stream aggregate + MediaMTX path.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ProvisionStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class ProvisionStreamIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private static readonly TimeSpan ProvisionTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetMediaMtxAsync();
         await aspire.ResetStreamDistributionAsync();
         await aspire.ResetCameraCatalogAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task Register_a_camera_provisions_a_stream_within_30_seconds()

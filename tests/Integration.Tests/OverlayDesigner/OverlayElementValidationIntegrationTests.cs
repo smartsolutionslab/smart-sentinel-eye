@@ -14,14 +14,14 @@ namespace SmartSentinelEye.Integration.Tests.OverlayDesigner;
 /// the wire field) are what this file closes.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class OverlayElementValidationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
+public sealed class OverlayElementValidationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await aspire.ResetOverlayDesignerAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private static OverlayElementBody ElementBody(
         string kind = "Text",

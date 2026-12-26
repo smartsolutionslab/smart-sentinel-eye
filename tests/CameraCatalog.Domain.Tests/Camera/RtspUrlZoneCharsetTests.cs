@@ -66,8 +66,8 @@ public class RtspUrlZoneCharsetTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Named.Cast<object[]>().Count().ShouldBe(7);
-        Encoded.Cast<object[]>().Count().ShouldBe(15);
-        Raw.Cast<object[]>().Count().ShouldBe(11);
+        Named.Count.ShouldBe(7);
+        Encoded.Count.ShouldBe(15);
+        Raw.Count.ShouldBe(11);
     }
 }

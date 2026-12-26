@@ -17,7 +17,6 @@ internal sealed class RequestLogRig : IDisposable
 
     private readonly string directory = Path.Combine(Path.GetTempPath(), $"request-log-{Guid.NewGuid():N}");
     private readonly MethodInfo scopedMethod = typeof(RequestLogRig).GetMethod(nameof(ScopedMethod))!;
-    private readonly RecordRequestsPerTestAttribute attribute = new();
 
     internal RequestLogRig(
         HttpStatusCode status = HttpStatusCode.OK,
@@ -64,9 +63,9 @@ internal sealed class RequestLogRig : IDisposable
         // Only its MethodInfo is used, as the runner would pass the test's.
     }
 
-    internal void Begin() => attribute.Before(scopedMethod);
+    internal void Begin() => RecordRequestsPerTestAttribute.Begin(scopedMethod);
 
-    internal void End() => attribute.After(scopedMethod);
+    internal static void End() => RecordRequestsPerTestAttribute.End();
 
     internal async Task<IReadOnlyList<JsonObject>> RecordAsync(Func<HttpClient, Task> test)
     {

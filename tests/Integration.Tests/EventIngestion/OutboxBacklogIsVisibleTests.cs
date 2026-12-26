@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.ServiceDefaults;
-using Xunit.Abstractions;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 
