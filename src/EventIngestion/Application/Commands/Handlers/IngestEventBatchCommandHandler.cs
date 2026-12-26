@@ -218,9 +218,9 @@ public sealed class IngestEventBatchCommandHandler(
         }
         catch (ArgumentException)
         {
-            var skewed = IngestEventFailures.OccurredAtTooFarInFuture(envelope.OccurredAt.Value);
-            logger.BatchEnvelopeRejected(envelope.Identifier, envelope.Source, envelope.Device, skewed.Code);
-            return Failure(skewed);
+            var outOfRange = IngestEventFailures.OccurredAtOutOfRange(envelope.OccurredAt.Value, clock.UtcNow);
+            logger.BatchEnvelopeRejected(envelope.Identifier, envelope.Source, envelope.Device, outOfRange.Code);
+            return Failure(outOfRange);
         }
 
         // Spec 269 FR-007: future skew (above) outranks the admission

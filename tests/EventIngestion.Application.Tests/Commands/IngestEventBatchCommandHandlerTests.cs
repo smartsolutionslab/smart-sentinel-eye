@@ -120,6 +120,22 @@ public class IngestEventBatchCommandHandlerTests
         refused.Reason.Code.ShouldBe("EVENT_OCCURRED_AT_TOO_FAR_IN_FUTURE");
     }
 
+    [Fact]
+    public async Task An_envelope_older_than_90_days_is_refused_with_its_own_reason_and_does_not_fail_the_batch()
+    {
+        InMemoryEventRepository repository = new();
+        var healthy = BuildEnvelope();
+        var ancient = BuildEnvelope(occurredAt: DateTimeOffset.MinValue);
+
+        var result = await Handler(repository).HandleAsync(
+            new IngestEventBatchCommand([ancient, healthy]), CancellationToken.None);
+
+        repository.Events.ShouldHaveSingleItem().Id.ShouldBe(healthy.Identifier);
+        var refused = result.Refused.ShouldHaveSingleItem();
+        refused.Envelope.Identifier.ShouldBe(ancient.Identifier);
+        refused.Reason.Code.ShouldBe("EVENT_OCCURRED_AT_TOO_OLD");
+    }
+
     /// <summary>
     /// US1-A1 (spec 213). One skewed envelope is not enough to prove each
     /// refusal carries <i>its own</i> reason rather than the first one the

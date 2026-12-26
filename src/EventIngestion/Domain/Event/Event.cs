@@ -9,8 +9,8 @@ namespace SmartSentinelEye.EventIngestion.Domain.Event;
 /// JSONB payload is opaque cargo.
 ///
 /// <para>
-/// Construction enforces the "occurredAt cannot be more than 5
-/// minutes in the future" invariant from spec FR-014 (clocked against
+/// Construction refuses an occurredAt more than 5 minutes in the
+/// future or more than 90 days in the past (clocked against
 /// <see cref="IClock"/> to keep the check testable). Dedup against
 /// <c>(fab, identifier)</c> is the Application layer's job via
 /// <see cref="IEventRepository.ExistsAsync"/>.
@@ -19,6 +19,9 @@ namespace SmartSentinelEye.EventIngestion.Domain.Event;
 public sealed class Event : AggregateRoot<EventIdentifier>
 {
     public static readonly TimeSpan MaximumFutureSkew = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long events are kept; one that is older on arrival would already be expired.</summary>
+    public static readonly TimeSpan MaximumAge = TimeSpan.FromDays(90);
 
     public FabIdentifier Fab { get; private set; } = null!;
 
@@ -60,6 +63,14 @@ public sealed class Event : AggregateRoot<EventIdentifier>
             throw new ArgumentException(
                 $"occurredAt cannot be more than {MaximumFutureSkew.TotalMinutes:N0} minutes " +
                 $"in the future (got {occurredAt} vs now {now:O}).",
+                nameof(occurredAt));
+        }
+
+        if (occurredAt.Value < now.Subtract(MaximumAge))
+        {
+            throw new ArgumentException(
+                $"occurredAt cannot be more than {MaximumAge.TotalDays:N0} days " +
+                $"in the past (got {occurredAt} vs now {now:O}).",
                 nameof(occurredAt));
         }
 
