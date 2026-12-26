@@ -53,6 +53,13 @@ public sealed class Stream : AggregateRoot<StreamIdentifier>
     public StreamError? LastError { get; private set; }
 
     /// <summary>
+    /// When the stream entered Degraded; null in every other state. Persisted so
+    /// the five-minute Offline window survives a restart. A row written Degraded
+    /// before it existed is null and starts its window at the next report.
+    /// </summary>
+    public DegradedSince? DegradedSince { get; private set; }
+
+    /// <summary>
     /// The CameraCatalog-stamped instant of the address change this stream last
     /// applied (spec 385). Null for rows written before it and for streams never
     /// re-pointed, in which case any change applies (ADR-0048 carve-out, as
@@ -134,6 +141,7 @@ public sealed class Stream : AggregateRoot<StreamIdentifier>
         var now = clock.UtcNow;
 
         LastError = null;
+        DegradedSince = null;
         State = StreamState.Retired;
 
         Raise(new StreamHealthChangedDomainEvent(
@@ -217,6 +225,7 @@ public sealed class Stream : AggregateRoot<StreamIdentifier>
         TranscodeMode = detectedMode;
         LastSuccessAt = LastSuccessAt.From(now);
         LastError = null;
+        DegradedSince = null;
         State = StreamState.Healthy;
 
         if (previous != StreamState.Healthy)
@@ -242,6 +251,7 @@ public sealed class Stream : AggregateRoot<StreamIdentifier>
         var now = clock.UtcNow;
 
         LastError = error;
+        DegradedSince ??= DegradedSince.From(now);
         State = StreamState.Degraded;
 
         if (previous != StreamState.Degraded)
@@ -272,6 +282,7 @@ public sealed class Stream : AggregateRoot<StreamIdentifier>
         var now = clock.UtcNow;
 
         LastError = error;
+        DegradedSince = null;
         State = StreamState.Offline;
 
         if (previous != StreamState.Offline)

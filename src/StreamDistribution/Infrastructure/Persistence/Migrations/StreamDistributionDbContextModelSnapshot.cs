@@ -32,6 +32,10 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Persistence.Migrati
                         .HasColumnType("uuid")
                         .HasColumnName("camera_id");
 
+                    b.Property<DateTimeOffset?>("DegradedSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("degraded_since");
+
                     b.Property<string>("Fab")
                         .IsRequired()
                         .HasMaxLength(32)

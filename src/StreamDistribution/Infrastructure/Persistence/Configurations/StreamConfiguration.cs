@@ -103,6 +103,11 @@ public sealed class StreamConfiguration : IEntityTypeConfiguration<Domain.Stream
             .HasConversion(v => v!.Value, value => LastSuccessAt.From(value))
             .IsRequired(false);
 
+        builder.Property(stream => stream.DegradedSince)
+            .HasColumnName("degraded_since")
+            .HasConversion(since => since!.Value, value => DegradedSince.From(value))
+            .IsRequired(false);
+
         builder.Property(stream => stream.LastError)
             .HasColumnName("last_error")
             .HasMaxLength(StreamError.MaximumLength)
