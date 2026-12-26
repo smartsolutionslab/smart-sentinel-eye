@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -58,5 +59,26 @@ public static class ClaimsPrincipalExtensions
             user.FindFirst("azp")?.Value,
             AuthenticationDefaults.KioskClientId,
             StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether this principal is a wall display, read from the token's <c>azp</c> claim. Fails closed.</summary>
+    public static bool IsWallDisplay(this ClaimsPrincipal user)
+    {
+        Ensure.That(user).IsNotNull();
+
+        return string.Equals(
+            user.FindFirst("azp")?.Value,
+            AuthenticationDefaults.KioskWallClientId,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>When the access token behind this principal expires, read from its <c>exp</c> claim.</summary>
+    public static DateTimeOffset? TokenExpiry(this ClaimsPrincipal user)
+    {
+        Ensure.That(user).IsNotNull();
+
+        return long.TryParse(user.FindFirst("exp")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
     }
 }

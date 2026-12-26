@@ -335,6 +335,12 @@ public static class AuthenticationDefaults
     public const string KioskClientId = "kiosk-web";
 
     /// <summary>
+    /// The realm client a wall display authenticates as, carried in the token's
+    /// <c>azp</c> claim. A wall keeps its live connections through an identity-provider outage.
+    /// </summary>
+    public const string KioskWallClientId = "kiosk-wall";
+
+    /// <summary>
     /// The API every token in this realm is minted for, checked against the
     /// access token's <c>aud</c> claim.
     /// </summary>

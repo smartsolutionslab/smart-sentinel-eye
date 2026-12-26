@@ -99,7 +99,8 @@ public sealed class RealmProbe(AspireFixture aspire)
     public async Task PlantPasswordGrantClientAsync(
         string clientId,
         IReadOnlyList<string> defaultClientScopes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? attributes = null)
     {
         using var admin = await AuthorisedAdminClientAsync(cancellationToken);
 
@@ -115,6 +116,7 @@ public sealed class RealmProbe(AspireFixture aspire)
                 directAccessGrantsEnabled = true,
                 defaultClientScopes,
                 optionalClientScopes = Array.Empty<string>(),
+                attributes = attributes ?? new Dictionary<string, string>(),
             },
             cancellationToken);
 
