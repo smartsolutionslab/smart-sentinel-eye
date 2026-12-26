@@ -197,26 +197,21 @@ const createSessionRunner = (initial: AuthContextProps, publish: (state: Session
 };
 
 export interface SessionExpiryResult {
-  /** Interactive credentials are genuinely required (data-model §3 expired-final). */
+  /** Interactive credentials are genuinely required. */
   sessionExpired: boolean;
-  /**
-   * Why renewal failed, and therefore what the screen should do (spec 051).
-   * `undefined` while nothing has failed.
-   */
+  /** Why renewal failed, and therefore what the screen should do; `undefined` while nothing has failed. */
   identityFailure: Exclude<IdentityFailureVerdict, 'interactive'> | undefined;
   /** Which attempt the retry loop is on, for a screen that wants to say so. */
   attempt: number;
   /** Manual retry from the session-expired screen: clears the loop guard first. */
   retrySignIn: () => void;
-  /** Try again now from the reconnecting screen: resets the schedule rather than starting a second one (FR-013). */
+  /** Try again now from the reconnecting screen: resets the schedule rather than starting a second one. */
   retryNow: () => void;
 }
 
 /**
- * Kiosk sign-in session machine (spec 011 data-model §3): silent renewal via
- * the gateway-registered renewer, automatic re-sign-in with deep-link
- * restoration on expiry, and a loop-guarded full-screen expired state when
- * the provider requires interaction (FR-011…014).
+ * Kiosk sign-in session: silent renewal via the gateway-registered renewer, automatic re-sign-in with deep-link
+ * restoration on expiry, and a loop-guarded full-screen expired state when the provider requires interaction.
  */
 export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   const [session, setSession] = useState(initialSessionState);
