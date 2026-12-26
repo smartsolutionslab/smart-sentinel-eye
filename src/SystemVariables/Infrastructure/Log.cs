@@ -34,10 +34,4 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Information, Message = "SystemVariables migrations applied.")]
     public static partial void MigrationsApplied(this ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Swept {Count} variable value request dedup row(s) older than seven days.")]
-    public static partial void SweptExpiredValueRequestDedupRows(this ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The variable value request dedup sweep failed; it will retry on the next tick.")]
-    public static partial void ValueRequestDedupSweepFailed(this ILogger logger, Exception exception);
 }
