@@ -61,7 +61,7 @@ public class AuditObservabilityModelCharacterisationTests
         "  index ix_audit_kind_occurred (event_kind, occurred_at)",
         "  index ix_audit_not_applicable_occurred (occurred_at) where fab_attribution = 'NotApplicable'",
         "  index ix_audit_resource_occurred (resource_kind, resource_identifier, occurred_at)",
-        "  index ux_audit_event_identifier (event_identifier, occurred_at) unique",
+        "  index ux_audit_event_identifier (event_identifier, occurred_at, fab_id) unique nulls not distinct",
         "  navigation Payload -> StoredPayload (reference), required dependent",
         "StoredPayload -> table audit_events (schema default), owned=True, key (audit_id, occurred_at)",
         "  audit_id [AuditEventId]: uuid; AuditEventIdentifier; not null; column not null; converted to Guid; shadow",
@@ -177,6 +177,7 @@ public class AuditObservabilityModelCharacterisationTests
     private static string Describe(IIndex index) =>
         $"  index {index.GetDatabaseName()} ({Join(index.Properties.Select(property => Column(property)))})"
         + (index.IsUnique ? " unique" : string.Empty)
+        + (index.GetAreNullsDistinct() == false ? " nulls not distinct" : string.Empty)
         + (index.GetFilter() is { } filter ? $" where {filter}" : string.Empty);
 
     private static IEnumerable<string> Describe(IEntityType entityType)
