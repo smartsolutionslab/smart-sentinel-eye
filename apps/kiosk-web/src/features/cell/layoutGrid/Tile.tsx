@@ -50,12 +50,6 @@ interface TileProps {
    * disagreement. Called only once the tile actually knows the text.
    */
   onLabelVerdict: (overlayIdentifier: string, hasPlaceholder: boolean) => void;
-  /** Reports this tile's terminal stream refusal to the wall's credential state (spec 439). */
-  onRefused: (tileKey: string, kind: 'unauthorized' | 'forbidden') => void;
-  /** Reports that this tile's stream is live, which ends a credential episode. */
-  onLive: (tileKey: string) => void;
-  /** Reports that this tile's reported refusal ended without going live. */
-  onRefusalLifted: (tileKey: string) => void;
   /** Explicit CSS grid placement for this tile's span (spec 262 FR-008). */
   style: CSSProperties;
 }
@@ -79,9 +73,6 @@ export function Tile({
   frameAgeFor,
   tileKey,
   onLabelVerdict,
-  onRefused,
-  onLive,
-  onRefusalLifted,
   style,
 }: TileProps) {
   // Read at the moment this tile renders, not handed down as a value computed
@@ -136,9 +127,6 @@ export function Tile({
         overlays={renderElements}
         playoutTargetMilliseconds={playoutTargetMilliseconds}
         onLagMeasured={onLagMeasured}
-        onRefused={(kind) => onRefused(tileKey, kind)}
-        onLive={() => onLive(tileKey)}
-        onRefusalLifted={() => onRefusalLifted(tileKey)}
       />
     </div>
   );
