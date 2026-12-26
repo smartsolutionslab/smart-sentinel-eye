@@ -139,6 +139,7 @@
       "webOrigins": ["+"],
       "protocol": "openid-connect",
       "attributes": {
+        "access.token.lifespan": "1500",
         "pkce.code.challenge.method": "S256"
       },
       "defaultClientScopes": [
@@ -184,6 +185,7 @@
       "webOrigins": ["+"],
       "protocol": "openid-connect",
       "attributes": {
+        "access.token.lifespan": "1500",
         "pkce.code.challenge.method": "S256"
       },
       "defaultClientScopes": [
