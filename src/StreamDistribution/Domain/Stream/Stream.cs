@@ -247,6 +247,12 @@ public sealed class Stream : AggregateRoot<StreamIdentifier>
         Ensure.That(clock).IsNotNull();
         EnsureNotRetired(nameof(ReportDegraded));
 
+        // Only a healthy report leads out of Offline.
+        if (State == StreamState.Offline)
+        {
+            return;
+        }
+
         var previous = State;
         var now = clock.UtcNow;
 

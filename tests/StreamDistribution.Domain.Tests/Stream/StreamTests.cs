@@ -236,6 +236,22 @@ public class StreamTests
     }
 
     [Fact]
+    public void Report_degraded_on_an_offline_stream_changes_nothing()
+    {
+        var stream = new StreamBuilder().Build();
+        stream.ReportDegraded(StreamError.From("failure"), new TestClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("exhausted"), new TestClock(FixedMoment.AddMinutes(5)));
+        stream.ClearPendingEvents();
+
+        stream.ReportDegraded(StreamError.From("still failing"), new TestClock(FixedMoment.AddMinutes(6)));
+
+        stream.State.ShouldBe(StreamState.Offline);
+        stream.LastError!.Value.ShouldBe("exhausted");
+        stream.DegradedSince.ShouldBeNull();
+        stream.PendingEvents.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Report_healthy_from_offline_transitions_back()
     {
         var stream = new StreamBuilder().Build();

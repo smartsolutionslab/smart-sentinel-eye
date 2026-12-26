@@ -24,7 +24,6 @@ stateDiagram-v2
     Degraded --> Healthy: ReportHealthy
     Degraded --> Offline: ReportOffline
     Offline --> Healthy: ReportHealthy
-    Offline --> Degraded: ReportDegraded
     Provisioning --> Retired: Retire
     Healthy --> Retired: Retire
     Degraded --> Retired: Retire
@@ -35,8 +34,8 @@ stateDiagram-v2
 |---|---|---|---|
 | `Provision(...)` | new stream in `Provisioning`, `TranscodeMode.Unknown` | `StreamProvisionedDomainEvent` | `src/StreamDistribution/Domain/Stream/Stream.cs:81` |
 | `ReportHealthy(mode, clock)` | any non-retired state to `Healthy` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Healthy` | `src/StreamDistribution/Domain/Stream/Stream.cs:216` |
-| `ReportDegraded(error, clock)` | any non-retired state to `Degraded` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:244` |
-| `ReportOffline(error, clock)` | `Degraded` or `Offline` to `Offline` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:270` |
+| `ReportDegraded(error, clock)` | `Provisioning`, `Healthy` or `Degraded` to `Degraded`; ignored in `Offline` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:244` |
+| `ReportOffline(error, clock)` | `Degraded` or `Offline` to `Offline` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:276` |
 | `Retire(clock)` | any state to `Retired` | `StreamHealthChangedDomainEvent` (first time only) | `src/StreamDistribution/Domain/Stream/Stream.cs:131` |
 | `RepointTo(url, changedAt, cameraVersion, clock)` | no state change; replaces `SourceUrl` | none | `src/StreamDistribution/Domain/Stream/Stream.cs:184` |
 
@@ -45,13 +44,13 @@ stateDiagram-v2
 - The `Path` is derived from the camera identifier at provisioning (`cam-{guid}`), and `RepointTo` does not change it. `src/StreamDistribution/Domain/Stream/Stream.cs:92`
 - A new stream starts in `Provisioning` with transcode mode `Unknown`. `src/StreamDistribution/Domain/Stream/Stream.cs:101`
 - Provisioning requires a fab, a source URL and a clock; each is null-guarded. `src/StreamDistribution/Domain/Stream/Stream.cs:88`
-- `Retired` is terminal: `ReportHealthy`, `ReportDegraded`, `ReportOffline` and `RepointTo` throw `InvalidOperationException` on a retired stream. `src/StreamDistribution/Domain/Stream/Stream.cs:319`
+- `Retired` is terminal: `ReportHealthy`, `ReportDegraded`, `ReportOffline` and `RepointTo` throw `InvalidOperationException` on a retired stream. `src/StreamDistribution/Domain/Stream/Stream.cs:325`
 - `Retire` is idempotent: a second call returns without raising a second event. `src/StreamDistribution/Domain/Stream/Stream.cs:135`
 - `Retire` clears `LastError`. `src/StreamDistribution/Domain/Stream/Stream.cs:143`
-- A stream cannot go to `Offline` except from `Degraded` (or when already `Offline`); from `Provisioning` or `Healthy` the call throws. `src/StreamDistribution/Domain/Stream/Stream.cs:276`
+- A stream cannot go to `Offline` except from `Degraded` (or when already `Offline`); from `Provisioning` or `Healthy` the call throws. `src/StreamDistribution/Domain/Stream/Stream.cs:282`
 - Reporting healthy records the detected transcode mode, stamps `LastSuccessAt` and clears `LastError`. `src/StreamDistribution/Domain/Stream/Stream.cs:225`
-- Reporting degraded or offline stores the supplied `StreamError`. `src/StreamDistribution/Domain/Stream/Stream.cs:253`
-- The first degraded report stamps `DegradedSince`; later ones keep it, and every other state clears it. `src/StreamDistribution/Domain/Stream/Stream.cs:254`
+- Reporting degraded or offline stores the supplied `StreamError`. `src/StreamDistribution/Domain/Stream/Stream.cs:259`
+- The first degraded report stamps `DegradedSince`; later ones keep it, and every other state clears it. `src/StreamDistribution/Domain/Stream/Stream.cs:260`
 - A health event is raised only when the state actually changes, never on a repeat report of the same state. `src/StreamDistribution/Domain/Stream/Stream.cs:231`
 - `RepointTo` refuses a change older than the one recorded and returns `false`. When both carry a camera version, the lower version is older; otherwise `SourceChangedAt` is compared. `src/StreamDistribution/Domain/Stream/Stream.cs:195` and `src/StreamDistribution/Domain/Stream/Stream.cs:206`
 - An applicable `RepointTo` records the stamp and version even when the URL is unchanged. `src/StreamDistribution/Domain/Stream/Stream.cs:200`
@@ -88,8 +87,8 @@ In-process only (ADR-0040).
 | `StreamProvisionedDomainEvent` | `Stream.Provision` | a stream is provisioned | `src/StreamDistribution/Domain/Stream/Stream.cs:108` |
 | `StreamHealthChangedDomainEvent` | `Stream.Retire` | first retirement | `src/StreamDistribution/Domain/Stream/Stream.cs:147` |
 | `StreamHealthChangedDomainEvent` | `Stream.ReportHealthy` | state was not `Healthy` | `src/StreamDistribution/Domain/Stream/Stream.cs:233` |
-| `StreamHealthChangedDomainEvent` | `Stream.ReportDegraded` | state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:259` |
-| `StreamHealthChangedDomainEvent` | `Stream.ReportOffline` | state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:290` |
+| `StreamHealthChangedDomainEvent` | `Stream.ReportDegraded` | state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:265` |
+| `StreamHealthChangedDomainEvent` | `Stream.ReportOffline` | state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:296` |
 
 `StreamProvisionedDomainEvent` has an in-process handler that only writes a log entry and publishes no integration event: `src/StreamDistribution/Application/EventHandlers/StreamProvisionedDomainEventHandler.cs:17`.
 
