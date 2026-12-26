@@ -208,10 +208,7 @@ public static class PostgresComposition
         };
 
         // Identity, EventIngestion, StreamDistribution and SystemVariables each
-        // resolve ConnectionStrings:keycloak while composing (three of them
-        // throw if it is absent; SystemVariables' reverse-index seeder falls
-        // back to string.Empty but is given a real-shaped value anyway, so this
-        // harness does not depend on that fallback).
+        // resolve ConnectionStrings:keycloak while composing and throw if it is absent.
         if (contextName is "identity" or "event-ingestion" or "stream-distribution" or "system-variables")
         {
             configuration["ConnectionStrings:keycloak"] = "http://127.0.0.1:8080";
