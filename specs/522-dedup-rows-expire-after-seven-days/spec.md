@@ -79,6 +79,8 @@ grows. Spec 007 chose that trade when it designed the table. This spec builds it
   the only step after that commit is the Inline release of outgoing messages, which `OutboxTransactionalCommit.cs:27-33` describes as
   *lost* on a failed send, not thrown. **No trigger has been identified.** This is from reading only; nothing was run. A TTL of at least
   14 days would close the gap outright, but that changes spec 007's decision and is a human's call (follow-up F1).
+  **Decided by the owner on 2026-12-26: the window stays at 7 days and the gap is accepted.** 14 days would double the table (about
+  60 to 120 million rows at spec 007's peak) against a case with no known trigger.
 - **G-3103.** If #3103 declares `SystemVariableValueRequestedV1` durable, the outbox horizon becomes unbounded, and a resend after an
   Automation outage of more than 7 days would be applied twice. #3103 must re-check this window when it decides (follow-up F2).
 
