@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
+using SmartSentinelEye.StreamDistribution.Infrastructure.Gateways;
 
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
@@ -45,7 +46,7 @@ internal sealed class MediaMtxSourceRepair(ILogger logger, TimeProvider timeProv
         foreach (var (path, source) in persisted)
         {
             if (!observed.TryGetValue(path, out var observedSource)
-                || string.Equals(observedSource, source.Value, StringComparison.Ordinal))
+                || string.Equals(observedSource, MediaMtxWireSource.From(source.Value), StringComparison.Ordinal))
             {
                 continue;
             }

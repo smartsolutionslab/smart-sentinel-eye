@@ -46,7 +46,7 @@ public class MediaMtxSourceRepairOverRealGatewayTests
         await pass.RepairAsync(gateway, snapshot, CancellationToken.None);
 
         mediamtx.Patches.ShouldBe(1, "one repair, then equality: anything more is a patch storm");
-        mediamtx.Source(path.Value).ShouldBe(persisted);
+        mediamtx.Source(path.Value).ShouldBe(persisted.Replace("RTSP://", "rtsp://", StringComparison.Ordinal), "MediaMTX accepts the scheme in lower case only");
     }
 
     [Fact]

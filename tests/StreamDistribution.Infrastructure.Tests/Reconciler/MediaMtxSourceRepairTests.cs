@@ -50,6 +50,30 @@ public class MediaMtxSourceRepairTests
     }
 
     [Fact]
+    public async Task An_upper_case_scheme_is_compared_in_the_form_it_is_sent_so_it_is_not_repaired_on_every_pass()
+    {
+        snapshot.Commit(PathA, "RTSP://10.0.8.1/h264");
+        gateway.Configure(PathA, "rtsp://10.0.8.1/h264");
+
+        var first = await Pass().RepairAsync(gateway, snapshot, CancellationToken.None);
+        var second = await Pass().RepairAsync(gateway, snapshot, CancellationToken.None);
+
+        (first, second).ShouldBe((0, 0));
+        gateway.Patches.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_upper_case_scheme_does_not_hide_a_difference_in_the_rest_of_the_address()
+    {
+        snapshot.Commit(PathA, "RTSP://10.0.8.1/h264");
+        gateway.Configure(PathA, "rtsp://10.0.8.2/h264");
+
+        var repaired = await Pass().RepairAsync(gateway, snapshot, CancellationToken.None);
+
+        repaired.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task A_difference_in_case_or_trailing_slash_is_a_divergence_repaired_once()
     {
         snapshot.Commit(PathA, "rtsp://cam-a/h264");
