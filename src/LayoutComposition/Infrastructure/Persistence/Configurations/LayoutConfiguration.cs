@@ -136,7 +136,15 @@ public sealed class LayoutConfiguration : IEntityTypeConfiguration<Layout>
 
     private static void MapRevision(OwnedNavigationBuilder<Layout, Revision> revisions)
     {
-        revisions.ToTable("layout_revisions");
+        // An archived revision may keep a grid written before the cap held; every live one may not.
+        revisions.ToTable(
+            "layout_revisions",
+            table => table.HasCheckConstraint(
+                "ck_layout_revisions_grid_within_cap",
+                $"state = '{LayoutRevisionState.Archived.Value}' OR "
+                + $"(grid_rows BETWEEN 1 AND {GridDimensions.MaxCells} "
+                + $"AND grid_cols BETWEEN 1 AND {GridDimensions.MaxCells} "
+                + $"AND grid_rows::bigint * grid_cols <= {GridDimensions.MaxCells})"));
         revisions.WithOwner().HasForeignKey("layout_id");
         revisions.HasKey(revision => revision.Id);
 
@@ -183,7 +191,11 @@ public sealed class LayoutConfiguration : IEntityTypeConfiguration<Layout>
 
     private static void MapTile(OwnedNavigationBuilder<Revision, Tile> tiles)
     {
-        tiles.ToTable("layout_revision_tiles");
+        tiles.ToTable(
+            "layout_revision_tiles",
+            table => table.HasCheckConstraint(
+                "ck_layout_revision_tiles_span_at_least_one",
+                "row_span >= 1 AND col_span >= 1"));
         tiles.WithOwner().HasForeignKey("revision_id");
 
         // Field-backed, not CLR properties: the tile exposes only its

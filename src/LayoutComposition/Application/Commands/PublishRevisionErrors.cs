@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.LayoutComposition.Application.Commands;
@@ -27,6 +28,16 @@ public abstract record PublishRevisionError(string Code, string Message, HttpSta
             "LAYOUT_REVISION_INVALID_TRANSITION",
             $"Revision is in state '{FromState}'; only Draft revisions can be published.",
             HttpStatusCode.Conflict);
+
+    /// <summary>
+    /// The stored grid no longer satisfies the grid invariants (a row written before the cell cap held).
+    /// 422: the request is well formed, the stored revision is what cannot be acted on.
+    /// </summary>
+    public sealed record StoredGridInvalid(Guid Layout, GridViolation Violation)
+        : PublishRevisionError(
+            "LAYOUT_REVISION_GRID_INVALID",
+            $"A revision of layout {Layout} holds a grid that violates the grid rules ({Violation}) and cannot be published.",
+            HttpStatusCode.UnprocessableEntity);
 
     /// <summary>
     /// The caller acted on a chain version that has since moved on
@@ -59,4 +70,7 @@ public static class PublishRevisionFailures
 
     public static PublishRevisionError LayoutRevisionStale(string name, int expectedVersion, int actualVersion) =>
         new PublishRevisionError.LayoutRevisionStale(name, expectedVersion, actualVersion);
+
+    public static PublishRevisionError StoredGridInvalid(Guid layout, GridViolation violation) =>
+        new PublishRevisionError.StoredGridInvalid(layout, violation);
 }

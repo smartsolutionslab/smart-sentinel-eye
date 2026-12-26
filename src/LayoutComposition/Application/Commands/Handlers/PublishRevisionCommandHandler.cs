@@ -45,6 +45,12 @@ public sealed class PublishRevisionCommandHandler(
             return Failure(PublishRevisionFailures.InvalidStateTransition(revision.State.Value));
         }
 
+        var storedViolation = Layout.ValidateGrid(revision.Grid, revision.Tiles);
+        if (storedViolation.HasValue)
+        {
+            return Failure(PublishRevisionFailures.StoredGridInvalid(layoutIdentifier.Value, storedViolation.Value));
+        }
+
         layout.Publish(revisionNumber, publishedBy, clock);
         await layouts.SaveAsync(cancellationToken);
 
