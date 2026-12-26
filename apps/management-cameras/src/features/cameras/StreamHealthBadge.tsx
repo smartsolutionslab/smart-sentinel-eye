@@ -11,6 +11,7 @@ const TONE: Record<StreamState, BadgeTone> = {
   Degraded: 'warning',
   Offline: 'fault',
   Provisioning: 'neutral',
+  Retired: 'neutral',
 };
 
 /**

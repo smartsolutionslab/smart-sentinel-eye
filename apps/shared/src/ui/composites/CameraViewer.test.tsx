@@ -268,6 +268,20 @@ describe('CameraViewer stream session state machine', () => {
     expect(FakePeerConnection.instances).toHaveLength(2);
   });
 
+  it('Stops asking for the stream of a retired camera and says so', async () => {
+    fetchMock.mockRejectedValue(new Error('refused'));
+    setHealth('Healthy');
+    const view = renderViewer();
+    await flushMicrotasks();
+
+    setHealth('Retired');
+    view.rerender(viewer());
+
+    expect(screen.getByText('This camera has been retired.')).toBeVisible();
+    await advance(120000);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+  });
+
   it('Re-establishes a real session when stream health recovers from Degraded', async () => {
     setHealth('Healthy');
     const view = renderViewer();
