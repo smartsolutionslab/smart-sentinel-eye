@@ -504,8 +504,9 @@ unrecorded for as long as nobody looked.
   **What ADR-0131 did leave standing**, and still holds: a screen returns
   from a restart while the session behind its stored grant lives — 30
   minutes idle, 10 hours regardless. An outage that outlasts the session
-  still needs a person, and a continuously-running wall still drops out
-  about twice a day per screen.
+  still needs a person, and a continuously-running screen on a
+  session-bound grant still drops out at the ten-hour ceiling, two to
+  three times a day per screen (ADR-0198).
 
   **What spec 052 added.** A wall display now signs in as an account of
   its own, holding a grant that outlives the session ceiling — so the
@@ -565,10 +566,13 @@ unrecorded for as long as nobody looked.
   checked against a booted realm.
 
   **Every session figure quoted here is a provider default this
-  repository does not set.** The realm file sets `accessTokenLifespan`
-  and nothing else — the 30 minutes, the 10 hours and the 30 days are all
-  unstated and unguarded, so the target, the problem and the exposure can
-  move under a provider upgrade with every test still green.
+  repository does not set.** The realm file sets `accessTokenLifespan`,
+  a shorter `access.token.lifespan` for `management-web` and `kiosk-web`
+  (ADR-0198), and nothing else — the 30 minutes, the 10 hours and the 30
+  days are all unstated. One relation is guarded: a test on the running
+  provider fails when those two clients no longer renew inside the idle
+  window. Otherwise the target, the problem and the exposure can move
+  under a provider upgrade with every test still green.
 
   **The device-bound credentials this target once assumed are still not
   the answer.** They exist (`POST /kiosks/enroll`) and **cannot be used
@@ -682,9 +686,14 @@ contradicting tribal knowledge.
 
 ---
 
-**Version:** 1.13.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-26
+**Version:** 1.14.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-26
 
 **Amendment history.**
+1.14.0 — **a session-bound screen drops out at the ten-hour ceiling**
+(ADR-0198, issues 3391, 3455; 2026-12-26). §Availability said "about twice a
+day" while the realm's lifetimes made it hourly: every automatic renewal met an
+expired refresh token. The two browser clients now renew inside the idle window,
+and the sentence on what the realm file sets names their shorter lifetime.
 1.13.0 — **Camera → SFU is not measured** (ADR-0197, issues 2249, 2875). §IV's
 row said "yes (SFU metrics)"; the SFU publishes no timing for this leg. The
 budget and the obligation are unchanged.
