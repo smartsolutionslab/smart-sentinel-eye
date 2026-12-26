@@ -147,7 +147,7 @@ public sealed class ScriptedRetention(IEnumerable<AuditChunk> seed)
             }
         }
 
-        public async Task DropChunkAsync(AuditChunk chunk, CancellationToken cancellationToken)
+        public async Task<bool> DropChunkAsync(AuditChunk chunk, int archivedRowCount, CancellationToken cancellationToken)
         {
             await owner.EnterAsync(RetentionOperation.Drop, chunk.ChunkIdentifier, scope, cancellationToken);
 
@@ -158,6 +158,7 @@ public sealed class ScriptedRetention(IEnumerable<AuditChunk> seed)
             }
 
             owner.Complete(RetentionOperation.Drop, chunk.ChunkIdentifier, scope);
+            return true;
         }
     }
 

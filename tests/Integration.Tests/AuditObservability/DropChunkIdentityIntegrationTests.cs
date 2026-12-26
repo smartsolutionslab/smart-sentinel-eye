@@ -1,6 +1,12 @@
+using System.IO;
+using System.IO.Compression;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Specialized;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
+using SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -38,6 +44,7 @@ namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
 {
     private const string SeedEventKind = "DropIdentitySeedV1";
+    private const string ArchiveContainerName = "audit-archive-late-rows";
 
     /// <summary>
     /// Exactly one 30-day chunk interval apart, so the two rows land in
@@ -78,17 +85,14 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
             + "would show, and a gap between them would make this test pass for a "
             + "weaker reason");
 
-        TimescaleAuditChunkInventory inventory = new(
-            new ConnectionStringDbContextFactory(await ConnectionStringAsync()),
-            NullLogger<TimescaleAuditChunkInventory>.Instance);
+        var inventory = await InventoryAsync();
 
-        // The identifier is not read by DropChunkAsync's SQL (today or after
-        // the fix) — only OccurredFrom/OccurredUntil are. A fresh Guid keeps
-        // this test from depending on the production hashing scheme.
-        AuditChunk newerChunkToDrop = new(
-            Guid.CreateVersion7(), newerChunk.RangeStart, newerChunk.RangeEnd);
+        // Listed rather than constructed: the drop also checks the chunk's identifier,
+        // and the hashing scheme behind it is not this test's business.
+        var newerChunkToDrop = await ListedChunkContainingAsync(inventory, NewerOccurredAt);
 
-        await inventory.DropChunkAsync(newerChunkToDrop, default);
+        await inventory.DropChunkAsync(
+            newerChunkToDrop, await CountRowsInAsync(newerChunkToDrop), default);
 
         // Re-read fresh from the database rather than from `beforeDrop` or
         // anything else this test wrote (plan.md R2) — otherwise the
@@ -105,6 +109,68 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
             "the chunk that was actually named in the DropChunkAsync call must be gone");
         (await CountRowsWithAuditIdAsync(newerAuditId)).ShouldBe(0,
             "the dropped chunk's own row must no longer be readable");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_row_that_arrives_between_archive_and_drop_keeps_the_chunk_and_is_archived_on_the_next_pass(
+        bool compressed)
+    {
+        var archivedRow = await SeedBackdatedRowAsync(NewerOccurredAt);
+        if (compressed)
+        {
+            await CompressChunkContainingAsync(NewerOccurredAt);
+        }
+
+        var inventory = await InventoryAsync();
+        var chunk = await ListedChunkContainingAsync(inventory, NewerOccurredAt);
+        var container = await ArchiveContainerAsync();
+        var archiver = await ArchiverAsync(container);
+
+        var first = await archiver.ArchiveChunkAsync(chunk, default);
+        var lateRow = await SeedBackdatedRowAsync(NewerOccurredAt.AddMinutes(1));
+
+        (await inventory.DropChunkAsync(chunk, first.RowCount, default)).ShouldBeFalse(
+            "the late row is in no archive yet");
+        (await CountRowsWithAuditIdAsync(archivedRow)).ShouldBe(1);
+        (await CountRowsWithAuditIdAsync(lateRow)).ShouldBe(1);
+
+        var second = await archiver.ArchiveChunkAsync(chunk, default);
+
+        second.AlreadyArchived.ShouldBeFalse("the content changed, so the first archive must not count as this one");
+        second.RowCount.ShouldBe(first.RowCount + 1);
+        second.ArchiveObjectKey.ShouldBe(first.ArchiveObjectKey);
+        var archive = await DownloadArchiveAsync(container, second.ArchiveObjectKey);
+        archive.ShouldContain(archivedRow.ToString());
+        archive.ShouldContain(lateRow.ToString());
+
+        (await inventory.DropChunkAsync(chunk, second.RowCount, default)).ShouldBeTrue();
+        (await CountRowsWithAuditIdAsync(archivedRow)).ShouldBe(0);
+        (await CountRowsWithAuditIdAsync(lateRow)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_chunk_with_an_insert_still_in_flight_is_kept_and_dropped_once_the_insert_is_archived()
+    {
+        await SeedBackdatedRowAsync(NewerOccurredAt);
+        var inventory = await InventoryAsync();
+        var chunk = await ListedChunkContainingAsync(inventory, NewerOccurredAt);
+        var archivedRowCount = await CountRowsInAsync(chunk);
+
+        await using (var writer = await aspire.CreateAuditObservabilityDbContextAsync())
+        await using (var transaction = await writer.Database.BeginTransactionAsync())
+        {
+            var inFlightRow = await SeedBackdatedRowAsync(writer, NewerOccurredAt.AddMinutes(2));
+
+            (await inventory.DropChunkAsync(chunk, archivedRowCount, default)).ShouldBeFalse(
+                "an insert holding the chunk is a lock timeout, which is a chunk not dropped in this pass");
+
+            await transaction.CommitAsync();
+            (await CountRowsWithAuditIdAsync(inFlightRow)).ShouldBe(1);
+        }
+
+        (await inventory.DropChunkAsync(chunk, archivedRowCount + 1, default)).ShouldBeTrue();
     }
 
     private static ChunkRow ChunkContaining(
@@ -124,6 +190,12 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
         await using var context =
             await aspire.CreateAuditObservabilityDbContextAsync();
 
+        return await SeedBackdatedRowAsync(context, occurredAt);
+    }
+
+    private static async Task<Guid> SeedBackdatedRowAsync(
+        AuditObservabilityDbContext context, DateTimeOffset occurredAt)
+    {
         var auditId = Guid.CreateVersion7();
         var emptyJson = "{}";
         await context.Database.ExecuteSqlInterpolatedAsync($"""
@@ -139,6 +211,61 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
             """);
 
         return auditId;
+    }
+
+    private async Task<TimescaleAuditChunkInventory> InventoryAsync() =>
+        new(
+            new ConnectionStringDbContextFactory(await ConnectionStringAsync()),
+            NullLogger<TimescaleAuditChunkInventory>.Instance);
+
+    private static async Task<AuditChunk> ListedChunkContainingAsync(
+        TimescaleAuditChunkInventory inventory, DateTimeOffset instant)
+    {
+        var chunks = await inventory.ListChunksOlderThanAsync(DateTimeOffset.UtcNow, default);
+        return chunks.Single(chunk => instant >= chunk.OccurredFrom && instant < chunk.OccurredUntil);
+    }
+
+    private async Task<AzureBlobAuditChunkArchiver> ArchiverAsync(BlobContainerClient container) =>
+        new(
+            container.GetParentBlobServiceClient(),
+            new ConnectionStringDbContextFactory(await ConnectionStringAsync()),
+            Options.Create(new AuditArchiveOptions { ContainerName = container.Name }),
+            NullLogger<AzureBlobAuditChunkArchiver>.Instance);
+
+    private async Task<BlobContainerClient> ArchiveContainerAsync()
+    {
+        var connectionString = await aspire.App.GetConnectionStringAsync("blobs");
+        return new BlobServiceClient(connectionString).GetBlobContainerClient(ArchiveContainerName);
+    }
+
+    private static async Task<string> DownloadArchiveAsync(BlobContainerClient container, string objectKey)
+    {
+        await using var source = await container.GetBlobClient(objectKey).OpenReadAsync();
+        await using GZipStream gzip = new(source, CompressionMode.Decompress);
+        using StreamReader reader = new(gzip);
+        return await reader.ReadToEndAsync();
+    }
+
+    private async Task CompressChunkContainingAsync(DateTimeOffset instant)
+    {
+        await using var context =
+            await aspire.CreateAuditObservabilityDbContextAsync();
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT compress_chunk(format('%I.%I', chunk_schema, chunk_name)::regclass, if_not_compressed => true)
+            FROM timescaledb_information.chunks
+            WHERE hypertable_name = 'audit_events'
+              AND range_start <= {instant} AND range_end > {instant}
+            """);
+    }
+
+    private async Task<int> CountRowsInAsync(AuditChunk chunk)
+    {
+        await using var context =
+            await aspire.CreateAuditObservabilityDbContextAsync();
+
+        return await context.AuditEvents.CountAsync(
+            row => row.OccurredAt >= chunk.OccurredFrom && row.OccurredAt < chunk.OccurredUntil);
     }
 
     private async Task<IReadOnlyList<ChunkRow>> ReadChunksAsync()

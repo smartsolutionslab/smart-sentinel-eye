@@ -73,7 +73,7 @@ Per delivery, `AuditingMessageHandler.HandleAsync` looks the event type up in `V
 
 | Event | Contract file | Publishing code |
 |---|---|---|
-| `AuditChunkArchivedV1` | `src/Shared.Contracts/AuditObservability/AuditChunkArchivedV1.cs` | `src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs:146` (published after a chunk is archived, by the retention hosted service; there is no domain event handler on this path) |
+| `AuditChunkArchivedV1` | `src/Shared.Contracts/AuditObservability/AuditChunkArchivedV1.cs` | `src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs:232` (published after a chunk is archived, by the retention hosted service; there is no domain event handler on this path) |
 
 AuditObservability also consumes its own event, see below.
 

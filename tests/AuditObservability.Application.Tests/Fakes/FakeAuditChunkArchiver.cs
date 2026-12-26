@@ -5,6 +5,7 @@ namespace SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
 public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
 {
     private readonly Dictionary<Guid, ChunkArchiveResult> store = [];
+    private readonly HashSet<Guid> grown = [];
 
     public List<AuditChunk> ArchivedChunks { get; } = [];
     public Exception? FailNextCall { get; set; }
@@ -17,6 +18,18 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
             var toThrow = FailNextCall;
             FailNextCall = null;
             throw toThrow;
+        }
+
+        if (grown.Remove(chunk.ChunkIdentifier))
+        {
+            var previous = store[chunk.ChunkIdentifier];
+            store[chunk.ChunkIdentifier] = previous with
+            {
+                RowCount = previous.RowCount + 1,
+                ContentMd5 = $"{previous.ContentMd5}+",
+            };
+            ArchivedChunks.Add(chunk);
+            return Task.FromResult(store[chunk.ChunkIdentifier]);
         }
 
         if (store.TryGetValue(chunk.ChunkIdentifier, out var cached))
@@ -34,6 +47,9 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
         ArchivedChunks.Add(chunk);
         return Task.FromResult(fresh);
     }
+
+    /// <summary>A row lands in an already archived chunk, so its next archive has new content.</summary>
+    public void AddLateRow(AuditChunk chunk) => grown.Add(chunk.ChunkIdentifier);
 }
 
 public sealed class FakeAuditChunkInventory : IAuditChunkInventory
@@ -48,6 +64,8 @@ public sealed class FakeAuditChunkInventory : IAuditChunkInventory
     public int ListingAttempts => Volatile.Read(ref listingAttempts);
     public Exception? FailNextListing { get; set; }
     public bool BlockListingUntilCancelled { get; set; }
+    public List<int> ArchivedRowCounts { get; } = [];
+    public Guid? KeepOnce { get; set; }
 
     public async Task<IReadOnlyList<AuditChunk>> ListChunksOlderThanAsync(
         DateTimeOffset boundary, CancellationToken cancellationToken)
@@ -73,10 +91,17 @@ public sealed class FakeAuditChunkInventory : IAuditChunkInventory
         return stale;
     }
 
-    public Task DropChunkAsync(AuditChunk chunk, CancellationToken cancellationToken)
+    public Task<bool> DropChunkAsync(AuditChunk chunk, int archivedRowCount, CancellationToken cancellationToken)
     {
+        ArchivedRowCounts.Add(archivedRowCount);
+        if (KeepOnce == chunk.ChunkIdentifier)
+        {
+            KeepOnce = null;
+            return Task.FromResult(false);
+        }
+
         Dropped.Add(chunk);
         chunks.RemoveAll(c => c.ChunkIdentifier == chunk.ChunkIdentifier);
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 }

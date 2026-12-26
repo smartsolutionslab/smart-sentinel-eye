@@ -82,7 +82,7 @@ AuditObservability handles all 26 through one class with one overload per event
 
 | Event | Published by | Consumed by | Audited |
 |---|---|---|---|
-| `AuditChunkArchivedV1` | AuditObservability (`src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs:146`) | none | yes |
+| `AuditChunkArchivedV1` | AuditObservability (`src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs:232`) | none | yes |
 | `CameraAddressChangedV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraAddressChangedDomainEventHandler.cs:27`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:27`) | yes |
 | `CameraAddressReadV1` | CameraCatalog (`src/CameraCatalog/Application/Queries/Handlers/GetCameraAddressQueryHandler.cs:53`) | none | yes |
 | `CameraRegisteredV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRegisteredDomainEventHandler.cs:19`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraRegisteredIntegrationEventHandler.cs:21`)<br/>ScenarioSimulator (`src/ScenarioSimulator/EventHandlers/CameraRegisteredSimHandler.cs:33`) | yes |
