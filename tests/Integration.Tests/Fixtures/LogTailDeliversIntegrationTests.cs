@@ -249,9 +249,8 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
     ///
     /// <para>
     /// <b>Disruptive</b>, like every other test that restarts a resource through
-    /// Aspire: the restart command fails outright on the CI runner ("Failed to
-    /// stop resource"), so this is excluded there by category and observed by
-    /// hand, exactly as <c>RestartLosesNothingIntegrationTests</c> is.
+    /// Aspire: it runs nightly instead of on pull requests, exactly as
+    /// <c>RestartLosesNothingIntegrationTests</c> does.
     /// </para>
     /// </remarks>
     [Fact]

@@ -31,12 +31,9 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 /// <remarks>
-/// <b>Excluded from CI by its category.</b> It restarts a resource through
-/// Aspire, and on the CI runner that command fails outright — "Failed to stop
-/// resource". A test that goes red on a platform limitation rather than a code
-/// defect teaches people to ignore red CI, which costs more than this test is
-/// worth there. The cost of excluding it is real and stated: SC-002 has no CI
-/// coverage, and is verified locally and by hand instead (verification.md §2).
+/// <b>Kept off pull requests by its category</b> and run nightly by
+/// <c>.github/workflows/disruptive-tests.yml</c>: it stops resources every other
+/// test in the collection depends on.
 /// </remarks>
 [Collection(AspireCollection.Name)]
 [Trait("Category", "Disruptive")]
@@ -59,6 +56,7 @@ public class RestartLosesNothingIntegrationTests(AspireFixture aspire, ITestOutp
     {
         var kind = $"Restart{Guid.CreateVersion7():N}"[..20];
 
+        await WaitForTheSubscriptionAsync();
         await PublishAsync("fab/munich/plc/station-4", kind, Published);
         output.WriteLine($"published {Published} events");
 
@@ -80,6 +78,7 @@ public class RestartLosesNothingIntegrationTests(AspireFixture aspire, ITestOutp
         const int publishedWhileOffline = 3_000;
         var kind = $"Offline{Guid.CreateVersion7():N}"[..20];
 
+        await WaitForTheSubscriptionAsync();
         try
         {
             await StopAsync("event-ingestion");
@@ -103,6 +102,21 @@ public class RestartLosesNothingIntegrationTests(AspireFixture aspire, ITestOutp
             publishedWhileOffline,
             "the broker dropped events it should have queued for the offline subscriber");
         distinct.ShouldBe(total, "a redelivered event was stored twice");
+    }
+
+    // On a freshly booted stack the service is healthy before it has ever subscribed, and the
+    // broker drops what it has no subscriber for.
+    private async Task WaitForTheSubscriptionAsync()
+    {
+        var kind = $"Probe{Guid.CreateVersion7():N}"[..20];
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(1);
+
+        while ((await CountAsync(kind)).Total == 0)
+        {
+            DateTimeOffset.UtcNow.ShouldBeLessThan(deadline, "event-ingestion stored no event before the restart either");
+            await PublishAsync("fab/munich/plc/station-4", kind, count: 1);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
     }
 
     private async Task StopAsync(string resourceName)

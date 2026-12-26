@@ -36,11 +36,8 @@ namespace SmartSentinelEye.Integration.Tests.SystemVariables;
 /// a class-fixture-of-a-class-fixture arrangement that buys nothing for two
 /// tests: each restart is a few minutes of real Aspire/Postgres time either
 /// way, and two independently-attributable failures are worth more than one
-/// restart saved. Both are excluded from CI by category, same as
-/// <c>RestartLosesNothingIntegrationTests</c> — "Failed to stop resource" on
-/// the runner is a platform limitation, not a code defect, and this is
-/// verified by hand instead (spec.md's independent end-to-end procedure,
-/// phase 5).
+/// restart saved. Both run nightly, not on pull requests, same as
+/// <c>RestartLosesNothingIntegrationTests</c>.
 /// </para>
 /// </summary>
 [Collection(AspireCollection.Name)]

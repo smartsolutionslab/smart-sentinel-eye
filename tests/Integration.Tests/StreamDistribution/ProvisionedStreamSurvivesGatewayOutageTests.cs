@@ -31,12 +31,9 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// </para>
 /// </summary>
 /// <remarks>
-/// <b>Excluded from CI by its category</b>, for the same reason as
-/// <c>OutboxSurvivesAKillTests</c>: stopping a resource through Aspire fails
-/// outright on the CI runner ("Failed to stop resource"). The resource is
-/// restarted in a <c>finally</c> whatever happens, so it cannot poison a later
-/// test; the trade is that this fact has no CI coverage and is verified by
-/// hand instead.
+/// <b>Kept off pull requests by its category</b> and run nightly by
+/// <c>.github/workflows/disruptive-tests.yml</c>: it stops resources every other
+/// test in the collection depends on.
 /// </remarks>
 [Collection(AspireCollection.Name)]
 [Trait("Category", "Disruptive")]

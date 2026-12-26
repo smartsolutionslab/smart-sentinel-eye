@@ -78,15 +78,9 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 /// <remarks>
-/// <b>Excluded from CI by its category</b>, for the reason
-/// <see cref="RestartLosesNothingIntegrationTests"/> and
-/// <see cref="OutboxSurvivesAKillTests"/> already carry: driving a resource
-/// through Aspire's stop/start commands fails outright on the CI runner
-/// ("Failed to stop resource"), and this test stops the broker every other
-/// EventIngestion test depends on — so a platform failure here would fail the
-/// whole context rather than one test. The cost is real and stated: US1-AC3 has
-/// no CI coverage and is verified locally, exactly as SC-002 is
-/// (specs/020-durable-ingest-ack/verification.md).
+/// <b>Kept off pull requests by its category</b> and run nightly by
+/// <c>.github/workflows/disruptive-tests.yml</c>: it stops resources every other
+/// test in the collection depends on.
 /// </remarks>
 [Collection(AspireCollection.Name)]
 [Trait("Category", "Disruptive")]
@@ -111,9 +105,7 @@ public class MqttResubscribeAfterBrokerOutageIntegrationTests(
         var afterOutage = $"Resub{Guid.CreateVersion7():N}"[..20];
 
         var controlPayload = Payload(control, "spec 079 control, before the outage");
-        (await PublishAsync(controlPayload)).ShouldBeTrue("the broker refused the control publish");
-
-        var controlStored = await WaitForStoredAsync(control, ControlDeadline);
+        var controlStored = await PublishUntilStoredAsync(control, controlPayload, ControlDeadline);
         controlStored.ShouldBeTrue(
             "the control event never arrived, so nothing this test goes on to observe about the "
             + "reconnect would mean anything — ingestion was already not working before the outage");

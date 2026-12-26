@@ -27,14 +27,9 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 /// </summary>
 /// <remarks>
-/// <b>Excluded from CI by its category</b>, for the reason spec 020 recorded
-/// against the same mechanism: restarting a resource through Aspire fails
-/// outright on the CI runner ("Failed to stop resource"), and on its first CI
-/// run that failure left the service down and eleven later tests failed with
-/// socket errors. The resource is restored in a finally whatever happens, so it
-/// can no longer poison a run — but a test that goes red on a platform
-/// limitation rather than a defect teaches people to ignore red CI. The cost is
-/// stated rather than implied: SC-002 has no CI coverage here either.
+/// <b>Kept off pull requests by its category</b> and run nightly by
+/// <c>.github/workflows/disruptive-tests.yml</c>: it stops resources every other
+/// test in the collection depends on.
 /// </remarks>
 [Collection(AspireCollection.Name)]
 [Trait("Category", "Disruptive")]
