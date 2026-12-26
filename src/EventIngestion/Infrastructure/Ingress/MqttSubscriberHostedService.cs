@@ -42,6 +42,11 @@ public sealed class MqttSubscriberHostedService(
 {
     private MqttConnection? connection;
     private CancellationTokenSource? loopCancellation;
+    private CancellationTokenSource? intake;
+
+    // Copied once: Token throws once the source is disposed.
+    private CancellationToken intakeToken;
+
     private Task? loop;
     private readonly ParseFailureRecorder parseFailures = new(scopeFactory, retry.Value, clock, logger);
 
@@ -65,6 +70,8 @@ public sealed class MqttSubscriberHostedService(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         connection = await connectionFactory.CreateAsync(cancellationToken);
+        intake = new CancellationTokenSource();
+        intakeToken = intake.Token;
         connection.Client.ApplicationMessageReceivedAsync += OnMessageReceived;
         connection.Client.ConnectingAsync += OnConnecting;
 
@@ -83,7 +90,12 @@ public sealed class MqttSubscriberHostedService(
         }
 
         var stopping = connection.Client;
-        stopping.ApplicationMessageReceivedAsync -= OnMessageReceived;
+
+        // The handler stays attached until the disconnect: MQTTnet acknowledges a delivery that finds none.
+        if (intake is not null)
+        {
+            await intake.CancelAsync();
+        }
 
         if (loopCancellation is not null)
         {
@@ -103,12 +115,15 @@ public sealed class MqttSubscriberHostedService(
 
         await stopping.TryDisconnectAsync(
             MqttClientDisconnectOptionsReason.NormalDisconnection, "shutting down");
+        stopping.ApplicationMessageReceivedAsync -= OnMessageReceived;
         stopping.Dispose();
         loopCancellation?.Dispose();
+        intake?.Dispose();
 
         connection = null;
         loop = null;
         loopCancellation = null;
+        intake = null;
         logger.MqttSubscriberStopped();
     }
 
@@ -120,6 +135,7 @@ public sealed class MqttSubscriberHostedService(
     {
         parseFailures.Dispose();
         loopCancellation?.Dispose();
+        intake?.Dispose();
         connection?.Client.Dispose();
     }
 
@@ -136,6 +152,12 @@ public sealed class MqttSubscriberHostedService(
         // waits for the write and travels with the envelope.
         args.AutoAcknowledge = false;
 
+        if (intakeToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var captured = parseFailures.CurrentConnection;
         var topic = args.ApplicationMessage.Topic;
         var body = Body(args.ApplicationMessage);
 
@@ -156,9 +178,18 @@ public sealed class MqttSubscriberHostedService(
 
         // May block only on a full channel, which the broker's in-flight window
         // normally prevents.
-        await channel.WriteAsync(
-            new IngestDelivery(result.Envelope, new MqttDeliveryCompletion(args)),
-            CancellationToken.None);
+        MqttDeliveryCompletion acknowledgement = new(args);
+        var delivery = new IngestDelivery(
+            result.Envelope,
+            new OwnConnectionCompletion(acknowledgement, parseFailures, captured, topic, logger));
+        try
+        {
+            await channel.WriteAsync(delivery, intakeToken);
+        }
+        catch (OperationCanceledException) when (intakeToken.IsCancellationRequested)
+        {
+            // Left unacknowledged: the broker keeps the delivery for the next connection.
+        }
     }
 
     /// <summary>
@@ -180,6 +211,32 @@ public sealed class MqttSubscriberHostedService(
 
         public Task AbandonedAsync(CancellationToken cancellationToken) =>
             args.AcknowledgeAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Skips the acknowledgement once the delivering connection has ended. The broker resends the
+    /// delivery on the next one, where the stored event is recognised and acknowledged.
+    /// </summary>
+    private sealed class OwnConnectionCompletion(
+        MqttDeliveryCompletion acknowledgement,
+        ParseFailureRecorder connections,
+        long captured,
+        string topic,
+        ILogger logger) : IIngestCompletion
+    {
+        public Task StoredAsync(CancellationToken cancellationToken) =>
+            ReleaseAsync(() => acknowledgement.StoredAsync(cancellationToken));
+
+        public Task AbandonedAsync(CancellationToken cancellationToken) =>
+            ReleaseAsync(() => acknowledgement.AbandonedAsync(cancellationToken));
+
+        private async Task ReleaseAsync(Func<Task> release)
+        {
+            if (!await connections.TryReleaseAsync(captured, release))
+            {
+                logger.DeliveryConnectionEnded(topic);
+            }
+        }
     }
 
     /// <summary>
