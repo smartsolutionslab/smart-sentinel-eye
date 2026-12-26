@@ -34,6 +34,15 @@ function unauthenticatedAuth() {
   };
 }
 
+// What the binding does with a failed renewal: signinSilent resolves null and the normalised error lands on auth.error.
+const renewalFailedWith = (cause: ErrorResponse) => ({
+  name: cause.name,
+  message: cause.message,
+  stack: cause.stack,
+  innerError: cause,
+  source: 'renewSilent',
+});
+
 const renderApp = () =>
   render(
     <Provider store={store}>
@@ -293,9 +302,9 @@ describe('Kiosk app shell', () => {
   it('Shows a refused screen carrying no credential prompt, and does not redirect to one', async () => {
     window.localStorage.setItem('sse.auth.wasAuthenticated', 'true');
     const auth = unauthenticatedAuth();
-    auth.signinSilent = vi.fn(() =>
-      Promise.reject(new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' })),
-    );
+    auth.error = renewalFailedWith(
+      new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' }),
+    ) as never;
     authState.current = auth;
 
     renderApp();
@@ -326,14 +335,12 @@ describe('Kiosk app shell', () => {
   it('Shows the terminal screen when a wall display is signed in as an account that may not hold the grant', async () => {
     window.localStorage.setItem('sse.auth.wasAuthenticated', 'true');
     const auth = unauthenticatedAuth();
-    auth.signinSilent = vi.fn(() =>
-      Promise.reject(
-        new ErrorResponse({
-          error: 'not_allowed',
-          error_description: 'Offline tokens not allowed for the user or client',
-        }),
-      ),
-    );
+    auth.error = renewalFailedWith(
+      new ErrorResponse({
+        error: 'not_allowed',
+        error_description: 'Offline tokens not allowed for the user or client',
+      }),
+    ) as never;
     authState.current = auth;
 
     renderApp();
@@ -392,14 +399,12 @@ describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized s
     authState.current = {
       isAuthenticated: true,
       isLoading: true,
-      error: undefined,
+      error: renewalFailedWith(new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' })),
       user: { access_token: 'a-grant' },
       activeNavigator: undefined,
       settings: { scope: 'openid', silentRequestTimeoutInSeconds: 10 },
       signinRedirect: vi.fn(() => Promise.resolve()),
-      signinSilent: vi.fn(() =>
-        Promise.reject(new ErrorResponse({ error: 'invalid_grant', error_description: 'User disabled' })),
-      ),
+      signinSilent: vi.fn(() => Promise.resolve(null)),
       events: {
         addSilentRenewError: vi.fn(() => noopUnsubscribe),
         addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
