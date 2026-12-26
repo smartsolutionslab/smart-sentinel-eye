@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Persistence;
@@ -26,7 +28,8 @@ public static class EventIngestionPersistenceModule
 
         builder.Services.AddDbContextFactory<EventIngestionDbContext>(options =>
             options.UseNpgsql(connectionString)
-                .AddInterceptors(new AggregateVersionInterceptor()));
+                .AddInterceptors(new AggregateVersionInterceptor())
+                .ConfigureWarnings(LeaveFailuresToTheCaller));
 
         builder.Services.AddSingleton<IMigrator, EventIngestionMigrator>();
         builder.Services.AddSingleton<FabPartitionProvisioner>();
@@ -44,4 +47,12 @@ public static class EventIngestionPersistenceModule
 
         return builder;
     }
+
+    // Every caller logs or answers its own failure. EF Core's extra errors, repeated on each retry, bury that one line.
+    private static void LeaveFailuresToTheCaller(WarningsConfigurationBuilder warnings) =>
+        warnings.Log(
+            (RelationalEventId.ConnectionError, LogLevel.Debug),
+            (RelationalEventId.CommandError, LogLevel.Debug),
+            (CoreEventId.QueryIterationFailed, LogLevel.Debug),
+            (CoreEventId.SaveChangesFailed, LogLevel.Debug));
 }
