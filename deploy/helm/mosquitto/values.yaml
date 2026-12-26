@@ -52,18 +52,10 @@ resources:
     # 0.4 KB per max_queued_messages; both are in src/AppHost/mosquitto/mosquitto.conf.
     memory: 512Mi
 
+# A plain connect: the image holds no mosquitto_sub, and the broker refuses anonymous clients.
 readinessProbe:
-  exec:
-    command:
-      - mosquitto_sub
-      - -p
-      - "1883"
-      - -t
-      - $SYS/#
-      - -C
-      - "1"
-      - -W
-      - "5"
+  tcpSocket:
+    port: 1883
   initialDelaySeconds: 5
   periodSeconds: 15
 
