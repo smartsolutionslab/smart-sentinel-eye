@@ -294,10 +294,12 @@ publish opens a fresh transaction that the commit then commits.
 `ConventionalLocalRoutingIsAdditive` (`WolverineDefaults.cs:104`) routes a type with a local handler to
 both its exchange and the in-process local queue. Local queues stay `BufferedInMemory`
 (`Endpoint._mode` defaults to `BufferedInMemory`, `Endpoint.cs:110` decompiled), because this ADR touches
-only the exchange endpoint, unlike `UseDurableOutboxOnAllSendingEndpoints`. One listed type has a handler
-in its own publishing context: `WebhookClientRaceDisableFailed` (published and handled by Identity,
-`WebhookClientRaceDisableFailedHandler.cs:13`). Its broker copy becomes durable and its local copy stays in
-memory, as today. No other listed type has a same-context handler.
+only the exchange endpoint, unlike `UseDurableOutboxOnAllSendingEndpoints`. Three listed types have a handler
+in their own publishing context: `WebhookClientRaceDisableFailed` (published and handled by Identity,
+`WebhookClientRaceDisableFailedHandler.cs:13`), and `LayoutRevisionPublishedV2` and `LayoutRevisionArchivedV1`
+(published by LayoutComposition, which also relays them to `/hubs/layouts` after the commit). The broker copy is
+durable and the local copy stays in memory. No other listed type has a same-context handler.
+*(Corrected 2026-12-26, issue 3392: the two layout types gained their relay with spec 515. The decision is unchanged.)*
 
 **Negative: what stays loss-capable, and why.** Every type in the hot-path table, the three mixed-caller
 types (including their admin-originated publishes), and the two Q3 types keep today's two loss windows: a
