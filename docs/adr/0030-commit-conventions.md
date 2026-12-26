@@ -1,6 +1,6 @@
 # ADR-0030: Commit Conventions — Conventional Commits
 
-**Status:** Accepted (amended by ADR-0086: no Co-Authored-By footer)
+**Status:** Accepted (amended by ADR-0086: no Co-Authored-By footer; amended 2026-12-26, issue 2924: no commit-msg hook)
 **Date:** 2026-05-25
 
 ## Context
@@ -46,8 +46,8 @@ Format:
 **Spec-Kit auto-commits** keep their `[Spec Kit] <stage>` prefix —
 they are a separate namespace and are not subject to this convention.
 
-`commitlint` runs via Husky on the `commit-msg` hook and rejects
-non-conforming human commits before they land.
+Nothing checks this automatically. There is no `commit-msg` hook and no
+`commitlint`; review catches a commit that does not conform.
 
 ## Consequences
 
@@ -55,11 +55,11 @@ non-conforming human commits before they land.
   `changesets`) can derive releases from commit history.
 - **Positive:** PR titles and squashed commits are uniform and
   scannable.
-- **Negative:** small learning curve for newcomers; offset by
-  `commitlint` catching mistakes early.
+- **Negative:** small learning curve for newcomers; mistakes are
+  caught in review, not by a tool.
 - **Negative:** scope vocabulary must be kept in sync with the
-  bounded-context list. Drift handled by updating both
-  `.commitlintrc.json` and this ADR.
+  bounded-context list. Drift is handled by updating
+  this ADR.
 
 ## Alternatives Considered
 
@@ -73,7 +73,5 @@ non-conforming human commits before they land.
 
 ## Implementation Notes
 
-- Configure `commitlint` with `@commitlint/config-conventional` and a
-  custom `scope-enum` matching the allowed-scopes list above.
-- Husky installation happens during the .NET / web scaffold task
-  (Task #8 / #9).
+- This ADR first promised `commitlint` in a `commit-msg` hook. It was
+  never built, and the owner decided on 2026-10-27 not to build it.

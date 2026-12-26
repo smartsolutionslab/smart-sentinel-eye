@@ -1,6 +1,6 @@
 # ADR-0034: Code Style Enforcement
 
-**Status:** Accepted (extended by ADR-0064: line length 160, and ADR-0084: SonarAnalyzer metrics)
+**Status:** Accepted (extended by ADR-0064: line length 160, and ADR-0084: SonarAnalyzer metrics; amended 2026-12-26, issue 2924: the hook checks and does not fix)
 **Date:** 2026-05-25
 
 ## Context
@@ -21,14 +21,18 @@ has its own toolchain.
   - `EnableNETAnalyzers=true`
   - `AnalysisLevel=latest`
   - `TreatWarningsAsErrors=true` in `Release` configuration
-- **TypeScript / React:** ESLint + Prettier with the configs shipped
-  in `apps/web/`.
+- **TypeScript / React:** ESLint + Prettier. Each app and `apps/shared`
+  has its own `eslint.config.js`; the Prettier config is at the root.
 - **YAML / Markdown:** Prettier defaults.
-- **Husky** installs pre-commit hooks that run formatters on
-  **staged files only** for a fast local loop:
-  - `dotnet format --include <staged-cs-files>`
-  - `prettier --write <staged-non-cs-files>`
-  - `eslint --fix <staged-ts-files>`
+- **Husky** installs a pre-commit hook (`scripts/pre-commit.mjs`) that
+  **checks** the staged files and never changes them:
+  - `dotnet format --verify-no-changes` for staged C# files, run per
+    owning project, or once for the solution above three projects;
+  - `prettier --check` for staged files inside the scope of
+    `format:check`.
+
+  It does not run ESLint; CI does. It fixes nothing, so that a partly
+  staged file cannot take unstaged changes into the commit.
 - **CI** verifies via `--verify-no-changes` and ESLint failure as
   PR-blocking checks (ADR-0033). A bypassed hook still fails the PR.
 
@@ -57,6 +61,6 @@ has its own toolchain.
 ## Implementation Notes
 
 - Repo-root `.editorconfig` is committed alongside this ADR.
-- Husky installation, `dotnet format` integration, `commitlint`
-  configuration, ESLint config, and Prettier config happen during the
-  .NET and web scaffold tasks (Task #8 and #9).
+- The hook was built by spec 355 (issue 2869). This ADR first promised a
+  hook that fixes files; the amendment of 2026-12-26 records the one that
+  exists.
