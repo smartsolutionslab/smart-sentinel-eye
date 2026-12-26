@@ -102,9 +102,9 @@ public sealed class IngestEventCommandHandler(
         }
         catch (ArgumentException)
         {
-            // Future-skew rule rejected (FR-014). Remap so the HTTP
+            // The occurredAt range rejected it. Remap so the HTTP
             // layer can return a 400 with the typed code.
-            return Failure(IngestEventFailures.OccurredAtTooFarInFuture(envelope.OccurredAt.Value));
+            return Failure(IngestEventFailures.OccurredAtOutOfRange(envelope.OccurredAt.Value, clock.UtcNow));
         }
 
         if (verdicts.Refuses(envelope))

@@ -302,6 +302,10 @@ ready" and "fragile prototype" so it must ship in v1.
   ``dead_letters`` row) if any of: missing ``kind``,
   missing/invalid ``occurredAt``, missing ``deviceId``, JSON
   payload > 64 KB, JSON parse error.
+  *(Amended 2026-12-26, owner decision, #3415:* also if
+  ``occurredAt`` is more than 90 days in the past, the event retention
+  period in the constitution (§Data Retention). A gateway may backfill
+  up to that age.*)*
 - **FR-015** Rejected MQTT messages are persisted to a separate
   ``dead_letters`` table (envelope columns plus the raw payload
   bytes and the parse error) so operators can post-mortem without

@@ -92,6 +92,31 @@ public class IngestEventCommandHandlerTests
         repo.Events.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task OccurredAt_more_than_90_days_ago_returns_its_own_typed_error()
+    {
+        InMemoryEventRepository repo = new();
+
+        var result = await Handler(repo).HandleAsync(
+            new IngestEventCommand(BuildEnvelope(occurredAt: Now.AddDays(-90).AddSeconds(-1))), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Error.Code.ShouldBe("EVENT_OCCURRED_AT_TOO_OLD");
+        repo.Events.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task OccurredAt_exactly_90_days_ago_is_stored()
+    {
+        InMemoryEventRepository repo = new();
+
+        var result = await Handler(repo).HandleAsync(
+            new IngestEventCommand(BuildEnvelope(occurredAt: Now.AddDays(-90))), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        repo.Events.ShouldHaveSingleItem();
+    }
+
     /// <summary>
     /// Spec 103 scenarios 1 and 2. This handler is the funnel both HTTP write
     /// paths reach storage through, so the tag has to come from the envelope

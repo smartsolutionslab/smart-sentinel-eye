@@ -30,6 +30,15 @@ public abstract record IngestEventError(string Code, string Message, HttpStatusC
             HttpStatusCode.BadRequest);
 
     /// <summary>
+    /// The event is older than the retention period: usually a source whose clock was reset.
+    /// </summary>
+    public sealed record OccurredAtTooOld(DateTimeOffset OccurredAt)
+        : IngestEventError(
+            "EVENT_OCCURRED_AT_TOO_OLD",
+            $"occurredAt {OccurredAt:O} is more than 90 days in the past; check the source's clock.",
+            HttpStatusCode.BadRequest);
+
+    /// <summary>
     /// The source is declared <c>strict</c> and <c>Kind</c> has no
     /// <c>Registered</c> entry for this fab (spec 269 FR-004, FR-008). Names
     /// all three so a webhook sender can act on it without reading logs, and
@@ -69,8 +78,10 @@ public static class IngestEventFailures
     public static IngestEventError EventAlreadyIngested(Guid identifier) =>
         new IngestEventError.EventAlreadyIngested(identifier);
 
-    public static IngestEventError OccurredAtTooFarInFuture(DateTimeOffset occurredAt) =>
-        new IngestEventError.OccurredAtTooFarInFuture(occurredAt);
+    public static IngestEventError OccurredAtOutOfRange(DateTimeOffset occurredAt, DateTimeOffset now) =>
+        occurredAt > now
+            ? new IngestEventError.OccurredAtTooFarInFuture(occurredAt)
+            : new IngestEventError.OccurredAtTooOld(occurredAt);
 
     public static IngestEventError EventTypeNotRegistered(string fab, string source, string kind) =>
         new IngestEventError.EventTypeNotRegistered(fab, source, kind);

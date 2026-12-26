@@ -12,13 +12,14 @@ Every aggregate derives from `AggregateRoot<TIdentifier>` and has a private cons
 
 ### `Event`
 
-- Identifier: `EventIdentifier` (`src/EventIngestion/Domain/Event/EventIdentifier.cs:14`). Unlike the other aggregates, `Ingest` takes the identifier from the caller (`src/EventIngestion/Domain/Event/Event.cs:40`).
-- Lifecycle: none. An `Event` is created once by `Event.Ingest` and has no mutating method (`src/EventIngestion/Domain/Event/Event.cs:39`).
+- Identifier: `EventIdentifier` (`src/EventIngestion/Domain/Event/EventIdentifier.cs:14`). Unlike the other aggregates, `Ingest` takes the identifier from the caller (`src/EventIngestion/Domain/Event/Event.cs:43`).
+- Lifecycle: none. An `Event` is created once by `Event.Ingest` and has no mutating method (`src/EventIngestion/Domain/Event/Event.cs:42`).
 - Invariants:
-  - Every argument (fab, source, device, kind, occurredAt, payload, clock) must be non-null (`src/EventIngestion/Domain/Event/Event.cs:49`).
-  - `OccurredAt` may not be more than `MaximumFutureSkew` (5 minutes) ahead of the clock; otherwise `ArgumentException` (`src/EventIngestion/Domain/Event/Event.cs:58`, constant at `src/EventIngestion/Domain/Event/Event.cs:21`).
-  - `IngestedAt` is set from the clock at ingest, not supplied by the caller (`src/EventIngestion/Domain/Event/Event.cs:66`).
-- Raises: `EventIngestedDomainEvent` (`src/EventIngestion/Domain/Event/Event.cs:78`).
+  - Every argument (fab, source, device, kind, occurredAt, payload, clock) must be non-null (`src/EventIngestion/Domain/Event/Event.cs:52`).
+  - `OccurredAt` may not be more than `MaximumFutureSkew` (5 minutes) ahead of the clock; otherwise `ArgumentException` (`src/EventIngestion/Domain/Event/Event.cs:61`, constant at `src/EventIngestion/Domain/Event/Event.cs:21`).
+  - `OccurredAt` may not be more than `MaximumAge` (90 days) behind the clock; otherwise `ArgumentException` (`src/EventIngestion/Domain/Event/Event.cs:69`, constant at `src/EventIngestion/Domain/Event/Event.cs:24`).
+  - `IngestedAt` is set from the clock at ingest, not supplied by the caller (`src/EventIngestion/Domain/Event/Event.cs:77`).
+- Raises: `EventIngestedDomainEvent` (`src/EventIngestion/Domain/Event/Event.cs:89`).
 
 ### `DeadLetter`
 
@@ -130,7 +131,7 @@ In-process only (ADR-0040). All implement `IDomainEvent`.
 
 | Event | Raised by | When | Citation |
 |---|---|---|---|
-| `EventIngestedDomainEvent` | `Event` | `Event.Ingest` succeeds | `src/EventIngestion/Domain/Event/Event.cs:78` |
+| `EventIngestedDomainEvent` | `Event` | `Event.Ingest` succeeds | `src/EventIngestion/Domain/Event/Event.cs:89` |
 | `EventTypeRegisteredDomainEvent` | `RegisteredEventType` | `Register` | `src/EventIngestion/Domain/RegisteredEventType/RegisteredEventType.cs:48` |
 | `EventTypeRetiredDomainEvent` | `RegisteredEventType` | `Retire` on a type not yet retired | `src/EventIngestion/Domain/RegisteredEventType/RegisteredEventType.cs:67` |
 | `SourceModeDeclaredDomainEvent` | `SourceMode` | `Declare` | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:49` |
@@ -191,5 +192,5 @@ None.
 - `HoldState.Promoted` (`src/EventIngestion/Domain/DeadLetter/HoldState.cs:16`) is never assigned by the `DeadLetter` aggregate, which only creates rows as `Held` (`src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:117`). Promotion is a repository operation (`src/EventIngestion/Domain/DeadLetter/IDeadLetterRepository.cs:26`) called from `src/EventIngestion/Application/Commands/Handlers/RegisterEventTypeCommandHandler.cs:52`. The persistence implementation (`src/EventIngestion/Infrastructure/Persistence/DeadLetterRepository.cs:72`) was not read, so what exactly the promotion does to the stored row is not established here.
 - Whether `Retire` on a `RegisteredEventType` can be reversed (re-registering the same fab and kind) is decided by Application/Infrastructure code that was not read; the aggregate itself has no transition back from `Retired`.
 - Whether `WebhookIntegrationRotatedV1Handler` is registered with the message bus by convention or explicitly was not established. It has a `Handle(WebhookIntegrationRotatedV1, ...)` method but does not implement an interface, and no registration was found in `src/EventIngestion/Infrastructure/EventIngestionInfrastructureModule.cs`. Identity lists the event as an outgoing type (`src/Identity/Infrastructure/IdentityInfrastructureModule.cs:80`).
-- `DeadLetter`, `Event`, and the string value objects reject bad input with `ArgumentException` (for example `src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:96`, `src/EventIngestion/Domain/Event/Event.cs:60`) rather than `Result`. How callers translate these into HTTP or dead-letter outcomes is Application-layer behaviour and was not documented.
+- `DeadLetter`, `Event`, and the string value objects reject bad input with `ArgumentException` (for example `src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:96`, `src/EventIngestion/Domain/Event/Event.cs:63`) rather than `Result`. How callers translate these into HTTP or dead-letter outcomes is Application-layer behaviour and was not documented.
 - ADR-0174 and the code agree that `WebhookIntegration` carries a fab (`docs/adr/0174-the-webhook-integration-registry-is-fab-owned.md:33`, `src/EventIngestion/Domain/WebhookIntegration/WebhookIntegration.cs:31`); the ADR's migration and `RegisterWebhookIntegrationCommandHandler` remarks (`docs/adr/0174-the-webhook-integration-registry-is-fab-owned.md:65`, `docs/adr/0174-the-webhook-integration-registry-is-fab-owned.md:78`) were not checked against the persistence code.
