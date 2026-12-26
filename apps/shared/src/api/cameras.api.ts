@@ -233,10 +233,7 @@ export const camerasApi = createApi({
       ],
     }),
     renameCamera: build.mutation<void, RenameCameraInput>({
-      // Same endpoint as changeCameraAddress, and exactly one of the two fields
-      // per request: each is applied under its own If-Match version, so a
-      // combined request's second half would quote a version its own first half
-      // had just advanced (spec 033's PatchCameraRequest records this).
+      // Same endpoint as changeCameraAddress; this dialog sends the name alone.
       query: ({ cameraIdentifier, name, version, fabId }) => ({
         url: `/${cameraIdentifier}`,
         method: 'PATCH',

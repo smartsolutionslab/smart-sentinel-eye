@@ -58,7 +58,9 @@ internal sealed class CameraCatalogEndpointHost : IAsyncDisposable
             .AddSingleton(new ChangeCameraAddressCommandHandler(
                 Cameras.Object, Clock.Object, NullLogger<ChangeCameraAddressCommandHandler>.Instance))
             .AddSingleton(new RenameCameraCommandHandler(
-                Cameras.Object, Clock.Object, NullLogger<RenameCameraCommandHandler>.Instance));
+                Cameras.Object, Clock.Object, NullLogger<RenameCameraCommandHandler>.Instance))
+            .AddSingleton(new ChangeCameraConfigurationCommandHandler(
+                Cameras.Object, Clock.Object, NullLogger<ChangeCameraConfigurationCommandHandler>.Instance));
         app = builder.Build();
         app.MapCameraCatalogEndpoints();
     }

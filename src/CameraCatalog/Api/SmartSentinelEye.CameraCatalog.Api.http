@@ -1,6 +1,16 @@
 @SmartSentinelEye.CameraCatalog.Api_HostAddress = http://localhost:5183
+@token = <operator access token with sse.cameras.write>
+@camera = <camera identifier>
 
-GET {{SmartSentinelEye.CameraCatalog.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+# Name, address, or both. Both are applied together under one version, or not at all.
+PATCH {{SmartSentinelEye.CameraCatalog.Api_HostAddress}}/cameras/{{camera}}
+Authorization: Bearer {{token}}
+If-Match: "0"
+Content-Type: application/json
+
+{
+  "name": "line-4-inlet",
+  "rtspUrl": "rtsp://10.0.5.45/h264"
+}
 
 ###

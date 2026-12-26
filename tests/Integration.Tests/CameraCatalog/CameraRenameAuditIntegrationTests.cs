@@ -38,6 +38,54 @@ public sealed class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IA
         audited.Count.ShouldBe(1, "one rename announces once");
     }
 
+    [Fact]
+    public async Task A_combined_edit_is_audited_as_a_rename_and_an_address_change()
+    {
+        using var cameras = await aspire.CreateAuthenticatedClientAsync(
+            "camera-catalog",
+            MunichOperator,
+            OperatorPassword);
+        var camera = await RegisterAsync(cameras, $"audit-{Guid.CreateVersion7():N}"[..24]);
+        var newName = $"renamed-{Guid.CreateVersion7():N}"[..24];
+        HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
+        {
+            Content = JsonContent.Create(
+                new PatchCameraBodyBuilder().WithName(newName).WithRtspUrl("rtsp://10.0.7.12/h264").Build()),
+        };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue("\"0\""));
+
+        (await cameras.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await PollForAuditAsync(camera)).Name.ShouldBe(newName);
+        (await PollForAddressChangeAuditAsync(camera)).ShouldBe(1);
+    }
+
+    private async Task<int> PollForAddressChangeAuditAsync(Guid camera)
+    {
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            await using var context = await aspire.CreateAuditObservabilityDbContextAsync();
+
+            var rows = await context.Database
+                .SqlQuery<string>($"""
+                    SELECT actor_identifier::text AS "Value"
+                    FROM audit_events
+                    WHERE event_kind = 'CameraAddressChangedV1'
+                      AND payload->>'Camera' = {camera.ToString()}
+                    """)
+                .ToListAsync();
+
+            if (rows.Count > 0)
+            {
+                return rows.Count;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        throw new TimeoutException($"No CameraAddressChangedV1 audit row for camera {camera} within 30s.");
+    }
+
     private static async Task RenameAsync(HttpClient cameras, Guid camera, string name)
     {
         var read = await cameras.GetAsync($"/cameras/{camera}");
