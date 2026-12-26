@@ -19,11 +19,7 @@ const h = vi.hoisted(() => ({
   overlayQuery: vi.fn(),
   snapshotQuery: vi.fn(),
   navigate: vi.fn(),
-  credential: vi.fn(),
   reportLag: vi.fn(),
-  reportRefusal: vi.fn(),
-  reportLive: vi.fn(),
-  clearRefusal: vi.fn(),
   targets: {} as Record<string, number | null>,
   released: new Set<string>(),
   tileProps: new Map<string, Record<string, unknown>>(),
@@ -62,18 +58,6 @@ vi.mock('./useWallAlignment', () => ({
     frameAgeFor: () => null,
     released: h.released,
   }),
-}));
-vi.mock('./useWallCredential', () => ({
-  useWallCredential: (...args: unknown[]) => {
-    h.credential(...args);
-    return {
-      state: 'idle',
-      credentialGeneration: 0,
-      reportRefusal: (...inner: unknown[]) => h.reportRefusal(...inner),
-      reportLive: (...inner: unknown[]) => h.reportLive(...inner),
-      clearRefusal: (...inner: unknown[]) => h.clearRefusal(...inner),
-    };
-  },
 }));
 vi.mock('./CameraTile', () => ({
   CameraTile: (props: Record<string, unknown>) => {
@@ -199,27 +183,6 @@ describe('LayoutGrid — the page', () => {
 
       (tilePropsOf('cam-0-1').onLagMeasured as (camera: string, lag: number, buffer: number) => void)('cam-0-1', 5, 6);
       expect(h.reportLag).toHaveBeenCalledWith('0:1', 'cam-0-1', 5, 6);
-    });
-
-    it('lets the wall credential see the keys of the populated tiles only', () => {
-      serve({ data: layoutOf([tileAt(0, 0), tileAt(1, 1)], { rows: 2, cols: 2 }) });
-      render(page());
-
-      expect(h.credential).toHaveBeenCalledWith(['0:0', '1:1'], 'token-1');
-    });
-
-    it('reports a tile refusal, going live, and a lifted refusal under that tile key', () => {
-      serve({ data: layoutOf([tileAt(0, 0), tileAt(1, 1)], { rows: 2, cols: 2 }) });
-      render(page());
-
-      const props = tilePropsOf('cam-1-1');
-      (props.onRefused as (kind: 'forbidden') => void)('forbidden');
-      (props.onLive as () => void)();
-      (props.onRefusalLifted as () => void)();
-
-      expect(h.reportRefusal).toHaveBeenCalledWith('1:1', 'forbidden');
-      expect(h.reportLive).toHaveBeenCalledWith('1:1');
-      expect(h.clearRefusal).toHaveBeenCalledWith('1:1');
     });
   });
 

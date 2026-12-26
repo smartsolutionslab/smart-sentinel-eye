@@ -375,16 +375,7 @@ describe('Kiosk app shell', () => {
   });
 });
 
-/**
- * Spec 439 (issue #2781) T006, assumption A1 — renamed after review, because
- * the old title claimed more than it proved. This pins `renewSession`'s
- * classifier only: a renewal the provider refuses outright (`invalid_grant`)
- * ends on spec 051's screen, with no wall notice. `isLoading: true` means
- * `AuthGate` never renders `LayoutGrid`, so the wall does not trigger anything
- * here; the wall triggering the renewal is proved in
- * `LayoutGridWallCredential.test.tsx`.
- */
-describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized screen (spec 439)', () => {
+describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized screen', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     window.localStorage.setItem('sse.auth.wasAuthenticated', 'true');
@@ -396,7 +387,7 @@ describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized s
     window.history.replaceState({}, '', '/');
   });
 
-  it('Shows the not-authorized screen and no wall notice when renewSession is refused with invalid_grant', async () => {
+  it('Shows the not-authorized screen when renewSession is refused with invalid_grant', async () => {
     const { renewSession } = await import('@smart-sentinel-eye/shared/api/gateway');
     authState.current = {
       isAuthenticated: true,
@@ -421,18 +412,11 @@ describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized s
     });
 
     await vi.waitFor(() => expect(screen.getByTestId('identity-not-authorized')).toBeInTheDocument());
-    expect(screen.queryByTestId('wall-credential-state')).not.toBeInTheDocument();
   });
 });
 
-/**
- * Spec 439 (issue #2781) — found from the CI traces of e2e/kiosk-credential-refused:
- * `react-oidc-context` raises `isLoading` for the whole of a `signinSilent`, so a
- * gate keyed on `isLoading` alone unmounted the wall for every renewal — the
- * wall's own notice, and the hook that holds its once-per-episode state, went
- * with it, and the remounted tiles were refused again and asked again.
- */
-describe('Kiosk app shell: a silent renewal does not take the wall away (spec 439)', () => {
+// `react-oidc-context` raises `isLoading` for the whole of a `signinSilent`, so a gate keyed on it alone would unmount the wall on every renewal.
+describe('Kiosk app shell: a silent renewal does not take the wall away', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     window.localStorage.setItem('sse.auth.wasAuthenticated', 'true');

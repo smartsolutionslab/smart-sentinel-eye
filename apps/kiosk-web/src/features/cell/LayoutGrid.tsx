@@ -7,7 +7,6 @@ import { LiveUpdatesBadge } from '../revocation/LiveUpdatesBadge';
 import { useLayoutLifecycle } from '../revocation/useLayoutLifecycle';
 import { useOverlayHubHandlers } from './useOverlayHubHandlers';
 import { useWallAlignment } from './useWallAlignment';
-import { WallCredentialNotice } from './WallCredentialNotice';
 import { FullScreen } from '../FullScreen';
 import { EmptyCell, gridPlacementStyle, WallHeader } from './layoutGrid/gridPieces';
 import { Tile } from './layoutGrid/Tile';
@@ -73,10 +72,7 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
   }, [navigate, onUnavailable]);
 
   const getToken = useLatestAccessToken(auth.user?.access_token);
-  const { data, isLoading, error, rereadLayout, published, tiles, items, wallCredential, wallFab } = useLayoutData(
-    layoutIdentifier,
-    auth.user?.access_token,
-  );
+  const { data, isLoading, error, rereadLayout, published, tiles, items, wallFab } = useLayoutData(layoutIdentifier);
 
   // Spec 045: the wall's playout control loop. Only this page sees every tile,
   // which is why the decision lives here and the actuation lives in the tile.
@@ -166,10 +162,7 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
           const boundOverlay = boundOverlayIn(item.tile.overlayIdentifier);
           return (
             <Tile
-              key={`${item.key}:${wallCredential.credentialGeneration}`}
-              onRefused={wallCredential.reportRefusal}
-              onLive={wallCredential.reportLive}
-              onRefusalLifted={wallCredential.clearRefusal}
+              key={item.key}
               tile={item.tile}
               fab={data.fab}
               getToken={getToken}
@@ -186,7 +179,6 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
           );
         })}
       </div>
-      {wallCredential.state !== 'idle' && <WallCredentialNotice state={wallCredential.state} />}
       <LiveUpdatesBadge degraded={degraded} />
     </main>
   );

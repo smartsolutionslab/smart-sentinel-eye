@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGetLayoutQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useRetryUntilLoaded } from '../../recovery/useRetryUntilLoaded';
-import { useWallCredential } from '../useWallCredential';
 import { buildGridItems } from '../wallGrid';
 
-export function useLayoutData(layoutIdentifier: string, accessToken: string | undefined) {
+export function useLayoutData(layoutIdentifier: string) {
   const query = useGetLayoutQuery(layoutIdentifier, {
     skip: layoutIdentifier === '',
   });
@@ -66,10 +65,6 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
 
   const tiles = published?.tiles ?? [];
   const items = published === undefined ? [] : buildGridItems(published.gridRows, published.gridCols, tiles);
-  const wallCredential = useWallCredential(
-    items.filter((item) => item.tile !== null).map((item) => item.key),
-    accessToken,
-  );
 
   // ADR-0145: the wall's fab is *derived* from the layout it displays — never
   // chosen, never inferred from the token, never held as session state. It is
@@ -93,5 +88,5 @@ export function useLayoutData(layoutIdentifier: string, accessToken: string | un
   // has to keep that unmatchability on both halves.
   const wallFab = data?.fab;
 
-  return { data, isLoading, error, refetch, rereadLayout, published, tiles, items, wallCredential, wallFab };
+  return { data, isLoading, error, refetch, rereadLayout, published, tiles, items, wallFab };
 }

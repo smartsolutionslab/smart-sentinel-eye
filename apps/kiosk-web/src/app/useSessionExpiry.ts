@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthContextProps } from 'react-oidc-context';
 import { setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
-import { recordRenewalAnswer } from './renewalAnswer';
 import { classifyRenewalFailure, codeOf, type GrantKind, type IdentityFailureVerdict } from './identityFailure';
 import { delayForAttemptMs } from './retrySchedule';
 
@@ -231,10 +230,8 @@ export function useSessionExpiry(auth: AuthContextProps): SessionExpiryResult {
   // eslint-disable-next-line react-hooks/refs -- registered during render on purpose; see above
   setSessionRenewer(() => {
     renewalInFlight.current = true;
-    recordRenewalAnswer(false);
     return renew()
       .then((user) => {
-        recordRenewalAnswer(user !== null && !user.access_token);
         if (user === null) {
           // Null carries its cause on auth.error, committed with the bump; the in-flight mark
           // stays held until the error effect has ruled.
