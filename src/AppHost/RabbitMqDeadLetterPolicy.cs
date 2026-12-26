@@ -12,7 +12,7 @@ namespace SmartSentinelEye.AppHost;
 // an inequivalent-arg error.
 //
 // The policy is applied through the management API, not by mounting a definitions file with
-// `load_definitions`. Observed on the pinned rabbitmq:4-management-alpine (4.x): a definitions
+// `load_definitions`. Observed on the pinned rabbitmq:4.4.2-management-alpine: a definitions
 // file makes the broker log "Will not seed default virtual host and user: have definitions to
 // load", and a file that names vhost "/" without declaring it fails boot with "Please create
 // virtual host "/" prior to importing definitions" — the AppHost's password never becomes a
