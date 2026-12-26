@@ -47,7 +47,9 @@ public static class AutomationInfrastructureModule
         builder.AddWolverineForContext<AutomationDbContext>(
             moduleQueuePrefix: ContextName,
             outboxSchema: OutboxSchema,
-            postgresConnectionName: AutomationPersistenceModule.DatabaseConnectionName);
+            postgresConnectionName: AutomationPersistenceModule.DatabaseConnectionName,
+            // Otherwise a failed send is repeated in the background, after the next rule's effect.
+            configureMore: opts => opts.Durability.UseSyncRetryBlock = true);
 
         return builder;
     }
