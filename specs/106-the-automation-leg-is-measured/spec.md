@@ -101,6 +101,10 @@ ordering exists to prevent, re-introduced through the durable record.
 
 ### What the measured span is not
 
+**[amended 2026-12-26]** Spec 007's NFR-001 now names this span, accept → decided (issue 2217).
+Where this feature's documents compare the two, they mean NFR-001's former wording. The limits
+below on Automation's own part and on §IV's leg still hold.
+
 **It overshoots at the head and undershoots at the tail. It is not a superset of
 NFR-001's span, and a pass must not be reported as "NFR-001 holds".**
 

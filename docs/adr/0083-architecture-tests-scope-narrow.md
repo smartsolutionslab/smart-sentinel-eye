@@ -1,6 +1,6 @@
 # ADR-0083: Architecture.Tests Scope — Boundary Rules Only
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0200 (boundary rules and convention guards, within a stated bound)
 **Date:** 2026-05-25
 
 ## Context
