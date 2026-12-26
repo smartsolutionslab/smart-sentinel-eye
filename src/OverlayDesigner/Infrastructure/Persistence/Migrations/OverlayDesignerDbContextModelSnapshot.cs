@@ -17,7 +17,7 @@ namespace SmartSentinelEye.OverlayDesigner.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -105,14 +105,14 @@ namespace SmartSentinelEye.OverlayDesigner.Infrastructure.Persistence.Migrations
 
                             b1.HasKey("Id");
 
-                            b1.HasIndex("overlay_id")
-                                .IsUnique()
-                                .HasDatabaseName("ux_overlay_revisions_one_published")
-                                .HasFilter("state = 'Published'");
-
                             b1.HasIndex("overlay_id", "Number")
                                 .IsUnique()
                                 .HasDatabaseName("ux_overlay_revisions_number");
+
+                            b1.HasIndex("overlay_id", "State")
+                                .IsUnique()
+                                .HasDatabaseName("ux_overlay_revisions_one_published")
+                                .HasFilter("state = 'Published'");
 
                             b1.ToTable("overlay_revisions", (string)null);
 

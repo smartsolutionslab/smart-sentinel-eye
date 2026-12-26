@@ -64,7 +64,7 @@ public class LayoutCompositionModelCharacterisationTests
         "  state [State]: character varying(16); LayoutRevisionState; not null; max 16; converted to String",
         "  fk (layout_id) -> layouts (layout_id), required, ownership, on delete Cascade",
         "  index ux_layout_revisions_number (layout_id, revision_number) unique",
-        "  index ux_layout_revisions_one_published (layout_id) unique where state = 'Published'",
+        "  index ux_layout_revisions_one_published (layout_id, state) unique where state = 'Published'",
         "  navigation Creation -> Revision.Creation#Creation (reference), required dependent",
         "  navigation Grid -> GridDimensions (reference), required dependent",
         "  navigation Tiles -> Tile (collection)",

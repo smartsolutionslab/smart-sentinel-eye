@@ -97,7 +97,7 @@ public class OverlayDesignerModelCharacterisationTests
         "  state [State]: character varying(16); OverlayRevisionState; not null; column not null; max 16; converted to String",
         "  fk (overlay_id) -> overlays (overlay_id), required, ownership, on delete Cascade",
         "  index ux_overlay_revisions_number (overlay_id, revision_number) unique",
-        "  index ux_overlay_revisions_one_published (overlay_id) unique where state = 'Published'",
+        "  index ux_overlay_revisions_one_published (overlay_id, state) unique where state = 'Published'",
         "  navigation Creation -> Revision.Creation#Creation (reference), required dependent",
         "  navigation Elements -> OverlayElement (collection)",
         "Revision.Creation#Creation -> table overlay_revisions (schema default), owned=True, key (revision_id)",

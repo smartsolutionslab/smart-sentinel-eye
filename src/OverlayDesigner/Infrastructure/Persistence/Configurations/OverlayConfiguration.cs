@@ -260,7 +260,9 @@ public sealed class OverlayConfiguration : IEntityTypeConfiguration<Overlay>
             .HasDatabaseName("ux_overlay_revisions_number")
             .IsUnique();
 
-        revisions.HasIndex("overlay_id")
+        // State is a column of it so that EF archives the old revision before it
+        // publishes the new one.
+        revisions.HasIndex("overlay_id", nameof(Revision.State))
             .HasDatabaseName("ux_overlay_revisions_one_published")
             .IsUnique()
             .HasFilter("state = 'Published'");

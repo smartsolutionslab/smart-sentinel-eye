@@ -274,8 +274,9 @@ public sealed class LayoutConfiguration : IEntityTypeConfiguration<Layout>
         // Belt-and-braces: at most one Published revision per chain.
         // The aggregate enforces this in-memory; the partial unique
         // index makes a buggy code path fail loudly at COMMIT instead
-        // of silently leaving two Published rows.
-        revisions.HasIndex("layout_id")
+        // of silently leaving two Published rows. State is a column of it so that
+        // EF archives the old revision before it publishes the new one.
+        revisions.HasIndex("layout_id", nameof(Revision.State))
             .HasDatabaseName("ux_layout_revisions_one_published")
             .IsUnique()
             .HasFilter("state = 'Published'");
