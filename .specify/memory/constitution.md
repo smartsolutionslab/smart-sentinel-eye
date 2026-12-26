@@ -154,12 +154,20 @@ table is where that claim lives so it cannot be an unnoticed absence.
 
 | Leg | Implemented | Measured | Dashboard |
 |---|---|---|---|
-| Camera → SFU | yes | yes (SFU metrics) | no |
+| Camera → SFU | yes | **no** — not measurable from the SFU as configured; see below | no |
 | SFU → kiosk decode | yes | **in part** — receive-to-decoded only; see below | no |
 | Presentation buffer (playout alignment) | yes | **recorded, not yet observed** — see below | no |
 | Event → overlay state | yes | **82–234ms (dev) / 57.6–75ms (CI)** — a bracket for this leg + overlay composite+render together (250ms of the 800ms budget); the other four legs are unmeasured together or not serial with this pair per ADR-0129 — see below | no |
 | Overlay composite + render | yes | yes | no |
 | Headroom | n/a — arithmetic remainder | n/a | n/a |
+
+**Camera → SFU has never been measured** (ADR-0197). This row said
+"yes (SFU metrics)" on the strength of two tests that read no timing
+figure. The pinned MediaMTX publishes no time-dimensioned family per path:
+its jitter gauges belong to server-side sessions and stay at zero while it
+pulls a source, which is how every camera here is ingested. It measures
+ingest by volume. Tests fail when ingest stops, so the leg is *watched, not
+measured*; measuring it needs another instrument.
 
 **No leg is unbuilt any more** (spec 045). The presentation buffer was the
 last, and #1714's premise — *"three of six legs are unbuilt"* — is now
@@ -674,9 +682,12 @@ contradicting tribal knowledge.
 
 ---
 
-**Version:** 1.12.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-10-22
+**Version:** 1.13.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-26
 
 **Amendment history.**
+1.13.0 — **Camera → SFU is not measured** (ADR-0197, issues 2249, 2875). §IV's
+row said "yes (SFU metrics)"; the SFU publishes no timing for this leg. The
+budget and the obligation are unchanged.
 1.12.0 — **the authorization decision point exists** (ADR-0183, issue 2225).
 §IX's *Authorization* row stops recording `IAuthorizationDecisionPoint` as
 absent: it wraps the fab guard and the scope policy routes through it. The fab
