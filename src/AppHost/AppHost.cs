@@ -127,7 +127,7 @@ var auditDb = postgres.AddDatabase("audit-db");
 
 var rabbitmq = builder
     .AddRabbitMQ("rabbitmq", password: rabbitPassword)
-    .WithImageTag("4-management-alpine")
+    .WithImageTag("4.4.2-management-alpine")
     .WithManagementPlugin();
 
 rabbitmq.WithRabbitMqDeveloperLanePersistence(isPersistentDevStack);
