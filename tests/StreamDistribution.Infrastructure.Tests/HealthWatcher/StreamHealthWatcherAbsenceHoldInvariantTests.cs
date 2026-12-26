@@ -138,6 +138,9 @@ public class StreamHealthWatcherAbsenceHoldInvariantTests
 
         public Dictionary<Guid, StreamState> States { get; }
 
+        // What the aggregate would have stored: set by the first not-ready report, cleared by a ready one or retirement.
+        public Dictionary<Guid, DegradedSince> DegradedSinces { get; } = [];
+
         public List<ReportStreamHealthCommand> Recorder { get; } = [];
 
         public List<Exception> Failures { get; } = [];
@@ -155,9 +158,32 @@ public class StreamHealthWatcherAbsenceHoldInvariantTests
             gateway.Answer = observed;
 
             return watcher.DispatchAsync(
-                [.. order.Select(camera => (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), States[camera], (DegradedSince?)null))],
+                [.. order.Select(camera => (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), States[camera], DegradedSinceOf(camera)))],
                 gateway,
                 CancellationToken.None);
+        }
+
+        public void RecordReport(ReportStreamHealthCommand command)
+        {
+            var camera = command.Camera.Value;
+            if (command.Observation.IsReady)
+            {
+                DegradedSinces.Remove(camera);
+            }
+            else
+            {
+                DegradedSinces.TryAdd(camera, SmartSentinelEye.StreamDistribution.Domain.Stream.DegradedSince.From(Clock.Now));
+            }
+        }
+
+        private DegradedSince? DegradedSinceOf(Guid camera)
+        {
+            if (States[camera] == StreamState.Retired)
+            {
+                DegradedSinces.Remove(camera);
+            }
+
+            return DegradedSinces.GetValueOrDefault(camera);
         }
 
         public async Task SweepSwallowingAsync(Dictionary<MediaMtxPath, RtspPathHealth> observed)
@@ -186,6 +212,7 @@ public class StreamHealthWatcherAbsenceHoldInvariantTests
             ReportStreamHealthCommand command, CancellationToken cancellationToken)
         {
             harness.Recorder.Add(command);
+            harness.RecordReport(command);
 
             if (command.Camera.Value == harness.ThrowFor)
             {

@@ -18,8 +18,8 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.HealthWatcher;
 /// dispatches a <see cref="ReportStreamHealthCommand"/> for each it could observe, changed or not.
 /// The aggregate decides whether that is a transition and raises an event.
 ///
-/// Per-stream timing tracking (5-minute Offline window) lives in this
-/// service so the aggregate stays free of wall-clock logic.
+/// The 5-minute Offline window is measured from the instant the stream
+/// recorded entering Degraded, so a restart does not restart it.
 ///
 /// A path present in the previous successful sweep and missing from this one is
 /// held for a tick rather than reported as not registered.
@@ -39,7 +39,6 @@ public sealed class StreamHealthWatcher(
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan OfflineAfter = TimeSpan.FromMinutes(5);
 
-    private readonly Dictionary<Guid, DateTimeOffset> degradedSince = [];
     private readonly WarningRepeatGate<SweepFailure> failures = new(timeProvider);
     private HashSet<MediaMtxPath> pathsPresentInLastSweep = [];
 
@@ -120,7 +119,7 @@ public sealed class StreamHealthWatcher(
         var previouslyPresent = pathsPresentInLastSweep;
         pathsPresentInLastSweep = [.. observed.Keys];
 
-        foreach ((var cameraGuid, var path, var state, _) in streams)
+        foreach ((var cameraGuid, var path, var state, var degradedSince) in streams)
         {
             // Before the lookup, so a retired stream costs no scope. The
             // listing query already excludes these; this is the half that a
@@ -128,7 +127,6 @@ public sealed class StreamHealthWatcher(
             // is retired between the read and the dispatch.
             if (state == StreamState.Retired)
             {
-                degradedSince.Remove(cameraGuid);
                 continue;
             }
 
@@ -146,7 +144,7 @@ public sealed class StreamHealthWatcher(
                 ? found
                 : new RtspPathHealth(IsReady: false, LastError: "path not registered", LastFrameAt: null, DetectedMode: TranscodeMode.Unknown);
 
-            var declareOffline = ShouldDeclareOffline(cameraGuid, observation, state, now);
+            var declareOffline = ShouldDeclareOffline(observation, state, degradedSince, now);
 
             ReportStreamHealthCommand command = new(CameraIdentifier.From(cameraGuid), observation, declareOffline);
             await ReportKeepingTheSweepAliveAsync(command, cancellationToken);
@@ -233,33 +231,27 @@ public sealed class StreamHealthWatcher(
         HashSet<MediaMtxPath> previouslyPresent)
         => !observed.ContainsKey(path) && previouslyPresent.Contains(path);
 
-    private bool ShouldDeclareOffline(Guid camera, RtspPathHealth observation, StreamState currentState, DateTimeOffset now)
+    private static bool ShouldDeclareOffline(
+        RtspPathHealth observation,
+        StreamState currentState,
+        DegradedSince? degradedSince,
+        DateTimeOffset now)
     {
         if (observation.IsReady)
         {
-            degradedSince.Remove(camera);
             return false;
         }
 
-        if (currentState == StreamState.Healthy || currentState == StreamState.Provisioning)
-        {
-            degradedSince[camera] = now;
-            return false;
-        }
-
-        // Only recovery, decided above, leaves Offline; the window is in memory and a restart empties it.
+        // Only recovery, decided above, leaves Offline.
         if (currentState == StreamState.Offline)
         {
             return true;
         }
 
-        if (!degradedSince.TryGetValue(camera, out var degradedAt))
-        {
-            degradedSince[camera] = now;
-            return false;
-        }
-
-        return now - degradedAt >= OfflineAfter;
+        // A Degraded row without a recorded start gets one from this very report.
+        return currentState == StreamState.Degraded
+            && degradedSince is not null
+            && now - degradedSince.Value >= OfflineAfter;
     }
 
     private readonly record struct SweepFailure(Type ExceptionType, HttpStatusCode? Status, HttpRequestError Error);
