@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   LADDER,
   SETTLE,
@@ -7,14 +7,17 @@ import {
   TIMEOUT_SECONDS,
   after,
   answers,
+  attemptShown,
   byBound,
   countEvents,
+  endEveryPendingRequest,
   freshScreenPerTest,
   grant,
   hold,
   loggedCauses,
   manager,
   outage,
+  outlastTheCommitAndItsEffects,
   reconnecting,
   renderApp,
   renewSession,
@@ -22,6 +25,7 @@ import {
   signinRedirect,
   startManager,
   startRestart,
+  stillOut,
   transitions,
   wall,
   type TokenAnswer,
@@ -86,6 +90,47 @@ describe('One renewal in the air, and the deadline on a body that stalls', () =>
         await screen.findByTestId('wall-stand-in', undefined, SETTLE);
 
         expect(requests()).toBe(1);
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
+  describe('Try now while an attempt is out', () => {
+    it(
+      'joins that attempt instead of sending another, and advances once when it fails',
+      async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        await startRestart({ wall: false });
+        answers.token = outage;
+        renderApp();
+        await screen.findByTestId('identity-reconnecting', undefined, SETTLE);
+        answers.token = hold;
+        await waitFor(() => expect(stillOut()).toBe(1), LADDER);
+        const before = requests();
+
+        fireEvent.click(screen.getByRole('button', { name: /try now/i }));
+        await waitFor(() => expect(attemptShown()).toBe('Trying now…'), SETTLE);
+        await outlastTheCommitAndItsEffects();
+        expect(requests(), 'the replacement joined the request in the air').toBe(before);
+
+        endEveryPendingRequest();
+        await waitFor(() => expect(attemptShown()).toBe('Attempt 1'), SETTLE);
+        expect(requests()).toBe(before);
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
+  describe('A provider that fails slowly', () => {
+    // Longer than Testing Library's old one-second default, which this suite's setup raised.
+    it(
+      'is still found out: the wall shows Reconnecting under the default wait',
+      async () => {
+        await startRestart({ wall: true });
+        answers.token = after(1_500, outage);
+        renderApp();
+
+        expect(await screen.findByTestId('identity-reconnecting')).toBeInTheDocument();
       },
       TEST_TIMEOUT,
     );
