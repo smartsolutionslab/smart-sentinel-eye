@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { User, type UserManagerSettings } from 'oidc-client-ts';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import { RouterProvider } from 'react-router-dom';
 import { setAccessTokenProvider, setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
@@ -25,6 +26,21 @@ function withTimeout(renewal: Promise<string | undefined>, milliseconds: number)
   return Promise.race([renewal, expiry]).finally(() => clearTimeout(timer));
 }
 
+// A refused renewal may have lost a race to another one that was granted; the stored user then holds the valid token.
+async function tokenGrantedElsewhere(settings: UserManagerSettings, used: string | undefined) {
+  const stored = await settings.userStore?.get(`user:${settings.authority}:${settings.client_id}`);
+  const user = stored ? User.fromStorageString(stored) : undefined;
+  return user && !user.expired && user.access_token !== used ? user.access_token : undefined;
+}
+
+const DEFAULT_EXPIRING_NOTIFICATION_SECONDS = 60;
+
+function isDueForRenewal(user: User | null | undefined, settings: UserManagerSettings): boolean {
+  const remaining = user?.expires_in;
+  if (remaining === undefined) return true;
+  return remaining <= (settings.accessTokenExpiringNotificationTimeInSeconds ?? DEFAULT_EXPIRING_NOTIFICATION_SECONDS);
+}
+
 function AuthGate() {
   const auth = useAuth();
   useResetApiCachesOnSubjectChange();
@@ -45,6 +61,17 @@ function AuthGate() {
     };
   }, [events]);
 
+  // A renewal error is stored until the next one replaces it, so only one that arrived while the current
+  // token was due for renewal is about that token; an earlier one belonged to a token already replaced.
+  const [seenError, setSeenError] = useState<unknown>(undefined);
+  const [errorOfCurrentToken, setErrorOfCurrentToken] = useState<unknown>(undefined);
+  if (auth.error !== seenError) {
+    setSeenError(auth.error);
+    if (auth.error !== undefined && isDueForRenewal(auth.user, auth.settings)) {
+      setErrorOfCurrentToken(auth.error);
+    }
+  }
+
   // Register the bearer getter synchronously, before any child query dispatches,
   // so the first authenticated REST call already carries the token (ADR-0007/
   // 0008). A useEffect here fires AFTER the child query's mount effect (effects
@@ -54,19 +81,24 @@ function AuthGate() {
   setAccessTokenProvider(() => auth.user?.access_token);
   setSessionRenewer(() => {
     const seconds = auth.settings.silentRequestTimeoutInSeconds;
+    const used = auth.user?.access_token;
     // The argument bounds only the refresh-token POST; the discovery fetch before it has no timeout,
     // so the whole renewal is raced against the same bound.
     const renewal = auth
       .signinSilent({ silentRequestTimeoutInSeconds: seconds })
       .then((user) => user?.access_token)
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .then((token) => token ?? tokenGrantedElsewhere(auth.settings, used));
     return seconds === undefined ? renewal : withTimeout(renewal, seconds * 1000);
   });
   setOnSessionExpired(() => setSessionExpired(true));
 
   // Waits for the console's own renewal, whose refusal the gateway reports; latched so nothing brings the console back.
   const expiredUnrenewed =
-    tokenExpired && auth.error?.source === 'renewSilent' && auth.activeNavigator !== 'signinSilent';
+    tokenExpired &&
+    auth.error === errorOfCurrentToken &&
+    auth.error?.source === 'renewSilent' &&
+    auth.activeNavigator !== 'signinSilent';
   if (expiredUnrenewed && !sessionExpired) {
     setSessionExpired(true);
   }

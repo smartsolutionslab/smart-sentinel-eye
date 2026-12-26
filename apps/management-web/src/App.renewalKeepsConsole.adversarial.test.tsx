@@ -316,12 +316,32 @@ const hangTokenAnswers = () => {
   };
 };
 
+// Every token request is held until the test answers it, in the order they were made.
+const holdEveryTokenAnswer = () => {
+  const releases: Array<(response: Response) => void> = [];
+  answers.token = () =>
+    new Promise<Response>((resolve) => {
+      releases.push(resolve);
+    });
+  return releases;
+};
+
+const unauthorizedOnce = (route: string) => {
+  let refused = false;
+  answers.gateway = (url) => {
+    if (!url.includes(route) || refused) return answerGatewayByRoute(url);
+    refused = true;
+    return unauthorized();
+  };
+};
+
 let manager: UserManager;
 
 const startManager = async (options: {
   automaticSilentRenew: boolean;
   expiresInSeconds: number;
   silentRequestTimeoutInSeconds?: number;
+  accessTokenExpiringNotificationTimeInSeconds?: number;
 }) => {
   manager = new UserManager({
     authority: AUTHORITY,
@@ -334,6 +354,9 @@ const startManager = async (options: {
       token_endpoint: TOKEN_ENDPOINT,
     },
     automaticSilentRenew: options.automaticSilentRenew,
+    ...(options.accessTokenExpiringNotificationTimeInSeconds === undefined
+      ? {}
+      : { accessTokenExpiringNotificationTimeInSeconds: options.accessTokenExpiringNotificationTimeInSeconds }),
     ...(options.silentRequestTimeoutInSeconds === undefined
       ? {}
       : { silentRequestTimeoutInSeconds: options.silentRequestTimeoutInSeconds }),
@@ -767,5 +790,76 @@ describe('A failed renewal keeps the console, adversarially', () => {
     expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
     expect(streamStandIn.mounted).toBe(1);
     expect(streamStandIn.unmounted).toBe(0);
+  });
+
+  it("A request's renewal refused after the automatic renewal was granted keeps the console and retries with the granted token", async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 61 });
+    const releases = holdEveryTokenAnswer();
+    renderApp();
+    const link = await layoutsLink();
+    await waitFor(() => expect(releases).toHaveLength(1));
+
+    unauthorizedOnce('/cameras/items');
+    const loaded = nextUserLoaded();
+    let result: Awaited<ReturnType<ReturnType<typeof gatewayBaseQuery>>> | undefined;
+    const request = Promise.resolve(gatewayBaseQuery('cameras')('items', queryApi, {})).then((answer) => {
+      result = answer;
+    });
+    await waitFor(() => expect(releases).toHaveLength(2));
+
+    releases[0]?.(grantedRenewal('NEW'));
+    await loaded;
+    releases[1]?.(refusedRenewal());
+    await act(async () => {
+      await request;
+    });
+
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+    expect(result?.error).toBeUndefined();
+    expect(requestsTo('/cameras/items').map((entry) => entry.authorization)).toEqual([
+      'Bearer OLD-TOKEN',
+      'Bearer NEW',
+    ]);
+  });
+
+  it("A refusal that lands after another renewal was granted does not end the console at the next token's expiry while its renewal runs", async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({
+      automaticSilentRenew: true,
+      expiresInSeconds: 3,
+      accessTokenExpiringNotificationTimeInSeconds: 1,
+    });
+    const releases = holdEveryTokenAnswer();
+    renderApp();
+    const link = await layoutsLink();
+    await waitFor(() => expect(releases).toHaveLength(1));
+
+    unauthorizedOnce('/cameras/items');
+    const loaded = nextUserLoaded();
+    const request = Promise.resolve(gatewayBaseQuery('cameras')('items', queryApi, {}));
+    await waitFor(() => expect(releases).toHaveLength(2));
+    releases[1]?.(grantedRenewal('NEW', 3));
+    await loaded;
+    await act(async () => {
+      await request;
+    });
+
+    const staleRefusal = nextSilentRenewError();
+    const expired = nextAccessTokenExpired();
+    releases[0]?.(refusedRenewal());
+    await staleRefusal;
+    // The new token's own automatic renewal is now in the air.
+    await waitFor(() => expect(releases).toHaveLength(3));
+    await expired;
+    await act(async () => undefined);
+
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+
+    releases[2]?.(grantedRenewal('NEWER'));
+    await act(async () => undefined);
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
   });
 });
