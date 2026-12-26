@@ -13,11 +13,10 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Persistence;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.HealthWatcher;
 
 /// <summary>
-/// Periodic poll of MediaMTX path health (spec 002 T061 / FR-008). Every
-/// <see cref="PollInterval"/> the watcher lists every stream, asks MediaMTX
-/// for its current state, and dispatches a <see cref="ReportStreamHealthCommand"/>
-/// when the observation would cause an aggregate transition. The aggregate
-/// itself decides whether the change raises an integration event.
+/// Periodic poll of MediaMTX path health. Every <see cref="PollInterval"/> the
+/// watcher lists every stream that is not retired, asks MediaMTX for its paths, and
+/// dispatches a <see cref="ReportStreamHealthCommand"/> for each it could observe, changed or not.
+/// The aggregate decides whether that is a transition and raises an event.
 ///
 /// Per-stream timing tracking (5-minute Offline window) lives in this
 /// service so the aggregate stays free of wall-clock logic.
