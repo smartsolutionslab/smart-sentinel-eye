@@ -288,7 +288,7 @@ public class StreamHealthWatcherRestartTests
         private async Task<StreamState> DispatchAsync(StreamAggregate stream)
         {
             await watcher.DispatchAsync(
-                [(stream.Camera.Value, stream.Path, stream.State, stream.DegradedSince)],
+                [new SweptStream(stream.Camera.Value, stream.Path, stream.State, stream.DegradedSince, stream.TranscodeMode, stream.LastSuccessAt)],
                 gateway,
                 CancellationToken.None);
 

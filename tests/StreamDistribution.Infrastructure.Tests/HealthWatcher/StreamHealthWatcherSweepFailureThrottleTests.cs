@@ -221,10 +221,10 @@ public class StreamHealthWatcherSweepFailureThrottleTests
 
         public Task TickAsync()
         {
-            (Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)[] streams =
+            SweptStream[] streams =
             [
-                (CameraA, MediaMtxPath.For(CameraIdentifier.From(CameraA)), StreamState.Healthy, null),
-                (CameraB, MediaMtxPath.For(CameraIdentifier.From(CameraB)), StreamState.Healthy, null),
+                new SweptStream(CameraA, MediaMtxPath.For(CameraIdentifier.From(CameraA)), StreamState.Healthy, null, TranscodeMode.Unknown, null),
+                new SweptStream(CameraB, MediaMtxPath.For(CameraIdentifier.From(CameraB)), StreamState.Healthy, null, TranscodeMode.Unknown, null),
             ];
 
             return watcher.DispatchAsync(streams, gateway, CancellationToken.None);

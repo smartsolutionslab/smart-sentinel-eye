@@ -198,6 +198,33 @@ public sealed class StreamHealthTransitionTests(AspireFixture aspire, ITestOutpu
         sinceRestore.Elapsed.ShouldBeLessThan(TransitionTimeout);
     }
 
+    /// <summary>
+    /// Ten seconds are five sweeps. One write may fall into them when the
+    /// 30 seconds happen to be up; a write per sweep would show about five.
+    /// </summary>
+    [Fact]
+    public async Task A_healthy_stream_is_not_rewritten_on_every_sweep()
+    {
+        using var cameraClient = await aspire.CreateAdminClientAsync("camera-catalog");
+        using var streamClient = await aspire.CreateAdminClientAsync("stream-distribution");
+        var camera = await RegisterAsync(
+            cameraClient,
+            $"Cam-Quiet-{Guid.NewGuid():N}",
+            AspireFixture.RtspTestSourceUrl);
+        await WaitForStateAsync(streamClient, camera, "Healthy", SettleTimeout);
+
+        HashSet<DateTimeOffset> recorded = [];
+        for (var sample = 0; sample < 20; sample++)
+        {
+            var items = await streamClient.GetFromJsonAsync<JsonElement>($"/streams?cameraIdentifiers={camera}");
+            items[0].GetProperty("state").GetString().ShouldBe("Healthy");
+            recorded.Add(items[0].GetProperty("lastSuccessAt").GetDateTimeOffset());
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        recorded.Count.ShouldBeLessThanOrEqualTo(2);
+    }
+
     private static async Task<Guid> RegisterAsync(HttpClient client, string name, string rtspUrl)
     {
         var response = await client.PostAsJsonAsync(
