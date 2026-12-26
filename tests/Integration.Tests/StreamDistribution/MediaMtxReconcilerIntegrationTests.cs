@@ -476,7 +476,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
 
     private sealed class CountingGateway(IRtspGateway inner, SweepCounters counters) : IRtspGateway
     {
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
         {
             counters.CountAdd();
 

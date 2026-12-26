@@ -63,11 +63,11 @@ internal sealed class SourceRepairGateway : IRtspGateway
         return Task.CompletedTask;
     }
 
-    public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+    public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
     {
         Added.Add(path);
 
-        return Task.CompletedTask;
+        return Task.FromResult(PathRegistration.Created);
     }
 
     public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken)

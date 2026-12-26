@@ -83,7 +83,7 @@ public sealed class RecordingRtspGateway(
     IRtspGateway inner,
     List<string> log) : IRtspGateway
 {
-    public Task AddPathAsync(
+    public Task<PathRegistration> AddPathAsync(
         MediaMtxPath path,
         string rtspSourceUrl,
         CancellationToken cancellationToken) =>

@@ -23,8 +23,14 @@ public interface IRtspGateway
     /// rejection (e.g. a source MediaMTX cannot parse) still throws
     /// <see cref="HttpRequestException"/>.
     /// </para>
+    ///
+    /// <para>
+    /// Answers <see cref="PathRegistration.Created"/> when this call wrote the
+    /// path and <see cref="PathRegistration.AlreadyRegistered"/> when it was
+    /// already there, so a caller takes back only what it created.
+    /// </para>
     /// </summary>
-    Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken);
+    Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken);
 
     Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken);
 

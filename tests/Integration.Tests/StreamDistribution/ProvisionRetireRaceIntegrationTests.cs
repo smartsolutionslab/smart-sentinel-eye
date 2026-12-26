@@ -375,7 +375,7 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
     {
         public int RetireRuns { get; private set; }
 
-        public async Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        public async Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
         {
             var stage = RetireRuns == 0;
 
@@ -385,13 +385,15 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
                 await retire();
             }
 
-            await inner.AddPathAsync(path, rtspSourceUrl, cancellationToken);
+            var registration = await inner.AddPathAsync(path, rtspSourceUrl, cancellationToken);
 
             if (stage && when == RetireRunsAt.AfterTheAdd)
             {
                 RetireRuns++;
                 await retire();
             }
+
+            return registration;
         }
 
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>

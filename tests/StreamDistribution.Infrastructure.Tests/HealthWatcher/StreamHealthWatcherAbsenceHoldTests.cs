@@ -265,8 +265,8 @@ public class StreamHealthWatcherAbsenceHoldTests
 
         public int BatchCalls { get; private set; }
 
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+            Task.FromResult(PathRegistration.Created);
 
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) => Task.CompletedTask;
 

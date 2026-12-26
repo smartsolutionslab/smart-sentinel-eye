@@ -188,7 +188,7 @@ public sealed class MediaMtxReconcilerPassCharacterisationTests(AspireFixture as
             return Task.CompletedTask;
         }
 
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
         {
             events.Add($"add {path.Value} {rtspSourceUrl}");
 
@@ -197,7 +197,7 @@ public sealed class MediaMtxReconcilerPassCharacterisationTests(AspireFixture as
                 throw new HttpRequestException("add-boom-3");
             }
 
-            return Task.CompletedTask;
+            return Task.FromResult(PathRegistration.Created);
         }
 
         public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>

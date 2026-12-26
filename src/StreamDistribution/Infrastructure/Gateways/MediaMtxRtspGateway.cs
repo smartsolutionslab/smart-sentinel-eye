@@ -53,7 +53,7 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
         this.timeProvider = timeProvider;
     }
 
-    public async Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+    public async Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
     {
         Ensure.That(path).IsNotNull();
         Ensure.That(rtspSourceUrl).IsNotNull().IsNotNullOrWhiteSpace();
@@ -80,12 +80,14 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
             if (check.StatusCode == System.Net.HttpStatusCode.OK)
             {
                 logger.MediaMtxPathAlreadyRegistered(path);
-                return;
+                return PathRegistration.AlreadyRegistered;
             }
         }
 
         EnsureSuccess(response, "/v3/config/paths/add");
         logger.RegisteredMediaMtxPath(path, UrlRedaction.ToOrigin(rtspSourceUrl));
+
+        return PathRegistration.Created;
     }
 
     public async Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)

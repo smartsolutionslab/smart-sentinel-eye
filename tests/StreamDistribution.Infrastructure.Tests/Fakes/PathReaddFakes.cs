@@ -73,7 +73,7 @@ internal sealed class PathReaddGateway : IRtspGateway
         return Task.FromResult(captured);
     }
 
-    public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+    public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
     {
         Calls?.Add($"add {path}");
         BeforeAddApplied?.Invoke(this, path);
@@ -88,19 +88,22 @@ internal sealed class PathReaddGateway : IRtspGateway
             throw failure;
         }
 
+        PathRegistration registration;
         if (sources.ContainsKey(path))
         {
             AlreadyRegistered.Add(path);
+            registration = PathRegistration.AlreadyRegistered;
         }
         else
         {
             Added.Add((path, rtspSourceUrl));
             sources[path] = rtspSourceUrl;
+            registration = PathRegistration.Created;
         }
 
         AfterAddApplied?.Invoke(this, path);
 
-        return Task.CompletedTask;
+        return Task.FromResult(registration);
     }
 
     public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken)
