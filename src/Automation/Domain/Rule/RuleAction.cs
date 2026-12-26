@@ -59,7 +59,7 @@ public abstract record RuleAction : IValueObject
         // Copy of SystemVariables' VariableName.IsValidIdentifier; Automation may not reference that project.
         private static bool IsVariableName(string name)
         {
-            if (name.Length == 0 || name.Length > VariableNameMaximumLength || !char.IsLetter(name[0]))
+            if (name.Length == 0 || name.Length > VariableNameMaximumLength || !char.IsAsciiLetter(name[0]))
             {
                 return false;
             }
@@ -67,7 +67,7 @@ public abstract record RuleAction : IValueObject
             for (var i = 1; i < name.Length; i++)
             {
                 var c = name[i];
-                if (!char.IsLetterOrDigit(c) && c != '_')
+                if (!char.IsAsciiLetterOrDigit(c) && c != '_')
                 {
                     return false;
                 }

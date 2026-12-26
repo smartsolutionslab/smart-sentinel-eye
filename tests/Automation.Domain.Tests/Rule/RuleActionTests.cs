@@ -32,6 +32,7 @@ public class RuleActionTests
     [InlineData("1line")]
     [InlineData("_line")]
     [InlineData("line 1")]
+    [InlineData("ärger")]
     public void SetVariableValue_refuses_a_variable_name_SystemVariables_would_refuse(string variableName)
     {
         Action act = () => RuleAction.SetVariableValue.From(variableName, "1");
@@ -45,7 +46,6 @@ public class RuleActionTests
     [InlineData("oeeLine1")]
     [InlineData("x")]
     [InlineData("line_1")]
-    [InlineData("Temperatur_Ofen_ä")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     public void SetVariableValue_accepts_a_letter_led_name_of_letters_digits_and_underscores(string variableName)
     {
