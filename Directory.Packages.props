@@ -14,11 +14,10 @@
     <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
 
     <!-- xUnit test stack (ADR-0052) -->
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <!-- The plain xunit.v3 package brings Microsoft.Testing.Platform, which refuses the VSTest-based `dotnet test`. -->
-    <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
-    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="Moq" Version="4.21.0" />
 

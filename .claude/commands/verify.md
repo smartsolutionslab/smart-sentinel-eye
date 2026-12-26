@@ -38,7 +38,7 @@ CS8601/CS0618/IDE.
 
 **Backend, integration (the real Aspire stack, ADR-0103):**
 ```sh
-dotnet test tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj
+dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj
 ```
 Stop any running AppHost first, or MSB3027 will look like a broken
 build. A restart wait needs `WaitOnResourceUnavailable` — the default

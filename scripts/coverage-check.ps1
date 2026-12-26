@@ -73,66 +73,29 @@ try {
         Sort-Object Name
     if (-not $testProjects) { throw 'No test projects found under tests/.' }
 
-    $testOutput = @()
     foreach ($proj in $testProjects) {
         $projectName = [IO.Path]::GetFileNameWithoutExtension($proj.Name)
         Write-Host "  -> $projectName"
+        $results = Join-Path $rawDir $projectName
         $testArgs = @(
-            'test', $proj.FullName
+            'test', '--project', $proj.FullName
             '-c', $Configuration
-            '--collect:XPlat Code Coverage'
-            '--results-directory', (Join-Path $rawDir $projectName)
-            # #2409: a hung test host previously ran silent until the job's
-            # 20-minute ceiling killed it and reported `cancelled`, not
-            # `failure` — invisible to downstream `needs:` jobs and to
-            # `gh pr checks --watch`. blame-hang fails fast, names the stuck
-            # test, and writes a thread dump.
-            #
-            # --blame-hang-timeout is NOT a per-project wall-clock budget: per
-            # the pinned SDK's own `dotnet test --help`, for xUnit/NUnit/MSTest
-            # 2.2.4+ it is a per-test-case inactivity window, renewed after
-            # every test case completes (plus the session-start -> first-test
-            # gap). A project's *total* runtime is irrelevant to this flag —
-            # what matters is the longest gap between two consecutive test
-            # cases finishing. 3min was chosen against a fresh local run of
-            # all 29 projects with these flags on: no inter-test gap observed
-            # anywhere near that window, including in Architecture.Tests (401
-            # NetArchTest cases, ~27s total) — the slowest *project* in the
-            # set, but its per-test gaps are a small fraction of its total,
-            # same as everywhere else. A single legitimately slow test would
-            # still be judged against this per-test budget, not against how
-            # long the rest of its project takes.
-            '--blame-hang'
-            '--blame-hang-dump-type', 'mini'
-            '--blame-hang-timeout', '3min'
+            '--results-directory', $results
+            '--coverlet', '--coverlet-output-format', 'cobertura'
+            # Per test, not per project: the window restarts whenever a test
+            # finishes. A hang then fails here, with a dump and the names of
+            # the running tests, instead of at the job's ceiling as `cancelled`.
+            '--hangdump', '--hangdump-type', 'Mini', '--hangdump-timeout', '3m'
         )
         if ($NoBuild) { $testArgs += '--no-build' }
-        & dotnet @testArgs 2>&1 | Tee-Object -Variable projectOutput
-        $exitCode = $LASTEXITCODE
-        $testOutput += $projectOutput
-        if ($exitCode -ne 0) { throw "dotnet test failed for $projectName (exit $exitCode)." }
-    }
+        & dotnet @testArgs
+        if ($LASTEXITCODE -ne 0) { throw "dotnet test failed for $projectName (exit $LASTEXITCODE)." }
 
-    # When parallel test hosts race to restore an instrumented module, the
-    # coverlet collector gives up on that assembly and emits no coverage rows
-    # for it — it does not fail the run. A gate computed from the merged report
-    # then measures less code than it appears to, so it can pass for the wrong
-    # reason. Silent green is the dangerous direction, so treat any collector
-    # failure as fatal rather than gating on data known to be incomplete (#1142).
-    if ($testOutput | Select-String -Pattern 'CoverletDataCollectorException' -Quiet) {
-        $dropped = $testOutput |
-            Select-String -Pattern "cannot access the file '([^']+\.dll)'" -AllMatches |
-            ForEach-Object { $_.Matches } |
-            ForEach-Object { Split-Path $_.Groups[1].Value -Leaf } |
-            Sort-Object -Unique
-        $which = if ($dropped) { $dropped -join ', ' } else { '(assembly not identified)' }
-        Write-Warning ("Coverlet failed to restore $which, so it contributed no coverage rows. " +
-                       "Dropped data can only lower a figure, never raise one, so this cannot " +
-                       "turn a failing gate green — but it can depress one unfairly. A failed " +
-                       "restore also leaves that DLL and its PDB mismatched, which makes every " +
-                       "later --no-build run report the assembly as 0.0%: delete the affected " +
-                       "test project's bin/obj and rebuild rather than just re-running. " +
-                       "The checks below will fail the run if a gated assembly is affected.")
+        # A failed collection does not fail the test run, and the gate would
+        # then be computed from less code than it appears to be.
+        if (-not (Get-ChildItem -Path $results -Filter 'coverage.cobertura*.xml' -Recurse)) {
+            throw "$projectName ran but wrote no coverage report under $results."
+        }
     }
 
     Write-Host "==> Restoring local tools..."
@@ -167,7 +130,7 @@ try {
     $assemblyFilter = ($thresholds.Keys | ForEach-Object { "+$_" }) -join ';'
 
     & dotnet reportgenerator `
-        "-reports:$rawDir/**/coverage.cobertura.xml" `
+        "-reports:$rawDir/**/coverage.cobertura*.xml" `
         "-targetdir:$reportDir" `
         "-reporttypes:Html;TextSummary;Cobertura" `
         "-assemblyfilters:$assemblyFilter" | Out-Null

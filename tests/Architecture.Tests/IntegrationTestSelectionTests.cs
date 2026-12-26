@@ -51,12 +51,10 @@ public class IntegrationTestSelectionTests
     private const string Workflow = ".github/workflows/ci.yml";
 
     /// <summary>
-    /// The exact VSTest run-setting that turns "no test matched the filter"
-    /// into a non-zero exit (spec 185 §2). It is inert unless it appears after
-    /// a standalone <c>--</c> token — everything before that separator is a
-    /// <c>dotnet test</c> argument, not a VSTest run-setting override.
+    /// A filter that matches no test makes Microsoft.Testing.Platform answer exit code 8. These two are the ways to
+    /// silence that: an argument of the call, or the variable the platform reads.
     /// </summary>
-    private const string TreatNoTestsAsErrorFlag = "RunConfiguration.TreatNoTestsAsError=true";
+    private static readonly string[] ExitCodeSilencers = ["--ignore-exit-code", "TESTINGPLATFORM_EXITCODE_IGNORE"];
 
     private static readonly Regex BlockComment = new(
         @"/\*.*?\*/",
@@ -115,21 +113,6 @@ public class IntegrationTestSelectionTests
         TimeSpan.FromSeconds(5));
 
     /// <summary>
-    /// Phase 6 review, #2289. A double-quoted span, whole and including its
-    /// quotes — used by <see cref="TestInvocation.FailsOnNoTests"/> to blank
-    /// out a <c>--filter</c> value before tokenizing on spaces. Without this,
-    /// a filter value that itself contains the text <c>-- RunConfiguration.
-    /// TreatNoTestsAsError=true</c> tokenizes into a standalone <c>--</c>
-    /// followed by the flag token — a false positive: the guard would credit
-    /// a flag that never actually reaches VSTest, because it never left the
-    /// quotes <c>dotnet test</c> itself saw as one argument.
-    /// </summary>
-    private static readonly Regex QuotedSpan = new(
-        @"""[^""]*""",
-        RegexOptions.Compiled,
-        TimeSpan.FromSeconds(5));
-
-    /// <summary>
     /// #2289, T009. Constrained to the categories <c>ci.yml</c> actually
     /// filters on today — <b>derived</b> from the workflow itself via
     /// <see cref="DerivedCategoryNames"/> rather than typed as a frozen
@@ -170,9 +153,7 @@ public class IntegrationTestSelectionTests
     {
         /// <summary>
         /// The quoted argument to <c>--filter</c>, or <c>null</c> when this
-        /// invocation carries none. An invocation with no filter runs the
-        /// whole matched project and cannot select zero tests the way a
-        /// filtered one can — it is never asked for <see cref="FailsOnNoTests"/>.
+        /// invocation carries none.
         /// </summary>
         public string? Filter
         {
@@ -184,33 +165,6 @@ public class IntegrationTestSelectionTests
         }
 
         public bool IsFiltered => Filter is not null;
-
-        /// <summary>
-        /// True only when <see cref="TreatNoTestsAsErrorFlag"/> appears as its
-        /// own token strictly after a standalone <c>--</c> token in <see
-        /// cref="Command"/>, with every double-quoted span (a <c>--filter</c>
-        /// value, most often) blanked out via <see cref="QuotedSpan"/> before
-        /// tokenizing. Two traps this deliberately refuses to credit (plan.md
-        /// §3.3, spec 185 §2.1, phase 6 review): the flag's text sitting
-        /// inside a quoted <c>--filter</c> value — including a value that
-        /// itself contains what looks like a standalone <c>--</c> followed by
-        /// the flag, which tokenizes into exactly that shape if the quotes
-        /// are not stripped first — and the flag appearing <i>before</i> the
-        /// separator (it is then an unrecognised <c>dotnet test</c> argument,
-        /// never reaching VSTest as a run-setting override).
-        /// </summary>
-        public bool FailsOnNoTests
-        {
-            get
-            {
-                var tokens = QuotedSpan.Replace(Command, "QUOTEDVALUE")
-                    .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                var separator = Array.IndexOf(tokens, "--");
-
-                return separator >= 0
-                    && tokens.Skip(separator + 1).Any(token => token == TreatNoTestsAsErrorFlag);
-            }
-        }
     }
 
     /// <summary>
@@ -539,8 +493,8 @@ public class IntegrationTestSelectionTests
     /// Asserts parity against an independently-computed raw line-count rather
     /// than a frozen number, so this cannot go stale as <c>ci.yml</c> grows a
     /// step: a reader whose continuation-line scan breaks under-counts and
-    /// would let <see cref="Every_filtered_test_step_in_the_workflow_fails_when_it_selects_nothing"/>
-    /// (F1) pass vacuously over an incomplete set — the exact defect this
+    /// would let <see cref="Every_category_the_workflow_filters_on_is_declared_by_a_test_class"/>
+    /// pass vacuously over an incomplete set — the exact defect this
     /// feature exists to close, rebuilt inside its own guard (AS-6).
     ///
     /// <para>
@@ -551,8 +505,8 @@ public class IntegrationTestSelectionTests
     /// (equals-joined) or single-quoted still contains the literal substring
     /// <c>--filter</c> and so is still <b>found</b> above — the invocation
     /// count would stay in parity — but <see cref="TestInvocation.Filter"/>
-    /// would silently read <c>null</c>, exempting that step from F1's flag
-    /// requirement and F3's category derivation without failing anywhere.
+    /// would silently read <c>null</c>, exempting that step from F3's
+    /// category derivation without failing anywhere.
     /// Counting the literal substring independently of recognition, the same
     /// shape as the invocation-count check above, catches that the moment a
     /// rewrite introduces it, rather than trying to enumerate every valid
@@ -575,7 +529,7 @@ public class IntegrationTestSelectionTests
 
         invocations.Any(invocation => invocation.IsFiltered).ShouldBeTrue(
             $"none of the {invocations.Length} `dotnet test` invocation(s) found in {Workflow} carry a "
-            + "--filter. F1 below has nothing to check without at least one — this positive control has gone "
+            + "--filter. F3 below has nothing to check without at least one — this positive control has gone "
             + "stale along with it.");
 
         var filterMentions = invocations.Count(invocation =>
@@ -586,33 +540,29 @@ public class IntegrationTestSelectionTests
             $"{filterMentions} invocation(s) in {Workflow} contain the literal `--filter` substring, but only "
             + $"{recognizedFilters} match the quoted-value spelling `--filter \"...\"` this reader recognises. "
             + "A rewrite to an unquoted, equals-joined, or single-quoted --filter would silently exempt that "
-            + "step from F1's flag requirement and F3's category derivation while still counting as \"found\" "
+            + "step from F3's category derivation while still counting as \"found\" "
             + "above — exactly the vacuous-pass shape this class exists to prevent.");
     }
 
-    /// <summary>
-    /// #2289, F1 — <b>the red this feature exists to turn green</b> (spec
-    /// AS-3). Neither filtered step in <c>ci.yml</c> carries
-    /// <see cref="TreatNoTestsAsErrorFlag"/> today, so a typo'd or renamed
-    /// category selects zero tests and the step still exits 0. The message
-    /// names every offending invocation's real line number, its filter, and
-    /// the exact text to add — this is <c>infra-engineer</c>'s brief for
-    /// phase 4b, not just "assertion failed".
-    /// </summary>
     [Fact]
-    public void Every_filtered_test_step_in_the_workflow_fails_when_it_selects_nothing()
+    public void Nothing_in_the_workflow_silences_a_test_step_that_selects_nothing()
     {
-        TestInvocation[] filtered = [.. WorkflowInvocations().Where(invocation => invocation.IsFiltered)];
-
-        filtered.ShouldNotBeEmpty(
-            $"no filtered `dotnet test` invocation was found in {Workflow} — the reader is broken, not the "
-            + "workflow. An empty set here would let this fact pass vacuously over nothing to check, which is "
-            + "the exact defect class this feature exists to close.");
-
-        TestInvocation[] missing = [.. filtered.Where(invocation => !invocation.FailsOnNoTests)];
-
-        missing.ShouldBeEmpty(ExplainMissingFlag(missing));
+        SilencedLines(WorkflowLines()).ShouldBeEmpty(
+            $"these lines of {Workflow} let a `dotnet test` step pass although its filter matches no test.");
     }
+
+    [Theory]
+    [InlineData("dotnet test --filter \"Category=X\" --ignore-exit-code 8")]
+    [InlineData("TESTINGPLATFORM_EXITCODE_IGNORE: 8")]
+    public void A_line_that_silences_the_exit_code_is_found(string line)
+    {
+        SilencedLines(["dotnet test", line]).ShouldBe([$"2: {line}"]);
+    }
+
+    private static string[] SilencedLines(string[] lines) =>
+        [.. lines
+            .Select((line, index) => $"{index + 1}: {line.Trim()}")
+            .Where(line => ExitCodeSilencers.Any(silencer => line.Contains(silencer, StringComparison.Ordinal)))];
 
     /// <summary>
     /// #2289, F3. Cross-checks the category names <see cref="WorkflowInvocations"/>
@@ -671,7 +621,7 @@ public class IntegrationTestSelectionTests
                         -c Release \
                         --no-build \
                         --filter "Category=FixtureLogic" \
-                        --blame-hang --blame-hang-dump-type mini --blame-hang-timeout 3min
+                        --hangdump --hangdump-type Mini --hangdump-timeout 3m
             """;
 
         var invocations = ParseWorkflow(workflow);
@@ -681,82 +631,6 @@ public class IntegrationTestSelectionTests
             + "not five separate ones.");
         invocations[0].Filter.ShouldBe("Category=FixtureLogic",
             "the --filter value sits on a continuation line joined onto the opening `dotnet test` line.");
-    }
-
-    [Fact]
-    public void The_flag_text_inside_a_quoted_filter_value_does_not_count_as_present()
-    {
-        const string workflow = """
-                  - run: |
-                      dotnet test foo.csproj \
-                        --filter "Category=RunConfiguration.TreatNoTestsAsError=true"
-            """;
-
-        var invocation = ParseWorkflow(workflow).Single();
-
-        invocation.FailsOnNoTests.ShouldBeFalse(
-            "the flag's text sitting inside a quoted --filter value is not the flag reaching VSTest — there is "
-            + "no standalone `--` separator anywhere in this command, so nothing after it to check.");
-    }
-
-    /// <summary>
-    /// Phase 6 review, #2289. The sibling above proves nothing about a
-    /// quoted value that itself <i>contains</i> a standalone <c>--</c>
-    /// followed by the flag text — split on plain spaces without stripping
-    /// quotes first, this tokenizes into exactly the shape <see
-    /// cref="TestInvocation.FailsOnNoTests"/> looks for, and would be a false
-    /// positive: the flag never actually left the quotes <c>dotnet test</c>
-    /// saw as one <c>--filter</c> argument, so it never reached VSTest.
-    /// </summary>
-    [Fact]
-    public void A_standalone_separator_inside_a_quoted_filter_value_does_not_count_as_present()
-    {
-        const string workflow = """
-                  - run: |
-                      dotnet test foo.csproj \
-                        --filter "Category=A -- RunConfiguration.TreatNoTestsAsError=true &Category=B"
-            """;
-
-        var invocation = ParseWorkflow(workflow).Single();
-
-        invocation.FailsOnNoTests.ShouldBeFalse(
-            "the `--` and the flag text both sit inside the quoted --filter value; splitting on plain spaces "
-            + "without stripping quotes first would misread them as a real standalone separator plus a real "
-            + "flag token, crediting a flag that never left the quotes and so never reached VSTest.");
-    }
-
-    [Fact]
-    public void The_flag_appearing_before_the_separator_does_not_count_as_present()
-    {
-        const string workflow = """
-                  - run: |
-                      dotnet test foo.csproj \
-                        --filter "Category=X" \
-                        RunConfiguration.TreatNoTestsAsError=true \
-                        -- SomeOtherSetting=false
-            """;
-
-        var invocation = ParseWorkflow(workflow).Single();
-
-        invocation.FailsOnNoTests.ShouldBeFalse(
-            "the flag token sits before the standalone `--` separator, so it never reaches VSTest as a "
-            + "run-setting override — it is an unrecognised dotnet test argument instead.");
-    }
-
-    [Fact]
-    public void An_unfiltered_dotnet_test_invocation_is_not_asked_to_carry_the_flag()
-    {
-        const string workflow = """
-                  - run: |
-                      dotnet test tests/Shared.Kernel.Tests/SmartSentinelEye.Shared.Kernel.Tests.csproj \
-                        -c Release --no-build
-            """;
-
-        var invocation = ParseWorkflow(workflow).Single();
-
-        invocation.IsFiltered.ShouldBeFalse(
-            "this invocation carries no --filter, so it cannot select zero tests the way a filtered one can — "
-            + "F1 excludes it from the invocations it holds to the flag.");
     }
 
     [Fact]
@@ -855,22 +729,6 @@ public class IntegrationTestSelectionTests
     /// <summary>The step that names categories with <c>Category!=X</c>.</summary>
     private static string ExclusionStepCitation() =>
         CitationFor(filter => filter.Contains("!=", StringComparison.Ordinal), "exclusion step");
-
-    private static string ExplainMissingFlag(TestInvocation[] missing)
-    {
-        List<string> message =
-        [
-            $"{missing.Length} filtered `dotnet test` invocation(s) in {Workflow} can select zero tests and "
-            + $"still exit 0, because none carries `-- {TreatNoTestsAsErrorFlag}` after a standalone `--`:",
-            string.Empty,
-        ];
-
-        message.AddRange(missing.Select(invocation =>
-            $"  {Workflow}:{invocation.Line} — --filter \"{invocation.Filter}\" — "
-            + $"add `-- {TreatNoTestsAsErrorFlag}` as the final continuation line"));
-
-        return string.Join(Environment.NewLine, message);
-    }
 
     /// <summary>
     /// Phase 6 review, #2289. <c>"A", "B" and "C"</c> — the same style the

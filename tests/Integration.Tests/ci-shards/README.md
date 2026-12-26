@@ -20,7 +20,7 @@ category clause literal, inline, in `ci.yml` itself.
 
 Computed once (2026-09-22, `origin/develop` commit `2d44dd14`) via
 LPT (longest-processing-time-first) bin-packing over each class's *actual
-discovered* test-case count (`dotnet test --no-build --list-tests --filter
+discovered* test-case count (`dotnet test --project … --no-build --list-tests --filter
 "Category!=Measurement&Category!=Disruptive&Category!=Maintenance"`, not a
 source-level `[Fact]`/`[Theory]` count, which undercounts `[Theory]` row
 expansion). Balance achieved: 157/157/157/157 of 628 discovered tests.
