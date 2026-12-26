@@ -60,6 +60,18 @@ public sealed class LayoutLifecycleIntegrationTests(AspireFixture aspire) : IAsy
         using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
         var camera = await LayoutRequests.RegisterCameraAsync(aspire);
 
+        // The first request through a freshly started service pays for its cold start, which
+        // the budget does not cover, and which test runs first is not fixed.
+        var warmUp = await layouts.PostAsJsonAsync(
+            "/layouts",
+            SingleTileBody($"Warm-{Guid.NewGuid():N}".Substring(0, 16), camera));
+        warmUp.EnsureSuccessStatusCode();
+        var warmUpPublish = await LayoutRequests.PostAsync(
+            layouts,
+            await warmUp.Content.ReadFromJsonAsync<Guid>(),
+            "revisions/1/publish");
+        warmUpPublish.EnsureSuccessStatusCode();
+
         var sw = Stopwatch.StartNew();
         var created = await layouts.PostAsJsonAsync(
             "/layouts",
