@@ -1508,4 +1508,6 @@ step 3 as a smoke check of the changed `null` branches, it goes on the PR as an 
 None.
 
 
-**Amendment 2026-12-26 (#3446):** option (b) is superseded. A refused screen sends Keycloak nothing more: the registered renewer answers `undefined` without a request while the verdict is refused (plan §2l, now built). R12 and R13 were rewritten accordingly. The A3 note on `Session not active` is unchanged until #3451.
+**Amendment 2026-12-26 (#3446):** option (b) is superseded. A refused screen sends Keycloak nothing more: the registered renewer answers `undefined` without a request while the verdict is refused (plan §2l, now built). R12 and R13 were rewritten accordingly.
+
+**Amendment 2026-12-26 (#3451):** assumption A3 is decided. On a session-bound (non-wall) grant `invalid_grant` / `Session not active`, an administrator's sign-out, is interactive and goes to sign-in like `Token is not active`. A wall and a grant that outlives the session stay refused; `User disabled` and every other refusal stay refused. Wherever this spec or plan records `Session not active` as refused or "unchanged (A3)", including plan rows G3 and the outcome table, this amendment supersedes it.

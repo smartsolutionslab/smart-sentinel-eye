@@ -321,8 +321,16 @@ describe('A spent session, an expiring token and an absent provider on a kiosk s
     expect(signinRedirect).not.toHaveBeenCalled();
   });
 
-  it('A non-wall screen whose sessions were signed out is still told it is no longer authorized', async () => {
+  it('A non-wall screen whose sessions were signed out is sent to sign in, not told it is no longer authorized', async () => {
     await startRefusedAutomaticRenewal({ wall: false, description: 'Session not active' });
+
+    expect(signinRedirect).toHaveBeenCalledTimes(1);
+    expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
+    expect(notAuthorized()).not.toBeInTheDocument();
+  });
+
+  it('A wall display whose sessions were signed out is still told it is no longer authorized, and is not redirected', async () => {
+    await startRefusedAutomaticRenewal({ wall: true, description: 'Session not active' });
 
     expect(notAuthorized()).toBeInTheDocument();
     expect(signinRedirect).not.toHaveBeenCalled();
