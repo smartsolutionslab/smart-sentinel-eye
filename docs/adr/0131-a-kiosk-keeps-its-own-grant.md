@@ -190,3 +190,14 @@ one.
 - **Amend the target and accept a person per screen.** Honest, and it costs a
   24/7 fab twenty logins after every outage plus twice-daily drop-outs. Rejected
   as a worse answer to a real operational need, not as an unreasonable one.
+
+## Addendum 2026-12-26: refresh tokens are not rotated (#3445)
+
+Decided by the owner: the realm keeps `revokeRefreshToken` off, Keycloak's
+default, and this design depends on it. A screen abandons a renewal after ten
+seconds. If Keycloak had already answered with a new refresh token, the screen
+would hold only the spent one, its next renewal would be refused, and a refusal
+is final for a wall (ADR-0133). `RealmRefreshTokenRotationTests` fails if the
+realm file switches rotation on.
+
+The setting is realm-wide, so it also applies to `management-web`.

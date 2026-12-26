@@ -394,3 +394,62 @@ describe('A person asking to sign in again', () => {
     expect(effects).toEqual([{ type: 'sign-in-again', returnTo: '/layouts/7' }]);
   });
 });
+
+describe('A failure without a cause on a wall display', () => {
+  const wall = (overrides: Partial<SessionWorld> = {}) => world({ grant: 'outlives-session', ...overrides });
+
+  it('ends at Session expired when the gateway gives up, and never redirects', () => {
+    const { state, effects } = play([{ type: 'gateway-gave-up' }], { world: wall() });
+
+    expect(state).toMatchObject({ expired: true, redirecting: false });
+    expect(kinds(effects)).toEqual(['log']);
+    expect(logged(effects)).toEqual(['expired→final']);
+  });
+
+  it('ends at Session expired when the session is lost mid-run, and never redirects', () => {
+    const { state, effects } = play(
+      [
+        { type: 'observed', auth: auth({ isAuthenticated: true }) },
+        { type: 'observed', auth: auth() },
+      ],
+      { world: wall() },
+    );
+
+    expect(state).toMatchObject({ expired: true, redirecting: false });
+    expect(kinds(effects)).not.toContain('redirect');
+  });
+});
+
+describe('Session expired is a resting state', () => {
+  it('does not redirect on a later cause-less event once the loop guard has aged', () => {
+    const expired = play([{ type: 'gateway-gave-up' }], { world: world({ loopGuardFresh: true }) });
+
+    const later = play([{ type: 'gateway-gave-up' }], { from: expired.state, world: world({ loopGuardFresh: false }) });
+
+    expect(later).toEqual({ state: expired.state, effects: [] });
+  });
+
+  it('gives way to the wall when a renewal is granted after all', () => {
+    const outOfReach = play([{ type: 'renew-error', cause: outage }]);
+    const expired = play([{ type: 'renew-error', cause: sessionEnded }], {
+      from: outOfReach.state,
+      world: world({ loopGuardFresh: true }),
+    });
+    expect(expired.state.expired).toBe(true);
+
+    const { state } = play([{ type: 'ladder-answered', run: 1, granted: true }], { from: expired.state });
+
+    expect(state).toMatchObject({ verdict: undefined, expired: false });
+  });
+});
+
+describe('A lost session and its cause in one commit', () => {
+  it('is ruled by the cause, not redirected before it is read', () => {
+    const signedIn = play([{ type: 'observed', auth: auth({ isAuthenticated: true }) }]);
+
+    const { state, effects } = play([{ type: 'observed', auth: auth({ error: disabled }) }], { from: signedIn.state });
+
+    expect(state).toMatchObject({ verdict: 'refused', redirecting: false });
+    expect(kinds(effects)).not.toContain('redirect');
+  });
+});
