@@ -269,7 +269,8 @@ public sealed class RotateWebhookClientCommandHandler(
 
     // Only the Keycloak call is guarded: a SaveAsync failure is a persistence
     // fault, not a Keycloak outage, and must propagate instead of becoming 502.
-    private static async Task<Result<string, RotateWebhookClientError>> CallKeycloakAsync(
+    private async Task<Result<string, RotateWebhookClientError>> CallKeycloakAsync(
+        ClientId clientId,
         Func<Task<string>> call)
     {
         try
@@ -292,7 +293,8 @@ public sealed class RotateWebhookClientCommandHandler(
         catch (Exception ex) when (ex is not OperationCanceledException
                                    and not InvalidOperationException)
         {
-            return Failure(RotateWebhookClientFailures.KeycloakUnavailable(ex.Message));
+            logger.KeycloakCallFailed(ex, "rotating a webhook client", clientId);
+            return Failure(RotateWebhookClientFailures.KeycloakUnavailable(ex.GetType().Name));
         }
     }
 
@@ -319,7 +321,7 @@ public sealed class RotateWebhookClientCommandHandler(
         aggregate.Rotate(clock);
         await clients.SaveAsync(cancellationToken);
 
-        var secret = await CallKeycloakAsync(async () =>
+        var secret = await CallKeycloakAsync(clientId, async () =>
             (await keycloak.RotateClientSecretAsync(clientId.Value, cancellationToken)).ClientSecret);
         return secret.IsFailure
             ? Failure(secret.Error)
@@ -333,7 +335,7 @@ public sealed class RotateWebhookClientCommandHandler(
     {
         (var integrationName, var fab, var rotatedBy, _) = command;
 
-        var secret = await CallKeycloakAsync(async () =>
+        var secret = await CallKeycloakAsync(clientId, async () =>
             (await keycloak.CreateClientAsync(
                 RuntimeKeycloakClient.ForWebhook(clientId, integrationName, fab),
                 fabGroupPath: $"/fabs/{fab.Value}",

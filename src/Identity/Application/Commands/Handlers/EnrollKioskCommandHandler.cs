@@ -93,7 +93,8 @@ public sealed class EnrollKioskCommandHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Failure(EnrollKioskFailures.KeycloakUnavailable(ex.Message));
+            logger.KeycloakCallFailed(ex, "enrolling a kiosk", ClientId.From(representation.ClientId));
+            return Failure(EnrollKioskFailures.KeycloakUnavailable(ex.GetType().Name));
         }
     }
 

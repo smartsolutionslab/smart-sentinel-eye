@@ -1,5 +1,6 @@
 using System.Net;
 using SmartSentinelEye.Identity.Application.DTOs;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
@@ -39,7 +40,7 @@ public abstract record RotateWebhookClientError(string Code, string Message, Htt
     public sealed record KeycloakUnavailable(string Reason)
         : RotateWebhookClientError(
             "KEYCLOAK_UNAVAILABLE",
-            $"Keycloak Admin API call failed: {Reason}",
+            KeycloakUnavailableText.Message,
             HttpStatusCode.BadGateway);
 
     /// <summary>

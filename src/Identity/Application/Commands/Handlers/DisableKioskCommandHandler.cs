@@ -32,7 +32,8 @@ public sealed class DisableKioskCommandHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Failure(DisableKioskFailures.KeycloakUnavailable(ex.Message));
+            logger.KeycloakCallFailed(ex, "disabling a kiosk", clientId);
+            return Failure(DisableKioskFailures.KeycloakUnavailable(ex.GetType().Name));
         }
 
         var client = found.Value;

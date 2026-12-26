@@ -610,7 +610,7 @@ public class RotateWebhookClientOrderCharacterisationTests
     }
 
     [Fact]
-    public async Task A_transport_failure_on_create_answers_keycloak_unavailable_with_the_exception_message()
+    public async Task A_transport_failure_on_create_answers_keycloak_unavailable_with_a_fixed_text()
     {
         Harness harness = new();
         harness.Keycloak.CreateThrows = new HttpRequestException("connection refused");
@@ -619,7 +619,7 @@ public class RotateWebhookClientOrderCharacterisationTests
 
         harness.Log.ShouldBe(["status", "lookup", "create"]);
         result.Error.Code.ShouldBe("KEYCLOAK_UNAVAILABLE");
-        result.Error.Message.ShouldBe("Keycloak Admin API call failed: connection refused");
+        result.Error.Message.ShouldBe("Keycloak could not be reached or refused the request. Try again later.");
     }
 
     [Fact]
@@ -659,7 +659,7 @@ public class RotateWebhookClientOrderCharacterisationTests
 
         harness.Log.ShouldBe(["status", "lookup", "save", "rotate-secret"]);
         result.Error.Code.ShouldBe("KEYCLOAK_UNAVAILABLE");
-        result.Error.Message.ShouldBe("Keycloak Admin API call failed: rotate refused");
+        result.Error.Message.ShouldBe("Keycloak could not be reached or refused the request. Try again later.");
         harness.Bus.Published.ShouldBeEmpty();
     }
 
@@ -700,7 +700,7 @@ public class RotateWebhookClientOrderCharacterisationTests
         var result = await harness.RunAsync(RotateIntent(version: 3));
 
         result.Error.Code.ShouldBe("KEYCLOAK_UNAVAILABLE");
-        result.Error.Message.ShouldBe("Keycloak Admin API call failed: Keycloak client 'webhook-qa' not found.");
+        result.Error.Message.ShouldBe("Keycloak could not be reached or refused the request. Try again later.");
     }
 
     [Fact]

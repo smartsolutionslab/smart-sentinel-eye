@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
@@ -20,7 +21,7 @@ public abstract record DisableDeviceError(string Code, string Message, HttpStatu
     public sealed record KeycloakUnavailable(string Reason)
         : DisableDeviceError(
             "KEYCLOAK_UNAVAILABLE",
-            $"Keycloak Admin API call failed: {Reason}",
+            KeycloakUnavailableText.Message,
             HttpStatusCode.BadGateway);
 }
 
