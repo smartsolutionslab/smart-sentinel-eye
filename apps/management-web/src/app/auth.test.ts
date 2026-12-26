@@ -54,6 +54,12 @@ describe('The console never disables the library default subject check (spec 303
   });
 });
 
+describe('The console comes back after a sign-out', () => {
+  it('Asks the identity provider to return to the page it signs in on', () => {
+    expect(oidcConfig.userManager?.settings.post_logout_redirect_uri).toBe(oidcConfig.redirect_uri);
+  });
+});
+
 describe('The console bounds its renewals', () => {
   const { userManager } = oidcConfig;
 
