@@ -53,7 +53,7 @@ public class AutomationRegistrationCharacterisationTests
         "Scoped IIdempotencyStore -> IdempotencyStore<AutomationDbContext>",
         "Singleton IHostedService -> IdempotencyReservationSweepHostedService<AutomationDbContext>",
         "Singleton IRuleCache -> InMemoryRuleCache",
-        "Scoped RuleEvaluator -> RuleEvaluator",
+        "Scoped IRuleEngine -> RuleEvaluator",
         "Singleton IHostedService -> RuleCacheSeederHostedService",
         "Scoped FabEventIngestedV1Handler -> FabEventIngestedV1Handler",
         "Scoped CreateRuleCommandHandler -> CreateRuleCommandHandler",

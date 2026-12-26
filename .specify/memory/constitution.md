@@ -384,7 +384,7 @@ interface in v1 so v2 can land without breaking changes.
 
 | Feature | v1 implementation | Strategy interface | v2 candidate |
 |---|---|---|---|
-| Rule engine | Declarative + **AEL** (ADR-020, ADR-0130) | **`IRuleEngine` — absent** (issue 1970) | Visual workflow (n8n / Node-RED) |
+| Rule engine | Declarative + **AEL** (ADR-020, ADR-0130) | **`IRuleEngine`** (spec 110, ADR-0178) | Visual workflow (n8n / Node-RED) |
 | Authorization | **Scopes + fab groups** (ADR-023, ADR-0130) | **`IAuthorizationDecisionPoint`** wraps the fab guard; the scope policy routes through it; the fab guard's call sites, the WHEP hook, webhook delivery and the audit post-query check do not yet (ADR-0183, issue 2225) | ABAC via OPA / Cedar |
 | Camera adapter | **RTSP only** — ONVIF deferred (ADR-005, ADR-0178) | **Absent** (issue 1973) | Vendor SDKs (Axis VAPIX, Hikvision, …) |
 | Observability sink | **Aspire dashboard** (ADR-0118) | n/a — one sink by decision | Production sink, deferred |
@@ -395,7 +395,8 @@ changes — and **two of the interfaces it mandates "in v1" do not exist**,
 while a third depends on an adapter seam that does not either. A column
 for the interface has been added, because listing only the v1 and v2
 implementations let the obligation this section exists to impose go
-unrecorded for as long as nobody looked.
+unrecorded for as long as nobody looked. Since then the rule engine and
+the authorization interfaces exist; the camera adapter seam still does not.
 
 ---
 
@@ -686,9 +687,13 @@ contradicting tribal knowledge.
 
 ---
 
-**Version:** 1.14.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-26
+**Version:** 1.15.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-26
 
 **Amendment history.**
+1.15.0 — **the rule engine seam exists** (ADR-0178, issue 1970; 2026-12-26).
+§IX's *Rule engine* row stops recording `IRuleEngine` as absent: the live
+event path and the rule dry run both decide through it. ADR-020's engine tag on
+rule definitions is not built.
 1.14.0 — **a session-bound screen drops out at the ten-hour ceiling**
 (ADR-0198, issues 3391, 3455; 2026-12-26). §Availability said "about twice a
 day" while the realm's lifetimes made it hourly: every automatic renewal met an
