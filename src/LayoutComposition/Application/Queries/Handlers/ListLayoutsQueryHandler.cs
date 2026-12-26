@@ -25,6 +25,11 @@ public sealed class ListLayoutsQueryHandler(ILayoutQuerySource layouts)
             return Success(await ListPublishedAsync(visible, cancellationToken));
         }
 
+        if (state is { } requested)
+        {
+            visible = visible.Where(layout => layout.Revisions.Any(revision => revision.State == requested));
+        }
+
         return Success(await ListChainsAsync(visible, cancellationToken));
     }
 

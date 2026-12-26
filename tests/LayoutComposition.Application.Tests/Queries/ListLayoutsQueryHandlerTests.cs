@@ -53,6 +53,28 @@ public class ListLayoutsQueryHandlerTests
         result.Value.Published.Single().Name.ShouldBe("Pub");
     }
 
+    [Fact]
+    public async Task Draft_filter_returns_only_chains_with_a_Draft_revision()
+    {
+        InMemoryLayoutRepository repository = new();
+        FakeClock clock = new(FixedMoment);
+        var op = OperatorIdentifier.From(Guid.CreateVersion7());
+
+        var draftOnly = NewChain("Drf");
+        var published = NewChain("Pub");
+        published.Publish(LayoutRevisionNumber.One, op, clock);
+        repository.Add(draftOnly);
+        repository.Add(published);
+
+        ListLayoutsQueryHandler handler = new(new InMemoryLayoutQuerySource(repository));
+        var result = await handler.HandleAsync(
+            new ListLayoutsQuery([Munich], State: LayoutRevisionState.Draft), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Chains.Select(dto => dto.Name).ShouldBe(["Drf"]);
+        result.Value.Published.ShouldBeEmpty();
+    }
+
     /// <summary>FR-005 on the admin listing.</summary>
     [Fact]
     public async Task The_listing_omits_a_fab_the_caller_does_not_hold()
