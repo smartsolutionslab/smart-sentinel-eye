@@ -62,6 +62,62 @@ public class CreateRuleCommandHandlerTests
         second.Error.ShouldBeOfType<CreateRuleError.RuleNameTaken>();
     }
 
+    [Theory]
+    [InlineData("PLC")]
+    [InlineData("opc")]
+    public async Task A_trigger_source_no_event_can_have_is_refused_and_nothing_is_stored(string source)
+    {
+        InMemoryRuleRepository repo = new();
+        CreateRuleCommandHandler handler = new(
+            repo, new FakeClock(Now),
+            NullLogger<CreateRuleCommandHandler>.Instance);
+
+        var result = await handler.HandleAsync(
+            HappyCommand() with { TriggerSource = TriggerSource.From(source) }, CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("RULE_TRIGGER_SOURCE_UNKNOWN");
+        result.Error.Status.ShouldBe(System.Net.HttpStatusCode.BadRequest);
+        repo.Rules.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("plcCycleStart")]
+    [InlineData("Plc-Cycle")]
+    [InlineData("Plc Cycle")]
+    public async Task A_trigger_kind_no_event_can_have_is_refused_and_nothing_is_stored(string kind)
+    {
+        InMemoryRuleRepository repo = new();
+        CreateRuleCommandHandler handler = new(
+            repo, new FakeClock(Now),
+            NullLogger<CreateRuleCommandHandler>.Instance);
+
+        var result = await handler.HandleAsync(
+            HappyCommand() with { TriggerKind = TriggerKind.From(kind) }, CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("RULE_TRIGGER_KIND_INVALID");
+        repo.Rules.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("plc")]
+    [InlineData("inference")]
+    [InlineData("manual")]
+    [InlineData("webhook")]
+    public async Task Every_event_source_is_accepted_as_a_trigger(string source)
+    {
+        InMemoryRuleRepository repo = new();
+        CreateRuleCommandHandler handler = new(
+            repo, new FakeClock(Now),
+            NullLogger<CreateRuleCommandHandler>.Instance);
+
+        var result = await handler.HandleAsync(
+            HappyCommand() with { TriggerSource = TriggerSource.From(source) }, CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+    }
+
     [Fact]
     public async Task Malformed_predicate_returns_PredicateParseFailed_with_position()
     {

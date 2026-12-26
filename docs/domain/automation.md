@@ -54,8 +54,8 @@ No method returns a rule to Draft; the type's doc comment says the way back is t
 | `RuleIdentifier` | `Guid` | Non-empty; `New()` mints a v7 Guid | `src/Automation/Domain/Rule/RuleIdentifier.cs:15` |
 | `FabIdentifier` | `string` | 2 to 32 chars, lowercase letters, digits or `-`, starts with a letter | `src/Automation/Domain/Rule/FabIdentifier.cs:73` |
 | `RuleName` | `string` | 2 to 63 chars, lowercase letters, digits or `-`, starts with a lowercase letter | `src/Automation/Domain/Rule/RuleName.cs:21` |
-| `TriggerSource` | `string` | Not blank, at most 16 chars | `src/Automation/Domain/Rule/TriggerSource.cs:28` |
-| `TriggerKind` | `string` | Not blank, at most 128 chars | `src/Automation/Domain/Rule/TriggerKind.cs:26` |
+| `TriggerSource` | `string` | Not blank, at most 16 chars. A new rule needs a source an event can have: `plc`, `inference`, `manual` or `webhook` | `src/Automation/Domain/Rule/TriggerSource.cs:30` |
+| `TriggerKind` | `string` | Not blank, at most 128 chars. A new rule needs a kind an event can have | `src/Automation/Domain/Rule/TriggerKind.cs:26` |
 | `RulePredicate` | `string` | 1 to 4096 chars, not blank (source text compiled elsewhere) | `src/Automation/Domain/Rule/RulePredicate.cs:25` |
 | `RuleState` | `string` | Only `Draft`, `Active`, `Archived`; anything else throws | `src/Automation/Domain/Rule/RuleState.cs:19` |
 | `RuleAction` | abstract base of three variants | Discriminated value; variants below | `src/Automation/Domain/Rule/RuleAction.cs:22` |

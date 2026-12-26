@@ -29,4 +29,9 @@ public sealed record TriggerKind : StringValueObject
 
         return new TriggerKind(value);
     }
+
+    /// <summary>
+    /// Whether an ingested event can carry this kind. Not part of <see cref="From"/>, which also reads stored rules.
+    /// </summary>
+    public bool CanMatchAnEvent() => char.IsAsciiLetterUpper(Value[0]) && Value.All(char.IsLetterOrDigit);
 }

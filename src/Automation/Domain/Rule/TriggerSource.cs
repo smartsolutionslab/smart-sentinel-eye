@@ -18,6 +18,8 @@ public sealed record TriggerSource : StringValueObject
     /// </summary>
     public const int MaximumLength = 16;
 
+    private static readonly string[] EventSources = ["plc", "inference", "manual", "webhook"];
+
     private TriggerSource(string value)
         : base(value)
     {
@@ -31,4 +33,9 @@ public sealed record TriggerSource : StringValueObject
 
         return new TriggerSource(value);
     }
+
+    /// <summary>
+    /// Whether an ingested event can carry this source. Not part of <see cref="From"/>, which also reads stored rules.
+    /// </summary>
+    public bool CanMatchAnEvent() => EventSources.Contains(Value, StringComparer.Ordinal);
 }
