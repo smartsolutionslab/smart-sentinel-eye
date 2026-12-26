@@ -231,6 +231,7 @@ public sealed class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IA
         var finalVersion = finalState.GetProperty("sceneVersion").GetInt64();
         var showing = finalState.GetProperty("showing").GetGuid();
 
+        await PollForAuditCountAtLeastAsync("WallSceneChangedV1", wall, atLeast: (int)finalVersion);
         var changedCount = await CountAuditRowsAsync("WallSceneChangedV1", wall);
         changedCount.ShouldBe(
             (int)finalVersion,
