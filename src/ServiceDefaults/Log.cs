@@ -77,6 +77,14 @@ internal static partial class Log
         Message = "The idempotency reservation sweep failed; it will retry on the next tick.")]
     public static partial void IdempotencyReservationSweepFailed(this ILogger logger, Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Swept {Count} duplicate receipt(s) older than {Retention} from {Table}.")]
+    public static partial void SweptExpiredReceipts(this ILogger logger, int count, string table, TimeSpan retention);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The sweep of the duplicate receipts in {Table} failed; it will retry on the next tick.")]
+    public static partial void ReceiptSweepFailed(this ILogger logger, Exception exception, string table);
+
     // Spec 270 (ADR-0160). Transition-only, mirroring WhepAuthValidator's
     // realmUnreachable Interlocked.Exchange pattern: one Warning per outage,
     // not one per failed 5 s refresh attempt.
