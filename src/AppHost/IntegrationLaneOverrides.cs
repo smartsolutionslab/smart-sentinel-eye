@@ -100,6 +100,17 @@ internal static class IntegrationLaneOverrides
         }
     }
 
+    // Kiosk enrolment is off everywhere else; the integration suite enrols kiosks for real.
+    internal static void WithIntegrationLaneKioskEnrolment(
+        this IResourceBuilder<DotnetProjectResource> identity,
+        bool isE2ETests)
+    {
+        if (isE2ETests)
+        {
+            identity.WithEnvironment("Identity__KioskEnrolment__Enabled", "true");
+        }
+    }
+
     internal static void WithIntegrationLaneTuning(
         this IResourceBuilder<DotnetProjectResource> auditObservability,
         IResourceBuilder<DotnetProjectResource> eventIngestion,

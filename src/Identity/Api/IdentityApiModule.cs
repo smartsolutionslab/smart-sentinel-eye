@@ -14,6 +14,8 @@ public static class IdentityApiModule
     public static IServiceCollection AddIdentityApi(this IServiceCollection services)
     {
         Ensure.That(services).IsNotNull();
+        services.AddOptions<KioskEnrolmentOptions>()
+            .BindConfiguration(KioskEnrolmentOptions.SectionName);
         return services;
     }
 }
