@@ -4,7 +4,7 @@ import type { LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { overlaysApi } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
-import type { AppDispatch } from '../../app/store';
+import type { AppDispatch, RootState } from '../../app/store';
 import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle';
 import { boundOverlayIn, namedFab } from './wallBindings';
 
@@ -202,7 +202,15 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
         logResilienceEvent('hub', 'resolved-text-for-static-label', { overlay: message.overlay });
       }
       const versions = overlayTextVersionsRef.current;
+      const readVersion = dispatch((_, getState) =>
+        systemVariablesApi.endpoints.getOverlaySnapshot.select({
+          overlayIdentifier: message.overlay,
+          fabId: message.fab,
+        })(getState() as RootState),
+      ).data?.version;
       if (message.version <= (versions.get(message.overlay) ?? 0)) return;
+      // Equal passes: a read can carry the new version with the text from before the value was saved.
+      if (message.version < (readVersion ?? 0)) return;
       versions.set(message.overlay, message.version);
       // Patch the snapshot cache in place so the bound tile re-renders
       // without a full re-fetch (spec 005 variable push).

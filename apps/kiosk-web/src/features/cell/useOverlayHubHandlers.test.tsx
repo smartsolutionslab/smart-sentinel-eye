@@ -202,4 +202,68 @@ describe('What a hub frame does to the wall', () => {
       expect(after.text).toBe('OEE 20');
     });
   });
+
+  it('Drops a pushed value older than the snapshot the tile was read with', async () => {
+    label = TEMPLATE;
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) =>
+        request.url.includes('snapshot')
+          ? Response.json({
+              overlayIdentifier: OVERLAY,
+              texts: [{ template: TEMPLATE, resolved: 'OEE 50' }],
+              version: 5,
+            })
+          : answer(request),
+      ),
+    );
+    const { shown } = renderTile();
+    await advance(SETTLE_MS);
+    expect(shown().text).toBe('OEE 50');
+
+    act(() =>
+      shown().handlers.onResolvedOverlayTextChanged({
+        overlay: OVERLAY,
+        fab: FAB,
+        texts: [{ template: TEMPLATE, resolved: 'OEE 30' }],
+        version: 3,
+      }),
+    );
+    await advance(SETTLE_MS);
+
+    expect(shown().text).toBe('OEE 50');
+  });
+
+  it('Shows a pushed value of the same version as the snapshot, which can have been read before the value was saved', async () => {
+    label = TEMPLATE;
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) =>
+        request.url.includes('snapshot')
+          ? Response.json({
+              overlayIdentifier: OVERLAY,
+              texts: [{ template: TEMPLATE, resolved: 'OEE 50' }],
+              version: 5,
+            })
+          : answer(request),
+      ),
+    );
+    const { shown } = renderTile();
+    await advance(SETTLE_MS);
+    expect(shown().text).toBe('OEE 50');
+
+    act(() =>
+      shown().handlers.onResolvedOverlayTextChanged({
+        overlay: OVERLAY,
+        fab: FAB,
+        texts: [{ template: TEMPLATE, resolved: 'OEE 30' }],
+        version: 5,
+      }),
+    );
+    await advance(SETTLE_MS);
+
+    expect(shown().text).toBe('OEE 30');
+  });
 });
