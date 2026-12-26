@@ -385,6 +385,7 @@ public class SystemVariableValueRequestedV1HandlerTests
             .WithInitialValue(new VariableValue.NumberValue(value))
             .At(Moment)
             .Build();
+        variable.ClearPendingEvents();
         repo.Add(variable);
 
         return variable;
