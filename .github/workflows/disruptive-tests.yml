@@ -1,0 +1,77 @@
+name: Disruptive integration tests
+
+# The tests that stop and restart resources through Aspire. They break the stack for every other
+# test, so ci.yml leaves them out and pull requests do not wait for them.
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: disruptive-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  ASPIRE_CONTAINER_RUNTIME: docker
+
+jobs:
+  disruptive:
+    name: disruptive integration tests (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET (10.0.401, the global.json pin)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.401
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/Directory.Packages.props', 'global.json', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Verify Docker is available
+        timeout-minutes: 2
+        run: docker info
+
+      - name: Restore
+        timeout-minutes: 5
+        run: dotnet restore tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -p:Configuration=Release
+
+      - name: Build integration tests (Release)
+        timeout-minutes: 8
+        run: dotnet build tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -c Release --no-restore
+
+      - name: Run the disruptive tests
+        timeout-minutes: 28
+        run: |
+          dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
+            -c Release \
+            --no-build \
+            --filter "Category=Disruptive" \
+            --output Detailed \
+            --results-directory tests/Integration.Tests/TestResults \
+            --report-trx --report-trx-filename disruptive.trx \
+            --hangdump --hangdump-type Mini --hangdump-timeout 12m
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: disruptive-test-results
+          path: |
+            **/TestResults/*.trx
+            **/TestResults/*.dmp
+            **/TestResults/*_hang.log
+          retention-days: 14

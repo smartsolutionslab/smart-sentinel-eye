@@ -853,3 +853,10 @@ test('the_e2e_failure_step_prints_dead_resource_output_through_the_scrubber_and_
   assert.match(run, /node scripts\/dump-dead-resource-logs\.mjs/);
   assert.doesNotMatch(run, /^\s*tail .*apphost\.log\s*(\|\| true)?$/m, 'apphost.log must not be printed unscrubbed');
 });
+
+test('the_disruptive_tests_run_every_night_and_never_on_a_pull_request', () => {
+  const nightly = readFileSync(path.join(repositoryRoot, '.github', 'workflows', 'disruptive-tests.yml'), 'utf8');
+  assert.match(nightly, /^ {4}- cron: /m);
+  assert.match(nightly, /--filter "Category=Disruptive"/);
+  assert.doesNotMatch(nightly, /pull_request|push:/);
+});
