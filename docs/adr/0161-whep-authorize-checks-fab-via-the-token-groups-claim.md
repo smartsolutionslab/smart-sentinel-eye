@@ -4,6 +4,7 @@
 **Date:** 2026-09-28
 **Supersedes:** —
 **Superseded by:** —
+**Amended by:** ADR-0199 — a retired stream is refused with 403
 
 ## Context
 
@@ -93,6 +94,11 @@ reordering provisioning to save-before-register, either of which is its own
 decision, not an extension of this one). Widening this ADR to close it would
 still be scope creep past what #2092 found; the gap is recorded here instead
 of left implicit.
+
+**Note, 2026-12-26 (ADR-0199):** a path whose `streams` row is `Retired` is
+now refused with 403, so a path that outlives its retire is no longer viewable
+through this hook. A path with no row at all is still admitted, as described
+above.
 
 **New error, not a reuse of `Forbidden`.** `AuthorizeWhepError.Forbidden`'s
 message is "Bearer token does not grant the sse.streams.read scope" —
