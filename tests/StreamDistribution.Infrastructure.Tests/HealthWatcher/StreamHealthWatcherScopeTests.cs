@@ -69,7 +69,7 @@ public class StreamHealthWatcherScopeTests
         // fixed-width literal only has room for a 2-digit ordinal (1-99), and
         // this fact needs 250 distinct, genuinely unique cameras, not a
         // specific or reproducible value for any of them.
-        (Guid Camera, MediaMtxPath Path, StreamState State)[] streams =
+        (Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)[] streams =
             [.. Enumerable.Range(1, 250).Select(_ => Stream(Guid.CreateVersion7()))];
 
         var sweep = await DispatchAsync(streams, _ => Unready);
@@ -196,7 +196,7 @@ public class StreamHealthWatcherScopeTests
     }
 
     private static async Task<Sweep> DispatchAsync(
-        IReadOnlyList<(Guid Camera, MediaMtxPath Path, StreamState State)> streams,
+        IReadOnlyList<(Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince)> streams,
         Func<MediaMtxPath, RtspPathHealth> health,
         IEnumerable<MediaMtxPath>? excludeFromBatch = null,
         Exception? batchFailure = null,
@@ -225,11 +225,11 @@ public class StreamHealthWatcherScopeTests
     private static Guid Camera(int ordinal) =>
         Guid.Parse($"01a02481-3b04-757e-97f3-c3e7d22a61{ordinal:d2}");
 
-    private static (Guid Camera, MediaMtxPath Path, StreamState State) Stream(Guid camera) =>
-        (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), StreamState.Healthy);
+    private static (Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince) Stream(Guid camera) =>
+        (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), StreamState.Healthy, null);
 
-    private static (Guid Camera, MediaMtxPath Path, StreamState State) StreamIn(Guid camera, StreamState state) =>
-        (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), state);
+    private static (Guid Camera, MediaMtxPath Path, StreamState State, DegradedSince? DegradedSince) StreamIn(Guid camera, StreamState state) =>
+        (camera, MediaMtxPath.For(CameraIdentifier.From(camera)), state, null);
 
     private sealed record Sweep(
         IReadOnlyList<TrackedScope> Scopes,

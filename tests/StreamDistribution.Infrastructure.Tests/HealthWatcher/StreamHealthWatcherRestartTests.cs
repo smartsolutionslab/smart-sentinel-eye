@@ -151,6 +151,23 @@ public class StreamHealthWatcherRestartTests
     }
 
     [Fact]
+    public async Task A_restarted_watcher_declares_a_stream_offline_that_was_degraded_for_longer_than_the_window_before_the_restart()
+    {
+        using var harness = new Harness();
+        await harness.SeedDegradedAsync();
+
+        harness.Clock.Now = Start + Window + TimeSpan.FromMinutes(1);
+        harness.Restart();
+        var state = await harness.SweepAsync(ready: false);
+
+        state.ShouldSatisfyAllConditions(
+            () => harness.Commands.Single().DeclareOffline.ShouldBeTrue(),
+            () => state.ShouldBe(StreamState.Offline),
+            () => harness.Announced.Select(change => (change.FromState, change.ToState))
+                .ShouldBe([(StreamState.Degraded, StreamState.Offline)]));
+    }
+
+    [Fact]
     public async Task A_provisioning_stream_seen_for_the_first_time_and_not_ready_is_degraded()
     {
         using var harness = new Harness();
@@ -271,7 +288,7 @@ public class StreamHealthWatcherRestartTests
         private async Task<StreamState> DispatchAsync(StreamAggregate stream)
         {
             await watcher.DispatchAsync(
-                [(stream.Camera.Value, stream.Path, stream.State)],
+                [(stream.Camera.Value, stream.Path, stream.State, stream.DegradedSince)],
                 gateway,
                 CancellationToken.None);
 
