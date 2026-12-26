@@ -93,3 +93,31 @@ describe('An auth object that changes identity on every render', () => {
     });
   });
 });
+
+describe('A hook that is gone', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.localStorage.setItem(WAS_AUTHENTICATED_STORAGE_KEY, 'true');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not go on with the ladder when an attempt is answered after it unmounted', async () => {
+    const { fresh, signinSilent } = bindingLike(new TypeError('Failed to fetch'));
+    const auth = fresh();
+    const { unmount } = renderHook(() => useSessionExpiry(auth));
+    let answerAttempt: (user: null) => void = () => undefined;
+    const attempt = new Promise<null>((resolve) => (answerAttempt = resolve));
+    await waitFor(() => expect(signinSilent).toHaveBeenCalledTimes(1));
+    signinSilent.mockReturnValue(attempt);
+    await waitFor(() => expect(signinSilent).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+
+    unmount();
+    answerAttempt(null);
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+
+    expect(signinSilent).toHaveBeenCalledTimes(2);
+  });
+});
