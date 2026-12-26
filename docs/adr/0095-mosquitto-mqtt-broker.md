@@ -123,3 +123,14 @@ bet than Mosquitto.
 - Prod password rotation cadence and broker observability metrics
   are operational concerns tracked separately; spec 006 ships the
   baseline only.
+
+## Addendum 2026-12-26: message size and save interval (#3387, #3386)
+
+Decided by the owner:
+
+- **`message_size_limit 262144`.** The broker drops a message above 256 KiB.
+  EventIngestion accepts event bodies up to 64 KiB, so no valid event is
+  affected. An MQTT 3.1.1 publisher cannot be told; the broker logs the drop.
+- **`autosave_interval 60`.** The broker saves its queue every minute instead of
+  every 30 minutes, which bounds what a crash can lose to about one minute. The
+  save runs in the broker's main loop and grows with the queue.
