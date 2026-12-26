@@ -6,6 +6,8 @@ on:
   schedule:
     - cron: '47 3 * * *'
   workflow_dispatch:
+  push:
+    branches: [claude/disruptive-spike]
 
 concurrency:
   group: disruptive-tests-${{ github.ref }}
@@ -24,6 +26,10 @@ jobs:
     name: disruptive integration tests (Docker)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ['', '&FullyQualifiedName~MqttResubscribe', '&FullyQualifiedName~RestartLosesNothing']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -59,7 +65,7 @@ jobs:
           dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
             -c Release \
             --no-build \
-            --filter "Category=Disruptive" \
+            --filter "Category=Disruptive${{ matrix.only }}" \
             --output Detailed \
             --results-directory tests/Integration.Tests/TestResults \
             --report-trx --report-trx-filename disruptive.trx \
@@ -69,7 +75,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: disruptive-test-results
+          name: disruptive-test-results-${{ strategy.job-index }}
           path: |
             **/TestResults/*.trx
             **/TestResults/*.dmp
