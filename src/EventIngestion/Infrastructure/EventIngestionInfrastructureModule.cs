@@ -277,7 +277,8 @@ public static class EventIngestionInfrastructureModule
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics
                 .AddMeter(IngestVolume.MeterName)
-                .AddMeter(IngestChannelSaturation.MeterName));
+                .AddMeter(IngestChannelSaturation.MeterName)
+                .AddMeter(BrokerDropCount.MeterName));
 
         BindIngestRetryOptions(builder);
 
@@ -334,6 +335,8 @@ public static class EventIngestionInfrastructureModule
             .AddSingleton<MqttTokenProvider>()
             .AddSingleton<MosquittoConnectionFactory>()
             .AddHostedService<MqttSubscriberHostedService>()
+            .AddSingleton<BrokerDropCount>()
+            .AddHostedService<BrokerDropCountHostedService>()
             .AddHostedService<PersistenceLoopHostedService>();
     }
 

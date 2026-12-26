@@ -27,10 +27,14 @@ public sealed class MosquittoConnectionFactory(
     MqttTokenProvider tokens,
     ILogger<MosquittoConnectionFactory> logger)
 {
-    public async Task<MqttConnection> CreateAsync(CancellationToken cancellationToken)
-    {
-        var opts = options.Value;
+    public Task<MqttConnection> CreateAsync(CancellationToken cancellationToken) =>
+        CreateAsync(options.Value, persistentSession: true, cancellationToken);
 
+    internal async Task<MqttConnection> CreateAsync(
+        MosquittoOptions opts,
+        bool persistentSession,
+        CancellationToken cancellationToken)
+    {
         TokenHolder token = new();
 
         // **Minted here when it can be, but never fatally.** This runs on
@@ -72,7 +76,7 @@ public sealed class MosquittoConnectionFactory(
             .WithClientId(opts.ClientId)
             .WithTcpServer(opts.Host, opts.Port)
             .WithCredentials(new TokenCredentials(opts.Username, token))
-            .WithCleanSession(false)
+            .WithCleanSession(!persistentSession)
             .WithKeepAlivePeriod(TimeSpan.FromSeconds(30));
 
         if (opts.UseTls)

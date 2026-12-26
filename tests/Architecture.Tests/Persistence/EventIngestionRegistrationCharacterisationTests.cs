@@ -116,6 +116,8 @@ public class EventIngestionRegistrationCharacterisationTests
         "Singleton MqttTokenProvider -> MqttTokenProvider",
         "Singleton MosquittoConnectionFactory -> MosquittoConnectionFactory",
         "Singleton IHostedService -> MqttSubscriberHostedService",
+        "Singleton BrokerDropCount -> BrokerDropCount",
+        "Singleton IHostedService -> BrokerDropCountHostedService",
         "Singleton IHostedService -> PersistenceLoopHostedService",
         "Scoped IEventBus -> OutboxEventBus<EventIngestionDbContext>",
         "Scoped ITransactionalCommit -> OutboxTransactionalCommit<EventIngestionDbContext>",
