@@ -41,7 +41,7 @@ const authWith = (overrides: Partial<AuthContextProps> = {}) =>
 
 virtualTimePerTest();
 
-describe('The renewer keeps its contract (spec 051 T011)', () => {
+describe('The renewer keeps its contract', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -69,13 +69,7 @@ describe('The renewer keeps its contract (spec 051 T011)', () => {
     await expect(renewer.current?.()).resolves.toBeUndefined();
   });
 
-  /**
-   * Spec 205 (#2301) assumption A2: a user with no access_token is a FAILED
-   * renewal, not a success — a retry with no credential can only 401. The
-   * previous contract (`user !== null`) could not distinguish this from the
-   * success case above; this is the one case that actually exercises the
-   * mapping the fix changed, rather than the two boundaries either side of it.
-   */
+  // A failed renewal, not a success: a retry with no credential can only 401.
   it('Still resolves undefined when renewal returns a user with no access_token', async () => {
     const auth = authWith({
       signinSilent: vi.fn(() => Promise.resolve({})),
