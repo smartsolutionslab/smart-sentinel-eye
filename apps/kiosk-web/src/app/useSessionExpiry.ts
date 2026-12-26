@@ -162,6 +162,8 @@ const createSessionRunner = (initial: AuthContextProps, publish: (state: Session
   return {
     // The gateway's 401 path resolves the token itself, not a boolean: it retries with it.
     renewer: () => {
+      // A refused client is not asked again, not even by a request that was sent before the refusal.
+      if (state.verdict === 'refused') return Promise.resolve(undefined);
       send({ type: 'renewal-started' });
       return renewAndReport();
     },
