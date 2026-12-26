@@ -394,7 +394,7 @@ public class MediaMtxMissingPathReaddRaceTests
 
     private sealed class FailingRemoveGateway(PathReaddGateway inner) : IRtspGateway
     {
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             inner.AddPathAsync(path, rtspSourceUrl, cancellationToken);
 
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>
@@ -415,7 +415,7 @@ public class MediaMtxMissingPathReaddRaceTests
 
     private sealed class CancellingGateway(PathReaddGateway inner, CancellationToken token) : IRtspGateway
     {
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
         {
             token.ThrowIfCancellationRequested();
 

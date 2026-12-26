@@ -220,7 +220,7 @@ public class RetireStreamFailurePolicyTests
             return Task.CompletedTask;
         }
 
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>

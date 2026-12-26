@@ -266,7 +266,7 @@ public class MediaMtxMissingPathReaddAdversarialTests
             }
         }
 
-        public async Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        public async Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
         {
             lock (gate)
             {
@@ -278,7 +278,7 @@ public class MediaMtxMissingPathReaddAdversarialTests
             {
                 // Yield so a caller that does not await one add before starting the next overlaps them.
                 await Task.Yield();
-                await inner.AddPathAsync(path, rtspSourceUrl, cancellationToken);
+                return await inner.AddPathAsync(path, rtspSourceUrl, cancellationToken);
             }
             finally
             {

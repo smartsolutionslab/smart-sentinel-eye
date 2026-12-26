@@ -260,7 +260,7 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
                 status);
         }
 
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             throw new NotSupportedException("The source repair never adds a path.");
 
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>
@@ -307,7 +307,7 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
             return Task.FromResult(none);
         }
 
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref adds);
 
@@ -363,7 +363,7 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
         public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             throw new NotSupportedException("Nothing is diverged when the list cannot be read.");
 
-        public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             throw new NotSupportedException("Nothing is seeded, so nothing is re-added.");
 
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>

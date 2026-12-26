@@ -26,7 +26,7 @@ public sealed class FakeRtspGateway : IRtspGateway
     /// <summary>Lets a test make the SFU unreachable during a re-point (spec 029 FR-013a).</summary>
     public Action<MediaMtxPath, string> OnRepointPath { get; set; } = (_, _) => { };
 
-    public Task AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+    public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
     {
         OnAddPath(path, rtspSourceUrl);
         AddCalls.Add((path, rtspSourceUrl));
@@ -35,7 +35,7 @@ public sealed class FakeRtspGateway : IRtspGateway
             LastError: null,
             LastFrameAt: null,
             DetectedMode: TranscodeMode.Passthrough);
-        return Task.CompletedTask;
+        return Task.FromResult(PathRegistration.Created);
     }
 
     public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken)
