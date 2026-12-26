@@ -16,6 +16,7 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { useOpening, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChainRow } from '../ChainRow';
 import { RefusalNotice } from '../RefusalNotice';
 import { RevisionConfirmations, useRevisionConfirmations, type RevisionTarget } from '../RevisionConfirmations';
 import { PageHeading } from '../PageHeading';
@@ -133,63 +134,59 @@ export function OverlaysPage() {
           // the "Edit (new draft)" gate itself needs.
           const { live, draft, summarised, fullyArchived } = chainView(chain.revisions);
           return (
-            <li key={chain.overlayIdentifier} className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3">
-              <header className="flex items-center justify-between">
-                <h2
-                  ref={rowNameRef(chain.overlayIdentifier)}
-                  tabIndex={-1}
-                  className="text-lg font-medium focus:outline-none"
-                >
-                  {chain.name}
-                </h2>
-                <span className="text-xs text-fg-muted">{revisionSummary(live, draft, summarised)}</span>
-              </header>
-              <p className="mt-1 text-xs text-fg-muted font-mono">{chain.overlayIdentifier}</p>
-              {summarised !== undefined && (
-                <p className="mt-1 text-sm text-fg-muted truncate">{firstTextOrShapesOnly(summarised.elements)}</p>
-              )}
-              <div className="mt-3 flex gap-2">
-                {draft !== undefined && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    onClick={() => {
-                      if (disabled) return;
-                      track(
-                        chain.overlayIdentifier,
-                        'draft',
-                        publishRevision({
-                          overlayIdentifier: chain.overlayIdentifier,
-                          revisionNumber: draft.revisionNumber,
-                          version: chain.version,
-                        }),
-                      );
-                    }}
-                  >
-                    Publish
-                  </Button>
-                )}
-                {draft !== undefined && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    onClick={() => {
-                      // ADR-0151 focus-return: refuse a second confirmation
-                      // while a mutation on this row is already in flight.
-                      if (disabled) return;
-                      confirmations.discard.ask({
-                        chain: chain.overlayIdentifier,
-                        name: chain.name,
+            <ChainRow
+              key={chain.overlayIdentifier}
+              identifier={chain.overlayIdentifier}
+              name={chain.name}
+              nameRef={rowNameRef(chain.overlayIdentifier)}
+              summary={revisionSummary(live, draft, summarised)}
+              detail={
+                summarised !== undefined && (
+                  <p className="mt-1 text-sm text-fg-muted truncate">{firstTextOrShapesOnly(summarised.elements)}</p>
+                )
+              }
+            >
+              {draft !== undefined && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  onClick={() => {
+                    if (disabled) return;
+                    track(
+                      chain.overlayIdentifier,
+                      'draft',
+                      publishRevision({
+                        overlayIdentifier: chain.overlayIdentifier,
                         revisionNumber: draft.revisionNumber,
                         version: chain.version,
-                        liveRevision: live?.revisionNumber,
-                      });
-                    }}
-                  >
-                    Discard draft
-                  </Button>
-                )}
-                {/*
+                      }),
+                    );
+                  }}
+                >
+                  Publish
+                </Button>
+              )}
+              {draft !== undefined && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  onClick={() => {
+                    // ADR-0151 focus-return: refuse a second confirmation
+                    // while a mutation on this row is already in flight.
+                    if (disabled) return;
+                    confirmations.discard.ask({
+                      chain: chain.overlayIdentifier,
+                      name: chain.name,
+                      revisionNumber: draft.revisionNumber,
+                      version: chain.version,
+                      liveRevision: live?.revisionNumber,
+                    });
+                  }}
+                >
+                  Discard draft
+                </Button>
+              )}
+              {/*
                   Spec 152 US1, spec 305 (#2350) FR-002. Edits the draft that
                   already exists — the action neither this row nor
                   LayoutsPage's offered before, and the one the issue's own
@@ -198,85 +195,84 @@ export function OverlaysPage() {
                   click — a direct navigation to the draft's own edit URL,
                   and only Save writes.
                 */}
-                {draft !== undefined && (
-                  <Button
-                    variant="secondary"
-                    disabled={disabled}
-                    onClick={() =>
-                      navigate(`/overlays/${chain.overlayIdentifier}/revisions/${draft.revisionNumber}/edit`)
-                    }
-                  >
-                    Edit draft
-                  </Button>
-                )}
-                {/*
+              {draft !== undefined && (
+                <Button
+                  variant="secondary"
+                  disabled={disabled}
+                  onClick={() =>
+                    navigate(`/overlays/${chain.overlayIdentifier}/revisions/${draft.revisionNumber}/edit`)
+                  }
+                >
+                  Edit draft
+                </Button>
+              )}
+              {/*
                   Offered while a draft is open as well (spec 038 FR-003). That
                   is also the app's route to a chain with two open drafts —
                   recorded as observed rather than fixed, because suppressing it
                   reverses a stated requirement.
                 */}
-                {(live !== undefined || fullyArchived) && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    // The gate above already proves a baseline exists: `live`
-                    // defined covers the first half directly, and
-                    // `fullyArchived` (chainView.ts) is true only when
-                    // `newest` is defined too. A guarded no-op here would be
-                    // a click that does nothing and says nothing — the
-                    // defect class FR-013 exists to reject by name.
-                    onClick={() => {
-                      if (disabled) return;
-                      void onEdit(chain);
-                    }}
-                  >
-                    Edit (new draft)
-                  </Button>
-                )}
-                {live !== undefined && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    onClick={() => {
-                      if (disabled) return;
-                      confirmations.revert.ask({
-                        chain: chain.overlayIdentifier,
-                        name: chain.name,
-                        revisionNumber: live.revisionNumber,
-                        version: chain.version,
-                      });
-                    }}
-                  >
-                    Revert
-                  </Button>
-                )}
-                {/*
+              {(live !== undefined || fullyArchived) && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  // The gate above already proves a baseline exists: `live`
+                  // defined covers the first half directly, and
+                  // `fullyArchived` (chainView.ts) is true only when
+                  // `newest` is defined too. A guarded no-op here would be
+                  // a click that does nothing and says nothing — the
+                  // defect class FR-013 exists to reject by name.
+                  onClick={() => {
+                    if (disabled) return;
+                    void onEdit(chain);
+                  }}
+                >
+                  Edit (new draft)
+                </Button>
+              )}
+              {live !== undefined && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  onClick={() => {
+                    if (disabled) return;
+                    confirmations.revert.ask({
+                      chain: chain.overlayIdentifier,
+                      name: chain.name,
+                      revisionNumber: live.revisionNumber,
+                      version: chain.version,
+                    });
+                  }}
+                >
+                  Revert
+                </Button>
+              )}
+              {/*
                   Archive targets the LIVE revision. It used to target `newest`,
                   so on a chain with an open draft it archived the draft while
                   the confirmation said the overlay was going out of service.
                   Both requests succeed, which is why that went unnoticed.
                 */}
-                {live !== undefined && (
-                  <Button
-                    variant="secondary"
-                    unavailable={disabled}
-                    onClick={() => {
-                      // ADR-0151 focus-return: refuse a second confirmation
-                      // while a mutation on this row is already in flight.
-                      if (disabled) return;
-                      confirmations.archive.ask({
-                        chain: chain.overlayIdentifier,
-                        name: chain.name,
-                        revisionNumber: live.revisionNumber,
-                        version: chain.version,
-                      });
-                    }}
-                  >
-                    Archive
-                  </Button>
-                )}
-              </div>
-            </li>
+              {live !== undefined && (
+                <Button
+                  variant="secondary"
+                  unavailable={disabled}
+                  onClick={() => {
+                    // ADR-0151 focus-return: refuse a second confirmation
+                    // while a mutation on this row is already in flight.
+                    if (disabled) return;
+                    confirmations.archive.ask({
+                      chain: chain.overlayIdentifier,
+                      name: chain.name,
+                      revisionNumber: live.revisionNumber,
+                      version: chain.version,
+                    });
+                  }}
+                >
+                  Archive
+                </Button>
+              )}
+            </ChainRow>
           );
         })}
       </ul>
