@@ -22,6 +22,12 @@ public class MosquittoQueueLimitTests
 
     private const long MebibyteBytes = 1024L * 1024;
 
+    // What a queued message costs against memory_limit beyond its payload, measured on the pinned broker.
+    private const int PerMessageAccountedBytes = 320;
+
+    // What the broker process holds outside memory_limit: allocator overhead, binaries, the auth plugin.
+    private const long UntrackedMebibytes = 64;
+
     [Fact]
     public void The_broker_queue_holds_the_ingest_retry_window_at_the_rated_rate()
     {
@@ -149,6 +155,30 @@ public class MosquittoQueueLimitTests
             $"memory_limit {memoryLimit} in {ConfPath()} denies allocations before the queue is full: it must hold "
             + $"max_queued_bytes {queuedBytes.Value} + max_queued_messages {queuedMessages.Value} x "
             + $"{PerMessageFloorBytes} B = {needed} bytes, or mosquitto drops the message and disconnects the client.");
+    }
+
+    // max_queued_bytes does not cover a client's unwritten packets, so only memory_limit bounds those.
+    [Fact]
+    public void The_broker_bounds_its_own_memory_between_its_full_queue_and_the_pod()
+    {
+        var memoryLimit = ReadInteger("memory_limit");
+        var queuedMessages = ReadInteger("max_queued_messages");
+        var queuedBytes = ReadInteger("max_queued_bytes");
+
+        memoryLimit.ShouldNotBeNull(
+            $"{ConfPath()} sets no memory_limit, so a client that stops reading can grow the broker until "
+            + "the pod is OOM-killed.");
+        queuedMessages.ShouldNotBeNull($"{ConfPath()} sets no max_queued_messages to size memory_limit by.");
+        queuedBytes.ShouldNotBeNull($"{ConfPath()} sets no max_queued_bytes to size memory_limit by.");
+
+        var fullQueue = queuedBytes.Value + (queuedMessages.Value * (long)PerMessageAccountedBytes);
+        var podCeiling = (ReadMemoryLimitMebibytes() - UntrackedMebibytes) * MebibyteBytes;
+
+        ((long)memoryLimit.Value).ShouldBeInRange(
+            fullQueue,
+            podCeiling,
+            $"memory_limit in {ConfPath()} must hold a full queue ({fullQueue} bytes) and leave "
+            + $"{UntrackedMebibytes} Mi of the pod's memory in {ValuesPath()}; 0 means unlimited.");
     }
 
     [Fact]
