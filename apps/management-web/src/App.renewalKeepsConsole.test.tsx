@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { cleanup, render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { UserManager, User, WebStorageStateStore } from 'oidc-client-ts';
+import { UserManager, User, WebStorageStateStore, type UserManagerSettings } from 'oidc-client-ts';
 import type { BaseQueryApi } from '@reduxjs/toolkit/query';
 
 // The real react-oidc-context and oidc-client-ts, not doubles: the defect rests
@@ -162,6 +162,10 @@ vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOrigi
 
 const { App } = await import('./App');
 const { store } = await import('./app/store');
+const { BoundedUserManager } = await import('./app/boundedUserManager');
+const { oidcConfig: productionConfig } = await vi.importActual<{ oidcConfig: Partial<UserManagerSettings> }>(
+  './app/auth',
+);
 const { gatewayBaseQuery, renewSession, setAccessTokenProvider, setOnSessionExpired, setSessionRenewer } =
   await import('@smart-sentinel-eye/shared/api/gateway');
 
@@ -232,8 +236,11 @@ const startManager = async (options: {
   expiresInSeconds: number;
   silentRequestTimeoutInSeconds?: number;
   seedMetadata?: boolean;
+  asConfiguredForProduction?: boolean;
 }) => {
-  manager = new UserManager({
+  const Manager = options.asConfiguredForProduction === true ? BoundedUserManager : UserManager;
+  manager = new Manager({
+    ...(options.asConfiguredForProduction === true ? productionConfig : {}),
     authority: AUTHORITY,
     client_id: 'management-web',
     redirect_uri: 'http://localhost/',
@@ -655,4 +662,120 @@ describe('A failed renewal keeps the console', () => {
       });
     }
   });
+
+  // Never answers, and rejects only when its signal aborts, as a real fetch does.
+  const hangingRequests = () => {
+    const pending: Array<() => void> = [];
+    const answer = (init?: FetchInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const abort = () => reject(new globalThis.DOMException('The operation was aborted.', 'AbortError'));
+        pending.push(abort);
+        init?.signal?.addEventListener('abort', abort);
+      });
+    return { answer, count: () => pending.length, rejectAll: () => pending.forEach((abort) => abort()) };
+  };
+
+  // Not one long act: React commits nothing until an act ends.
+  const wait = (seconds: number) => {
+    const until = Date.now() + seconds * 1000;
+    return waitFor(() => expect(Date.now()).toBeGreaterThanOrEqual(until), { timeout: (seconds + 5) * 1000 });
+  };
+
+  it.each([
+    { stall: 'token endpoint', seedMetadata: true },
+    { stall: 'discovery document', seedMetadata: false },
+  ])(
+    'An automatic renewal whose $stall never answers keeps the console until its token expires, then ends it',
+    async ({ seedMetadata }) => {
+      window.history.pushState({}, '', '/cameras');
+      await startManager({
+        automaticSilentRenew: true,
+        expiresInSeconds: 90,
+        seedMetadata,
+        asConfiguredForProduction: true,
+      });
+      const provider = hangingRequests();
+      answers.token = provider.answer;
+      answers.discovery = provider.answer;
+      renderApp();
+      const expired = nextAccessTokenExpired();
+      const link = await layoutsLink();
+      await waitFor(() => expect(streamStandIn.mounted).toBe(1));
+      const signinRedirect = vi.spyOn(manager, 'signinRedirect').mockResolvedValue();
+      try {
+        await wait(80);
+        expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+        expect(streamStandIn.unmounted).toBe(0);
+
+        await act(async () => {
+          await expired;
+        });
+
+        expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+        await waitFor(() => expect(streamStandIn.unmounted).toBe(1));
+        await wait(60);
+        // The automatic renewal and the console's one retry.
+        expect(provider.count()).toBe(2);
+        fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+        expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/cameras' } });
+      } finally {
+        provider.rejectAll();
+        await act(async () => undefined);
+      }
+    },
+    240_000,
+  );
+
+  it('A renewal is given up ten seconds after it started, however its requests share the time', async () => {
+    await startManager({
+      automaticSilentRenew: true,
+      expiresInSeconds: 90,
+      seedMetadata: false,
+      asConfiguredForProduction: true,
+    });
+    const provider = hangingRequests();
+    let startedAt = 0;
+    answers.discovery = async () => {
+      startedAt = Date.now();
+      await new Promise((resolve) => setTimeout(resolve, 7_000));
+      return json(200, { issuer: AUTHORITY, token_endpoint: TOKEN_ENDPOINT });
+    };
+    answers.token = provider.answer;
+    renderApp();
+    let givenUpAfter: number | undefined;
+    void nextSilentRenewError().then(() => {
+      givenUpAfter = Date.now() - startedAt;
+    });
+    await layoutsLink();
+    try {
+      await wait(60);
+
+      expect(givenUpAfter).toBeGreaterThanOrEqual(9_500);
+      expect(givenUpAfter).toBeLessThan(12_000);
+    } finally {
+      provider.rejectAll();
+      await act(async () => undefined);
+    }
+  }, 240_000);
+
+  it('A provider that answers again after one stalled renewal keeps the console past its first token', async () => {
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 90, asConfiguredForProduction: true });
+    const provider = hangingRequests();
+    answers.token = (init) => {
+      answers.token = () => Promise.resolve(grantedRenewal());
+      return provider.answer(init);
+    };
+    renderApp();
+    const link = await layoutsLink();
+    try {
+      await wait(120);
+
+      expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+      expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+      expect(tokenRequests.count).toBe(2);
+    } finally {
+      provider.rejectAll();
+      await act(async () => undefined);
+    }
+  }, 240_000);
 });
