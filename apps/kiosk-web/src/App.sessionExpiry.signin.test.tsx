@@ -4,12 +4,15 @@ import { ErrorTimeout, UserManager } from 'oidc-client-ts';
 import {
   REDIRECT_GUARD,
   SESSION_ENDED,
+  LADDER,
   SETTLE,
   TEST_TIMEOUT,
+  LAYOUT_PATH,
   adoptManager,
   answers,
   freshScreenPerTest,
   manager,
+  outage,
   outlastTheCommitAndItsEffects,
   redirects,
   refusal,
@@ -97,6 +100,27 @@ describe('Signing in, and the loop guard', () => {
         await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(2), SETTLE);
         expect(signinRedirect).toHaveBeenLastCalledWith({ state: { returnTo: '/' } });
         expect(window.sessionStorage.getItem(REDIRECT_GUARD)).toBeNull();
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
+  describe('A spent session heard by a ladder attempt', () => {
+    it(
+      'sends a session-bound screen to sign in once, instead of shutting it out',
+      async () => {
+        await startRestart({ wall: false });
+        answers.token = outage;
+        renderApp();
+        await screen.findByTestId('identity-reconnecting', undefined, SETTLE);
+
+        answers.token = refusal(SESSION_ENDED);
+        await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1), LADDER);
+        await outlastTheCommitAndItsEffects();
+
+        expect(signinRedirect).toHaveBeenCalledTimes(1);
+        expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
+        expect(sessionExpiredHeading()).not.toBeInTheDocument();
       },
       TEST_TIMEOUT,
     );
