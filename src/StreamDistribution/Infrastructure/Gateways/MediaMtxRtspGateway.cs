@@ -66,7 +66,7 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
         // hooks in the YAML; not needed for v1 because we only ship the
         // ffmpeg-bundled image variant).
         using var response = await http
-            .PostAsJsonAsync($"/v3/config/paths/add/{path.Value}", new { source = rtspSourceUrl }, cancellationToken);
+            .PostAsJsonAsync($"/v3/config/paths/add/{path.Value}", new { source = MediaMtxWireSource.From(rtspSourceUrl) }, cancellationToken);
 
         // Idempotent on the path name (spec 309 FR-002): MediaMTX answers 400
         // for several add/ faults (bad source, bad config) and only the error
@@ -100,7 +100,7 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
         // window with no path at all, which the two-second health sweep would
         // see and announce.
         using var response = await http
-            .PatchAsJsonAsync($"/v3/config/paths/patch/{path.Value}", new { source = rtspSourceUrl }, cancellationToken);
+            .PatchAsJsonAsync($"/v3/config/paths/patch/{path.Value}", new { source = MediaMtxWireSource.From(rtspSourceUrl) }, cancellationToken);
 
         EnsureSuccess(response, "/v3/config/paths/patch");
         logger.RepointedMediaMtxPath(path, UrlRedaction.ToOrigin(rtspSourceUrl));
