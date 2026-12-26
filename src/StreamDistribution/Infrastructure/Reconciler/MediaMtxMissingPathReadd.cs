@@ -100,9 +100,10 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
             return false;
         }
 
+        PathRegistration registration;
         try
         {
-            await gateway.AddPathAsync(path, source.Value, cancellationToken);
+            registration = await gateway.AddPathAsync(path, source.Value, cancellationToken);
         }
         catch (HttpRequestException failure) when (failure.StatusCode == HttpStatusCode.BadRequest)
         {
@@ -110,6 +111,13 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
             stillRefused.Add(path);
             logger.ReconcilerFailedToReaddMissingPathThisSweep(failure, path);
             return false;
+        }
+
+        // Not ours to take back: whoever registered it owns its removal.
+        if (registration == PathRegistration.AlreadyRegistered)
+        {
+            logger.ReconcilerFoundMissingPathAlreadyRegistered(path);
+            return true;
         }
 
         var committed = await ConfirmAsync(gateway, snapshot, path, cancellationToken);

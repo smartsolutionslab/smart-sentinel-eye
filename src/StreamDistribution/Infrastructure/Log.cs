@@ -22,6 +22,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler re-added missing MediaMTX path {Path} -> {SourceUrl}.")]
     public static partial void ReconcilerReaddedMissingPath(this ILogger logger, MediaMtxPath path, string sourceUrl);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler found MediaMTX path {Path} already registered; it was not re-added.")]
+    public static partial void ReconcilerFoundMissingPathAlreadyRegistered(this ILogger logger, MediaMtxPath path);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to re-add missing path {Path}; will retry on next restart.")]
     public static partial void ReconcilerFailedToReaddMissingPath(this ILogger logger, Exception exception, MediaMtxPath path);
 
