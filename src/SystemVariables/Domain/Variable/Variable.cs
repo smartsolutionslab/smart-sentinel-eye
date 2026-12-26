@@ -50,7 +50,8 @@ public sealed class Variable : AggregateRoot<VariableIdentifier>
 
     /// <summary>
     /// Mints a new variable in <c>Defined</c> state. Raises a
-    /// <see cref="VariableDefinedDomainEvent"/>.
+    /// <see cref="VariableDefinedDomainEvent"/>, and with an initial value a
+    /// <see cref="VariableValueChangedDomainEvent"/> as well.
     /// </summary>
     public static Variable Define(
         FabIdentifier fab,
@@ -93,6 +94,14 @@ public sealed class Variable : AggregateRoot<VariableIdentifier>
             Creation = Creation.From(CreatedAt.From(now), definedBy),
         };
         variable.Raise(new VariableDefinedDomainEvent(variable.Id, fab, name, type, now, definedBy));
+
+        // A tile that already shows the name's placeholder learns the value only from this event.
+        if (value is not VariableValue.Unset)
+        {
+            variable.Raise(new VariableValueChangedDomainEvent(
+                variable.Id, fab, name, type, value, now, definedBy, booleanLabels, Option<DateTimeOffset>.None));
+        }
+
         return variable;
     }
 

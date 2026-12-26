@@ -216,6 +216,30 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
     }
 
     /// <summary>
+    /// The wall is already up and shows the placeholder of a name nobody has defined yet. The first
+    /// placeholder is defined beforehand, so the test can tell when the label is indexed.
+    /// </summary>
+    [Fact]
+    public async Task A_variable_defined_with_an_initial_value_reaches_a_wall_that_already_shows_its_placeholder()
+    {
+        using var variables = await aspire.CreateAdminClientAsync("system-variables");
+        var known = await DefineNumberInMunichAsync(variables);
+        var later = VariableRequests.UniqueName();
+        var overlay = await PublishOnAMunichWallAsync(variables, $"{{{{{known}}}}} / {{{{{later}}}}}", known);
+
+        (var munich, var munichFrames) = await ListenAsync(await AdminTokenAsync());
+
+        await using (munich)
+        {
+            await DefineNumberInMunichAsync(variables, later, "82.5");
+
+            var frame = await munichFrames.GetOrAdd(overlay, _ => new()).Task.WaitAsync(FrameWindow);
+
+            frame.ResolvedText.ShouldBe("0 / 82.5");
+        }
+    }
+
+    /// <summary>
     /// FR-003, and the failure direction that actually matters. "Doesn't
     /// update" is an annoyance; "updates on the wrong wall" puts one plant's
     /// production figure on another plant's screens.
@@ -570,15 +594,20 @@ public class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyncLifeti
     private static async Task<string> DefineNumberInMunichAsync(HttpClient variables)
     {
         var variableName = VariableRequests.UniqueName();
+        await DefineNumberInMunichAsync(variables, variableName, "0");
+
+        return variableName;
+    }
+
+    private static async Task DefineNumberInMunichAsync(HttpClient variables, string name, string initialValue)
+    {
         (await variables.PostAsJsonAsync("/system-variables", new DefineVariableBodyBuilder()
-            .WithName(variableName)
+            .WithName(name)
             .WithType("Number")
-            .WithInitialValue("0")
+            .WithInitialValue(initialValue)
             .WithTruthyLabel((string?)null)
             .WithFalsyLabel((string?)null)
             .Build())).EnsureSuccessStatusCode();
-
-        return variableName;
     }
 
     private async Task<Guid> PublishOnAMunichWallAsync(HttpClient variables, string label, string awaitedVariable)

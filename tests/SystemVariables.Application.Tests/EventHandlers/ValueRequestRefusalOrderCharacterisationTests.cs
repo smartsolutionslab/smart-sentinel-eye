@@ -258,14 +258,18 @@ public class ValueRequestRefusalOrderCharacterisationTests
         null,
         rootIngestedAt);
 
-    private static Variable NumberVariable(string fab, string name, double value) =>
-        new VariableBuilder()
+    private static Variable NumberVariable(string fab, string name, double value)
+    {
+        var variable = new VariableBuilder()
             .WithFab(fab)
             .Named(name)
             .OfType(VariableType.Number)
             .WithInitialValue(new VariableValue.NumberValue(value))
             .At(Moment)
             .Build();
+        variable.ClearPendingEvents();
+        return variable;
+    }
 
     private static async Task<Run> RunAsync(
         string name,

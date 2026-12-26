@@ -11,10 +11,8 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 /// event so subscribers — AuditObservability above all — see the
 /// variable's creation, not only its later value changes.
 ///
-/// No overlay fan-out, unlike its two siblings: a definition changes
-/// no already-resolved label. A placeholder for a name that did not
-/// exist resolved literally and continues to until the first
-/// <c>SetValue</c>, which raises its own event.
+/// No overlay fan-out, unlike its two siblings: a definition alone changes
+/// no already-resolved label. An initial value does, and raises its own event.
 /// </summary>
 public sealed class VariableDefinedDomainEventHandler(IEventBus events)
     : IDomainEventHandler<VariableDefinedDomainEvent>

@@ -39,6 +39,34 @@ public class VariableTests
     }
 
     [Fact]
+    public void Define_with_an_initial_value_also_raises_the_value_change()
+    {
+        var b = new VariableBuilder()
+            .OfType(VariableType.Number)
+            .WithInitialValue(new VariableValue.NumberValue(82.4));
+
+        var v = b.Build();
+
+        v.PendingEvents.Select(raised => raised.GetType())
+            .ShouldBe([typeof(VariableDefinedDomainEvent), typeof(VariableValueChangedDomainEvent)]);
+        var change = v.PendingEvents.OfType<VariableValueChangedDomainEvent>().Single();
+        change.Variable.ShouldBe(v.Id);
+        change.Fab.ShouldBe(v.Fab);
+        change.Name.ShouldBe(v.Name);
+        change.Value.ShouldBe(new VariableValue.NumberValue(82.4));
+        change.ChangedBy.ShouldBe(b.Operator);
+        change.RootIngestedAt.HasValue.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Define_without_an_initial_value_raises_no_value_change()
+    {
+        var v = new VariableBuilder().Build();
+
+        v.PendingEvents.OfType<VariableValueChangedDomainEvent>().ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Define_with_an_initial_value_carries_it()
     {
         var v = new VariableBuilder()
