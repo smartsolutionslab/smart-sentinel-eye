@@ -92,3 +92,7 @@ function newestOf<TRevision extends ChainRevision>(revisions: readonly TRevision
     undefined,
   );
 }
+
+export function hasRevisionIn(chain: { revisions: readonly ChainRevision[] }, state: ChainRevision['state']): boolean {
+  return chain.revisions.some((revision) => revision.state === state);
+}

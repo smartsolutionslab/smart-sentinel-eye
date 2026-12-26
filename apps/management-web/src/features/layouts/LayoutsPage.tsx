@@ -21,7 +21,7 @@ import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
-import { chainView } from '../chainView';
+import { chainView, hasRevisionIn } from '../chainView';
 import { useChainActions } from '../useChainActions';
 import { LayoutEditorDialog, type LayoutEditTarget } from './LayoutEditorDialog';
 
@@ -72,7 +72,7 @@ export function LayoutsPage() {
   } = useChainActions(publishState, archiveState, branchState, revertState);
 
   const chains = data?.chains ?? [];
-  const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
+  const visible = filter === 'All' ? chains : chains.filter((c) => hasRevisionIn(c, filter));
 
   const { track, rowNameRef } = useFocusAfterAction(
     visible.map((chain) => ({ key: chain.layoutIdentifier, revisions: chain.revisions })),
@@ -299,10 +299,6 @@ export function LayoutsPage() {
 
 function revisionOf({ chain, revisionNumber, version }: RevisionTarget) {
   return { layoutIdentifier: chain, revisionNumber, version };
-}
-
-function containsRevisionIn(chain: Layout, state: LayoutRevisionState): boolean {
-  return chain.revisions.some((r) => r.state === state);
 }
 
 // Row summary (T023): the tile count + grid shape replaces the old single
