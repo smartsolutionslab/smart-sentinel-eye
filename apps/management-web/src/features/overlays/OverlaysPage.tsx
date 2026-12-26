@@ -23,7 +23,7 @@ import { StateFilter, labelled } from '../StateFilter';
 import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
 import { chainView } from '../chainView';
-import { latestRefusal } from '../latestRefusal';
+import { useChainActions } from '../useChainActions';
 
 const STATE_FILTERS = labelled<OverlayRevisionState | 'All'>(['All', 'Draft', 'Published', 'Archived']);
 
@@ -63,12 +63,12 @@ export function OverlaysPage() {
   const [branchDraft, branchState] = useBranchDraftOverlayRevisionMutation();
   const [revertRevision, revertState] = useRevertOverlayRevisionMutation();
 
-  const { isLoading: publishing } = publishState;
-  const { isLoading: archiving } = archiveState;
-  const { isLoading: branching } = branchState;
-  const { isLoading: reverting } = revertState;
-
-  const mutationError = latestRefusal(publishState, archiveState, branchState, revertState);
+  const {
+    disabled,
+    archiving,
+    reverting,
+    refusal: mutationError,
+  } = useChainActions(publishState, archiveState, branchState, revertState);
 
   const chains = data?.chains ?? [];
   const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
@@ -132,7 +132,6 @@ export function OverlaysPage() {
           // it is true only when a baseline (`newest`) exists, which is what
           // the "Edit (new draft)" gate itself needs.
           const { live, draft, summarised, fullyArchived } = chainView(chain.revisions);
-          const disabled = publishing || archiving || branching || reverting;
           return (
             <li key={chain.overlayIdentifier} className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3">
               <header className="flex items-center justify-between">
