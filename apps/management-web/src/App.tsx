@@ -121,8 +121,7 @@ function AuthGate() {
   setSessionRenewer(() => {
     const seconds = auth.settings.silentRequestTimeoutInSeconds;
     const used = auth.user?.access_token;
-    // The argument bounds only the refresh-token POST; the discovery fetch before it has no timeout,
-    // so the whole renewal is raced against the same bound.
+    // The library's timeouts are per request, so the whole renewal is raced against one bound.
     const renewal = auth
       .signinSilent({ silentRequestTimeoutInSeconds: seconds })
       .then((user) => user?.access_token)

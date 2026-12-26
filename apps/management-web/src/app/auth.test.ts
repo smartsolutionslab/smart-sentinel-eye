@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { BoundedUserManager } from './boundedUserManager';
 
 vi.stubEnv('VITE_KEYCLOAK_URL', 'http://keycloak.test');
 const { oidcConfig } = await import('./auth');
@@ -50,5 +51,23 @@ describe('The console never disables the library default subject check (spec 303
     const settings = oidcConfig as typeof oidcConfig & { validateSubOnSilentRenew?: boolean };
 
     expect(settings.validateSubOnSilentRenew).not.toBe(false);
+  });
+});
+
+describe('The console bounds its renewals', () => {
+  const { userManager } = oidcConfig;
+
+  it('Signs in with the manager that bounds a whole renewal', () => {
+    expect(userManager).toBeInstanceOf(BoundedUserManager);
+    expect(userManager?.settings.client_id).toBe('management-web');
+  });
+
+  it('Gives up on an unanswered request after ten seconds', () => {
+    expect(userManager?.settings.requestTimeoutInSeconds).toBe(10);
+    expect(userManager?.settings.silentRequestTimeoutInSeconds).toBe(10);
+  });
+
+  it('Leaves the retry to the console, instead of the library repeating it every five seconds', () => {
+    expect(userManager?.settings.maxSilentRenewTimeoutRetries).toBe(0);
   });
 });
