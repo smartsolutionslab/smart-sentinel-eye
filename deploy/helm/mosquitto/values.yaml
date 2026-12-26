@@ -50,6 +50,7 @@ resources:
     cpu: 500m
     # Must hold one full queue per persistent subscriber: max_queued_bytes plus about
     # 0.4 KB per max_queued_messages; both are in src/AppHost/mosquitto/mosquitto.conf.
+    # Keep it at least 64Mi above that file's memory_limit, which does not count all of the process.
     memory: 512Mi
 
 # A plain connect: the image holds no mosquitto_sub, and the broker refuses anonymous clients.

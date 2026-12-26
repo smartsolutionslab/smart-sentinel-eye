@@ -35,8 +35,8 @@ this fragment as unverified.
   the API gateway's edge TLS and is the natural place for this to land
   alongside it.
 - **The production `mosquitto.conf`** the ConfigMap wraps does not exist yet (#3390). It must carry the
-  dev conf's `max_inflight_messages`, `max_queued_messages`, `max_queued_bytes`, `message_size_limit` and
-  `autosave_interval` at the same values, and
+  dev conf's `max_inflight_messages`, `max_queued_messages`, `max_queued_bytes`, `message_size_limit`,
+  `memory_limit` and `autosave_interval` at the same values, and
   `resources.limits.memory` is sized to them. The dev file is not that conf: it has plaintext 1883 and a
   seeded `password_file`.
 
