@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSentinelEye.ServiceDefaults;
 
 namespace SmartSentinelEye.Architecture.Tests;
 
@@ -32,6 +33,12 @@ public class WallClientDeclarationTests
     private const string OneOriginPort = "5180";
     private const string LongLivedCredentialScope = "offline_access";
     private const string WriteScope = "sse.events.write";
+
+    [Fact]
+    public void The_client_the_live_connection_exempts_is_the_declared_wall_client()
+    {
+        Client(AuthenticationDefaults.KioskWallClientId).GetProperty("enabled").GetBoolean().ShouldBeTrue();
+    }
 
     /// <summary>
     /// **The narrowing, and it is the whole reason a second client exists.**

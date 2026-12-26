@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 
 namespace SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
@@ -17,9 +18,11 @@ namespace SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
 /// <c>JwtBearerOptions.OnMessageReceived</c> hook wired in
 /// <c>Program.cs</c> translates query-string to the
 /// <c>Authorization</c> header.
+///
+/// A connection is closed when its token expires, except a wall display's.
 /// </summary>
 [Authorize(Policy = Scope.Sse.Layouts.Read)]
-public sealed class LayoutLifecycleHub : Hub<ILayoutLifecycleClient>
+public sealed class LayoutLifecycleHub(TimeProvider timeProvider) : Hub<ILayoutLifecycleClient>
 {
     public const string Path = "/hubs/layouts";
 
@@ -48,6 +51,28 @@ public sealed class LayoutLifecycleHub : Hub<ILayoutLifecycleClient>
             await Groups.AddToGroupAsync(Context.ConnectionId, FabGroup(fab));
         }
 
+        CloseWhenTokenExpires();
+
         await base.OnConnectedAsync();
+    }
+
+    // SignalR's own close-on-expiry is per endpoint and would also cut the wall displays, which must keep their
+    // live values while the identity provider is down.
+    private void CloseWhenTokenExpires()
+    {
+        var user = Context.User!;
+        if (user.IsWallDisplay() || user.TokenExpiry() is not { } expiry)
+        {
+            return;
+        }
+
+        var context = Context;
+        var remaining = expiry - timeProvider.GetUtcNow();
+        var timer = timeProvider.CreateTimer(
+            _ => context.Abort(),
+            null,
+            remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero,
+            Timeout.InfiniteTimeSpan);
+        context.ConnectionAborted.Register(timer.Dispose);
     }
 }
