@@ -25,7 +25,13 @@ public sealed class ListOverlaysQueryHandler(IOverlayQuerySource overlays)
             return Success(new ListOverlaysResult(Array.Empty<OverlayDto>(), published));
         }
 
-        var all = await overlays.Overlays.ToListAsync(cancellationToken);
+        var chainsQuery = overlays.Overlays;
+        if (query.State is { } requested)
+        {
+            chainsQuery = chainsQuery.Where(overlay => overlay.Revisions.Any(revision => revision.State == requested));
+        }
+
+        var all = await chainsQuery.ToListAsync(cancellationToken);
 
         IReadOnlyList<OverlayDto> chains = all.Select(OverlayMappings.ToOverlayDto).OrderByDescending(dto => dto.CreatedAt).ToList();
 

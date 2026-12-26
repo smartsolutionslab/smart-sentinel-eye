@@ -66,4 +66,22 @@ public class ListOverlaysQueryHandlerTests
         result.Value.Published[0].Name.ShouldBe("Line-Pub");
         _ = draftOnly;
     }
+
+    [Fact]
+    public async Task With_state_Draft_returns_only_chains_with_a_draft_revision()
+    {
+        (var repo, var source) = BuildSource();
+        FakeClock clock = new(FixedMoment);
+        Seed(repo, "Line-Draft", clock);
+        var published = Seed(repo, "Line-Pub", clock);
+        published.Publish(OverlayRevisionNumber.One, OperatorIdentifier.From(Guid.CreateVersion7()), clock);
+
+        ListOverlaysQueryHandler handler = new(source);
+        var result = await handler.HandleAsync(
+            new ListOverlaysQuery(OverlayRevisionState.Draft), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Chains.Select(dto => dto.Name).ShouldBe(["Line-Draft"]);
+        result.Value.Published.ShouldBeEmpty();
+    }
 }
