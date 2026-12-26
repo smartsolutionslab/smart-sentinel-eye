@@ -120,44 +120,11 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
         logger.RemovedMediaMtxPath(path);
     }
 
-    public async Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken)
-    {
-        // GET /v3/config/paths/list is paginated the same way the runtime
-        // /v3/paths/list endpoint is (MediaMTX's internal/api/paginate.go
-        // defaults itemsPerPage to 100, sorted by Name ascending) — it shares
-        // ReadPagesAsync with GetAllPathsHealthAsync, because looping until
-        // pageCount is exhausted matters at the 250-camera target. Filters to
-        // canonical cam-{guid} names so manually-created MediaMTX paths are
-        // left alone.
-        List<MediaMtxPath> paths = [];
-
-        var read = await ReadPagesAsync(
-            "/v3/config/paths/list",
-            payload => AddPageToPaths(payload, paths),
-            cancellationToken);
-
-        switch (read.End)
-        {
-            case PageReadEnd.PageCountUnreadable:
-                logger.MediaMtxConfiguredPathsPageCountUnreadable(read.Page);
-                break;
-            case PageReadEnd.PageCapReached:
-                logger.MediaMtxConfiguredPathsPageCapReached(MaxListPages);
-                break;
-            case PageReadEnd.ItemsUnreadable:
-                logger.MediaMtxConfiguredPathsItemsUnreadable(read.Page);
-                break;
-        }
-
-        return paths;
-    }
-
     public async Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
         CancellationToken cancellationToken)
     {
-        // Shares ReadPagesAsync with ListConfiguredPathsAsync, keeping each
-        // item's `source` verbatim: the repair compares it ordinally with the
-        // database.
+        // Keeps each item's `source` verbatim: the repair compares it ordinally
+        // with the database.
         Dictionary<MediaMtxPath, string> sources = [];
 
         var read = await ReadPagesAsync(

@@ -17,7 +17,7 @@ public class MediaMtxSourceRepairUserInfoLogRedactionTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
 
     [Fact]
     public async Task A_cut_short_source_mediamtx_holds_is_logged_as_the_placeholder()
@@ -25,7 +25,7 @@ public class MediaMtxSourceRepairUserInfoLogRedactionTests
         snapshot.Commit(Path, CommittedSource);
         gateway.Configure(Path, "rtsp://operator:2468#@cam/x");
 
-        await new MediaMtxSourceRepair(logger).RepairAsync(gateway, snapshot, CancellationToken.None);
+        await new MediaMtxSourceRepair(logger, TimeProvider.System).RepairAsync(gateway, snapshot, CancellationToken.None);
 
         logger.Entries.ShouldContain(
             entry => entry.Message == $"Reconciler repaired MediaMTX path {Path} source <unparseable url> -> rtsp://10.0.8.1.");
@@ -38,7 +38,7 @@ public class MediaMtxSourceRepairUserInfoLogRedactionTests
         snapshot.Commit(Path, CommittedSource);
         gateway.Configure(Path, "rtsp://operator:2468#@cam/x");
 
-        await new MediaMtxSourceRepair(logger).RepairAsync(gateway, snapshot, CancellationToken.None);
+        await new MediaMtxSourceRepair(logger, TimeProvider.System).RepairAsync(gateway, snapshot, CancellationToken.None);
 
         gateway.Configured[Path].ShouldBe(CommittedSource);
     }

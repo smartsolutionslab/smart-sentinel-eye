@@ -20,12 +20,12 @@ public class MediaMtxRtspGatewayListReadersCharacterisationTests
     [Theory]
     [InlineData("health", "\"5\"")]
     [InlineData("health", "null")]
-    [InlineData("configured", "\"5\"")]
-    [InlineData("configured", "null")]
+    [InlineData("sources", "\"5\"")]
+    [InlineData("sources", "null")]
     public async Task A_page_count_that_is_not_a_number_still_reads_one_page_without_a_warning(
         string reader, string rawPageCount)
     {
-        var handler = new PagesHandler(_ => Body(rawPageCount, Item($"cam-{Guid.NewGuid()}")));
+        var handler = new PagesHandler(_ => Body(rawPageCount, Item(reader, $"cam-{Guid.NewGuid()}")));
 
         var read = await ReadAsync(reader, handler);
 
@@ -36,13 +36,13 @@ public class MediaMtxRtspGatewayListReadersCharacterisationTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
+    [InlineData("sources")]
     public async Task A_page_of_only_non_canonical_paths_is_not_an_empty_page(string reader)
     {
         var canonical = $"cam-{Guid.NewGuid()}";
         var handler = new PagesHandler(page => page == 0
-            ? Body("2", Item("manual-x"))
-            : Body("2", Item(canonical)));
+            ? Body("2", Item(reader, "manual-x"))
+            : Body("2", Item(reader, canonical)));
 
         var read = await ReadAsync(reader, handler);
 
@@ -52,7 +52,7 @@ public class MediaMtxRtspGatewayListReadersCharacterisationTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
+    [InlineData("sources")]
     public async Task A_zero_page_count_with_an_empty_first_page_reads_one_page(string reader)
     {
         var handler = new PagesHandler(_ => Body("0"));
@@ -72,10 +72,12 @@ public class MediaMtxRtspGatewayListReadersCharacterisationTests
 
         return reader == "health"
             ? (await gateway.GetAllPathsHealthAsync(CancellationToken.None)).Count
-            : (await gateway.ListConfiguredPathsAsync(CancellationToken.None)).Count;
+            : (await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None)).Count;
     }
 
-    private static string Item(string name) => $"{{\"name\":\"{name}\",\"ready\":true}}";
+    private static string Item(string reader, string name) => reader == "health"
+        ? $"{{\"name\":\"{name}\",\"ready\":true}}"
+        : $"{{\"name\":\"{name}\",\"source\":\"rtsp://10.0.8.1/h264\"}}";
 
     private static string Body(string rawPageCount, params string[] items) =>
         $"{{\"pageCount\":{rawPageCount},\"items\":[{string.Join(",", items)}]}}";

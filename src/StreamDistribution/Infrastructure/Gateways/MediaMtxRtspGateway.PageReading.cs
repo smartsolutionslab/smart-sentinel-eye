@@ -193,36 +193,8 @@ public sealed partial class MediaMtxRtspGateway
         return true;
     }
 
-    private static bool AddPageToPaths(JsonElement payload, List<MediaMtxPath> paths)
-    {
-        if (!payload.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-        {
-            return false;
-        }
-
-        foreach (var item in items.EnumerateArray())
-        {
-            EnsureObjectItem(item, "config path");
-
-            if (!item.TryGetProperty("name", out var name) ||
-                name.ValueKind != JsonValueKind.String)
-            {
-                continue;
-            }
-            var raw = name.GetString() ?? string.Empty;
-            if (!MediaMtxPath.IsCanonical(raw))
-            {
-                continue;
-            }
-            paths.Add(MediaMtxPath.From(raw));
-        }
-
-        return items.GetArrayLength() > 0;
-    }
-
     // Spec 409: this read runs every sweep tick, so a persistently cut-short
-    // list would otherwise Warn on every one. Only the source repair's read is
-    // throttled; the startup reconcile's reads run once.
+    // list would otherwise Warn on every one.
     private void WarnOnUnfinishedRead(PageRead read)
     {
         if (read.End == PageReadEnd.Complete)

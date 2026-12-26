@@ -23,12 +23,12 @@ public class MediaMtxSourceRepairLogVolumeTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly MediaMtxSourceRepair repair;
 
     public MediaMtxSourceRepairLogVolumeTests()
     {
-        repair = new MediaMtxSourceRepair(logger);
+        repair = new MediaMtxSourceRepair(logger, TimeProvider.System);
     }
 
     [Fact]

@@ -24,11 +24,6 @@ internal sealed class MediaMtxSourceRepair(ILogger logger, TimeProvider timeProv
 {
     private readonly SourceRepairFailureLog failureLog = new(logger, timeProvider);
 
-    public MediaMtxSourceRepair(ILogger logger)
-        : this(logger, TimeProvider.System)
-    {
-    }
-
     public async Task<int> RepairAsync(
         IRtspGateway gateway,
         IStreamSourceSnapshot snapshot,

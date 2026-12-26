@@ -122,8 +122,8 @@ Its only consumer found in `src/` is AuditObservability: `src/AuditObservability
   - `RemovePathAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:35`).
   - `RepointPathAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:50`).
   - `GetAllPathsHealthAsync` returns health for every reported path in one sweep; a path the server does not report is absent from the result, and a list that cannot be read to its end throws rather than returning a partial result (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:82`).
-  - `ListConfiguredPathsAsync` and `ListConfiguredPathSourcesAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:90`, `src/StreamDistribution/Domain/Stream/IRtspGateway.cs:100`).
-- `RtspPathHealth` is the data record `GetAllPathsHealthAsync` returns: readiness flag, last error text, last frame time and detected `TranscodeMode` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:110`).
+  - `ListConfiguredPathSourcesAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:92`).
+- `RtspPathHealth` is the data record `GetAllPathsHealthAsync` returns: readiness flag, last error text, last frame time and detected `TranscodeMode` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:102`).
 
 No domain services exist in this Domain layer.
 

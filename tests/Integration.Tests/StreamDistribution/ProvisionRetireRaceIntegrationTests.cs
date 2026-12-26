@@ -405,9 +405,6 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(CancellationToken cancellationToken) =>
             inner.GetAllPathsHealthAsync(cancellationToken);
 
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            inner.ListConfiguredPathsAsync(cancellationToken);
-
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(CancellationToken cancellationToken) =>
             inner.ListConfiguredPathSourcesAsync(cancellationToken);
     }

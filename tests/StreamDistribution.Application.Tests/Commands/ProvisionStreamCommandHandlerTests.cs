@@ -265,7 +265,7 @@ public class ProvisionStreamCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(stream.Id);
-        (await gateway.ListConfiguredPathsAsync(CancellationToken.None)).ShouldNotContain(stream.Path);
+        gateway.Paths.ShouldNotContain(stream.Path);
         gateway.RemoveCalls.ShouldBe([stream.Path, stream.Path], "the retire's removal, then the provision's compensation");
         stream.State.ShouldBe(StreamState.Retired);
     }
@@ -300,7 +300,7 @@ public class ProvisionStreamCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(stream.Id);
-        (await gateway.ListConfiguredPathsAsync(CancellationToken.None)).ShouldNotContain(stream.Path);
+        gateway.Paths.ShouldNotContain(stream.Path);
         gateway.RemoveCalls.ShouldBe([stream.Path, stream.Path], "the retire's removal, then the provision's compensation");
         stream.State.ShouldBe(StreamState.Retired);
     }
@@ -348,7 +348,7 @@ public class ProvisionStreamCommandHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         gateway.RemoveCalls.ShouldBeEmpty();
-        (await gateway.ListConfiguredPathsAsync(CancellationToken.None)).ShouldContain(stream.Path);
+        gateway.Paths.ShouldContain(stream.Path);
     }
 
     /// <summary>

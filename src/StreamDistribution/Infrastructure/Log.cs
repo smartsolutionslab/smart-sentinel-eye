@@ -7,26 +7,14 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure;
 [ExcludeFromCodeCoverage]
 internal static partial class Log
 {
-    [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMtxReconciler startup pass failed; continuing without reconcile.")]
-    public static partial void ReconcilerStartupPassFailed(this ILogger logger, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "MediaMtxReconciler shutdown wait did not observe the deferred pass finish within its bound; proceeding with shutdown anyway.")]
-    public static partial void ReconcilerStopWaitDidNotComplete(this ILogger logger);
-
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler removed orphan MediaMTX path {Path}.")]
     public static partial void ReconcilerRemovedOrphanPath(this ILogger logger, MediaMtxPath path);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to remove orphan path {Path}; will retry on next restart.")]
-    public static partial void ReconcilerFailedToRemoveOrphanPath(this ILogger logger, Exception exception, MediaMtxPath path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler re-added missing MediaMTX path {Path} -> {SourceUrl}.")]
     public static partial void ReconcilerReaddedMissingPath(this ILogger logger, MediaMtxPath path, string sourceUrl);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler found MediaMTX path {Path} already registered; it was not re-added.")]
     public static partial void ReconcilerFoundMissingPathAlreadyRegistered(this ILogger logger, MediaMtxPath path);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to re-add missing path {Path}; will retry on next restart.")]
-    public static partial void ReconcilerFailedToReaddMissingPath(this ILogger logger, Exception exception, MediaMtxPath path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciler failed to re-add missing MediaMTX path {Path}; it is retried in 10 minutes, or sooner if its source changes.")]
     public static partial void ReconcilerFailedToReaddMissingPathThisSweep(this ILogger logger, Exception exception, MediaMtxPath path);
@@ -46,12 +34,6 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler removed MediaMTX path {Path} whose earlier removal failed: its stream is not live.")]
     public static partial void ReconcilerRemovedPendingReaddedPath(this ILogger logger, MediaMtxPath path);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sweep removed MediaMTX path {Path}: its stream is retired.")]
-    public static partial void SweepRemovedRetiredPath(this ILogger logger, MediaMtxPath path);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "MediaMtxReconciler startup pass complete. Configured={Configured}, expected={Expected}, removed={Removed}, readded={Readded}.")]
-    public static partial void ReconcilerStartupPassComplete(this ILogger logger, int configured, int expected, int removed, int readded);
-
     [LoggerMessage(Level = LogLevel.Information, Message = "Reconciler repaired MediaMTX path {Path} source {ObservedSource} -> {PersistedSource}.")]
     public static partial void ReconcilerRepairedPathSource(this ILogger logger, MediaMtxPath path, string observedSource, string persistedSource);
 
@@ -63,9 +45,6 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Reconciler skipped MediaMTX path {Path}: path gone (404), its stream was retired during the pass.")]
     public static partial void ReconcilerRepairPathGone(this ILogger logger, MediaMtxPath path);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMtxReconciler source repair after the startup pass failed; the periodic sweep retries.")]
-    public static partial void ReconcilerStartupSourceRepairFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX config path list reported a pageCount that is not a 32-bit integer on page {Page}; the source repair compares only the paths read so far.")]
     public static partial void MediaMtxConfiguredSourcesPageCountUnreadable(this ILogger logger, int page);
@@ -79,20 +58,11 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Debug, Message = "MediaMTX config path list still reports more pages after {PageCap} pages; the source repair compares only the paths read so far, and the Warning repeats at most every 10 minutes.")]
     public static partial void MediaMtxConfiguredSourcesPageCapStillReached(this ILogger logger, int pageCap);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX config path list reported a pageCount that is not a 32-bit integer on page {Page}; the startup reconcile removes orphans only among the paths read so far.")]
-    public static partial void MediaMtxConfiguredPathsPageCountUnreadable(this ILogger logger, int page);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX config path list still reported more pages after {PageCap} pages; the startup reconcile removes orphans only among the paths read so far.")]
-    public static partial void MediaMtxConfiguredPathsPageCapReached(this ILogger logger, int pageCap);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX config path list page {Page} has no items array; the source repair compares only the paths read so far.")]
     public static partial void MediaMtxConfiguredSourcesItemsUnreadable(this ILogger logger, int page);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "MediaMTX config path list still has a page without an items array (page {Page}); the source repair compares only the paths read so far, and the Warning repeats at most every 10 minutes.")]
     public static partial void MediaMtxConfiguredSourcesItemsStillUnreadable(this ILogger logger, int page);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX config path list page {Page} has no items array; the startup reconcile removes orphans only among the paths read so far.")]
-    public static partial void MediaMtxConfiguredPathsItemsUnreadable(this ILogger logger, int page);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMtxSourceRepairSweep pass failed; the next tick retries.")]
     public static partial void SourceRepairSweepFailed(this ILogger logger, Exception exception);

@@ -356,9 +356,6 @@ public class StreamHealthWatcherScopeTests
             return Task.FromResult<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>>(result);
         }
 
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<MediaMtxPath>>([]);
-
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<MediaMtxPath, string>>(new Dictionary<MediaMtxPath, string>());
     }

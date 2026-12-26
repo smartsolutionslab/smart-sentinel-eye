@@ -18,7 +18,7 @@ public class MediaMtxSourceRepairTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
 
     [Fact]
     public async Task A_diverged_source_is_patched_back_to_the_persisted_source()
@@ -185,5 +185,5 @@ public class MediaMtxSourceRepairTests
         logger.Entries.ShouldAllBe(entry => !entry.Message.Contains("SECRET", StringComparison.Ordinal));
     }
 
-    private MediaMtxSourceRepair Pass() => new(logger);
+    private MediaMtxSourceRepair Pass() => new(logger, TimeProvider.System);
 }

@@ -17,10 +17,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 /// #2994 / spec 388. The real <see cref="MediaMtxSourceRepairSweep"/> over real
 /// Postgres (the Aspire fixture) and a MediaMTX stand-in that refuses every PATCH:
 /// the sweep must reuse one repair across its ticks, so the refusal Warns once
-/// and the ticks after it log at Debug. And the startup pass's trailing repair
-/// must report its own failure after the summary rather than throw out of
-/// <see cref="MediaMtxReconciler.ReconcileOnceAsync"/>. Harness copied from
-/// <see cref="MediaMtxReconcilerPassCharacterisationTests"/>.
+/// and the ticks after it log at Debug.
 /// </summary>
 [Collection(AspireCollection.Name)]
 public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture aspire) : IAsyncLifetime
@@ -30,9 +27,6 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
     private const string ReportedSource = "rtsp://10.0.5.9/h264";
     private const string FailureWarning =
         "Reconciler failed to repair MediaMTX path cam-0197a1b2-0000-7000-8000-000000000b01; the next sweep retries.";
-    private const string StartupSummary =
-        "log Information MediaMtxReconciler startup pass complete. Configured=0, expected=0, removed=0, readded=0.";
-
     private static readonly TimeSpan SweepBound = TimeSpan.FromSeconds(30);
 
     public async ValueTask InitializeAsync()
@@ -138,40 +132,6 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
             .ShouldBe(2, "fail, fail (debug), succeed, fail, fail (debug): the success resets the throttle");
     }
 
-    [Fact]
-    public async Task A_failed_repair_list_at_startup_is_logged_as_its_own_failure_after_the_summary()
-    {
-        List<string> events = [];
-        ListFailingGateway gateway = new(new HttpRequestException("list-boom"));
-        using var provider = await BuildProviderAsync(gateway);
-        var reconciler = Reconciler(provider, events);
-
-        await Should.NotThrowAsync(() => reconciler.ReconcileOnceAsync(CancellationToken.None));
-
-        events.TakeLast(2).ShouldBe(
-        [
-            StartupSummary,
-            "log Warning MediaMtxReconciler source repair after the startup pass failed; the periodic sweep retries. [HttpRequestException: list-boom]",
-        ]);
-    }
-
-    [Fact]
-    public async Task A_shutdown_during_the_startup_repair_still_propagates()
-    {
-        List<string> events = [];
-        using CancellationTokenSource shutdown = new();
-        ListFailingGateway gateway = new(new OperationCanceledException(shutdown.Token))
-        {
-            BeforeThrow = shutdown.Cancel,
-        };
-        using var provider = await BuildProviderAsync(gateway);
-        var reconciler = Reconciler(provider, events);
-
-        await Should.ThrowAsync<OperationCanceledException>(() => reconciler.ReconcileOnceAsync(shutdown.Token));
-
-        events.ShouldNotContain(entry => entry.StartsWith("log Warning", StringComparison.Ordinal));
-    }
-
     private static string PathText => $"cam-{Camera}";
 
     private static async Task WaitUntilAsync(Func<bool> condition)
@@ -187,12 +147,6 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
             await Task.Delay(10);
         }
     }
-
-    private static MediaMtxReconciler Reconciler(ServiceProvider provider, List<string> events) =>
-        new(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            new StartedLifetime(),
-            new EventLogger(events));
 
     private async Task SeedAsync()
     {
@@ -266,9 +220,6 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) =>
             throw new NotSupportedException("The source repair never removes a path.");
 
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            throw new NotSupportedException("The sweep never lists the paths alone.");
-
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(
             CancellationToken cancellationToken)
         {
@@ -322,33 +273,20 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
 
         public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             throw new NotSupportedException("The repair has nothing to repoint.");
-
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            throw new NotSupportedException("The sweep never lists the paths alone.");
     }
 
     private sealed class ListFailingGateway(Exception failure) : IRtspGateway
     {
         private int listCalls;
 
-        public Action? BeforeThrow { get; init; }
-
         public IReadOnlyList<bool>? FailsOnCall { get; init; }
 
         public int ListCalls => Volatile.Read(ref listCalls);
-
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken)
-        {
-            IReadOnlyList<MediaMtxPath> none = [];
-
-            return Task.FromResult(none);
-        }
 
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
             CancellationToken cancellationToken)
         {
             var call = Interlocked.Increment(ref listCalls);
-            BeforeThrow?.Invoke();
 
             if (FailsOnCall is { } sequence && call <= sequence.Count && !sequence[call - 1])
             {
@@ -415,27 +353,6 @@ public sealed class MediaMtxSourceRepairLogVolumeIntegrationTests(AspireFixture 
             {
                 entries.Add((logLevel, formatter(state, exception)));
             }
-        }
-    }
-
-    private sealed class EventLogger(List<string> events) : ILogger<MediaMtxReconciler>
-    {
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            var rendered = formatter(state, exception);
-            events.Add(exception is null
-                ? $"log {logLevel} {rendered}"
-                : $"log {logLevel} {rendered} [{exception.GetType().Name}: {exception.Message}]");
         }
     }
 

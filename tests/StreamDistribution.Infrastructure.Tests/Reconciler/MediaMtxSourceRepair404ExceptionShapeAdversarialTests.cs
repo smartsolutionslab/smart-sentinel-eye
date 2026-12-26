@@ -9,9 +9,7 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Reconciler;
 
 /// <summary>
 /// #3013 / spec 402, adversarial pass: which exception shapes reach the
-/// confirmation read, whose cancellation propagates, what the log lines carry,
-/// and two repair instances (the startup reconciler's and the sweep's) seeing
-/// one fault.
+/// confirmation read, whose cancellation propagates and what the log lines carry.
 /// </summary>
 public class MediaMtxSourceRepair404ExceptionShapeAdversarialTests
 {
@@ -24,12 +22,12 @@ public class MediaMtxSourceRepair404ExceptionShapeAdversarialTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly MediaMtxSourceRepair repair;
 
     public MediaMtxSourceRepair404ExceptionShapeAdversarialTests()
     {
-        repair = new MediaMtxSourceRepair(logger);
+        repair = new MediaMtxSourceRepair(logger, TimeProvider.System);
     }
 
     [Theory]
@@ -163,25 +161,6 @@ public class MediaMtxSourceRepair404ExceptionShapeAdversarialTests
         entry.Level.ShouldBe(LogLevel.Debug);
         entry.Message.ShouldBe($"Reconciler skipped MediaMTX path {PathA}: path gone (404), its stream was retired during the pass.");
         entry.Exception.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task The_startup_reconcilers_repair_and_the_sweeps_each_warn_once_for_one_persistent_live_404()
-    {
-        Diverge(PathA);
-        gateway.FailPatchesFor(PathA, Refusal(HttpStatusCode.NotFound));
-        MediaMtxSourceRepair startup = new(logger);
-
-        await Task.WhenAll(
-            startup.RepairAsync(gateway, snapshot, CancellationToken.None),
-            repair.RepairAsync(gateway, snapshot, CancellationToken.None));
-        for (var pass = 0; pass < 3; pass++)
-        {
-            await repair.RepairAsync(gateway, snapshot, CancellationToken.None);
-        }
-
-        logger.Entries.Count(entry => entry.Level == LogLevel.Warning)
-            .ShouldBe(2, "each instance owns its own failure log, so a boot sees the fault twice and the sweep never again");
     }
 
     private static Exception Shape(string shape) => shape switch

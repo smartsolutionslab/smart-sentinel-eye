@@ -10,8 +10,8 @@ namespace SmartSentinelEye.StreamDistribution.Domain.Stream;
 /// in, rather than by referencing the other context's type.
 ///
 /// <para>
-/// Persisted on the aggregate so <c>MediaMtxReconciler</c> can re-create a
-/// missing MediaMTX path on startup. Without it the reconciler knows a path's
+/// Persisted on the aggregate so the reconciling sweep can re-create a
+/// missing MediaMTX path. Without it the sweep knows a path's
 /// <em>name</em> (<c>cam-{guid}</c>) but not what to point it at, so a MediaMTX
 /// restart left every stream 404ing on WHEP open until a CameraRegistered
 /// redelivery happened to re-provision it.

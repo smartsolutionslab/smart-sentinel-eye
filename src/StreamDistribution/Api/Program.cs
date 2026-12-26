@@ -25,7 +25,7 @@ var whepAuthorizeWindow =
 // classification split below), sized only against the two WHEP test
 // classes' own direct call counts (AppHost.cs's accounting comment). It was
 // never sized against ITS OWN consumers — the 2-second health sweep
-// (StreamHealthWatcher), MediaMtxReconciler's startup pass, and every
+// (StreamHealthWatcher), the reconciling sweep, and every
 // StreamDistribution integration test's own fixture resets/add/list/delete
 // calls, all landing in one fixed window keyed by this one test host
 // address. Under CI load that total exceeds a 50/10s ceiling; MediaMTX

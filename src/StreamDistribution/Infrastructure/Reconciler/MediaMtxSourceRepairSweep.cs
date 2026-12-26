@@ -11,14 +11,12 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Persistence;
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 
 /// <summary>
-/// Runs <see cref="MediaMtxSourceRepair"/>, then re-adds a live
-/// stream's missing path and removes a retired stream's leftover one
-/// (<see cref="MediaMtxMissingPathReadd"/>) every
-/// <see cref="MediaMtxSourceRepairOptions.Interval"/>. The startup pass covers
-/// t=0, so the first sweep is one interval after the application started — and
-/// never before it: since ADR-0171 every gateway call authorizes through this
-/// host's own listener, which is not bound until
-/// <see cref="IHostApplicationLifetime.ApplicationStarted"/>.
+/// Brings MediaMTX back in line with the database: repoints a diverged path
+/// (<see cref="MediaMtxSourceRepair"/>), then re-adds missing paths and removes
+/// orphaned ones (<see cref="MediaMtxMissingPathReadd"/>). Runs as soon as the
+/// application has started and then every
+/// <see cref="MediaMtxSourceRepairOptions.Interval"/> — never earlier, because
+/// every gateway call authorizes through this host's own listener (ADR-0171).
 /// </summary>
 public sealed class MediaMtxSourceRepairSweep(
     IServiceScopeFactory scopeFactory,
@@ -38,10 +36,11 @@ public sealed class MediaMtxSourceRepairSweep(
             await WaitForApplicationStartedAsync(stoppingToken);
 
             using PeriodicTimer timer = new(options.Value.Interval, timeProvider);
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            do
             {
                 await RunPassAsync(stoppingToken);
             }
+            while (await timer.WaitForNextTickAsync(stoppingToken));
         }
         catch (OperationCanceledException)
         {

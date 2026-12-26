@@ -17,12 +17,12 @@ public class MediaMtxSourceRepairTransportErrorOutcomeTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly MediaMtxSourceRepair repair;
 
     public MediaMtxSourceRepairTransportErrorOutcomeTests()
     {
-        repair = new MediaMtxSourceRepair(logger);
+        repair = new MediaMtxSourceRepair(logger, TimeProvider.System);
         snapshot.Commit(PathA, "rtsp://10.0.8.1/h264");
         gateway.Configure(PathA, "rtsp://10.0.8.2/h264");
     }

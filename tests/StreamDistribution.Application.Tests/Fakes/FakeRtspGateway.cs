@@ -10,6 +10,9 @@ namespace SmartSentinelEye.StreamDistribution.Application.Tests.Fakes;
 public sealed class FakeRtspGateway : IRtspGateway
 {
     private readonly Dictionary<MediaMtxPath, RtspPathHealth> paths = [];
+
+    public IReadOnlyCollection<MediaMtxPath> Paths => paths.Keys;
+
     public List<(MediaMtxPath Path, string Source)> AddCalls { get; } = [];
     public List<MediaMtxPath> RemoveCalls { get; } = [];
     public Action<MediaMtxPath, string> OnAddPath { get; set; } = (_, _) => { };
@@ -71,9 +74,6 @@ public sealed class FakeRtspGateway : IRtspGateway
     public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>>(
             new Dictionary<MediaMtxPath, RtspPathHealth>(paths));
-
-    public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<MediaMtxPath>>(paths.Keys.ToArray());
 
     public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<MediaMtxPath, string>>(new Dictionary<MediaMtxPath, string>());

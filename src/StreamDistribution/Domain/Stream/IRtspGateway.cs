@@ -82,14 +82,6 @@ public interface IRtspGateway
     Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Lists every configured MediaMtx path name. Used by the startup
-    /// reconciler to find orphans (paths in MediaMTX that no longer back
-    /// a DB stream — e.g. left over after a manual MediaMTX restart, or a
-    /// stream that was deleted while MediaMTX was down).
-    /// </summary>
-    Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken);
-
-    /// <summary>
     /// Lists the configured <c>source</c> of every canonical path
     /// (<c>GET /v3/config/paths/list</c>), verbatim. The value is MediaMTX's own
     /// vocabulary (<c>publisher</c>, <c>rtsp://…</c>), not necessarily a

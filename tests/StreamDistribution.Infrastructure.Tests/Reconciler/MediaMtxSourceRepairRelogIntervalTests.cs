@@ -18,7 +18,7 @@ public class MediaMtxSourceRepairRelogIntervalTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly ManualTimeProvider clock = new(DateTimeOffset.Parse("2026-10-16T08:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
     private readonly MediaMtxSourceRepair repair;
 

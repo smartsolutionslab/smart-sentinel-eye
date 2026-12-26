@@ -127,11 +127,11 @@ public class MediaMtxRtspGatewayReasonPhraseTests
     }
 
     [Fact]
-    public async Task A_refused_configured_paths_page_carries_no_reason_phrase()
+    public async Task A_refused_configured_sources_page_carries_no_reason_phrase()
     {
         var stub = StubMediaMtx.Answering(HttpMethod.Get, "/v3/config/paths/list", HttpStatusCode.InternalServerError);
 
-        var failure = await Refused(stub, gateway => gateway.ListConfiguredPathsAsync(CancellationToken.None));
+        var failure = await Refused(stub, gateway => gateway.ListConfiguredPathSourcesAsync(CancellationToken.None));
 
         ShouldCarryNoReasonPhrase(failure, HttpStatusCode.InternalServerError);
     }

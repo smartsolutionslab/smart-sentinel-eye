@@ -23,7 +23,7 @@ public class MediaMtxMissingPathReaddTests
     private readonly List<string> calls = [];
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly ManualTimeProvider time = new(DateTimeOffset.Parse("2026-12-10T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
     private readonly MediaMtxMissingPathReadd readd;
 
@@ -97,17 +97,16 @@ public class MediaMtxMissingPathReaddTests
     }
 
     [Fact]
-    public async Task The_pass_never_patches_and_never_removes_a_path_it_did_not_add()
+    public async Task The_pass_never_patches_and_never_removes_a_live_streams_path()
     {
         snapshot.Commit(PathA, SourceA);
         gateway.MarkPresent(PathA);
-        gateway.MarkPresent(PathB);
 
         await Pass();
 
         gateway.Removed.ShouldBeEmpty();
         gateway.Patches.ShouldBeEmpty();
-        gateway.Present.ShouldContain(PathB);
+        gateway.Present.ShouldContain(PathA);
     }
 
     [Fact]

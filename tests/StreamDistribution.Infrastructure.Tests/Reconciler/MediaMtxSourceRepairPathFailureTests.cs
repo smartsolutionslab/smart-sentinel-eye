@@ -20,7 +20,7 @@ public class MediaMtxSourceRepairPathFailureTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
 
     public static TheoryData<Exception> NonHttpPatchFailures =>
     [
@@ -95,5 +95,5 @@ public class MediaMtxSourceRepairPathFailureTests
         warnings[0].Message.ShouldNotContain("h264", Case.Insensitive, "a full URL never reaches the log; the origin does");
     }
 
-    private MediaMtxSourceRepair Pass() => new(logger);
+    private MediaMtxSourceRepair Pass() => new(logger, TimeProvider.System);
 }
