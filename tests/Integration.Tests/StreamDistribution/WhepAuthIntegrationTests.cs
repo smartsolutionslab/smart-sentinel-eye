@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Builders.StreamDistribution;
 using SmartSentinelEye.Integration.Tests.Fixtures;
+using SmartSentinelEye.StreamDistribution.Domain.Stream;
 
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 
@@ -207,6 +208,49 @@ public sealed class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifet
             new AuthorizeStreamBodyBuilder().WithToken(munichToken).WithPath($"cam-{camera}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// The row stays after a retire, so the refusal does not depend on the
+    /// MediaMTX path being gone.
+    /// </summary>
+    [Fact]
+    public async Task Authorize_for_a_retired_stream_in_the_callers_own_fab_returns_403()
+    {
+        var camera = await RegisterCameraInMunichAsync();
+        await WaitForStreamAsync(camera);
+        await RetireAsync(camera);
+
+        var munichToken = await aspire.GetAccessTokenAsync(MunichOperator, OperatorPassword);
+
+        var response = await aspire.StreamDistribution.PostAsJsonAsync(
+            "/streams/authorize",
+            new AuthorizeStreamBodyBuilder().WithToken(munichToken).WithPath($"cam-{camera}").Build());
+
+        await AssertStatusAndTitleAsync(response, HttpStatusCode.Forbidden, "WHEP_STREAM_RETIRED");
+    }
+
+    private async Task RetireAsync(Guid camera)
+    {
+        using var cameras = await aspire.CreateAdminClientAsync("camera-catalog");
+        (await cameras.PostAsync($"/cameras/{camera}/retire", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var cameraIdentifier = CameraIdentifier.From(camera);
+        var deadline = DateTime.UtcNow + ProvisionTimeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            await using var context = await aspire.CreateStreamDistributionDbContextAsync();
+            if (await context.Streams.AsNoTracking().AnyAsync(
+                    row => row.Camera == cameraIdentifier && row.State == StreamState.Retired))
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        throw new TimeoutException(
+            $"Stream for camera {camera} did not reach Retired within {ProvisionTimeout.TotalSeconds:F0}s.");
     }
 
     private async Task<Guid> RegisterCameraInMunichAsync()

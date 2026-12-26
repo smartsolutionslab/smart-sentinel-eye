@@ -138,6 +138,12 @@ public sealed class AuthorizeWhepCommandHandler(
             return Option<AuthorizeWhepError>.Some(AuthorizeWhepFailures.StreamUnavailable());
         }
 
+        // The path should already be gone; this covers one that outlived the retire (ADR-0199).
+        if (stream.HasValue && stream.Value.State == StreamState.Retired)
+        {
+            return Option<AuthorizeWhepError>.Some(AuthorizeWhepFailures.StreamRetired());
+        }
+
         return Option<AuthorizeWhepError>.None;
     }
 

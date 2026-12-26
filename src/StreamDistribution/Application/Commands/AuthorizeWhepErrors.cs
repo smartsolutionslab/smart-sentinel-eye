@@ -29,6 +29,16 @@ public abstract record AuthorizeWhepError(string Code, string Message, HttpStatu
             HttpStatusCode.Forbidden);
 
     /// <summary>
+    /// ADR-0199. <c>403</c> and never <c>401</c>: retirement is terminal, so no
+    /// credential makes this stream watchable again.
+    /// </summary>
+    public sealed record StreamRetired()
+        : AuthorizeWhepError(
+            "WHEP_STREAM_RETIRED",
+            "The requested stream is retired; cannot open a WHEP session.",
+            HttpStatusCode.Forbidden);
+
+    /// <summary>
     /// ADR-0161. The caller's token does not name the stream's fab (or the
     /// stream has none attributed yet — ADR-0116: a null-fab stream is
     /// visible to nobody). Distinct from <see cref="Forbidden"/>, whose
@@ -109,6 +119,9 @@ public static class AuthorizeWhepFailures
 
     public static AuthorizeWhepError StreamUnavailable() =>
         new AuthorizeWhepError.StreamUnavailable();
+
+    public static AuthorizeWhepError StreamRetired() =>
+        new AuthorizeWhepError.StreamRetired();
 
     public static AuthorizeWhepError FabNotAuthorized() =>
         new AuthorizeWhepError.FabNotAuthorized();

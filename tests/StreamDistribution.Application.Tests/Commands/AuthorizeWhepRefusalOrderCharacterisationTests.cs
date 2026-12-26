@@ -354,6 +354,40 @@ public class AuthorizeWhepRefusalOrderCharacterisationTests
     }
 
     [Fact]
+    public async Task A_retired_stream_in_the_callers_fab_is_refused_with_403_and_nothing_is_logged()
+    {
+        var harness = await new Harness()
+            .HoldingFabs("subject-a", "munich")
+            .WithStreamAsync(ARetiredStream("munich"));
+
+        var result = await harness.ReadAsync();
+
+        AssertRefused(
+            result,
+            "WHEP_STREAM_RETIRED",
+            "The requested stream is retired; cannot open a WHEP session.",
+            HttpStatusCode.Forbidden);
+        harness.Calls.ShouldBe(["validate", "lookup-path"]);
+        harness.Logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_retired_stream_in_another_fab_answers_the_fab_refusal_and_not_the_retired_one()
+    {
+        var harness = await new Harness()
+            .HoldingFabs("subject-a", "munich")
+            .WithStreamAsync(ARetiredStream("dresden"));
+
+        var result = await harness.ReadAsync();
+
+        AssertRefused(
+            result,
+            "WHEP_FAB_NOT_AUTHORIZED",
+            "Bearer token does not grant access to this stream's fab.",
+            HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task An_unregistered_path_with_a_valid_token_is_admitted_with_the_path_after_both_calls()
     {
         var harness = new Harness().HoldingFabs("subject-a", "munich");
@@ -405,6 +439,14 @@ public class AuthorizeWhepRefusalOrderCharacterisationTests
         stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(Moment));
         stream.ReportDegraded(StreamError.From("degraded-7"), new FixedClock(Moment.AddSeconds(15)));
         stream.ReportOffline(StreamError.From("offline-7"), new FixedClock(Moment.AddMinutes(5)));
+        return stream;
+    }
+
+    private static Domain.Stream.Stream ARetiredStream(string fab)
+    {
+        var stream = AStream(fab);
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(Moment));
+        stream.Retire(new FixedClock(Moment.AddSeconds(15)));
         return stream;
     }
 }
