@@ -423,11 +423,8 @@ jobs:
         # measures the runner, and that number would later be quoted as if it
         # measured this code.
         #
-        # Disruptive — restarting a resource through Aspire fails outright on
-        # the runner ("Failed to stop resource"), and a test that goes red on a
-        # platform limitation rather than a defect teaches people to ignore red
-        # CI. The cost is real: SC-002 has no CI coverage and is verified by
-        # hand instead (specs/020-durable-ingest-ack/verification.md).
+        # Disruptive — stops and restarts resources every other test needs.
+        # disruptive-tests.yml runs it nightly.
         #
         # Maintenance — a sweep that operates on a long-lived run-mode stack it
         # did not start (#2004). It refuses without one, so in CI it would be a
