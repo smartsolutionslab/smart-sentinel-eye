@@ -46,9 +46,9 @@ internal static class WebApplications
     // behind that shadows the real install.
     internal static void AddWebApplications(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ProjectResource> apiGateway,
+        IResourceBuilder<DotnetProjectResource> apiGateway,
         IResourceBuilder<KeycloakResource> keycloak,
-        IResourceBuilder<ProjectResource> layoutComposition,
+        IResourceBuilder<DotnetProjectResource> layoutComposition,
         IResourceBuilder<ContainerResource> mediamtx)
     {
         var camerasRemote = builder.AddCamerasRemote(apiGateway);
@@ -114,14 +114,14 @@ internal static class WebApplications
     // serves no page. Only the run-mode stack calls this, so the integration fixture's gateway keeps its dynamic port and its
     // "no accidental catch-all" 404.
     internal static void WithOneOriginUi(
-        this IResourceBuilder<ProjectResource> apiGateway,
+        this IResourceBuilder<DotnetProjectResource> apiGateway,
         IResourceBuilder<JavaScriptAppResource> shell,
         IResourceBuilder<JavaScriptAppResource> camerasRemote,
         IResourceBuilder<JavaScriptAppResource> eventIngestionRemote,
         IResourceBuilder<JavaScriptAppResource> kioskWeb,
         IResourceBuilder<JavaScriptAppResource> kioskWall,
         IResourceBuilder<KeycloakResource> keycloak,
-        IResourceBuilder<ProjectResource> layoutComposition,
+        IResourceBuilder<DotnetProjectResource> layoutComposition,
         IResourceBuilder<ContainerResource> mediamtx)
     {
         apiGateway
@@ -146,7 +146,7 @@ internal static class WebApplications
     // Declared before management-web so the shell can read its endpoint.
     private static IResourceBuilder<JavaScriptAppResource> AddCamerasRemote(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ProjectResource> apiGateway)
+        IResourceBuilder<DotnetProjectResource> apiGateway)
     {
         return builder.AddJavaScriptApp("management-cameras", "../../apps/management-cameras", "dev")
             .WithNpm(install: false)
@@ -161,7 +161,7 @@ internal static class WebApplications
     // reasoning, same fixed unproxied port (the next free one after 5176).
     private static IResourceBuilder<JavaScriptAppResource> AddEventIngestionRemote(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ProjectResource> apiGateway)
+        IResourceBuilder<DotnetProjectResource> apiGateway)
     {
         return builder
             .AddJavaScriptApp("management-event-ingestion", "../../apps/management-event-ingestion", "dev")
@@ -172,14 +172,14 @@ internal static class WebApplications
     }
 
     // The path is LayoutLifecycleHub.Path; the AppHost references no bounded context, so it is repeated here.
-    private static ReferenceExpression LayoutHubUrl(IResourceBuilder<ProjectResource> layoutComposition) =>
+    private static ReferenceExpression LayoutHubUrl(IResourceBuilder<DotnetProjectResource> layoutComposition) =>
         ReferenceExpression.Create($"{layoutComposition.GetEndpoint("http")}/hubs/layouts");
 
     private static IResourceBuilder<JavaScriptAppResource> AddKioskWeb(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ProjectResource> apiGateway,
+        IResourceBuilder<DotnetProjectResource> apiGateway,
         IResourceBuilder<KeycloakResource> keycloak,
-        IResourceBuilder<ProjectResource> layoutComposition)
+        IResourceBuilder<DotnetProjectResource> layoutComposition)
     {
         return builder.AddJavaScriptApp("kiosk-web", "../../apps/kiosk-web", "dev")
             .WithNpm(install: false)
@@ -208,9 +208,9 @@ internal static class WebApplications
     // described. Without it, wall mode would be a code path nothing runs.
     private static IResourceBuilder<JavaScriptAppResource> AddKioskWall(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ProjectResource> apiGateway,
+        IResourceBuilder<DotnetProjectResource> apiGateway,
         IResourceBuilder<KeycloakResource> keycloak,
-        IResourceBuilder<ProjectResource> layoutComposition)
+        IResourceBuilder<DotnetProjectResource> layoutComposition)
     {
         return builder.AddJavaScriptApp("kiosk-wall", "../../apps/kiosk-web", "dev")
             .WithNpm(install: false)

@@ -73,7 +73,7 @@ internal static class IntegrationLaneOverrides
     // aggregate test-suite volume and needs no integration-lane-specific
     // ceiling the way the `whep` partition does.
     internal static void WithIntegrationLaneWhepCeiling(
-        this IResourceBuilder<ProjectResource> streamDistribution,
+        this IResourceBuilder<DotnetProjectResource> streamDistribution,
         bool isE2ETests)
     {
         if (isE2ETests)
@@ -91,7 +91,7 @@ internal static class IntegrationLaneOverrides
     // interval PeriodicTimer accepts (~49.7 days): any finite interval shorter than a
     // shard can tick inside the spec 099 outage windows and flake those tests.
     internal static void WithIntegrationLaneSourceRepairInterval(
-        this IResourceBuilder<ProjectResource> streamDistribution,
+        this IResourceBuilder<DotnetProjectResource> streamDistribution,
         bool isE2ETests)
     {
         if (isE2ETests)
@@ -101,8 +101,8 @@ internal static class IntegrationLaneOverrides
     }
 
     internal static void WithIntegrationLaneTuning(
-        this IResourceBuilder<ProjectResource> auditObservability,
-        IResourceBuilder<ProjectResource> eventIngestion,
+        this IResourceBuilder<DotnetProjectResource> auditObservability,
+        IResourceBuilder<DotnetProjectResource> eventIngestion,
         bool isE2ETests)
     {
         if (isE2ETests)

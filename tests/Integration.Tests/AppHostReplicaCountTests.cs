@@ -104,11 +104,8 @@ public class AppHostReplicaCountTests
         var builder = DistributedApplication.CreateBuilder([]);
         var projectPath = SyntheticProjectPath();
 
-        // The AppHost composes its services with AddProject, so the witness must too.
-#pragma warning disable CS0618
-        builder.AddProject("synthetic-single", projectPath);
-        builder.AddProject("synthetic-doubled", projectPath).WithReplicas(2);
-#pragma warning restore CS0618
+        builder.AddDotnetProject("synthetic-single", projectPath);
+        builder.AddDotnetProject("synthetic-doubled", projectPath).WithReplicas(2);
 
         var aboveOneInstance = ResourcesAboveOneInstance([.. builder.Resources]);
 
@@ -170,7 +167,7 @@ public class AppHostReplicaCountTests
     }
 
     /// <summary>
-    /// A real project file, so the path-string <c>AddProject</c> overload has
+    /// A real project file, so the path-string <c>AddDotnetProject</c> overload has
     /// something to point at; the witness never builds or starts it. Built
     /// with <see cref="System.IO.Path.Combine(string[])"/>, not a literal
     /// separator — green on Windows and red on Linux CI otherwise.

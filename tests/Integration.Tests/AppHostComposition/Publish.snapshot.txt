@@ -133,27 +133,31 @@ resource storage : AzureStorageResource
 resource blobs : AzureBlobStorageResource
   [0] ResourceIconAnnotation { IconName="DocumentMultiple", IconVariant=Filled }
   [1] HealthCheckAnnotation { Key="blobs_check" }
-resource migrations : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=null }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_MigrationRunner { ProjectPath="<repo>/src/MigrationRunner/SmartSentinelEye.MigrationRunner.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+resource migrations : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/MigrationRunner", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=null }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/MigrationRunner/SmartSentinelEye.MigrationRunner.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
   [13] EnvironmentCallbackAnnotation {  }
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
-  [17] ResourceRelationshipAnnotation { Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), Type="Reference" }
-  [18] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
+  [15] DotnetProgramPublishingAnnotation {  }
+  [16] PipelineStepAnnotation {  }
+  [17] ContainerBuildOptionsCallbackAnnotation {  }
+  [18] PipelineConfigurationAnnotation {  }
+  [19] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [20] CommandLineArgsCallbackAnnotation {  }
+  [21] ResourceRelationshipAnnotation { Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), Type="Reference" }
+  [22] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__camera-catalog-db={camera-catalog-db.connectionString}
       env ConnectionStrings__camera_catalog_db={camera-catalog-db.connectionString}
       env CAMERA_CATALOG_DB_HOST={postgres.bindings.tcp.host}
@@ -163,8 +167,8 @@ resource migrations : ProjectResource
       env CAMERA_CATALOG_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/camera-catalog-db
       env CAMERA_CATALOG_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/camera-catalog-db
       env CAMERA_CATALOG_DB_DATABASENAME=camera-catalog-db
-  [19] ResourceRelationshipAnnotation { Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__stream-distribution-db={stream-distribution-db.connectionString}
       env ConnectionStrings__stream_distribution_db={stream-distribution-db.connectionString}
       env STREAM_DISTRIBUTION_DB_HOST={postgres.bindings.tcp.host}
@@ -174,8 +178,8 @@ resource migrations : ProjectResource
       env STREAM_DISTRIBUTION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/stream-distribution-db
       env STREAM_DISTRIBUTION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/stream-distribution-db
       env STREAM_DISTRIBUTION_DB_DATABASENAME=stream-distribution-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:layout-composition-db({layout-composition-db.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:layout-composition-db({layout-composition-db.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__layout-composition-db={layout-composition-db.connectionString}
       env ConnectionStrings__layout_composition_db={layout-composition-db.connectionString}
       env LAYOUT_COMPOSITION_DB_HOST={postgres.bindings.tcp.host}
@@ -185,8 +189,8 @@ resource migrations : ProjectResource
       env LAYOUT_COMPOSITION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/layout-composition-db
       env LAYOUT_COMPOSITION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/layout-composition-db
       env LAYOUT_COMPOSITION_DB_DATABASENAME=layout-composition-db
-  [23] ResourceRelationshipAnnotation { Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), Type="Reference" }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] ResourceRelationshipAnnotation { Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), Type="Reference" }
+  [28] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__overlay-designer-db={overlay-designer-db.connectionString}
       env ConnectionStrings__overlay_designer_db={overlay-designer-db.connectionString}
       env OVERLAY_DESIGNER_DB_HOST={postgres.bindings.tcp.host}
@@ -196,8 +200,8 @@ resource migrations : ProjectResource
       env OVERLAY_DESIGNER_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/overlay-designer-db
       env OVERLAY_DESIGNER_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/overlay-designer-db
       env OVERLAY_DESIGNER_DB_DATABASENAME=overlay-designer-db
-  [25] ResourceRelationshipAnnotation { Resource=resource:system-variables-db({system-variables-db.connectionString}), Type="Reference" }
-  [26] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:system-variables-db({system-variables-db.connectionString}), Type="Reference" }
+  [30] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__system-variables-db={system-variables-db.connectionString}
       env ConnectionStrings__system_variables_db={system-variables-db.connectionString}
       env SYSTEM_VARIABLES_DB_HOST={postgres.bindings.tcp.host}
@@ -207,8 +211,8 @@ resource migrations : ProjectResource
       env SYSTEM_VARIABLES_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/system-variables-db
       env SYSTEM_VARIABLES_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/system-variables-db
       env SYSTEM_VARIABLES_DB_DATABASENAME=system-variables-db
-  [27] ResourceRelationshipAnnotation { Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), Type="Reference" }
-  [28] EnvironmentCallbackAnnotation {  }
+  [31] ResourceRelationshipAnnotation { Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), Type="Reference" }
+  [32] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__event-ingestion-db={event-ingestion-db.connectionString}
       env ConnectionStrings__event_ingestion_db={event-ingestion-db.connectionString}
       env EVENT_INGESTION_DB_HOST={postgres.bindings.tcp.host}
@@ -218,8 +222,8 @@ resource migrations : ProjectResource
       env EVENT_INGESTION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/event-ingestion-db
       env EVENT_INGESTION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/event-ingestion-db
       env EVENT_INGESTION_DB_DATABASENAME=event-ingestion-db
-  [29] ResourceRelationshipAnnotation { Resource=resource:automation-db({automation-db.connectionString}), Type="Reference" }
-  [30] EnvironmentCallbackAnnotation {  }
+  [33] ResourceRelationshipAnnotation { Resource=resource:automation-db({automation-db.connectionString}), Type="Reference" }
+  [34] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__automation-db={automation-db.connectionString}
       env ConnectionStrings__automation_db={automation-db.connectionString}
       env AUTOMATION_DB_HOST={postgres.bindings.tcp.host}
@@ -229,8 +233,8 @@ resource migrations : ProjectResource
       env AUTOMATION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/automation-db
       env AUTOMATION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/automation-db
       env AUTOMATION_DB_DATABASENAME=automation-db
-  [31] ResourceRelationshipAnnotation { Resource=resource:identity-db({identity-db.connectionString}), Type="Reference" }
-  [32] EnvironmentCallbackAnnotation {  }
+  [35] ResourceRelationshipAnnotation { Resource=resource:identity-db({identity-db.connectionString}), Type="Reference" }
+  [36] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__identity-db={identity-db.connectionString}
       env ConnectionStrings__identity_db={identity-db.connectionString}
       env IDENTITY_DB_HOST={postgres.bindings.tcp.host}
@@ -240,8 +244,8 @@ resource migrations : ProjectResource
       env IDENTITY_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/identity-db
       env IDENTITY_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/identity-db
       env IDENTITY_DB_DATABASENAME=identity-db
-  [33] ResourceRelationshipAnnotation { Resource=resource:audit-db({audit-db.connectionString}), Type="Reference" }
-  [34] EnvironmentCallbackAnnotation {  }
+  [37] ResourceRelationshipAnnotation { Resource=resource:audit-db({audit-db.connectionString}), Type="Reference" }
+  [38] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__audit-db={audit-db.connectionString}
       env ConnectionStrings__audit_db={audit-db.connectionString}
       env AUDIT_DB_HOST={postgres.bindings.tcp.host}
@@ -251,74 +255,78 @@ resource migrations : ProjectResource
       env AUDIT_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/audit-db
       env AUDIT_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/audit-db
       env AUDIT_DB_DATABASENAME=audit-db
-  [35] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [36] ResourceRelationshipAnnotation { Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), Type="WaitFor" }
-  [37] WaitAnnotation { ExitCode=0, Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [38] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [39] ResourceRelationshipAnnotation { Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), Type="WaitFor" }
-  [40] WaitAnnotation { ExitCode=0, Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [41] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [42] ResourceRelationshipAnnotation { Resource=resource:layout-composition-db({layout-composition-db.connectionString}), Type="WaitFor" }
-  [43] WaitAnnotation { ExitCode=0, Resource=resource:layout-composition-db({layout-composition-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [44] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [45] ResourceRelationshipAnnotation { Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), Type="WaitFor" }
-  [46] WaitAnnotation { ExitCode=0, Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [47] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [48] ResourceRelationshipAnnotation { Resource=resource:system-variables-db({system-variables-db.connectionString}), Type="WaitFor" }
-  [49] WaitAnnotation { ExitCode=0, Resource=resource:system-variables-db({system-variables-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [50] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [51] ResourceRelationshipAnnotation { Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), Type="WaitFor" }
-  [52] WaitAnnotation { ExitCode=0, Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [53] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [54] ResourceRelationshipAnnotation { Resource=resource:automation-db({automation-db.connectionString}), Type="WaitFor" }
-  [55] WaitAnnotation { ExitCode=0, Resource=resource:automation-db({automation-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [56] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [57] ResourceRelationshipAnnotation { Resource=resource:identity-db({identity-db.connectionString}), Type="WaitFor" }
-  [58] WaitAnnotation { ExitCode=0, Resource=resource:identity-db({identity-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [59] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [60] ResourceRelationshipAnnotation { Resource=resource:audit-db({audit-db.connectionString}), Type="WaitFor" }
-  [61] WaitAnnotation { ExitCode=0, Resource=resource:audit-db({audit-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [62] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [63] EnvironmentCallbackAnnotation {  }
+  [39] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [40] ResourceRelationshipAnnotation { Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), Type="WaitFor" }
+  [41] WaitAnnotation { ExitCode=0, Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [42] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [43] ResourceRelationshipAnnotation { Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), Type="WaitFor" }
+  [44] WaitAnnotation { ExitCode=0, Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [45] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [46] ResourceRelationshipAnnotation { Resource=resource:layout-composition-db({layout-composition-db.connectionString}), Type="WaitFor" }
+  [47] WaitAnnotation { ExitCode=0, Resource=resource:layout-composition-db({layout-composition-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [48] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [49] ResourceRelationshipAnnotation { Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), Type="WaitFor" }
+  [50] WaitAnnotation { ExitCode=0, Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [51] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [52] ResourceRelationshipAnnotation { Resource=resource:system-variables-db({system-variables-db.connectionString}), Type="WaitFor" }
+  [53] WaitAnnotation { ExitCode=0, Resource=resource:system-variables-db({system-variables-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [54] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [55] ResourceRelationshipAnnotation { Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), Type="WaitFor" }
+  [56] WaitAnnotation { ExitCode=0, Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [57] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [58] ResourceRelationshipAnnotation { Resource=resource:automation-db({automation-db.connectionString}), Type="WaitFor" }
+  [59] WaitAnnotation { ExitCode=0, Resource=resource:automation-db({automation-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [60] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [61] ResourceRelationshipAnnotation { Resource=resource:identity-db({identity-db.connectionString}), Type="WaitFor" }
+  [62] WaitAnnotation { ExitCode=0, Resource=resource:identity-db({identity-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [63] WaitAnnotation { ExitCode=0, Resource=resource:postgres({postgres.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [64] ResourceRelationshipAnnotation { Resource=resource:audit-db({audit-db.connectionString}), Type="WaitFor" }
+  [65] WaitAnnotation { ExitCode=0, Resource=resource:audit-db({audit-db.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [66] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [67] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [64] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [65] EnvironmentAnnotation {  }
+  [68] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [69] EnvironmentAnnotation {  }
       env Keycloak__AdminClientId="migration-runner"
-  [66] ResourceRelationshipAnnotation { Resource=resource:MigrationRunnerClientPrivateKey({MigrationRunnerClientPrivateKey.value}), Type="Reference" }
-  [67] EnvironmentCallbackAnnotation {  }
+  [70] ResourceRelationshipAnnotation { Resource=resource:MigrationRunnerClientPrivateKey({MigrationRunnerClientPrivateKey.value}), Type="Reference" }
+  [71] EnvironmentCallbackAnnotation {  }
       env Keycloak__AdminClientPrivateKey=resource:MigrationRunnerClientPrivateKey({MigrationRunnerClientPrivateKey.value})
-  [68] ResourceRelationshipAnnotation { Resource=resource:AuditUrlRedactionApply({AuditUrlRedactionApply.value}), Type="Reference" }
-  [69] EnvironmentCallbackAnnotation {  }
+  [72] ResourceRelationshipAnnotation { Resource=resource:AuditUrlRedactionApply({AuditUrlRedactionApply.value}), Type="Reference" }
+  [73] EnvironmentCallbackAnnotation {  }
       env AuditObservability__UrlRedaction__Apply=resource:AuditUrlRedactionApply({AuditUrlRedactionApply.value})
-  [70] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [71] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [72] ResourceRelationshipAnnotation { Resource=resource:postgres({postgres.connectionString}), Type="Parent" }
-resource camera-catalog : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_CameraCatalog_Api { ProjectPath="<repo>/src/CameraCatalog/Api/SmartSentinelEye.CameraCatalog.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+  [74] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [75] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [76] ResourceRelationshipAnnotation { Resource=resource:postgres({postgres.connectionString}), Type="Parent" }
+resource camera-catalog : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/CameraCatalog/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/CameraCatalog/Api/SmartSentinelEye.CameraCatalog.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={camera-catalog.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:camera-catalog-db({camera-catalog-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__camera-catalog-db={camera-catalog-db.connectionString}
       env ConnectionStrings__camera_catalog_db={camera-catalog-db.connectionString}
       env CAMERA_CATALOG_DB_HOST={postgres.bindings.tcp.host}
@@ -328,62 +336,66 @@ resource camera-catalog : ProjectResource
       env CAMERA_CATALOG_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/camera-catalog-db
       env CAMERA_CATALOG_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/camera-catalog-db
       env CAMERA_CATALOG_DB_DATABASENAME=camera-catalog-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
       env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
       env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
       env RABBITMQ_USERNAME=guest
       env RABBITMQ_PASSWORD={RabbitMqPassword.value}
       env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [27] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [28] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [29] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [31] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [31] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [32] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [33] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [34] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [35] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
-  [32] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [33] EnvironmentAnnotation {  }
+  [36] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [37] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [34] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [35] EnvironmentCallbackAnnotation {  }
+  [38] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [39] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [36] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [37] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource stream-distribution : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_StreamDistribution_Api { ProjectPath="<repo>/src/StreamDistribution/Api/SmartSentinelEye.StreamDistribution.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+  [40] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [41] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource stream-distribution : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/StreamDistribution/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/StreamDistribution/Api/SmartSentinelEye.StreamDistribution.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={stream-distribution.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:stream-distribution-db({stream-distribution-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__stream-distribution-db={stream-distribution-db.connectionString}
       env ConnectionStrings__stream_distribution_db={stream-distribution-db.connectionString}
       env STREAM_DISTRIBUTION_DB_HOST={postgres.bindings.tcp.host}
@@ -393,75 +405,79 @@ resource stream-distribution : ProjectResource
       env STREAM_DISTRIBUTION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/stream-distribution-db
       env STREAM_DISTRIBUTION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/stream-distribution-db
       env STREAM_DISTRIBUTION_DB_DATABASENAME=stream-distribution-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
       env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
       env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
       env RABBITMQ_USERNAME=guest
       env RABBITMQ_PASSWORD={RabbitMqPassword.value}
       env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=["api", "whep"], Resource=resource:mediamtx, UseAllEndpoints=False }
-  [27] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=["api", "whep"], Resource=resource:mediamtx, UseAllEndpoints=False }
+  [31] EnvironmentCallbackAnnotation {  }
       env MEDIAMTX_API={mediamtx.bindings.api.url}
       env services__mediamtx__api__0={mediamtx.bindings.api.url}
       env MEDIAMTX_WHEP={mediamtx.bindings.whep.url}
       env services__mediamtx__whep__0={mediamtx.bindings.whep.url}
-  [28] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="Reference" }
-  [29] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="Reference" }
-  [30] ResourceRelationshipAnnotation { Resource=resource:MediaMtxApiSecret({MediaMtxApiSecret.value}), Type="Reference" }
-  [31] EnvironmentCallbackAnnotation {  }
+  [32] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="Reference" }
+  [33] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="Reference" }
+  [34] ResourceRelationshipAnnotation { Resource=resource:MediaMtxApiSecret({MediaMtxApiSecret.value}), Type="Reference" }
+  [35] EnvironmentCallbackAnnotation {  }
       env MediaMtxApi__Secret=resource:MediaMtxApiSecret({MediaMtxApiSecret.value})
-  [32] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [33] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [34] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [35] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [36] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="WaitFor" }
-  [37] WaitAnnotation { ExitCode=0, Resource=resource:mediamtx, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [38] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [39] EnvironmentCallbackAnnotation {  }
+  [36] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [37] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [38] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [39] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [40] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="WaitFor" }
+  [41] WaitAnnotation { ExitCode=0, Resource=resource:mediamtx, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [42] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [43] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
-  [40] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [41] EnvironmentAnnotation {  }
+  [44] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [45] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [42] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [43] EnvironmentCallbackAnnotation {  }
+  [46] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [47] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [44] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [45] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource layout-composition : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_LayoutComposition_Api { ProjectPath="<repo>/src/LayoutComposition/Api/SmartSentinelEye.LayoutComposition.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+  [48] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [49] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource layout-composition : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/LayoutComposition/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/LayoutComposition/Api/SmartSentinelEye.LayoutComposition.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={layout-composition.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:layout-composition-db({layout-composition-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:layout-composition-db({layout-composition-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__layout-composition-db={layout-composition-db.connectionString}
       env ConnectionStrings__layout_composition_db={layout-composition-db.connectionString}
       env LAYOUT_COMPOSITION_DB_HOST={postgres.bindings.tcp.host}
@@ -471,249 +487,30 @@ resource layout-composition : ProjectResource
       env LAYOUT_COMPOSITION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/layout-composition-db
       env LAYOUT_COMPOSITION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/layout-composition-db
       env LAYOUT_COMPOSITION_DB_DATABASENAME=layout-composition-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
       env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
       env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
       env RABBITMQ_USERNAME=guest
       env RABBITMQ_PASSWORD={RabbitMqPassword.value}
       env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:camera-catalog, UseAllEndpoints=True }
-  [27] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:camera-catalog, UseAllEndpoints=True }
+  [31] EnvironmentCallbackAnnotation {  }
       env CAMERA_CATALOG_HTTP={camera-catalog.bindings.http.url}
       env services__camera-catalog__http__0={camera-catalog.bindings.http.url}
       env CAMERA_CATALOG_HTTPS={camera-catalog.bindings.https.url}
       env services__camera-catalog__https__0={camera-catalog.bindings.https.url}
-  [28] ResourceRelationshipAnnotation { Resource=resource:camera-catalog, Type="Reference" }
-  [29] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [30] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [31] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [32] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [33] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [34] EnvironmentCallbackAnnotation {  }
-      env IDENTITY_HTTP={identity.bindings.http.url}
-      env services__identity__http__0={identity.bindings.http.url}
-      env IDENTITY_HTTPS={identity.bindings.https.url}
-      env services__identity__https__0={identity.bindings.https.url}
-  [35] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [36] EnvironmentAnnotation {  }
-      env RevocationList__ClientId="revocation-list-reader"
-  [37] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [38] EnvironmentCallbackAnnotation {  }
-      env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [39] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [40] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource event-ingestion : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_EventIngestion_Api { ProjectPath="<repo>/src/EventIngestion/Api/SmartSentinelEye.EventIngestion.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
-      env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
-      env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
-      env HTTP_PORTS={event-ingestion.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__event-ingestion-db={event-ingestion-db.connectionString}
-      env ConnectionStrings__event_ingestion_db={event-ingestion-db.connectionString}
-      env EVENT_INGESTION_DB_HOST={postgres.bindings.tcp.host}
-      env EVENT_INGESTION_DB_PORT={postgres.bindings.tcp.port}
-      env EVENT_INGESTION_DB_USERNAME={PostgresUser.value}
-      env EVENT_INGESTION_DB_PASSWORD={PostgresPassword.value}
-      env EVENT_INGESTION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/event-ingestion-db
-      env EVENT_INGESTION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/event-ingestion-db
-      env EVENT_INGESTION_DB_DATABASENAME=event-ingestion-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
-      env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
-      env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
-      env RABBITMQ_USERNAME=guest
-      env RABBITMQ_PASSWORD={RabbitMqPassword.value}
-      env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
-      env KEYCLOAK_HTTP={keycloak.bindings.http.url}
-      env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=["mqtt"], Resource=resource:mosquitto, UseAllEndpoints=False }
-  [27] EnvironmentCallbackAnnotation {  }
-      env MOSQUITTO_MQTT={mosquitto.bindings.mqtt.url}
-      env services__mosquitto__mqtt__0={mosquitto.bindings.mqtt.url}
-  [28] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="Reference" }
-  [29] ResourceRelationshipAnnotation { Resource=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value}), Type="Reference" }
-  [30] EnvironmentCallbackAnnotation {  }
-      env Mosquitto__ClientSecret=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value})
-  [31] EnvironmentAnnotation {  }
-      env EventIngestion__IngestRetry__MaximumRetryWindow="00:01:30"
-  [32] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [33] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [34] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [35] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [36] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="WaitFor" }
-  [37] WaitAnnotation { ExitCode=0, Resource=resource:mosquitto, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [38] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [39] EnvironmentCallbackAnnotation {  }
-      env IDENTITY_HTTP={identity.bindings.http.url}
-      env services__identity__http__0={identity.bindings.http.url}
-      env IDENTITY_HTTPS={identity.bindings.https.url}
-      env services__identity__https__0={identity.bindings.https.url}
-  [40] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [41] EnvironmentAnnotation {  }
-      env RevocationList__ClientId="revocation-list-reader"
-  [42] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [43] EnvironmentCallbackAnnotation {  }
-      env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [44] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [45] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource overlay-designer : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_OverlayDesigner_Api { ProjectPath="<repo>/src/OverlayDesigner/Api/SmartSentinelEye.OverlayDesigner.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
-      env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
-      env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
-      env HTTP_PORTS={overlay-designer.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__overlay-designer-db={overlay-designer-db.connectionString}
-      env ConnectionStrings__overlay_designer_db={overlay-designer-db.connectionString}
-      env OVERLAY_DESIGNER_DB_HOST={postgres.bindings.tcp.host}
-      env OVERLAY_DESIGNER_DB_PORT={postgres.bindings.tcp.port}
-      env OVERLAY_DESIGNER_DB_USERNAME={PostgresUser.value}
-      env OVERLAY_DESIGNER_DB_PASSWORD={PostgresPassword.value}
-      env OVERLAY_DESIGNER_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/overlay-designer-db
-      env OVERLAY_DESIGNER_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/overlay-designer-db
-      env OVERLAY_DESIGNER_DB_DATABASENAME=overlay-designer-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
-      env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
-      env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
-      env RABBITMQ_USERNAME=guest
-      env RABBITMQ_PASSWORD={RabbitMqPassword.value}
-      env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
-      env KEYCLOAK_HTTP={keycloak.bindings.http.url}
-      env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [27] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [28] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [29] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [31] EnvironmentCallbackAnnotation {  }
-      env IDENTITY_HTTP={identity.bindings.http.url}
-      env services__identity__http__0={identity.bindings.http.url}
-      env IDENTITY_HTTPS={identity.bindings.https.url}
-      env services__identity__https__0={identity.bindings.https.url}
-  [32] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [33] EnvironmentAnnotation {  }
-      env RevocationList__ClientId="revocation-list-reader"
-  [34] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [35] EnvironmentCallbackAnnotation {  }
-      env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [36] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [37] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource system-variables : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_SystemVariables_Api { ProjectPath="<repo>/src/SystemVariables/Api/SmartSentinelEye.SystemVariables.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
-      env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
-      env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
-      env HTTP_PORTS={system-variables.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:system-variables-db({system-variables-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__system-variables-db={system-variables-db.connectionString}
-      env ConnectionStrings__system_variables_db={system-variables-db.connectionString}
-      env SYSTEM_VARIABLES_DB_HOST={postgres.bindings.tcp.host}
-      env SYSTEM_VARIABLES_DB_PORT={postgres.bindings.tcp.port}
-      env SYSTEM_VARIABLES_DB_USERNAME={PostgresUser.value}
-      env SYSTEM_VARIABLES_DB_PASSWORD={PostgresPassword.value}
-      env SYSTEM_VARIABLES_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/system-variables-db
-      env SYSTEM_VARIABLES_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/system-variables-db
-      env SYSTEM_VARIABLES_DB_DATABASENAME=system-variables-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
-      env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
-      env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
-      env RABBITMQ_USERNAME=guest
-      env RABBITMQ_PASSWORD={RabbitMqPassword.value}
-      env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
-      env KEYCLOAK_HTTP={keycloak.bindings.http.url}
-      env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:overlay-designer, UseAllEndpoints=True }
-  [27] EnvironmentCallbackAnnotation {  }
-      env OVERLAY_DESIGNER_HTTP={overlay-designer.bindings.http.url}
-      env services__overlay-designer__http__0={overlay-designer.bindings.http.url}
-      env OVERLAY_DESIGNER_HTTPS={overlay-designer.bindings.https.url}
-      env services__overlay-designer__https__0={overlay-designer.bindings.https.url}
-  [28] ResourceRelationshipAnnotation { Resource=resource:overlay-designer, Type="Reference" }
-  [29] ResourceRelationshipAnnotation { Resource=resource:SystemVariablesSeederClientSecret({SystemVariablesSeederClientSecret.value}), Type="Reference" }
-  [30] EnvironmentCallbackAnnotation {  }
-      env ReverseIndexSeeder__ClientSecret=resource:SystemVariablesSeederClientSecret({SystemVariablesSeederClientSecret.value})
-  [31] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [32] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [33] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [34] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [35] ResourceRelationshipAnnotation { Resource=resource:overlay-designer, Type="WaitFor" }
-  [36] WaitAnnotation { ExitCode=0, Resource=resource:overlay-designer, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [32] ResourceRelationshipAnnotation { Resource=resource:camera-catalog, Type="Reference" }
+  [33] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [34] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [35] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [36] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
   [37] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
   [38] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
@@ -728,31 +525,266 @@ resource system-variables : ProjectResource
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
   [43] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
   [44] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource automation : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_Automation_Api { ProjectPath="<repo>/src/Automation/Api/SmartSentinelEye.Automation.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+resource event-ingestion : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/EventIngestion/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/EventIngestion/Api/SmartSentinelEye.EventIngestion.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
+      env HTTP_PORTS={event-ingestion.bindings.http.targetPort}
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:event-ingestion-db({event-ingestion-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__event-ingestion-db={event-ingestion-db.connectionString}
+      env ConnectionStrings__event_ingestion_db={event-ingestion-db.connectionString}
+      env EVENT_INGESTION_DB_HOST={postgres.bindings.tcp.host}
+      env EVENT_INGESTION_DB_PORT={postgres.bindings.tcp.port}
+      env EVENT_INGESTION_DB_USERNAME={PostgresUser.value}
+      env EVENT_INGESTION_DB_PASSWORD={PostgresPassword.value}
+      env EVENT_INGESTION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/event-ingestion-db
+      env EVENT_INGESTION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/event-ingestion-db
+      env EVENT_INGESTION_DB_DATABASENAME=event-ingestion-db
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
+      env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
+      env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
+      env RABBITMQ_USERNAME=guest
+      env RABBITMQ_PASSWORD={RabbitMqPassword.value}
+      env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
+      env KEYCLOAK_HTTP={keycloak.bindings.http.url}
+      env services__keycloak__http__0={keycloak.bindings.http.url}
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=["mqtt"], Resource=resource:mosquitto, UseAllEndpoints=False }
+  [31] EnvironmentCallbackAnnotation {  }
+      env MOSQUITTO_MQTT={mosquitto.bindings.mqtt.url}
+      env services__mosquitto__mqtt__0={mosquitto.bindings.mqtt.url}
+  [32] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="Reference" }
+  [33] ResourceRelationshipAnnotation { Resource=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value}), Type="Reference" }
+  [34] EnvironmentCallbackAnnotation {  }
+      env Mosquitto__ClientSecret=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value})
+  [35] EnvironmentAnnotation {  }
+      env EventIngestion__IngestRetry__MaximumRetryWindow="00:01:30"
+  [36] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [37] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [38] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [39] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [40] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="WaitFor" }
+  [41] WaitAnnotation { ExitCode=0, Resource=resource:mosquitto, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [42] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [43] EnvironmentCallbackAnnotation {  }
+      env IDENTITY_HTTP={identity.bindings.http.url}
+      env services__identity__http__0={identity.bindings.http.url}
+      env IDENTITY_HTTPS={identity.bindings.https.url}
+      env services__identity__https__0={identity.bindings.https.url}
+  [44] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [45] EnvironmentAnnotation {  }
+      env RevocationList__ClientId="revocation-list-reader"
+  [46] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [47] EnvironmentCallbackAnnotation {  }
+      env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
+  [48] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [49] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource overlay-designer : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/OverlayDesigner/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/OverlayDesigner/Api/SmartSentinelEye.OverlayDesigner.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
+      env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
+      env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
+      env HTTP_PORTS={overlay-designer.bindings.http.targetPort}
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:overlay-designer-db({overlay-designer-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__overlay-designer-db={overlay-designer-db.connectionString}
+      env ConnectionStrings__overlay_designer_db={overlay-designer-db.connectionString}
+      env OVERLAY_DESIGNER_DB_HOST={postgres.bindings.tcp.host}
+      env OVERLAY_DESIGNER_DB_PORT={postgres.bindings.tcp.port}
+      env OVERLAY_DESIGNER_DB_USERNAME={PostgresUser.value}
+      env OVERLAY_DESIGNER_DB_PASSWORD={PostgresPassword.value}
+      env OVERLAY_DESIGNER_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/overlay-designer-db
+      env OVERLAY_DESIGNER_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/overlay-designer-db
+      env OVERLAY_DESIGNER_DB_DATABASENAME=overlay-designer-db
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
+      env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
+      env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
+      env RABBITMQ_USERNAME=guest
+      env RABBITMQ_PASSWORD={RabbitMqPassword.value}
+      env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
+      env KEYCLOAK_HTTP={keycloak.bindings.http.url}
+      env services__keycloak__http__0={keycloak.bindings.http.url}
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [31] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [32] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [33] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [34] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [35] EnvironmentCallbackAnnotation {  }
+      env IDENTITY_HTTP={identity.bindings.http.url}
+      env services__identity__http__0={identity.bindings.http.url}
+      env IDENTITY_HTTPS={identity.bindings.https.url}
+      env services__identity__https__0={identity.bindings.https.url}
+  [36] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [37] EnvironmentAnnotation {  }
+      env RevocationList__ClientId="revocation-list-reader"
+  [38] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [39] EnvironmentCallbackAnnotation {  }
+      env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
+  [40] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [41] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource system-variables : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/SystemVariables/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/SystemVariables/Api/SmartSentinelEye.SystemVariables.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
+      env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
+      env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
+      env HTTP_PORTS={system-variables.bindings.http.targetPort}
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:system-variables-db({system-variables-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__system-variables-db={system-variables-db.connectionString}
+      env ConnectionStrings__system_variables_db={system-variables-db.connectionString}
+      env SYSTEM_VARIABLES_DB_HOST={postgres.bindings.tcp.host}
+      env SYSTEM_VARIABLES_DB_PORT={postgres.bindings.tcp.port}
+      env SYSTEM_VARIABLES_DB_USERNAME={PostgresUser.value}
+      env SYSTEM_VARIABLES_DB_PASSWORD={PostgresPassword.value}
+      env SYSTEM_VARIABLES_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/system-variables-db
+      env SYSTEM_VARIABLES_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/system-variables-db
+      env SYSTEM_VARIABLES_DB_DATABASENAME=system-variables-db
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
+      env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
+      env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
+      env RABBITMQ_USERNAME=guest
+      env RABBITMQ_PASSWORD={RabbitMqPassword.value}
+      env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
+      env KEYCLOAK_HTTP={keycloak.bindings.http.url}
+      env services__keycloak__http__0={keycloak.bindings.http.url}
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:overlay-designer, UseAllEndpoints=True }
+  [31] EnvironmentCallbackAnnotation {  }
+      env OVERLAY_DESIGNER_HTTP={overlay-designer.bindings.http.url}
+      env services__overlay-designer__http__0={overlay-designer.bindings.http.url}
+      env OVERLAY_DESIGNER_HTTPS={overlay-designer.bindings.https.url}
+      env services__overlay-designer__https__0={overlay-designer.bindings.https.url}
+  [32] ResourceRelationshipAnnotation { Resource=resource:overlay-designer, Type="Reference" }
+  [33] ResourceRelationshipAnnotation { Resource=resource:SystemVariablesSeederClientSecret({SystemVariablesSeederClientSecret.value}), Type="Reference" }
+  [34] EnvironmentCallbackAnnotation {  }
+      env ReverseIndexSeeder__ClientSecret=resource:SystemVariablesSeederClientSecret({SystemVariablesSeederClientSecret.value})
+  [35] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [36] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [37] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [38] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [39] ResourceRelationshipAnnotation { Resource=resource:overlay-designer, Type="WaitFor" }
+  [40] WaitAnnotation { ExitCode=0, Resource=resource:overlay-designer, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [41] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [42] EnvironmentCallbackAnnotation {  }
+      env IDENTITY_HTTP={identity.bindings.http.url}
+      env services__identity__http__0={identity.bindings.http.url}
+      env IDENTITY_HTTPS={identity.bindings.https.url}
+      env services__identity__https__0={identity.bindings.https.url}
+  [43] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [44] EnvironmentAnnotation {  }
+      env RevocationList__ClientId="revocation-list-reader"
+  [45] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [46] EnvironmentCallbackAnnotation {  }
+      env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
+  [47] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [48] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource automation : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/Automation/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/Automation/Api/SmartSentinelEye.Automation.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
+      env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
+      env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={automation.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:automation-db({automation-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:automation-db({automation-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__automation-db={automation-db.connectionString}
       env ConnectionStrings__automation_db={automation-db.connectionString}
       env AUTOMATION_DB_HOST={postgres.bindings.tcp.host}
@@ -762,62 +794,66 @@ resource automation : ProjectResource
       env AUTOMATION_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/automation-db
       env AUTOMATION_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/automation-db
       env AUTOMATION_DB_DATABASENAME=automation-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
       env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
       env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
       env RABBITMQ_USERNAME=guest
       env RABBITMQ_PASSWORD={RabbitMqPassword.value}
       env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [27] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [28] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [29] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [31] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [31] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [32] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [33] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [34] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [35] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
-  [32] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [33] EnvironmentAnnotation {  }
+  [36] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [37] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [34] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [35] EnvironmentCallbackAnnotation {  }
+  [38] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [39] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [36] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [37] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource identity : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_Identity_Api { ProjectPath="<repo>/src/Identity/Api/SmartSentinelEye.Identity.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+  [40] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [41] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource identity : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/Identity/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/Identity/Api/SmartSentinelEye.Identity.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={identity.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:identity-db({identity-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:identity-db({identity-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__identity-db={identity-db.connectionString}
       env ConnectionStrings__identity_db={identity-db.connectionString}
       env IDENTITY_DB_HOST={postgres.bindings.tcp.host}
@@ -827,60 +863,64 @@ resource identity : ProjectResource
       env IDENTITY_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/identity-db
       env IDENTITY_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/identity-db
       env IDENTITY_DB_DATABASENAME=identity-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
       env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
       env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
       env RABBITMQ_USERNAME=guest
       env RABBITMQ_PASSWORD={RabbitMqPassword.value}
       env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:event-ingestion, UseAllEndpoints=True }
-  [27] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:event-ingestion, UseAllEndpoints=True }
+  [31] EnvironmentCallbackAnnotation {  }
       env EVENT_INGESTION_HTTP={event-ingestion.bindings.http.url}
       env services__event-ingestion__http__0={event-ingestion.bindings.http.url}
       env EVENT_INGESTION_HTTPS={event-ingestion.bindings.https.url}
       env services__event-ingestion__https__0={event-ingestion.bindings.https.url}
-  [28] ResourceRelationshipAnnotation { Resource=resource:event-ingestion, Type="Reference" }
-  [29] ResourceRelationshipAnnotation { Resource=resource:IdentityAdminClientSecret({IdentityAdminClientSecret.value}), Type="Reference" }
-  [30] EnvironmentCallbackAnnotation {  }
+  [32] ResourceRelationshipAnnotation { Resource=resource:event-ingestion, Type="Reference" }
+  [33] ResourceRelationshipAnnotation { Resource=resource:IdentityAdminClientSecret({IdentityAdminClientSecret.value}), Type="Reference" }
+  [34] EnvironmentCallbackAnnotation {  }
       env Keycloak__AdminClientSecret=resource:IdentityAdminClientSecret({IdentityAdminClientSecret.value})
-  [31] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [32] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [33] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [34] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [35] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [36] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource audit-observability : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_AuditObservability_Api { ProjectPath="<repo>/src/AuditObservability/Api/SmartSentinelEye.AuditObservability.Api.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+  [35] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [36] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [37] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [38] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [39] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [40] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource audit-observability : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/AuditObservability/Api", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=EndpointAnnotation }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/AuditObservability/Api/SmartSentinelEye.AuditObservability.Api.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={audit-observability.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
-  [19] ResourceRelationshipAnnotation { Resource=resource:audit-db({audit-db.connectionString}), Type="Reference" }
-  [20] EnvironmentCallbackAnnotation {  }
+  [15] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [16] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="https", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=True, Transport="http", UriScheme="https" }
+  [17] DotnetProgramPublishingAnnotation {  }
+  [18] PipelineStepAnnotation {  }
+  [19] ContainerBuildOptionsCallbackAnnotation {  }
+  [20] PipelineConfigurationAnnotation {  }
+  [21] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [22] CommandLineArgsCallbackAnnotation {  }
+  [23] ResourceRelationshipAnnotation { Resource=resource:audit-db({audit-db.connectionString}), Type="Reference" }
+  [24] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__audit-db={audit-db.connectionString}
       env ConnectionStrings__audit_db={audit-db.connectionString}
       env AUDIT_DB_HOST={postgres.bindings.tcp.host}
@@ -890,128 +930,132 @@ resource audit-observability : ProjectResource
       env AUDIT_DB_URI=postgresql://{PostgresUser.value}:{PostgresPassword.value}@{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/audit-db
       env AUDIT_DB_JDBCCONNECTIONSTRING=jdbc:postgresql://{postgres.bindings.tcp.host}:{postgres.bindings.tcp.port}/audit-db
       env AUDIT_DB_DATABASENAME=audit-db
-  [21] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
-  [22] EnvironmentCallbackAnnotation {  }
+  [25] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="Reference" }
+  [26] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__rabbitmq={rabbitmq.connectionString}
       env RABBITMQ_HOST={rabbitmq.bindings.tcp.host}
       env RABBITMQ_PORT={rabbitmq.bindings.tcp.port}
       env RABBITMQ_USERNAME=guest
       env RABBITMQ_PASSWORD={RabbitMqPassword.value}
       env RABBITMQ_URI=amqp://guest:{RabbitMqPassword.value}@{rabbitmq.bindings.tcp.host}:{rabbitmq.bindings.tcp.port}
-  [23] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
-  [24] EnvironmentCallbackAnnotation {  }
+  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:keycloak, UseAllEndpoints=True }
+  [28] EnvironmentCallbackAnnotation {  }
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
-  [25] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [26] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="Reference" }
-  [27] EnvironmentCallbackAnnotation {  }
+  [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [30] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="Reference" }
+  [31] EnvironmentCallbackAnnotation {  }
       env ConnectionStrings__blobs={blobs.connectionString}
       env BLOBS_URI={storage.outputs.blobEndpoint}
-  [28] EnvironmentAnnotation {  }
+  [32] EnvironmentAnnotation {  }
       env AuditArchive__ContainerName="audit-archive"
-  [29] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [30] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [31] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [32] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [33] WaitAnnotation { ExitCode=0, Resource=resource:storage, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [34] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="WaitFor" }
-  [35] WaitAnnotation { ExitCode=0, Resource=resource:blobs({blobs.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [36] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [37] EnvironmentCallbackAnnotation {  }
+  [33] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [34] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [35] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [36] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [37] WaitAnnotation { ExitCode=0, Resource=resource:storage, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [38] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="WaitFor" }
+  [39] WaitAnnotation { ExitCode=0, Resource=resource:blobs({blobs.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [40] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [41] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
-  [38] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [39] EnvironmentAnnotation {  }
+  [42] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [43] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [40] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [41] EnvironmentCallbackAnnotation {  }
+  [44] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [45] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [42] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [43] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
-resource api-gateway : ProjectResource
-  [0] ExecutableLaunchRecipeAnnotation { Recipe=ProjectExecutableLaunchRecipe }
-  [1] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=null }
-  [2] DotnetProgramPublishingAnnotation {  }
-  [3] PipelineStepAnnotation {  }
-  [4] ContainerBuildOptionsCallbackAnnotation {  }
-  [5] PipelineConfigurationAnnotation {  }
-  [6] SmartSentinelEye_ApiGateway { ProjectPath="<repo>/src/ApiGateway/SmartSentinelEye.ApiGateway.csproj", SuppressBuild=True }
-  [7] EnvironmentAnnotation {  }
+  [46] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [47] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+resource api-gateway : DotnetProjectResource
+  [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
+  [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/ApiGateway", WorkingDirectoryExplicitlySet=False }
+  [2] ProjectLaunchDefaultsAnnotation { DefaultHttpsEndpoint=null }
+  [3] DotnetProjectMetadata { BuildConfiguration="<configuration>", BuildEnvironment=[], BuildTarget=null, BuildWorkingDirectory=null, LaunchSettings=null, ProjectPath="<repo>/src/ApiGateway/SmartSentinelEye.ApiGateway.csproj", SuppressBuild=False }
+  [4] ResourceIconAnnotation { IconName="CodeCsRectangle", IconVariant=Filled }
+  [5] EnvironmentAnnotation {  }
       env OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY="in_memory"
-  [8] OtlpExporterAnnotation { RequiredProtocol=null }
-  [9] EnvironmentCallbackAnnotation {  }
-  [10] EnvironmentCallbackAnnotation {  }
-  [11] CertificateTrustConfigurationCallbackAnnotation {  }
-  [12] HttpsCertificateConfigurationCallbackAnnotation {  }
-  [13] EnvironmentCallbackAnnotation {  }
+  [6] OtlpExporterAnnotation { RequiredProtocol=null }
+  [7] EnvironmentCallbackAnnotation {  }
+  [8] EnvironmentCallbackAnnotation {  }
+  [9] CertificateTrustConfigurationCallbackAnnotation {  }
+  [10] HttpsCertificateConfigurationCallbackAnnotation {  }
+  [11] EnvironmentCallbackAnnotation {  }
       env ASPNETCORE_FORWARDEDHEADERS_ENABLED="true"
-  [14] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
-  [15] EnvironmentCallbackAnnotation {  }
-  [16] EnvironmentCallbackAnnotation {  }
+  [12] DefaultLaunchProfileAnnotation { LaunchProfileName="https" }
+  [13] EnvironmentCallbackAnnotation {  }
+  [14] EnvironmentCallbackAnnotation {  }
       env HTTP_PORTS={api-gateway.bindings.http.targetPort}
-  [17] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=True, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [18] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:camera-catalog, UseAllEndpoints=True }
-  [19] EnvironmentCallbackAnnotation {  }
+  [15] DotnetProgramPublishingAnnotation {  }
+  [16] PipelineStepAnnotation {  }
+  [17] ContainerBuildOptionsCallbackAnnotation {  }
+  [18] PipelineConfigurationAnnotation {  }
+  [19] LaunchToolArgsCallbackAnnotation { OwningLaunchConfigurationType="project", ShowInCommandLine=True }
+  [20] CommandLineArgsCallbackAnnotation {  }
+  [21] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=True, IsProxied=True, Name="http", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=null, TlsEnabled=False, Transport="http", UriScheme="http" }
+  [22] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:camera-catalog, UseAllEndpoints=True }
+  [23] EnvironmentCallbackAnnotation {  }
       env CAMERA_CATALOG_HTTP={camera-catalog.bindings.http.url}
       env services__camera-catalog__http__0={camera-catalog.bindings.http.url}
       env CAMERA_CATALOG_HTTPS={camera-catalog.bindings.https.url}
       env services__camera-catalog__https__0={camera-catalog.bindings.https.url}
-  [20] ResourceRelationshipAnnotation { Resource=resource:camera-catalog, Type="Reference" }
-  [21] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:stream-distribution, UseAllEndpoints=True }
-  [22] EnvironmentCallbackAnnotation {  }
+  [24] ResourceRelationshipAnnotation { Resource=resource:camera-catalog, Type="Reference" }
+  [25] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:stream-distribution, UseAllEndpoints=True }
+  [26] EnvironmentCallbackAnnotation {  }
       env STREAM_DISTRIBUTION_HTTP={stream-distribution.bindings.http.url}
       env services__stream-distribution__http__0={stream-distribution.bindings.http.url}
       env STREAM_DISTRIBUTION_HTTPS={stream-distribution.bindings.https.url}
       env services__stream-distribution__https__0={stream-distribution.bindings.https.url}
-  [23] ResourceRelationshipAnnotation { Resource=resource:stream-distribution, Type="Reference" }
-  [24] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:layout-composition, UseAllEndpoints=True }
-  [25] EnvironmentCallbackAnnotation {  }
+  [27] ResourceRelationshipAnnotation { Resource=resource:stream-distribution, Type="Reference" }
+  [28] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:layout-composition, UseAllEndpoints=True }
+  [29] EnvironmentCallbackAnnotation {  }
       env LAYOUT_COMPOSITION_HTTP={layout-composition.bindings.http.url}
       env services__layout-composition__http__0={layout-composition.bindings.http.url}
       env LAYOUT_COMPOSITION_HTTPS={layout-composition.bindings.https.url}
       env services__layout-composition__https__0={layout-composition.bindings.https.url}
-  [26] ResourceRelationshipAnnotation { Resource=resource:layout-composition, Type="Reference" }
-  [27] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:event-ingestion, UseAllEndpoints=True }
-  [28] EnvironmentCallbackAnnotation {  }
+  [30] ResourceRelationshipAnnotation { Resource=resource:layout-composition, Type="Reference" }
+  [31] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:event-ingestion, UseAllEndpoints=True }
+  [32] EnvironmentCallbackAnnotation {  }
       env EVENT_INGESTION_HTTP={event-ingestion.bindings.http.url}
       env services__event-ingestion__http__0={event-ingestion.bindings.http.url}
       env EVENT_INGESTION_HTTPS={event-ingestion.bindings.https.url}
       env services__event-ingestion__https__0={event-ingestion.bindings.https.url}
-  [29] ResourceRelationshipAnnotation { Resource=resource:event-ingestion, Type="Reference" }
-  [30] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:overlay-designer, UseAllEndpoints=True }
-  [31] EnvironmentCallbackAnnotation {  }
+  [33] ResourceRelationshipAnnotation { Resource=resource:event-ingestion, Type="Reference" }
+  [34] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:overlay-designer, UseAllEndpoints=True }
+  [35] EnvironmentCallbackAnnotation {  }
       env OVERLAY_DESIGNER_HTTP={overlay-designer.bindings.http.url}
       env services__overlay-designer__http__0={overlay-designer.bindings.http.url}
       env OVERLAY_DESIGNER_HTTPS={overlay-designer.bindings.https.url}
       env services__overlay-designer__https__0={overlay-designer.bindings.https.url}
-  [32] ResourceRelationshipAnnotation { Resource=resource:overlay-designer, Type="Reference" }
-  [33] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:system-variables, UseAllEndpoints=True }
-  [34] EnvironmentCallbackAnnotation {  }
+  [36] ResourceRelationshipAnnotation { Resource=resource:overlay-designer, Type="Reference" }
+  [37] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:system-variables, UseAllEndpoints=True }
+  [38] EnvironmentCallbackAnnotation {  }
       env SYSTEM_VARIABLES_HTTP={system-variables.bindings.http.url}
       env services__system-variables__http__0={system-variables.bindings.http.url}
       env SYSTEM_VARIABLES_HTTPS={system-variables.bindings.https.url}
       env services__system-variables__https__0={system-variables.bindings.https.url}
-  [35] ResourceRelationshipAnnotation { Resource=resource:system-variables, Type="Reference" }
-  [36] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:audit-observability, UseAllEndpoints=True }
-  [37] EnvironmentCallbackAnnotation {  }
+  [39] ResourceRelationshipAnnotation { Resource=resource:system-variables, Type="Reference" }
+  [40] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:audit-observability, UseAllEndpoints=True }
+  [41] EnvironmentCallbackAnnotation {  }
       env AUDIT_OBSERVABILITY_HTTP={audit-observability.bindings.http.url}
       env services__audit-observability__http__0={audit-observability.bindings.http.url}
       env AUDIT_OBSERVABILITY_HTTPS={audit-observability.bindings.https.url}
       env services__audit-observability__https__0={audit-observability.bindings.https.url}
-  [38] ResourceRelationshipAnnotation { Resource=resource:audit-observability, Type="Reference" }
-  [39] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:automation, UseAllEndpoints=True }
-  [40] EnvironmentCallbackAnnotation {  }
+  [42] ResourceRelationshipAnnotation { Resource=resource:audit-observability, Type="Reference" }
+  [43] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:automation, UseAllEndpoints=True }
+  [44] EnvironmentCallbackAnnotation {  }
       env AUTOMATION_HTTP={automation.bindings.http.url}
       env services__automation__http__0={automation.bindings.http.url}
       env AUTOMATION_HTTPS={automation.bindings.https.url}
       env services__automation__https__0={automation.bindings.https.url}
-  [41] ResourceRelationshipAnnotation { Resource=resource:automation, Type="Reference" }
-  [42] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [43] EnvironmentCallbackAnnotation {  }
+  [45] ResourceRelationshipAnnotation { Resource=resource:automation, Type="Reference" }
+  [46] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [47] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
-  [44] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [48] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }

@@ -62,7 +62,7 @@ public static class StackStatusReport
     /// <see cref="ResourceNotificationService"/> itself reads for exactly
     /// this reason (it is why the fixture's own wait helpers tolerate
     /// <c>NotStarted</c> for such a resource). T007's live boot (PR body)
-    /// found every <c>AddProject&lt;T&gt;</c> resource gets a same-named
+    /// found every <c>AddDotnetProject</c> resource gets a same-named
     /// <c>&lt;name&gt;-rebuilder</c> companion (Aspire's built-in
     /// "Rebuild"-command resource, internal <c>ProjectRebuilderResource</c>)
     /// that sits at <c>NotStarted</c> for the life of the process — it only

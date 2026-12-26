@@ -29,7 +29,7 @@ namespace SmartSentinelEye.Integration.Tests;
 /// </para>
 ///
 /// <para>
-/// <b>The snapshots were captured once from the unrefactored tree and are
+/// <b>The snapshots were captured from the tree before a refactor and are
 /// literals.</b> There is deliberately no update switch, environment flag or
 /// regeneration path here: a snapshot line that has to change after a refactor
 /// is evidence the composition moved, and the refactor is reverted, not the
@@ -209,9 +209,10 @@ public class AppHostCompositionCharacterisationTests
         return Normalise(output.ToString(), root).TrimEnd('\n');
     }
 
-    // Three values differ per machine or per build rather than per composition: the repository
+    // Five values differ per machine or per build rather than per composition: the repository
     // location, the hash Aspire derives from the AppHost project path for volume names, and the
-    // random image tag of a Dockerfile build. They are replaced by a marker so the snapshot is
+    // random image tag of a Dockerfile build, the hash in the generated build project's name and
+    // the build configuration. They are replaced by a marker so the snapshot is
     // the same on a developer machine and on CI; everything around them stays pinned.
     // Aspire adds this annotation to every project resource only on Windows (guarded by
     // OperatingSystem.IsWindows() in ProjectResourceBuilderExtensions), so a Linux CI runner and a
@@ -235,8 +236,23 @@ public class AppHostCompositionCharacterisationTests
             RegexOptions.None,
             TimeSpan.FromSeconds(5));
 
-        return Regex.Replace(
+        var builds = Regex.Replace(
             volumes,
+            @"/obj/\.aspire/build/projects\.[0-9a-f]+\.proj",
+            "/obj/.aspire/build/projects.<hash>.proj",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(5));
+
+        // The services are built in the configuration the AppHost itself was built in.
+        var configurations = Regex.Replace(
+            builds,
+            "(BuildConfiguration=|--configuration\"\n +arg\\[3\\] )\"(Debug|Release)\"",
+            "$1\"<configuration>\"",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(5));
+
+        return Regex.Replace(
+            configurations,
             "ImageTag=\"[0-9A-Fa-f]{40}\"",
             "ImageTag=\"<hash>\"",
             RegexOptions.None,

@@ -330,7 +330,7 @@ var auditArchiveBlobs = storage.AddBlobs("blobs");
 
 // MigrationRunner orchestrates all per-context migrations and exits (ADR-0067).
 var migrations = builder
-    .AddProject<Projects.SmartSentinelEye_MigrationRunner>("migrations")
+    .AddDotnetProject("migrations", "../MigrationRunner/SmartSentinelEye.MigrationRunner.csproj")
     .WithReference(cameraCatalogDb)
     .WithReference(streamDistributionDb)
     .WithReference(layoutCompositionDb)
@@ -363,7 +363,7 @@ var migrations = builder
     .WithParentRelationship(postgres);
 
 var cameraCatalog = builder
-    .AddProject<Projects.SmartSentinelEye_CameraCatalog_Api>("camera-catalog")
+    .AddDotnetProject("camera-catalog", "../CameraCatalog/Api/SmartSentinelEye.CameraCatalog.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(cameraCatalogDb)
     .WithReference(rabbitmq)
@@ -372,7 +372,7 @@ var cameraCatalog = builder
     .WaitFor(keycloak);
 
 var streamDistribution = builder
-    .AddProject<Projects.SmartSentinelEye_StreamDistribution_Api>("stream-distribution")
+    .AddDotnetProject("stream-distribution", "../StreamDistribution/Api/SmartSentinelEye.StreamDistribution.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(streamDistributionDb)
     .WithReference(rabbitmq)
@@ -390,7 +390,7 @@ streamDistribution.WithIntegrationLaneSourceRepairInterval(isE2ETests);
 mediamtx.WithRunLaneAuthorizeHookAddress(streamDistribution, isRunMode);
 
 var layoutComposition = builder
-    .AddProject<Projects.SmartSentinelEye_LayoutComposition_Api>("layout-composition")
+    .AddDotnetProject("layout-composition", "../LayoutComposition/Api/SmartSentinelEye.LayoutComposition.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(layoutCompositionDb)
     .WithReference(rabbitmq)
@@ -407,7 +407,7 @@ var layoutComposition = builder
     .WaitFor(rabbitmq)
     .WaitFor(keycloak);
 var eventIngestion = builder
-    .AddProject<Projects.SmartSentinelEye_EventIngestion_Api>("event-ingestion")
+    .AddDotnetProject("event-ingestion", "../EventIngestion/Api/SmartSentinelEye.EventIngestion.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(eventIngestionDb)
     .WithReference(rabbitmq)
@@ -424,7 +424,7 @@ var eventIngestion = builder
     .WaitFor(keycloak)
     .WaitFor(mosquitto);
 var overlayDesigner = builder
-    .AddProject<Projects.SmartSentinelEye_OverlayDesigner_Api>("overlay-designer")
+    .AddDotnetProject("overlay-designer", "../OverlayDesigner/Api/SmartSentinelEye.OverlayDesigner.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(overlayDesignerDb)
     .WithReference(rabbitmq)
@@ -432,7 +432,7 @@ var overlayDesigner = builder
     .WaitFor(rabbitmq)
     .WaitFor(keycloak);
 var systemVariables = builder
-    .AddProject<Projects.SmartSentinelEye_SystemVariables_Api>("system-variables")
+    .AddDotnetProject("system-variables", "../SystemVariables/Api/SmartSentinelEye.SystemVariables.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(systemVariablesDb)
     .WithReference(rabbitmq)
@@ -443,7 +443,7 @@ var systemVariables = builder
     .WaitFor(keycloak)
     .WaitFor(overlayDesigner);
 var automation = builder
-    .AddProject<Projects.SmartSentinelEye_Automation_Api>("automation")
+    .AddDotnetProject("automation", "../Automation/Api/SmartSentinelEye.Automation.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(automationDb)
     .WithReference(rabbitmq)
@@ -451,7 +451,7 @@ var automation = builder
     .WaitFor(rabbitmq)
     .WaitFor(keycloak);
 var identity = builder
-    .AddProject<Projects.SmartSentinelEye_Identity_Api>("identity")
+    .AddDotnetProject("identity", "../Identity/Api/SmartSentinelEye.Identity.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(identityDb)
     .WithReference(rabbitmq)
@@ -468,7 +468,7 @@ var identity = builder
     .WaitFor(rabbitmq)
     .WaitFor(keycloak);
 var auditObservability = builder
-    .AddProject<Projects.SmartSentinelEye_AuditObservability_Api>("audit-observability")
+    .AddDotnetProject("audit-observability", "../AuditObservability/Api/SmartSentinelEye.AuditObservability.Api.csproj")
     .WithHttpEndpoint()
     .WithReference(auditDb)
     .WithReference(rabbitmq)
@@ -526,7 +526,7 @@ auditObservability.WithIntegrationLaneTuning(eventIngestion, isE2ETests);
 // layout-composition ("a CameraCatalog outage must stop layout authoring
 // only") — this is that pattern at nine references instead of one.
 var apiGateway = builder
-    .AddProject<Projects.SmartSentinelEye_ApiGateway>("api-gateway")
+    .AddDotnetProject("api-gateway", "../ApiGateway/SmartSentinelEye.ApiGateway.csproj")
     .WithHttpEndpoint()
     .WithExternalHttpEndpoints()
     .WithReference(cameraCatalog)
@@ -600,7 +600,7 @@ if (isRunMode && !isE2ETests && isScenarioSimulatorEnabled)
     cameraSim.WithContainerDeveloperLaneLifetime(isPersistentDevStack);
 
     var scenarioSimulator = builder
-        .AddProject<Projects.SmartSentinelEye_ScenarioSimulator>("scenario-simulator")
+        .AddDotnetProject("scenario-simulator", "../ScenarioSimulator/SmartSentinelEye.ScenarioSimulator.csproj")
         .WithReference(cameraCatalog)
         .WithReference(cameraSim.GetEndpoint("api"))
         .WithReference(overlayDesigner)
