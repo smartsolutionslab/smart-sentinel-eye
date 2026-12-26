@@ -9,6 +9,7 @@ using SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Persistence;
+using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.AuditObservability.Infrastructure;
@@ -102,7 +103,8 @@ public static class AuditObservabilityInfrastructureModule
             outboxSchema: OutboxSchema,
             postgresConnectionName: AuditObservabilityPersistenceModule.DatabaseConnectionName,
             listenerCount: AuditListenerCount,
-            useNativeAcks: true);
+            useNativeAcks: true,
+            durableOutboxMessageTypes: [typeof(AuditChunkArchivedV1)]);
 
         return builder;
     }

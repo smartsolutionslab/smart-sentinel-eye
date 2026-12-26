@@ -40,6 +40,11 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
     /// </summary>
     private static readonly int[] SeededAgesInDays = [200, 120];
 
+    // More than one 30-day chunk away from every other seeded age.
+    private const int OutboxSeedAgeInDays = 160;
+
+    private const string OutboxSchema = "wolverine_audit";
+
     [Fact]
     public async Task Every_chunk_past_the_retention_boundary_is_archived_dropped_and_announced()
     {
@@ -67,6 +72,21 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
 
         // The aged chunks are gone from the hypertable.
         (await CountChunksPastBoundaryAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task The_announcement_of_an_archived_chunk_is_stored_in_the_outbox_before_it_is_sent()
+    {
+        await using var insertProbe = await OutboxInsertProbe.InstallAsync(
+            await aspire.CreateAuditObservabilityDbContextAsync(), OutboxSchema);
+        var occurredAt = DateTimeOffset.UtcNow.AddDays(-OutboxSeedAgeInDays);
+
+        await SeedBackdatedRowAsync(occurredAt);
+        await PollForArchivesAsync([occurredAt]);
+
+        (await insertProbe.CommittedRowsForAsync("AuditChunkArchivedV1")).ShouldBeGreaterThan(
+            0,
+            "a type sent inline writes no outgoing row, so a broker outage would lose the announcement of a dropped chunk");
     }
 
     private async Task SeedBackdatedRowAsync(DateTimeOffset occurredAt)

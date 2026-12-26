@@ -185,6 +185,13 @@ from `VariableArchivedDomainEventHandler.cs:68` is the same type and stays Inlin
 *"the send survives a crash"*. That stays false, so the remark is corrected, not made true (*Implementation
 Notes*, item 5).
 
+*(Amended 2026-12-26, issue 3357: the owner reversed the Q3 default for `AuditChunkArchivedV1`. It is now declared
+durable by AuditObservability, because the chunk is dropped right after the announcement commits, so an announcement lost
+to a broker outage was never made again. The envelope row is committed before the drop starts. Decision 4 holds: the body carries an identifier, a row count, timestamps, an object key and an MD5, and no
+secret. Decision 5 holds: the type is published by the daily retention worker, one INSERT per archived chunk and on no
+§IV leg, so it does not move to #3103. AuditObservability also handles its own announcement; as for the layout types
+below, the broker copy is durable and the local copy stays in memory. `StreamHealthChangedV1` stays Inline.)*
+
 *Out of scope, a follow-up gap to file (Q2):* two credential-returning paths publish **no** event today,
 so nothing about them can be made durable: `ReplayRegisteredClientQueryHandler`, which replays a stored
 secret on an `Idempotency-Key` hit, and `POST /webhook-integrations`, which returns a bearer token. Whether
@@ -434,6 +441,7 @@ added with the acceptance on PR #3104, the remaining edits below are a human's):
 - **Q3, the background publishers.** The owner did not rule separately and accepted the default. This ADR keeps `StreamHealthChangedV1` and
   `AuditChunkArchivedV1` Inline and corrects the `IEventBus` remark (decision 3). Making either durable
   moves it to #3103 if it lands near the hot path (`StreamHealthChangedV1` does).
+  *(Amended 2026-12-26: reversed for `AuditChunkArchivedV1`, which is durable; see the note under decision 3.)*
 
 **Answered, for the record:** Q1 (the list in decision 3), Q2 (credential-issuing responses count; the two
 event-less paths are a follow-up), Q4 (per-module list), Q5 (both tests fixed in the slice), Q6 (mechanism
