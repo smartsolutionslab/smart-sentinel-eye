@@ -424,7 +424,8 @@ variable, dispatches the existing `SetVariableValueCommand`.
 Idempotency: dedup table `system_variable_value_requests`
 storing `(variableName, causingEventIdentifier)` with a 7-day
 TTL. Duplicate within TTL → no-op (Wolverine outbox redelivery
-safety).
+safety). A dead letter replayed after 8 to 14 days (ADR-0189) can
+therefore apply a second time; the owner accepted that on 2026-12-26.
 
 ### LayoutComposition broadcaster extension
 
