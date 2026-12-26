@@ -14,12 +14,12 @@ interface TileFrameProps {
 }
 
 /**
- * One wall tile at a pixel size: the cell clips, and the 16:9 viewer box inside it is as wide
- * as the cell and vertically centred, as on the wall. The elements are the wall's own overlay
- * rendering, so placement and `cqw` text scaling match by construction.
+ * One wall tile at a pixel size: the largest 16:9 viewer box that fits, centred, as on the wall.
+ * The elements are the wall's own overlay rendering, so placement and `cqw` text scaling match
+ * by construction.
  */
 export function TileFrame({ widthPx, heightPx, backdropUrl, elements }: TileFrameProps) {
-  const { height, top } = viewerBoxPx({ width: widthPx, height: heightPx });
+  const { width, height, left, top } = viewerBoxPx({ width: widthPx, height: heightPx });
   return (
     <div
       data-testid="tile-frame"
@@ -28,8 +28,8 @@ export function TileFrame({ widthPx, heightPx, backdropUrl, elements }: TileFram
     >
       <div
         data-testid="tile-frame-viewer"
-        className="absolute left-0 aspect-video w-full overflow-hidden @container"
-        style={{ top: `${top}px`, height: `${height}px` }}
+        className="absolute overflow-hidden @container"
+        style={{ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` }}
       >
         {backdropUrl === null ? (
           <div data-testid="tile-frame-backdrop-neutral" className="absolute inset-0 bg-bg-video" />

@@ -110,7 +110,7 @@ export function Tile({
       data-highlighted={highlighted ? 'true' : 'false'}
       data-camera-identifier={tile.cameraIdentifier}
       className={clsx(
-        'relative flex h-full w-full items-center justify-center overflow-hidden rounded-md',
+        'relative flex h-full w-full items-center justify-center overflow-hidden rounded-md [container-type:size]',
         highlighted && 'ssE-overlay-highlight',
       )}
       style={style}
@@ -127,6 +127,8 @@ export function Tile({
         overlays={renderElements}
         playoutTargetMilliseconds={playoutTargetMilliseconds}
         onLagMeasured={onLagMeasured}
+        // The largest 16:9 box that fits: a cell flatter than that would cut the picture off.
+        className="max-w-[calc(100cqh*16/9)]"
       />
     </div>
   );
