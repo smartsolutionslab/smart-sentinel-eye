@@ -18,6 +18,19 @@ public abstract record CreateRuleError(string Code, string Message, HttpStatusCo
             $"A non-archived rule named '{Name}' already exists in fab '{Fab}'.",
             HttpStatusCode.Conflict);
 
+    public sealed record TriggerSourceUnknown(string Source)
+        : CreateRuleError(
+            "RULE_TRIGGER_SOURCE_UNKNOWN",
+            $"No event has the source '{Source}', so the rule would never fire. Expected: plc, inference, manual or webhook.",
+            HttpStatusCode.BadRequest);
+
+    public sealed record TriggerKindInvalid(string Kind)
+        : CreateRuleError(
+            "RULE_TRIGGER_KIND_INVALID",
+            $"No event has the kind '{Kind}', so the rule would never fire. "
+            + "A kind starts with a capital A-Z and contains only letters and digits.",
+            HttpStatusCode.BadRequest);
+
     public sealed record PredicateParseFailed(string Reason, int Position)
         : CreateRuleError(
             "RULE_PREDICATE_PARSE_FAILED",
@@ -41,6 +54,12 @@ public static class CreateRuleFailures
 {
     public static CreateRuleError RuleNameTaken(string fab, string name) =>
         new CreateRuleError.RuleNameTaken(fab, name);
+
+    public static CreateRuleError TriggerSourceUnknown(string source) =>
+        new CreateRuleError.TriggerSourceUnknown(source);
+
+    public static CreateRuleError TriggerKindInvalid(string kind) =>
+        new CreateRuleError.TriggerKindInvalid(kind);
 
     public static CreateRuleError PredicateParseFailed(string reason, int position) =>
         new CreateRuleError.PredicateParseFailed(reason, position);

@@ -29,7 +29,8 @@ public sealed class CreateRuleCommandHandler(
             return Failure(CreateRuleFailures.RuleNameTaken(fab.Value, name.Value));
         }
 
-        var refusal = RefuseUnparseable(predicate, action);
+        var refusal = RefuseUnmatchable(triggerSource, triggerKind)
+            .Match(Option<CreateRuleError>.Some, () => RefuseUnparseable(predicate, action));
         if (refusal.HasValue)
         {
             return Failure(refusal.Value);
@@ -45,6 +46,18 @@ public sealed class CreateRuleCommandHandler(
         logger.CreatedRule(rule.Id, name, triggerSource.Value, triggerKind.Value, createdBy);
 
         return Success(rule.Id);
+    }
+
+    private static Option<CreateRuleError> RefuseUnmatchable(TriggerSource source, TriggerKind kind)
+    {
+        if (!source.CanMatchAnEvent())
+        {
+            return Option<CreateRuleError>.Some(CreateRuleFailures.TriggerSourceUnknown(source.Value));
+        }
+
+        return kind.CanMatchAnEvent()
+            ? Option<CreateRuleError>.None
+            : Option<CreateRuleError>.Some(CreateRuleFailures.TriggerKindInvalid(kind.Value));
     }
 
     private static Option<CreateRuleError> RefuseUnparseable(RulePredicate predicate, RuleAction action)

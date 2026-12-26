@@ -37,8 +37,7 @@ const EVENT_KIND = /^[A-Z][\p{L}\p{Nd}]*$/u;
 export const createRuleSchema = z
   .object({
     name: ruleNameSchema,
-    // The server stores any trigger, but a rule fires only on an event with exactly this source and kind, so one that no
-    // event can have would never fire and say nothing.
+    // The server refuses a trigger that no event can have; checked here so the message is at the field.
     triggerSource: z
       .string()
       .trim()
