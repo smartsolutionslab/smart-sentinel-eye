@@ -145,4 +145,30 @@ public class AelParserTests
     {
         Should.NotThrow(() => AelParser.Parse(source));
     }
+
+    [Fact]
+    public void Refuses_parentheses_nested_deeper_than_the_limit()
+    {
+        var source = new string('(', 200) + "1" + new string(')', 200);
+
+        var failure = Should.Throw<AelParseException>(() => AelParser.Parse(source));
+
+        failure.Message.ShouldContain("nested");
+    }
+
+    [Fact]
+    public void Refuses_prefix_operators_stacked_deeper_than_the_limit()
+    {
+        var source = new string('!', 200) + "true";
+
+        Should.Throw<AelParseException>(() => AelParser.Parse(source)).Message.ShouldContain("nested");
+    }
+
+    [Fact]
+    public void Parses_nesting_at_the_limit()
+    {
+        var source = new string('(', AelParser.MaximumNesting) + "1" + new string(')', AelParser.MaximumNesting);
+
+        AelParser.Parse(source).ShouldBeOfType<AelExpression.Literal>();
+    }
 }

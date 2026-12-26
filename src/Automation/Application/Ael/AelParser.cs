@@ -15,11 +15,14 @@ namespace SmartSentinelEye.Automation.Application.Ael;
 /// </summary>
 public static class AelParser
 {
+    public const int MaximumNesting = 64;
+
     public static AelExpression Parse(string source)
     {
         var tokens = AelLexer.Tokenize(source);
         var cursor = 0;
-        var expression = ParseOr(tokens, ref cursor);
+        var depth = 0;
+        var expression = ParseOr(tokens, ref cursor, ref depth);
         if (tokens[cursor].Kind != AelTokenKind.EndOfFile)
         {
             throw new AelParseException(
@@ -29,44 +32,46 @@ public static class AelParser
         return expression;
     }
 
-    private static AelExpression ParseOr(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseOr(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
-        var left = ParseAnd(tokens, ref cursor);
+        var left = ParseAnd(tokens, ref cursor, ref depth);
         while (tokens[cursor].Kind == AelTokenKind.OrOr)
         {
             cursor++;
-            var right = ParseAnd(tokens, ref cursor);
+            var right = ParseAnd(tokens, ref cursor, ref depth);
             left = new AelExpression.Logical(LogicalOperator.Or, left, right);
         }
         return left;
     }
 
-    private static AelExpression ParseAnd(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseAnd(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
-        var left = ParseNot(tokens, ref cursor);
+        var left = ParseNot(tokens, ref cursor, ref depth);
         while (tokens[cursor].Kind == AelTokenKind.AndAnd)
         {
             cursor++;
-            var right = ParseNot(tokens, ref cursor);
+            var right = ParseNot(tokens, ref cursor, ref depth);
             left = new AelExpression.Logical(LogicalOperator.And, left, right);
         }
         return left;
     }
 
-    private static AelExpression ParseNot(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseNot(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
         if (tokens[cursor].Kind == AelTokenKind.Bang)
         {
+            Enter(tokens[cursor], ref depth);
             cursor++;
-            var operand = ParseNot(tokens, ref cursor);
+            var operand = ParseNot(tokens, ref cursor, ref depth);
+            depth--;
             return new AelExpression.Unary(UnaryOperator.Not, operand);
         }
-        return ParseComparison(tokens, ref cursor);
+        return ParseComparison(tokens, ref cursor, ref depth);
     }
 
-    private static AelExpression ParseComparison(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseComparison(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
-        var left = ParseAdditive(tokens, ref cursor);
+        var left = ParseAdditive(tokens, ref cursor, ref depth);
         BinaryOperator? binaryOperator = tokens[cursor].Kind switch
         {
             AelTokenKind.Equal => BinaryOperator.Equal,
@@ -84,28 +89,28 @@ public static class AelParser
         }
 
         cursor++;
-        var right = ParseAdditive(tokens, ref cursor);
+        var right = ParseAdditive(tokens, ref cursor, ref depth);
         return new AelExpression.Binary(binaryOperator.Value, left, right);
     }
 
-    private static AelExpression ParseAdditive(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseAdditive(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
-        var left = ParseMultiplicative(tokens, ref cursor);
+        var left = ParseMultiplicative(tokens, ref cursor, ref depth);
         while (tokens[cursor].Kind is AelTokenKind.Plus or AelTokenKind.Minus)
         {
             var binaryOperator = tokens[cursor].Kind == AelTokenKind.Plus
                 ? BinaryOperator.Add
                 : BinaryOperator.Subtract;
             cursor++;
-            var right = ParseMultiplicative(tokens, ref cursor);
+            var right = ParseMultiplicative(tokens, ref cursor, ref depth);
             left = new AelExpression.Binary(binaryOperator, left, right);
         }
         return left;
     }
 
-    private static AelExpression ParseMultiplicative(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseMultiplicative(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
-        var left = ParseUnary(tokens, ref cursor);
+        var left = ParseUnary(tokens, ref cursor, ref depth);
         while (tokens[cursor].Kind is AelTokenKind.Star or AelTokenKind.Slash or AelTokenKind.Percent)
         {
             var binaryOperator = tokens[cursor].Kind switch
@@ -115,24 +120,26 @@ public static class AelParser
                 _ => BinaryOperator.Modulo,
             };
             cursor++;
-            var right = ParseUnary(tokens, ref cursor);
+            var right = ParseUnary(tokens, ref cursor, ref depth);
             left = new AelExpression.Binary(binaryOperator, left, right);
         }
         return left;
     }
 
-    private static AelExpression ParseUnary(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseUnary(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
         if (tokens[cursor].Kind == AelTokenKind.Minus)
         {
+            Enter(tokens[cursor], ref depth);
             cursor++;
-            var operand = ParseUnary(tokens, ref cursor);
+            var operand = ParseUnary(tokens, ref cursor, ref depth);
+            depth--;
             return new AelExpression.Unary(UnaryOperator.Negate, operand);
         }
-        return ParsePrimary(tokens, ref cursor);
+        return ParsePrimary(tokens, ref cursor, ref depth);
     }
 
-    private static AelExpression ParsePrimary(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParsePrimary(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
         var token = tokens[cursor];
         switch (token.Kind)
@@ -160,7 +167,7 @@ public static class AelParser
                 return new AelExpression.Literal(new AelValue.BoolValue(false));
 
             case AelTokenKind.LeftParen:
-                return ParseParenthesised(tokens, ref cursor);
+                return ParseParenthesised(tokens, ref cursor, ref depth);
 
             case AelTokenKind.Dollar:
                 return ParseFieldAccess(tokens, ref cursor);
@@ -172,16 +179,28 @@ public static class AelParser
         }
     }
 
-    private static AelExpression ParseParenthesised(IReadOnlyList<AelToken> tokens, ref int cursor)
+    private static AelExpression ParseParenthesised(IReadOnlyList<AelToken> tokens, ref int cursor, ref int depth)
     {
+        Enter(tokens[cursor], ref depth);
         cursor++;
-        var inner = ParseOr(tokens, ref cursor);
+        var inner = ParseOr(tokens, ref cursor, ref depth);
         if (tokens[cursor].Kind != AelTokenKind.RightParen)
         {
             throw new AelParseException("expected ')'", tokens[cursor].Position);
         }
         cursor++;
+        depth--;
         return inner;
+    }
+
+    // Each level costs several stack frames, and a predicate may be 4096 characters.
+    private static void Enter(AelToken token, ref int depth)
+    {
+        depth++;
+        if (depth > MaximumNesting)
+        {
+            throw new AelParseException($"expression is nested deeper than {MaximumNesting} levels", token.Position);
+        }
     }
 
     private static AelExpression.FieldAccess ParseFieldAccess(IReadOnlyList<AelToken> tokens, ref int cursor)
