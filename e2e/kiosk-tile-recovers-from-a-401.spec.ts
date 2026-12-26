@@ -26,10 +26,15 @@ function countResilienceLines(page: Page): (transition: string) => number {
   page.on('console', (message) => {
     const [tag, detail] = message.args();
     if (tag === undefined || detail === undefined) return;
-    void Promise.all([tag.jsonValue(), detail.jsonValue()]).then(([first, second]) => {
-      const transition = (second as { transition?: unknown } | null)?.transition;
-      if (first === '[resilience]' && typeof transition === 'string') transitions.push(transition);
-    });
+    void Promise.all([tag.jsonValue(), detail.jsonValue()])
+      .then(([first, second]) => {
+        const transition = (second as { transition?: unknown } | null)?.transition;
+        if (first === '[resilience]' && typeof transition === 'string') transitions.push(transition);
+      })
+      .catch((error: unknown) => {
+        // The page may still be logging when the test ends; such a line can no longer be read.
+        if (!/Test ended|has been closed/.test(String(error))) throw error;
+      });
   });
   return (transition) => transitions.filter((name) => name === transition).length;
 }
