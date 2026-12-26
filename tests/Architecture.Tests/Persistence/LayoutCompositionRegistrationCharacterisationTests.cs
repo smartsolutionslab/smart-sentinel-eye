@@ -54,6 +54,7 @@ public class LayoutCompositionRegistrationCharacterisationTests
         "Scoped IWallRepository -> WallRepository",
         "Scoped ILayoutPublicationLookup -> LayoutPublicationLookup",
         "Scoped IWallSwitchRequestDedupStore -> WallSwitchRequestDedupStore",
+        "Singleton IHostedService -> WallSwitchRequestReceiptSweepHostedService",
         "Scoped IDomainEventHandler<LayoutRevisionPublishedDomainEvent> -> LayoutRevisionPublishedDomainEventHandler",
         "Scoped IDomainEventHandler<LayoutRevisionArchivedDomainEvent> -> LayoutRevisionArchivedDomainEventHandler",
         "Scoped IDomainEventHandler<WallConfiguredDomainEvent> -> WallConfiguredDomainEventHandler",

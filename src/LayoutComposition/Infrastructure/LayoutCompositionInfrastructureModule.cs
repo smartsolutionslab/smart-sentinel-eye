@@ -81,7 +81,8 @@ public static class LayoutCompositionInfrastructureModule
             .AddScoped<ILayoutQuerySource, LayoutQuerySource>()
             .AddScoped<IWallRepository, WallRepository>()
             .AddScoped<ILayoutPublicationLookup, LayoutPublicationLookup>()
-            .AddScoped<IWallSwitchRequestDedupStore, WallSwitchRequestDedupStore>();
+            .AddScoped<IWallSwitchRequestDedupStore, WallSwitchRequestDedupStore>()
+            .AddHostedService<WallSwitchRequestReceiptSweepHostedService>();
 
     private static void AddDomainEventHandlers(IServiceCollection services) =>
         services
