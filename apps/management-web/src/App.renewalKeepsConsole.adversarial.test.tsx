@@ -862,4 +862,109 @@ describe('A failed renewal keeps the console, adversarially', () => {
     await act(async () => undefined);
     expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
   });
+
+  it('A network failure on the automatic renewal is retried once, and a grant keeps the console past its first token', async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+    const outage = () => Promise.reject(new TypeError('Failed to fetch'));
+    const script: Array<() => Promise<Response>> = [outage, () => Promise.resolve(grantedRenewal('NEW'))];
+    answers.token = () => (script.shift() ?? outage)();
+    const loaded = nextUserLoaded();
+    renderApp();
+    const link = await layoutsLink();
+
+    await loaded;
+    // Past the first token's expiry, which the grant has replaced.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 3500));
+    });
+
+    expect(tokenRequests.count).toBe(2);
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+  });
+
+  it("A network failure that the one retry does not recover from ends the console at the token's expiry", async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
+    answers.token = () => Promise.reject(new TypeError('Failed to fetch'));
+    const expired = nextAccessTokenExpired();
+    renderApp();
+    await layoutsLink();
+
+    await expired;
+    await act(async () => undefined);
+
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+    expect(tokenRequests.count).toBe(2);
+  });
+
+  it('A retry whose token response body never completes still ends the console at the token expiry', async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 10, silentRequestTimeoutInSeconds: 2 });
+    let requests = 0;
+    answers.token = () => {
+      requests += 1;
+      if (requests === 1) return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(
+        new Response(new globalThis.ReadableStream({ start() {} }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    };
+    const expired = nextAccessTokenExpired();
+    renderApp();
+    await layoutsLink();
+    await expired;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    });
+
+    expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
+  }, 60_000);
+
+  it("A retry that fails after another renewal was granted does not end the console at the next token's expiry", async () => {
+    window.history.pushState({}, '', '/cameras');
+    await startManager({
+      automaticSilentRenew: true,
+      expiresInSeconds: 20,
+      accessTokenExpiringNotificationTimeInSeconds: 15,
+    });
+    const pending: Array<{ resolve: (response: Response) => void; reject: (reason: unknown) => void }> = [];
+    answers.token = () =>
+      new Promise<Response>((resolve, reject) => {
+        pending.push({ resolve, reject });
+      });
+    renderApp();
+    const link = await layoutsLink();
+    await waitFor(() => expect(pending).toHaveLength(1));
+    const failed = nextSilentRenewError();
+    pending[0]?.reject(new TypeError('Failed to fetch'));
+    await failed;
+    await act(async () => undefined);
+    unauthorizedOnce('/cameras/items');
+    const request = Promise.resolve(gatewayBaseQuery('cameras')('items', queryApi, {}));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    // The retry for the failed automatic renewal is now in the air.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    });
+    expect(pending).toHaveLength(3);
+    const loaded = nextUserLoaded();
+    pending[1]?.resolve(grantedRenewal('NEW', 20));
+    await loaded;
+    await act(async () => {
+      await request;
+    });
+    pending[2]?.resolve(refusedRenewal());
+    await act(async () => undefined);
+    const expired = nextAccessTokenExpired();
+    await waitFor(() => expect(pending).toHaveLength(4));
+    await expired;
+    await act(async () => undefined);
+
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
+  }, 60_000);
 });
