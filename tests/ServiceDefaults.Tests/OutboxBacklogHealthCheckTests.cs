@@ -130,6 +130,41 @@ public class OutboxBacklogHealthCheckTests
         result.Data["error"].ShouldBe(typeof(Npgsql.NpgsqlException).Name);
     }
 
+    private sealed class HangingOnOpenInterceptor : DbConnectionInterceptor
+    {
+        public override async ValueTask<InterceptionResult> ConnectionOpeningAsync(
+            DbConnection connection,
+            ConnectionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task A_database_that_does_not_answer_in_time_is_reported_healthy_like_one_that_is_away()
+    {
+        var options = new DbContextOptionsBuilder<ProbeDbContext>()
+            .UseNpgsql(UnreachableConnectionString)
+            .AddInterceptors(new HangingOnOpenInterceptor())
+            .Options;
+
+        await using ProbeDbContext database = new(options);
+
+        OutboxBacklogHealthCheck<ProbeDbContext> check = new(
+            database,
+            NullLogger<OutboxBacklogHealthCheck<ProbeDbContext>>.Instance,
+            "wolverine_probe",
+            TimeSpan.FromMilliseconds(100));
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+        result.Status.ShouldBe(HealthStatus.Healthy);
+        result.Data["error"].ShouldBe(nameof(TimeoutException));
+    }
+
     [Fact]
     public async Task A_transient_refusal_that_carries_a_sqlstate_escapes_the_check()
     {

@@ -42,7 +42,8 @@ namespace SmartSentinelEye.ServiceDefaults;
 public sealed class OutboxBacklogHealthCheck<TDbContext>(
     TDbContext database,
     ILogger<OutboxBacklogHealthCheck<TDbContext>> logger,
-    string outboxSchema)
+    string outboxSchema,
+    TimeSpan? readTimeout = null)
     : IHealthCheck
     where TDbContext : DbContext
 {
@@ -88,14 +89,26 @@ public sealed class OutboxBacklogHealthCheck<TDbContext>(
     /// </summary>
     public const string AttemptsColumn = "attempts";
 
+    public const int DefaultReadTimeoutSeconds = 5;
+
+    private TimeSpan ReadTimeout => readTimeout ?? TimeSpan.FromSeconds(DefaultReadTimeoutSeconds);
+
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context, CancellationToken cancellationToken = default)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ReadTimeout);
+
         try
         {
-            (var pending, var attempts) = await ReadBacklogAsync(cancellationToken);
+            (var pending, var attempts) = await ReadBacklogAsync(timeout.Token);
 
             return Assess(pending, attempts);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // A database that does not answer is unreachable for ADR-0154's purpose.
+            return Unreachable(nameof(TimeoutException));
         }
         catch (InvalidOperationException ex) when (ex.InnerException is DbException inner && IsUnreachable(inner))
         {
