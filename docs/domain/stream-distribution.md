@@ -12,8 +12,8 @@ StreamDistribution owns one `Stream` per camera: the MediaMTX path that serves i
 
 - **Identifier:** `StreamIdentifier` (Guid v7 via `StreamIdentifier.New()`, `src/StreamDistribution/Domain/Stream/StreamIdentifier.cs:13`).
 - **Root type:** `AggregateRoot<StreamIdentifier>` (`src/StreamDistribution/Domain/Stream/Stream.cs:27`).
-- **State:** `Fab`, `Camera`, `Path`, `SourceUrl`, `State`, `TranscodeMode`, `LastSuccessAt`, `LastError`, `SourceChangedAt`, `SourceCameraVersion`, `Provisioning`, all with private setters (`src/StreamDistribution/Domain/Stream/Stream.cs:35`). `LastSuccessAt`, `LastError`, `SourceChangedAt` and `SourceCameraVersion` are nullable references, not `Option<T>` (class comment at `src/StreamDistribution/Domain/Stream/Stream.cs:16`).
-- **Lifecycle:** five `StreamState` values. `Provision` starts a stream in `Provisioning` (`src/StreamDistribution/Domain/Stream/Stream.cs:94`).
+- **State:** `Fab`, `Camera`, `Path`, `SourceUrl`, `State`, `TranscodeMode`, `LastSuccessAt`, `LastError`, `DegradedSince`, `SourceChangedAt`, `SourceCameraVersion`, `Provisioning`, all with private setters (`src/StreamDistribution/Domain/Stream/Stream.cs:35`). `LastSuccessAt`, `LastError`, `DegradedSince`, `SourceChangedAt` and `SourceCameraVersion` are nullable references, not `Option<T>` (class comment at `src/StreamDistribution/Domain/Stream/Stream.cs:16`).
+- **Lifecycle:** five `StreamState` values. `Provision` starts a stream in `Provisioning` (`src/StreamDistribution/Domain/Stream/Stream.cs:101`).
 
 ```mermaid
 stateDiagram-v2
@@ -33,27 +33,28 @@ stateDiagram-v2
 
 | Behaviour | Transition | Raises | Citation |
 |---|---|---|---|
-| `Provision(...)` | new stream in `Provisioning`, `TranscodeMode.Unknown` | `StreamProvisionedDomainEvent` | `src/StreamDistribution/Domain/Stream/Stream.cs:74` |
-| `ReportHealthy(mode, clock)` | any non-retired state to `Healthy` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Healthy` | `src/StreamDistribution/Domain/Stream/Stream.cs:208` |
-| `ReportDegraded(error, clock)` | any non-retired state to `Degraded` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:235` |
-| `ReportOffline(error, clock)` | `Degraded` or `Offline` to `Offline` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:260` |
-| `Retire(clock)` | any state to `Retired` | `StreamHealthChangedDomainEvent` (first time only) | `src/StreamDistribution/Domain/Stream/Stream.cs:124` |
-| `RepointTo(url, changedAt, cameraVersion, clock)` | no state change; replaces `SourceUrl` | none | `src/StreamDistribution/Domain/Stream/Stream.cs:176` |
+| `Provision(...)` | new stream in `Provisioning`, `TranscodeMode.Unknown` | `StreamProvisionedDomainEvent` | `src/StreamDistribution/Domain/Stream/Stream.cs:81` |
+| `ReportHealthy(mode, clock)` | any non-retired state to `Healthy` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Healthy` | `src/StreamDistribution/Domain/Stream/Stream.cs:216` |
+| `ReportDegraded(error, clock)` | any non-retired state to `Degraded` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:244` |
+| `ReportOffline(error, clock)` | `Degraded` or `Offline` to `Offline` | `StreamHealthChangedDomainEvent`, only if the previous state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:270` |
+| `Retire(clock)` | any state to `Retired` | `StreamHealthChangedDomainEvent` (first time only) | `src/StreamDistribution/Domain/Stream/Stream.cs:131` |
+| `RepointTo(url, changedAt, cameraVersion, clock)` | no state change; replaces `SourceUrl` | none | `src/StreamDistribution/Domain/Stream/Stream.cs:184` |
 
 **Invariants**
 
-- The `Path` is derived from the camera identifier at provisioning (`cam-{guid}`), and `RepointTo` does not change it. `src/StreamDistribution/Domain/Stream/Stream.cs:85`
-- A new stream starts in `Provisioning` with transcode mode `Unknown`. `src/StreamDistribution/Domain/Stream/Stream.cs:94`
-- Provisioning requires a fab, a source URL and a clock; each is null-guarded. `src/StreamDistribution/Domain/Stream/Stream.cs:81`
-- `Retired` is terminal: `ReportHealthy`, `ReportDegraded`, `ReportOffline` and `RepointTo` throw `InvalidOperationException` on a retired stream. `src/StreamDistribution/Domain/Stream/Stream.cs:308`
-- `Retire` is idempotent: a second call returns without raising a second event. `src/StreamDistribution/Domain/Stream/Stream.cs:128`
-- `Retire` clears `LastError`. `src/StreamDistribution/Domain/Stream/Stream.cs:136`
-- A stream cannot go to `Offline` except from `Degraded` (or when already `Offline`); from `Provisioning` or `Healthy` the call throws. `src/StreamDistribution/Domain/Stream/Stream.cs:266`
-- Reporting healthy records the detected transcode mode, stamps `LastSuccessAt` and clears `LastError`. `src/StreamDistribution/Domain/Stream/Stream.cs:217`
-- Reporting degraded or offline stores the supplied `StreamError`. `src/StreamDistribution/Domain/Stream/Stream.cs:244`
-- A health event is raised only when the state actually changes, never on a repeat report of the same state. `src/StreamDistribution/Domain/Stream/Stream.cs:222`
-- `RepointTo` refuses a change older than the one recorded and returns `false`. When both carry a camera version, the lower version is older; otherwise `SourceChangedAt` is compared. `src/StreamDistribution/Domain/Stream/Stream.cs:187` and `src/StreamDistribution/Domain/Stream/Stream.cs:198`
-- An applicable `RepointTo` records the stamp and version even when the URL is unchanged. `src/StreamDistribution/Domain/Stream/Stream.cs:192`
+- The `Path` is derived from the camera identifier at provisioning (`cam-{guid}`), and `RepointTo` does not change it. `src/StreamDistribution/Domain/Stream/Stream.cs:92`
+- A new stream starts in `Provisioning` with transcode mode `Unknown`. `src/StreamDistribution/Domain/Stream/Stream.cs:101`
+- Provisioning requires a fab, a source URL and a clock; each is null-guarded. `src/StreamDistribution/Domain/Stream/Stream.cs:88`
+- `Retired` is terminal: `ReportHealthy`, `ReportDegraded`, `ReportOffline` and `RepointTo` throw `InvalidOperationException` on a retired stream. `src/StreamDistribution/Domain/Stream/Stream.cs:319`
+- `Retire` is idempotent: a second call returns without raising a second event. `src/StreamDistribution/Domain/Stream/Stream.cs:135`
+- `Retire` clears `LastError`. `src/StreamDistribution/Domain/Stream/Stream.cs:143`
+- A stream cannot go to `Offline` except from `Degraded` (or when already `Offline`); from `Provisioning` or `Healthy` the call throws. `src/StreamDistribution/Domain/Stream/Stream.cs:276`
+- Reporting healthy records the detected transcode mode, stamps `LastSuccessAt` and clears `LastError`. `src/StreamDistribution/Domain/Stream/Stream.cs:225`
+- Reporting degraded or offline stores the supplied `StreamError`. `src/StreamDistribution/Domain/Stream/Stream.cs:253`
+- The first degraded report stamps `DegradedSince`; later ones keep it, and every other state clears it. `src/StreamDistribution/Domain/Stream/Stream.cs:254`
+- A health event is raised only when the state actually changes, never on a repeat report of the same state. `src/StreamDistribution/Domain/Stream/Stream.cs:231`
+- `RepointTo` refuses a change older than the one recorded and returns `false`. When both carry a camera version, the lower version is older; otherwise `SourceChangedAt` is compared. `src/StreamDistribution/Domain/Stream/Stream.cs:195` and `src/StreamDistribution/Domain/Stream/Stream.cs:206`
+- An applicable `RepointTo` records the stamp and version even when the URL is unchanged. `src/StreamDistribution/Domain/Stream/Stream.cs:200`
 
 ## Value objects
 
@@ -68,6 +69,7 @@ stateDiagram-v2
 | `TranscodeMode` | `string` | closed set `Passthrough`, `Software`, `Unknown` | `src/StreamDistribution/Domain/Stream/TranscodeMode.cs:19` |
 | `StreamError` | `string` | `From`: not blank, at most 1024 characters; `Truncating`: not blank, clamps to 1024 | `src/StreamDistribution/Domain/Stream/StreamError.cs:30` |
 | `LastSuccessAt` | `DateTimeOffset` | normalised to UTC | `src/StreamDistribution/Domain/Stream/LastSuccessAt.cs:36` |
+| `DegradedSince` | `DateTimeOffset` | normalised to UTC | `src/StreamDistribution/Domain/Stream/DegradedSince.cs:12` |
 | `ProvisionedAt` | `DateTimeOffset` | normalised to UTC | `src/StreamDistribution/Domain/Stream/ProvisionedAt.cs:36` |
 | `SourceChangedAt` | `DateTimeOffset` | normalised to UTC | `src/StreamDistribution/Domain/Stream/SourceChangedAt.cs:38` |
 | `SourceCameraVersion` | `int` | at least 0 | `src/StreamDistribution/Domain/Stream/SourceCameraVersion.cs:39` |
@@ -83,11 +85,11 @@ In-process only (ADR-0040).
 
 | Event | Raised by | When | Citation |
 |---|---|---|---|
-| `StreamProvisionedDomainEvent` | `Stream.Provision` | a stream is provisioned | `src/StreamDistribution/Domain/Stream/Stream.cs:101` |
-| `StreamHealthChangedDomainEvent` | `Stream.Retire` | first retirement | `src/StreamDistribution/Domain/Stream/Stream.cs:139` |
-| `StreamHealthChangedDomainEvent` | `Stream.ReportHealthy` | state was not `Healthy` | `src/StreamDistribution/Domain/Stream/Stream.cs:224` |
-| `StreamHealthChangedDomainEvent` | `Stream.ReportDegraded` | state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:249` |
-| `StreamHealthChangedDomainEvent` | `Stream.ReportOffline` | state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:279` |
+| `StreamProvisionedDomainEvent` | `Stream.Provision` | a stream is provisioned | `src/StreamDistribution/Domain/Stream/Stream.cs:108` |
+| `StreamHealthChangedDomainEvent` | `Stream.Retire` | first retirement | `src/StreamDistribution/Domain/Stream/Stream.cs:147` |
+| `StreamHealthChangedDomainEvent` | `Stream.ReportHealthy` | state was not `Healthy` | `src/StreamDistribution/Domain/Stream/Stream.cs:233` |
+| `StreamHealthChangedDomainEvent` | `Stream.ReportDegraded` | state was not `Degraded` | `src/StreamDistribution/Domain/Stream/Stream.cs:259` |
+| `StreamHealthChangedDomainEvent` | `Stream.ReportOffline` | state was not `Offline` | `src/StreamDistribution/Domain/Stream/Stream.cs:290` |
 
 `StreamProvisionedDomainEvent` has an in-process handler that only writes a log entry and publishes no integration event: `src/StreamDistribution/Application/EventHandlers/StreamProvisionedDomainEventHandler.cs:17`.
 
@@ -117,12 +119,12 @@ Its only consumer found in `src/` is AuditObservability: `src/AuditObservability
   - `IsUnchangedSinceLoadAsync`: a conditional no-op update that reports whether the row still carries the version this unit of work loaded, writing nothing (`src/StreamDistribution/Domain/Stream/IStreamRepository.cs:30`);
   - `ReadCommittedStateAsync`: the committed `StreamState`, read past the change tracker (`src/StreamDistribution/Domain/Stream/IStreamRepository.cs:36`).
 - `IRtspGateway` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:10`): the port to the media server.
-  - `AddPathAsync` is idempotent on the path name; any other rejection throws `HttpRequestException` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:27`).
-  - `RemovePathAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:29`).
-  - `RepointPathAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:44`).
-  - `GetAllPathsHealthAsync` returns health for every reported path in one sweep; a path the server does not report is absent from the result, and a list that cannot be read to its end throws rather than returning a partial result (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:76`).
-  - `ListConfiguredPathsAsync` and `ListConfiguredPathSourcesAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:84`, `src/StreamDistribution/Domain/Stream/IRtspGateway.cs:94`).
-- `RtspPathHealth` is the data record `GetAllPathsHealthAsync` returns: readiness flag, last error text, last frame time and detected `TranscodeMode` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:104`).
+  - `AddPathAsync` is idempotent on the path name and answers a `PathRegistration`, `Created` or `AlreadyRegistered` (`src/StreamDistribution/Domain/Stream/PathRegistration.cs:8`); any other rejection throws `HttpRequestException` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:33`).
+  - `RemovePathAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:35`).
+  - `RepointPathAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:50`).
+  - `GetAllPathsHealthAsync` returns health for every reported path in one sweep; a path the server does not report is absent from the result, and a list that cannot be read to its end throws rather than returning a partial result (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:82`).
+  - `ListConfiguredPathsAsync` and `ListConfiguredPathSourcesAsync` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:90`, `src/StreamDistribution/Domain/Stream/IRtspGateway.cs:100`).
+- `RtspPathHealth` is the data record `GetAllPathsHealthAsync` returns: readiness flag, last error text, last frame time and detected `TranscodeMode` (`src/StreamDistribution/Domain/Stream/IRtspGateway.cs:110`).
 
 No domain services exist in this Domain layer.
 
@@ -132,6 +134,6 @@ None. Every Domain type is named above.
 
 ## Questions
 
-- The class comment on `Stream` describes a "four-state machine (Provisioning to Healthy to Degraded to Offline + recovery edges)" (`src/StreamDistribution/Domain/Stream/Stream.cs:10`), while `StreamState` defines five values including `Retired` (`src/StreamDistribution/Domain/Stream/StreamState.cs:27`) and `Retire` is implemented (`src/StreamDistribution/Domain/Stream/Stream.cs:124`). This page follows the code.
+- The class comment on `Stream` describes a "four-state machine (Provisioning to Healthy to Degraded to Offline + recovery edges)" (`src/StreamDistribution/Domain/Stream/Stream.cs:10`), while `StreamState` defines five values including `Retired` (`src/StreamDistribution/Domain/Stream/StreamState.cs:27`) and `Retire` is implemented (`src/StreamDistribution/Domain/Stream/Stream.cs:131`). This page follows the code.
 - Which components call `ReportHealthy`, `ReportDegraded` and `ReportOffline` (the health watcher in Infrastructure, `src/StreamDistribution/Infrastructure/HealthWatcher/StreamHealthWatcher.cs`) and how often was not read in detail and is not described here.
 - `MediaMtxAction` and `ReportedMediaMtxAction` are used by the external-auth hook (comments at `src/StreamDistribution/Domain/Stream/MediaMtxAction.cs:6` and `src/StreamDistribution/Domain/Stream/ReportedMediaMtxAction.cs:8`), not by the `Stream` aggregate; where the hook lives and which context it belongs to was not established.
