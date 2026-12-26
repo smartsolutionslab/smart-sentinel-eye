@@ -146,7 +146,9 @@ public static class SystemVariablesInfrastructureModule
             builder.Configuration.GetConnectionString("keycloak")
             ?? builder.Configuration["services:keycloak:http:0"]
             ?? builder.Configuration["services:keycloak:https:0"]
-            ?? string.Empty;
+            ?? throw new InvalidOperationException(
+                "Keycloak base URL not found. Looked for ConnectionStrings:keycloak, "
+                + "services:keycloak:http:0, services:keycloak:https:0.");
 
         builder.Services.Configure<ReverseIndexSeederOptions>(options =>
         {
