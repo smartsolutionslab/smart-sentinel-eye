@@ -22,7 +22,7 @@ import { PageHeading } from '../PageHeading';
 import { StateFilter, labelled } from '../StateFilter';
 import { useFocusAfterAction } from '../useFocusAfterAction';
 import { useHeadingFocus } from '../useHeadingFocus';
-import { chainView } from '../chainView';
+import { chainView, hasRevisionIn } from '../chainView';
 import { useChainActions } from '../useChainActions';
 
 const STATE_FILTERS = labelled<OverlayRevisionState | 'All'>(['All', 'Draft', 'Published', 'Archived']);
@@ -71,7 +71,7 @@ export function OverlaysPage() {
   } = useChainActions(publishState, archiveState, branchState, revertState);
 
   const chains = data?.chains ?? [];
-  const visible = filter === 'All' ? chains : chains.filter((c) => containsRevisionIn(c, filter));
+  const visible = filter === 'All' ? chains : chains.filter((c) => hasRevisionIn(c, filter));
 
   const { track, rowNameRef } = useFocusAfterAction(
     visible.map((chain) => ({ key: chain.overlayIdentifier, revisions: chain.revisions })),
@@ -298,10 +298,6 @@ export function OverlaysPage() {
 
 function revisionOf({ chain, revisionNumber, version }: RevisionTarget) {
   return { overlayIdentifier: chain, revisionNumber, version };
-}
-
-function containsRevisionIn(chain: Overlay, state: OverlayRevisionState): boolean {
-  return chain.revisions.some((r) => r.state === state);
 }
 
 function isTextElement(element: OverlayElement): element is OverlayTextElement {
