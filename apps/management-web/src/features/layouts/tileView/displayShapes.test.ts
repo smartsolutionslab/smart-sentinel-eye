@@ -102,28 +102,28 @@ describe('cell size on a display', () => {
   });
 });
 
-// T005, observed on the seeded nine-tile wall (research.md R1): the 16:9 viewer box
-// is as wide as its cell, vertically centred, and the cell clips (overflow: hidden).
 describe('the 16:9 viewer box inside a cell', () => {
   it('fills a 16:9 cell exactly', () => {
     const box = viewerBoxPx({ width: 640, height: 360 });
     expect(box.width).toBeCloseTo(640, 5);
     expect(box.height).toBeCloseTo(360, 5);
+    expect(box.left).toBeCloseTo(0, 5);
     expect(box.top).toBeCloseTo(0, 5);
   });
 
-  it('is clipped, not shrunk, in a cell flatter than 16:9 (observed 635x195 -> 635x357, top -81)', () => {
+  it('is shrunk to the height, centred, in a cell flatter than 16:9', () => {
     const box = viewerBoxPx({ width: 635, height: 195 });
-    expect(box.width).toBeCloseTo(635, 5);
-    expect(box.height).toBeCloseTo((635 * 9) / 16, 5);
-    expect(box.top).toBeCloseTo((195 - box.height) / 2, 5);
-    expect(box.top).toBeLessThan(0);
+    expect(box.height).toBeCloseTo(195, 5);
+    expect(box.width).toBeCloseTo((195 * 16) / 9, 5);
+    expect(box.top).toBeCloseTo(0, 5);
+    expect(box.left).toBeCloseTo((635 - box.width) / 2, 5);
   });
 
   it('is letterboxed, centred, in a cell taller than 16:9 (observed 261x328 -> 261x147, top +91)', () => {
     const box = viewerBoxPx({ width: 261, height: 328 });
     expect(box.width).toBeCloseTo(261, 5);
     expect(box.height).toBeCloseTo((261 * 9) / 16, 5);
+    expect(box.left).toBeCloseTo(0, 5);
     expect(box.top).toBeCloseTo((328 - box.height) / 2, 5);
     expect(box.top).toBeGreaterThan(0);
   });

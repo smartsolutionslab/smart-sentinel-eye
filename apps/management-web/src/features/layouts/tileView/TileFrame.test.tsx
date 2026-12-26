@@ -30,12 +30,14 @@ describe('TileFrame', () => {
     expect(frame).toHaveStyle({ width: '635px', height: '355px' });
   });
 
-  it('keeps the 16:9 viewer box as wide as the cell, as the wall does', () => {
-    render(<TileFrame widthPx={635} heightPx={195} backdropUrl={null} elements={[]} />);
-    const viewer = screen.getByTestId('tile-frame-viewer');
-    expect(viewer).toHaveClass('aspect-video', 'w-full');
-    // Clipped, not shrunk: the cell hides what a flat cell cannot show.
-    expect(screen.getByTestId('tile-frame')).toHaveClass('overflow-hidden');
+  it('shows the whole 16:9 viewer box in a cell flatter than 16:9, as the wall does', () => {
+    render(<TileFrame widthPx={640} heightPx={180} backdropUrl={null} elements={[]} />);
+    expect(screen.getByTestId('tile-frame-viewer')).toHaveStyle({
+      width: '320px',
+      height: '180px',
+      left: '160px',
+      top: '0px',
+    });
   });
 
   it('puts every element at its normalised position and size', () => {
