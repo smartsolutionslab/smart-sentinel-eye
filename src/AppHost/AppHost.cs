@@ -496,6 +496,7 @@ ServiceDependencies.GateOnMigrations(
     migrations);
 
 auditObservability.WithIntegrationLaneTuning(eventIngestion, isE2ETests);
+identity.WithIntegrationLaneKioskEnrolment(isE2ETests);
 
 // ADR-0106: single YARP API gateway at the edge — fronts all nine context REST
 // APIs via service discovery (#1002). CORS/TLS (#1003) and rate limiting (#1004)

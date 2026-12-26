@@ -83,6 +83,10 @@ For orientation (consumers of Identity's events, outside Identity): `src/AuditOb
 
 No domain services exist in the Domain layer.
 
+## Kiosk enrolment switch
+
+`POST /kiosks/enroll` is off unless the deployment sets `Identity:KioskEnrolment:Enabled` (`src/Identity/Api/KioskEnrolmentOptions.cs:8`). While off, the endpoint answers `409 KIOSK_ENROLMENT_DISABLED` after the fab guard and before the idempotency store, so no Keycloak client is created and no earlier key replays a secret (`src/Identity/Api/KiosksEndpoints.cs:149`, `src/Identity/Application/Commands/EnrollKioskErrors.cs:17`). Listing and disabling kiosks are not gated. In the AppHost only the integration lane switches it on (`src/AppHost/IntegrationLaneOverrides.cs:104`).
+
 ## Omitted
 
 None.

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using SmartSentinelEye.Identity.Api.Requests;
 using SmartSentinelEye.Identity.Application.Commands;
 using SmartSentinelEye.Identity.Application.Commands.Handlers;
@@ -144,6 +145,12 @@ public static class KiosksEndpoints
 
         await services.FabGuard.EnsureAccessAsync(user, fab.Value, cancellationToken);
 
+        // Ahead of the idempotency store: a replay would reveal the secret again.
+        if (!services.Enrolment.Value.Enabled)
+        {
+            return EnrollKioskFailures.EnrolmentDisabled().ToProblem();
+        }
+
         var actingOperator = user.ToOperatorIdentifier();
 
         return await IdempotentRequest.ExecuteAsync(
@@ -151,18 +158,22 @@ public static class KiosksEndpoints
                 EnrollScope(key, actingOperator, fab, body),
                 services.Idempotency,
                 services.Clock),
-            async token =>
-            {
-                var result = await services.Handler.HandleAsync(
-                    new EnrollKioskCommand(body.Name, fab, actingOperator), token);
-
-                return result.Match(
-                    onSuccess: dto => IdempotentOutcome.Created(
-                        dto.RegisteredClientIdentifier, Results.Created($"/kiosks/{dto.ClientId}", dto)),
-                    onFailure: error => IdempotentOutcome.NothingCreated(error.ToProblem()));
-            },
+            token => CreateKioskAsync(new EnrollKioskCommand(body.Name, fab, actingOperator), services.Handler, token),
             (enrolled, token) => ReplayKioskAsync(enrolled, services.Replay, token),
             cancellationToken);
+    }
+
+    private static async Task<IdempotentOutcome> CreateKioskAsync(
+        EnrollKioskCommand command,
+        EnrollKioskCommandHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(command, cancellationToken);
+
+        return result.Match(
+            onSuccess: dto => IdempotentOutcome.Created(
+                dto.RegisteredClientIdentifier, Results.Created($"/kiosks/{dto.ClientId}", dto)),
+            onFailure: error => IdempotentOutcome.NothingCreated(error.ToProblem()));
     }
 
     private static Option<IdempotencyScope> EnrollScope(
@@ -204,7 +215,8 @@ public static class KiosksEndpoints
         [FromServices] EnrollKioskCommandHandler Handler,
         [FromServices] ReplayRegisteredClientQueryHandler Replay,
         [FromServices] IIdempotencyStore Idempotency,
-        [FromServices] TimeProvider Clock);
+        [FromServices] TimeProvider Clock,
+        [FromServices] IOptions<KioskEnrolmentOptions> Enrolment);
 
     private static async Task<IResult> Disable(
         string clientId,

@@ -13,6 +13,13 @@ public abstract record EnrollKioskError(string Code, string Message, HttpStatusC
             $"A kiosk with clientId '{ClientId}' is already enrolled.",
             HttpStatusCode.Conflict);
 
+    // 409, not 503: a retry cannot succeed until the deployment is reconfigured.
+    public sealed record EnrolmentDisabled()
+        : EnrollKioskError(
+            "KIOSK_ENROLMENT_DISABLED",
+            "Kiosk enrolment is not enabled in this deployment.",
+            HttpStatusCode.Conflict);
+
     public sealed record InvalidName(string Reason)
         : EnrollKioskError(
             "KIOSK_INVALID_NAME",
@@ -36,6 +43,9 @@ public static class EnrollKioskFailures
 {
     public static EnrollKioskError KioskAlreadyEnrolled(string clientId) =>
         new EnrollKioskError.KioskAlreadyEnrolled(clientId);
+
+    public static EnrollKioskError EnrolmentDisabled() =>
+        new EnrollKioskError.EnrolmentDisabled();
 
     public static EnrollKioskError InvalidName(string reason) =>
         new EnrollKioskError.InvalidName(reason);

@@ -55,7 +55,8 @@ internal sealed class IdentityEndpointHost : IAsyncDisposable
 
     private readonly WebApplication app;
 
-    public IdentityEndpointHost()
+    /// <summary><paramref name="kioskEnrolment"/> is the configured switch; null leaves it unconfigured.</summary>
+    public IdentityEndpointHost(bool? kioskEnrolment = true)
     {
         Clock.Setup(clock => clock.UtcNow).Returns(Now);
         Clients
@@ -87,7 +88,11 @@ internal sealed class IdentityEndpointHost : IAsyncDisposable
 
         var builder = WebApplication.CreateBuilder([]);
         builder.Logging.ClearProviders().SetMinimumLevel(LogLevel.Trace);
+        builder.Configuration["Identity:KioskEnrolment:Enabled"] = kioskEnrolment?.ToString();
         builder.Services
+            .AddIdentityApi()
+            .AddSingleton(new DisableKioskCommandHandler(
+                Clients.Object, Keycloak.Object, Clock.Object, NullLogger<DisableKioskCommandHandler>.Instance))
             .AddSingleton(FabGuard.Object)
             .AddSingleton(IdempotencyStore.Object)
             .AddSingleton(Clock.Object)
