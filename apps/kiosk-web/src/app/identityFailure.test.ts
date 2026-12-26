@@ -256,14 +256,23 @@ describe('A spent session is told apart by its code, its description and the gra
     expect(classifyRenewalFailure(build(spent()), 'outlives-session')).toBe('refused');
   });
 
-  it.each(['User disabled', 'Session not active', 'token is not active'])(
-    'Keeps the description %s refused',
-    (description) => {
-      const refusal = new ErrorResponse({ error: 'invalid_grant', error_description: description });
+  it.each(['User disabled', 'token is not active'])('Keeps the description %s refused', (description) => {
+    const refusal = new ErrorResponse({ error: 'invalid_grant', error_description: description });
 
-      expect(classifyRenewalFailure(refusal, 'session-bound')).toBe('refused');
-    },
-  );
+    expect(classifyRenewalFailure(refusal, 'session-bound')).toBe('refused');
+  });
+
+  it.each(shapes)('Sends a signed-out session to sign in on a session-bound grant ($shape)', ({ build }) => {
+    const signedOut = new ErrorResponse({ error: 'invalid_grant', error_description: 'Session not active' });
+
+    expect(classifyRenewalFailure(build(signedOut), 'session-bound')).toBe('interactive');
+  });
+
+  it.each(shapes)('Keeps a signed-out session refused on a grant that outlives the session ($shape)', ({ build }) => {
+    const signedOut = new ErrorResponse({ error: 'invalid_grant', error_description: 'Session not active' });
+
+    expect(classifyRenewalFailure(build(signedOut), 'outlives-session')).toBe('refused');
+  });
 
   it.each([
     { code: 'invalid_client', verdict: 'refused' },

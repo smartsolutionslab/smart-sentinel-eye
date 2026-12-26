@@ -118,8 +118,8 @@ export const classifyIdentityFailure = (cause: unknown): Exclude<IdentityFailure
 
 const descriptionOf = (cause: unknown): string | undefined => fieldOf(cause, 'error_description');
 
-// A spent session is answered this way; the code alone is also what a disabled account gets.
-const SESSION_ENDED_DESCRIPTION = 'Token is not active';
+// A spent session, or one an administrator signed out, is answered this way; the code alone is also what a disabled account gets.
+const SESSION_ENDED_DESCRIPTIONS: readonly string[] = ['Token is not active', 'Session not active'];
 
 export type GrantKind = 'session-bound' | 'outlives-session';
 
@@ -132,7 +132,7 @@ const needsSignIn = (cause: unknown): boolean => {
 
   return (
     SIGN_IN_NEEDED_CODES.includes(code) ||
-    (code === 'invalid_grant' && descriptionOf(cause) === SESSION_ENDED_DESCRIPTION)
+    (code === 'invalid_grant' && SESSION_ENDED_DESCRIPTIONS.includes(descriptionOf(cause) ?? ''))
   );
 };
 

@@ -187,7 +187,7 @@ describe('What a refused renewal means for the screen', () => {
     const shutOut = [
       { cause: 'a wall whose grant ended', wall: true, description: SESSION_ENDED },
       { cause: 'a disabled account', wall: false, description: 'User disabled' },
-      { cause: 'a signed-out account', wall: false, description: 'Session not active' },
+      { cause: 'a wall whose sessions were signed out', wall: true, description: 'Session not active' },
     ];
 
     // Guards: green before and after.
@@ -288,5 +288,65 @@ describe('What a refused renewal means for the screen', () => {
       expect(transitions()).not.toContain('expired→redirecting');
       expect(notAuthorized()).toBeInTheDocument();
     });
+  });
+
+  describe("An administrator's sign-out sends a non-wall screen to sign in through every path", () => {
+    const signedOut = 'Session not active';
+    const paths = [
+      {
+        path: 'the restart attempt',
+        start: async () => {
+          await startRestart({ wall: false });
+          answers.token = refusal(signedOut);
+          renderApp();
+        },
+      },
+      {
+        path: 'a ladder attempt',
+        start: async () => {
+          vi.spyOn(Math, 'random').mockReturnValue(0.5);
+          await startRestart({ wall: false });
+          answers.token = outage;
+          renderApp();
+          await screen.findByTestId('identity-reconnecting', undefined, SETTLE);
+          answers.token = refusal(signedOut);
+          await waitFor(() => expect(redirected() || notAuthorized() !== null).toBe(true), LADDER);
+        },
+      },
+      {
+        path: "the gateway's renewal",
+        start: async () => {
+          await startManager({ wall: false, automaticSilentRenew: false, expiresInSeconds: 3600 });
+          answers.token = refusal(signedOut);
+          renderApp();
+          await screen.findByTestId('wall-stand-in', undefined, SETTLE);
+          await expect(renewSession()).resolves.toBeUndefined();
+        },
+      },
+      {
+        path: 'the renewal an expiry starts',
+        start: async () => {
+          await startManager({ wall: false, automaticSilentRenew: true, expiresInSeconds: 3 });
+          answers.token = byBound({ unbounded: hold, bounded: refusal(signedOut) });
+          renderApp();
+          const expired = countEvents((handler) => manager.events.addAccessTokenExpired(handler));
+          await waitFor(() => expect(expired.count).toBeGreaterThan(0), SETTLE);
+        },
+      },
+    ];
+
+    it.each(paths)(
+      'A non-wall screen whose sessions were signed out, heard by $path, is sent to sign in once',
+      async ({ start }) => {
+        await start();
+        await settleOnAnOutcome();
+        await outlastTheCommitAndItsEffects();
+
+        expect(signinRedirect).toHaveBeenCalledTimes(1);
+        expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: LAYOUT_PATH } });
+        expect(notAuthorized()).not.toBeInTheDocument();
+      },
+      TEST_TIMEOUT,
+    );
   });
 });
