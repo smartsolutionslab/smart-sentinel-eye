@@ -68,6 +68,8 @@ internal sealed class ParseFailureRecorder : IDisposable
         return work;
     }
 
+    public long CurrentGeneration => Volatile.Read(ref generation);
+
     public async Task BeginConnectionAsync(CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
@@ -253,25 +255,44 @@ internal sealed class ParseFailureRecorder : IDisposable
         return true;
     }
 
-    // Held across the acknowledgement so it is sent, or fails, before the next connection exists.
     private async Task ReleaseAsync(IIngestCompletion completion, string topic, long captured)
+    {
+        var sent = await SendOnConnectionAsync(
+            captured,
+            async () =>
+            {
+                try
+                {
+                    await completion.AbandonedAsync(CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    logger.ParseFailureReleaseFailed(ex, topic);
+                }
+            });
+
+        if (!sent)
+        {
+            logger.ParseFailureConnectionEnded(topic);
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="send"/> only while the connection that delivered is still the current one. The gate is
+    /// held across it so it goes out, or fails, before the next connection exists. Returns whether it ran.
+    /// </summary>
+    public async Task<bool> SendOnConnectionAsync(long captured, Func<Task> send)
     {
         await gate.WaitAsync(CancellationToken.None);
         try
         {
-            if (ConnectionEnded(captured, topic))
+            if (Volatile.Read(ref generation) != captured)
             {
-                return;
+                return false;
             }
 
-            try
-            {
-                await completion.AbandonedAsync(CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                logger.ParseFailureReleaseFailed(ex, topic);
-            }
+            await send();
+            return true;
         }
         finally
         {

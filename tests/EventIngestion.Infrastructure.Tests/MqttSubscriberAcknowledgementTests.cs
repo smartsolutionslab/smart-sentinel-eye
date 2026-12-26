@@ -141,6 +141,43 @@ public class MqttSubscriberAcknowledgementTests
         connection.Packets(Puback).ShouldBeEmpty($"connection 1 received: {Describe(connection)}");
     }
 
+    [Fact]
+    public async Task A_stored_acknowledgement_that_outlives_its_connection_is_not_sent_on_the_next()
+    {
+        await using var harness = new Harness(_ => Task.CompletedTask);
+        List<IngestDelivery> written = [];
+        harness.Channel.OnWrite = (delivery, _) =>
+        {
+            lock (written)
+            {
+                written.Add(delivery);
+            }
+
+            return ValueTask.CompletedTask;
+        };
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var first = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await first.Subscribed.WaitAsync(Deadline);
+        await first.PublishAsync(7, "fab/hamburg/plc/dev-5", ValidEvent());
+        await WaitForAsync(() => harness.Channel.Written == 1, Deadline);
+
+        first.Close();
+        var second = await harness.Broker.AcceptAsync(sessionPresent: true).WaitAsync(Reconnect);
+        await second.Subscribed.WaitAsync(Reconnect);
+        IngestDelivery delivery;
+        lock (written)
+        {
+            delivery = written.Single();
+        }
+
+        await delivery.Completion.StoredAsync(CancellationToken.None);
+
+        var acknowledged = await ObservedAsync(() => second.Packets(Puback).Count > 0, TimeSpan.FromMilliseconds(500));
+        acknowledged.ShouldBeFalse(
+            "a PUBACK for packet 7 went out on a connection that never delivered it; "
+            + $"a real broker releases whatever that connection's packet 7 is. Connection 2 received: {Describe(second)}");
+    }
+
     private static byte[] ValidEvent() =>
         Encoding.UTF8.GetBytes(
             $$$"""{"eventId":"{{{Guid.CreateVersion7()}}}","kind":"Motion","occurredAt":"2026-01-01T00:00:00Z","payload":{}}""");

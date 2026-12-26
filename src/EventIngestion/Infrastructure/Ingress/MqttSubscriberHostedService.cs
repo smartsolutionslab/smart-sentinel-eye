@@ -141,6 +141,8 @@ public sealed class MqttSubscriberHostedService(
         // waits for the write and travels with the envelope.
         args.AutoAcknowledge = false;
 
+        var generation = parseFailures.CurrentGeneration;
+
         // Declined: unacknowledged, the broker resends it on the next connection.
         if (stopping.IsCancellationRequested)
         {
@@ -169,9 +171,13 @@ public sealed class MqttSubscriberHostedService(
         // normally prevents; stopping ends the wait so the disconnect is not held.
         try
         {
-            await channel.WriteAsync(
-                new IngestDelivery(result.Envelope, new MqttDeliveryCompletion(args)),
-                stopping.Token);
+            var completion = new ConnectionBoundCompletion(
+                new MqttDeliveryCompletion(args),
+                parseFailures,
+                generation,
+                topic,
+                logger);
+            await channel.WriteAsync(new IngestDelivery(result.Envelope, completion), stopping.Token);
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {
