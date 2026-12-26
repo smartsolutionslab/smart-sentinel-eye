@@ -127,4 +127,21 @@ describe('CameraDetailViewer — the hook/composite seam', () => {
     expect(screen.getByText('Viewer error')).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('Re-reads the stream when WHEP answers 401', async () => {
+    const refetch = vi.fn();
+    useGetStreamQueryMock.mockReturnValue({
+      data: { state: 'Healthy', whepUrl: 'http://sfu.test/cam-42/whep', error: null },
+      currentData: { state: 'Healthy', whepUrl: 'http://sfu.test/cam-42/whep', error: null },
+      isLoading: false,
+      error: undefined,
+      refetch,
+    });
+    fetchMock.mockResolvedValue({ ok: false, status: 401, text: async () => 'unauthorized' });
+
+    render(<CameraDetailViewer cameraIdentifier="cam-42" getToken={async () => 'token'} />);
+    await flushMicrotasks();
+
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
 });

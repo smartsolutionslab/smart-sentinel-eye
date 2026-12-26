@@ -827,3 +827,71 @@ describe('A 401 on the ladder meets the session edges', () => {
     expect(postsTo('cam-42')).toBe(1);
   });
 });
+
+describe('A WHEP 401 asks the owner to read the stream again', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakePeerConnection.instances = [];
+    (globalThis as unknown as { RTCPeerConnection: typeof FakePeerConnection }).RTCPeerConnection = FakePeerConnection;
+    fetchMock = vi.fn().mockResolvedValue(errorResponse(401, 'unauthorized'));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    streamHealthByCamera = {};
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const element = (onUnauthorized: () => void) => (
+    <CameraViewer
+      cameraIdentifier="cam-42"
+      getToken={async () => 'token'}
+      stream={streamHealthByCamera['cam-42']}
+      onUnauthorized={onUnauthorized}
+    />
+  );
+
+  it('Asks once for the first 401 and not again while the ladder keeps getting 401', async () => {
+    setHealth('cam-42', 'Healthy');
+    const onUnauthorized = vi.fn();
+    render(element(onUnauthorized));
+    await flushMicrotasks();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    for (const wait of [1000, 2000, 4000]) {
+      await advance(wait);
+      await flushMicrotasks();
+    }
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('Asks again for a 401 that follows a session that went live', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(401, 'unauthorized'))
+      .mockResolvedValueOnce(sdpResponse('http://sfu.test/cam-42/whep/session-1'))
+      .mockResolvedValue(errorResponse(401, 'unauthorized'));
+    setHealth('cam-42', 'Healthy');
+    const onUnauthorized = vi.fn();
+    render(element(onUnauthorized));
+    await flushMicrotasks();
+    await advance(1000);
+    await flushMicrotasks();
+    act(() => FakePeerConnection.lastInstance().setConnectionState('connected'));
+    await flushMicrotasks();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    act(() => FakePeerConnection.lastInstance().setConnectionState('failed'));
+    await advance(1000);
+    await flushMicrotasks();
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(2);
+  });
+});

@@ -708,6 +708,21 @@ describe('CameraTile — a tile reassigned from camera A to camera B (spec 157)'
     expect(onRefused).not.toHaveBeenCalled();
   });
 
+  it('Re-reads its stream when WHEP answers 401, without waiting for the next poll', async () => {
+    setStreamAnswer(CAM_A, () => jsonResponse(healthyStream(CAM_A, CAM_A_WHEP_URL)));
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) =>
+      isPostTo(CAM_A_WHEP_URL)([input, init]) ? errorResponse(401) : fetchStub(input, init),
+    );
+    const streamReads = () =>
+      fetchMock.mock.calls.filter(([input]) => (isRequestLike(input) ? input.url : String(input)).includes('/streams/'))
+        .length;
+    render(viewerFor(CAM_A));
+
+    await waitUntil(() => fetchMock.mock.calls.some(isPostTo(CAM_A_WHEP_URL)), 'the refused WHEP POST');
+    // The poll is 5 s away; the wait is shorter than that.
+    await waitUntil(() => streamReads() >= 2, 'the stream read to be repeated after the 401');
+  });
+
   describe('A stream read answered 403 stops the tile', () => {
     virtualTimePerTest();
 

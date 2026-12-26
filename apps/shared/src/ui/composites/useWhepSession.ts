@@ -17,6 +17,8 @@ export interface WhepSessionOptions {
   streamReadRefused?: boolean;
   /** Told when the stream server terminally refuses this viewer (a 403). A 401 is retried and never reported. */
   onRefused?: (kind: 'unauthorized' | 'forbidden') => void;
+  /** Told when WHEP answers 401, at most once until the session next goes live: the owner re-reads the stream, whose 401 handling renews the session. */
+  onUnauthorized?: () => void;
   /** Told when the session reaches live. */
   onLive?: () => void;
   /** Told when a refusal this session reported ends without going live (reconnect or unmount). */
@@ -143,6 +145,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     getToken,
     streamReadRefused = false,
     onRefused,
+    onUnauthorized,
     onLive,
     onRefusalLifted,
   } = options;
@@ -178,6 +181,12 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
   useLayoutEffect(() => {
     onRefusedRef.current = onRefused;
   });
+  const onUnauthorizedRef = useRef(onUnauthorized);
+  useLayoutEffect(() => {
+    onUnauthorizedRef.current = onUnauthorized;
+  });
+  // Cleared when the session goes live, so a ladder that keeps getting 401 asks once rather than every step.
+  const unauthorizedReportedRef = useRef(false);
   const onLiveRef = useRef(onLive);
   const onRefusalLiftedRef = useRef(onRefusalLifted);
   useLayoutEffect(() => {
@@ -191,6 +200,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       if (statusRef.current === next) return;
       logResilienceEvent('stream', `${statusRef.current}→${next}`, { cameraIdentifier });
       statusRef.current = next;
+      if (next === 'live') unauthorizedReportedRef.current = false;
       setStatus(next);
     },
     [cameraIdentifier],
@@ -409,6 +419,10 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
         // retry reads the token current at POST time (ADR-0133).
         // A refused POST creates no session, so a retry duplicates nothing (ADR-0143).
         logResilienceEvent('stream', 'whep-unauthorized', { cameraIdentifier });
+        if (!unauthorizedReportedRef.current) {
+          unauthorizedReportedRef.current = true;
+          onUnauthorizedRef.current?.();
+        }
         scheduleRetry(UNAUTHORIZED_MESSAGE);
         return;
       }
