@@ -24,6 +24,53 @@ public sealed class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAs
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
+    public async Task Listing_by_state_answers_only_the_overlays_with_a_revision_in_that_state()
+    {
+        using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
+        var draft = await CreateDraftAsync(overlays);
+        var published = await CreateDraftAsync(overlays);
+        (await OverlayRequests.PostAsync(overlays, published, "revisions/1/publish")).EnsureSuccessStatusCode();
+
+        var drafts = await overlays.GetStringAsync("/overlays?state=Draft");
+
+        drafts.ShouldContain(draft.ToString());
+        drafts.ShouldNotContain(published.ToString());
+
+        static async Task<Guid> CreateDraftAsync(HttpClient overlays)
+        {
+            var created = await overlays.PostAsJsonAsync(
+                "/overlays",
+                new CreateOverlayBodyBuilder().WithName($"Ovl-{Guid.NewGuid():N}".Substring(0, 16)).Build());
+            created.EnsureSuccessStatusCode();
+            return await created.Content.ReadFromJsonAsync<Guid>();
+        }
+    }
+
+    [Fact]
+    public async Task Publishing_the_older_of_two_drafts_archives_the_newer_Published_revision()
+    {
+        using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
+        var created = await overlays.PostAsJsonAsync(
+            "/overlays",
+            new CreateOverlayBodyBuilder().WithName($"Ovl-{Guid.NewGuid():N}".Substring(0, 16)).Build());
+        created.EnsureSuccessStatusCode();
+        var overlay = await created.Content.ReadFromJsonAsync<Guid>();
+        (await OverlayRequests.PostAsync(overlays, overlay, "revisions/1/publish")).EnsureSuccessStatusCode();
+        (await OverlayRequests.PostAsync(overlays, overlay, "draft")).EnsureSuccessStatusCode();
+        (await OverlayRequests.PostAsync(overlays, overlay, "revisions/1/revert")).EnsureSuccessStatusCode();
+        (await OverlayRequests.PostAsync(overlays, overlay, "revisions/2/publish")).EnsureSuccessStatusCode();
+
+        var publishedOlder = await OverlayRequests.PostAsync(overlays, overlay, "revisions/1/publish");
+
+        publishedOlder.StatusCode.ShouldBe(HttpStatusCode.OK, await publishedOlder.Content.ReadAsStringAsync());
+        var payload = await overlays.GetFromJsonAsync<JsonElement>($"/overlays/{overlay}");
+        payload.GetProperty("revisions")
+            .EnumerateArray()
+            .ToDictionary(e => e.GetProperty("revisionNumber").GetInt32(), e => e.GetProperty("state").GetString())
+            .ShouldBe(new Dictionary<int, string?> { [1] = "Published", [2] = "Archived" }, ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task Create_and_publish_an_overlay_emits_OverlayRevisionPublishedV3_within_500_ms()
     {
         using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
