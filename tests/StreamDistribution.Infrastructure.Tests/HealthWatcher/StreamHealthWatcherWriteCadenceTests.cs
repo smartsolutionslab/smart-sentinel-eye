@@ -189,9 +189,6 @@ public class StreamHealthWatcherWriteCadenceTests
         public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
