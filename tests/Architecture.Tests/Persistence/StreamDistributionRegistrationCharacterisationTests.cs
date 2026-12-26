@@ -95,7 +95,6 @@ public class StreamDistributionRegistrationCharacterisationTests
         "Transient IRtspGateway -> factory",
         "Singleton MediaMtxConfiguredSourcesReadWarnings -> MediaMtxConfiguredSourcesReadWarnings",
         "Singleton IHostedService -> StreamHealthWatcher",
-        "Singleton IHostedService -> MediaMtxReconciler",
         "Singleton IHostedService -> MediaMtxSourceRepairSweep",
         "Scoped IEventBus -> OutboxEventBus<StreamDistributionDbContext>",
         "Scoped ITransactionalCommit -> OutboxTransactionalCommit<StreamDistributionDbContext>",

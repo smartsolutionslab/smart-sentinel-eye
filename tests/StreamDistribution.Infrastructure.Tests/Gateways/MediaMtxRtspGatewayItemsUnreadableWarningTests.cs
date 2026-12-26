@@ -9,11 +9,10 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Gateways;
 
 /// <summary>
 /// #3021 item 4 / spec 418 US3. A configured-paths page whose <c>items</c> is
-/// absent or not an array ends both configured reads at that page, as it always
+/// absent or not an array ends the configured read at that page, as it always
 /// has, and now says so: one Warning naming the page and no text from the page.
 /// The source repair's Warning goes through spec 409's existing throttle (ten
-/// minutes, cleared by a complete read, re-armed by a changed outcome); the
-/// startup reconcile's read runs once and is unthrottled like its siblings. An
+/// minutes, cleared by a complete read, re-armed by a changed outcome). An
 /// empty <c>items</c> array is still the normal end and stays silent.
 /// </summary>
 public class MediaMtxRtspGatewayItemsUnreadableWarningTests
@@ -21,7 +20,6 @@ public class MediaMtxRtspGatewayItemsUnreadableWarningTests
     private const string SourcesUnreadable = "MediaMtxConfiguredSourcesItemsUnreadable";
     private const string SourcesStillUnreadable = "MediaMtxConfiguredSourcesItemsStillUnreadable";
     private const string SourcesPageCapReached = "MediaMtxConfiguredSourcesPageCapReached";
-    private const string PathsUnreadable = "MediaMtxConfiguredPathsItemsUnreadable";
     private const string PathName = "cam-0197a1b2-0000-7000-8000-000000000b01";
 
     private readonly EventNamedLogger<MediaMtxRtspGateway> logger = new();
@@ -47,23 +45,6 @@ public class MediaMtxRtspGatewayItemsUnreadableWarningTests
         warning.Message.ShouldNotContain("\"");
         warning.Message.ShouldNotContain("{");
         warning.Message.ShouldNotContain("[");
-    }
-
-    [Fact]
-    public async Task The_startup_read_warns_once_per_read_without_a_throttle()
-    {
-        PagesHandler handler = new(_ => "{\"pageCount\":5}");
-        var gateway = Gateway(handler);
-
-        var first = await gateway.ListConfiguredPathsAsync(CancellationToken.None);
-        var second = await gateway.ListConfiguredPathsAsync(CancellationToken.None);
-
-        first.ShouldBeEmpty();
-        second.ShouldBeEmpty();
-        var warnings = logger.Entries.Where(entry => entry.Level == LogLevel.Warning).ToList();
-        warnings.Count.ShouldBe(2);
-        warnings.ShouldAllBe(warning => warning.EventName == PathsUnreadable);
-        warnings.ShouldAllBe(warning => warning.Message.Contains("page 0", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -119,19 +100,15 @@ public class MediaMtxRtspGatewayItemsUnreadableWarningTests
             .ShouldBe([SourcesPageCapReached, SourcesUnreadable]);
     }
 
-    [Theory]
-    [InlineData("configured")]
-    [InlineData("sources")]
-    public async Task An_empty_items_array_still_ends_both_configured_reads_silently(string reader)
+    [Fact]
+    public async Task An_empty_items_array_still_ends_the_configured_read_silently()
     {
         PagesHandler handler = new(_ => "{\"pageCount\":5,\"items\":[]}");
         var gateway = Gateway(handler);
 
-        var read = reader == "configured"
-            ? (await gateway.ListConfiguredPathsAsync(CancellationToken.None)).Count
-            : (await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None)).Count;
+        var sources = await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None);
 
-        read.ShouldBe(0);
+        sources.ShouldBeEmpty();
         handler.RequestedPages.ShouldBe([0]);
         logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Warning);
     }

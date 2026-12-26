@@ -87,14 +87,14 @@ public class MediaMtxRtspGatewayPaginationTests
 
         PagedPathsHandler handler = new(new Dictionary<int, string>
         {
-            [0] = PageBody(firstPageNames, pageCount: 2),
-            [1] = PageBody(secondPageNames, pageCount: 2),
+            [0] = ConfiguredPageBody(firstPageNames, pageCount: 2),
+            [1] = ConfiguredPageBody(secondPageNames, pageCount: 2),
         });
 
         using HttpClient client = new(handler) { BaseAddress = new Uri("http://mediamtx.test") };
         MediaMtxRtspGateway gateway = new(client, NullLogger<MediaMtxRtspGateway>.Instance);
 
-        var paths = await gateway.ListConfiguredPathsAsync(CancellationToken.None);
+        var paths = await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None);
 
         paths.Count.ShouldBe(
             137,
@@ -103,7 +103,7 @@ public class MediaMtxRtspGatewayPaginationTests
 
         foreach (var name in firstPageNames.Concat(secondPageNames))
         {
-            paths.ShouldContain(MediaMtxPath.From(name));
+            paths.Keys.ShouldContain(MediaMtxPath.From(name));
         }
 
         handler.RequestedPages.ShouldBe(
@@ -122,13 +122,13 @@ public class MediaMtxRtspGatewayPaginationTests
 
         PagedPathsHandler handler = new(new Dictionary<int, string>
         {
-            [0] = PageBody(names, pageCount: 1),
+            [0] = ConfiguredPageBody(names, pageCount: 1),
         });
 
         using HttpClient client = new(handler) { BaseAddress = new Uri("http://mediamtx.test") };
         MediaMtxRtspGateway gateway = new(client, NullLogger<MediaMtxRtspGateway>.Instance);
 
-        var paths = await gateway.ListConfiguredPathsAsync(CancellationToken.None);
+        var paths = await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None);
 
         paths.Count.ShouldBe(12);
         handler.RequestedPages.ShouldBe([0], "a single-page report must not cause a second request");
@@ -142,18 +142,21 @@ public class MediaMtxRtspGatewayPaginationTests
 
         PagedPathsHandler handler = new(new Dictionary<int, string>
         {
-            [0] = PageBody(firstPageNames, pageCount: 2),
-            [1] = PageBody(secondPageNames, pageCount: 2),
+            [0] = ConfiguredPageBody(firstPageNames, pageCount: 2),
+            [1] = ConfiguredPageBody(secondPageNames, pageCount: 2),
         });
 
         using HttpClient client = new(handler) { BaseAddress = new Uri("http://mediamtx.test") };
         MediaMtxRtspGateway gateway = new(client, NullLogger<MediaMtxRtspGateway>.Instance);
 
-        var paths = await gateway.ListConfiguredPathsAsync(CancellationToken.None);
+        var paths = await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None);
 
         paths.Count.ShouldBe(101, "the manually-created, non-canonical name on page 2 must be filtered out");
-        paths.ShouldAllBe(path => path.Value != "manually-created-path");
+        paths.Keys.ShouldAllBe(path => path.Value != "manually-created-path");
     }
+
+    private static string ConfiguredPageBody(IReadOnlyList<string> names, int pageCount) =>
+        PageBody(names, pageCount).Replace("\"ready\":true", "\"source\":\"rtsp://10.0.8.1/h264\"", StringComparison.Ordinal);
 
     private static string PageBody(IReadOnlyList<string> names, int pageCount)
     {

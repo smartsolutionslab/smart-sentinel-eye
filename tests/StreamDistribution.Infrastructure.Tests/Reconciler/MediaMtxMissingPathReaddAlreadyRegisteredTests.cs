@@ -13,7 +13,7 @@ public class MediaMtxMissingPathReaddAlreadyRegisteredTests
 
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly MediaMtxMissingPathReadd readd;
 
     public MediaMtxMissingPathReaddAlreadyRegisteredTests()

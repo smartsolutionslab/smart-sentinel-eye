@@ -203,3 +203,16 @@ FR-009's job on the one path that has never done any of it.
   previously had **only positive fab cases** (every existing subject either
   carried no fab claim at all or the stream had none), so this is new
   coverage, not a gap in existing coverage that widening would have caught.
+
+## Addendum (2026-12-26): an orphaned path no longer waits for a restart
+
+The orphan described above ("until the next `MediaMtxReconciler` pass (which
+runs once, at startup)") is now bounded by the sweep interval, ten seconds by
+default. The one-shot startup pass is gone. `MediaMtxSourceRepairSweep` is the
+only pass: it runs as soon as the host has started and then on every interval,
+and each time repoints diverged paths, re-adds missing ones, and removes every
+canonical path that no live stream stands behind.
+
+Provisioning commits the row before it adds the path, and the sweep reads
+MediaMTX before the database, so a camera being provisioned cannot lose its
+path to the sweep.

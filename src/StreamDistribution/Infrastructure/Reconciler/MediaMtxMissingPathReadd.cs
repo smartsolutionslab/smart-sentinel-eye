@@ -24,6 +24,8 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
         // ADR-0161: a retired stream's leftover path goes before any path comes back
         await RetryPendingTakeBacksAsync(gateway, snapshot, cancellationToken);
 
+        // MediaMTX before the database: a stream's row is committed before its path is
+        // added, so a path seen here without a live stream really is orphaned.
         var present = (await gateway.GetAllPathsHealthAsync(cancellationToken)).Keys.ToHashSet();
         var live = await snapshot.ListLiveSourcesAsync(cancellationToken);
 
@@ -43,28 +45,13 @@ internal sealed class MediaMtxMissingPathReadd(ILogger logger, TimeProvider time
             refusals.Remove(path);
         }
 
-        await RemoveRetiredPathsAsync(gateway, snapshot, [.. present.Where(path => !live.ContainsKey(path))], cancellationToken);
-
-        return readded;
-    }
-
-    // MediaMTX may not have answered when the stream was retired.
-    private async Task RemoveRetiredPathsAsync(
-        IRtspGateway gateway,
-        IStreamSourceSnapshot snapshot,
-        IReadOnlyList<MediaMtxPath> pathsWithoutLiveStream,
-        CancellationToken cancellationToken)
-    {
-        if (pathsWithoutLiveStream.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var path in await snapshot.ListRetiredAsync(pathsWithoutLiveStream, cancellationToken))
+        foreach (var path in present.Where(path => !live.ContainsKey(path)))
         {
             await gateway.RemovePathAsync(path, cancellationToken);
-            logger.SweepRemovedRetiredPath(path);
+            logger.ReconcilerRemovedOrphanPath(path);
         }
+
+        return readded;
     }
 
     private async Task RetryPendingTakeBacksAsync(

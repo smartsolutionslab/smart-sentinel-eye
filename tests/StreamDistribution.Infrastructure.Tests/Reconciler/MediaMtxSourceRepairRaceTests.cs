@@ -21,7 +21,7 @@ public class MediaMtxSourceRepairRaceTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
 
     [Fact]
     public async Task A_repoint_between_the_mediamtx_read_and_the_database_read_writes_the_newer_value()
@@ -157,5 +157,5 @@ public class MediaMtxSourceRepairRaceTests
         }
     }
 
-    private MediaMtxSourceRepair Pass() => new(logger);
+    private MediaMtxSourceRepair Pass() => new(logger, TimeProvider.System);
 }

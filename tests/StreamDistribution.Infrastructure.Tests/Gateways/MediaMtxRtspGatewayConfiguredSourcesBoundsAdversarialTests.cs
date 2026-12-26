@@ -317,8 +317,8 @@ public class MediaMtxRtspGatewayConfiguredSourcesBoundsAdversarialTests
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(onPageZero, "rtsp://10.0.8.1/h264");
         snapshot.Commit(onPageOne, "rtsp://10.0.8.1/h264");
-        CapturingLogger<MediaMtxReconciler> repairLogger = new();
-        MediaMtxSourceRepair repair = new(repairLogger);
+        CapturingLogger<MediaMtxSourceRepairSweep> repairLogger = new();
+        MediaMtxSourceRepair repair = new(repairLogger, TimeProvider.System);
 
         await repair.RepairAsync(gateway, snapshot, CancellationToken.None);
         shortRead = true;
@@ -345,8 +345,8 @@ public class MediaMtxRtspGatewayConfiguredSourcesBoundsAdversarialTests
         var gateway = GatewayOver(handler);
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(path, Persisted);
-        CapturingLogger<MediaMtxReconciler> repairLogger = new();
-        MediaMtxSourceRepair repair = new(repairLogger);
+        CapturingLogger<MediaMtxSourceRepairSweep> repairLogger = new();
+        MediaMtxSourceRepair repair = new(repairLogger, TimeProvider.System);
 
         for (var pass = 0; pass < 3; pass++)
         {

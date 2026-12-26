@@ -39,7 +39,7 @@ public class MediaMtxSourceRepairOverRealGatewayTests
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(path, persisted);
         var gateway = GatewayOver(mediamtx);
-        MediaMtxSourceRepair pass = new(new CapturingLogger<MediaMtxReconciler>());
+        MediaMtxSourceRepair pass = new(new CapturingLogger<MediaMtxSourceRepairSweep>(), TimeProvider.System);
 
         await pass.RepairAsync(gateway, snapshot, CancellationToken.None);
         await pass.RepairAsync(gateway, snapshot, CancellationToken.None);
@@ -95,12 +95,12 @@ public class MediaMtxSourceRepairOverRealGatewayTests
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(path, "rtsp://cam/stream?token=SECRET");
         CapturingLogger<MediaMtxRtspGateway> gatewayLogger = new();
-        CapturingLogger<MediaMtxReconciler> repairLogger = new();
+        CapturingLogger<MediaMtxSourceRepairSweep> repairLogger = new();
         MediaMtxRtspGateway gateway = new(
             new HttpClient(mediamtx) { BaseAddress = new Uri("http://mediamtx.test") },
             gatewayLogger);
 
-        var repaired = await new MediaMtxSourceRepair(repairLogger).RepairAsync(gateway, snapshot, CancellationToken.None);
+        var repaired = await new MediaMtxSourceRepair(repairLogger, TimeProvider.System).RepairAsync(gateway, snapshot, CancellationToken.None);
 
         repaired.ShouldBe(0);
         var entries = repairLogger.Entries.Concat(gatewayLogger.Entries).ToList();
@@ -124,13 +124,13 @@ public class MediaMtxSourceRepairOverRealGatewayTests
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(path, "rtsp://cam/stream");
         snapshot.CommittedReadOverride = (_, _) => Option<StreamSourceUrl>.None;
-        CapturingLogger<MediaMtxReconciler> repairLogger = new();
+        CapturingLogger<MediaMtxSourceRepairSweep> repairLogger = new();
         CapturingLogger<MediaMtxRtspGateway> gatewayLogger = new();
         MediaMtxRtspGateway gateway = new(
             new HttpClient(mediamtx) { BaseAddress = new Uri("http://mediamtx.test") },
             gatewayLogger);
 
-        var repaired = await new MediaMtxSourceRepair(repairLogger)
+        var repaired = await new MediaMtxSourceRepair(repairLogger, TimeProvider.System)
             .RepairAsync(gateway, snapshot, CancellationToken.None);
 
         repaired.ShouldBe(0);
@@ -155,12 +155,12 @@ public class MediaMtxSourceRepairOverRealGatewayTests
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(path, "rtsp://cam/stream");
         CapturingLogger<MediaMtxRtspGateway> gatewayLogger = new();
-        CapturingLogger<MediaMtxReconciler> repairLogger = new();
+        CapturingLogger<MediaMtxSourceRepairSweep> repairLogger = new();
         MediaMtxRtspGateway gateway = new(
             new HttpClient(mediamtx) { BaseAddress = new Uri("http://mediamtx.test") },
             gatewayLogger);
 
-        var repaired = await new MediaMtxSourceRepair(repairLogger).RepairAsync(gateway, snapshot, CancellationToken.None);
+        var repaired = await new MediaMtxSourceRepair(repairLogger, TimeProvider.System).RepairAsync(gateway, snapshot, CancellationToken.None);
 
         repaired.ShouldBe(0);
         var entries = repairLogger.Entries.Concat(gatewayLogger.Entries).ToList();
@@ -178,7 +178,7 @@ public class MediaMtxSourceRepairOverRealGatewayTests
         SourceRepairSnapshot snapshot = new();
         snapshot.Commit(path, "rtsp://10.0.8.1/h264");
         var gateway = GatewayOver(pagesDouble);
-        MediaMtxSourceRepair pass = new(new CapturingLogger<MediaMtxReconciler>());
+        MediaMtxSourceRepair pass = new(new CapturingLogger<MediaMtxSourceRepairSweep>(), TimeProvider.System);
 
         var failure = await Should.ThrowAsync<HttpRequestException>(
             () => pass.RepairAsync(gateway, snapshot, CancellationToken.None));

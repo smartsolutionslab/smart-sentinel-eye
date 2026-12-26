@@ -16,8 +16,8 @@ using SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
 namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 
 /// <summary>
-/// Spec 002 T085 — MediaMtxReconciler one-shot startup pass.
-/// Verifies the reconciler removes MediaMTX paths that no longer back a
+/// The reconciling sweep against a real MediaMTX.
+/// Verifies it removes MediaMTX paths that no longer back a
 /// Stream aggregate (the "stream deleted while MediaMTX was down" case)
 /// without disturbing paths that do correspond to a DB stream.
 /// </summary>
@@ -58,8 +58,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
             await context.SaveChangesAsync();
         }
 
-        var reconciler = await BuildReconcilerAsync();
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
+        await RunSweepAsync(minimumPasses: 2);
 
         var remaining = await ListMediaMtxPathNamesAsync(mediaMtx);
         remaining.ShouldContain(keptPath.Value);
@@ -99,8 +98,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
 
         (await ListMediaMtxPathNamesAsync(mediaMtx)).ShouldNotContain(missingPath.Value);
 
-        var reconciler = await BuildReconcilerAsync();
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
+        await RunSweepAsync(minimumPasses: 2);
 
         var configured = await ListMediaMtxPathNamesAsync(mediaMtx);
         configured.ShouldContain(missingPath.Value);
@@ -110,8 +108,8 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
     /// <c>ProvisionStreamCommandHandlerTests
     /// .Provision_for_a_retired_stream_does_not_re_register_its_path</c>
     /// documents the invariant that re-registering a Retired stream's path
-    /// "would resurrect a path nobody wants reachable". The startup pass's
-    /// re-add half must honour the same rule as provisioning does, or every
+    /// "would resurrect a path nobody wants reachable". The re-add
+    /// half must honour the same rule as provisioning does, or every
     /// MediaMTX restart undoes it for every retired camera in the DB.
     /// </summary>
     [Fact]
@@ -148,8 +146,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
             await context.SaveChangesAsync();
         }
 
-        var reconciler = await BuildReconcilerAsync();
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
+        await RunSweepAsync(minimumPasses: 2);
 
         var configured = await ListMediaMtxPathNamesAsync(mediaMtx);
         configured.ShouldContain(livePath.Value);
@@ -195,8 +192,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
             await context.SaveChangesAsync();
         }
 
-        var reconciler = await BuildReconcilerAsync();
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
+        await RunSweepAsync(minimumPasses: 2);
 
         var configured = await ListMediaMtxPathNamesAsync(mediaMtx);
         configured.ShouldNotContain(
@@ -221,8 +217,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
         await AddMediaMtxPathAsync(mediaMtx, path, "rtsp://10.0.8.2/h264");
         await PersistStreamAsync(camera, persisted);
 
-        var reconciler = await BuildReconcilerAsync();
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
+        await RunSweepAsync(minimumPasses: 2);
 
         (await ReadConfiguredSourceAsync(mediaMtx, path)).ShouldBe(persisted);
     }
@@ -240,9 +235,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
         await PersistStreamAsync(camera, persisted);
         var before = await ReadConfiguredPathAsync(mediaMtx, path);
 
-        var reconciler = await BuildReconcilerAsync();
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
-        await reconciler.ReconcileOnceAsync(CancellationToken.None);
+        await RunSweepAsync(minimumPasses: 3);
 
         var after = await ReadConfiguredPathAsync(mediaMtx, path);
         after.GetProperty("source").GetString().ShouldBe(persisted);
@@ -250,7 +243,7 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
     }
 
     /// <summary>
-    /// The periodic sweep must do what the startup pass's re-add half does, so a
+    /// A
     /// path MediaMTX loses while the service keeps running comes back from the
     /// persisted source rather than staying 404 until the next boot.
     /// </summary>
@@ -503,9 +496,6 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
                 : inner.GetAllPathsHealthAsync(cancellationToken);
         }
 
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            inner.ListConfiguredPathsAsync(cancellationToken);
-
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
             CancellationToken cancellationToken)
         {
@@ -552,71 +542,6 @@ public sealed class MediaMtxReconcilerIntegrationTests(AspireFixture aspire) : I
     {
         var configured = await ReadConfiguredPathAsync(client, path);
         return configured.GetProperty("source").GetString();
-    }
-
-    private async Task<MediaMtxReconciler> BuildReconcilerAsync()
-    {
-        var connection = await aspire.App
-            .GetConnectionStringAsync(AspireFixture.StreamDistributionConnectionName);
-        if (connection is null)
-        {
-            throw new InvalidOperationException("missing connection string");
-        }
-
-        var mediaMtxUrl = aspire.App.GetEndpoint("mediamtx", "api").ToString();
-        if (string.IsNullOrEmpty(mediaMtxUrl))
-        {
-            throw new InvalidOperationException("missing mediamtx api endpoint");
-        }
-
-        ServiceCollection services = new();
-        services.AddDbContextFactory<StreamDistributionDbContext>(opts => opts.UseNpgsql(connection));
-        services.AddHttpClient<IRtspGateway, MediaMtxRtspGateway>(client =>
-        {
-            client.BaseAddress = new Uri(mediaMtxUrl);
-            // ADR-0171: every control-API call now authorizes through the
-            // shared secret, forwarded as Basic auth exactly as production's
-            // own gateway client presents it.
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-                "Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes($"stream-distribution:{aspire.MediaMtxApiSecret}")));
-        });
-        // The gateway's activated constructor takes the singleton warning
-        // state; AddMediaMtxGateway registers it, but is internal to the
-        // Infrastructure assembly, so this harness mirrors those two lines.
-        services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<MediaMtxConfiguredSourcesReadWarnings>();
-        services.AddSingleton<MediaMtxReconciler>();
-
-        var provider = services.BuildServiceProvider();
-
-        // This harness only ever calls ReconcileOnceAsync directly, never
-        // StartAsync, so the lifetime the fix added is never actually
-        // consulted here — a no-op stands in rather than a real host's.
-        return new MediaMtxReconciler(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            new NoOpHostApplicationLifetime(),
-            NullLogger<MediaMtxReconciler>.Instance);
-    }
-
-    /// <summary>
-    /// <see cref="MediaMtxReconciler"/> only reads this to defer its reconcile
-    /// pass past <c>ApplicationStarted</c> (the fix for the startup-ordering
-    /// bug ADR-0171 exposed) and to bound it with <c>ApplicationStopping</c>.
-    /// Neither is exercised by <see cref="BuildReconcilerAsync"/>'s direct
-    /// <c>ReconcileOnceAsync</c> calls, so this never needs to actually fire.
-    /// </summary>
-    private sealed class NoOpHostApplicationLifetime : IHostApplicationLifetime
-    {
-        public CancellationToken ApplicationStarted => CancellationToken.None;
-
-        public CancellationToken ApplicationStopping => CancellationToken.None;
-
-        public CancellationToken ApplicationStopped => CancellationToken.None;
-
-        public void StopApplication()
-        {
-        }
     }
 
     private static async Task AddMediaMtxPathAsync(HttpClient client, MediaMtxPath path, string source)

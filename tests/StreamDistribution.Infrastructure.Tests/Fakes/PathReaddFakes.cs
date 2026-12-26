@@ -130,7 +130,4 @@ internal sealed class PathReaddGateway : IRtspGateway
     public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(
         CancellationToken cancellationToken) =>
         throw new NotSupportedException("the re-add pass reads the runtime list, not the configuration");
-
-    public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-        throw new NotSupportedException("the re-add pass reads the runtime list, not the configuration");
 }

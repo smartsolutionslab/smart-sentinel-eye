@@ -20,7 +20,7 @@ public class MediaMtxSourceRepairAdversarialTests
 
     private readonly SourceRepairGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
 
     [Fact]
     public async Task A_retire_that_removes_the_path_before_our_patch_is_skipped_and_the_pass_continues()
@@ -78,7 +78,7 @@ public class MediaMtxSourceRepairAdversarialTests
         await Pass().RepairAsync(gateway, snapshot, CancellationToken.None);
 
         gateway.Patches.ShouldBe([(path, "rtsp://10.0.8.8/h264")]);
-        gateway.Removed.ShouldBeEmpty("orphan removal stays the startup pass's");
+        gateway.Removed.ShouldBeEmpty("removing orphans is not the repair's job");
     }
 
     [Fact]
@@ -136,5 +136,5 @@ public class MediaMtxSourceRepairAdversarialTests
         snapshot.CommittedReads.Count.ShouldBe(1, "the second patch is final; it is not followed by another re-read");
     }
 
-    private MediaMtxSourceRepair Pass() => new(logger);
+    private MediaMtxSourceRepair Pass() => new(logger, TimeProvider.System);
 }

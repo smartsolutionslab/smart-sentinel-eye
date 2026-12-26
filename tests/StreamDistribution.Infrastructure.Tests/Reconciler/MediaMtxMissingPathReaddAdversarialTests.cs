@@ -27,7 +27,7 @@ public class MediaMtxMissingPathReaddAdversarialTests
     private readonly List<string> calls = [];
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
     private readonly ManualTimeProvider time = new(DateTimeOffset.Parse("2026-12-10T09:00:00Z", CultureInfo.InvariantCulture));
     private readonly MediaMtxMissingPathReadd readd;
 
@@ -297,9 +297,6 @@ public class MediaMtxMissingPathReaddAdversarialTests
 
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(CancellationToken cancellationToken) =>
             inner.GetAllPathsHealthAsync(cancellationToken);
-
-        public Task<IReadOnlyList<MediaMtxPath>> ListConfiguredPathsAsync(CancellationToken cancellationToken) =>
-            inner.ListConfiguredPathsAsync(cancellationToken);
 
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(CancellationToken cancellationToken) =>
             inner.ListConfiguredPathSourcesAsync(cancellationToken);

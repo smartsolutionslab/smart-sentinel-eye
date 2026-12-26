@@ -44,7 +44,6 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
     [Theory]
     [InlineData("health", HealthEndpoint)]
-    [InlineData("configured", ConfiguredEndpoint)]
     [InlineData("sources", ConfiguredEndpoint)]
     public async Task A_read_still_running_after_five_seconds_fails_as_an_invalid_response(
         string reader,
@@ -67,7 +66,6 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task The_deadline_covers_the_whole_read_not_each_page(string reader)
     {
@@ -87,7 +85,6 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task A_read_that_finishes_before_five_seconds_returns_every_page(string reader)
     {
@@ -105,7 +102,6 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task A_caller_cancellation_before_the_deadline_stays_an_operation_cancellation(string reader)
     {
@@ -142,7 +138,6 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
         reader switch
         {
             "health" => (await gateway.GetAllPathsHealthAsync(cancellationToken)).Count,
-            "configured" => (await gateway.ListConfiguredPathsAsync(cancellationToken)).Count,
             _ => (await gateway.ListConfiguredPathSourcesAsync(cancellationToken)).Count,
         };
 

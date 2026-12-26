@@ -216,7 +216,6 @@ public static class StreamDistributionInfrastructureModule
     {
         services
             .AddHostedService<StreamHealthWatcher>()
-            .AddHostedService<MediaMtxReconciler>()
             .AddHostedService<MediaMtxSourceRepairSweep>();
     }
 

@@ -27,10 +27,6 @@ public class MediaMtxRtspGatewayPageShapeTests
     [InlineData("health", "[]")]
     [InlineData("health", "5")]
     [InlineData("health", "\"x\"")]
-    [InlineData("configured", "null")]
-    [InlineData("configured", "[]")]
-    [InlineData("configured", "5")]
-    [InlineData("configured", "\"x\"")]
     [InlineData("sources", "null")]
     [InlineData("sources", "[]")]
     [InlineData("sources", "5")]
@@ -53,10 +49,6 @@ public class MediaMtxRtspGatewayPageShapeTests
     [InlineData("health", "null")]
     [InlineData("health", "\"cam-x\"")]
     [InlineData("health", "[]")]
-    [InlineData("configured", "1")]
-    [InlineData("configured", "null")]
-    [InlineData("configured", "\"cam-x\"")]
-    [InlineData("configured", "[]")]
     [InlineData("sources", "1")]
     [InlineData("sources", "null")]
     [InlineData("sources", "\"cam-x\"")]
@@ -76,7 +68,6 @@ public class MediaMtxRtspGatewayPageShapeTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task A_malformed_second_page_fails_the_whole_read(string reader)
     {
@@ -93,8 +84,6 @@ public class MediaMtxRtspGatewayPageShapeTests
     [Theory]
     [InlineData("health", "<html>proxy</html>")]
     [InlineData("health", "")]
-    [InlineData("configured", "<html>proxy</html>")]
-    [InlineData("configured", "")]
     [InlineData("sources", "<html>proxy</html>")]
     [InlineData("sources", "")]
     public async Task A_body_that_is_not_json_fails_the_read_as_an_invalid_response_without_an_inner_exception(
@@ -113,9 +102,6 @@ public class MediaMtxRtspGatewayPageShapeTests
     [InlineData("health", "[\"" + Secret + "\"]")]
     [InlineData("health", "{\"pageCount\":1,\"items\":[\"" + Secret + "\"]}")]
     [InlineData("health", Secret)]
-    [InlineData("configured", "[\"" + Secret + "\"]")]
-    [InlineData("configured", "{\"pageCount\":1,\"items\":[\"" + Secret + "\"]}")]
-    [InlineData("configured", Secret)]
     [InlineData("sources", "[\"" + Secret + "\"]")]
     [InlineData("sources", "{\"pageCount\":1,\"items\":[\"" + Secret + "\"]}")]
     [InlineData("sources", Secret)]
@@ -134,7 +120,6 @@ public class MediaMtxRtspGatewayPageShapeTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task A_parse_error_that_echoes_the_literal_carries_no_part_of_the_body(string reader)
     {
@@ -157,7 +142,6 @@ public class MediaMtxRtspGatewayPageShapeTests
         foreach (var mode in new[] { "invalid-utf8", "lone-surrogate" })
         {
             cases.Add("health", $"{{\"name\":\"cam-@@\",\"ready\":true,\"source\":{HealthSource}}}", mode);
-            cases.Add("configured", "{\"name\":\"cam-@@\",\"source\":\"rtsp://10.0.8.1/x\"}", mode);
             cases.Add("sources", "{\"name\":\"cam-@@\",\"source\":\"rtsp://10.0.8.1/x\"}", mode);
             cases.Add("sources", "{\"name\":\"cam-01a02481-3b04-757e-97f3-c3e7d22a6101\",\"source\":\"rtsp://10.0.8.1/@@\"}", mode);
             cases.Add(
@@ -194,10 +178,8 @@ public class MediaMtxRtspGatewayPageShapeTests
 
     [Theory]
     [InlineData("health", "x-SECRET-cs", "SECRET")]
-    [InlineData("configured", "x-SECRET-cs", "SECRET")]
     [InlineData("sources", "x-SECRET-cs", "SECRET")]
     [InlineData("health", "utf-7", "utf-7")]
-    [InlineData("configured", "utf-7", "utf-7")]
     [InlineData("sources", "utf-7", "utf-7")]
     public async Task An_unsupported_response_charset_fails_the_read_without_naming_it(
         string reader,
@@ -240,7 +222,6 @@ public class MediaMtxRtspGatewayPageShapeTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task Cancelling_while_the_body_is_read_is_still_a_cancellation(string reader)
     {
@@ -260,7 +241,6 @@ public class MediaMtxRtspGatewayPageShapeTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task A_failure_of_the_request_itself_is_not_remapped(string reader)
     {
@@ -277,7 +257,6 @@ public class MediaMtxRtspGatewayPageShapeTests
     }
 
     [Theory]
-    [InlineData("configured", "MediaMtxConfiguredPathsItemsUnreadable")]
     [InlineData("sources", "MediaMtxConfiguredSourcesItemsUnreadable")]
     public async Task An_object_page_without_items_ends_the_configured_reads_with_one_warning_naming_the_page(
         string reader,
@@ -298,7 +277,6 @@ public class MediaMtxRtspGatewayPageShapeTests
 
     [Theory]
     [InlineData("health")]
-    [InlineData("configured")]
     [InlineData("sources")]
     public async Task An_object_element_without_a_string_name_is_still_skipped(string reader)
     {
@@ -330,7 +308,6 @@ public class MediaMtxRtspGatewayPageShapeTests
         return reader switch
         {
             "health" => (await gateway.GetAllPathsHealthAsync(cancellationToken)).Count,
-            "configured" => (await gateway.ListConfiguredPathsAsync(cancellationToken)).Count,
             _ => (await gateway.ListConfiguredPathSourcesAsync(cancellationToken)).Count,
         };
     }

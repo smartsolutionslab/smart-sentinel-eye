@@ -55,7 +55,7 @@ internal static class IntegrationLaneOverrides
     // partition, not that the `api` partition's OWN total was ever checked
     // against a ceiling. It wasn't, and under a full suite run it is not small:
     // the 2-second health sweep runs for the whole shard's lifetime, the
-    // reconciler's startup pass adds a one-time burst, and every
+    // reconciling sweep's first pass adds a one-time burst, and every
     // StreamDistribution-touching test's own ResetMediaMtxAsync/add/list/delete/
     // repoint calls land in the same fixed window, all from this one test host
     // address. Before this fix `api` silently shared this exact
@@ -87,7 +87,7 @@ internal static class IntegrationLaneOverrides
     // Spec 378: spec 099's outage technique deliberately leaves a MediaMTX path
     // diverged or absent for seconds, and the unresolved-fab audit tests rely on
     // MediaMTX staying as they left it; a 10 s repair sweep would heal it under
-    // them. The startup pass still repairs once; the sweep is parked at the largest
+    // them. The first pass still runs at startup; the next is parked at the largest
     // interval PeriodicTimer accepts (~49.7 days): any finite interval shorter than a
     // shard can tick inside the spec 099 outage windows and flake those tests.
     internal static void WithIntegrationLaneSourceRepairInterval(

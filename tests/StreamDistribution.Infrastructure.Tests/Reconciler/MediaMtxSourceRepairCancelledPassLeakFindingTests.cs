@@ -13,8 +13,8 @@ public class MediaMtxSourceRepairCancelledPassLeakFindingTests
     {
         SourceRepairGateway gateway = new();
         SourceRepairSnapshot snapshot = new();
-        CapturingLogger<MediaMtxReconciler> logger = new();
-        MediaMtxSourceRepair repair = new(logger);
+        CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
+        MediaMtxSourceRepair repair = new(logger, TimeProvider.System);
         var first = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
         var second = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
         snapshot.Commit(first, "rtsp://10.0.8.1/h264");

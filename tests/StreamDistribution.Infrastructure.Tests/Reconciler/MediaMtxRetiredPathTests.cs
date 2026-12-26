@@ -12,7 +12,7 @@ public class MediaMtxRetiredPathTests
 
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
-    private readonly CapturingLogger<MediaMtxReconciler> logger = new();
+    private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
 
     public MediaMtxRetiredPathTests() => gateway.MarkPresent(Path, Source);
 
@@ -38,13 +38,28 @@ public class MediaMtxRetiredPathTests
         gateway.Removed.ShouldBeEmpty();
     }
 
-    // Provisioning may add a path before its stream is readable, so "no stream" must not mean "retired".
     [Fact]
-    public async Task A_path_without_a_stream_is_left_alone()
+    public async Task A_path_no_stream_stands_behind_is_removed()
     {
         await Pass();
 
-        gateway.Removed.ShouldBeEmpty();
+        gateway.Removed.ShouldBe([Path]);
+    }
+
+    [Fact]
+    public async Task A_camera_provisioned_while_the_pass_runs_keeps_its_path()
+    {
+        var added = MediaMtxPath.From($"cam-{Guid.NewGuid()}");
+        snapshot.Commit(Path, Source);
+        gateway.AfterListCaptured = target =>
+        {
+            snapshot.Commit(added, Source);
+            target.MarkPresent(added, Source);
+        };
+
+        await Pass();
+
+        gateway.Removed.ShouldBeEmpty("MediaMTX is read first, so the pass has not seen this path as an orphan");
     }
 
     private Task<int> Pass() =>

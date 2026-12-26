@@ -14,7 +14,4 @@ internal interface IStreamSourceSnapshot
 
     /// <summary>The committed source of one path; none when the stream is retired or gone.</summary>
     Task<Option<StreamSourceUrl>> ReadCommittedSourceAsync(MediaMtxPath path, CancellationToken cancellationToken);
-
-    /// <summary>Which of <paramref name="paths"/> belong to a retired stream. A path without a stream is not one.</summary>
-    Task<IReadOnlyList<MediaMtxPath>> ListRetiredAsync(IReadOnlyList<MediaMtxPath> paths, CancellationToken cancellationToken);
 }

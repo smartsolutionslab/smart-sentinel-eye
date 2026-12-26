@@ -13,8 +13,7 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Reconciler;
 /// the gateway before Kestrel is listening (ADR-0171), runs every
 /// <c>MediaMtxSourceRepair:Interval</c> after that, survives a failed pass, and
 /// stops with the host. The pass itself needs a database, so every scope here
-/// is a probe that counts creations and throws — the same device
-/// <see cref="MediaMtxReconcilerStartupOrderingTests"/> uses.
+/// is a probe that counts creations and throws.
 /// </summary>
 public class MediaMtxSourceRepairSweepTests
 {
@@ -48,7 +47,7 @@ public class MediaMtxSourceRepairSweepTests
     }
 
     [Fact]
-    public async Task A_long_interval_is_honoured_no_pass_runs_before_it_elapses()
+    public async Task The_first_pass_runs_at_once_and_the_next_waits_for_the_interval()
     {
         ScopeProbe scopes = new();
         using FakeLifetime lifetime = new();
@@ -56,9 +55,10 @@ public class MediaMtxSourceRepairSweepTests
 
         await sweep.StartAsync(CancellationToken.None);
         lifetime.FireApplicationStarted();
+        await scopes.WaitForCreationsAsync(1, TimeSpan.FromSeconds(10));
         await Task.Delay(TimeSpan.FromMilliseconds(300));
 
-        scopes.Created.ShouldBe(0, "the startup pass covered t=0; the first sweep is one interval later");
+        scopes.Created.ShouldBe(1, "a restarted service must not leave cameras dark for an interval, nor sweep early");
         await sweep.StopAsync(CancellationToken.None);
     }
 

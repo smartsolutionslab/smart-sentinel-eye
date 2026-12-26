@@ -20,7 +20,6 @@ public class MediaMtxRtspGatewayListReadersBoundsTests
 {
     private const string HugePageCount = "2147483647";
     private const string HealthEndpoint = "/v3/paths/list";
-    private const string ConfiguredEndpoint = "/v3/config/paths/list";
 
     private readonly CapturingLogger<MediaMtxRtspGateway> logger = new();
 
@@ -78,59 +77,6 @@ public class MediaMtxRtspGatewayListReadersBoundsTests
         logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Warning);
     }
 
-    [Fact]
-    public async Task An_empty_page_ends_the_configured_paths_read_whatever_page_count_claims()
-    {
-        var handler = new PagesHandler(page => page == 0
-            ? Body(HugePageCount, ConfiguredItem($"cam-{Guid.NewGuid()}"))
-            : Body(HugePageCount));
-
-        var paths = await GatewayOver(handler).ListConfiguredPathsAsync(CancellationToken.None);
-
-        handler.RequestedPages.ShouldBe([0, 1]);
-        handler.RequestedPaths.ShouldAllBe(path => path == ConfiguredEndpoint);
-        paths.Count.ShouldBe(1);
-        logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Warning);
-    }
-
-    [Fact]
-    public async Task The_configured_paths_read_stops_at_twenty_pages_and_warns_once()
-    {
-        var handler = new PagesHandler(_ => Body(HugePageCount, ConfiguredItem($"cam-{Guid.NewGuid()}")));
-
-        var paths = await GatewayOver(handler).ListConfiguredPathsAsync(CancellationToken.None);
-
-        handler.RequestedPages.Count.ShouldBe(20);
-        handler.RequestedPages.Max().ShouldBe(19);
-        handler.RequestedPaths.ShouldAllBe(path => path == ConfiguredEndpoint);
-        paths.Count.ShouldBe(20);
-        var warnings = logger.Entries.Where(entry => entry.Level == LogLevel.Warning).ToList();
-        warnings.Count.ShouldBe(1);
-        warnings[0].Message.ShouldContain("20");
-    }
-
-    [Theory]
-    [InlineData("1.5")]
-    [InlineData("3e9")]
-    [InlineData("2147483648")]
-    [InlineData("-2147483649")]
-    [InlineData("1e400")]
-    public async Task An_unreadable_page_count_ends_the_configured_paths_read_with_one_warning_not_an_exception(
-        string rawPageCount)
-    {
-        var handler = new PagesHandler(_ => Body(rawPageCount, ConfiguredItem($"cam-{Guid.NewGuid()}")));
-
-        var paths = await GatewayOver(handler).ListConfiguredPathsAsync(CancellationToken.None);
-
-        handler.RequestedPages.ShouldBe([0]);
-        handler.RequestedPaths.ShouldAllBe(path => path == ConfiguredEndpoint);
-        paths.Count.ShouldBe(1);
-        var warnings = logger.Entries.Where(entry => entry.Level == LogLevel.Warning).ToList();
-        warnings.Count.ShouldBe(1);
-        warnings[0].Message.ShouldContain("page 0");
-        warnings[0].Message.ShouldNotContain(rawPageCount, Case.Sensitive, "the token is MediaMTX's and unbounded in length");
-    }
-
     [Theory]
     [InlineData("", "")]
     [InlineData(",\"items\":null", "")]
@@ -161,8 +107,6 @@ public class MediaMtxRtspGatewayListReadersBoundsTests
         new(new HttpClient(handler) { BaseAddress = new Uri("http://mediamtx.test") }, logger);
 
     private static string HealthItem(string name) => $"{{\"name\":\"{name}\",\"ready\":true}}";
-
-    private static string ConfiguredItem(string name) => $"{{\"name\":\"{name}\"}}";
 
     private static string Body(string rawPageCount, params string[] items) =>
         $"{{\"pageCount\":{rawPageCount},\"items\":[{string.Join(",", items)}]}}";
