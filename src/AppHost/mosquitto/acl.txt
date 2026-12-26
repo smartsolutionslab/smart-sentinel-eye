@@ -11,6 +11,8 @@ topic write fab/munich/inference/camera-12
 
 user event-ingestion
 topic read fab/+/+/+
+# The broker's own drop counter. The "fab/..." grant does not match $SYS topics.
+topic read $SYS/broker/publish/messages/dropped
 
 # Scenario Simulator (dev-only, ADR-0111 M2). Publishes simulated PLC +
 # inference events across many device topics under one username, so it needs a

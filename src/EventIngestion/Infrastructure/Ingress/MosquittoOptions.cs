@@ -54,4 +54,21 @@ public sealed class MosquittoOptions
     /// subscribes to every device on every source for every fab.
     /// </summary>
     public string SubscribeTopic { get; init; } = "fab/+/+/+";
+
+    /// <summary>
+    /// The same broker and identity for a second connection that reads one of the broker's own counters. It needs
+    /// its own client identifier, or the two connections would take the session from each other.
+    /// </summary>
+    internal MosquittoOptions ForBrokerCounter(string topic) => new()
+    {
+        Host = Host,
+        Port = Port,
+        Username = Username,
+        ClientSecret = ClientSecret,
+        Realm = Realm,
+        KeycloakUrl = KeycloakUrl,
+        UseTls = UseTls,
+        ClientId = $"{ClientId}-broker-counter",
+        SubscribeTopic = topic,
+    };
 }

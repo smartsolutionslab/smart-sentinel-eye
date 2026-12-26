@@ -23,6 +23,12 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "MQTT subscriber started; subscribed to topic '{Topic}' at QoS 1.")]
     public static partial void MqttSubscriberStarted(this ILogger logger, string topic);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The broker has dropped {Total} message(s) since it started.")]
+    public static partial void BrokerDropCountRead(this ILogger logger, long total);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The broker's counter on '{Topic}' is not a whole number; its value is ignored.")]
+    public static partial void BrokerDropCountUnreadable(this ILogger logger, string topic);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "MQTT subscriber stopped.")]
     public static partial void MqttSubscriberStopped(this ILogger logger);
 
