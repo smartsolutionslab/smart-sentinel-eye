@@ -214,4 +214,32 @@ public class PublishRevisionCommandHandlerTests
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBeOfType<PublishRevisionError.LayoutNotFound>();
     }
+
+    [Fact]
+    public async Task Publishing_a_draft_whose_stored_grid_overflows_the_cell_cap_returns_StoredGridInvalid_and_saves_nothing()
+    {
+        InMemoryLayoutRepository layouts = new();
+        FakeClock clock = new(FixedMoment);
+        var draft = new LayoutBuilder().At(FixedMoment).Build();
+        StoreGridAsPersistenceWould(draft.Revisions.Single(), new GridDimensions(65536, 65536));
+        layouts.Add(draft);
+
+        PublishRevisionCommandHandler handler = new(layouts, clock, NullLogger<PublishRevisionCommandHandler>.Instance);
+        var result = await handler.HandleAsync(
+            new PublishRevisionCommand([Munich],
+                draft.Id,
+                LayoutRevisionNumber.One,
+                OperatorIdentifier.From(Guid.CreateVersion7()), 0),
+            CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        var error = result.Error.ShouldBeOfType<PublishRevisionError.StoredGridInvalid>();
+        error.Violation.ShouldBe(GridViolation.TooLarge);
+        error.Status.ShouldBe(System.Net.HttpStatusCode.UnprocessableEntity);
+        draft.Revisions.Single().State.ShouldBe(LayoutRevisionState.Draft);
+        layouts.SaveCallCount.ShouldBe(0);
+    }
+
+    private static void StoreGridAsPersistenceWould(Revision revision, GridDimensions grid) =>
+        typeof(Revision).GetProperty(nameof(Revision.Grid))!.SetValue(revision, grid);
 }

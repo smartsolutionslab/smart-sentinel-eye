@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.LayoutComposition.Application.Commands;
@@ -55,6 +56,16 @@ public abstract record BranchDraftRevisionError(string Code, string Message, Htt
             HttpStatusCode.Conflict);
 
     /// <summary>
+    /// The stored grid no longer satisfies the grid invariants (a row written before the cell cap held).
+    /// 422: the request is well formed, the stored revision is what cannot be acted on.
+    /// </summary>
+    public sealed record StoredGridInvalid(Guid Layout, GridViolation Violation)
+        : BranchDraftRevisionError(
+            "LAYOUT_REVISION_GRID_INVALID",
+            $"A revision of layout {Layout} holds a grid that violates the grid rules ({Violation}) and cannot be branched.",
+            HttpStatusCode.UnprocessableEntity);
+
+    /// <summary>
     /// The caller acted on a chain version that has since moved on
     /// (ADR-0113 Layer 1). 409 rather than 412 so it reads as the domain
     /// conflict it is, consistent with the other Conflict cases here.
@@ -85,4 +96,7 @@ public static class BranchDraftRevisionFailures
 
     public static BranchDraftRevisionError LayoutRevisionStale(string name, int expectedVersion, int actualVersion) =>
         new BranchDraftRevisionError.LayoutRevisionStale(name, expectedVersion, actualVersion);
+
+    public static BranchDraftRevisionError StoredGridInvalid(Guid layout, GridViolation violation) =>
+        new BranchDraftRevisionError.StoredGridInvalid(layout, violation);
 }

@@ -172,7 +172,10 @@ namespace SmartSentinelEye.LayoutComposition.Infrastructure.Persistence.Migratio
                                 .HasDatabaseName("ux_layout_revisions_one_published")
                                 .HasFilter("state = 'Published'");
 
-                            b1.ToTable("layout_revisions", (string)null);
+                            b1.ToTable("layout_revisions", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_layout_revisions_grid_within_cap", "state = 'Archived' OR (grid_rows BETWEEN 1 AND 9 AND grid_cols BETWEEN 1 AND 9 AND grid_rows::bigint * grid_cols <= 9)");
+                                });
 
                             b1.WithOwner()
                                 .HasForeignKey("layout_id");
@@ -257,7 +260,10 @@ namespace SmartSentinelEye.LayoutComposition.Infrastructure.Persistence.Migratio
                                     b2.HasIndex("OverlayValue")
                                         .HasDatabaseName("ix_layout_revision_tiles_overlay_id");
 
-                                    b2.ToTable("layout_revision_tiles", (string)null);
+                                    b2.ToTable("layout_revision_tiles", null, t =>
+                                        {
+                                            t.HasCheckConstraint("ck_layout_revision_tiles_span_at_least_one", "row_span >= 1 AND col_span >= 1");
+                                        });
 
                                     b2.WithOwner()
                                         .HasForeignKey("revision_id");

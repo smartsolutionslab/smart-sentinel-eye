@@ -65,6 +65,7 @@ public class LayoutCompositionModelCharacterisationTests
         "  fk (layout_id) -> layouts (layout_id), required, ownership, on delete Cascade",
         "  index ux_layout_revisions_number (layout_id, revision_number) unique",
         "  index ux_layout_revisions_one_published (layout_id, state) unique where state = 'Published'",
+        "  check ck_layout_revisions_grid_within_cap: state = 'Archived' OR (grid_rows BETWEEN 1 AND 9 AND grid_cols BETWEEN 1 AND 9 AND grid_rows::bigint * grid_cols <= 9)",
         "  navigation Creation -> Revision.Creation#Creation (reference), required dependent",
         "  navigation Grid -> GridDimensions (reference), required dependent",
         "  navigation Tiles -> Tile (collection)",
@@ -83,6 +84,7 @@ public class LayoutCompositionModelCharacterisationTests
         "  row_span [rowSpan]: integer; Int32; not null; default 1; generated OnAdd",
         "  fk (revision_id) -> layout_revisions (revision_id), required, ownership, on delete Cascade",
         "  index ix_layout_revision_tiles_overlay_id (overlay_id)",
+        "  check ck_layout_revision_tiles_span_at_least_one: row_span >= 1 AND col_span >= 1",
         "Wall -> table walls (schema default), owned=False, key (wall_id)",
         "  fab [Fab]: character varying(32); FabIdentifier; not null; max 32; converted to String",
         "  name [Name]: character varying(80); WallName; not null; max 80; converted to String",
@@ -209,6 +211,11 @@ public class LayoutCompositionModelCharacterisationTests
         foreach (var index in entityType.GetDeclaredIndexes().OrderBy(index => index.GetDatabaseName(), StringComparer.Ordinal))
         {
             yield return Describe(index);
+        }
+
+        foreach (var check in entityType.GetCheckConstraints().OrderBy(check => check.Name, StringComparer.Ordinal))
+        {
+            yield return $"  check {check.Name}: {check.Sql}";
         }
 
         foreach (var navigation in entityType.GetDeclaredNavigations().OrderBy(navigation => navigation.Name, StringComparer.Ordinal))

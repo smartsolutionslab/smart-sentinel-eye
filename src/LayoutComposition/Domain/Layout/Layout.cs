@@ -81,7 +81,7 @@ public sealed class Layout : AggregateRoot<LayoutIdentifier>
         {
             return Option<GridViolation>.Some(GridViolation.TooLarge);
         }
-        if (tiles.Any(tile => !grid.Contains(tile.Position, tile.Span)))
+        if (tiles.Any(tile => tile.Span.Rows < 1 || tile.Span.Cols < 1 || !grid.Contains(tile.Position, tile.Span)))
         {
             return Option<GridViolation>.Some(GridViolation.OutOfBounds);
         }
@@ -179,6 +179,8 @@ public sealed class Layout : AggregateRoot<LayoutIdentifier>
             ?? throw new InvalidOperationException(
                 $"Layout {Id} has a Draft revision already; BranchDraft needs a Published revision or a fully-archived chain.");
 
+        RequireValidGrid(baseRevision.Grid, baseRevision.Tiles);
+
         var now = clock.UtcNow;
         var next = MaxRevisionNumber().Next();
         var draft = Revision.Branch(
@@ -223,6 +225,7 @@ public sealed class Layout : AggregateRoot<LayoutIdentifier>
     {
         Ensure.That(clock).IsNotNull();
         var target = RequireRevision(number);
+        RequireValidGrid(target.Grid, target.Tiles);
         var prior = CurrentPublishedOrNull();
         var now = clock.UtcNow;
 
@@ -312,6 +315,15 @@ public sealed class Layout : AggregateRoot<LayoutIdentifier>
             revision => revision.State == LayoutRevisionState.Archived);
         ArchivedAt = fullyArchived ? (ArchivedAt ?? ArchivedAt.From(now)) : null;
     }
+
+    /// <summary>
+    /// The grid violation of the revision <see cref="BranchDraft"/> would copy, so a handler can
+    /// refuse a stored grid that no longer holds before it reaches the aggregate's backstop.
+    /// </summary>
+    public Option<GridViolation> BranchBaseGridViolation() =>
+        (CurrentPublishedOrNull() ?? NewestWhenFullyArchivedOrNull()) is { } baseRevision
+            ? ValidateGrid(baseRevision.Grid, baseRevision.Tiles)
+            : Option<GridViolation>.None;
 
     private Revision? CurrentPublishedOrNull() =>
         revisions.SingleOrDefault(revision => revision.State == LayoutRevisionState.Published);

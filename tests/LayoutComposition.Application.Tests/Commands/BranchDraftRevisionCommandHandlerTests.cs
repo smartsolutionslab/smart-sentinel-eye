@@ -159,4 +159,29 @@ public class BranchDraftRevisionCommandHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(2);
     }
+
+    [Fact]
+    public async Task Branching_off_a_revision_whose_stored_grid_overflows_the_cell_cap_returns_StoredGridInvalid_and_saves_nothing()
+    {
+        InMemoryLayoutRepository layouts = new();
+        FakeClock clock = new(FixedMoment);
+        var layout = new LayoutBuilder().At(FixedMoment).Build();
+        layout.Publish(LayoutRevisionNumber.One, OperatorIdentifier.From(Guid.CreateVersion7()), clock);
+        typeof(Revision).GetProperty(nameof(Revision.Grid))!
+            .SetValue(layout.Revisions.Single(), new GridDimensions(2, int.MaxValue));
+        layouts.Add(layout);
+
+        BranchDraftRevisionCommandHandler handler = new(
+            layouts, clock, NullLogger<BranchDraftRevisionCommandHandler>.Instance);
+        var result = await handler.HandleAsync(
+            new BranchDraftRevisionCommand([Munich], layout.Id, OperatorIdentifier.From(Guid.CreateVersion7()), 0),
+            CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        var error = result.Error.ShouldBeOfType<BranchDraftRevisionError.StoredGridInvalid>();
+        error.Violation.ShouldBe(GridViolation.TooLarge);
+        error.Status.ShouldBe(System.Net.HttpStatusCode.UnprocessableEntity);
+        layout.Revisions.Count.ShouldBe(1);
+        layouts.SaveCallCount.ShouldBe(0);
+    }
 }

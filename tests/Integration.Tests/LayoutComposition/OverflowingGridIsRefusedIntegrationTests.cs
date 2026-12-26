@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -67,6 +69,56 @@ public sealed class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspir
         revision1.GetProperty("gridCols").GetInt32().ShouldBe(1);
         revision1.GetProperty("tiles").GetArrayLength().ShouldBe(1);
         revision1.GetProperty("tiles")[0].GetProperty("cameraIdentifier").GetGuid().ShouldBe(camera);
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_live_revision_whose_grid_overflows_the_cell_cap()
+    {
+        using var layouts = await DresdenClientAsync();
+        var camera = await LayoutRequests.RegisterCameraAsync(aspire, "dresden");
+        var layoutIdentifier = await CreateDraftAsync(layouts, camera);
+        await using var context = await aspire.CreateLayoutCompositionDbContextAsync();
+
+        var refused = await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE layout_revisions SET grid_rows = 65536, grid_cols = 65536 WHERE layout_id = {layoutIdentifier}"));
+
+        refused.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
+        refused.ConstraintName.ShouldBe("ck_layout_revisions_grid_within_cap");
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_tile_whose_span_is_below_one()
+    {
+        using var layouts = await DresdenClientAsync();
+        var camera = await LayoutRequests.RegisterCameraAsync(aspire, "dresden");
+        var layoutIdentifier = await CreateDraftAsync(layouts, camera);
+        await using var context = await aspire.CreateLayoutCompositionDbContextAsync();
+
+        var refused = await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE layout_revision_tiles SET row_span = 0
+            WHERE revision_id IN (SELECT revision_id FROM layout_revisions WHERE layout_id = {layoutIdentifier})
+            """));
+
+        refused.ConstraintName.ShouldBe("ck_layout_revision_tiles_span_at_least_one");
+    }
+
+    [Fact]
+    public async Task Branching_off_an_archived_revision_with_a_stored_overflowing_grid_is_refused_as_unprocessable()
+    {
+        using var layouts = await DresdenClientAsync();
+        var camera = await LayoutRequests.RegisterCameraAsync(aspire, "dresden");
+        var layoutIdentifier = await CreateDraftAsync(layouts, camera);
+        (await LayoutRequests.PostAsync(layouts, layoutIdentifier, "revisions/1/archive")).EnsureSuccessStatusCode();
+        await using var context = await aspire.CreateLayoutCompositionDbContextAsync();
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE layout_revisions SET grid_rows = 65536, grid_cols = 65536 WHERE layout_id = {layoutIdentifier}");
+
+        var refused = await LayoutRequests.PostAsync(layouts, layoutIdentifier, "draft");
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await BodyAsync(refused));
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("title").GetString().ShouldBe("LAYOUT_REVISION_GRID_INVALID");
     }
 
     private Task<HttpClient> DresdenClientAsync() =>

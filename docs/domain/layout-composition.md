@@ -29,23 +29,23 @@ stateDiagram-v2
 | new chain: Draft revision number 1 | `CreateDraft` adds the first revision as Draft; no event is raised | `src/LayoutComposition/Domain/Layout/Layout.cs:152` |
 | new Draft branched off the chain | `BranchDraft` copies grid and tiles from the Published revision, else from the newest Archived revision when every revision is Archived; otherwise throws `InvalidOperationException` | `src/LayoutComposition/Domain/Layout/Layout.cs:179` |
 | Draft to Published | only a Draft may be published | `src/LayoutComposition/Domain/Layout/Revision.cs:87` |
-| previous Published revision to Archived on publish | `Publish` archives the prior Published sibling in the same call | `src/LayoutComposition/Domain/Layout/Layout.cs:233` |
+| previous Published revision to Archived on publish | `Publish` archives the prior Published sibling in the same call | `src/LayoutComposition/Domain/Layout/Layout.cs:236` |
 | Published to Draft | only a Published revision may be reverted | `src/LayoutComposition/Domain/Layout/Revision.cs:98` |
 | Draft or Published to Archived | archiving an Archived revision is a no-op | `src/LayoutComposition/Domain/Layout/Revision.cs:127` |
 | editing grid and tiles | only a Draft is editable | `src/LayoutComposition/Domain/Layout/Revision.cs:115` |
 
 Invariants:
 
-- At most one revision per chain is Published. `Publish` archives the previous Published revision before raising the Published event (`src/LayoutComposition/Domain/Layout/Layout.cs:233`), and the lookup of the current Published revision uses `SingleOrDefault`, which throws if two exist (`src/LayoutComposition/Domain/Layout/Layout.cs:317`).
+- At most one revision per chain is Published. `Publish` archives the previous Published revision before raising the Published event (`src/LayoutComposition/Domain/Layout/Layout.cs:236`), and the lookup of the current Published revision uses `SingleOrDefault`, which throws if two exist (`src/LayoutComposition/Domain/Layout/Layout.cs:329`).
 - A grid and tile set must satisfy four rules, checked by `Layout.ValidateGrid` and re-checked by the aggregate as a backstop that throws: at least one tile (`src/LayoutComposition/Domain/Layout/Layout.cs:76`), grid cells at most `GridDimensions.MaxCells` and tiles at most `GridDimensions.MaxTiles` (`src/LayoutComposition/Domain/Layout/Layout.cs:80`), every tile inside the grid (`src/LayoutComposition/Domain/Layout/Layout.cs:84`), no two tiles overlapping (`src/LayoutComposition/Domain/Layout/Layout.cs:92`). The backstop throw is at `src/LayoutComposition/Domain/Layout/Layout.cs:116`. `GridViolation` names the four outcomes.
-- The backstop runs on create and on draft edit (`src/LayoutComposition/Domain/Layout/Layout.cs:142`, `src/LayoutComposition/Domain/Layout/Layout.cs:209`).
+- The backstop runs on create and on draft edit (`src/LayoutComposition/Domain/Layout/Layout.cs:142`, `src/LayoutComposition/Domain/Layout/Layout.cs:211`), and on the stored grid when a revision is published or a draft is branched (`src/LayoutComposition/Domain/Layout/Layout.cs:228`, `src/LayoutComposition/Domain/Layout/Layout.cs:182`). A tile whose span is below one on either axis counts as out of bounds. The database repeats the grid and span limits as check constraints; an archived revision is exempt from the grid one.
 - The fab of a layout is set when the chain is created and has no setter (`src/LayoutComposition/Domain/Layout/Layout.cs:44`, `src/LayoutComposition/Domain/Layout/Layout.cs:148`).
 - A Draft revision cannot be published twice or from another state, and a non-Draft revision cannot be edited (`src/LayoutComposition/Domain/Layout/Revision.cs:87`, `src/LayoutComposition/Domain/Layout/Revision.cs:115`). Illegal transitions throw `InvalidOperationException`.
-- A revision number must exist in the chain, otherwise the aggregate throws (`src/LayoutComposition/Domain/Layout/Layout.cs:341`).
-- The chain-level `ArchivedAt` marker is set only when every revision is Archived, keeps its earlier instant if already set, and is cleared otherwise (`src/LayoutComposition/Domain/Layout/Layout.cs:313`). It is restated by every mutator via `RecomputeArchival` (`src/LayoutComposition/Domain/Layout/Layout.cs:309`).
+- A revision number must exist in the chain, otherwise the aggregate throws (`src/LayoutComposition/Domain/Layout/Layout.cs:353`).
+- The chain-level `ArchivedAt` marker is set only when every revision is Archived, keeps its earlier instant if already set, and is cleared otherwise (`src/LayoutComposition/Domain/Layout/Layout.cs:316`). It is restated by every mutator via `RecomputeArchival` (`src/LayoutComposition/Domain/Layout/Layout.cs:312`).
 - Revisions copy their grid and tiles instead of sharing instances (`src/LayoutComposition/Domain/Layout/Revision.cs:58`, `src/LayoutComposition/Domain/Layout/Revision.cs:72`). The code comment gives the reason as an EF owned-entity constraint (`src/LayoutComposition/Domain/Layout/Revision.cs:59`).
 
-Domain events raised: `LayoutRevisionPublishedDomainEvent` (`src/LayoutComposition/Domain/Layout/Layout.cs:235`) and `LayoutRevisionArchivedDomainEvent` (`src/LayoutComposition/Domain/Layout/Layout.cs:233`, `src/LayoutComposition/Domain/Layout/Layout.cs:251`, `src/LayoutComposition/Domain/Layout/Layout.cs:277`).
+Domain events raised: `LayoutRevisionPublishedDomainEvent` (`src/LayoutComposition/Domain/Layout/Layout.cs:238`) and `LayoutRevisionArchivedDomainEvent` (`src/LayoutComposition/Domain/Layout/Layout.cs:236`, `src/LayoutComposition/Domain/Layout/Layout.cs:254`, `src/LayoutComposition/Domain/Layout/Layout.cs:280`).
 
 ### `Wall`
 
@@ -106,8 +106,8 @@ In-process only (ADR-0040).
 
 | Event | Raised by | When | Citation |
 |---|---|---|---|
-| `LayoutRevisionPublishedDomainEvent` | `Layout` | a revision is published; carries grid and tiles | `src/LayoutComposition/Domain/Layout/Layout.cs:235` |
-| `LayoutRevisionArchivedDomainEvent` | `Layout` | a previously Published revision is archived by a newer publish, reverted, or archived directly (not raised for archiving a Draft or an already Archived revision) | `src/LayoutComposition/Domain/Layout/Layout.cs:233`, `src/LayoutComposition/Domain/Layout/Layout.cs:251`, `src/LayoutComposition/Domain/Layout/Layout.cs:277` |
+| `LayoutRevisionPublishedDomainEvent` | `Layout` | a revision is published; carries grid and tiles | `src/LayoutComposition/Domain/Layout/Layout.cs:238` |
+| `LayoutRevisionArchivedDomainEvent` | `Layout` | a previously Published revision is archived by a newer publish, reverted, or archived directly (not raised for archiving a Draft or an already Archived revision) | `src/LayoutComposition/Domain/Layout/Layout.cs:236`, `src/LayoutComposition/Domain/Layout/Layout.cs:254`, `src/LayoutComposition/Domain/Layout/Layout.cs:280` |
 | `WallConfiguredDomainEvent` | `Wall` | the wall is created or its scene set changes (not when the set is identical) | `src/LayoutComposition/Domain/Wall/Wall.cs:126`, `src/LayoutComposition/Domain/Wall/Wall.cs:167` |
 | `WallSceneSwitchedDomainEvent` | `Wall` | `Showing` actually changes (by switch, or by an edit that drops the showing scene) | `src/LayoutComposition/Domain/Wall/Wall.cs:163`, `src/LayoutComposition/Domain/Wall/Wall.cs:209` |
 

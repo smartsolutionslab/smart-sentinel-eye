@@ -41,6 +41,12 @@ public sealed class BranchDraftRevisionCommandHandler(
             return Failure(refusal.Value);
         }
 
+        var storedViolation = layout.BranchBaseGridViolation();
+        if (storedViolation.HasValue)
+        {
+            return Failure(BranchDraftRevisionFailures.StoredGridInvalid(layoutIdentifier.Value, storedViolation.Value));
+        }
+
         var branched = layout.BranchDraft(branchedBy, clock);
         await layouts.SaveAsync(cancellationToken);
 
