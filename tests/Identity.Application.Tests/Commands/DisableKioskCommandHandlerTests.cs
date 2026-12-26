@@ -104,4 +104,22 @@ public class DisableKioskCommandHandlerTests
         // And nothing happened to it.
         repo.Clients[0].DisabledAt.ShouldBeNull();
     }
+
+    [Fact]
+    public async Task A_keycloak_failure_answers_a_fixed_text_and_logs_the_exception()
+    {
+        InMemoryRegisteredClientRepository repo = new();
+        Seed(repo, ClientKind.Kiosk, "kiosk-3");
+        FakeKeycloakAdminClient keycloak = new() { FailNextDisableWith = new HttpRequestException("secret-bearing detail") };
+        CapturingLogger<DisableKioskCommandHandler> logger = new();
+        DisableKioskCommandHandler handler = new(repo, keycloak, new FakeClock(Now), logger);
+
+        var result = await handler.HandleAsync(
+            new DisableKioskCommand(ClientId.From("kiosk-3"), FabIdentifier.From("munich")), CancellationToken.None);
+
+        result.Error.Message.ShouldBe("Keycloak could not be reached or refused the request. Try again later.");
+        var entry = logger.Named("KeycloakCallFailed").ShouldHaveSingleItem();
+        entry.Exception.ShouldNotBeNull().Message.ShouldBe("secret-bearing detail");
+        entry.Message.ShouldContain("kiosk-3");
+    }
 }

@@ -226,7 +226,7 @@ public class ClientRegistrationOrderCharacterisationTests
         var result = await harness.Enroll.HandleAsync(Enrol("press-1"), CancellationToken.None);
 
         result.Error.Code.ShouldBe("KEYCLOAK_UNAVAILABLE");
-        result.Error.Message.ShouldBe("Keycloak Admin API call failed: realm down");
+        result.Error.Message.ShouldBe("Keycloak could not be reached or refused the request. Try again later.");
         harness.Log.ShouldBe(["lookup", "create"]);
         harness.Repository.Clients.ShouldBeEmpty();
     }
@@ -401,7 +401,7 @@ public class ClientRegistrationOrderCharacterisationTests
         var result = await harness.Register.HandleAsync(RegisterCommand("plc", "oven-12"), CancellationToken.None);
 
         result.Error.Code.ShouldBe("KEYCLOAK_UNAVAILABLE");
-        result.Error.Message.ShouldBe("Keycloak Admin API call failed: realm down");
+        result.Error.Message.ShouldBe("Keycloak could not be reached or refused the request. Try again later.");
         harness.Log.ShouldBe(["lookup", "create"]);
         harness.Repository.Clients.ShouldBeEmpty();
     }

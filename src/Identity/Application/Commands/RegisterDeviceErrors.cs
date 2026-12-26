@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Application.Commands;
@@ -27,7 +28,7 @@ public abstract record RegisterDeviceError(string Code, string Message, HttpStat
     public sealed record KeycloakUnavailable(string Reason)
         : RegisterDeviceError(
             "KEYCLOAK_UNAVAILABLE",
-            $"Keycloak Admin API call failed: {Reason}",
+            KeycloakUnavailableText.Message,
             HttpStatusCode.BadGateway);
 }
 

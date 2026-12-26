@@ -32,7 +32,8 @@ public sealed class DisableDeviceCommandHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Failure(DisableDeviceFailures.KeycloakUnavailable(ex.Message));
+            logger.KeycloakCallFailed(ex, "disabling a device", clientId);
+            return Failure(DisableDeviceFailures.KeycloakUnavailable(ex.GetType().Name));
         }
 
         var client = found.Value;

@@ -37,7 +37,8 @@ public sealed class DisableWebhookClientCommandHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Failure(DisableWebhookClientFailures.KeycloakUnavailable(ex.Message));
+            logger.KeycloakCallFailed(ex, "disabling a webhook client", clientId);
+            return Failure(DisableWebhookClientFailures.KeycloakUnavailable(ex.GetType().Name));
         }
 
         var client = found.Value;

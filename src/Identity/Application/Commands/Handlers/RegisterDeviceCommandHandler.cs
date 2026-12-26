@@ -105,7 +105,8 @@ public sealed class RegisterDeviceCommandHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Failure(RegisterDeviceFailures.KeycloakUnavailable(ex.Message));
+            logger.KeycloakCallFailed(ex, "registering a device", ClientId.From(representation.ClientId));
+            return Failure(RegisterDeviceFailures.KeycloakUnavailable(ex.GetType().Name));
         }
     }
 

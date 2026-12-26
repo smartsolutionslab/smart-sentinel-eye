@@ -135,4 +135,7 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook client '{ClientId}' for integration '{IntegrationName}' was revoked while its secret was being rotated, and the disable could not be repeated afterwards. It may still be enabled in Keycloak; check it there. The orphaned-client sweep normally disables it within about an hour.")]
     public static partial void CouldNotRepeatDisableAfterSecretRoll(this ILogger logger, Exception exception, string integrationName, ClientId clientId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Keycloak call failed while {Operation} '{ClientId}'.")]
+    public static partial void KeycloakCallFailed(this ILogger logger, Exception exception, string operation, ClientId clientId);
 }
