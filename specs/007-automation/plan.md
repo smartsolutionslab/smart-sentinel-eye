@@ -91,7 +91,7 @@ overlay highlights (spec 003/005 SignalR hub).
 | Frontend state | RTK Query — new `rulesApi` slice in shared | ADR-0075 |
 | Real-time push | **Existing** `/hubs/layouts` SignalR hub. New typed-client method `OverlayHighlightChanged`. No new hub. | spec FR-019 + ADR-0076 |
 | Tests | xUnit + Shouldly + Moq + Testcontainers via `AspireFixture` | ADR-0052, ADR-0068 |
-| Performance | Rule eval ≤ 100 ms p95 from `FabEventIngestedV1` consume to action V1 published (NFR-001). AEL ≤ 10 µs p99 / eval (NFR-002). | spec NFR-001 / NFR-002 |
+| Performance | ≤ 100 ms p95 from EventIngestion accepting the event to Automation deciding its action (NFR-001, amended 2026-12-26). AEL ≤ 10 µs p99 / eval (NFR-002). | spec NFR-001 / NFR-002 |
 | Scale | 1 000 Active rules per fab; 100 matches/sec sustained worst-case (NFR-004). | spec |
 
 ## Constitution Check
@@ -443,6 +443,11 @@ public sealed record OverlayHighlightedNotification(Guid OverlayIdentifier, int 
 `ssE-overlay-highlight` class for `durationMs`.
 
 ## Performance Validation (NFR-001 = ≤ 100 ms p95)
+
+[amended 2026-12-26] NFR-001's span is now accept → decided (see
+`spec.md`). `AcceptToDecideLatencyTests` (spec 106) measures it; the
+test named below was never written. The table is the breakdown of the
+old span, and a new one is not decided.
 
 Plan-phase commitment: `NFR001_RuleEvaluationLatencyTests`
 asserts p95 ≤ 100 ms over a warm 100-iteration run on a clean

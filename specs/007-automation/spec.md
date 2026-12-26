@@ -356,9 +356,36 @@ extends beyond text updates. Closes the safety-event loop.
 
 ## Non-Functional Requirements
 
-- **NFR-001** ``FabEventIngestedV1`` arrival → action V1 event on
-  the bus: **≤ 100 ms p95**, with **≤ 150 ms p99**. Budget
-  breakdown:
+- **NFR-001** [amended 2026-12-26, owner decision of 2026-10-21,
+  issue 2217] EventIngestion **accepts** the plant-floor event →
+  Automation **decides** its action: **≤ 100 ms p95**. The two
+  moments are spec 106's, both already on the action event:
+  ``Metadata.RootIngestedAt`` and ``Metadata.OccurredAt``. The
+  span was ``FabEventIngestedV1`` arrival → action V1 event on the
+  bus; Automation stamps neither of those ends, so no recorded
+  stamp could measure it.
+  - **Not covered, before the span:** everything up to
+    acceptance (MQTT receipt or HTTP request, parsing).
+  - **Not covered, after the span:** publishing the action event,
+    Wolverine's flush, the broker send, and all work in the
+    consuming context.
+  - **Inside the span but not Automation's:** EventIngestion's
+    insert and outbox release, and one broker hop. A breach is
+    therefore not by itself Automation's.
+  - **An event that triggers no action** has no second moment and
+    is not measured.
+  - **Measured** by spec 106, three runs on one developer machine:
+    p95 25.2, 32.2 and 34.5 ms. That measurement is run by hand,
+    not in CI.
+  - **Not decided:** the former **≤ 150 ms p99**. It was set for
+    the old span, the decision names only the p95, and no test
+    asserts it.
+  - **Not decided:** a breakdown for the new span. The one below
+    is the original, for the old span. It has no line for
+    EventIngestion's part or the broker hop, and its outbox
+    dispatch now lies outside.
+
+  Original breakdown (old span):
   - ≤ 5 ms Wolverine deserialise.
   - ≤ 20 ms rule lookup + filter (Active rules, by trigger
     source/kind — backed by an in-memory cache rebuilt on rule
@@ -445,6 +472,10 @@ The consumer-side wiring lands inside the consumer context:
   resolve. ≤ 50 ms headroom for SignalR fan-out is in spec 005.
   Total: 50 ms (ingest) + 100 ms (automation) + 50 ms
   (resolve+broadcast) ≈ 200 ms p95 to overlay state-change.
+  [amended 2026-12-26] This sum was made for NFR-001's old span.
+  The new span overlaps the ingest part and ends before the
+  publish, so the three parts no longer join end to end. A new
+  split is not decided; §IV's 200 ms is unchanged.
 - **§V (spec-driven):** this spec. Plan + tasks follow.
 - **§VI (Aspire composition root):** ``automation`` Aspire
   project resource + ``automation-db`` Postgres database.

@@ -216,7 +216,7 @@ Primitives from prior specs (`Option<T>`, `Result<T,E>`, `Ensure`, `AggregateRoo
 ### Coverage + latency + ops
 
 - [x] **T098 [POLISH]** Extend `scripts/coverage-check.ps1` with `Automation.Domain >= 90` and `Automation.Application >= 80`.
-- [ ] **T099 [POLISH]** `NFR001_RuleEvaluationLatencyTests` integration test: warm 20 iters + measure 100 iters; assert p95 ≤ 100 ms `FabEventIngestedV1` consume → action V1 published.
+- [ ] **T099 [POLISH]** `NFR001_RuleEvaluationLatencyTests` integration test: warm 20 iters + measure 100 iters; assert p95 ≤ 100 ms `FabEventIngestedV1` consume → action V1 published. [amended 2026-12-26] Not written; NFR-001's span is now accept → decided, which spec 106's `AcceptToDecideLatencyTests` measures.
 - [x] **T100 [P] [POLISH]** README "Author and publish a rule" quickstart section.
 - [ ] **T101 [P] [POLISH]** Phase-5 manual verification: `aspire run`, create + publish a rule, publish a matching MQTT event, observe variable update + (separately) overlay highlight.
 
