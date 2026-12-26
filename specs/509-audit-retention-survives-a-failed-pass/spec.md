@@ -99,6 +99,10 @@ The fix adds no path to `DropChunkAsync`. The drop is still reached only after t
 fix **cannot lose a chunk's rows**. It changes only what happens *after* an exception has already escaped. The announcement is neither
 at-least-once nor exactly-once: it can be lost in the fourth row and duplicated in the fifth.
 
+*(Amended 2026-12-26, #3357: `AuditChunkArchivedV1` is now a declared durable type, ADR-0185 as amended. Row four no longer loses the
+announcement: its envelope is committed to the outbox before the drop and is delivered once the broker is back. Where this spec says the
+announcement is sent inline or can be lost, it describes the state before that date.)*
+
 Both windows predate this spec, which neither creates them nor widens them. A token-less OCE at the drop now lands in the fifth row
 instead of ending the worker. The lost-announcement window is being filed by the lane coordinator as a **follow-up issue** (a durability
 decision under ADR-0185, not this fix). Earlier drafts of this spec said "ADR-0088's outbox is at-least-once". That is wrong for this

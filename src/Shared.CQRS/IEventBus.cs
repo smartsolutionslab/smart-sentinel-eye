@@ -31,10 +31,10 @@ namespace SmartSentinelEye.Shared.CQRS;
 /// writing through EF at all, and its announcement stopped arriving until it
 /// did this. The atomicity is vacuous there — no row to share a fate with.
 /// Durability applies only to a type the publishing context declares durable
-/// (ADR-0185): that send is written to the outbox and survives a crash or a
-/// broker outage. The announcement of an undeclared type, such as
-/// <c>AuditChunkArchivedV1</c>, is not durable: it is sent inline after the
-/// commit and does not survive a crash or a broker outage.
+/// (ADR-0185), such as <c>AuditChunkArchivedV1</c>: that send is written to the
+/// outbox and survives a crash or a broker outage. The announcement of an
+/// undeclared type is not durable: it is sent inline after the commit and does
+/// not survive a crash or a broker outage.
 /// </para>
 ///
 /// <para>

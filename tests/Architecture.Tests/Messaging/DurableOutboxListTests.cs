@@ -45,6 +45,7 @@ public sealed class DurableOutboxListTests
         { "overlay-designer", typeof(OverlayRevisionArchivedV1) },
         { "event-ingestion", typeof(WebhookIntegrationRevokedV1) },
         { "event-ingestion", typeof(WebhookIntegrationRegisteredV1) },
+        { "audit-observability", typeof(AuditChunkArchivedV1) },
     };
 
     public static TheoryData<string, Type> InlineTypes() => new()
@@ -57,7 +58,6 @@ public sealed class DurableOutboxListTests
         { "system-variables", typeof(ResolvedOverlayTextChangedV3) },
         { "layout-composition", typeof(WallSceneChangedV1) },
         { "stream-distribution", typeof(StreamHealthChangedV1) },
-        { "audit-observability", typeof(AuditChunkArchivedV1) },
     };
 
     [Theory]
