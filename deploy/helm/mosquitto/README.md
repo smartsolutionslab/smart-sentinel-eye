@@ -70,9 +70,9 @@ see the comment there for what has to exist before it is usable.
    shared TLS Secret. Cert renewal would live in the platform's
    cert-manager Issuer; mosquitto's `tls` listener would restart on
    Secret change via a StatefulSet rolling-restart.
-3. **Health probe.** `mosquitto_sub -p 1883 -t '$SYS/#' -C 1 -W 5`
-   is the intended readiness probe; `tcpSocket` for liveness so a
-   stuck process is killed without spamming `$SYS` traffic.
+3. **Health probes.** Both are `tcpSocket` on 1883. A `mosquitto_sub`
+   probe cannot work here: the built image does not contain it, and the
+   broker refuses anonymous clients.
 
 ## What this does NOT cover (v1, and unbuilt regardless)
 
