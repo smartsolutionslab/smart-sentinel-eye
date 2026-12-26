@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useAuth } from 'react-oidc-context';
 import { NavLink, Outlet, useLocation, useNavigate, useRouteError } from 'react-router-dom';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
@@ -22,6 +23,7 @@ import { useVisibleEntries } from './navigation/useVisibleEntries';
  * </p>
  */
 export function ShellLayout() {
+  const auth = useAuth();
   const navigate = useNavigate();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const linkRefs = useRef(new Map<string, ComponentRef<'a'>>());
@@ -89,6 +91,9 @@ export function ShellLayout() {
           onClick={() => setPaletteOpen(true)}
         >
           Go to…
+        </Button>
+        <Button variant="ghost" onClick={() => void auth.signoutRedirect()}>
+          Sign out
         </Button>
       </nav>
       <Outlet />

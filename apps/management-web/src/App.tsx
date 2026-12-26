@@ -149,6 +149,26 @@ function AuthGate() {
     );
   }
 
+  if (!auth.isAuthenticated && auth.activeNavigator === 'signoutRedirect') {
+    return <Centered>Signing out…</Centered>;
+  }
+
+  // The library forgets the user before it reaches the provider, so a provider that never answered still has the session.
+  if (!auth.isAuthenticated && auth.error?.source === 'signoutRedirect') {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">Sign-out not finished</h1>
+        <p className="text-fg-muted">
+          The sign-in service could not be reached, so your session there may still be open. Try again before you leave
+          this computer.
+        </p>
+        <Button variant="primary" onClick={() => void auth.signoutRedirect()}>
+          Try again
+        </Button>
+      </Centered>
+    );
+  }
+
   // A failed or running renewal of a live session is not a sign-in: the console stays mounted.
   if (auth.isLoading && !auth.isAuthenticated) {
     return <Centered>Signing in…</Centered>;
