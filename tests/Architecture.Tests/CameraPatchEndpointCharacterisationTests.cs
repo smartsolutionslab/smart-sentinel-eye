@@ -9,7 +9,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// <summary>
 /// Pins what <c>PATCH /cameras/{camera}</c> answers, and above all the order in which it refuses
 /// (spec 366, #2931, FR-003 and FR-007), so that splitting <c>Patch</c> under ADR-0084's thirty
-/// lines cannot reorder it. The order is: fab, then <c>If-Match</c>, then exactly-one-attribute,
+/// lines cannot reorder it. The order is: fab, then <c>If-Match</c>, then at-least-one-attribute,
 /// then the camera identifier, then the operator, then the attribute's own parse.
 ///
 /// <para>
@@ -35,9 +35,6 @@ public class CameraPatchEndpointCharacterisationTests
         """{"title":"IF_MATCH_REQUIRED","status":428,"detail":"This request must be conditional. Send If-Match with the version the resource was read at."}""";
 
     private static readonly Guid Subject = new("0190a0f0-0000-7000-8000-000000000001");
-
-    private static readonly string NotBoth =
-        InvalidRequest("Send either rtspUrl or name, not both: each is applied under its own version.");
 
     private static readonly string Neither = InvalidRequest("Send either rtspUrl or name.");
 
@@ -103,18 +100,6 @@ public class CameraPatchEndpointCharacterisationTests
     }
 
     [Fact]
-    public async Task A_request_carrying_both_attributes_is_refused_with_the_not_both_message()
-    {
-        await using var host = new CameraCatalogEndpointHost();
-
-        var response = await Send(host, Guid.NewGuid(), Both(), Caller("dresden"), ifMatch: "3");
-
-        response.Status.ShouldBe(400);
-        response.Body.ShouldBe(NotBoth);
-        host.Cameras.VerifyNoOtherCalls();
-    }
-
-    [Fact]
     public async Task A_request_carrying_neither_attribute_is_refused_with_the_either_message()
     {
         await using var host = new CameraCatalogEndpointHost();
@@ -142,10 +127,10 @@ public class CameraPatchEndpointCharacterisationTests
     {
         await using var host = new CameraCatalogEndpointHost();
 
-        var response = await Send(host, Guid.Empty, Both(), Caller("dresden"), ifMatch: "3");
+        var response = await Send(host, Guid.Empty, """{}""", Caller("dresden"), ifMatch: "3");
 
         response.Status.ShouldBe(400);
-        response.Body.ShouldBe(NotBoth);
+        response.Body.ShouldBe(Neither);
     }
 
     [Fact]

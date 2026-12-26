@@ -26,7 +26,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    private const string OriginalUrl = "rtsp://10.0.7.12/h264";
+    private const string OriginalUrl = "rtsp://10.0.7.12:8554/h264";
 
     public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
@@ -261,24 +261,54 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
         (await ReadAsync(cameras, camera)).GetProperty("name").GetString().ShouldBe(lowered);
     }
 
-    /// <summary>Neither field, or both, is a request that cannot be applied.</summary>
     [Fact]
-    public async Task A_patch_carrying_both_a_name_and_an_address_is_refused()
+    public async Task A_patch_carrying_both_a_name_and_an_address_applies_both_under_one_version()
     {
         using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
         var camera = await RegisterAsync(cameras, Unique("line-3"));
         var version = await VersionOfAsync(cameras, camera);
+        var name = Unique("line-4");
 
-        HttpRequestMessage both = new(HttpMethod.Patch, $"/cameras/{camera}")
+        var edited = await EditAsync(cameras, camera, name, "rtsp://10.0.7.12:8554/h264", version);
+
+        edited.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var read = await ReadAsync(cameras, camera);
+        read.GetProperty("name").GetString().ShouldBe(name);
+        read.GetProperty("rtspUrl").GetString().ShouldBe("rtsp://10.0.7.12:8554");
+        read.GetProperty("version").GetInt32().ShouldBe(version + 1);
+    }
+
+    /// <summary>Neither field is applied when the other one is refused.</summary>
+    [Fact]
+    public async Task A_patch_whose_name_is_taken_leaves_the_address_as_it_was()
+    {
+        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        var taken = Unique("line-9");
+        await RegisterAsync(cameras, taken);
+        var camera = await RegisterAsync(cameras, Unique("line-3"));
+        var before = await ReadAsync(cameras, camera);
+        var version = before.GetProperty("version").GetInt32();
+
+        var edited = await EditAsync(cameras, camera, taken, "rtsp://10.0.7.12:8554/h264", version);
+
+        edited.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await TitleOfAsync(edited)).ShouldBe("CAMERA_NAME_TAKEN");
+        var after = await ReadAsync(cameras, camera);
+        after.GetProperty("rtspUrl").GetString().ShouldBe(before.GetProperty("rtspUrl").GetString());
+        after.GetProperty("version").GetInt32().ShouldBe(version);
+    }
+
+    private static async Task<HttpResponseMessage> EditAsync(
+        HttpClient cameras, Guid camera, string name, string rtspUrl, int expectedVersion)
+    {
+        HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
         {
-            Content = JsonContent.Create(new PatchCameraBodyBuilder()
-                .WithName(Unique("line-4"))
-                .WithRtspUrl(OriginalUrl)
-                .Build()),
+            Content = JsonContent.Create(new PatchCameraBodyBuilder().WithName(name).WithRtspUrl(rtspUrl).Build()),
         };
-        both.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
 
-        (await cameras.SendAsync(both)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{expectedVersion}\""));
+
+        return await cameras.SendAsync(request);
     }
 
     private async Task<HttpClient> ClientFor(string username, string password) =>

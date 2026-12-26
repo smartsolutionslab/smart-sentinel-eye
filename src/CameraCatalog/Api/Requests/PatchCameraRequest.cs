@@ -12,12 +12,8 @@ namespace SmartSentinelEye.CameraCatalog.Api.Requests;
 /// it had exactly one reference.
 /// </para>
 /// <para>
-/// Both properties are optional and <b>exactly one</b> must be present. Not
-/// because PATCH forbids more — it does not — but because each attribute has
-/// its own command and its own <c>If-Match</c> check, and a request changing
-/// both would need the second command to see a version the first had already
-/// advanced. Supporting that means one combined command with one version
-/// check, which is a larger change than either correction is worth today.
+/// Both properties are optional and at least one must be present. Both together
+/// are one edit under one <c>If-Match</c> (ADR-0178).
 /// </para>
 /// <para>
 /// The fab and the identifier remain absent, and immutably so (spec 015 FR-004,
