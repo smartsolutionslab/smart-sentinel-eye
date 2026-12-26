@@ -82,7 +82,7 @@ resource audit-db : PostgresDatabaseResource
   [0] ResourceIconAnnotation { IconName="Database", IconVariant=Filled }
   [1] HealthCheckAnnotation { Key="audit-db_check" }
 resource rabbitmq : RabbitMQServerResource
-  [0] ContainerImageAnnotation { Image="library/rabbitmq", Registry="docker.io", SHA256=null, Tag="4-management-alpine" }
+  [0] ContainerImageAnnotation { Image="library/rabbitmq", Registry="docker.io", SHA256=null, Tag="4.4.2-management-alpine" }
   [1] ResourceIconAnnotation { IconName="MailMultiple", IconVariant=Filled }
   [2] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="tcp", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=5672, TlsEnabled=False, Transport="tcp", UriScheme="tcp" }
   [3] EnvironmentCallbackAnnotation {  }

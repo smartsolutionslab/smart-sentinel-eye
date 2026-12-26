@@ -160,12 +160,22 @@ public class ContainerImagePinTests
             + string.Join(Environment.NewLine, stale.Select(pin => $"  {pin.Name}:{pin.Line} names '{pin.Tag}'")));
     }
 
+    [Fact]
+    public void Every_literal_image_tag_written_in_the_app_host_names_a_patch_release()
+    {
+        Pin[] moving = [.. AppHostPins().Where(pin => !NamesPatchRelease(pin.Tag))];
+
+        moving.ShouldBeEmpty(Explain(moving));
+    }
+
+    private static bool NamesPatchRelease(string tag) =>
+        Regex.IsMatch(tag, @"^v?\d+\.\d+\.\d+(-|$)");
+
     /// <summary>
     /// A tag is floating when any hyphen-separated segment is <c>latest</c>:
     /// <c>latest</c>, <c>latest-ffmpeg</c>, <c>latest-ffmpeg-rpi</c>. A
-    /// major-only tag such as <c>4-management-alpine</c> is deliberately not
-    /// caught — narrowing that is a decision about a different image, and this
-    /// guard was not given one.
+    /// tag that only names a major or minor release is caught by
+    /// <see cref="NamesPatchRelease"/>.
     /// </summary>
     private static bool IsFloating(string tag) =>
         tag.Split('-').Any(segment => segment.Equals("latest", StringComparison.OrdinalIgnoreCase));

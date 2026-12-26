@@ -79,7 +79,7 @@ is kept in two places and both age out after 14 days
   `wolverine-dead-letter-age-out` (a `message-ttl` policy, never a queue
   argument). The AppHost applies it through the management API on every boot,
   so a persistent dev container needs no `docker rm` to pick it up. A mounted
-  `definitions.json` was tried and rejected: on the pinned `4-management-alpine`
+  `definitions.json` was tried and rejected: on `4-management-alpine`
   image it stops the broker creating its default user.
 
 A dead letter is gone after 14 days whether or not anyone looked. Triage and
