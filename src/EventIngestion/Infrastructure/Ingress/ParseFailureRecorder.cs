@@ -52,12 +52,15 @@ internal sealed class ParseFailureRecorder : IDisposable
         stoppingToken = stopping.Token;
     }
 
+    /// <summary>The connection deliveries arrive on now, for <see cref="TryReleaseAsync"/>.</summary>
+    public long CurrentConnection => Volatile.Read(ref generation);
+
     public Task RecordAsync(UnparseableDelivery delivery, IIngestCompletion completion)
     {
         Ensure.That(delivery).IsNotNull();
         Ensure.That(completion).IsNotNull();
 
-        var captured = Volatile.Read(ref generation);
+        var captured = CurrentConnection;
 
         // Tracked before the write can begin: StopAsync may run the moment the write signals that it started.
         TaskCompletionSource tracked = new();
@@ -74,6 +77,30 @@ internal sealed class ParseFailureRecorder : IDisposable
         try
         {
             Interlocked.Increment(ref generation);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Runs the release and returns true, or returns false when the captured connection has ended:
+    /// on the next one the packet identifier may name a different delivery.
+    /// </summary>
+    public async Task<bool> TryReleaseAsync(long captured, Func<Task> release)
+    {
+        // Held across the acknowledgement so it is sent, or fails, before the next connection exists.
+        await gate.WaitAsync(CancellationToken.None);
+        try
+        {
+            if (CurrentConnection != captured)
+            {
+                return false;
+            }
+
+            await release();
+            return true;
         }
         finally
         {
@@ -244,7 +271,7 @@ internal sealed class ParseFailureRecorder : IDisposable
 
     private bool ConnectionEnded(long captured, string topic)
     {
-        if (Volatile.Read(ref generation) == captured)
+        if (CurrentConnection == captured)
         {
             return false;
         }
@@ -253,29 +280,18 @@ internal sealed class ParseFailureRecorder : IDisposable
         return true;
     }
 
-    // Held across the acknowledgement so it is sent, or fails, before the next connection exists.
     private async Task ReleaseAsync(IIngestCompletion completion, string topic, long captured)
     {
-        await gate.WaitAsync(CancellationToken.None);
         try
         {
-            if (ConnectionEnded(captured, topic))
+            if (!await TryReleaseAsync(captured, () => completion.AbandonedAsync(CancellationToken.None)))
             {
-                return;
-            }
-
-            try
-            {
-                await completion.AbandonedAsync(CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                logger.ParseFailureReleaseFailed(ex, topic);
+                logger.ParseFailureConnectionEnded(topic);
             }
         }
-        finally
+        catch (Exception ex)
         {
-            gate.Release();
+            logger.ParseFailureReleaseFailed(ex, topic);
         }
     }
 }

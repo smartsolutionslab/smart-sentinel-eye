@@ -81,6 +81,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' was not released before its connection ended; the broker resends the delivery on the next connection.")]
     public static partial void ParseFailureConnectionEnded(this ILogger logger, string topic);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The connection that delivered an event on topic '{Topic}' ended before its acknowledgement; the broker resends the delivery on the next connection.")]
+    public static partial void DeliveryConnectionEnded(this ILogger logger, string topic);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Dead letter for topic '{Topic}' is recorded but releasing its delivery failed; the broker will redeliver it.")]
     public static partial void ParseFailureReleaseFailed(this ILogger logger, Exception exception, string topic);
 

@@ -86,6 +86,111 @@ public class MqttSubscriberAcknowledgementTests
         connection.Packets(Puback).Select(packet => packet.Identifier).ShouldBe([(ushort?)9], because);
     }
 
+    [Fact]
+    public async Task An_event_stored_after_a_reconnect_is_not_acknowledged_on_the_next_connection()
+    {
+        var channel = new HoldingChannel();
+        await using var harness = new Harness(_ => Task.CompletedTask, channel);
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var first = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await first.Subscribed.WaitAsync(Deadline);
+        await first.PublishAsync(7, "fab/hamburg/plc/dev-1", WellFormedEvent());
+        var delivery = await channel.Written.WaitAsync(Deadline);
+
+        first.Close();
+        var second = await harness.Broker.AcceptAsync(sessionPresent: true).WaitAsync(Reconnect);
+        await second.Subscribed.WaitAsync(Reconnect);
+        await delivery.Completion.StoredAsync(CancellationToken.None);
+
+        var acknowledged = await ObservedAsync(() => second.Packets(Puback).Count > 0, TimeSpan.FromMilliseconds(500));
+        acknowledged.ShouldBeFalse(
+            "packet 7 of the new connection may be another event, which the broker would drop before it is stored. "
+            + $"Connection 2 received: {Describe(second)}");
+    }
+
+    [Fact]
+    public async Task An_event_stored_on_its_own_connection_is_acknowledged()
+    {
+        var channel = new HoldingChannel();
+        await using var harness = new Harness(_ => Task.CompletedTask, channel);
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var connection = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await connection.Subscribed.WaitAsync(Deadline);
+        await connection.PublishAsync(7, "fab/hamburg/plc/dev-1", WellFormedEvent());
+        var delivery = await channel.Written.WaitAsync(Deadline);
+
+        await delivery.Completion.StoredAsync(CancellationToken.None);
+
+        await WaitForAsync(() => connection.Packets(Puback).Count > 0, Deadline);
+        connection.Packets(Puback).Select(packet => packet.Identifier).ShouldBe([(ushort?)7]);
+    }
+
+    [Fact]
+    public async Task A_delivery_that_arrives_while_stopping_is_left_with_the_broker()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // The background retry is held, not the first attempt, so stopping waits while deliveries still arrive.
+        await using var harness = new Harness(attempt => attempt switch
+        {
+            1 => Task.FromException(new TransientDatabaseException()),
+            2 => HoldAsync(entered, release.Task),
+            _ => Task.CompletedTask,
+        });
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var connection = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await connection.Subscribed.WaitAsync(Deadline);
+        await connection.PublishAsync(9, "fab/hamburg/plc/dev-2", "{not json"u8.ToArray());
+        await entered.Task.WaitAsync(Deadline);
+
+        var stopping = harness.Subscriber.StopAsync(CancellationToken.None);
+        bool acknowledged;
+        try
+        {
+            await connection.PublishAsync(10, "fab/hamburg/plc/dev-2", WellFormedEvent());
+            acknowledged = await ObservedAsync(
+                () => connection.Packets(Puback).Exists(packet => packet.Identifier == 10),
+                TimeSpan.FromMilliseconds(500));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await stopping.WaitAsync(Deadline);
+        acknowledged.ShouldBeFalse(
+            "a delivery nobody stored was acknowledged while stopping, so the broker discarded the only copy. "
+            + $"Connection 1 received: {Describe(connection)}");
+    }
+
+    [Fact]
+    public async Task Stopping_does_not_wait_for_a_full_channel()
+    {
+        var channel = new FullChannel();
+        await using var harness = new Harness(_ => Task.CompletedTask, channel);
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var connection = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await connection.Subscribed.WaitAsync(Deadline);
+        await connection.PublishAsync(11, "fab/hamburg/plc/dev-1", WellFormedEvent());
+        await channel.Entered.WaitAsync(Deadline);
+
+        try
+        {
+            await harness.Subscriber.StopAsync(CancellationToken.None).WaitAsync(Deadline);
+        }
+        finally
+        {
+            channel.MakeRoom();
+        }
+
+        await connection.Ended.WaitAsync(Deadline);
+        connection.Packets(Puback).ShouldBeEmpty("the event never reached the channel, so the broker must keep it");
+    }
+
+    private static byte[] WellFormedEvent() => Encoding.UTF8.GetBytes(
+        $$$"""{"eventId":"{{{Guid.CreateVersion7()}}}","kind":"DoorOpened","occurredAt":"2026-12-01T10:00:00Z","payload":{"a":1}}""");
+
     private static string Describe(BrokerConnection connection)
     {
         var packets = connection.Received.Select(
@@ -127,7 +232,7 @@ public class MqttSubscriberAcknowledgementTests
         private readonly MqttTokenProvider tokens;
         private readonly ServiceProvider provider;
 
-        public Harness(Func<int, Task> onSave)
+        public Harness(Func<int, Task> onSave, IIngestChannel? channel = null)
         {
             Ledger.OnSave = onSave;
             Broker = new LoopbackBroker();
@@ -154,7 +259,7 @@ public class MqttSubscriberAcknowledgementTests
             });
             Subscriber = new MqttSubscriberHostedService(
                 new MosquittoConnectionFactory(mosquitto, tokens, NullLogger<MosquittoConnectionFactory>.Instance),
-                new RejectingChannel(),
+                channel ?? new RejectingChannel(),
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 new SystemClock(),
                 mosquitto,
@@ -177,6 +282,50 @@ public class MqttSubscriberAcknowledgementTests
             http.Dispose();
             await Broker.DisposeAsync();
         }
+    }
+
+    private sealed class HoldingChannel : IIngestChannel
+    {
+        private readonly TaskCompletionSource<IngestDelivery> written =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<IngestDelivery> Written => written.Task;
+
+        public int CurrentDepth => 0;
+
+        public ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken)
+        {
+            written.TrySetResult(delivery);
+            return ValueTask.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<IngestDelivery>> ReadBatchAsync(int maximum, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum) => throw new NotSupportedException();
+    }
+
+    private sealed class FullChannel : IIngestChannel
+    {
+        private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource room = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Entered => entered.Task;
+
+        public int CurrentDepth => 0;
+
+        public void MakeRoom() => room.TrySetResult();
+
+        public async ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken)
+        {
+            entered.TrySetResult();
+            await room.Task.WaitAsync(cancellationToken);
+        }
+
+        public Task<IReadOnlyList<IngestDelivery>> ReadBatchAsync(int maximum, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum) => throw new NotSupportedException();
     }
 
     /// <summary>Every well-formed delivery would be a different test; none is sent.</summary>
