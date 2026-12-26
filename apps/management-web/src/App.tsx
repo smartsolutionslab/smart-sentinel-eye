@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { User, type UserManagerSettings } from 'oidc-client-ts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ErrorResponse, User, type UserManagerSettings } from 'oidc-client-ts';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import { RouterProvider } from 'react-router-dom';
 import { setAccessTokenProvider, setOnSessionExpired, setSessionRenewer } from '@smart-sentinel-eye/shared/api/gateway';
@@ -35,6 +35,14 @@ async function tokenGrantedElsewhere(settings: UserManagerSettings, used: string
 
 const DEFAULT_EXPIRING_NOTIFICATION_SECONDS = 60;
 
+const RETRY_DELAY_MS = 1000;
+
+const DEFAULT_RETRY_TIMEOUT_SECONDS = 10;
+
+// Only an answer from the token endpoint is a refusal; a request that never completed says nothing about the session.
+const isTransient = (error: { innerError?: unknown }): boolean =>
+  error.innerError instanceof Error && !(error.innerError instanceof ErrorResponse);
+
 function isDueForRenewal(user: User | null | undefined, settings: UserManagerSettings): boolean {
   const remaining = user?.expires_in;
   if (remaining === undefined) return true;
@@ -46,13 +54,20 @@ function AuthGate() {
   useResetApiCachesOnSubjectChange();
   const [sessionExpired, setSessionExpired] = useState(false);
   const [tokenExpired, setTokenExpired] = useState(false);
+  const [retryFailed, setRetryFailed] = useState(false);
+  // Counts grants, so a retry can tell that the token it was for has since been replaced.
+  const grants = useRef(0);
 
   // An established stream is never re-authorised and the server accepts an expired token for minutes,
   // so a token that expired after its automatic renewal was refused must take the pages down itself.
   const { events } = auth;
   useEffect(() => {
     const expired = () => setTokenExpired(true);
-    const loaded = () => setTokenExpired(false);
+    const loaded = () => {
+      grants.current += 1;
+      setTokenExpired(false);
+      setRetryFailed(false);
+    };
     events.addAccessTokenExpired(expired);
     events.addUserLoaded(loaded);
     return () => {
@@ -65,12 +80,36 @@ function AuthGate() {
   // token was due for renewal is about that token; an earlier one belonged to a token already replaced.
   const [seenError, setSeenError] = useState<unknown>(undefined);
   const [errorOfCurrentToken, setErrorOfCurrentToken] = useState<unknown>(undefined);
+  const [transientError, setTransientError] = useState<unknown>(undefined);
   if (auth.error !== seenError) {
     setSeenError(auth.error);
     if (auth.error !== undefined && isDueForRenewal(auth.user, auth.settings)) {
       setErrorOfCurrentToken(auth.error);
+      if (auth.error.source === 'renewSilent' && isTransient(auth.error)) setTransientError(auth.error);
     }
   }
+
+  // The provider never refused: a network drop gets one bounded retry before the console gives up on the token.
+  const signinSilent = useRef(auth.signinSilent);
+  const silentTimeout = auth.settings.silentRequestTimeoutInSeconds;
+  useEffect(() => {
+    signinSilent.current = auth.signinSilent;
+  });
+  useEffect(() => {
+    if (transientError === undefined) return undefined;
+    const grantsAtSchedule = grants.current;
+    const timer = setTimeout(() => {
+      if (grants.current !== grantsAtSchedule) return;
+      const retry = signinSilent
+        .current({ silentRequestTimeoutInSeconds: silentTimeout })
+        .then((user) => user?.access_token)
+        .catch(() => undefined);
+      void withTimeout(retry, (silentTimeout ?? DEFAULT_RETRY_TIMEOUT_SECONDS) * 1000).then((token) => {
+        if (token === undefined && grants.current === grantsAtSchedule) setRetryFailed(true);
+      });
+    }, RETRY_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [transientError, silentTimeout]);
 
   // Register the bearer getter synchronously, before any child query dispatches,
   // so the first authenticated REST call already carries the token (ADR-0007/
@@ -94,11 +133,10 @@ function AuthGate() {
   setOnSessionExpired(() => setSessionExpired(true));
 
   // Waits for the console's own renewal, whose refusal the gateway reports; latched so nothing brings the console back.
-  const expiredUnrenewed =
-    tokenExpired &&
-    auth.error === errorOfCurrentToken &&
-    auth.error?.source === 'renewSilent' &&
-    auth.activeNavigator !== 'signinSilent';
+  const refusedRenewal =
+    auth.error === errorOfCurrentToken && auth.error?.source === 'renewSilent' && auth.error !== transientError;
+  // A failed retry ends it at once: its own call may never settle, and the navigator it holds would keep the console up.
+  const expiredUnrenewed = tokenExpired && (retryFailed || (refusedRenewal && auth.activeNavigator !== 'signinSilent'));
   if (expiredUnrenewed && !sessionExpired) {
     setSessionExpired(true);
   }
