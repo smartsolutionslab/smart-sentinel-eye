@@ -266,7 +266,12 @@ public static partial class CameraEndpoints
 
         var fab = fabResolution.Value;
 
-        RetireCameraCommand command = new(fab, CameraIdentifier.From(camera), httpContext.User.ToOperatorIdentifier());
+        if (!TryParseCamera(camera, out var identifier, out var problem))
+        {
+            return problem;
+        }
+
+        RetireCameraCommand command = new(fab, identifier, httpContext.User.ToOperatorIdentifier());
 
         var result =
             await handler.HandleAsync(command, cancellationToken);
@@ -278,6 +283,12 @@ public static partial class CameraEndpoints
             onSuccess: _ => Results.NoContent(),
             onFailure: error => error.ToProblem());
     }
+
+    private static bool TryParseCamera(
+        Guid camera,
+        [MaybeNullWhen(false)] out CameraIdentifier identifier,
+        [NotNullWhen(false)] out IResult? problem) =>
+        BoundaryParse.TryParse(() => CameraIdentifier.From(camera), "CAMERA_INVALID_REQUEST", out identifier, out problem);
 
     /// <summary>
     /// CameraCatalog's binding of the shared decision table (ADR-0114) to its

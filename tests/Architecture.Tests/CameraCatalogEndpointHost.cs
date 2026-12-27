@@ -10,6 +10,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 using SmartSentinelEye.ServiceDefaults.Idempotency;
+using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Architecture.Tests;
@@ -54,6 +55,9 @@ internal sealed class CameraCatalogEndpointHost : IAsyncDisposable
             .AddSingleton(Clock.Object)
             .AddSingleton(TimeProvider.System)
             .AddSingleton(new ListCamerasQueryHandler(QuerySource.Object))
+            .AddSingleton(new GetCameraQueryHandler(QuerySource.Object))
+            .AddSingleton(new GetCameraAddressQueryHandler(
+                QuerySource.Object, Mock.Of<IEventBus>(), Mock.Of<ITransactionalCommit>(), Clock.Object))
             .AddSingleton(new RegisterCameraCommandHandler(
                 Cameras.Object, Clock.Object, NullLogger<RegisterCameraCommandHandler>.Instance))
             .AddSingleton(new RetireCameraCommandHandler(
