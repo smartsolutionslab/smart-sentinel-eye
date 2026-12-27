@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using SmartSentinelEye.LayoutComposition.Application.DTOs;
 using SmartSentinelEye.LayoutComposition.Application.Queries;
 using SmartSentinelEye.LayoutComposition.Application.Queries.Handlers;
@@ -172,11 +173,22 @@ public class LayoutDtoMappingCharacterisationTests
         dto.Revisions.Count.ShouldBe(fetched.Value.Revisions.Count);
         for (var index = 0; index < dto.Revisions.Count; index++)
         {
-            dto.Revisions[index].ShouldBe(fetched.Value.Revisions[index] with { Tiles = dto.Revisions[index].Tiles });
-            dto.Revisions[index].Tiles.ShouldBe(fetched.Value.Revisions[index].Tiles);
+            WithoutTiles(dto.Revisions[index]).ShouldBe(WithoutTiles(fetched.Value.Revisions[index]));
         }
+
+        dto.Revisions[0].Tiles.ShouldBeNull();
+        dto.Revisions[1].Tiles.ShouldBe(ExpectedTiles);
+        dto.Revisions[2].Tiles.ShouldBe(ExpectedTiles);
 
         dto.CreatedAt.ShouldBe(T0);
         dto.CreatedBy.ShouldBe(Author.Value);
+    }
+
+    private static string WithoutTiles<TRevision>(TRevision revision)
+    {
+        var node = JsonSerializer.SerializeToNode(revision)!.AsObject();
+        node.Remove(nameof(LayoutRevisionDto.Tiles)).ShouldBeTrue();
+
+        return node.ToJsonString();
     }
 }
