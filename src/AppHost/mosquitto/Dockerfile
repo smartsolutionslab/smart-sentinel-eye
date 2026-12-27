@@ -54,7 +54,7 @@ RUN make WITH_WEBSOCKETS=no WITH_DOCS=no WITH_CJSON=yes WITH_TLS=yes WITH_SRV=no
 
 # --- Stage 2: build the Go auth plugin as a c-shared .so against those
 #     headers. ---
-FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS plugin_builder
+FROM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS plugin_builder
 ENV CGO_ENABLED=1 \
     CGO_CFLAGS="-fPIC" \
     CGO_LDFLAGS="-shared -Wl,-unresolved-symbols=ignore-all"
