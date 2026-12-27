@@ -35,6 +35,12 @@ webrtcLocalTCPAddress: :8189
 rtsp: yes
 rtspAddress: :8554
 
+# On by default in MediaMTX, each with its own port; nothing here uses them.
+rtmp: no
+hls: no
+srt: no
+moq: no
+
 # External auth hook: every WHEP open is validated by StreamDistribution.Api.
 # `stream-distribution` resolves via Aspire's service-discovery DNS once both
 # containers join the AppHost network. The auth endpoint validates the bearer
