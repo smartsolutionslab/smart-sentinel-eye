@@ -227,4 +227,16 @@ public class InMemoryRuleCacheTests
 
         snapshot.Count.ShouldBe(1);
     }
+
+    [Fact]
+    public void A_rule_archived_while_the_start_up_listing_was_on_its_way_stays_out()
+    {
+        InMemoryRuleCache cache = new();
+        var listed = ActiveRule("munich", "archived-meanwhile");
+
+        cache.Remove(listed.Id);
+        cache.Upsert(listed);
+
+        cache.Count.ShouldBe(0);
+    }
 }

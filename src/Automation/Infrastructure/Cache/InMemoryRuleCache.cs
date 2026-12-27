@@ -31,6 +31,8 @@ public sealed class InMemoryRuleCache : IRuleCache
     // with the number of rules in *other* fabs, on a path inside the 200 ms
     // event-to-overlay budget (spec 013 SC-007).
     private readonly ConcurrentDictionary<(string Fab, string TriggerSource, string TriggerKind), List<CompiledRule>> byTrigger = new();
+    // A rule never comes back from its archive, but a listing read before it still names it. Never cleared; bounded by the rules archived.
+    private readonly HashSet<RuleIdentifier> removed = [];
     private readonly Lock gate = new();
 
     public IReadOnlyList<CompiledRule> LookupActive(
@@ -63,6 +65,11 @@ public sealed class InMemoryRuleCache : IRuleCache
         var bucket = byTrigger.GetOrAdd(key, _ => []);
         lock (gate)
         {
+            if (removed.Contains(rule.Id))
+            {
+                return;
+            }
+
             bucket.RemoveAll(compiledRule => compiledRule.Identifier == rule.Id);
             bucket.Add(compiled);
             // List.Sort is unstable: without the identifier, a tie falls back to load order and can flip across restarts.
@@ -75,6 +82,7 @@ public sealed class InMemoryRuleCache : IRuleCache
     {
         lock (gate)
         {
+            removed.Add(rule);
             foreach (var bucket in byTrigger.Values)
             {
                 bucket.RemoveAll(compiledRule => compiledRule.Identifier == rule);
