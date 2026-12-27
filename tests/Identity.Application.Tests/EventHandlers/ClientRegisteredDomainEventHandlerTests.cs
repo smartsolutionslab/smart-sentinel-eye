@@ -24,7 +24,7 @@ public class ClientRegisteredDomainEventHandlerTests
         await handler.Handle(
             new ClientRegisteredDomainEvent(
                 RegisteredClientIdentifier.New(),
-                ClientId.From("plc-station-4"),
+                ClientId.From("plc.munich.station-4"),
                 ClientKind.Device,
                 FabIdentifier.From("munich"),
                 Now,
