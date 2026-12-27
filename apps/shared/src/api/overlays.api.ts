@@ -80,6 +80,11 @@ export interface Overlay {
   revisions: OverlayRevision[];
 }
 
+/** `elements` is null when it was not sent: archived and not the newest of its chain. `getOverlay` has it. */
+export type ListedOverlayRevision = Omit<OverlayRevision, 'elements'> & { elements: OverlayElement[] | null };
+
+export type ListedOverlay = Omit<Overlay, 'revisions'> & { revisions: ListedOverlayRevision[] };
+
 export interface PublishedOverlay {
   overlayIdentifier: string;
   name: string;
@@ -90,7 +95,7 @@ export interface PublishedOverlay {
 }
 
 export interface ListOverlaysResponse {
-  chains: Overlay[];
+  chains: ListedOverlay[];
   published: PublishedOverlay[];
 }
 

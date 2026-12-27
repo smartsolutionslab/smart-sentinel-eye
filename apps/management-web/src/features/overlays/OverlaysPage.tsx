@@ -5,7 +5,7 @@ import {
   useListOverlaysQuery,
   usePublishOverlayRevisionMutation,
   useRevertOverlayRevisionMutation,
-  type Overlay,
+  type ListedOverlay,
   type OverlayElement,
   type OverlayTextElement,
   type OverlayRevisionState,
@@ -86,7 +86,7 @@ export function OverlaysPage() {
   // so `OverlayEditPage` re-reads the chain itself; this page no longer
   // needs a baseline to seed anything with.
   const opening = useOpening(true);
-  const onEdit = async (chain: Overlay) => {
+  const onEdit = async (chain: ListedOverlay) => {
     const isCurrent = opening();
     const result = await branchDraft({ overlayIdentifier: chain.overlayIdentifier, version: chain.version });
     if ('error' in result || !isCurrent()) return;
@@ -140,7 +140,8 @@ export function OverlaysPage() {
               nameRef={rowNameRef(chain.overlayIdentifier)}
               summary={revisionSummary(live, draft, summarised)}
               detail={
-                summarised !== undefined && (
+                summarised !== undefined &&
+                summarised.elements !== null && (
                   <p className="mt-1 text-sm text-fg-muted truncate">{firstTextOrShapesOnly(summarised.elements)}</p>
                 )
               }

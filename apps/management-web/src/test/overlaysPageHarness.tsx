@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import type { ListOverlaysResponse, Overlay } from '@smart-sentinel-eye/shared/api/overlays.api';
+import type { ListedOverlay, ListOverlaysResponse, Overlay } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { store } from '../app/store';
 
 export const listOverlaysMock = vi.fn();
@@ -107,7 +107,7 @@ export function chain(overrides: Partial<Overlay> = {}): Overlay {
   };
 }
 
-export function response(chains: Overlay[]): ListOverlaysResponse {
+export function response(chains: ListedOverlay[]): ListOverlaysResponse {
   return { chains, published: [] };
 }
 
