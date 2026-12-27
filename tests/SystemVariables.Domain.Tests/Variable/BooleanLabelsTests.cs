@@ -36,4 +36,11 @@ public class BooleanLabelsTests
         Action act = () => BooleanLabels.From(tooLong, "No");
         act.ShouldThrow<ArgumentException>();
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => BooleanLabels.From("a\0b", "No"));
+        Should.Throw<ArgumentException>(() => BooleanLabels.From("Yes", "a\0b"));
+    }
 }

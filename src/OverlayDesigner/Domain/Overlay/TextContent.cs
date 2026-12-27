@@ -28,7 +28,8 @@ public sealed record TextContent(string Value, int FontSizePx) : IValueObject
     {
         Ensure.That(text, nameof(text))
             .IsNotNullOrWhiteSpace()
-            .HasMaxLength(MaximumTextLength);
+            .HasMaxLength(MaximumTextLength)
+            .HasNoNullCharacter();
 
         Ensure.That(fontSizePx).InRange(MinimumFontSizePx, MaximumFontSizePx);
 

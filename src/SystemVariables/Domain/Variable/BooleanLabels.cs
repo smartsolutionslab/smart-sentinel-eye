@@ -19,10 +19,12 @@ public sealed record BooleanLabels(string TruthyLabel, string FalsyLabel) : IVal
     {
         Ensure.That(truthyLabel, nameof(truthyLabel))
             .IsNotNullOrWhiteSpace()
-            .HasMaxLength(MaximumLength);
+            .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter();
         Ensure.That(falsyLabel, nameof(falsyLabel))
             .IsNotNullOrWhiteSpace()
-            .HasMaxLength(MaximumLength);
+            .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter();
         return new BooleanLabels(truthyLabel, falsyLabel);
     }
 }

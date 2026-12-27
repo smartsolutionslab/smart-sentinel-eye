@@ -48,4 +48,10 @@ public class WallNameTests
 
         upper.ShouldNotBe(lower);
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => WallName.From("a\0b"));
+    }
 }

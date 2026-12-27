@@ -57,4 +57,10 @@ public class TextContentTests
         a.ShouldBe(b);
         a.GetHashCode().ShouldBe(b.GetHashCode());
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => TextContent.From("a\0b", 24));
+    }
 }

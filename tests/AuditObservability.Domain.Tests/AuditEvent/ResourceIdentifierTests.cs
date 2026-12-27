@@ -36,4 +36,11 @@ public class ResourceIdentifierTests
     {
         ResourceIdentifier.From("x").ShouldBe(ResourceIdentifier.From("x"));
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => ResourceIdentifier.From("a\0b"));
+        Should.Throw<ArgumentException>(() => ActorUsername.From("a\0b"));
+    }
 }

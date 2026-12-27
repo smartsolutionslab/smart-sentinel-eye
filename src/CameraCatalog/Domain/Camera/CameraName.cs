@@ -46,7 +46,8 @@ public sealed record CameraName : StringValueObject, IComparable<CameraName>
     {
         Ensure.That(value, nameof(value))
             .IsNotNullOrWhiteSpace()
-            .HasMaxLength(MaximumLength);
+            .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter();
         var trimmed = value.Trim();
         return new CameraName(trimmed, trimmed.ToUpperInvariant());
     }

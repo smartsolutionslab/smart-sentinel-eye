@@ -25,7 +25,8 @@ public sealed record RulePredicate : StringValueObject
         Ensure.That(value, nameof(value))
             .IsNotNullOrWhiteSpace()
             .HasMinLength(MinimumLength)
-            .HasMaxLength(MaximumLength);
+            .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter();
         return new RulePredicate(value);
     }
 }

@@ -125,6 +125,14 @@ public static partial class CameraEndpoints
 
         var fabs = fabsResolution.Value;
 
+        // PostgreSQL cannot compare against a text holding U+0000.
+        if (name?.Contains('\0') == true)
+        {
+            return Results.Problem(
+                title: "CAMERA_INVALID_REQUEST", detail: "name must not contain the null character.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
         ListCamerasQuery query = new(
             Fabs: fabs,
             Sort: sort ?? ListCamerasDefaults.DefaultSort,

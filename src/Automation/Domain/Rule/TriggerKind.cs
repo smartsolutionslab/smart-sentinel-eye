@@ -25,7 +25,8 @@ public sealed record TriggerKind : StringValueObject
     {
         Ensure.That(value, nameof(value))
             .IsNotNullOrWhiteSpace()
-            .HasMaxLength(MaximumLength);
+            .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter();
 
         return new TriggerKind(value);
     }

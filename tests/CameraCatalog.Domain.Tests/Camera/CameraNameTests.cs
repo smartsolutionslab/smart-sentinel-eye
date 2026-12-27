@@ -114,4 +114,10 @@ public class CameraNameTests
         (apple <= CameraName.From("APPLE")).ShouldBeTrue();
         (banana >= apple).ShouldBeTrue();
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => CameraName.From("a\0b"));
+    }
 }
