@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
@@ -77,6 +78,20 @@ public sealed class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifet
             new AuthorizeStreamBodyBuilder().WithToken("this-is-not-a-jwt").WithPath($"cam-{Guid.CreateVersion7()}").Build());
 
         await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("1")]
+    [InlineData("""{"action":"\ud800"}""")]
+    public async Task Authorize_with_a_body_that_is_no_request_returns_400(string body)
+    {
+        using StringContent content = new(body, Encoding.UTF8, "application/json");
+
+        var response = await aspire.StreamDistribution.PostAsync("/streams/authorize", content);
+
+        await AssertStatusAsync(response, HttpStatusCode.BadRequest);
     }
 
     [Fact]

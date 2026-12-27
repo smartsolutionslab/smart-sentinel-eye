@@ -40,15 +40,17 @@ internal static class WhepAuthorizeActionPartition
             using var body = await JsonDocument.ParseAsync(
                 context.Request.Body,
                 cancellationToken: CancellationToken.None);
-            if (body.RootElement.TryGetProperty("action", out var actionElement) &&
+            if (body.RootElement.ValueKind == JsonValueKind.Object &&
+                body.RootElement.TryGetProperty("action", out var actionElement) &&
                 actionElement.ValueKind == JsonValueKind.String &&
                 string.Equals(actionElement.GetString(), "api", StringComparison.Ordinal))
             {
                 action = ApiActionPartition;
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
+            // InvalidOperationException: an `action` with an unpaired surrogate, which GetString cannot decode.
             // Malformed body: leave it on the viewer-facing partition and let the
             // endpoint's own model binding refuse it the way it always has.
         }
