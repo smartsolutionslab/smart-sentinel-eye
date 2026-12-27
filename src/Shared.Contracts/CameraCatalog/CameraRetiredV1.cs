@@ -14,6 +14,12 @@ namespace SmartSentinelEye.Shared.Contracts.CameraCatalog;
 /// camera. Replacement hardware is registered afresh and may take this
 /// camera's name, which is why <paramref name="Name"/> is a record of what
 /// was released rather than a key a subscriber can rely on.
+/// <para>
+/// <paramref name="Url"/> is the camera's address at retirement, so a subscriber
+/// that has not seen the registration yet can still record the camera
+/// (ADR-0208). Additive and optional (ADR-0073): a message from a publisher
+/// that predates it carries none.
+/// </para>
 /// </remarks>
 public sealed record CameraRetiredV1(
     Guid Camera,
@@ -21,4 +27,5 @@ public sealed record CameraRetiredV1(
     string Name,
     DateTimeOffset RetiredAt,
     Guid RetiredBy,
-    EventMetadata Metadata) : IIntegrationEvent;
+    EventMetadata Metadata,
+    string? Url = null) : IIntegrationEvent;
