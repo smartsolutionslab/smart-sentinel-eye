@@ -75,3 +75,29 @@ public sealed record TileDto(
     int Col,
     int RowSpan = 1,
     int ColSpan = 1);
+
+/// <summary>One chain in the full list: every revision, with content only where it is current.</summary>
+public sealed record ListedLayoutDto(
+    Guid LayoutIdentifier,
+    int Version,
+    string Fab,
+    string Name,
+    DateTimeOffset CreatedAt,
+    Guid CreatedBy,
+    IReadOnlyList<ListedLayoutRevisionDto> Revisions);
+
+/// <summary>
+/// <c>Tiles</c> is null when it was not sent: the revision is archived and not the newest of its
+/// chain. <c>GET /layouts/{layoutIdentifier}</c> has it.
+/// </summary>
+public sealed record ListedLayoutRevisionDto(
+    Guid RevisionIdentifier,
+    int RevisionNumber,
+    string State,
+    int GridRows,
+    int GridCols,
+    IReadOnlyList<TileDto>? Tiles,
+    DateTimeOffset CreatedAt,
+    Guid CreatedBy,
+    DateTimeOffset? PublishedAt,
+    DateTimeOffset? ArchivedAt);

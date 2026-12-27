@@ -50,19 +50,20 @@ public sealed class ListLayoutsQueryHandler(ILayoutQuerySource layouts)
             .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new ListLayoutsResult(Array.Empty<LayoutDto>(), published);
+        return new ListLayoutsResult(Array.Empty<ListedLayoutDto>(), published);
     }
 
-    // Default / admin shape: every chain with its full revision history.
+    // Default / admin shape: every chain with every revision, superseded ones without their tiles.
     private static async Task<ListLayoutsResult> ListChainsAsync(
         IQueryable<Layout> visible,
         CancellationToken cancellationToken)
     {
         var all = await visible
+            .Select(LayoutMappings.ToListedLayoutRowExpression())
             .ToListAsync(cancellationToken);
 
-        IReadOnlyList<LayoutDto> chains = all
-            .Select(LayoutMappings.ToLayoutDto)
+        IReadOnlyList<ListedLayoutDto> chains = all
+            .Select(LayoutMappings.ToListedLayoutDto)
             .OrderByDescending(dto => dto.CreatedAt)
             .ToList();
 
