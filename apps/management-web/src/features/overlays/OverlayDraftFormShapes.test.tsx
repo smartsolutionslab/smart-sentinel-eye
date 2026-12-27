@@ -330,7 +330,7 @@ describe('OverlayDraftForm shapes - edit', () => {
 });
 
 describe('OverlayDraftForm shapes - refused input and failures', () => {
-  it('Refuses a zero Width in its field, never commits it, and saves the Box at its old width', async () => {
+  it('Refuses a zero Width in its field, holds Save until it is given up, and never commits it', async () => {
     const user = userEvent.setup();
     renderForm(target([box(), text('Zone A')]));
 
@@ -340,6 +340,10 @@ describe('OverlayDraftForm shapes - refused input and failures', () => {
     expect(
       screen.getAllByRole('alert').some((alert) => /Width must be greater than 0%/.test(alert.textContent ?? '')),
     ).toBe(true);
+    await user.click(screen.getByRole('button', { name: /^save draft$/i }));
+    expect(editDraftMock).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: /^save draft$/i }));
 
     expect(lastBody(editDraftMock).elements[0]!['normalizedWidth']).toBe(0.2);

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { DEFAULT_OVERLAY_COLOR, boxSchema, textSchema } from '../../api/overlays.schema';
 import type { OverlayEditorValue } from './useOverlayEditHistory';
@@ -6,8 +6,9 @@ import { Input } from '../primitives/Input';
 import { ToggleChip } from '../primitives/ToggleChip';
 import { OVERLAY_SWATCHES } from './overlayPalette';
 import { minimumTextAlpha } from './textLegibility';
+import { useRefusedDrafts, type RefusedDraftsProps } from './useRefusedDrafts';
 
-export interface OverlayColorFieldsProps {
+export interface OverlayColorFieldsProps extends RefusedDraftsProps {
   /** The committed element; only its kind and colour are read. */
   value: Pick<OverlayEditorValue, 'kind' | 'color'>;
   /** Fires once per accepted colour with the canonical upper-case `#RRGGBBAA`. */
@@ -16,8 +17,6 @@ export interface OverlayColorFieldsProps {
   onOpacityChange?: (color: string) => void;
   /** The drag, or the visit to the slider, is over. */
   onOpacityEnd?: () => void;
-  /** Reports whether the field is free of a refused value; false from a refusal until it is corrected or committed. */
-  onValidityChange?: (valid: boolean) => void;
   readOnly?: boolean;
 }
 
@@ -54,29 +53,24 @@ export function OverlayColorFields({
   onCommit,
   onOpacityChange = onCommit,
   onOpacityEnd,
-  onValidityChange,
   readOnly = false,
+  ...refusal
 }: OverlayColorFieldsProps) {
   const instanceId = useId();
   const [draft, setDraft] = useState<string | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    onValidityChange?.(error === null);
-  }, [error, onValidityChange]);
-  useEffect(() => () => onValidityChange?.(true), [onValidityChange]);
+  const [refused, setRefused] = useRefusedDrafts(refusal);
 
   const current = (value.color ?? DEFAULT_OVERLAY_COLOR).toUpperCase();
   const minimumAlpha = value.kind === 'Text' ? parseInt(minimumTextAlpha(current.slice(1, 7)), 16) : 0;
 
   function commit(candidate: string, report = onCommit): void {
     const outcome = check(value.kind, candidate);
+    setDraft(undefined);
     if ('error' in outcome) {
-      setError(outcome.error);
+      setRefused('color', candidate);
       return;
     }
-    setDraft(undefined);
-    setError(null);
+    setRefused('color', null);
     report(outcome.color);
   }
 
@@ -94,9 +88,13 @@ export function OverlayColorFields({
     if (event.key === 'Escape') {
       event.preventDefault();
       setDraft(undefined);
-      setError(null);
+      setRefused('color', null);
     }
   }
+
+  const refusedText = draft === undefined ? refused.color : undefined;
+  const refusedOutcome = refusedText === undefined ? undefined : check(value.kind, refusedText);
+  const error = refusedOutcome !== undefined && 'error' in refusedOutcome ? refusedOutcome.error : null;
 
   const hexId = `${instanceId}-hex`;
   const opacityId = `${instanceId}-opacity`;
@@ -130,15 +128,17 @@ export function OverlayColorFields({
         <Input
           id={hexId}
           type="text"
-          value={draft ?? current}
+          value={draft ?? refused.color ?? current}
           readOnly={readOnly}
           onChange={(event) => {
             setDraft(event.target.value);
-            setError(null);
+            setRefused('color', null);
           }}
           onBlur={commitDraft}
           onKeyDown={handleKeyDown}
           aria-describedby={error !== null ? errorId : undefined}
+          aria-invalid={error !== null || undefined}
+          data-refused={error !== null || undefined}
         />
         {error !== null && (
           <span id={errorId} role="alert" className={ALERT_CLASSNAME}>

@@ -1,5 +1,5 @@
 import { useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
-import { useCallback, useRef, useState, type BaseSyntheticEvent, type ComponentRef } from 'react';
+import { useRef, type BaseSyntheticEvent, type ComponentRef, type FormEvent } from 'react';
 
 interface SaveGateInput {
   isLoading: boolean;
@@ -8,6 +8,8 @@ interface SaveGateInput {
   currentChain: { version: number } | undefined;
   chainFetching: boolean;
   chainFailed: boolean;
+  fieldRefused?: boolean;
+  showRefusedField?: (form: ComponentRef<'form'>) => void;
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }
 
@@ -18,6 +20,8 @@ export function useSaveGate({
   currentChain,
   chainFetching,
   chainFailed,
+  fieldRefused = false,
+  showRefusedField,
   onSubmit,
 }: SaveGateInput) {
   // Spec 156 (issue #2372). The chain read is the only thing blocking
@@ -29,9 +33,6 @@ export function useSaveGate({
   // per-tag DOM lib globals, and naming the type literally trips `no-undef`;
   // widening the config would be the gate-weakening ADR-0144 rules out.
   const saveRef = useRef<ComponentRef<'button'>>(null);
-  const [colourRefused, setColourRefused] = useState(false);
-  const onColourValidityChange = useCallback((valid: boolean) => setColourRefused(!valid), []);
-
   // Spec 160 (issue #2387) FR-002/FR-007. Computed once, consumed by both
   // the button's `aria-disabled` and the form's submit guard below — today
   // the two stated overlapping conditions separately (here and in
@@ -56,7 +57,7 @@ export function useSaveGate({
   // Reload keeps its OWN arm mounted instead, and Reload itself is the way
   // out there (`ChainRecoveryNotice.tsx`'s `chainArmActive` definition).
   const saveBlocked =
-    isLoading || colourRefused || notDraft || (isEdit && (currentChain === undefined || chainFetching || chainFailed));
+    isLoading || fieldRefused || notDraft || (isEdit && (currentChain === undefined || chainFetching || chainFailed));
 
   // FR-003: `aria-disabled` restores implicit form submission (a natively
   // disabled default button suppresses Enter-to-submit; `aria-disabled` does
@@ -64,7 +65,11 @@ export function useSaveGate({
   // `handleSubmit` — is the only thing left stopping a submit while
   // `saveBlocked` is true, on both routes: a click on Save, and Enter in a
   // text field.
-  const handleFormSubmit = useSubmitGuard(saveBlocked, onSubmit);
+  const guardedSubmit = useSubmitGuard(saveBlocked, onSubmit);
+  const handleFormSubmit = (event: FormEvent) => {
+    guardedSubmit(event);
+    showRefusedField?.(event.currentTarget as ComponentRef<'form'>);
+  };
 
-  return { saveRef, saveBlocked, onColourValidityChange, handleFormSubmit };
+  return { saveRef, saveBlocked, handleFormSubmit };
 }

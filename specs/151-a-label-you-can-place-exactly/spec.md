@@ -198,6 +198,8 @@ phase-6 review found in `quantizeBoundFloor`, arriving through a new door.
 - **FR-010** — A refused draft **stays in the field** so the operator can correct
   it rather than retype it, and the label does not move. Nothing is emitted. The
   last committed value remains the truth.
+  [amended 2026-12-27, owner decision, issue 3681] The overlay cannot be saved until the refused
+  value is corrected or discarded with Escape.
 - **FR-011** — A refused field clears its message as soon as a subsequent commit
   succeeds, or on Escape.
 

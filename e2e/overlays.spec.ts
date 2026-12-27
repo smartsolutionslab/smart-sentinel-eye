@@ -629,58 +629,41 @@ test('a stale-version conflict does not cost the keyboard operator their place a
 // "Enter a number." — the size message wraps to several lines in the
 // dialog's `max-w-md` four-column row (spec.md §3.1), so the shift the
 // mousedown/mouseup race needs is not marginal.
-test('operator saves through a single click while Width holds a refused draft (spec 256, issue #2366)', async ({
-  page,
-}) => {
+test('a single click on Save leads back to a refused Width and saves once it is corrected', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-
-  const gatewayRequest = page.waitForRequest((request) => /\/overlay-designer\//.test(request.url()));
 
   await signInAsOperator(page);
 
   await openSection(page, 'Overlays');
-
-  const origin = new URL((await gatewayRequest).url()).origin;
-  const token = await page.evaluate(() => {
-    const key = Object.keys(window.sessionStorage).find((candidate) => candidate.startsWith('oidc.user:'));
-    const user = JSON.parse(window.sessionStorage.getItem(key ?? '') ?? '{}') as Record<string, string>;
-    return user['access_token'] ?? '';
-  });
-  expect(token, 'the operator should be holding an access token').not.toBe('');
 
   await page.getByRole('button', { name: /new overlay/i }).click();
 
   const name = `E2E Race Refused ${Date.now()}`;
   await page.locator('#overlay-name').fill(name);
 
-  // Left in a refused state, focus not moved away by Tab/Enter — the
-  // operator's next pointer action is what commits and blurs it.
-  await page.getByLabel('Width', { exact: true }).fill('0');
+  // Not left by Tab or Enter: the click on Save is what commits and refuses it.
+  const width = page.getByLabel('Width', { exact: true });
+  await width.fill('0');
 
-  // One click: mousedown blurs Width (committing the refused draft and
-  // mounting the alert), mouseup must still land on Save.
-  await page.getByRole('button', { name: /save as draft/i }).click();
+  const save = page.getByRole('button', { name: /save as draft/i });
+  const creation = page.waitForRequest(
+    (request) => request.method() === 'POST' && /\/overlay-designer\/overlays$/.test(request.url()),
+  );
+  await save.click();
 
-  await expect(page.getByText(name)).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
-
-  const overlays = await page.evaluate(
-    async ([gatewayOrigin, accessToken]) => {
-      const response = await fetch(`${gatewayOrigin}/overlay-designer/overlays`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      return (await response.json()) as {
-        chains: { name: string; revisions: { elements: { normalizedWidth: number }[] }[] }[];
-      };
-    },
-    [origin, token] as const,
+  // Focus moves only if the click reached the form, so this also holds the button still under the pointer.
+  await expect(width).toBeFocused();
+  await expect(page.getByTestId('overlay-geometry-error-normalizedWidth')).toHaveText(
+    'Width must be greater than 0% and at most 100%.',
   );
 
-  const saved = overlays.chains.find((chain) => chain.name === name);
-  expect(saved, `the saved overlay "${name}" should be readable back through the gateway`).toBeTruthy();
-  // Spec 151 FR-010 — a refused draft is not emitted; the last committed
-  // value (DEFAULT_INPUT's 0.3) is the truth, exactly as today's *second*
-  // click already saves. This spec makes click one behave like click two.
-  expect(saved!.revisions[0]!.elements[0]!.normalizedWidth).toBe(0.3);
+  await width.fill('40');
+  await save.click();
+
+  // The first creation carries the corrected value, so the refused click sent none.
+  const body = (await creation).postDataJSON() as { elements: { normalizedWidth: number }[] };
+  expect(body.elements[0]!.normalizedWidth).toBe(0.4);
+  await expect(page.getByText(name)).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
 });
 
 test('operator saves a valid, off-edge commit through a single click (spec 256, issue #2366)', async ({ page }) => {
