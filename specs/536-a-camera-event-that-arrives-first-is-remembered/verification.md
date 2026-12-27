@@ -35,8 +35,20 @@ that (ADR-0208, Consequences).
 ## Real Postgres
 
 `ProvisionRetireRaceIntegrationTests` forces the lost insert twice. Postgres refuses it with 23505 on `streams`, and a
-second attempt acts on the registration's row. Its 7 tests passed, and so did 57 tests of the StreamDistribution,
+second attempt acts on the registration's row. A third test checks that an early retirement is
+already Retired in the database when it is first committed. Its 8 tests passed, and so did 57 tests of the StreamDistribution,
 CameraCatalog and AuditObservability classes nearest to the change.
+
+## Mutation checks
+
+Each was made by hand, turned the named tests red, and was reverted.
+
+| Mutation | Red |
+|---|---|
+| The early row is not retired | `A_camera_retired_before_its_registration_arrives_never_gets_a_live_stream` and two more |
+| The early row is saved live, then retired | `A_retirement_that_arrives_first_is_committed_as_retired_and_the_registration_adds_no_path` |
+| The early address change records no version | `Of_two_early_address_changes_the_newer_one_wins_whichever_arrives_first` and one more |
+| The 23505 rule is dropped | `A_lost_insert_is_retried_after_100_ms_500_ms_and_2_s_then_dead_lettered` and three more tests |
 
 ## Not checked
 

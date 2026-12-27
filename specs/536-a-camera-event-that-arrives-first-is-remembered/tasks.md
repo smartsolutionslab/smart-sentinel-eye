@@ -50,13 +50,13 @@
 
 ## Checks before a PR
 
-- [ ] **T008** Release build, format, and the affected test projects: CameraCatalog, StreamDistribution,
+- [x] **T008** Release build, format, and the affected test projects: CameraCatalog, StreamDistribution,
   AuditObservability, Architecture. Then the three mutations of plan §5, each turning a named test red, then reverted.
 - [x] **T009 (phase 5)** The two wrong orders on a booted stack, including a MediaMTX restart (plan §6). Write
   `verification.md`. If the stack does not run here, say so there.
-- [ ] **T010 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
+- [x] **T010 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
 - [ ] **T011 (phase 7)** Ask the owner before opening the PR against `develop`. The PR quotes the red output of T001,
-  T003 and T005 and names the four edited tests.
+  T003 and T005 and names the five edited tests.
 
 ## Coverage
 

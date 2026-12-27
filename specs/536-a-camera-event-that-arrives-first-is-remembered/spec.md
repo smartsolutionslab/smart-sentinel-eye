@@ -74,12 +74,14 @@ Scenario: A retirement without an address
 
 ## Tests that change on purpose
 
-These pin the behaviour this spec replaces, or the exact set of failure rules:
+These pin the behaviour this spec replaces, or the exact set of failure rules or redacted fields:
 
 - `RepointStreamCommandHandlerTests.A_camera_with_no_stream_is_a_success_with_nothing_repointed`
 - `RepointStreamOrderCharacterisationTests.A_camera_with_no_stream_is_a_success_with_nothing_saved_and_the_absence_logged`
 - `CameraAddressChangedVersionOrderingAdversarialTests.A_versioned_change_for_a_camera_without_a_stream_succeeds_and_saves_nothing`
 - `CameraEventFailurePolicyCharacterisationTests.A_policy_file_holds_its_own_rule_and_no_other`
+- `AuditPayloadRedactionCoverageTests.The_redacted_url_fields_are_exactly_the_camera_addresses` (found while
+  implementing: its exact list gains `CameraRetiredV1.Url`)
 
 `RetireStreamCommandHandlerTests.A_camera_with_no_stream_is_a_success_with_nothing_retired` keeps its meaning for a
 retirement without an address.
