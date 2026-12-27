@@ -29,18 +29,9 @@ public sealed class OverlayTextRefresher(
         var versions = await overlayTextVersions.AdvanceAsync([overlay], cancellationToken);
 
         var resolutions = await snapshots.BuildAsync([fab], string.Join(' ', labelTexts), cancellationToken);
-        Dictionary<string, VariableSnapshotEntry> snapshot = new(StringComparer.Ordinal);
-        foreach (var resolution in resolutions)
-        {
-            if (resolution is { Outcome: PlaceholderOutcome.Resolved, Entry: { } entry })
-            {
-                snapshot[resolution.Name] = entry;
-            }
-        }
+        var snapshot = resolutions.ToSnapshot();
 
-        IReadOnlyList<ResolvedOverlayTextV3> texts =
-            [.. ResolvedTextPairs.Build(labelTexts, resolver, snapshot)
-                .Select(pair => new ResolvedOverlayTextV3(pair.Template, pair.Resolved))];
+        var texts = ResolvedTextPairs.BuildContract(labelTexts, resolver, snapshot);
 
         // Without the ingest moment: the wait for the index is an outage, not a sample of the latency leg.
         EventMetadata metadata = new(Guid.CreateVersion7(), changedAt, fab.Value, changedBy.Value);

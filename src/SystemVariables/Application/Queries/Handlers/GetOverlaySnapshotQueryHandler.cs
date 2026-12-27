@@ -45,14 +45,7 @@ public sealed class GetOverlaySnapshotQueryHandler(
         var resolutions = await builder.BuildAsync(
             query.Fabs, string.Join(' ', labelTexts), cancellationToken);
 
-        Dictionary<string, VariableSnapshotEntry> snapshot = new(StringComparer.Ordinal);
-        foreach (var resolution in resolutions)
-        {
-            if (resolution is { Outcome: PlaceholderOutcome.Resolved, Entry: { } entry })
-            {
-                snapshot[resolution.Name] = entry;
-            }
-        }
+        var snapshot = resolutions.ToSnapshot();
 
         var pairs = ResolvedTextPairs.Build(labelTexts, resolver, snapshot);
 

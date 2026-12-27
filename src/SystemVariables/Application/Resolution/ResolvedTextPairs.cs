@@ -1,3 +1,4 @@
+using SmartSentinelEye.Shared.Contracts.SystemVariables;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.SystemVariables.Application.Resolution;
@@ -44,4 +45,12 @@ public static class ResolvedTextPairs
 
         return pairs;
     }
+
+    /// <summary>The pairs of <see cref="Build"/> in the shape the push carries.</summary>
+    public static IReadOnlyList<ResolvedOverlayTextV3> BuildContract(
+        IReadOnlyList<string> templates,
+        IResolver resolver,
+        IReadOnlyDictionary<string, VariableSnapshotEntry> snapshot) =>
+        [.. Build(templates, resolver, snapshot)
+            .Select(pair => new ResolvedOverlayTextV3(pair.Template, pair.Resolved))];
 }
