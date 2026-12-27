@@ -130,6 +130,19 @@ const wallsApiBase = createApi({
     switchWallScene: build.mutation<Wall, SwitchWallSceneInput>({
       query: switchWallSceneQuery,
       transformResponse: toWall,
+      // The next switch needs the version this one returned, and reading the wall again takes a moment.
+      async onQueryStarted({ wallIdentifier }, { dispatch, queryFulfilled }) {
+        const switched = await queryFulfilled.then(
+          ({ data }) => data,
+          () => null,
+        );
+        if (switched === null) return;
+        dispatch(
+          wallsApiBase.util.updateQueryData('getWall', wallIdentifier, (cached) =>
+            switched.version > cached.version ? switched : cached,
+          ),
+        );
+      },
       invalidatesTags: (_r, _e, { wallIdentifier }) => [
         { type: 'Wall', id: wallIdentifier },
         { type: 'WallList', id: 'ALL' },

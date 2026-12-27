@@ -129,7 +129,12 @@ export function WallDetailPage() {
     return <p className="p-6 text-sm text-fg-muted">Loading…</p>;
   }
   if (wall === undefined) {
-    return <p className="p-6 text-sm text-accent-fault">Could not load this wall.</p>;
+    return (
+      <section className="p-6">
+        <h1 className="mb-6 text-2xl font-semibold">Wall</h1>
+        <RetryBanner message="Could not load this wall." retrying={isFetching} onRetry={() => refetch()} />
+      </section>
+    );
   }
 
   const backendError =
