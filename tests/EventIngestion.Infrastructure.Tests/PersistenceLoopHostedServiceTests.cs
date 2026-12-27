@@ -617,6 +617,9 @@ public partial class PersistenceLoopHostedServiceTests
 
         public int Attempts => repository.Attempts;
 
+        /// <summary>How many events each successful save stored, in order.</summary>
+        public IReadOnlyList<int> SaveSizes => repository.SaveSizes;
+
         public IReadOnlyList<EventAggregate> StoredEvents => repository.Stored;
 
         public IReadOnlyList<DeadLetter> SavedDeadLetters => deadLetters.SavedLetters;
@@ -723,6 +726,12 @@ public partial class PersistenceLoopHostedServiceTests
 
         public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum) => [];
 
+        public async Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return false;
+        }
+
         public ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken) =>
             ValueTask.CompletedTask;
 
@@ -749,6 +758,8 @@ public partial class PersistenceLoopHostedServiceTests
         public int Attempts => Volatile.Read(ref attempts);
 
         public IReadOnlyList<EventAggregate> Stored => stored;
+
+        public List<int> SaveSizes { get; } = [];
 
         public int FailuresBeforeSuccess { get; set; }
 
@@ -813,6 +824,7 @@ public partial class PersistenceLoopHostedServiceTests
             }
 
             stored.AddRange(pending);
+            SaveSizes.Add(pending.Count);
             pending.Clear();
         }
     }

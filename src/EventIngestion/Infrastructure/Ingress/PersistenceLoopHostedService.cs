@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -78,6 +79,7 @@ public sealed partial class PersistenceLoopHostedService(
     private readonly List<IngestDelivery> carried = [];
 
     private TimeSpan backoff;
+    private long backoffStarted;
     private int affected;
     private int recovered;
 
@@ -111,11 +113,10 @@ public sealed partial class PersistenceLoopHostedService(
     /// </summary>
     private async Task<bool> RunCycleAsync(CancellationToken cancellationToken)
     {
-        List<IngestDelivery> retrying = [.. carried];
-        carried.Clear();
-
+        List<IngestDelivery> retrying = [];
         IReadOnlyList<IngestDelivery> arrived;
-        if (retrying.Count == 0)
+        var arrivalsOnly = false;
+        if (carried.Count == 0)
         {
             arrived = await channel.ReadBatchAsync(BatchSize, cancellationToken);
             if (arrived.Count == 0)
@@ -125,18 +126,26 @@ public sealed partial class PersistenceLoopHostedService(
         }
         else
         {
-            // The backoff is spent here rather than blocked in a read, so
-            // arrivals keep flowing past whatever is failing (FR-009).
-            await Task.Delay(backoff, cancellationToken);
-            arrived = retrying.Count < MaximumCarried
+            arrivalsOnly = await ArrivesDuringBackoffAsync(cancellationToken);
+            arrived = carried.Count < MaximumCarried
                 ? channel.TakeAvailable(BatchSize)
                 : [];
+
+            if (!arrivalsOnly)
+            {
+                retrying = [.. carried];
+                carried.Clear();
+            }
         }
 
         var stored = 0;
         if (arrived.Count > 0)
         {
-            stored += await StoreArrivalsAsync(arrived, cancellationToken);
+            var troubled = failingSince.Keys.Select(key => key.Fab).ToHashSet();
+            foreach (var batch in arrived.GroupBy(delivery => troubled.Contains(delivery.Envelope.Fab)))
+            {
+                stored += await StoreArrivalsAsync([.. batch], cancellationToken);
+            }
         }
 
         if (retrying.Count > 0)
@@ -144,8 +153,46 @@ public sealed partial class PersistenceLoopHostedService(
             stored += await RetryAsync(retrying, cancellationToken);
         }
 
-        NoteProgress(stored, carried.Count);
+        NoteProgress(stored, carried.Count, arrivalsOnly);
         return true;
+    }
+
+    /// <summary>
+    /// Waits for whichever comes first: something new to store, or the end of the backoff.
+    /// Returns true when it is an arrival, and then what is failing keeps waiting.
+    /// </summary>
+    private async Task<bool> ArrivesDuringBackoffAsync(CancellationToken cancellationToken)
+    {
+        if (BackoffLeft() == TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        if (carried.Count < MaximumCarried)
+        {
+            using var untilRetry = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            untilRetry.CancelAfter(BackoffLeft());
+            try
+            {
+                if (await channel.WaitForArrivalAsync(untilRetry.Token))
+                {
+                    return true;
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        await Task.Delay(BackoffLeft(), cancellationToken);
+        return false;
+    }
+
+    private TimeSpan BackoffLeft()
+    {
+        var left = backoff - Stopwatch.GetElapsedTime(backoffStarted);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
 
     /// <summary>
@@ -445,7 +492,7 @@ public sealed partial class PersistenceLoopHostedService(
     /// healthy traffic for the sake of one bad row.
     /// </para>
     /// </summary>
-    private void NoteProgress(int stored, int failed)
+    private void NoteProgress(int stored, int failed, bool arrivalsOnly)
     {
         var options = retry.Value;
 
@@ -459,9 +506,14 @@ public sealed partial class PersistenceLoopHostedService(
         {
             backoff = options.InitialBackoff;
         }
-        else if (failed > 0)
+        else if (failed > 0 && !arrivalsOnly)
         {
             backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, options.MaximumBackoff.Ticks));
+        }
+
+        if (!arrivalsOnly)
+        {
+            backoffStarted = Stopwatch.GetTimestamp();
         }
 
         if (carried.Count == 0 && affected > 0)

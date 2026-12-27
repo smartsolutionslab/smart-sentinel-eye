@@ -37,6 +37,9 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
     private const string HealthyFab = "munich";
     private const int HealthyCount = 100;
 
+    /// <summary>Nothing arrives for this long, so the retry backoff grows to its ceiling.</summary>
+    private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(25);
+
     [Fact]
     public async Task One_unstorable_delivery_is_recorded_and_released_without_delaying_the_rest()
     {
@@ -62,6 +65,14 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
             output.WriteLine($"healthy stored: {healthy} after {took.TotalSeconds:F1}s");
             healthy.ShouldBe(
                 HealthyCount, "one unstorable delivery held up the fabs behind it — spec 018's defect, back");
+
+            var lateKind = $"Late{Guid.CreateVersion7():N}"[..20];
+            await Task.Delay(Quiet);
+            await PublishAsync($"fab/{HealthyFab}/plc/station-4", lateKind, 1);
+            (await WaitForCountAsync(lateKind, 1, TimeSpan.FromSeconds(30))).ShouldBe(1);
+            var waited = await SecondsUntilStoredAsync(lateKind);
+            output.WriteLine($"healthy event after a quiet spell: stored {waited * 1000:F0} ms after it occurred");
+            waited.ShouldBeLessThan(2, "a healthy fab's event sat out the backoff another fab's failure had earned");
 
             // FR-007/FR-008. Recorded before it is released, so the delivery is
             // never merely gone.
@@ -132,6 +143,16 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
         await using var database = await aspire.CreateEventIngestionDbContextAsync();
         return await database.Database
             .SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM events WHERE kind = {0}", kind)
+            .SingleAsync();
+    }
+
+    private async Task<double> SecondsUntilStoredAsync(string kind)
+    {
+        await using var database = await aspire.CreateEventIngestionDbContextAsync();
+        return await database.Database
+            .SqlQueryRaw<double>(
+                "SELECT extract(epoch FROM ingested_at - occurred_at)::float8 AS \"Value\" FROM events WHERE kind = {0}",
+                kind)
             .SingleAsync();
     }
 
