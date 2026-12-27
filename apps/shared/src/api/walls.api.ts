@@ -1,5 +1,6 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import type { FetchArgs } from '@reduxjs/toolkit/query/react';
+import { fabParams } from './fabParams';
 import { gatewayBaseQuery, ifMatch } from './gateway';
 import type { CreateWallInput } from './walls.schema';
 
@@ -104,7 +105,7 @@ const wallsApiBase = createApi({
       query: ({ fabId, ...body }) => ({
         url: '',
         method: 'POST',
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
         body: { name: body.name, scenes: body.scenes },
       }),
       invalidatesTags: [{ type: 'WallList', id: 'ALL' }],

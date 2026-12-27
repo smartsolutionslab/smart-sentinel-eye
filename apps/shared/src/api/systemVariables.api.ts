@@ -1,4 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
+import { fabParams } from './fabParams';
 import { gatewayBaseQuery, ifMatch } from './gateway';
 import type { DefineVariableInput } from './systemVariables.schema';
 
@@ -168,7 +169,7 @@ export const systemVariablesApi = createApi({
         // fabId travels as a query parameter, not in the body: an operator in
         // one fab has it inferred and is never asked (ADR-0114), and
         // defineVariableSchema mirrors the body alone.
-        ...(body.fabId !== undefined && body.fabId !== '' ? { params: { fabId: body.fabId } } : {}),
+        ...fabParams(body.fabId),
         body: {
           name: body.name,
           type: body.type,
@@ -183,7 +184,7 @@ export const systemVariablesApi = createApi({
       query: ({ name, fabId }) => ({
         url: `/${encodeURIComponent(name)}`,
         method: 'GET',
-        params: fabId === undefined || fabId === '' ? undefined : { fabId },
+        ...fabParams(fabId),
       }),
       providesTags: (_r, _e, { name }) => [{ type: 'Variable', id: name }],
     }),
@@ -204,7 +205,7 @@ export const systemVariablesApi = createApi({
         url: `/${encodeURIComponent(name)}/value`,
         method: 'PUT',
         headers: ifMatch(version),
-        params: fabId === undefined || fabId === '' ? undefined : { fabId },
+        ...fabParams(fabId),
         body: { value },
       }),
       invalidatesTags: (_r, _e, { name }) => [
@@ -256,7 +257,7 @@ export const systemVariablesApi = createApi({
         url: `/${encodeURIComponent(name)}/archive`,
         method: 'POST',
         headers: ifMatch(version),
-        params: fabId === undefined || fabId === '' ? undefined : { fabId },
+        ...fabParams(fabId),
       }),
       invalidatesTags: (_r, _e, { name }) => [
         { type: 'Variable', id: name },
