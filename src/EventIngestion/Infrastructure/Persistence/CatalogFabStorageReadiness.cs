@@ -73,6 +73,9 @@ public sealed class CatalogFabStorageReadiness : IFabStorageReadiness, IDisposab
     // it. A frozen clock makes that permanent, which is how the test found it.
     private long readGeneration;
 
+    // The newest read that succeeded. A read that failed says nothing about any fab, so nobody may answer from it.
+    private long succeededGeneration;
+
     public void Dispose() => gate.Dispose();
 
     public async Task<bool> IsReadyAsync(FabIdentifier fab, CancellationToken cancellationToken)
@@ -103,18 +106,19 @@ public sealed class CatalogFabStorageReadiness : IFabStorageReadiness, IDisposab
             // caller decided it needed one. Reusing an earlier one would answer
             // "not provisioned" from a snapshot taken before the question was
             // asked, which is the stale negative this class exists to avoid.
-            if (Volatile.Read(ref readGeneration) != generationWhenAsked)
+            if (Volatile.Read(ref succeededGeneration) > generationWhenAsked)
             {
                 return;
             }
 
-            Interlocked.Increment(ref readGeneration);
+            var generation = Interlocked.Increment(ref readGeneration);
 
             // Not wrapped in a try/catch. A database failure must surface, not
             // become "not provisioned" — that would report a gap that does not
             // exist and send someone to look in the wrong place.
             provisioned = await readProvisionedFabs(cancellationToken);
             Volatile.Write(ref refreshedAtTicks, clock.UtcNow.UtcTicks);
+            Volatile.Write(ref succeededGeneration, generation);
         }
         finally
         {

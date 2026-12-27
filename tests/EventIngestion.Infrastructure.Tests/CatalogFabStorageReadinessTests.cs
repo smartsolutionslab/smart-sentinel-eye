@@ -73,6 +73,30 @@ public class CatalogFabStorageReadinessTests
             () => readiness.IsReadyAsync(Munich, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task A_caller_waiting_behind_a_failed_read_reads_the_catalog_itself()
+    {
+        TaskCompletionSource<FrozenSet<string>> readInProgress = new();
+        var reads = 0;
+        CatalogFabStorageReadiness readiness = new(
+            _ => ++reads switch
+            {
+                1 => readInProgress.Task,
+                2 => throw new InvalidOperationException("connection refused"),
+                _ => Task.FromResult(Catalog("munich").ToFrozenSet(StringComparer.Ordinal)),
+            },
+            new FrozenClock());
+
+        var reading = readiness.IsReadyAsync(Berlin, CancellationToken.None);
+        var failing = readiness.IsReadyAsync(Munich, CancellationToken.None);
+        var waiting = readiness.IsReadyAsync(Munich, CancellationToken.None);
+        readInProgress.SetResult([]);
+
+        (await reading).ShouldBeFalse();
+        await Should.ThrowAsync<InvalidOperationException>(() => failing);
+        (await waiting).ShouldBeTrue("a read that failed says nothing about which fabs have storage");
+    }
+
     /// <summary>
     /// The set is read live rather than copied, so a test can provision a fab
     /// mid-run and see whether the readiness check notices.
