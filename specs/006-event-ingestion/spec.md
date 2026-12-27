@@ -194,6 +194,10 @@ system and the surface is small enough to ship in v1.
    ``eventId`` for each request (no caller-supplied id for
    webhooks), so the second event lands as a separate row —
    webhook-side dedup is the integration owner's responsibility.
+   **Amended 2026-12-27 (ADR-0142):** the sender can hand that over by
+   repeating the delivery with the same ``Idempotency-Key`` header; it
+   is then stored once and answered with the first ``eventId``. Without
+   the header this scenario stands.
 
 ---
 

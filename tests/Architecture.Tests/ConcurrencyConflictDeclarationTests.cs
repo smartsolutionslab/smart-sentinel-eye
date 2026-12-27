@@ -332,6 +332,11 @@ public class ConcurrencyConflictDeclarationTests
             + "IDEMPOTENT_REQUEST_IN_PROGRESS, which is returned rather than thrown and so is outside "
             + "that catch"),
         new(
+            "EventIngestion POST /events/webhook/{integrationName}",
+            "idempotency ONLY — the same insert as POST /events/manual, so the 409 is "
+            + "IDEMPOTENT_REQUEST_IN_PROGRESS for a delivery repeated under its key while the first "
+            + "is still being stored"),
+        new(
             "EventIngestion POST /webhook-integrations/",
             "refusal (RegisterWebhookIntegrationErrors); unique race (ux_webhook_integrations_name); no "
             + "idempotency — ADR-0142's one create whose answer cannot be replayed"),
@@ -451,7 +456,7 @@ public class ConcurrencyConflictDeclarationTests
     ];
 
     /// <summary>
-    /// The four routes no mechanism can make answer <c>409</c>, each with the
+    /// The three routes no mechanism can make answer <c>409</c>, each with the
     /// reason. Adding the status to any of them would be a new false claim of
     /// exactly the kind #2096 was filed about — the same defect, in the opposite
     /// direction.
@@ -470,14 +475,6 @@ public class ConcurrencyConflictDeclarationTests
             "Automation POST /rules/{name}/dry-run",
             "a POST because it carries a sample-event body, but a read: mapped on the read group, "
             + "nothing is persisted, and DryRunRuleErrors declares only 404 and 400"),
-        new(
-            "EventIngestion POST /events/webhook/{integrationName}",
-            "it reads the integration to authenticate the delivery and never writes it back, then "
-            + "inserts an event; no error on that path carries HttpStatusCode.Conflict, this route reads "
-            + "no Idempotency-Key, and the only unique constraint on events — the composite key "
-            + "(Fab, Id, IngestedAt) — is both unreachable on a fresh Guid v7 and moot, because "
-            + "StoreOrRefuseAsync catches every non-cancel exception and answers 503 before any "
-            + "exception handler could render a 409"),
         new(
             "StreamDistribution POST /streams/authorize",
             "AuthorizeWhepCommandHandler validates a forwarded token against a read-only stream lookup "

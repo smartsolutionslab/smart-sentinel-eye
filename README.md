@@ -267,7 +267,8 @@ table and fan out as `FabEventIngestedV1` on RabbitMQ within
    ```
    The response carries the plaintext token once. POST to
    `/events/webhook/qa` with `Authorization: Bearer <token>` to
-   ingest.
+   ingest. A sender that may repeat a delivery after a timeout adds an
+   `Idempotency-Key` header, the same on each attempt, and it is stored once.
 5. **Verify.** `GET /events?fabId=munich` (admin) lists every
    ingested event with cursor pagination. Any malformed MQTT
    delivery lands in `GET /events/dead-letters` instead.
