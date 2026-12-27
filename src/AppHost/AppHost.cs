@@ -295,37 +295,15 @@ var mosquitto = builder
 
 mosquitto.WithMosquittoDeveloperLanePersistence(isPersistentDevStack);
 
-// Azure Blob Storage (Azurite emulator in dev/CI) — ADR-0155. Used by
-// AuditObservability (spec 009 ADR-0101) for the per-chunk cold archive once
-// a hypertable chunk crosses the 90-day boundary. Aspire's own Azure Storage
-// hosting integration injects `ConnectionStrings:blobs` into every consumer
-// that `WithReference`s the blob resource; the Infrastructure project
-// resolves a `BlobServiceClient` from it via `AddAzureBlobServiceClient("blobs")`.
-//
-// Replaces MinIO — ADR-0155 supersedes the storage choice ADR-0101/ADR-0130
-// made, not the TimescaleDB decision around it. On 2026-09-11 `minio/minio`
-// and `minio/mc` disappeared from Docker Hub (#2265, #2266); this AppHost
-// switched to the quay.io mirror, and on 2026-09-25 that mirror also started
-// answering 401 UNAUTHORIZED on every tag (#2267), confirmed via `docker
-// pull`, a raw registry v2 token+manifest fetch, and a control image
-// succeeding in the same environment. Every integration/e2e run repo-wide
-// failed on `minio: FailedToStart` — there is no image-pin workaround for a
-// registry that refuses the pull outright, so the choice of vendor itself had
-// to change.
-//
-// `RunAsEmulator()` runs Microsoft's own `azurite` container. Its image and
-// tag are pinned by the Aspire.Hosting.Azure.Storage package version
-// (Directory.Packages.props), the same way Postgres's and RabbitMQ's base
-// images are — there is no `WithImage`/`WithImageTag` literal here for
-// ContainerImagePinTests to read, and none is needed. Persistent lifetime +
-// data volume mirror every other stateful container in this file.
-var storage = builder
-    .AddAzureStorage("storage")
-    .RunAsEmulator(azurite =>
-    {
-        azurite.WithAzuriteDeveloperLanePersistence(isPersistentDevStack);
-    });
-var auditArchiveBlobs = storage.AddBlobs("blobs");
+// The audit cold archive's object store (ADR-0155). Run mode starts the Azurite
+// emulator; publish takes a Blob-compatible store's connection string from the
+// operator, because AddAzureStorage would provision a cloud account there (ADR-0207).
+var auditArchiveBlobs = isRunMode
+    ? builder
+        .AddAzureStorage("storage")
+        .RunAsEmulator(azurite => azurite.WithAzuriteDeveloperLanePersistence(isPersistentDevStack))
+        .AddBlobs("blobs")
+    : builder.AddConnectionString("blobs");
 
 // MigrationRunner orchestrates all per-context migrations and exits (ADR-0067).
 var migrations = builder

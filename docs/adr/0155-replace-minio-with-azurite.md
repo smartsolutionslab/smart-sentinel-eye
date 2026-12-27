@@ -5,7 +5,7 @@
 **Supersedes:** The storage-vendor choice in ADR-0101 and ADR-0130 (both
 keep their TimescaleDB / founding-decisions content; only the object-store
 vendor named for AuditObservability's cold archive changes)
-**Superseded by:** (none)
+**Superseded by:** (none); amended by ADR-0207 for published deployments
 
 ## Context
 
