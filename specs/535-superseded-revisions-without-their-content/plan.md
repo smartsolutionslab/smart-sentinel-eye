@@ -1,9 +1,9 @@
 # Plan 535: The full lists name every revision, and carry content only where someone reads it
 
-**Spec**: [spec.md](./spec.md), approved 2026-12-27. **Status**: Phase 2, waiting for review.
+**Spec**: [spec.md](./spec.md), approved 2026-12-27. **Status**: approved 2026-12-27.
 
-**Base**: `develop` once #3704 (`claude/bounded-lists`) has merged. It rewrites the published branch of the same two
-handlers, so this work is rebased onto it and not stacked.
+**Base**: `develop` with #3704 (`claude/bounded-lists`) merged. It rewrote the published branch of the same two
+handlers.
 
 **Constitution and ADR check**: no context boundary is crossed, no migration, no new runtime resource, no new ADR.
 Models still become DTOs through mapping methods (#3154). No latency leg is touched.

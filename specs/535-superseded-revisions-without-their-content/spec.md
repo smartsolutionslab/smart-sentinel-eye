@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Phase 1 approved on 2026-12-27. Phase 2 in review: [plan.md](./plan.md).
+**Status**: Phases 1 and 2 approved on 2026-12-27: [plan.md](./plan.md), [tasks.md](./tasks.md).
 
 **Input**: The console's full layout and overlay lists carry every revision with all its tiles or elements. Heiko chose
 on 2026-12-27 to leave that content out for superseded revisions and to keep the revisions themselves in the list.
