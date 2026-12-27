@@ -19,6 +19,7 @@ public sealed record OverlayName : StringValueObject
         Ensure.That(value, nameof(value))
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter()
             .Satisfies(candidate => !candidate.Contains('\n') && !candidate.Contains('\r'), "must not contain a line break");
         return new OverlayName(value.Trim());
     }

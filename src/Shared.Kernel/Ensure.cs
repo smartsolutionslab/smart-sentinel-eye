@@ -114,6 +114,16 @@ public readonly struct EnsuredString
         return this;
     }
 
+    // PostgreSQL text and jsonb cannot store U+0000.
+    public EnsuredString HasNoNullCharacter()
+    {
+        if (value.Contains('\0'))
+        {
+            throw new ArgumentException($"{parameter} must not contain the null character.", parameter);
+        }
+        return this;
+    }
+
     public EnsuredString StartsWith(string prefix, StringComparison comparison)
     {
         if (!value.StartsWith(prefix, comparison))

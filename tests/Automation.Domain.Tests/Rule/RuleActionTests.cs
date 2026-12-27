@@ -101,4 +101,10 @@ public class RuleActionTests
         RuleAction b = RuleAction.HighlightOverlay.From(overlay, 5_000);
         a.ShouldBe(b);
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => RuleAction.SetVariableValue.From("line", "a\0b"));
+    }
 }

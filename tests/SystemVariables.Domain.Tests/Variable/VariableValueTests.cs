@@ -115,4 +115,10 @@ public class VariableValueTests
         VariableValue.From(VariableType.String, longest).ShouldBe(new VariableValue.StringValue(longest));
         Should.Throw<ArgumentException>(() => VariableValue.From(VariableType.String, longest + "x"));
     }
+
+    [Fact]
+    public void A_text_carrying_the_null_character_is_refused()
+    {
+        Should.Throw<ArgumentException>(() => VariableValue.From(VariableType.String, "a\0b"));
+    }
 }

@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SmartSentinelEye.CameraCatalog.Api;
 using SmartSentinelEye.CameraCatalog.Application.Commands.Handlers;
+using SmartSentinelEye.CameraCatalog.Application.Queries;
+using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 using SmartSentinelEye.ServiceDefaults.Idempotency;
@@ -51,6 +53,7 @@ internal sealed class CameraCatalogEndpointHost : IAsyncDisposable
             .AddSingleton(IdempotencyStore.Object)
             .AddSingleton(Clock.Object)
             .AddSingleton(TimeProvider.System)
+            .AddSingleton(new ListCamerasQueryHandler(QuerySource.Object))
             .AddSingleton(new RegisterCameraCommandHandler(
                 Cameras.Object, Clock.Object, NullLogger<RegisterCameraCommandHandler>.Instance))
             .AddSingleton(new RetireCameraCommandHandler(
@@ -66,6 +69,8 @@ internal sealed class CameraCatalogEndpointHost : IAsyncDisposable
     }
 
     public Mock<ICameraRepository> Cameras { get; } = new();
+
+    public Mock<ICameraQuerySource> QuerySource { get; } = new();
 
     public Mock<IFabAuthorizationGuard> FabGuard { get; } = new();
 

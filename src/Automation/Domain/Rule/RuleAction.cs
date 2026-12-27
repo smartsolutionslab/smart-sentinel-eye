@@ -43,7 +43,8 @@ public abstract record RuleAction : IValueObject
                     "must start with a letter and contain only letters, digits, and underscores");
             Ensure.That(valueExpression, nameof(valueExpression))
                 .IsNotNullOrWhiteSpace()
-                .HasMaxLength(ValueExpressionMaximumLength);
+                .HasMaxLength(ValueExpressionMaximumLength)
+                .HasNoNullCharacter();
             return new SetVariableValue(variableName, valueExpression);
         }
 

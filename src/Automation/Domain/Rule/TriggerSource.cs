@@ -29,7 +29,8 @@ public sealed record TriggerSource : StringValueObject
     {
         Ensure.That(value, nameof(value))
             .IsNotNullOrWhiteSpace()
-            .HasMaxLength(MaximumLength);
+            .HasMaxLength(MaximumLength)
+            .HasNoNullCharacter();
 
         return new TriggerSource(value);
     }

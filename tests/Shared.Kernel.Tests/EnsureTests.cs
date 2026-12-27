@@ -251,4 +251,13 @@ public class EnsureTests
 
         act.ShouldThrow<ArgumentException>();
     }
+
+
+    [Fact]
+    public void HasNoNullCharacter_refuses_a_text_holding_one_anywhere()
+    {
+        Should.Throw<ArgumentException>(() => Ensure.That("a\0b").HasNoNullCharacter());
+        Should.Throw<ArgumentException>(() => Ensure.That("\0").HasNoNullCharacter());
+        Should.NotThrow(() => Ensure.That("a\tb\n").HasNoNullCharacter());
+    }
 }

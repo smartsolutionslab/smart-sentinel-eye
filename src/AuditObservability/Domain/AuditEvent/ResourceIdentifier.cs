@@ -17,7 +17,7 @@ public sealed record ResourceIdentifier : StringValueObject
 
     public static ResourceIdentifier From(string value)
     {
-        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaximumLength);
+        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaximumLength).HasNoNullCharacter();
 
         return new ResourceIdentifier(value);
     }
