@@ -255,7 +255,7 @@ public static class IngestSpanMeasurement
     /// Sets the variable <paramref name="times"/> times, tracking the version
     /// locally: each set bumps it by exactly one, so re-reading between writes
     /// would add an HTTP round trip per iteration and establish nothing. Returns
-    /// the variable's identifier, which is what the audit row carries.
+    /// the variable's name, which is what its audit rows are filed under.
     ///
     /// <para>
     /// The starting version is <b>read</b> rather than assumed to be zero.
@@ -307,11 +307,8 @@ public static class IngestSpanMeasurement
             }
         }
 
-        return await ReadIdentifierAsync(variables, name, cancellationToken);
+        return name;
     }
-
-    internal static async Task<string> ReadIdentifierAsync(HttpClient variables, string name, CancellationToken cancellationToken) =>
-        (await ReadAsync(variables, name, cancellationToken)).GetProperty("variableIdentifier").GetString()!;
 
     internal static async Task<int> ReadVersionAsync(HttpClient variables, string name, CancellationToken cancellationToken) =>
         (await ReadAsync(variables, name, cancellationToken)).GetProperty("version").GetInt32();
