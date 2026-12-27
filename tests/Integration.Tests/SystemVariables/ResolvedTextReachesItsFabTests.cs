@@ -463,6 +463,47 @@ public sealed class ResolvedTextReachesItsFabTests(AspireFixture aspire) : IAsyn
         }
     }
 
+    /// <summary>
+    /// The push leg on a warm stack. A single first write is dominated by whatever the process does
+    /// for the first time, so it is reported apart from the percentiles.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Measurement")]
+    public async Task How_long_a_warm_value_change_takes_to_reach_a_wall()
+    {
+        const int Warmups = 10;
+        const int Samples = 100;
+
+        using var variables = await aspire.CreateAdminClientAsync("system-variables");
+        var variableName = await DefineNumberInMunichAsync(variables);
+        await PublishOnAMunichWallAsync(variables, $"Line 1: {{{{{variableName}}}}}", variableName);
+        (var munich, _) = await ListenAsync(await AdminTokenAsync());
+
+        await using (munich)
+        {
+            TaskCompletionSource arrival = new();
+            munich.On<JsonElement>(
+                nameof(ILayoutLifecycleClient.ResolvedOverlayTextChanged), _ => arrival.TrySetResult());
+
+            List<double> milliseconds = [];
+            for (var value = 1; value <= Warmups + Samples; value++)
+            {
+                arrival = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                (await VariableRequests.SetValueAsync(variables, variableName, $"{value}")).EnsureSuccessStatusCode();
+
+                var stopwatch = Stopwatch.StartNew();
+                await arrival.Task.WaitAsync(FrameWindow);
+                milliseconds.Add(stopwatch.Elapsed.TotalMilliseconds);
+            }
+
+            List<double> warm = [.. milliseconds.Skip(Warmups).Order()];
+            Console.WriteLine(
+                $"[event -> overlay state, warm] first write {milliseconds[0]:F0} ms; then n={Samples}: "
+                + $"p50 {warm[Samples / 2]:F0} ms, p95 {warm[Samples * 95 / 100]:F0} ms, max {warm[^1]:F0} ms "
+                + "(value write returned -> frame at the hub client; budget 200 ms)");
+        }
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     /// <summary>
