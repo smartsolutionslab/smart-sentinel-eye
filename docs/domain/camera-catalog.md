@@ -81,8 +81,8 @@ Consumers of these events, found by reading the `Handle(...)` methods in other c
 |---|---|---|
 | `CameraRegisteredV1` | StreamDistribution | `src/StreamDistribution/Application/EventHandlers/CameraRegisteredIntegrationEventHandler.cs:21` |
 | `CameraRegisteredV1` | ScenarioSimulator | `src/ScenarioSimulator/EventHandlers/CameraRegisteredSimHandler.cs:33` |
-| `CameraAddressChangedV1` | StreamDistribution | `src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:27` |
-| `CameraRetiredV1` | StreamDistribution | `src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:31` |
+| `CameraAddressChangedV1` | StreamDistribution | `src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:25` |
+| `CameraRetiredV1` | StreamDistribution | `src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:26` |
 | all five | AuditObservability | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:35` (one `Handle` overload per event, lines 35 to 39) |
 
 No consumer of `CameraRenamedV1` or `CameraAddressReadV1` other than AuditObservability was found in `src/`.

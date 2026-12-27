@@ -19,7 +19,7 @@ public sealed class RepointStreamCommandHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var (camera, rtspSourceUrl, changedAt, cameraVersion, _, _) = command;
+        var (camera, rtspSourceUrl, changedAt, cameraVersion, fab, changedBy) = command;
 
         var parsedSource = ParseSource(rtspSourceUrl);
 
@@ -30,14 +30,25 @@ public sealed class RepointStreamCommandHandler(
 
         var sourceUrl = parsedSource.Value;
 
-        var repointable = StreamToRepoint(await streams.GetByCameraAsync(camera, cancellationToken), camera);
+        var existing = await streams.GetByCameraAsync(camera, cancellationToken);
 
-        if (!repointable.HasValue)
+        if (!existing.HasValue)
         {
-            return Success(Option<StreamIdentifier>.None);
+            var provisioned = Stream.Provision(fab, camera, sourceUrl, changedBy, clock);
+            provisioned.RepointTo(sourceUrl, changedAt, cameraVersion, clock);
+            return await SaveEarlyRepointAsync(provisioned, cancellationToken);
         }
 
-        var stream = repointable.Value;
+        var stream = existing.Value;
+
+        if (stream.State == StreamState.Retired)
+        {
+            // The camera's address changed after its stream was retired. The
+            // aggregate would refuse, and rightly — but that is not an error
+            // worth redelivering, because no retry will make it succeed.
+            logger.SkippedRepointOfRetiredStream(camera);
+            return Success(Option<StreamIdentifier>.None);
+        }
 
         if (!stream.RepointTo(sourceUrl, changedAt, cameraVersion, clock))
         {
@@ -45,6 +56,19 @@ public sealed class RepointStreamCommandHandler(
         }
 
         return await SaveAndRepointGatewayAsync(stream, rtspSourceUrl, cancellationToken);
+    }
+
+    // ADR-0208. The periodic sweep adds the path: it already yields to a concurrent retirement.
+    private async Task<Result<Option<StreamIdentifier>, RepointStreamError>> SaveEarlyRepointAsync(
+        Stream stream,
+        CancellationToken cancellationToken)
+    {
+        streams.Add(stream);
+        await streams.SaveAsync(cancellationToken);
+
+        logger.ProvisionedByEarlyRepoint(stream.Camera);
+
+        return Success(Option<StreamIdentifier>.Some(stream.Id));
     }
 
     private async Task<Result<Option<StreamIdentifier>, RepointStreamError>> SaveAndRepointGatewayAsync(
@@ -119,32 +143,5 @@ public sealed class RepointStreamCommandHandler(
         {
             return Failure(RepointStreamFailures.InvalidRtspSource(ex.Message));
         }
-    }
-
-    private Option<Stream> StreamToRepoint(
-        Option<Stream> existing,
-        CameraIdentifier camera)
-    {
-        if (!existing.HasValue)
-        {
-            // Not a failure: a camera registered without a resolvable fab is
-            // never provisioned a stream (spec 016 FR-004), and a failure here
-            // would have the outbox redeliver the correction forever.
-            logger.NoStreamToRepoint(camera);
-            return Option<Stream>.None;
-        }
-
-        var stream = existing.Value;
-
-        if (stream.State == StreamState.Retired)
-        {
-            // The camera's address changed after its stream was retired. The
-            // aggregate would refuse, and rightly — but that is not an error
-            // worth redelivering, because no retry will make it succeed.
-            logger.SkippedRepointOfRetiredStream(camera);
-            return Option<Stream>.None;
-        }
-
-        return Option<Stream>.Some(stream);
     }
 }

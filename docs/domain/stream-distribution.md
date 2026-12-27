@@ -107,8 +107,8 @@ Its only consumer found in `src/` is AuditObservability: `src/AuditObservability
 | Event | Contract file | Handler |
 |---|---|---|
 | `CameraRegisteredV1` | `src/Shared.Contracts/CameraCatalog/CameraRegisteredV1.cs` | `src/StreamDistribution/Application/EventHandlers/CameraRegisteredIntegrationEventHandler.cs:21` (issues `ProvisionStreamCommand`, line 50) |
-| `CameraAddressChangedV1` | `src/Shared.Contracts/CameraCatalog/CameraAddressChangedV1.cs` | `src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:27` (issues `RepointStreamCommand`) |
-| `CameraRetiredV1` | `src/Shared.Contracts/CameraCatalog/CameraRetiredV1.cs` | `src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:31` (issues `RetireStreamCommand`) |
+| `CameraAddressChangedV1` | `src/Shared.Contracts/CameraCatalog/CameraAddressChangedV1.cs` | `src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:25` (issues `RepointStreamCommand`; provisions the stream when the change arrives before the registration, ADR-0208) |
+| `CameraRetiredV1` | `src/Shared.Contracts/CameraCatalog/CameraRetiredV1.cs` | `src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:26` (issues `RetireStreamCommand`; records the stream as retired when the retirement arrives before the registration, ADR-0208) |
 
 ## Repositories and services
 
