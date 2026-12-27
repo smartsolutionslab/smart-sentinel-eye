@@ -201,6 +201,10 @@ public static class WolverineDefaults
             configureMore?.Invoke(opts);
         });
 
+        // After UseWolverine: hosted services start in registration order, and the server after them,
+        // so the service accepts no request before its chains exist.
+        builder.Services.AddHostedService<HandlerChainWarmUpHostedService>();
+
         // Spec 021. Every context that gets Wolverine gets the outbox-backed
         // publisher and commit with it, bound to the DbContext this call already
         // names.
