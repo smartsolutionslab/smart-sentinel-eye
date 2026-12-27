@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 using SmartSentinelEye.ServiceDefaults.Persistence;
 using SmartSentinelEye.Shared.CQRS;
@@ -258,6 +259,72 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
         (await CommittedStateAsync(seeded)).ShouldBe(StreamState.Retired);
     }
 
+    [Fact]
+    public async Task A_retirement_whose_insert_loses_to_the_registration_retires_that_row_on_the_next_attempt()
+    {
+        var camera = CameraIdentifier.From(Guid.CreateVersion7());
+        RetireStreamCommand command = new(camera, Munich, Option<string>.Some(Source), AnAdmin);
+        StreamIdentifier? registered = null;
+
+        await using var losing = await VersionedContextAsync();
+        var lost = await Should.ThrowAsync<DbUpdateException>(
+            () => NewRetireHandler(LosingRepository(losing, async () => registered = await SeedAsync(camera, PathNotRegistered)))
+                .HandleAsync(command, CancellationToken.None));
+        ShouldBeALostStreamInsert(lost);
+
+        await using var retrying = await VersionedContextAsync();
+        var result = await NewRetireHandler(NewRepository(retrying)).HandleAsync(command, CancellationToken.None);
+
+        result.Value.Value.ShouldBe(registered!.Value);
+        (await CommittedStateAsync(registered.Value)).ShouldBe(StreamState.Retired);
+    }
+
+    [Fact]
+    public async Task An_address_change_whose_insert_loses_to_the_registration_re_points_that_row_on_the_next_attempt()
+    {
+        const string changedSource = "rtsp://10.0.5.2/h264";
+        var camera = CameraIdentifier.From(Guid.CreateVersion7());
+        RepointStreamCommand command = new(
+            camera,
+            changedSource,
+            SourceChangedAt.From(DateTimeOffset.UtcNow),
+            Option<SourceCameraVersion>.Some(SourceCameraVersion.From(0)),
+            Munich,
+            AnAdmin);
+        StreamIdentifier? registered = null;
+
+        await using var losing = await VersionedContextAsync();
+        var lost = await Should.ThrowAsync<DbUpdateException>(
+            () => NewRepointHandler(LosingRepository(losing, async () => registered = await SeedAsync(camera, PathNotRegistered)))
+                .HandleAsync(command, CancellationToken.None));
+        ShouldBeALostStreamInsert(lost);
+
+        await using var retrying = await VersionedContextAsync();
+        var result = await NewRepointHandler(NewRepository(retrying)).HandleAsync(command, CancellationToken.None);
+
+        result.Value.Value.ShouldBe(registered!.Value);
+        await using var reader = await VersionedContextAsync();
+        var committed = await reader.Streams.AsNoTracking().SingleAsync(candidate => candidate.Camera == camera);
+        committed.Id.ShouldBe(registered.Value);
+        committed.SourceUrl.Value.ShouldBe(changedSource);
+    }
+
+    private static void ShouldBeALostStreamInsert(DbUpdateException lost)
+    {
+        var refusal = lost.InnerException.ShouldBeOfType<PostgresException>();
+        refusal.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+        refusal.TableName.ShouldBe("streams", "the retry policies match on this table name");
+    }
+
+    private RetireStreamCommandHandler NewRetireHandler(IStreamRepository repository) =>
+        new(repository, NewGateway(), new SystemClock(), NullLogger<RetireStreamCommandHandler>.Instance);
+
+    private RepointStreamCommandHandler NewRepointHandler(IStreamRepository repository) =>
+        new(repository, NewGateway(), new SystemClock(), NullLogger<RepointStreamCommandHandler>.Instance);
+
+    private static StreamRepository LosingRepository(StreamDistributionDbContext context, Func<Task> registration) =>
+        new(context, new CommitAfter(registration, new SaveChangesCommit(context)), new NoOpDomainEventDispatcher());
+
     /// <summary>
     /// Runs a real <see cref="RetireStreamCommandHandler"/> on its own context,
     /// repository and gateway — a second handler instance, as a concurrent
@@ -407,6 +474,16 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
 
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(CancellationToken cancellationToken) =>
             inner.ListConfiguredPathSourcesAsync(cancellationToken);
+    }
+
+    /// <summary>Lets the registration commit between the handler's load and its own save.</summary>
+    private sealed class CommitAfter(Func<Task> registration, ITransactionalCommit inner) : ITransactionalCommit
+    {
+        public async Task CommitAsync(CancellationToken cancellationToken)
+        {
+            await registration();
+            await inner.CommitAsync(cancellationToken);
+        }
     }
 
     /// <summary>
