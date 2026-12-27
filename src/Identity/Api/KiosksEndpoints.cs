@@ -229,30 +229,16 @@ public static class KiosksEndpoints
         // Fab first — before clientId is parsed or looked up. Answering 400 or
         // 404 for another fab's kiosk would confirm that kiosk exists, which is
         // the enumeration GetWithinFabAsync exists to prevent (spec 180 US1).
-        FabIdentifier fab;
-        try
+        if (!BoundaryParse.TryParse(() => FabIdentifier.From(fabId), "KIOSK_INVALID_INPUT", out var fab, out var invalidFab))
         {
-            fab = FabIdentifier.From(fabId);
-        }
-        catch (ArgumentException ex)
-        {
-            return Results.Problem(
-                title: "KIOSK_INVALID_INPUT", detail: ex.Message,
-                statusCode: StatusCodes.Status400BadRequest);
+            return invalidFab;
         }
 
         await fabGuard.EnsureAccessAsync(user, fab.Value, cancellationToken);
 
-        ClientId parsed;
-        try
+        if (!BoundaryParse.TryParse(() => ClientId.From(clientId), "KIOSK_INVALID_INPUT", out var parsed, out var invalid))
         {
-            parsed = ClientId.From(clientId);
-        }
-        catch (ArgumentException ex)
-        {
-            return Results.Problem(
-                title: "KIOSK_INVALID_INPUT", detail: ex.Message,
-                statusCode: StatusCodes.Status400BadRequest);
+            return invalid;
         }
 
         var result = await handler.HandleAsync(
