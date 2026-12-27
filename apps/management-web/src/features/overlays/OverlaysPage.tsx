@@ -38,7 +38,6 @@ export function OverlaysPage() {
   // never refetches on its own.
   const {
     data: fetched,
-    isLoading,
     isFetching,
     error,
     refetch,
@@ -113,7 +112,7 @@ export function OverlaysPage() {
 
       <RefusalNotice error={mutationError} onReload={() => void refetch()} />
 
-      {(isLoading || isFetching) && <p className="text-sm text-fg-muted">Loading…</p>}
+      {isFetching && data === undefined && <p className="text-sm text-fg-muted">Loading…</p>}
 
       {data !== undefined && visible.length === 0 && <p className="text-sm text-fg-muted">No overlays to show.</p>}
 

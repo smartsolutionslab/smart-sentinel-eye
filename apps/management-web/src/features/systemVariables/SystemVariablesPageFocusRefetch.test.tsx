@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -82,6 +82,36 @@ describe('SystemVariablesPage refetches on window focus (spec 317, #2751)', () =
     await settleRunningQueries(store, systemVariablesApi);
 
     expect(callCount).toBe(2);
+  });
+
+  it('Keeps the list in place while it is read again', async () => {
+    let answerRefresh: () => void = () => {};
+    const refreshed = new Promise<void>((resolve) => {
+      answerRefresh = resolve;
+    });
+    let callCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        callCount += 1;
+        if (callCount > 1) await refreshed;
+        return jsonResponse([variable()]);
+      }),
+    );
+
+    const store = createStore();
+    installFocusListeners(store);
+    renderPage(store);
+
+    await screen.findByRole('heading', { name: 'oeeLine1' });
+    expect(screen.queryByText('Loading…')).toBeNull();
+    fireWindowFocus();
+    await waitFor(() => expect(callCount).toBe(2));
+
+    expect(screen.queryByText('Loading…')).toBeNull();
+
+    answerRefresh();
+    await settleRunningQueries(store, systemVariablesApi);
   });
 
   it('Three consecutive 403 focus refreshes drop the stale rows and show the failure banner', async () => {

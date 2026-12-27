@@ -54,7 +54,6 @@ export function SystemVariablesPage() {
   const {
     data: fetched,
     currentData,
-    isLoading,
     isFetching,
     error,
     refetch,
@@ -144,7 +143,7 @@ export function SystemVariablesPage() {
 
       <RefusalNotice error={mutationError} onReload={() => void refetch()} />
 
-      {(isLoading || isFetching) && <p className="text-sm text-fg-muted">Loading…</p>}
+      {isFetching && (refused || currentData === undefined) && <p className="text-sm text-fg-muted">Loading…</p>}
 
       {data !== undefined && variables.length === 0 && (
         <p className="text-sm text-fg-muted">No system variables to show.</p>

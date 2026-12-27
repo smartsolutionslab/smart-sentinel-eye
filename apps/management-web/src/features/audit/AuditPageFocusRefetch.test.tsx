@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -82,6 +82,37 @@ describe('AuditPage refetches on window focus (spec 317, #2751)', () => {
     await settleRunningQueries(store, auditApi);
 
     expect(callCount).toBe(2);
+  });
+
+  it('Keeps the focused row button while the same search is read again', async () => {
+    let answerRefresh: () => void = () => {};
+    const refreshed = new Promise<void>((resolve) => {
+      answerRefresh = resolve;
+    });
+    let callCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        callCount += 1;
+        if (callCount > 1) await refreshed;
+        return jsonResponse(searchResult());
+      }),
+    );
+
+    const store = createStore();
+    installFocusListeners(store);
+    renderPage(store);
+
+    const view = await screen.findByRole('button', { name: 'View' });
+    view.focus();
+    fireWindowFocus();
+    await waitFor(() => expect(callCount).toBe(2));
+
+    expect(view).toBeInTheDocument();
+    expect(view).toHaveFocus();
+
+    answerRefresh();
+    await settleRunningQueries(store, auditApi);
   });
 
   it('Three consecutive 403 focus refreshes drop the stale rows and show the failure banner', async () => {
