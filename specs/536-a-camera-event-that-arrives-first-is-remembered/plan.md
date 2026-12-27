@@ -1,6 +1,6 @@
 # Plan 536: A camera event that arrives before its stream is remembered
 
-**Spec**: [spec.md](spec.md) · **Issue**: #3434 · **ADR**: 0208 · **Phase**: 2 · **Status**: awaiting approval
+**Spec**: [spec.md](spec.md) · **Issue**: #3434 · **ADR**: 0208 · **Phase**: 2 · **Status**: approved by the owner on 2026-12-27
 
 ## 1. Approach
 
