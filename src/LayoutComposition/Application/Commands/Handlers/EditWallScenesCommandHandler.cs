@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.LayoutComposition.Application.DTOs;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
@@ -57,31 +58,18 @@ public sealed class EditWallScenesCommandHandler(
         return Success(wall.ToDto());
     }
 
-    /// <summary>Mirrors <c>CreateWallCommandHandler</c>'s three-step scene validation.</summary>
     private async Task<EditWallScenesError?> ValidateScenesAsync(
         IReadOnlyList<LayoutIdentifier> scenes, FabIdentifier fab, CancellationToken cancellationToken)
     {
-        var fabsOf =
-            await lookup.FabsOf(scenes, cancellationToken);
+        var refused = await lookup.FirstRefusedSceneAsync(scenes, fab, cancellationToken);
 
-        foreach (var scene in scenes)
+        return refused?.Refusal switch
         {
-            if (!fabsOf.TryGetValue(scene, out var sceneFab))
-            {
-                return EditWallScenesFailures.SceneNotFound(scene.Value);
-            }
-            if (sceneFab != fab)
-            {
-                return EditWallScenesFailures.SceneOtherFab(scene.Value);
-            }
-        }
-
-        var published = await lookup.PublishedAmong(scenes, fab, cancellationToken);
-        var unpublished = scenes
-            .Where(candidate => !published.Contains(candidate))
-            .Cast<LayoutIdentifier?>()
-            .FirstOrDefault();
-
-        return unpublished is { } identifier ? EditWallScenesFailures.SceneNotPublished(identifier.Value) : null;
+            null => null,
+            SceneRefusal.NotFound => EditWallScenesFailures.SceneNotFound(refused.Value.Scene.Value),
+            SceneRefusal.OtherFab => EditWallScenesFailures.SceneOtherFab(refused.Value.Scene.Value),
+            SceneRefusal.NotPublished => EditWallScenesFailures.SceneNotPublished(refused.Value.Scene.Value),
+            _ => throw new UnreachableException("FirstRefusedSceneAsync returned an undefined SceneRefusal."),
+        };
     }
 }
