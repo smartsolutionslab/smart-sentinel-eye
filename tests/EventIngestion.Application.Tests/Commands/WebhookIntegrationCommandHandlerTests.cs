@@ -98,6 +98,29 @@ public class WebhookIntegrationCommandHandlerTests
     }
 
     [Fact]
+    public async Task Register_with_the_name_of_a_revoked_integration_succeeds()
+    {
+        InMemoryWebhookIntegrationRepository repo = new();
+        var name = WebhookIntegrationName.From("qa");
+        (var revoked, _) = WebhookIntegration.Register(
+            name, Munich, Kind.From("QaResult"), new OperatorIdentifier(Guid.CreateVersion7()), new FakeClock(Now));
+        revoked.Revoke(new FakeClock(Now.AddHours(1)));
+        repo.Seed(revoked);
+        RegisterWebhookIntegrationCommandHandler handler = new(
+            repo, new FakeClock(Now.AddHours(2)),
+            NullLogger<RegisterWebhookIntegrationCommandHandler>.Instance);
+        RegisterWebhookIntegrationCommand registerCommand = new(
+            name, Munich, Kind.From("QaResult"), new OperatorIdentifier(Guid.CreateVersion7()));
+
+        var result = await handler.HandleAsync(registerCommand, CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        var live = await repo.GetByNameAsync(name, CancellationToken.None);
+        live.Value.Id.ShouldBe(result.Value.Identifier);
+        revoked.IsRevoked.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Revoke_flips_the_integration_state_and_returns_the_identifier()
     {
         InMemoryWebhookIntegrationRepository repo = new();

@@ -26,7 +26,7 @@ public sealed class RegisterWebhookIntegrationCommandHandler(
         // #1545 rather than fixed by making the ingest route ambiguous.
         var existing = await integrations
             .GetByNameAsync(name, cancellationToken);
-        if (existing.HasValue)
+        if (existing.HasValue && !existing.Value.IsRevoked)
         {
             return Failure(RegisterWebhookIntegrationFailures.WebhookIntegrationNameTaken(name.Value));
         }

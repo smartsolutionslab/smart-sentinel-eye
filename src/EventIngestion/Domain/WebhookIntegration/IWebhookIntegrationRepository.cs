@@ -5,6 +5,10 @@ namespace SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 
 public interface IWebhookIntegrationRepository
 {
+    /// <summary>
+    /// The live integration of that name, or the last revoked one if none is live:
+    /// a revocation gives the name back.
+    /// </summary>
     Task<Option<WebhookIntegration>> GetByNameAsync(
         WebhookIntegrationName name, CancellationToken cancellationToken);
 
@@ -13,24 +17,19 @@ public interface IWebhookIntegrationRepository
     /// <c>IRegisteredClientRepository.GetWithinFabAsync</c> (spec 180): an
     /// integration registered in a different fab is never materialised, so a
     /// rotation announcement naming the wrong fab cannot mutate it by a
-    /// caller forgetting to compare afterwards.
+    /// caller forgetting to compare afterwards. Prefers the live integration,
+    /// as <see cref="GetByNameAsync"/> does.
     /// </summary>
     Task<Option<WebhookIntegration>> GetWithinFabAsync(
         FabIdentifier fab, WebhookIntegrationName name, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Whether any integration row naming this Keycloak client id is revoked,
-    /// so a caller presenting that client's JWT elsewhere can be refused the
+    /// Whether an integration naming this Keycloak client id is revoked and its
+    /// name not live again under the same client, so a caller presenting that client's JWT elsewhere can be refused the
     /// same way <c>AuthenticateWebhookAsync</c> refuses it (#2814).
-    /// Deliberately fail-closed rather than "pick one row and check only it":
-    /// in production <see cref="WebhookIntegration.KeycloakClientId"/> is
-    /// always derived 1:1 from the integration's own globally-unique
-    /// <see cref="WebhookIntegrationName"/> (<c>ux_webhook_integrations_name</c>),
-    /// so no two live rows ever share a client id and there is no ambiguity
-    /// to resolve by recency. A revoked row that happens to share a client id
-    /// with a live one — the shape this repo's own integration-test fixtures
-    /// take, never a production shape — must still refuse, not lose to a
-    /// newer sibling.
+    /// Fail-closed otherwise: a revoked row sharing its client id with a live
+    /// one of a different name still refuses. In production the client id is
+    /// derived from the name, so only the same name can share it.
     /// </summary>
     Task<bool> IsRevokedByKeycloakClientIdAsync(
         KeycloakClientIdentifier keycloakClientId, CancellationToken cancellationToken);

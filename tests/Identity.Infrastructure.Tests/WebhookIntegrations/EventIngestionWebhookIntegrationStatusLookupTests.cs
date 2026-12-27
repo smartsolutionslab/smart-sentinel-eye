@@ -59,6 +59,17 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     }
 
     [Fact]
+    public async Task A_name_registered_again_after_a_revocation_is_active()
+    {
+        StubHandler stub = new((_, _) => Rows(
+            Row("a", revokedAt: null), Row("a", revokedAt: "2026-10-01T00:00:00Z")));
+
+        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+
+        status.ShouldBe(WebhookIntegrationStatus.Active);
+    }
+
+    [Fact]
     public async Task No_matching_row_including_an_empty_array_is_not_registered()
     {
         StubHandler stub = new((_, _) => Rows());

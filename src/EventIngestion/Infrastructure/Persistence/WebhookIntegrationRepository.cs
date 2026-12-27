@@ -17,6 +17,8 @@ public sealed class WebhookIntegrationRepository(
         Ensure.That(name).IsNotNull();
         var found = await dbContext.WebhookIntegrations
             .Where(integration => integration.Name == name)
+            .OrderByDescending(integration => integration.RevokedAt == null)
+            .ThenByDescending(integration => integration.RegisteredAt)
             .FirstOrDefaultAsync(cancellationToken);
         return found is null ? Option<WebhookIntegration>.None : Option<WebhookIntegration>.Some(found);
     }
@@ -34,6 +36,8 @@ public sealed class WebhookIntegrationRepository(
         var found = await dbContext.WebhookIntegrations
             .Where(integration => integration.Name == name)
             .Where(integration => integration.Fab == fab)
+            .OrderByDescending(integration => integration.RevokedAt == null)
+            .ThenByDescending(integration => integration.RegisteredAt)
             .FirstOrDefaultAsync(cancellationToken);
         return found is null ? Option<WebhookIntegration>.None : Option<WebhookIntegration>.Some(found);
     }
@@ -46,7 +50,11 @@ public sealed class WebhookIntegrationRepository(
         return await dbContext.WebhookIntegrations
             .AnyAsync(
                 integration => integration.KeycloakClientId == keycloakClientId
-                    && integration.RevokedAt != null,
+                    && integration.RevokedAt != null
+                    && !dbContext.WebhookIntegrations.Any(live =>
+                        live.Name == integration.Name
+                        && live.KeycloakClientId == keycloakClientId
+                        && live.RevokedAt == null),
                 cancellationToken);
     }
 

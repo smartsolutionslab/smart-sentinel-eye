@@ -102,7 +102,7 @@ public class EventIngestionModelCharacterisationTests
         "  validation_mode [ValidationMode]: integer; BearerValidationMode; not null; generated OnAdd",
         "  version [Version]: integer; AggregateVersion; not null; converted to Int32; concurrency token",
         "  index ix_webhook_integrations_fab (fab)",
-        "  index ux_webhook_integrations_name (name) unique",
+        "  index ux_webhook_integrations_name (name) unique where revoked_at IS NULL",
     ];
     private static IModel BuildModel()
     {
