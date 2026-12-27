@@ -24,6 +24,14 @@ public class MediaMtxPathTests
     }
 
     [Fact]
+    public void From_rejects_a_trailing_newline()
+    {
+        Action act = () => MediaMtxPath.From($"cam-{Guid.CreateVersion7()}\n");
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
     public void From_accepts_the_cam_dash_guid_format()
     {
         var raw = Guid.CreateVersion7();

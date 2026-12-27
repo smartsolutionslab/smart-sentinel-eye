@@ -35,7 +35,7 @@ public sealed partial record MediaMtxPath : StringValueObject
         value is not null && PathPattern.IsMatch(value);
 
     [GeneratedRegex(
-        "^cam-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "^cam-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\z",
         RegexOptions.CultureInvariant)]
     private static partial Regex PathPatternRegex();
 }

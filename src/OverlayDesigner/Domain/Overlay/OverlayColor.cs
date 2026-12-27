@@ -37,6 +37,9 @@ public sealed partial record OverlayColor : StringValueObject
     /// </summary>
     public const string Pattern = "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$";
 
+    // .NET's `$` also matches before a final newline; the console's JavaScript copy of Pattern does not.
+    public const string WholeValuePattern = Pattern + @"\z";
+
     /// <summary>
     /// The brightest relative luminance an element colour may have (spec 463, ADR-0190 D1). Pinned by the
     /// frontend test (FR-020) as <c>OVERLAY_COLOR_MAX_LUMINANCE</c>.
@@ -124,6 +127,6 @@ public sealed partial record OverlayColor : StringValueObject
         return (int)Math.Floor(encoded * 255.0);
     }
 
-    [GeneratedRegex(Pattern, RegexOptions.CultureInvariant)]
+    [GeneratedRegex(WholeValuePattern, RegexOptions.CultureInvariant)]
     private static partial Regex ColorPatternRegex();
 }
