@@ -100,7 +100,7 @@ Guards below are the `Ensure.That(...)` or explicit throw in the `From` factory.
 | `DeviceIdentifier` | string | non-blank, at most 64 characters, alphanumeric or `.` `_` `-`, starts with a letter or digit | `src/EventIngestion/Domain/Event/DeviceIdentifier.cs:20` |
 | `Kind` | string | non-blank, at most 128 characters, starts with an uppercase ASCII letter, letters or digits only | `src/EventIngestion/Domain/Event/Kind.cs:21` |
 | `Source` | string | closed set: `plc`, `inference`, `manual`, `webhook` | `src/EventIngestion/Domain/Event/Source.cs:21` |
-| `Payload` | canonical JSON string | valid JSON, at most 65536 bytes (64 KiB), present | `src/EventIngestion/Domain/Event/Payload.cs:32` |
+| `Payload` | canonical JSON string | valid JSON, at most 65536 bytes (64 KiB), present | `src/EventIngestion/Domain/Event/Payload.cs:33` |
 | `OccurredAt` | `DateTimeOffset` | normalised to UTC | `src/EventIngestion/Domain/Event/OccurredAt.cs:34` |
 | `IngestedAt` | `DateTimeOffset` | normalised to UTC | `src/EventIngestion/Domain/Event/IngestedAt.cs:33` |
 | `DeliveryTopic` | string | non-blank, at most 256 characters; `ForEnvelope` builds `event/{fab}/{source}/{device}` | `src/EventIngestion/Domain/DeadLetter/DeliveryTopic.cs:26` |

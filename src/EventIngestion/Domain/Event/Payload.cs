@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using SmartSentinelEye.Shared.Kernel;
@@ -9,7 +10,7 @@ namespace SmartSentinelEye.EventIngestion.Domain.Event;
 /// <summary>
 /// Opaque JSON payload carried inside every ingested event
 /// (spec 006 FR-005). Validated only for "is valid JSON" and "≤ 64 KB
-/// when canonical-form encoded as UTF-8". Schema is the producer's
+/// of UTF-8, as sent or compacted, whichever is smaller". Schema is the producer's
 /// contract with downstream consumers; EventIngestion does not look
 /// inside.
 /// </summary>
@@ -43,13 +44,15 @@ public sealed record Payload : IValueObject<string>
             throw new ArgumentException(
                 "Payload contains half a surrogate pair, which is not text.", nameof(document), ex);
         }
-        if (buffer.Length > MaximumBytes)
+        // The writer escapes non-ASCII and quotes; the sent text carries indentation. Neither alone should refuse.
+        var size = Math.Min(JsonMarshal.GetRawUtf8Value(document.RootElement).Length, (int)buffer.Length);
+        if (size > MaximumBytes)
         {
             throw new ArgumentException(
-                $"Payload must be no more than {MaximumBytes} bytes; got {buffer.Length}.",
+                $"Payload must be no more than {MaximumBytes} bytes; got {size}.",
                 nameof(document));
         }
-        EnsureStorable(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), nameof(document));
+        EnsureStorable(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), size, nameof(document));
 
         return new Payload(Encoding.UTF8.GetString(buffer.ToArray()));
     }
@@ -107,9 +110,9 @@ public sealed record Payload : IValueObject<string>
     }
 
     // jsonb refuses U+0000 and extreme numbers, and would do so again on every retry.
-    private static void EnsureStorable(ReadOnlySpan<byte> canonicalJson, string parameterName)
+    private static void EnsureStorable(ReadOnlySpan<byte> canonicalJson, int size, string parameterName)
     {
-        long writtenOutBytes = canonicalJson.Length;
+        long writtenOutBytes = size;
         Utf8JsonReader reader = new(canonicalJson);
         while (reader.Read())
         {

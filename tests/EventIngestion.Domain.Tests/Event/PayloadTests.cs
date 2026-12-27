@@ -132,6 +132,48 @@ public class PayloadTests
         Payload.From(payload).Value.ShouldBe(payload);
     }
 
+    [Theory]
+    [InlineData("\u00FC", 12_000)]
+    [InlineData("'", 11_000)]
+    [InlineData("'", 30_000)]
+    [InlineData("\U0001F600", 10_000)]
+    public void From_string_measures_the_callers_text_not_the_escaped_form(string character, int count)
+    {
+        var json = TextOf(character, count);
+        Encoding.UTF8.GetByteCount(json).ShouldBeLessThanOrEqualTo(Payload.MaximumBytes);
+
+        var payload = Payload.From(json);
+
+        using var stored = JsonDocument.Parse(payload.Value);
+        stored.RootElement.GetProperty("data").GetString().ShouldBe(string.Concat(Enumerable.Repeat(character, count)));
+    }
+
+    [Fact]
+    public void From_string_accepts_exactly_the_limit_in_utf8_bytes_and_refuses_one_byte_more()
+    {
+        var envelopeBytes = Encoding.UTF8.GetByteCount(TextOf("", 0));
+        var atLimit = TextOf("\u00FC", (Payload.MaximumBytes - envelopeBytes - 1) / 2)[..^2] + "a\"}";
+        Encoding.UTF8.GetByteCount(atLimit).ShouldBe(Payload.MaximumBytes);
+
+        Should.NotThrow(() => Payload.From(atLimit));
+        Should.Throw<ArgumentException>(() => Payload.From(atLimit[..^2] + "a\"}"));
+    }
+
+    [Fact]
+    public void From_document_accepts_indented_json_whose_compact_form_is_within_the_limit()
+    {
+        var indented = "[" + string.Join(",\n        ", Enumerable.Repeat("1", 20_000)) + "]";
+        Encoding.UTF8.GetByteCount(indented).ShouldBeGreaterThan(Payload.MaximumBytes);
+        using var document = JsonDocument.Parse(indented);
+
+        var payload = Payload.From(document);
+
+        Encoding.UTF8.GetByteCount(payload.Value).ShouldBeLessThan(Payload.MaximumBytes);
+    }
+
+    private static string TextOf(string character, int count) =>
+        $"{{\"data\":\"{string.Concat(Enumerable.Repeat(character, count))}\"}}";
+
     private static string ArrayOf(string number, int count) =>
         $"[{string.Join(',', Enumerable.Repeat(number, count))}]";
 }
