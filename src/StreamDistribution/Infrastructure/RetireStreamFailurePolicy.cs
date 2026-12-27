@@ -22,9 +22,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure;
 /// DbContext and sees the sweep's committed row.
 ///
 /// <para>
-/// Scoped to the <see cref="CameraRetiredV1"/> chain and <see cref="DbUpdateConcurrencyException"/> only. Slots
-/// exhausted (four attempts in all, 2.6 s of inline delay), Wolverine falls back to the error queue. Inline delays
-/// cannot be cancelled, which is why the ladder stays in seconds.
+/// Scoped to the <see cref="CameraRetiredV1"/> chain, to <see cref="DbUpdateConcurrencyException"/> and to an insert
+/// lost to the registration (ADR-0208). Slots exhausted (four attempts in all, 2.6 s of inline delay), Wolverine falls
+/// back to the error queue. Inline delays cannot be cancelled, which is why the ladder stays in seconds.
 /// </para>
 /// </summary>
 public sealed class RetireStreamFailurePolicy : IHandlerPolicy
@@ -34,6 +34,7 @@ public sealed class RetireStreamFailurePolicy : IHandlerPolicy
         var chain = chains.FirstOrDefault(candidate => candidate.MessageType == typeof(CameraRetiredV1));
 
         chain?.OnException<DbUpdateConcurrencyException>()
+            .Or<DbUpdateException>(LostStreamInsert.Matches)
             .RetryWithCooldown(
                 TimeSpan.FromMilliseconds(100),
                 TimeSpan.FromMilliseconds(500),
