@@ -84,7 +84,8 @@ function reportAt(t: number, { omit = [], frozen = [] }: { omit?: string[]; froz
     kind: 'video',
     jitterBufferDelay: 2.5 + 0.000015 * (frozen.includes('jitterBufferDelay') ? 0 : t),
     jitterBufferEmittedCount: 200 + FRAMES_PER_MS * (frozen.includes('jitterBufferEmittedCount') ? 0 : t),
-    totalProcessingDelay: 1.25 + 0.0000075 * (frozen.includes('totalProcessingDelay') ? 0 : t),
+    // As a browser reports it: processing contains the buffer wait.
+    totalProcessingDelay: 2.5 + 0.0000225 * (frozen.includes('totalProcessingDelay') ? 0 : t),
     totalDecodeTime: 0.5 + 0.000015 * (frozen.includes('totalDecodeTime') ? 0 : t),
     framesDecoded: 200 + FRAMES_PER_MS * (frozen.includes('framesDecoded') ? 0 : t),
   };

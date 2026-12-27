@@ -105,8 +105,8 @@ const FRAMES_PER_MS = 0.015;
 /** The per-ms accrual rate a counter needs to average a given ms/frame figure. */
 const coefficientFor = (msPerFrame: number): number => (msPerFrame * FRAMES_PER_MS) / 1000;
 
-// Processing never steps in this file — it is not under test here, and
-// keeping it flat means any discrepancy traces to the counter that does.
+// What a frame costs besides its buffer wait. It never steps, so any
+// discrepancy traces to the counter that does.
 const PROCESSING_MS_PER_FRAME = 0.5;
 
 const BUFFER_MS_PER_FRAME_BEFORE = 1.0;
@@ -126,12 +126,14 @@ function videoStatAt(
 ): Map<string, unknown> {
   const framesDecoded = 200 + FRAMES_PER_MS * t;
   const jitterBufferEmittedCount = 200 + FRAMES_PER_MS * t;
-  const totalProcessingDelay = 1.25 + coefficientFor(PROCESSING_MS_PER_FRAME) * t;
 
   const jitterBufferDelay =
     2.5 +
     coefficientFor(BUFFER_MS_PER_FRAME_BEFORE) * Math.min(t, bufferStepAtMs) +
     coefficientFor(BUFFER_MS_PER_FRAME_AFTER) * Math.max(0, t - bufferStepAtMs);
+
+  // As a browser reports it: processing contains the buffer wait.
+  const totalProcessingDelay = jitterBufferDelay + coefficientFor(PROCESSING_MS_PER_FRAME) * t;
 
   const totalDecodeTime =
     0.5 +
@@ -415,8 +417,8 @@ describe('CameraViewer sampler window after a throw (#2314)', () => {
      * <p>
      * Today: `previous` stays pinned at `S(5 000)`, so the tick at
      * `t = 15 000` reports a 10 000 ms window — half before the step, half
-     * after — and blends to 3.0 ms. The correct, fresh-window answer
-     * (`t = 20 000`, a 5 000 ms window entirely after the step) is 4.5 ms.
+     * after — and blends to 4.0 ms. The correct, fresh-window answer
+     * (`t = 20 000`, a 5 000 ms window entirely after the step) is 5.5 ms.
      * </p>
      */
     it('Reports the fresh-window figure, not the widened blend, after a getStats throw on the decode sampler', async () => {
@@ -436,7 +438,7 @@ describe('CameraViewer sampler window after a throw (#2314)', () => {
 
       const decoded = latencyLines('receive_to_decoded');
       expect(decoded.length, 'a receive_to_decoded figure must have been reported after the throw').toBeGreaterThan(0);
-      expect((decoded[0]![1] as { elapsedMilliseconds: number }).elapsedMilliseconds).toBeCloseTo(4.5, 5);
+      expect((decoded[0]![1] as { elapsedMilliseconds: number }).elapsedMilliseconds).toBeCloseTo(5.5, 5);
 
       // #2189's decade cadence, unaffected by this fix: one throw, one line.
       const failed = resilienceLines('decode-sampler-failed');

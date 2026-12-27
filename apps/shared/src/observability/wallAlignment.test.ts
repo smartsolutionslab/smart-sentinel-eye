@@ -10,6 +10,7 @@ import {
   settleAlignment,
   initialAlignmentState,
   type LagSample,
+  type TileLag,
 } from './wallAlignment';
 
 /**
@@ -130,11 +131,37 @@ describe('lagBetween', () => {
     const current = sample({
       jitterBufferDelaySeconds: 1 + 0.5, // 500 ms over 50 frames = 10 ms/frame
       jitterBufferEmittedCount: 150,
-      processingDelaySeconds: 0.5 + 0.1, // 100 ms over 50 frames = 2 ms/frame
+      processingDelaySeconds: 0.5 + 0.6, // 12 ms/frame: that wait plus 2 ms of decoding
       framesDecoded: 150,
     });
 
     expect(lagBetween(previous, current)).toBeCloseTo(12, 6);
+  });
+
+  it('Leads two unequal tiles to the same lag in one step', () => {
+    const decodeMs = 2;
+    const buffersMs = { near: 20, far: 80 };
+    const measure = (camera: string, bufferMs: number): TileLag => {
+      const previous = sample();
+      const current = sample({
+        jitterBufferDelaySeconds: previous.jitterBufferDelaySeconds + (50 * bufferMs) / 1000,
+        jitterBufferEmittedCount: previous.jitterBufferEmittedCount + 50,
+        processingDelaySeconds: previous.processingDelaySeconds + (50 * (bufferMs + decodeMs)) / 1000,
+        framesDecoded: previous.framesDecoded + 50,
+      });
+      return {
+        camera,
+        lagMilliseconds: lagBetween(previous, current)!,
+        bufferMilliseconds: bufferDelayBetween(previous, current)!,
+      };
+    };
+
+    const lags = Object.entries(buffersMs).map(([camera, bufferMs]) => measure(camera, bufferMs));
+    const { targetMilliseconds } = wallTargetFrom(lags)!;
+    const setpoints = lags.map((lag) => targetMilliseconds - (lag.lagMilliseconds - lag.bufferMilliseconds));
+
+    expect(targetMilliseconds).toBeCloseTo(82, 6);
+    for (const setpoint of setpoints) expect(setpoint).toBeCloseTo(80, 6);
   });
 
   /**
@@ -176,13 +203,13 @@ describe('lagBetween', () => {
     const calm: LagSample = {
       jitterBufferDelaySeconds: 10, // 1 000 frames at 10 ms
       jitterBufferEmittedCount: 1_000,
-      processingDelaySeconds: 0,
+      processingDelaySeconds: 10,
       framesDecoded: 1_000,
     };
     const afterExcursion: LagSample = {
       jitterBufferDelaySeconds: 10 + 10, // 50 more frames at 200 ms
       jitterBufferEmittedCount: 1_050,
-      processingDelaySeconds: 0,
+      processingDelaySeconds: 10 + 10,
       framesDecoded: 1_050,
     };
 
@@ -213,7 +240,7 @@ describe('bufferDelayBetween', () => {
     const current = sample({
       jitterBufferDelaySeconds: 1 + 0.5, // 500 ms over 50 frames = 10 ms/frame
       jitterBufferEmittedCount: 150,
-      processingDelaySeconds: 0.5 + 0.1, // 100 ms over 50 frames = 2 ms/frame
+      processingDelaySeconds: 0.5 + 0.6, // 12 ms/frame: that wait plus 2 ms of decoding
       framesDecoded: 150,
     });
 

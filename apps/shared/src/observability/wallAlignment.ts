@@ -168,7 +168,8 @@ export function lagBetween(previous: LagSample, current: LagSample): number | nu
   const processingSeconds = current.processingDelaySeconds - previous.processingDelaySeconds;
   if (bufferSeconds < 0 || processingSeconds < 0) return null;
 
-  return (bufferSeconds / emitted) * 1000 + (processingSeconds / decoded) * 1000;
+  // Processing delay runs from a frame's first packet to its decoding, so it already contains the buffer.
+  return (processingSeconds / decoded) * 1000;
 }
 
 /**
@@ -177,11 +178,10 @@ export function lagBetween(previous: LagSample, current: LagSample): number | nu
  *
  * <p>
  * <b>This is the presentation-buffer leg, and it is not {@link lagBetween}.</b>
- * `lagBetween` adds processing delay because the controller has to equalise the
- * whole of what makes a tile late. But processing delay is <em>already</em> the
- * decode leg — `decodeElapsedBetween` records it as `receive_to_decoded` — so
- * reporting the combined figure against the 200 ms presentation budget would
- * charge one leg for another leg's time.
+ * `lagBetween` also covers assembling and decoding a frame, because the
+ * controller has to equalise the whole of what makes a tile late. Reporting that
+ * figure against the 200 ms presentation budget would charge one leg for another
+ * leg's time.
  * </p>
  *
  * <p>
