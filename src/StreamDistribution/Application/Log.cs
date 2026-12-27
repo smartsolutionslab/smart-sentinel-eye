@@ -23,8 +23,8 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Provision attempt failed for camera {Camera}: {Code} {Message}.")]
     public static partial void ProvisionAttemptFailed(this ILogger logger, CameraIdentifier camera, string code, string message);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Camera {Camera} address changed but has no provisioned stream; nothing to re-point.")]
-    public static partial void NoStreamToRepoint(this ILogger logger, CameraIdentifier camera);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Camera {Camera} address changed before its stream existed; provisioned the stream at the new address.")]
+    public static partial void ProvisionedByEarlyRepoint(this ILogger logger, CameraIdentifier camera);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Camera {Camera} address changed but its stream is retired; not re-pointed.")]
     public static partial void SkippedRepointOfRetiredStream(this ILogger logger, CameraIdentifier camera);
@@ -60,6 +60,12 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Camera {Camera} was retired but has no provisioned stream; nothing to retire.")]
     public static partial void NoStreamToRetire(this ILogger logger, CameraIdentifier camera);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Camera {Camera} was retired before its stream existed; recording the stream as retired.")]
+    public static partial void RecordedEarlyRetirement(this ILogger logger, CameraIdentifier camera);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Camera {Camera} was retired before its stream existed and its address is refused here; a later registration at another address would still start a stream.")]
+    public static partial void EarlyRetirementNotRecorded(this ILogger logger, CameraIdentifier camera);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "MediaMTX path removal failed for camera {Camera}; the stream is already retired.")]
     public static partial void PathRemovalFailed(this ILogger logger, Exception exception, CameraIdentifier camera);

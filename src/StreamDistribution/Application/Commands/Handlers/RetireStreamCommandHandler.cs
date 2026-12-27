@@ -21,14 +21,14 @@ public sealed class RetireStreamCommandHandler(
         var camera = command.Camera;
 
         var existing = await streams.GetByCameraAsync(camera, cancellationToken);
+        var retirable = existing.HasValue ? existing : ProvisionForRetirement(command);
 
-        if (!existing.HasValue)
+        if (!retirable.HasValue)
         {
-            logger.NoStreamToRetire(camera);
             return Success(Option<StreamIdentifier>.None);
         }
 
-        var stream = existing.Value;
+        var stream = retirable.Value;
 
         stream.Retire(clock);
 
@@ -56,5 +56,34 @@ public sealed class RetireStreamCommandHandler(
         logger.RetiredStream(stream.Id, camera, stream.Path);
 
         return Success(Option<StreamIdentifier>.Some(stream.Id));
+    }
+
+    // ADR-0208: the row is what stops a registration still on its way from going live.
+    private Option<Stream> ProvisionForRetirement(RetireStreamCommand command)
+    {
+        var (camera, fab, rtspSourceUrl, retiredBy) = command;
+
+        if (!rtspSourceUrl.HasValue)
+        {
+            logger.NoStreamToRetire(camera);
+            return Option<Stream>.None;
+        }
+
+        StreamSourceUrl sourceUrl;
+        try
+        {
+            sourceUrl = StreamSourceUrl.From(rtspSourceUrl.Value);
+        }
+        catch (ArgumentException)
+        {
+            logger.EarlyRetirementNotRecorded(camera);
+            return Option<Stream>.None;
+        }
+
+        var stream = Stream.Provision(fab, camera, sourceUrl, retiredBy, clock);
+        streams.Add(stream);
+        logger.RecordedEarlyRetirement(camera);
+
+        return Option<Stream>.Some(stream);
     }
 }

@@ -83,11 +83,11 @@ AuditObservability handles all 26 through one class with one overload per event
 | Event | Published by | Consumed by | Audited |
 |---|---|---|---|
 | `AuditChunkArchivedV1` | AuditObservability (`src/AuditObservability/Application/Retention/AuditRetentionHostedService.cs:232`) | none | yes |
-| `CameraAddressChangedV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraAddressChangedDomainEventHandler.cs:27`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:27`) | yes |
+| `CameraAddressChangedV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraAddressChangedDomainEventHandler.cs:27`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraAddressChangedIntegrationEventHandler.cs:25`) | yes |
 | `CameraAddressReadV1` | CameraCatalog (`src/CameraCatalog/Application/Queries/Handlers/GetCameraAddressQueryHandler.cs:53`) | none | yes |
 | `CameraRegisteredV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRegisteredDomainEventHandler.cs:19`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraRegisteredIntegrationEventHandler.cs:21`)<br/>ScenarioSimulator (`src/ScenarioSimulator/EventHandlers/CameraRegisteredSimHandler.cs:33`) | yes |
 | `CameraRenamedV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRenamedDomainEventHandler.cs:26`) | none | yes |
-| `CameraRetiredV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRetiredDomainEventHandler.cs:26`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:31`) | yes |
+| `CameraRetiredV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRetiredDomainEventHandler.cs:26`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:26`) | yes |
 | `DeviceRegisteredV1` | Identity (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:42`) | none | yes |
 | `FabEventIngestedV1` | EventIngestion (`src/EventIngestion/Application/EventHandlers/EventIngestedDomainEventHandler.cs:48`) | Automation (`src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:41`) | yes |
 | `KioskEnrolledV1` | Identity (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:58`) | none | yes |
