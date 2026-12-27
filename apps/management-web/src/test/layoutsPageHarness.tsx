@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import type { Layout, ListLayoutsResponse } from '@smart-sentinel-eye/shared/api/layouts.api';
+import type { Layout, ListedLayout, ListLayoutsResponse } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { store } from '../app/store';
 
 // Import this module FIRST in a test file: its `vi.mock` calls only reach modules loaded after it, and
@@ -114,7 +114,7 @@ export function chain(overrides: Partial<Layout> = {}): Layout {
   };
 }
 
-export function response(chains: Layout[]): ListLayoutsResponse {
+export function response(chains: ListedLayout[]): ListLayoutsResponse {
   return { chains, published: [] };
 }
 

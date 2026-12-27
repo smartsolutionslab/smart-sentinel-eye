@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type {
-  Layout,
-  LayoutRevision,
+  ListedLayout,
+  ListedLayoutRevision,
   LayoutRevisionState,
   LayoutTile,
 } from '@smart-sentinel-eye/shared/api/layouts.api';
@@ -17,7 +17,7 @@ function tile(overlayIdentifier: string | null, row = 0): LayoutTile {
   return { cameraIdentifier: 'cam', overlayIdentifier, row, col: 0, rowSpan: 1, colSpan: 1 };
 }
 
-function revision(state: LayoutRevisionState, tiles: LayoutTile[], number = 1): LayoutRevision {
+function revision(state: LayoutRevisionState, tiles: LayoutTile[] | null, number = 1): ListedLayoutRevision {
   return {
     revisionIdentifier: `rev-${number}-${state}`,
     revisionNumber: number,
@@ -32,7 +32,7 @@ function revision(state: LayoutRevisionState, tiles: LayoutTile[], number = 1): 
   };
 }
 
-function layout(layoutIdentifier: string, revisions: LayoutRevision[]): Layout {
+function layout(layoutIdentifier: string, revisions: ListedLayoutRevision[]): ListedLayout {
   return {
     layoutIdentifier,
     version: 1,
@@ -48,7 +48,7 @@ function cell(overlayIdentifier: string, row = 0): DesignerCell {
   return { cameraIdentifier: 'cam', overlayIdentifier, row, col: 0, rowSpan: 1, colSpan: 1 };
 }
 
-let chains: Layout[] = [];
+let chains: ListedLayout[] = [];
 let listState: { isLoading: boolean; isError: boolean } = { isLoading: false, isError: false };
 
 vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => {
@@ -84,6 +84,31 @@ describe('useOverlayUsage — how many tiles use an overlay', () => {
     );
 
     expect(result.current.count).toBe(2);
+  });
+
+  it('counts past a superseded revision whose tiles were not sent', () => {
+    chains = [layout(SECOND_LAYOUT, [revision('Archived', null, 1), revision('Published', [tile(OVERLAY)], 2)])];
+
+    const { result } = renderHook(() =>
+      useOverlayUsage({ overlayIdentifier: OVERLAY, layoutIdentifier: undefined, cells: [] }),
+    );
+
+    expect(result.current).toEqual({ count: 1, failed: false });
+  });
+
+  it('gives no count rather than a low one when an open revision of another layout came without tiles', () => {
+    chains = [
+      layout(SECOND_LAYOUT, [revision('Published', [tile(OVERLAY)], 1), revision('Draft', null, 2)]),
+      layout(OPEN_LAYOUT, [revision('Draft', null)]),
+    ];
+    const usage = (layoutIdentifier: string) =>
+      renderHook(() => useOverlayUsage({ overlayIdentifier: OVERLAY, layoutIdentifier, cells: [cell(OVERLAY)] })).result
+        .current;
+
+    expect(usage(OPEN_LAYOUT)).toEqual({ count: null, failed: true });
+
+    chains = [layout(OPEN_LAYOUT, [revision('Draft', null)])];
+    expect(usage(OPEN_LAYOUT)).toEqual({ count: 1, failed: false });
   });
 
   it('replaces the open layout’s saved tiles with the designer’s unsaved cells', () => {

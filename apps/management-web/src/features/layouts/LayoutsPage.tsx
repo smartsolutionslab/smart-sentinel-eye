@@ -5,9 +5,10 @@ import {
   useListLayoutsQuery,
   usePublishRevisionMutation,
   useRevertRevisionMutation,
-  type Layout,
   type LayoutRevision,
   type LayoutRevisionState,
+  type ListedLayout,
+  type ListedLayoutRevision,
 } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { revisionSummary } from '@smart-sentinel-eye/shared/format/revisionSummary';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
@@ -90,7 +91,7 @@ export function LayoutsPage() {
   // stranded chain (ADR-0121). The server picks the same revision by the same
   // rule; this only decides what the designer opens with. The parameter was
   // called `published` before, which was never quite what the call site passed.
-  const onEdit = async (chain: Layout, baseline: LayoutRevision) => {
+  const onEdit = async (chain: ListedLayout, baseline: LayoutRevision) => {
     const result = await branchDraft({ layoutIdentifier: chain.layoutIdentifier, version: chain.version });
     if ('error' in result) return;
     setEditTarget({
@@ -102,7 +103,7 @@ export function LayoutsPage() {
     });
   };
 
-  const onEditDraft = (chain: Layout, draft: LayoutRevision) =>
+  const onEditDraft = (chain: ListedLayout, draft: LayoutRevision) =>
     setEditTarget({
       layoutIdentifier: chain.layoutIdentifier,
       revisionNumber: draft.revisionNumber,
@@ -142,6 +143,7 @@ export function LayoutsPage() {
           // button that archived a draft while promising the wall was going
           // out of service.
           const { live, draft, newest, summarised, fullyArchived } = chainView(chain.revisions);
+          const baseline = live ?? newest;
 
           // Discard draft, Revert and Archive move behind one "More actions"
           // trigger per row. Publish, Edit draft and Edit (new draft) stay
@@ -201,9 +203,7 @@ export function LayoutsPage() {
               name={chain.name}
               nameRef={rowNameRef(chain.layoutIdentifier)}
               summary={revisionSummary(live, draft, summarised)}
-              detail={
-                summarised !== undefined && <p className="mt-1 text-xs text-fg-muted">{tileSummary(summarised)}</p>
-              }
+              detail={hasTiles(summarised) && <p className="mt-1 text-xs text-fg-muted">{tileSummary(summarised)}</p>}
             >
               {draft !== undefined && (
                 <Button
@@ -227,7 +227,11 @@ export function LayoutsPage() {
               )}
               {draft !== undefined && (
                 // Native: it sends nothing, so it is never the control in flight (ADR-0151).
-                <Button variant="secondary" disabled={disabled} onClick={() => onEditDraft(chain, draft)}>
+                <Button
+                  variant="secondary"
+                  disabled={disabled || !hasTiles(draft)}
+                  onClick={() => hasTiles(draft) && onEditDraft(chain, draft)}
+                >
                   Edit draft
                 </Button>
               )}
@@ -240,13 +244,10 @@ export function LayoutsPage() {
               {(live !== undefined || fullyArchived) && (
                 <Button
                   variant="secondary"
-                  unavailable={disabled}
+                  unavailable={disabled || !hasTiles(baseline)}
                   onClick={() => {
-                    if (disabled) return;
-                    const baseline = live ?? newest;
-                    if (baseline !== undefined) {
-                      void onEdit(chain, baseline);
-                    }
+                    if (disabled || !hasTiles(baseline)) return;
+                    void onEdit(chain, baseline);
                   }}
                 >
                   Edit (new draft)
@@ -294,6 +295,10 @@ export function LayoutsPage() {
 
 function revisionOf({ chain, revisionNumber, version }: RevisionTarget) {
   return { layoutIdentifier: chain, revisionNumber, version };
+}
+
+function hasTiles(revision: ListedLayoutRevision | undefined): revision is LayoutRevision {
+  return revision !== undefined && revision.tiles !== null;
 }
 
 // Row summary (T023): the tile count + grid shape replaces the old single

@@ -25,14 +25,19 @@ export function useOverlayUsage({ overlayIdentifier, layoutIdentifier, cells }: 
   ).length;
   // A draft usually repeats the published revision's tiles, so a layout counts by its fullest open
   // revision rather than by both.
-  const elsewhere = data.chains
+  const openTilesElsewhere = data.chains
     .filter((layout) => layout.layoutIdentifier !== layoutIdentifier)
     .map((layout) =>
+      layout.revisions.filter((revision) => revision.state !== 'Archived').map((revision) => revision.tiles),
+    );
+  // Tiles that were not sent would make the count too low without saying so.
+  if (openTilesElsewhere.flat().includes(null)) return { count: null, failed: true };
+
+  const elsewhere = openTilesElsewhere
+    .map((revisions) =>
       Math.max(
         0,
-        ...layout.revisions
-          .filter((revision) => revision.state !== 'Archived')
-          .map((revision) => revision.tiles.filter((tile) => tile.overlayIdentifier === overlayIdentifier).length),
+        ...revisions.map((tiles) => tiles?.filter((tile) => tile.overlayIdentifier === overlayIdentifier).length ?? 0),
       ),
     )
     .reduce((sum, count) => sum + count, 0);

@@ -53,6 +53,11 @@ export interface Layout {
   revisions: LayoutRevision[];
 }
 
+/** `tiles` is null when it was not sent: archived and not the newest of its chain. `getLayout` has it. */
+export type ListedLayoutRevision = Omit<LayoutRevision, 'tiles'> & { tiles: LayoutTile[] | null };
+
+export type ListedLayout = Omit<Layout, 'revisions'> & { revisions: ListedLayoutRevision[] };
+
 export interface PublishedLayout {
   layoutIdentifier: string;
   name: string;
@@ -64,7 +69,7 @@ export interface PublishedLayout {
 }
 
 export interface ListLayoutsResponse {
-  chains: Layout[];
+  chains: ListedLayout[];
   published: PublishedLayout[];
 }
 
