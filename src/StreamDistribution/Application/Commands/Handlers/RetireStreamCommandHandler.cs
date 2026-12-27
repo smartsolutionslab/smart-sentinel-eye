@@ -41,6 +41,11 @@ public sealed class RetireStreamCommandHandler(
         // retired at all.
         await streams.SaveAsync(cancellationToken);
 
+        if (!existing.HasValue)
+        {
+            logger.RecordedEarlyRetirement(camera);
+        }
+
         try
         {
             await rtsp.RemovePathAsync(stream.Path, cancellationToken);
@@ -82,7 +87,6 @@ public sealed class RetireStreamCommandHandler(
 
         var stream = Stream.Provision(fab, camera, sourceUrl, retiredBy, clock);
         streams.Add(stream);
-        logger.RecordedEarlyRetirement(camera);
 
         return Option<Stream>.Some(stream);
     }
