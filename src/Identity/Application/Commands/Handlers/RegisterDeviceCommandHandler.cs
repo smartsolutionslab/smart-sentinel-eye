@@ -71,7 +71,7 @@ public sealed class RegisterDeviceCommandHandler(
             return Failure(RegisterDeviceFailures.InvalidDeviceIdentifier("must not be empty."));
         }
 
-        if (!IsHyphenSeparatedAlphanumeric(deviceIdentifier))
+        if (!ClientNameShape.IsHyphenSeparatedAlphanumeric(deviceIdentifier))
         {
             return Failure(RegisterDeviceFailures.InvalidDeviceIdentifier(
                 "each hyphen-separated segment must be one or more letters or digits."));
@@ -123,7 +123,4 @@ public sealed class RegisterDeviceCommandHandler(
 
         return registered;
     }
-
-    private static bool IsHyphenSeparatedAlphanumeric(string deviceIdentifier) =>
-        deviceIdentifier.Split('-').All(segment => segment.Length > 0 && segment.All(char.IsLetterOrDigit));
 }
