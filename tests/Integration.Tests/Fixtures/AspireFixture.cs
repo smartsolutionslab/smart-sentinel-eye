@@ -2,11 +2,13 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Text;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Polly.Timeout;
+using SmartSentinelEye.Integration.Tests.Builders.Identity;
 
 namespace SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -499,6 +501,8 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
             // that lost this race on the Linux runner, timing out ~9 tests while
             // passing on Windows dev boxes.
             await WaitForServiceHealthAsync("overlay-designer", cts.Token).ConfigureAwait(false);
+
+            await WarmIdentityClientCreationAsync(cts.Token).ConfigureAwait(false);
 
             // Every wait returned. That is not the same as every resource being
             // alive: DCP publishes `Running` when a process launches, so a
@@ -1648,6 +1652,30 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
             "MediaMTX /v3/paths/list was not reachable after 60 attempts.",
             App.ResourceNotifications,
             ProbeSnapshotWindow).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The first client Identity creates is much slower than every later one, and the
+    /// tests' clients give a <c>POST</c> one ten-second attempt (ADR-0143). The answer is
+    /// not checked: whether creating works is for the tests to judge.
+    /// </summary>
+    private async Task WarmIdentityClientCreationAsync(CancellationToken cancellationToken)
+    {
+        // Not from the factory, whose handler would cap the call at those ten seconds.
+        using HttpClient identity = new()
+        {
+            BaseAddress = App.GetEndpoint("identity", "http"),
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+        var token = await GetAdminAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+        using HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/warm-up-{Guid.NewGuid():N}/rotate")
+        {
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId("munich").Build()),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.TryAddWithoutValidation("If-None-Match", "*");
+
+        using var response = await identity.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task WaitForServiceHealthAsync(string resourceName, CancellationToken cancellationToken)
