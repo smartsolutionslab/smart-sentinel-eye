@@ -109,4 +109,12 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Debug,
         Message = "Refused a token for '{ClientId}': its client was disabled after the token was minted (ADR-0160).")]
     public static partial void TokenRefusedAsRevoked(this ILogger logger, string clientId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Built {Count} handler chain(s) at start-up in {ElapsedMilliseconds} ms.")]
+    public static partial void HandlerChainsBuiltAtStartup(this ILogger logger, int count, long elapsedMilliseconds);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The handler chain for {MessageType} was not built at start-up; its first message builds it.")]
+    public static partial void HandlerChainNotBuiltAtStartup(this ILogger logger, Exception exception, string messageType);
 }

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.LayoutComposition.Application;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
+using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.LayoutComposition;
 using Wolverine;
@@ -19,7 +20,6 @@ namespace SmartSentinelEye.LayoutComposition.Infrastructure.Tests;
 /// </summary>
 public class LayoutRelayWarmUpTests
 {
-    private const string WarmUpTypeName = "SmartSentinelEye.LayoutComposition.Infrastructure.LayoutRelayWarmUpHostedService";
     private const string GraphCategory = "Wolverine.Runtime.Handlers.HandlerGraph";
 
     private static readonly DateTimeOffset Moment =
@@ -57,17 +57,6 @@ public class LayoutRelayWarmUpTests
         relay.RelayChainsBuilt().ShouldBe(2, "the first frames built a chain on the request path");
     }
 
-    [Fact]
-    public async Task A_warm_up_that_starts_before_wolverine_fails_the_start_naming_the_type()
-    {
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(async () =>
-        {
-            await using var relay = await Relay.StartAsync(warmUpBeforeWolverine: true);
-        });
-
-        thrown.Message.ShouldContain("LayoutRevisionPublishedV2");
-    }
-
     private static EventMetadata MetadataFor(string fab) =>
         new(Guid.CreateVersion7(), Moment, fab, null);
 
@@ -85,7 +74,7 @@ public class LayoutRelayWarmUpTests
 
         public RecordingBroadcaster Broadcaster { get; }
 
-        public static async Task<Relay> StartAsync(bool warmUpBeforeWolverine = false)
+        public static async Task<Relay> StartAsync()
         {
             RecordingBroadcaster broadcaster = new();
             LogSink logs = new();
@@ -93,24 +82,13 @@ public class LayoutRelayWarmUpTests
             builder.Logging.AddProvider(logs);
             builder.Logging.AddFilter(GraphCategory, LogLevel.Debug);
             builder.Services.AddSingleton<ILayoutLifecycleBroadcaster>(broadcaster);
-            var warmUp = typeof(LayoutCompositionInfrastructureModule).Assembly.GetType(WarmUpTypeName);
-            warmUp.ShouldNotBeNull("nothing builds the layout relay chains at start-up");
-            if (warmUpBeforeWolverine)
-            {
-                builder.Services.AddSingleton(typeof(IHostedService), warmUp);
-            }
-
             builder.UseWolverine(options =>
             {
                 options.Discovery.IncludeAssembly(typeof(Application.Queries.GetWallQuery).Assembly);
                 options.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
                 options.StubAllExternalTransports();
             });
-
-            if (!warmUpBeforeWolverine)
-            {
-                builder.Services.AddSingleton(typeof(IHostedService), warmUp);
-            }
+            builder.Services.AddHostedService<HandlerChainWarmUpHostedService>();
 
             var host = builder.Build();
             await host.StartAsync();

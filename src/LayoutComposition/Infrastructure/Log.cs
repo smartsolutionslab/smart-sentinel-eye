@@ -35,9 +35,6 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "SignalR broadcast for WallSceneChanged({Wall}, v{SceneVersion}) failed; reconcile-on-reconnect will recover.")]
     public static partial void WallSceneChangedBroadcastFailed(this ILogger logger, Exception exception, WallIdentifier wall, SceneVersion sceneVersion);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Built the {MessageType} relay handler at start-up in {ElapsedMilliseconds} ms.")]
-    public static partial void RelayHandlerBuiltAtStartup(this ILogger logger, string messageType, long elapsedMilliseconds);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "CameraCatalog gave no answer about the cameras in fab {Fab}; the layout is not saved.")]
     public static partial void CameraCatalogGaveNoAnswer(this ILogger logger, Exception exception, FabIdentifier fab);
 }
