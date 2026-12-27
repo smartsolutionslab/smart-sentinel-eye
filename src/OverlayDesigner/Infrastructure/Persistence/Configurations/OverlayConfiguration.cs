@@ -256,6 +256,11 @@ public sealed class OverlayConfiguration : IEntityTypeConfiguration<Overlay>
             .HasConversion(v => v!.Value, value => ArchivedAt.From(value))
             .IsRequired(false);
 
+        revisions.Property(revision => revision.Publication)
+            .HasColumnName("publication")
+            .HasConversion(v => v!.Value.Value, value => PublicationNumber.From(value))
+            .IsRequired(false);
+
         revisions.HasIndex("overlay_id", nameof(Revision.Number))
             .HasDatabaseName("ux_overlay_revisions_number")
             .IsUnique();

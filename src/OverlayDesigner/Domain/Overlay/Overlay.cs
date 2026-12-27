@@ -165,14 +165,15 @@ public sealed class Overlay : AggregateRoot<OverlayIdentifier>
         var prior = CurrentPublishedOrNull();
         var now = clock.UtcNow;
 
-        target.Publish(now);
+        var publication = NextPublication();
+        target.Publish(now, publication);
         if (prior is not null && prior.Number != number)
         {
             prior.Archive(now);
-            Raise(new OverlayRevisionArchivedDomainEvent(Id, prior.Number, now, by));
+            Raise(new OverlayRevisionArchivedDomainEvent(Id, prior.Number, now, by, prior.Publication));
         }
         Raise(new OverlayRevisionPublishedDomainEvent(
-            Id, number, Name, target.Elements, now, by));
+            Id, number, Name, target.Elements, now, by, publication));
         RecomputeArchival(now);
     }
 
@@ -187,7 +188,7 @@ public sealed class Overlay : AggregateRoot<OverlayIdentifier>
         var now = clock.UtcNow;
         var target = RequireRevision(number);
         target.Revert();
-        Raise(new OverlayRevisionArchivedDomainEvent(Id, number, now, by));
+        Raise(new OverlayRevisionArchivedDomainEvent(Id, number, now, by, target.Publication));
         RecomputeArchival(now);
     }
 
@@ -213,7 +214,7 @@ public sealed class Overlay : AggregateRoot<OverlayIdentifier>
         target.Archive(now);
         if (wasObservable)
         {
-            Raise(new OverlayRevisionArchivedDomainEvent(Id, number, now, by));
+            Raise(new OverlayRevisionArchivedDomainEvent(Id, number, now, by, target.Publication));
         }
 
         RecomputeArchival(now);
@@ -271,6 +272,11 @@ public sealed class Overlay : AggregateRoot<OverlayIdentifier>
         revisions.All(revision => revision.State == OverlayRevisionState.Archived)
             ? revisions.MaxBy(revision => revision.Number.Value)
             : null;
+
+    private PublicationNumber NextPublication() =>
+        revisions.Max(revision => revision.Publication?.Value) is { } latest
+            ? PublicationNumber.From(latest).Next()
+            : PublicationNumber.One;
 
     private OverlayRevisionNumber MaxRevisionNumber() =>
         OverlayRevisionNumber.From(revisions.Max(revision => revision.Number.Value));

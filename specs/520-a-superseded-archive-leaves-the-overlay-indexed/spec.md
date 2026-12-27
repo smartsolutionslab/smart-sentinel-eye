@@ -6,6 +6,9 @@
 
 **Status**: Ready for plan. No `[NEEDS CLARIFICATION]` markers remain. Assumptions are marked **A1–A4**; accepted residual risks
 **R1–R3**.
+[amended 2026-12-27, owner decision, issue 3424] R1–R3 are closed. Each publication of a chain carries its own number,
+which never repeats (`Publication` on both events and on the published listing); the index orders by it instead of by
+the revision number. FR-001 to FR-003, FR-005 and A2 read accordingly: "revision" there is now the publication.
 
 **Issue**: #3317. **Lane**: autonomous (ADR-0144), `agent:ready`.
 

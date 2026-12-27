@@ -80,7 +80,7 @@ public class VariableArchivedDomainEventHandlerTests
         repo.Add(shift);
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, ["{{shift}} - OEE: {{oeeLine1}}%"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["{{shift}} - OEE: {{oeeLine1}}%"]);
 
         VariableArchivedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),
@@ -117,7 +117,7 @@ public class VariableArchivedDomainEventHandlerTests
         repo.Add(shift);
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, ["{{shift}}-{{target}}"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["{{shift}}-{{target}}"]);
 
         VariableArchivedDomainEventHandler handler = new(
             bus, index, new FakeOverlayTextVersions(), repo, new Resolver(),
@@ -178,8 +178,8 @@ public class VariableArchivedDomainEventHandlerTests
 
         var overlayA = Guid.CreateVersion7();
         var overlayB = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlayA, 1, ["A: {{oeeLine1}}%"]);
-        index.UpsertOverlayReferences(overlayB, 1, ["B: {{oeeLine1}}%"]);
+        index.TryUpsertOverlayReferences(overlayA, 1, ["A: {{oeeLine1}}%"]);
+        index.TryUpsertOverlayReferences(overlayB, 1, ["B: {{oeeLine1}}%"]);
 
         VariableArchivedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),
@@ -225,7 +225,7 @@ public class VariableArchivedDomainEventHandlerTests
         repo.Add(redefinedShift);
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, ["{{shift}} / {{oee}}"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["{{shift}} / {{oee}}"]);
 
         VariableArchivedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),
@@ -270,7 +270,7 @@ public class VariableArchivedDomainEventHandlerTests
         repo.Add(oee);
 
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oee}}%"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["OEE: {{oee}}%"]);
 
         VariableArchivedDomainEventHandler handler = new(
             bus, index, versions, repo, new Resolver(),

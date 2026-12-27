@@ -20,7 +20,7 @@ public class OverlayRevisionArchivedV1HandlerTests
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, ["OEE: {{oee}}%"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["OEE: {{oee}}%"]);
         index.LookupOverlays("oee").ShouldHaveSingleItem();
 
         OverlayRevisionArchivedV1Handler handler = new(

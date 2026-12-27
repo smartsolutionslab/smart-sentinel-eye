@@ -91,6 +91,7 @@ public class OverlayDesignerModelCharacterisationTests
         "  constructor ()",
         "  archived_at [ArchivedAt]: timestamp with time zone; ArchivedAt; null; column null; converted to DateTimeOffset",
         "  overlay_id [overlay_id]: uuid; OverlayIdentifier; not null; column not null; converted to Guid; shadow",
+        "  publication [Publication]: integer; PublicationNumber?; null; column null; converted to Int32",
         "  published_at [PublishedAt]: timestamp with time zone; PublishedAt; null; column null; converted to DateTimeOffset",
         "  revision_id [Id]: uuid; OverlayRevisionIdentifier; not null; column not null; converted to Guid",
         "  revision_number [Number]: integer; OverlayRevisionNumber; not null; column not null; converted to Int32",

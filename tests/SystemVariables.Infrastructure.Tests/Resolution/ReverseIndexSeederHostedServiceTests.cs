@@ -48,6 +48,7 @@ public class ReverseIndexSeederHostedServiceTests
               "overlayIdentifier": "{{Overlay}}",
               "name": "Line 1 OEE",
               "revisionNumber": 3,
+              "publication": 5,
               "elements": [
                 { "kind": "Text", "color": "#FFFFFFD9", "text": "{{LabelText}}" },
                 { "kind": "Text", "color": "#FFFFFFD9", "text": "{{SecondLabelText}}" }
@@ -59,7 +60,7 @@ public class ReverseIndexSeederHostedServiceTests
         """;
 
     [Fact]
-    public async Task The_seed_records_the_listed_revision_so_an_older_archive_does_not_remove_the_overlay()
+    public async Task The_seed_records_the_listed_publication_so_an_older_archive_does_not_remove_the_overlay()
     {
         InMemoryReverseIndex index = new();
         var harness = SeederHarness.Create(new(ScriptedOverlayDesigner.Respond(HttpStatusCode.OK, PublishedListing)), index);
@@ -67,7 +68,7 @@ public class ReverseIndexSeederHostedServiceTests
         await SeederHarness.WaitForFirstLogAsync(harness.Logger);
         await harness.StopAsync();
 
-        index.TryRemoveOverlay(Overlay, 2).ShouldBeFalse();
+        index.TryRemoveOverlay(Overlay, 4).ShouldBeFalse();
         index.LookupLabelTexts(Overlay).ShouldNotBeNull();
     }
 
@@ -743,7 +744,7 @@ public class ReverseIndexSeederHostedServiceTests
         InMemoryReverseIndex index = new();
         ScriptedOverlayDesigner transport = new(
             ScriptedOverlayDesigner.RespondAfter(
-                () => index.UpsertOverlayReferences(FirstOverlay, 1, ["T4 {{alpha}}"]),
+                () => index.TryUpsertOverlayReferences(FirstOverlay, 1, ["T4 {{alpha}}"]),
                 HttpStatusCode.OK,
                 Listing((FirstOverlay, "T3 {{alpha}}"))));
         var harness = SeederHarness.Create(transport, index);

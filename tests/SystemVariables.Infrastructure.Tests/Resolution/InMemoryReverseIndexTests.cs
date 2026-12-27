@@ -32,7 +32,7 @@ public class InMemoryReverseIndexTests
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(overlay, 1, [Label("oeeLine1", "cycleTime")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("oeeLine1", "cycleTime")]);
 
         index.LookupOverlays("oeeLine1").ShouldBe([overlay]);
         index.LookupOverlays("cycleTime").ShouldBe([overlay]);
@@ -53,8 +53,8 @@ public class InMemoryReverseIndexTests
         var first = Guid.CreateVersion7();
         var second = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(first, 1, [Label("oeeLine1")]);
-        index.UpsertOverlayReferences(second, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(first, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(second, 1, [Label("oeeLine1")]);
 
         index.LookupOverlays("oeeLine1").ShouldBe([first, second], ignoreOrder: true);
     }
@@ -71,8 +71,8 @@ public class InMemoryReverseIndexTests
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(overlay, 1, [Label("oeeLine1")]);
-        index.UpsertOverlayReferences(overlay, 1, [Label("cycleTime")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("cycleTime")]);
 
         index.LookupOverlays("oeeLine1").ShouldBeEmpty();
         index.LookupOverlays("cycleTime").ShouldBe([overlay]);
@@ -84,8 +84,8 @@ public class InMemoryReverseIndexTests
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(overlay, 1, [Label("oeeLine1")]);
-        index.UpsertOverlayReferences(overlay, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("oeeLine1")]);
 
         index.LookupOverlays("oeeLine1").Count.ShouldBe(1);
     }
@@ -97,9 +97,9 @@ public class InMemoryReverseIndexTests
         var kept = Guid.CreateVersion7();
         var changed = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(kept, 1, [Label("oeeLine1")]);
-        index.UpsertOverlayReferences(changed, 1, [Label("oeeLine1")]);
-        index.UpsertOverlayReferences(changed, 1, [Label("cycleTime")]);
+        index.TryUpsertOverlayReferences(kept, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(changed, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(changed, 1, [Label("cycleTime")]);
 
         index.LookupOverlays("oeeLine1").ShouldBe([kept]);
     }
@@ -111,7 +111,7 @@ public class InMemoryReverseIndexTests
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, [Label("oeeLine1", "cycleTime")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("oeeLine1", "cycleTime")]);
 
         index.TryRemoveOverlay(overlay, 1);
 
@@ -126,7 +126,7 @@ public class InMemoryReverseIndexTests
     {
         InMemoryReverseIndex index = new();
         var present = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(present, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(present, 1, [Label("oeeLine1")]);
 
         index.TryRemoveOverlay(Guid.CreateVersion7(), 1);
 
@@ -141,8 +141,8 @@ public class InMemoryReverseIndexTests
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(overlay, 1, ["first {{oeeLine1}}"]);
-        index.UpsertOverlayReferences(overlay, 1, ["second {{cycleTime}}"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["first {{oeeLine1}}"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["second {{cycleTime}}"]);
 
         index.LookupLabelTexts(overlay).ShouldHaveSingleItem().ShouldBe("second {{cycleTime}}");
     }
@@ -165,7 +165,7 @@ public class InMemoryReverseIndexTests
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(overlay, 1, ["Line 1", "OEE: {{oeeLine1}}%", "{{cycleTime}}s"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["Line 1", "OEE: {{oeeLine1}}%", "{{cycleTime}}s"]);
 
         var texts = index.LookupLabelTexts(overlay);
         texts!.Count.ShouldBe(3);
@@ -184,7 +184,7 @@ public class InMemoryReverseIndexTests
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
 
-        index.UpsertOverlayReferences(overlay, 1, ["no placeholders here"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["no placeholders here"]);
 
         index.AllOverlays().ShouldBe([overlay]);
         index.LookupLabelTexts(overlay).ShouldHaveSingleItem().ShouldBe("no placeholders here");
@@ -203,7 +203,7 @@ public class InMemoryReverseIndexTests
 
         await Task.WhenAll(overlays.Select(overlay => Task.Run(() =>
         {
-            index.UpsertOverlayReferences(overlay, 1, [Label("shared")]);
+            index.TryUpsertOverlayReferences(overlay, 1, [Label("shared")]);
             index.LookupOverlays("shared");
         })));
 
@@ -218,7 +218,7 @@ public class InMemoryReverseIndexTests
         Guid[] overlays = [.. Enumerable.Range(0, 40).Select(_ => Guid.CreateVersion7())];
         foreach (var overlay in overlays)
         {
-            index.UpsertOverlayReferences(overlay, 1, [Label("shared")]);
+            index.TryUpsertOverlayReferences(overlay, 1, [Label("shared")]);
         }
 
         await Task.WhenAll(overlays.Select(overlay => Task.Run(() =>
@@ -266,7 +266,7 @@ public class InMemoryReverseIndexTests
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, [Label("fromEvent")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("fromEvent")]);
 
         var applied = index.TrySeedOverlayReferences(overlay, [Label("fromListing")]);
 
@@ -283,7 +283,7 @@ public class InMemoryReverseIndexTests
         var overlay = Guid.CreateVersion7();
         index.TrySeedOverlayReferences(overlay, [Label("seeded")]).ShouldBeTrue();
 
-        index.UpsertOverlayReferences(overlay, 1, [Label("republished")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("republished")]);
 
         index.LookupLabelTexts(overlay).ShouldBe([Label("republished")]);
         index.LookupOverlays("seeded").ShouldBeEmpty();
@@ -304,11 +304,11 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
-    public void A_superseded_revisions_archive_does_not_remove_an_overlay_the_seed_loaded_at_a_later_one()
+    public void A_superseded_publications_archive_does_not_remove_an_overlay_the_seed_loaded_at_a_later_one()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 2).ShouldBeTrue();
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], publication: 2).ShouldBeTrue();
 
         index.TryRemoveOverlay(overlay, 1).ShouldBeFalse();
         index.LookupOverlays("seeded").ShouldBe([overlay]);
@@ -318,39 +318,39 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
-    public void A_superseded_revisions_archive_handled_before_the_seed_does_not_keep_the_later_revision_out()
+    public void A_superseded_publications_archive_handled_before_the_seed_does_not_keep_the_later_one_out()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
         index.TryRemoveOverlay(overlay, 1);
 
-        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 2).ShouldBeTrue();
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], publication: 2).ShouldBeTrue();
 
         index.LookupOverlays("seeded").ShouldBe([overlay]);
     }
 
     [Fact]
-    public void An_archive_handled_before_the_seed_keeps_the_revision_it_names_out()
+    public void An_archive_handled_before_the_seed_keeps_the_publication_it_names_out()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
         index.TryRemoveOverlay(overlay, 1);
         index.TryRemoveOverlay(overlay, 2);
 
-        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 2).ShouldBeFalse();
-        index.TrySeedOverlayReferences(overlay, [Label("seeded")], revisionNumber: 1).ShouldBeFalse();
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], publication: 2).ShouldBeFalse();
+        index.TrySeedOverlayReferences(overlay, [Label("seeded")], publication: 1).ShouldBeFalse();
 
         index.AllOverlays().ShouldBeEmpty();
     }
 
-    // ---- an archive names its revision ----
+    // ---- an archive names its publication ----
 
     [Fact]
-    public void An_archive_of_the_superseded_revision_after_the_new_publish_leaves_the_overlay_indexed()
+    public void An_archive_of_the_superseded_publication_after_the_new_publish_leaves_the_overlay_indexed()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 2, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(overlay, 2, [Label("oeeLine1")]);
 
         var removed = index.TryRemoveOverlay(overlay, 1);
 
@@ -360,13 +360,13 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
-    public void A_late_copy_of_an_archive_does_not_remove_the_revision_published_after_it()
+    public void A_late_copy_of_an_archive_does_not_remove_the_publication_after_it()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, [Label("first")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("first")]);
         index.TryRemoveOverlay(overlay, 1);
-        index.UpsertOverlayReferences(overlay, 2, [Label("second")]);
+        index.TryUpsertOverlayReferences(overlay, 2, [Label("second")]);
 
         index.TryRemoveOverlay(overlay, 1);
 
@@ -375,25 +375,11 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
-    public void An_archive_of_a_higher_revision_handled_after_a_lower_one_was_published_over_it_leaves_the_overlay_indexed()
+    public void An_archive_of_the_publication_the_index_holds_removes_the_overlay()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 3, [Label("three")]);
-        index.UpsertOverlayReferences(overlay, 1, [Label("one")]);
-
-        var removed = index.TryRemoveOverlay(overlay, 3);
-
-        index.LookupOverlays("one").ShouldBe([overlay]);
-        removed.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void An_archive_of_the_revision_the_index_holds_removes_the_overlay()
-    {
-        InMemoryReverseIndex index = new();
-        var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 2, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(overlay, 2, [Label("oeeLine1")]);
 
         var removed = index.TryRemoveOverlay(overlay, 2);
 
@@ -404,41 +390,12 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
-    public void An_archive_of_a_lower_revision_published_after_a_higher_one_removes_it()
-    {
-        InMemoryReverseIndex index = new();
-        var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 3, [Label("three")]);
-        index.UpsertOverlayReferences(overlay, 1, [Label("one")]);
-
-        index.TryRemoveOverlay(overlay, 1);
-
-        index.LookupLabelTexts(overlay).ShouldBeNull();
-        index.LookupOverlays("one").ShouldBeEmpty();
-        index.LookupOverlays("three").ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void A_lower_numbered_publish_after_the_archive_of_a_higher_one_is_indexed()
-    {
-        InMemoryReverseIndex index = new();
-        var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 3, [Label("three")]);
-        index.TryRemoveOverlay(overlay, 3);
-
-        index.UpsertOverlayReferences(overlay, 1, [Label("one")]);
-
-        index.LookupOverlays("one").ShouldBe([overlay]);
-        index.LookupLabelTexts(overlay).ShouldBe([Label("one")]);
-    }
-
-    [Fact]
     public void An_archive_of_an_overlay_the_index_does_not_hold_is_applied()
     {
         InMemoryReverseIndex index = new();
         var present = Guid.CreateVersion7();
         var absent = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(present, 1, [Label("oeeLine1")]);
+        index.TryUpsertOverlayReferences(present, 1, [Label("oeeLine1")]);
 
         var removed = index.TryRemoveOverlay(absent, 1);
 
@@ -447,13 +404,41 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
-    public void A_removal_forgets_the_recorded_revision()
+    public void A_later_archive_after_a_removal_is_applied()
     {
         InMemoryReverseIndex index = new();
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, [Label("oee")]);
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("oee")]);
         index.TryRemoveOverlay(overlay, 1).ShouldBeTrue();
 
         index.TryRemoveOverlay(overlay, 2).ShouldBeTrue();
+    }
+
+    // ---- messages sent before publications were numbered ----
+
+    [Fact]
+    public void Events_without_a_number_are_applied_in_the_order_they_arrive()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+
+        index.TryUpsertOverlayReferences(overlay, null, [Label("first")]).ShouldBeTrue();
+        index.TryRemoveOverlay(overlay, null).ShouldBeTrue();
+        index.TryUpsertOverlayReferences(overlay, null, [Label("second")]).ShouldBeTrue();
+
+        index.LookupOverlays("second").ShouldBe([overlay]);
+    }
+
+    [Fact]
+    public void Events_without_a_number_do_not_undo_a_numbered_publication()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("numbered")]);
+
+        index.TryUpsertOverlayReferences(overlay, null, [Label("old")]).ShouldBeFalse();
+        index.TryRemoveOverlay(overlay, null).ShouldBeFalse();
+
+        index.LookupOverlays("numbered").ShouldBe([overlay]);
     }
 }

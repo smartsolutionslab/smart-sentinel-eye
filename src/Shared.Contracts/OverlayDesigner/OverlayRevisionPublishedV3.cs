@@ -21,6 +21,13 @@ namespace SmartSentinelEye.Shared.Contracts.OverlayDesigner;
 /// chain was published. The full element payload is included so subscribers
 /// (kiosks via the LayoutLifecycle SignalR hub) can render without an
 /// extra fetch.
+///
+/// <para>
+/// <c>Publication</c> counts the chain's publications and never repeats, so it
+/// orders this event against the archives, which travel on another queue. A
+/// revision number cannot: a reverted revision is published again under the
+/// same one. Null only in a message sent before the field existed.
+/// </para>
 /// </summary>
 public sealed record OverlayRevisionPublishedV3(
     Guid Overlay,
@@ -29,7 +36,8 @@ public sealed record OverlayRevisionPublishedV3(
     IReadOnlyList<OverlayElementV3> Elements,
     DateTimeOffset PublishedAt,
     Guid PublishedBy,
-    EventMetadata Metadata) : IIntegrationEvent;
+    EventMetadata Metadata,
+    int? Publication = null) : IIntegrationEvent;
 
 /// <summary>
 /// A single element on the published revision, in paint order (spec 150

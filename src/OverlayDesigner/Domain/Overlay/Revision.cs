@@ -43,6 +43,12 @@ public sealed class Revision
 
     public PublishedAt? PublishedAt { get; private set; }
 
+    /// <summary>
+    /// The latest publication of this revision, null if it was never published.
+    /// Kept through a revert, so the chain does not hand the number out again.
+    /// </summary>
+    public PublicationNumber? Publication { get; private set; }
+
     public ArchivedAt? ArchivedAt { get; private set; }
 
     private Revision() { }
@@ -95,7 +101,7 @@ public sealed class Revision
         }
     }
 
-    internal void Publish(DateTimeOffset publishedAt)
+    internal void Publish(DateTimeOffset publishedAt, PublicationNumber publication)
     {
         if (State != OverlayRevisionState.Draft)
         {
@@ -104,6 +110,7 @@ public sealed class Revision
         }
         State = OverlayRevisionState.Published;
         PublishedAt = PublishedAt.From(publishedAt);
+        Publication = publication;
     }
 
     internal void Revert()

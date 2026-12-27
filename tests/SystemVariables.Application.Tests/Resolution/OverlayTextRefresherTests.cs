@@ -24,7 +24,7 @@ public class OverlayTextRefresherTests
     public async Task The_push_carries_the_values_stored_now_and_the_next_version()
     {
         var overlay = Guid.CreateVersion7();
-        index.UpsertOverlayReferences(overlay, 1, ["OEE {{oeeLine1}} of {{archived}}"]);
+        index.TryUpsertOverlayReferences(overlay, 1, ["OEE {{oeeLine1}} of {{archived}}"]);
         versions.Seed(overlay, FakeOverlayTextVersions.Floor + 3);
         variables.Add(new VariableBuilder()
             .Named("oeeLine1").OfType(VariableType.Number)

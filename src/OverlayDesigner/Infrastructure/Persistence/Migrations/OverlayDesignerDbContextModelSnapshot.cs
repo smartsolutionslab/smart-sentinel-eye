@@ -90,6 +90,10 @@ namespace SmartSentinelEye.OverlayDesigner.Infrastructure.Persistence.Migrations
                                 .HasColumnType("integer")
                                 .HasColumnName("revision_number");
 
+                            b1.Property<int?>("Publication")
+                                .HasColumnType("integer")
+                                .HasColumnName("publication");
+
                             b1.Property<DateTimeOffset?>("PublishedAt")
                                 .HasColumnType("timestamp with time zone")
                                 .HasColumnName("published_at");

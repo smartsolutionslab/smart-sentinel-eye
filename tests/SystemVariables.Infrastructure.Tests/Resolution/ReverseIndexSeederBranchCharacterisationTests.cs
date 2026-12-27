@@ -236,17 +236,17 @@ public class ReverseIndexSeederBranchCharacterisationTests
     {
         public List<(Guid Overlay, IReadOnlyList<string> Texts)> Upserts { get; } = [];
 
-        public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts) =>
-            Upserts.Add((overlayIdentifier, labelTexts));
+        public bool TryUpsertOverlayReferences(Guid overlayIdentifier, int? publication, IReadOnlyList<string> labelTexts) =>
+            throw new NotSupportedException();
 
         public bool TrySeedOverlayReferences(
-            Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null)
+            Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? publication = null)
         {
             Upserts.Add((overlayIdentifier, labelTexts));
             return true;
         }
 
-        public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber) => throw new NotSupportedException();
+        public bool TryRemoveOverlay(Guid overlayIdentifier, int? publication) => throw new NotSupportedException();
 
         public IReadOnlyCollection<Guid> LookupOverlays(string variableName) => throw new NotSupportedException();
 

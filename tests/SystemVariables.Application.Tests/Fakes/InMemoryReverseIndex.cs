@@ -7,7 +7,7 @@ namespace SmartSentinelEye.SystemVariables.Application.Tests.Fakes;
 /// <summary>
 /// In-memory <see cref="IReverseIndex"/> for handler tests. Same shape
 /// as the real Infrastructure impl will use but kept here so tests
-/// don't depend on the Infrastructure project. It ignores the revision
+/// don't depend on the Infrastructure project. It ignores the publication
 /// because the rule is tested against the shipped index.
 /// </summary>
 public sealed class InMemoryReverseIndex : IReverseIndex
@@ -15,7 +15,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     private readonly ConcurrentDictionary<string, HashSet<Guid>> byName = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, IReadOnlyList<string>> labelsByOverlay = new();
 
-    public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts)
+    public bool TryUpsertOverlayReferences(Guid overlayIdentifier, int? publication, IReadOnlyList<string> labelTexts)
     {
         Ensure.That(labelTexts).IsNotNull();
         // Drop the overlay's old entries, then re-insert from the new labels.
@@ -27,9 +27,11 @@ public sealed class InMemoryReverseIndex : IReverseIndex
             lock (set)
             { set.Add(overlayIdentifier); }
         }
+
+        return true;
     }
 
-    public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber)
+    public bool TryRemoveOverlay(Guid overlayIdentifier, int? publication)
     {
         RemoveOverlayInternal(overlayIdentifier);
         labelsByOverlay.TryRemove(overlayIdentifier, out _);
@@ -37,7 +39,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     }
 
     public bool TrySeedOverlayReferences(
-        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null) => false;
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? publication = null) => false;
 
     private void RemoveOverlayInternal(Guid overlayIdentifier)
     {

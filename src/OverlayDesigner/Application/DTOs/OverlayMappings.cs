@@ -46,6 +46,7 @@ internal static class OverlayMappings
             Name: overlay.Name.Value,
             RevisionNumber: pub.Number.Value,
             Elements: [.. pub.Elements.Select(ToDto)],
-            PublishedAt: pub.PublishedAt!.Value);
+            PublishedAt: pub.PublishedAt!.Value,
+            Publication: pub.Publication?.Value);
     }
 }

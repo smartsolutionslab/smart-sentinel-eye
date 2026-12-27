@@ -56,7 +56,7 @@ Domain events raised: `OverlayRevisionPublishedDomainEvent` (`src/OverlayDesigne
 
 ### `Revision` (child entity of `Overlay`)
 
-Per-edit revision within the chain. Holds `Id` (`OverlayRevisionIdentifier`), `Number` (`OverlayRevisionNumber`), `State` (`OverlayRevisionState`), the elements, `Creation`, and optional `PublishedAt` / `ArchivedAt` (`src/OverlayDesigner/Domain/Overlay/Revision.cs:15`). It has no public mutators; its rules are listed in the lifecycle table above.
+Per-edit revision within the chain. Holds `Id` (`OverlayRevisionIdentifier`), `Number` (`OverlayRevisionNumber`), `State` (`OverlayRevisionState`), the elements, `Creation`, and optional `PublishedAt` / `ArchivedAt` / `Publication` (`src/OverlayDesigner/Domain/Overlay/Revision.cs:15`). It has no public mutators; its rules are listed in the lifecycle table above.
 
 ### `OverlayElement` (value object inside a revision)
 
@@ -69,6 +69,7 @@ Described under Value objects: it is an immutable record, not an entity with its
 | `OverlayIdentifier` | `Guid` | Non-empty; `New()` mints Guid v7 | `src/OverlayDesigner/Domain/Overlay/OverlayIdentifier.cs:18` |
 | `OverlayRevisionIdentifier` | `Guid` | Non-empty; `New()` mints Guid v7 | `src/OverlayDesigner/Domain/Overlay/OverlayRevisionIdentifier.cs:16` |
 | `OverlayRevisionNumber` | `int` | At least 1; `Next()` adds 1 | `src/OverlayDesigner/Domain/Overlay/OverlayRevisionNumber.cs:16` |
+| `PublicationNumber` | `int` | At least 1; `Next()` adds 1. Counts a chain's publications and is never used twice, also after a revert | `src/OverlayDesigner/Domain/Overlay/PublicationNumber.cs:14` |
 | `OverlayRevisionState` | `string` | One of `Draft`, `Published`, `Archived`; `From` throws on anything else | `src/OverlayDesigner/Domain/Overlay/OverlayRevisionState.cs:25` |
 | `OverlayName` | `string` | Not blank, at most 80 characters, no line break; trimmed | `src/OverlayDesigner/Domain/Overlay/OverlayName.cs:19` |
 | `ElementKind` | `string` | One of `Text`, `Box`, `Ellipse`; `From` throws on anything else | `src/OverlayDesigner/Domain/Overlay/ElementKind.cs:27` |

@@ -26,7 +26,7 @@ public sealed class OverlayRevisionPublishedV3Handler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (overlay, revisionNumber, name, elements, publishedAt, _, _) = message;
+        var (overlay, revisionNumber, name, elements, publishedAt, _, _, _) = message;
 
         // Resolved here rather than in the broadcaster: the broadcaster maps a
         // notification to a hub message and sends it, and a database query
