@@ -96,12 +96,9 @@ public static partial class OverlayEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "OVERLAY_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "OVERLAY_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => OverlayRevisionNumber.From(revisionNumber),
@@ -143,12 +140,9 @@ public static partial class OverlayEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "OVERLAY_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "OVERLAY_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => OverlayRevisionNumber.From(revisionNumber),
@@ -184,12 +178,9 @@ public static partial class OverlayEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "OVERLAY_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "OVERLAY_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         if (!ConcurrencyHeaders.TryReadExpectedVersion(request, out var expectedVersion, out var precondition))
@@ -224,12 +215,9 @@ public static partial class OverlayEndpoints
         CancellationToken cancellationToken)
     {
         Ensure.That(body).IsNotNull();
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "OVERLAY_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "OVERLAY_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => ParseDraftEdit(revisionNumber, body),
@@ -281,12 +269,9 @@ public static partial class OverlayEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "OVERLAY_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "OVERLAY_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => OverlayRevisionNumber.From(revisionNumber),

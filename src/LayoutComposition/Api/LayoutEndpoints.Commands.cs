@@ -108,12 +108,9 @@ public static partial class LayoutEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (layoutIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(layoutIdentifier, nameof(layoutIdentifier), "LAYOUT_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "LAYOUT_INVALID_INPUT",
-                detail: "layoutIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => LayoutRevisionNumber.From(revisionNumber),
@@ -154,12 +151,9 @@ public static partial class LayoutEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (layoutIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(layoutIdentifier, nameof(layoutIdentifier), "LAYOUT_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "LAYOUT_INVALID_INPUT",
-                detail: "layoutIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => LayoutRevisionNumber.From(revisionNumber),
@@ -194,12 +188,9 @@ public static partial class LayoutEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (layoutIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(layoutIdentifier, nameof(layoutIdentifier), "LAYOUT_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "LAYOUT_INVALID_INPUT",
-                detail: "layoutIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         if (!ConcurrencyHeaders.TryReadExpectedVersion(request, out var expectedVersion, out var precondition))
@@ -244,12 +235,9 @@ public static partial class LayoutEndpoints
         CancellationToken cancellationToken)
     {
         Ensure.That(body).IsNotNull();
-        if (layoutIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(layoutIdentifier, nameof(layoutIdentifier), "LAYOUT_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "LAYOUT_INVALID_INPUT",
-                detail: "layoutIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => ParseDraftEdit(revisionNumber, body),
@@ -290,12 +278,9 @@ public static partial class LayoutEndpoints
         ClaimsPrincipal user,
         CancellationToken cancellationToken)
     {
-        if (layoutIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(layoutIdentifier, nameof(layoutIdentifier), "LAYOUT_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "LAYOUT_INVALID_INPUT",
-                detail: "layoutIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
         if (!BoundaryParse.TryParse(
             () => LayoutRevisionNumber.From(revisionNumber),

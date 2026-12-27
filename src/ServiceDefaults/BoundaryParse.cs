@@ -14,6 +14,19 @@ namespace SmartSentinelEye.ServiceDefaults;
 /// </summary>
 public static class BoundaryParse
 {
+    /// <summary>Yields a 400 Problem Details result titled <paramref name="errorCode"/> when a route identifier is all zeros.</summary>
+    public static bool IsEmptyIdentifier(Guid identifier, string parameterName, string errorCode, [NotNullWhen(true)] out IResult? problem)
+    {
+        problem = identifier == Guid.Empty
+            ? Results.Problem(
+                title: errorCode,
+                detail: $"{parameterName} must be a non-empty Guid.",
+                statusCode: StatusCodes.Status400BadRequest)
+            : null;
+
+        return problem is not null;
+    }
+
     /// <summary>
     /// Runs <paramref name="parse"/>. On success, yields the parsed
     /// <paramref name="value"/> and returns <c>true</c>. If it throws

@@ -26,12 +26,9 @@ public static partial class WallEndpoints
         CancellationToken cancellationToken,
         [FromQuery] string fabId = "")
     {
-        if (wallIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(wallIdentifier, nameof(wallIdentifier), "WALL_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "WALL_INVALID_INPUT",
-                detail: "wallIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         var fabsResolution =
