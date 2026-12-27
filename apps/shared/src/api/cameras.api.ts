@@ -1,4 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
+import { fabParams } from './fabParams';
 import { gatewayBaseQuery, ifMatch } from './gateway';
 import type { RegisterCameraInput } from './cameras.schema';
 
@@ -189,7 +190,7 @@ export const camerasApi = createApi({
       query: ({ fabId, ...body }) => ({
         url: '',
         method: 'POST',
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
         body,
       }),
       invalidatesTags: ['Camera'],
@@ -198,7 +199,7 @@ export const camerasApi = createApi({
       query: ({ cameraIdentifier, fabId }) => ({
         url: `/${cameraIdentifier}`,
         method: 'GET',
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
       }),
       providesTags: (_result, _error, { cameraIdentifier }) => [{ type: 'Camera' as const, id: cameraIdentifier }],
     }),
@@ -209,7 +210,7 @@ export const camerasApi = createApi({
       query: ({ cameraIdentifier, fabId }) => ({
         url: `/${cameraIdentifier}/address`,
         method: 'GET',
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
       }),
       keepUnusedDataFor: 0,
     }),
@@ -222,7 +223,7 @@ export const camerasApi = createApi({
         url: `/${cameraIdentifier}`,
         method: 'PATCH',
         headers: ifMatch(version),
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
         body: { rtspUrl },
       }),
       // Both: the camera itself, and the listing whose row now shows a stale
@@ -238,7 +239,7 @@ export const camerasApi = createApi({
         url: `/${cameraIdentifier}`,
         method: 'PATCH',
         headers: ifMatch(version),
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
         body: { name },
       }),
       // Both: the camera itself, whose heading now shows the old name, and the
@@ -254,7 +255,7 @@ export const camerasApi = createApi({
       query: ({ cameraIdentifier, fabId }) => ({
         url: `/${cameraIdentifier}/retire`,
         method: 'POST',
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
       }),
       // The same two as changeCameraAddress, and they do more work here than
       // the count suggests. Invalidation *refetches* for a mounted subscriber

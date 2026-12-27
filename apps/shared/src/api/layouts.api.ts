@@ -1,4 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
+import { fabParams } from './fabParams';
 import { gatewayBaseQuery, ifMatch } from './gateway';
 import type { CreateLayoutDraftInput, EditDraftRevisionInput } from './layouts.schema';
 
@@ -100,7 +101,7 @@ export const layoutsApi = createApi({
       query: ({ fabId, ...body }) => ({
         url: '',
         method: 'POST',
-        ...(fabId !== undefined && fabId !== '' ? { params: { fabId } } : {}),
+        ...fabParams(fabId),
         body: {
           name: body.name,
           grid: body.grid,

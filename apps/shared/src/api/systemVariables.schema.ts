@@ -40,9 +40,3 @@ export const defineVariableSchema = z
   });
 
 export type DefineVariableInput = z.infer<typeof defineVariableSchema>;
-
-export const setVariableValueSchema = z.object({
-  value: z.string(),
-});
-
-export type SetVariableValueInput = z.infer<typeof setVariableValueSchema>;

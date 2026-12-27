@@ -24,6 +24,12 @@ export function problemDetail(error: unknown, fallback: string): string | null {
   return fallback;
 }
 
+function hasStatus(error: unknown, status: number): boolean {
+  return (
+    typeof error === 'object' && error !== null && 'status' in error && (error as { status: unknown }).status === status
+  );
+}
+
 /**
  * True when the server refused a mutation because the caller acted on a
  * version that has since moved (ADR-0113 Layer 1). `problemDetail` alone
@@ -34,9 +40,7 @@ export function problemDetail(error: unknown, fallback: string): string | null {
  * gets overwritten — which is the bug this whole mechanism removes.
  */
 export function isConflict(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && 'status' in error && (error as { status: unknown }).status === 409
-  );
+  return hasStatus(error, 409);
 }
 
 /**
@@ -50,9 +54,7 @@ export function isConflict(error: unknown): boolean {
  * for it.
  */
 export function isForbidden(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && 'status' in error && (error as { status: unknown }).status === 403
-  );
+  return hasStatus(error, 403);
 }
 
 /**
@@ -65,9 +67,7 @@ export function isForbidden(error: unknown): boolean {
  * mistaken for it.
  */
 export function isNotFound(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && 'status' in error && (error as { status: unknown }).status === 404
-  );
+  return hasStatus(error, 404);
 }
 
 /** Fallback used when a 409 arrives without an RFC-7807 detail. */
