@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.AuditObservability.Application.EventHandlers;
@@ -77,8 +78,8 @@ public static class AuditObservabilityInfrastructureModule
         builder.Services.AddSingleton(V1ResourceMap.Default);
         // Spec 053. Bound from configuration if present; absent configuration
         // leaves it off, which is the state every deployment should be in.
-        builder.Services.Configure<AuditMeasurementOptions>(
-            builder.Configuration.GetSection(AuditMeasurementOptions.SectionName));
+        var measurement = builder.Configuration.GetSection(AuditMeasurementOptions.SectionName);
+        builder.Services.Configure<AuditMeasurementOptions>(measurement);
 
         builder.Services.AddScoped<AuditingMessageHandler>();
 
@@ -104,7 +105,14 @@ public static class AuditObservabilityInfrastructureModule
             postgresConnectionName: AuditObservabilityPersistenceModule.DatabaseConnectionName,
             listenerCount: AuditListenerCount,
             useNativeAcks: true,
-            durableOutboxMessageTypes: [typeof(AuditChunkArchivedV1)]);
+            durableOutboxMessageTypes: [typeof(AuditChunkArchivedV1)],
+            configureMore: options =>
+            {
+                if (measurement.Get<AuditMeasurementOptions>()?.RecordIngestBreakdown == true)
+                {
+                    options.Policies.AddMiddleware(typeof(DeliveryReceiptMiddleware));
+                }
+            });
 
         return builder;
     }

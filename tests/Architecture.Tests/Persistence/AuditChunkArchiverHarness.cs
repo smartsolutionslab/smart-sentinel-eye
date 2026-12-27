@@ -94,6 +94,7 @@ internal sealed record AuditChunkArchiverHarness(
             "camera",
             (short)1,
             DBNull.Value,
+            DBNull.Value,
             """{"camera":"cam-7"}""",
             18);
         table.Rows.Add(
@@ -110,6 +111,7 @@ internal sealed record AuditChunkArchiverHarness(
             DBNull.Value,
             DBNull.Value,
             (short)1,
+            DBNull.Value,
             DBNull.Value,
             "{}",
             2);
@@ -147,6 +149,7 @@ internal sealed record AuditChunkArchiverHarness(
         table.Columns.Add("resource_identifier", typeof(string));
         table.Columns.Add("resource_kind", typeof(string));
         table.Columns.Add("schema_version", typeof(short));
+        table.Columns.Add("transport_received_at", typeof(DateTimeOffset));
         table.Columns.Add("written_at", typeof(DateTimeOffset));
         table.Columns.Add("payload", typeof(string));
         table.Columns.Add("payload_size_bytes", typeof(int));

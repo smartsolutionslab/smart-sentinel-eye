@@ -52,7 +52,7 @@ public sealed class AuditEventRepository(AuditObservabilityDbContext dbContext) 
                 event_kind, resource_kind, resource_identifier,
                 actor_identifier, actor_username, event_identifier,
                 payload, payload_size_bytes, schema_version,
-                handler_entered_at, written_at)
+                transport_received_at, handler_entered_at, written_at)
             VALUES (
                 {row.Id.Value}, {row.OccurredAt.Value}, {row.ReceivedAt.Value},
                 {fab},
@@ -64,6 +64,7 @@ public sealed class AuditEventRepository(AuditObservabilityDbContext dbContext) 
                 {row.EventIdentifier.Value},
                 {row.Payload.Content.Value}::jsonb, {row.Payload.Size.Value},
                 {row.SchemaVersion.Value},
+                {row.TransportReceivedAt?.Value},
                 {row.HandlerEnteredAt?.Value},
                 CASE WHEN {row.HandlerEnteredAt?.Value}::timestamptz IS NULL
                      THEN NULL ELSE clock_timestamp() END)

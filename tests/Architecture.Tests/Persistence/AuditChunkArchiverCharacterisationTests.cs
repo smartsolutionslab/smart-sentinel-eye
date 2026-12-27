@@ -48,7 +48,7 @@ public class AuditChunkArchiverCharacterisationTests
     private const string ExpectedSelect =
         "SELECT a.audit_id, a.occurred_at, a.actor_identifier, a.actor_username, a.event_identifier, a.event_kind, "
         + "a.fab_id, a.fab_attribution, a.handler_entered_at, a.received_at, a.resource_identifier, a.resource_kind, "
-        + "a.schema_version, a.written_at, a.payload, a.payload_size_bytes\n"
+        + "a.schema_version, a.transport_received_at, a.written_at, a.payload, a.payload_size_bytes\n"
         + "FROM audit_events AS a\n"
         + "WHERE a.occurred_at::timestamptz >= @chunk_OccurredFrom AND a.occurred_at::timestamptz < @chunk_OccurredUntil";
 

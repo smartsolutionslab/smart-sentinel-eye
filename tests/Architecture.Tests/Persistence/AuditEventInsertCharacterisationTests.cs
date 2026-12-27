@@ -51,7 +51,7 @@ public class AuditEventInsertCharacterisationTests
             event_kind, resource_kind, resource_identifier,
             actor_identifier, actor_username, event_identifier,
             payload, payload_size_bytes, schema_version,
-            handler_entered_at, written_at)
+            transport_received_at, handler_entered_at, written_at)
         VALUES (
             @p0, @p1, @p2,
             @p3,
@@ -64,7 +64,8 @@ public class AuditEventInsertCharacterisationTests
             @p11::jsonb, @p12,
             @p13,
             @p14,
-            CASE WHEN @p15::timestamptz IS NULL
+            @p15,
+            CASE WHEN @p16::timestamptz IS NULL
                  THEN NULL ELSE clock_timestamp() END)
         ON CONFLICT (event_identifier, occurred_at, fab_id) DO NOTHING
         """;
@@ -86,8 +87,9 @@ public class AuditEventInsertCharacterisationTests
         "@p11=String:{\"camera\":\"cam-7\",\"note\":\"ü\"}",
         "@p12=Int32:30",
         "@p13=Int16:1",
-        "@p14=DateTimeOffset:2026-03-10T12:00:01.2500000+00:00",
+        "@p14=DateTimeOffset:2026-03-10T12:00:01.1250000+00:00",
         "@p15=DateTimeOffset:2026-03-10T12:00:01.2500000+00:00",
+        "@p16=DateTimeOffset:2026-03-10T12:00:01.2500000+00:00",
     ];
 
     private static readonly string[] SecondRowParameters =
@@ -108,6 +110,7 @@ public class AuditEventInsertCharacterisationTests
         "@p13=Int16:1",
         "@p14=DBNull",
         "@p15=DBNull",
+        "@p16=DBNull",
     ];
 
     private static readonly PropertyInfo IdentifierProperty =
@@ -191,7 +194,9 @@ public class AuditEventInsertCharacterisationTests
                     Actor: ActorIdentifier.From(Guid.Parse("a1a1a1a1-0000-4000-8000-000000000001")),
                     ActorUsername: Option<string>.Some("alice@munich.test"),
                     EventIdentifier: EventIdentifier.From(Guid.Parse("e1e1e1e1-0000-4000-8000-000000000002")),
-                    Payload: """{"camera":"cam-7","note":"ü"}"""),
+                    Payload: """{"camera":"cam-7","note":"ü"}""",
+                    TransportReceivedAt: TransportReceivedAt.From(
+                        DateTimeOffset.Parse("2026-03-10T12:00:01.125Z", CultureInfo.InvariantCulture))),
                 new V1Mapping(
                     Option<ResourceKind>.Some(ResourceKind.Camera),
                     Option<ResourceIdentifier>.Some(ResourceIdentifier.From("cam-7"))),

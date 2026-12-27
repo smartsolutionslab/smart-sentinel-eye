@@ -89,6 +89,12 @@ public sealed class AuditEvent
     public HandlerEnteredAt? HandlerEnteredAt { get; private init; }
 
     /// <summary>
+    /// When the message bus handed the event over, before it waited for a free handler: where NFR-001's
+    /// span starts. Null unless the measurement switch is on.
+    /// </summary>
+    public TransportReceivedAt? TransportReceivedAt { get; private init; }
+
+    /// <summary>
     /// When the row was <b>inserted</b> — not when its transaction committed —
     /// by the database's clock rather than any process's. Null unless the
     /// measurement switch is on.
@@ -156,6 +162,7 @@ public sealed class AuditEvent
             OccurredAt = OccurredAt.From(envelope.OccurredAt),
             ReceivedAt = ReceivedAt.From(clock.UtcNow),
             HandlerEnteredAt = handlerEnteredAt.HasValue ? HandlerEnteredAt.From(handlerEnteredAt.Value) : null,
+            TransportReceivedAt = envelope.TransportReceivedAt,
             Fab = envelope.Fab.HasValue ? envelope.Fab.Value : null,
             FabAttribution = ResolveFabAttribution(envelope),
             EventKind = EventKind.From(envelope.EventTypeName),
@@ -204,7 +211,8 @@ public sealed record V1Envelope(
     Option<string> ActorUsername,
     EventIdentifier EventIdentifier,
     string Payload,
-    FabScope FabScope = FabScope.Owned);
+    FabScope FabScope = FabScope.Owned,
+    TransportReceivedAt? TransportReceivedAt = null);
 
 /// <summary>
 /// Resource-pivot metadata for a single <c>*V1</c> type, looked

@@ -84,6 +84,10 @@ namespace SmartSentinelEye.AuditObservability.Infrastructure.Persistence.Migrati
                         .HasColumnType("smallint")
                         .HasColumnName("schema_version");
 
+                    b.Property<DateTimeOffset?>("TransportReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("transport_received_at");
+
                     b.Property<DateTimeOffset?>("WrittenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("written_at");

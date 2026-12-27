@@ -57,6 +57,10 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
             .HasColumnName("handler_entered_at")
             .HasConversion(enteredAt => enteredAt!.Value, value => HandlerEnteredAt.From(value));
 
+        builder.Property(auditEvent => auditEvent.TransportReceivedAt)
+            .HasColumnName("transport_received_at")
+            .HasConversion(receivedAt => receivedAt!.Value, value => TransportReceivedAt.From(value));
+
         // **Supplied by the insert, not by a column default.** The value still
         // comes from the clock every service shares — it is written as
         // clock_timestamp() in the statement itself — but it cannot be a column

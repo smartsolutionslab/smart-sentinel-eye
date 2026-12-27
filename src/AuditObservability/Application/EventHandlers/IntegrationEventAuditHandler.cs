@@ -74,7 +74,8 @@ public sealed class IntegrationEventAuditHandler(AuditingMessageHandler auditing
             ActorUsername: Option<string>.None,
             EventIdentifier: EventIdentifier.From(meta.EventIdentifier),
             Payload: AuditPayloadRedaction.Serialize(message),
-            FabScope: FabNeutralEvents.ScopeOf(message.GetType()));
+            FabScope: FabNeutralEvents.ScopeOf(message.GetType()),
+            TransportReceivedAt: DeliveryReceipt.ReceivedAt is { } receivedAt ? TransportReceivedAt.From(receivedAt) : null);
 
         return auditing.HandleAsync(message.GetType(), message, envelope, cancellationToken);
     }

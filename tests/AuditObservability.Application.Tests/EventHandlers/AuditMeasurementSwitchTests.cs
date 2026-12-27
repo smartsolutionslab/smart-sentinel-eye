@@ -109,6 +109,22 @@ public class AuditMeasurementSwitchTests
         row.HandlerEnteredAt.ShouldNotBeNull();
     }
 
+    [Theory]
+    [InlineData("2026-05-29T08:14:32Z")]
+    [InlineData(null)]
+    public async Task A_row_carries_the_receipt_time_the_bus_recorded(string? receivedAt)
+    {
+        InMemoryAuditEventRepository repository = new();
+        DateTimeOffset? receipt = receivedAt is null ? null : DateTimeOffset.Parse(receivedAt, CultureInfo.InvariantCulture);
+        IntegrationEventAuditHandler handler = new(Build(repository, new AuditMeasurementOptions()));
+        DeliveryReceipt.ReceivedAt = receipt;
+
+        await handler.Handle(AnEvent(), CancellationToken.None);
+
+        repository.Committed.ShouldHaveSingleItem().TransportReceivedAt.ShouldBe(
+            receipt is null ? null : TransportReceivedAt.From(receipt.Value));
+    }
+
     /// <summary>
     /// **Order is the property, not presence.**
     ///

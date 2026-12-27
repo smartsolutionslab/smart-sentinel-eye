@@ -264,6 +264,9 @@ public class NFR001_AuditIngestLatencyTests(AspireFixture aspire, ITestOutputHel
         output.WriteLine("--- tail band (rows at or above the p99 of the total) ---");
         output.WriteLine(tail.Describe());
         output.WriteLine(BudgetPlacement("tail", tail));
+        output.WriteLine(result.Requirement.Describe());
+
+        result.Requirement.RowsWithoutSpan.ShouldBe(0, "a row without a receipt stamp has no place in the p99 above");
 
         // **The rate first.** NFR-001 is a claim about a sustained 100 ev/s, and
         // a breakdown taken at another rate answers another question — so
