@@ -144,13 +144,7 @@ public static class SystemVariablesInfrastructureModule
     /// </summary>
     private static void BindReverseIndexSeeder(IHostApplicationBuilder builder)
     {
-        var keycloakBaseUrl =
-            builder.Configuration.GetConnectionString("keycloak")
-            ?? builder.Configuration["services:keycloak:http:0"]
-            ?? builder.Configuration["services:keycloak:https:0"]
-            ?? throw new InvalidOperationException(
-                "Keycloak base URL not found. Looked for ConnectionStrings:keycloak, "
-                + "services:keycloak:http:0, services:keycloak:https:0.");
+        var keycloakBaseUrl = builder.Configuration.KeycloakBaseUrl();
 
         builder.Services.Configure<ReverseIndexSeederOptions>(options =>
         {

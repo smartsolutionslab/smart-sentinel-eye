@@ -2,7 +2,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using OpenTelemetry.Metrics;
 using SmartSentinelEye.Identity.Application.Commands;
 using SmartSentinelEye.Identity.Application.Commands.Handlers;
 using SmartSentinelEye.Identity.Application.DTOs;
@@ -285,11 +284,7 @@ public static class IdentityInfrastructureModule
             .Bind(builder.Configuration.GetSection(KeycloakAdminOptions.SectionName))
             .Configure<IConfiguration>((opts, config) =>
             {
-                opts.BaseUrl = config.GetConnectionString(KeycloakResourceName)
-                    ?? config[$"services:{KeycloakResourceName}:http:0"]
-                    ?? config[$"services:{KeycloakResourceName}:https:0"]
-                    ?? throw new InvalidOperationException(
-                        "Keycloak base URL not found; expected ConnectionStrings:keycloak or services:keycloak:*.");
+                opts.BaseUrl = config.KeycloakBaseUrl(KeycloakResourceName);
             });
 
         // The handler goes on the admin client and deliberately not on the token

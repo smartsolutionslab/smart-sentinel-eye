@@ -314,7 +314,7 @@ public static class EventIngestionInfrastructureModule
         // localhost:1883) turns a wiring gap into a subscriber that silently
         // retries a dead address forever while /health stays green.
         (var mqttHost, var mqttPort) = ResolveBroker(builder.Configuration);
-        var keycloakUrl = ResolveKeycloak(builder.Configuration);
+        var keycloakUrl = builder.Configuration.KeycloakBaseUrl();
 
         builder.Services.AddOptions<MosquittoOptions>()
             .Bind(builder.Configuration.GetSection(MosquittoOptions.SectionName))
@@ -371,17 +371,4 @@ public static class EventIngestionInfrastructureModule
 
         return (parts[0], port);
     }
-
-    /// <summary>
-    /// Keycloak base URL the subscriber mints its MQTT token from. Accepts
-    /// the same three keys as <c>AddBearerAuthentication</c>, so the token
-    /// issuer matches the JWKS the broker plugin validates against.
-    /// </summary>
-    private static string ResolveKeycloak(IConfiguration configuration) =>
-        configuration.GetConnectionString("keycloak")
-        ?? configuration["services:keycloak:http:0"]
-        ?? configuration["services:keycloak:https:0"]
-        ?? throw new InvalidOperationException(
-            "Keycloak base URL not found. Looked for ConnectionStrings:keycloak, "
-            + "services:keycloak:http:0, services:keycloak:https:0.");
 }
