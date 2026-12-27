@@ -20,16 +20,6 @@ public sealed record KeycloakClientRepresentation(
     IReadOnlyDictionary<string, string> Attributes);
 
 /// <summary>
-/// Group representation Identity reads to discover the
-/// <c>/fabs/&lt;fabId&gt;</c> group id needed when attaching a
-/// service-account user to the fab group.
-/// </summary>
-public sealed record KeycloakGroupRepresentation(
-    string Id,
-    string Name,
-    string Path);
-
-/// <summary>
 /// Outcome of a successful <c>CreateClientAsync</c> /
 /// <c>RotateClientSecretAsync</c> call: the just-issued
 /// plaintext client secret.

@@ -59,7 +59,7 @@ public sealed class EnrollKioskCommandHandler(
             return Failure(EnrollKioskFailures.InvalidName("must not be empty."));
         }
 
-        if (!IsHyphenSeparatedAlphanumeric(name))
+        if (!ClientNameShape.IsHyphenSeparatedAlphanumeric(name))
         {
             return Failure(EnrollKioskFailures.InvalidName(
                 "each hyphen-separated segment must be one or more letters or digits."));
@@ -97,7 +97,4 @@ public sealed class EnrollKioskCommandHandler(
             return Failure(EnrollKioskFailures.KeycloakUnavailable(ex.GetType().Name));
         }
     }
-
-    private static bool IsHyphenSeparatedAlphanumeric(string name) =>
-        name.Split('-').All(segment => segment.Length > 0 && segment.All(char.IsLetterOrDigit));
 }
