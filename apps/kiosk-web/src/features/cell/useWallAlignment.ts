@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   initialAlignmentState,
+  nextSetpoint,
   settleAlignment,
   skewAcross,
-  WALL_SKEW_BOUND_MS,
   type AlignmentState,
+  type Setpoint,
   type TileLag,
 } from '@smart-sentinel-eye/shared/observability/wallAlignment';
 import {
@@ -89,6 +90,7 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
     Map<string, { camera: string; lagMilliseconds: number; bufferMilliseconds: number; at: number }>
   >(new Map());
   const stateRef = useRef<AlignmentState>(initialAlignmentState);
+  const setpointRef = useRef<Setpoint | null>(null);
 
   // Behind a ref for the reason the whole of this feature keeps running into:
   // callers pass an inline closure, so naming it in the effect's deps would
@@ -160,6 +162,7 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
       // Nothing jolts the tile: `CameraViewer` reads null as "leave alone" and
       // never writes, so the buffer keeps whatever depth it last had.
       stateRef.current = initialAlignmentState;
+      setpointRef.current = null;
       return;
     }
 
@@ -198,27 +201,11 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
       const heldNow = next?.held ?? [];
       setHeld((current) => (sameMembers(current, heldNow) ? current : new Set(heldNow)));
 
-      // **The deadband is what stops the target ratcheting.** `jitterBufferTarget`
-      // is a playout *floor*, so a held tile measures at or above its setpoint;
-      // taking `max(lag)` every cycle therefore feeds each cycle's noise back in
-      // as next cycle's target and the whole wall climbs. Once the wall is
-      // inside its bound there is nothing to fix, so the target is left alone
-      // and the loop stops chasing its own tail. T026 caught the fast form of
-      // this (120 ms → 654 ms); this is the slow one.
       const heldLags = lags.filter((lag) => heldNow.includes(lag.camera));
       const skew = skewAcross(heldLags);
-      setTarget((current) => {
-        if (next === null) return null;
-        if (current === null) return next.targetMilliseconds;
-
-        // **Symmetric, deliberately.** A one-sided deadband that only resisted
-        // increases also froze the target *high*: when the laggiest tile left
-        // the wall, the survivors kept being driven to a target computed from a
-        // camera that was gone. Moving only on a change larger than the bound
-        // we promise anyway rejects noise in both directions and still lets the
-        // wall come down promptly when it can.
-        return Math.abs(next.targetMilliseconds - current) > WALL_SKEW_BOUND_MS ? next.targetMilliseconds : current;
-      });
+      setpointRef.current =
+        next === null ? null : nextSetpoint(setpointRef.current, next.targetMilliseconds, skew ?? 0);
+      setTarget(setpointRef.current?.milliseconds ?? null);
 
       // Attributed to the tile that *defines* the spread — the laggiest held
       // one. One sample per cycle rather than one per tile: a wall reporting

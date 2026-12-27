@@ -195,6 +195,38 @@ describe('useWallAlignment', () => {
     vi.restoreAllMocks();
   });
 
+  /**
+   * A held tile measures about what it was asked for, so its lag alone never says it could be shorter.
+   * The tiles here follow their setpoint like a browser does: it adds buffer, never removes what a tile needs.
+   */
+  it.each([0, 20])(
+    'Comes back down after a tile needed more for a while (buffers %i ms short of the request)',
+    (short) => {
+      const { result } = renderHook(() => useWallAlignment(2));
+      const processing = 5;
+      const run = (cycles: number, need: { a: number; b: number }) => {
+        for (let n = 0; n < cycles; n += 1) {
+          act(() => {
+            for (const tile of ['a', 'b'] as const) {
+              const buffer = Math.max(need[tile], (result.current.targetFor(tile) ?? 0) - short);
+              result.current.reportLag(tile, `cam-${tile}`, buffer + processing, buffer);
+            }
+          });
+          cycle();
+        }
+        return ['a', 'b'].map((tile) => result.current.frameAgeFor(tile)!);
+      };
+
+      run(3, { a: 20, b: 30 });
+      expect(run(3, { a: 20, b: 170 })).toEqual([expect.closeTo(175, -2), 175]);
+
+      const afterThreeMinutes = run(90, { a: 20, b: 30 });
+
+      expect(Math.max(...afterThreeMinutes)).toBeLessThanOrEqual(30 + processing + 17);
+      expect(Math.max(...afterThreeMinutes) - Math.min(...afterThreeMinutes)).toBeLessThanOrEqual(17);
+    },
+  );
+
   /** A tile that stops reporting has gone; it must not keep setting the target. */
   it('Drops a tile that has stopped reporting rather than let it hold the wall', () => {
     const { result } = renderHook(() => useWallAlignment(3));
