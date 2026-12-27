@@ -88,12 +88,12 @@ The last row leaves one harmless dead letter (ADR-0208, Consequences).
 - `RetireStreamFailurePolicyTests` and `RepointStreamFailurePolicyTests`: a unique violation on `streams` is retried on
   the ladder; one on another table is not.
 
-**Integration, real Postgres.** Two tests in the existing `ProvisionRetireRaceIntegrationTests`, so no CI shard file
+**Integration, real Postgres.** Three tests in the existing `ProvisionRetireRaceIntegrationTests`, so no CI shard file
 changes. A registration commits between the other handler's load and its insert. The first attempt fails with 23505 on
 `streams`; a second attempt on a fresh context reaches the right state. One test for the retirement, one for the
-address change.
+address change. The third checks that an early retirement is committed as Retired (added in review).
 
-**Edited on purpose:** the four tests the spec names.
+**Edited on purpose:** the five tests the spec names.
 
 **Red evidence and commits.** Each slice is a test commit followed by its fix (ADR-0139). Every commit must compile, so
 new fields and command parameters are added, unused, in the test commit. The failure must be an assertion, not a
@@ -113,6 +113,13 @@ If the stack cannot run in the working environment, that is reported as not chec
 ## 7. Risks
 
 - **Rolling deploy.** Old messages have no `Url` and behave as today. An old consumer ignores the field.
+- **An old retirement followed by an address change.** Found in the security review. If no row exists, a retirement
+  without a usable `Url` is dropped, and an address change handled after it now creates a live row by itself. Before
+  this change the late registration was needed too. It takes messages from before the deploy, or an address
+  StreamDistribution refuses. Draining the `CameraRetiredV1` and `CameraAddressChangedV1` queues, and checking their
+  dead letters, before StreamDistribution is upgraded avoids the first case.
+- **Old rows with a password in the address.** Such a camera's retirement now carries it on the bus, as
+  `CameraAddressChangedV1.PreviousUrl` already does. StreamDistribution refuses that address, so nothing is gained.
 - **A camera that never had a stream** can now get one from an address change. Its fab comes from the event (ADR-0208).
 - **Wolverine wraps the save in its own transaction.** The integration tests call the handlers directly, as the
   existing race tests do. The policy tests cover the retry rule separately. Only phase 5 sees the parts together, and
