@@ -11,6 +11,7 @@ import { PlaceholderPreviewPanel } from './PlaceholderPreviewPanel';
 import { OverlayColorFields } from './OverlayColorFields';
 import { OverlayGeometryFields } from './OverlayGeometryFields';
 import type { OverlayGeometryField } from './OverlayGeometryFields';
+import type { RefusedDrafts, RefusedDraftsProps } from './useRefusedDrafts';
 import { canvasBackgroundStyle, FOCUS_RING_STYLE } from './overlayEditor/canvasStyle';
 import { LabelFields } from './overlayEditor/LabelFields';
 import { useBackdropCapture } from './overlayEditor/useBackdropCapture';
@@ -38,8 +39,9 @@ export interface OverlayEditorProps<T extends OverlayEditorValue = OverlayEditor
    */
   inertElements?: { below: readonly OverlayElement[]; above: readonly OverlayElement[] };
   onChange: (next: T) => void;
-  /** Forwarded to the colour field: false while it holds a refused value. */
-  onColourValidityChange?: (valid: boolean) => void;
+  /** Forwarded to the colour and geometry fields. */
+  refused?: RefusedDrafts;
+  onRefusedChange?: RefusedDraftsProps['onRefusedChange'];
   /** Forwarded to the colour field so the keyboard cannot change a read-only element. */
   readOnly?: boolean;
   /**
@@ -122,7 +124,8 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
   value,
   inertElements,
   onChange,
-  onColourValidityChange,
+  refused,
+  onRefusedChange,
   readOnly = false,
   canvasWidthPx = 800,
   canvasHeightPx = 450,
@@ -348,13 +351,20 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
       {/* Spec 151 (issue #2346), FR-001–FR-012/FR-017 — the four numeric
           geometry fields, below the existing controls and before the
           preview panel. */}
-      <OverlayGeometryFields value={value} preview={preview} onCommit={handleGeometryCommit} />
+      <OverlayGeometryFields
+        value={value}
+        preview={preview}
+        onCommit={handleGeometryCommit}
+        refused={refused}
+        onRefusedChange={onRefusedChange}
+      />
       <OverlayColorFields
         value={value}
         onCommit={handleColorCommit}
         onOpacityChange={(color) => commit({ ...value, color }, { run: 'opacity' })}
         onOpacityEnd={() => endRun('opacity')}
-        onValidityChange={onColourValidityChange}
+        refused={refused}
+        onRefusedChange={onRefusedChange}
         readOnly={readOnly}
       />
       {label !== undefined && (
