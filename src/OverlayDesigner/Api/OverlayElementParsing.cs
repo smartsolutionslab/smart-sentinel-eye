@@ -63,7 +63,7 @@ internal static class OverlayElementParsing
     private static bool IsWellFormed(string color) =>
         color is not null && System.Text.RegularExpressions.Regex.IsMatch(
             color,
-            OverlayColor.Pattern,
+            OverlayColor.WholeValuePattern,
             System.Text.RegularExpressions.RegexOptions.CultureInvariant,
             TimeSpan.FromMilliseconds(100));
 

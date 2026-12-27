@@ -40,6 +40,8 @@ public class OverlayColorTests
     [InlineData("#FF0000AAB")]
     [InlineData("#GG0000")]
     [InlineData("")]
+    [InlineData("#000000\n")]
+    [InlineData("#000000FF\n")]
     public void From_rejects_a_malformed_value_naming_the_parameter(string raw)
     {
         var exception = Should.Throw<ArgumentException>(() => OverlayColor.From(raw));
