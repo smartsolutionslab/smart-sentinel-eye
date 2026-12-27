@@ -124,6 +124,27 @@ describe('WallForm', () => {
     expect(createWallMock).toHaveBeenCalledWith(expect.objectContaining({ scenes: ['a', 'b'] }));
   });
 
+  it.each([
+    ['up', 'Move Layout B up', 'Move Layout B down'],
+    ['down', 'Move Layout A down', 'Move Layout A up'],
+  ])('Keeps focus on the pressed button when a scene reaches the end going %s', async (_way, name, other) => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('checkbox', { name: /layout a/i }));
+    await user.click(screen.getByRole('checkbox', { name: /layout b/i }));
+
+    await user.click(screen.getByRole('button', { name }));
+
+    const pressed = screen.getByRole('button', { name });
+    expect(pressed).toHaveFocus();
+    expect(pressed).not.toBeDisabled();
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: other })).toHaveAttribute('aria-disabled', 'false');
+
+    await user.click(pressed);
+    expect(screen.getByRole('button', { name })).toHaveFocus();
+  });
+
   it('Refuses to submit a blank name', async () => {
     const user = userEvent.setup();
     renderForm();
