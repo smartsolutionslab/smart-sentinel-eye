@@ -115,12 +115,9 @@ public static partial class SystemVariableEndpoints
         CancellationToken cancellationToken,
         [FromQuery] string fabId = "")
     {
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "VARIABLE_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "VARIABLE_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         var fabsResolution =

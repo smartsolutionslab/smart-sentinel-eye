@@ -15,12 +15,9 @@ public static partial class OverlayEndpoints
         [FromServices] GetOverlayQueryHandler handler,
         CancellationToken cancellationToken)
     {
-        if (overlayIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(overlayIdentifier, nameof(overlayIdentifier), "OVERLAY_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "OVERLAY_INVALID_INPUT",
-                detail: "overlayIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         var result = await handler.HandleAsync(new GetOverlayQuery(OverlayIdentifier.From(overlayIdentifier)), cancellationToken);

@@ -279,12 +279,9 @@ public static class StreamEndpoints
         CancellationToken cancellationToken,
         [FromQuery] string fabId = "")
     {
-        if (cameraIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(cameraIdentifier, nameof(cameraIdentifier), "STREAM_INVALID_CAMERA", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "STREAM_INVALID_CAMERA",
-                detail: "cameraIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         var fabsResolution =

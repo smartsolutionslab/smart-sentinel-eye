@@ -26,12 +26,9 @@ public static partial class LayoutEndpoints
         CancellationToken cancellationToken,
         [FromQuery] string fabId = "")
     {
-        if (layoutIdentifier == Guid.Empty)
+        if (BoundaryParse.IsEmptyIdentifier(layoutIdentifier, nameof(layoutIdentifier), "LAYOUT_INVALID_INPUT", out var emptyIdentifier))
         {
-            return Results.Problem(
-                title: "LAYOUT_INVALID_INPUT",
-                detail: "layoutIdentifier must be a non-empty Guid.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return emptyIdentifier;
         }
 
         var fabsResolution =
