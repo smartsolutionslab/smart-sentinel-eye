@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
@@ -47,36 +48,18 @@ public sealed class CreateWallCommandHandler(
         return Success(wall.Id);
     }
 
-    /// <summary>
-    /// PD-6 + US1-10: every candidate scene must exist, belong to this
-    /// wall's fab, and currently be Published. Checked in that order so a
-    /// caller learns "doesn't exist" and "exists elsewhere" apart from
-    /// "exists but isn't Published", per plan.md §3's distinct error codes.
-    /// </summary>
     private async Task<CreateWallError?> ValidateScenesAsync(
         IReadOnlyList<LayoutIdentifier> scenes, FabIdentifier fab, CancellationToken cancellationToken)
     {
-        var fabsOf =
-            await lookup.FabsOf(scenes, cancellationToken);
+        var refused = await lookup.FirstRefusedSceneAsync(scenes, fab, cancellationToken);
 
-        foreach (var scene in scenes)
+        return refused?.Refusal switch
         {
-            if (!fabsOf.TryGetValue(scene, out var sceneFab))
-            {
-                return CreateWallFailures.SceneNotFound(scene.Value);
-            }
-            if (sceneFab != fab)
-            {
-                return CreateWallFailures.SceneOtherFab(scene.Value);
-            }
-        }
-
-        var published = await lookup.PublishedAmong(scenes, fab, cancellationToken);
-        var unpublished = scenes
-            .Where(candidate => !published.Contains(candidate))
-            .Cast<LayoutIdentifier?>()
-            .FirstOrDefault();
-
-        return unpublished is { } identifier ? CreateWallFailures.SceneNotPublished(identifier.Value) : null;
+            null => null,
+            SceneRefusal.NotFound => CreateWallFailures.SceneNotFound(refused.Value.Scene.Value),
+            SceneRefusal.OtherFab => CreateWallFailures.SceneOtherFab(refused.Value.Scene.Value),
+            SceneRefusal.NotPublished => CreateWallFailures.SceneNotPublished(refused.Value.Scene.Value),
+            _ => throw new UnreachableException("FirstRefusedSceneAsync returned an undefined SceneRefusal."),
+        };
     }
 }
