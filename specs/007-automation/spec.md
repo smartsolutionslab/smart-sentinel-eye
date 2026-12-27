@@ -21,9 +21,7 @@ Automation v1 is **stateless** — every event is evaluated against
 the full rule set in isolation. No sliding windows, no debouncing,
 no escalation. Stateful rules (alarm-after-N-seconds, etc.) are
 explicitly deferred. The point of v1 is to demonstrate the closed
-loop at production latency (≤ 150 ms p95 from
-`FabEventIngestedV1` arrival to the action's V1 event hitting the
-bus) on the realistic 1 000 ev/s sustained rate that spec 006
+loop at production latency (NFR-001) on the realistic 1 000 ev/s sustained rate that spec 006
 underwrites.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -377,9 +375,9 @@ extends beyond text updates. Closes the safety-event loop.
   - **Measured** by spec 106, three runs on one developer machine:
     p95 25.2, 32.2 and 34.5 ms. That measurement is run by hand,
     not in CI.
-  - **Not decided:** the former **≤ 150 ms p99**. It was set for
-    the old span, the decision names only the p95, and no test
-    asserts it.
+  - [amended 2026-12-27, owner decision] The former
+    **≤ 150 ms p99** is dropped. It was set for the old span, and
+    no test asserted it.
   - **Not decided:** a breakdown for the new span. The one below
     is the original, for the old span. It has no line for
     EventIngestion's part or the broker hop, and its outbox
