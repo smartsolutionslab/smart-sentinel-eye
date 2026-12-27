@@ -56,8 +56,12 @@ public static partial class CameraEndpoints
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
-        PatchTarget target = new(
-            fab, CameraIdentifier.From(camera), expectedVersion, httpContext.User.ToOperatorIdentifier());
+        if (!TryParseCamera(camera, out var identifier, out var problem))
+        {
+            return problem;
+        }
+
+        PatchTarget target = new(fab, identifier, expectedVersion, httpContext.User.ToOperatorIdentifier());
 
         PatchHandlers handlers = new(addressHandler, renameHandler, configurationHandler);
 

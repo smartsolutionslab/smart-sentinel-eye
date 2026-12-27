@@ -21,7 +21,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 ///
 /// <para>
 /// The real rename and change-address handlers run; only the repository is a double. Refusals
-/// that are exceptions in the running service (no fab, no subject claim, an empty identifier) are
+/// that are exceptions in the running service (no fab, no subject claim) are
 /// pinned as the throw, because an in-process drive has no global exception handler.
 /// </para>
 /// </summary>
@@ -138,11 +138,11 @@ public class CameraPatchEndpointCharacterisationTests
     {
         await using var host = new CameraCatalogEndpointHost();
 
-        var thrown = await Should.ThrowAsync<ArgumentException>(
-            Send(host, Guid.Empty, """{"name":"Dock 2"}""", CameraCatalogEndpointHost.WithoutSubject("dresden"), ifMatch: "3"));
+        var response = await Send(
+            host, Guid.Empty, """{"name":"Dock 2"}""", CameraCatalogEndpointHost.WithoutSubject("dresden"), ifMatch: "3");
 
-        thrown.ShouldNotBeOfType<InvalidOperationException>();
-        thrown.Message.ShouldStartWith("value");
+        response.Status.ShouldBe(400);
+        response.Body.ShouldStartWith($$"""{"type":"{{BadRequestType}}","title":"CAMERA_INVALID_REQUEST",""");
         host.Cameras.VerifyNoOtherCalls();
     }
 

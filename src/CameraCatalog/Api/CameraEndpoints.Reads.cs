@@ -38,7 +38,12 @@ public static partial class CameraEndpoints
 
         var fabs = fabsResolution.Value;
 
-        GetCameraQuery query = new(fabs, CameraIdentifier.From(camera));
+        if (!TryParseCamera(camera, out var identifier, out var problem))
+        {
+            return problem;
+        }
+
+        GetCameraQuery query = new(fabs, identifier);
 
         var result =
             await handler.HandleAsync(query, cancellationToken);
@@ -76,9 +81,14 @@ public static partial class CameraEndpoints
             return fabResolution.Error;
         }
 
+        if (!TryParseCamera(camera, out var identifier, out var problem))
+        {
+            return problem;
+        }
+
         GetCameraAddressQuery query = new(
             fabResolution.Value,
-            CameraIdentifier.From(camera),
+            identifier,
             httpContext.User.ToOperatorIdentifier());
 
         var result =
