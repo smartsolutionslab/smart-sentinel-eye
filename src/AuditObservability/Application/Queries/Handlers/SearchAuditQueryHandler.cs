@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.AuditObservability.Application.DTOs;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
@@ -34,7 +33,7 @@ public sealed class SearchAuditQueryHandler(IAuditEventQuerySource events)
             return Failure(SearchAuditFailures.InvalidResourceKind(rk));
         }
 
-        if (IsUndecodableCursor(rawCursor, out var cursor))
+        if (AuditPaging.IsUndecodableCursor(rawCursor, out var cursor))
         {
             return Failure(SearchAuditFailures.InvalidCursor(rawCursor));
         }
@@ -54,36 +53,9 @@ public sealed class SearchAuditQueryHandler(IAuditEventQuerySource events)
             .Take(pageSize + 1)
             .ToListAsync(cancellationToken);
 
-        var (page, nextCursor) = TakePage(rows, pageSize);
+        var (page, nextCursor) = AuditPaging.TakePage(rows, pageSize);
 
         return Success(page.ToAuditPageDto(nextCursor));
-    }
-
-    private static (List<AuditEventEntity> Rows, string? NextCursor) TakePage(
-        List<AuditEventEntity> rows,
-        int pageSize)
-    {
-        if (rows.Count <= pageSize)
-        {
-            return (rows, null);
-        }
-
-        var last = rows[pageSize - 1];
-        return (rows.Take(pageSize).ToList(), AuditCursor.Encode(last.OccurredAt, last.Id.Value));
-    }
-
-    private static bool IsUndecodableCursor(
-        [NotNullWhen(true)] string? rawCursor,
-        out (DateTimeOffset OccurredAt, Guid AuditIdentifier)? cursor)
-    {
-        cursor = null;
-        if (rawCursor is not null)
-        {
-            cursor = AuditCursor.TryDecode(rawCursor);
-            return cursor is null;
-        }
-
-        return false;
     }
 
     private static IQueryable<AuditEventEntity> ScopeToFabs(
