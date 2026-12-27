@@ -1,7 +1,7 @@
 # Tasks 536: A camera event that arrives before its stream is remembered
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Issue**: #3434 (feature-level, no per-task issues) ·
-**Status**: awaiting approval
+**Status**: approved by the owner on 2026-12-27
 
 **Lane**: supervised. **Colour**: red. **Security review**: yes, because one more message carries a camera address.
 
