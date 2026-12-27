@@ -33,4 +33,17 @@ public class LayoutRevisionNumberTests
     {
         LayoutRevisionNumber.From(3).Next().Value.ShouldBe(4);
     }
+
+    [Fact]
+    public void Revision_numbers_order_by_their_value()
+    {
+        var second = LayoutRevisionNumber.From(2);
+        var tenth = LayoutRevisionNumber.From(10);
+
+        new[] { tenth, second }.Order().ShouldBe([second, tenth]);
+        (second < tenth).ShouldBeTrue();
+        (second <= tenth).ShouldBeTrue();
+        (tenth > second).ShouldBeTrue();
+        (tenth >= second).ShouldBeTrue();
+    }
 }
