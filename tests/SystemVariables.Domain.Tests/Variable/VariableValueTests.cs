@@ -36,6 +36,17 @@ public class VariableValueTests
     }
 
     [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("1e999")]
+    [InlineData("-1e999")]
+    public void From_Number_refuses_a_value_that_is_not_finite(string wire)
+    {
+        Should.Throw<ArgumentException>(() => VariableValue.From(VariableType.Number, wire));
+    }
+
+    [Theory]
     [InlineData("true", true)]
     [InlineData("false", false)]
     public void From_Boolean_parses_lowercase_literals(string wire, bool expected)
