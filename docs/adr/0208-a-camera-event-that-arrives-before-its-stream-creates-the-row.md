@@ -18,8 +18,9 @@ replayed from the error queue, which keeps it for 14 days (ADR-0189).
 Nothing corrects it. The sweep restores MediaMTX from the database, and the database is wrong. The WHEP hook refuses
 only a stream the database calls retired (ADR-0199).
 
-This was established by reading the code. It has not been reproduced on a running stack, and whether it has happened
-in operation is unknown.
+It was first established by reading the code, then reproduced on a running stack
+(`specs/536-a-camera-event-that-arrives-first-is-remembered/verification.md`). Whether it has happened in operation is
+unknown.
 
 ## Decision
 
