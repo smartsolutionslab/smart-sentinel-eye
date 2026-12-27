@@ -302,6 +302,29 @@ describe('LayoutEditorDialog — create', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it.each([
+    [
+      'Cancel',
+      async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Cancel' })),
+    ],
+    ['Escape', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+  ])('Starts the next new layout empty after %s', async (_path, dismiss) => {
+    const user = userEvent.setup();
+    const { rerender } = renderDialog();
+    await user.type(screen.getByLabelText('Name'), 'Line 3');
+
+    await dismiss(user);
+    for (const open of [false, true]) {
+      rerender(
+        <Provider store={store}>
+          <LayoutEditorDialog open={open} onOpenChange={() => {}} />
+        </Provider>,
+      );
+    }
+
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
 });
 
 describe('LayoutEditorDialog — edit', () => {
