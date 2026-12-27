@@ -53,7 +53,7 @@ public sealed class RetireHealthRaceIntegrationTests(AspireFixture aspire) : IAs
         var retire = NewRetireHandler(context, camera);
 
         await Should.ThrowAsync<DbUpdateConcurrencyException>(
-            () => retire.HandleAsync(new RetireStreamCommand(camera), CancellationToken.None),
+            () => retire.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None),
             "the interposed health save moved the version the retire loaded");
 
         (await CommittedStateAsync(stream)).ShouldNotBe(StreamState.Retired, "the lost retire wrote nothing");
@@ -70,12 +70,12 @@ public sealed class RetireHealthRaceIntegrationTests(AspireFixture aspire) : IAs
         {
             await Should.ThrowAsync<DbUpdateConcurrencyException>(
                 () => NewRetireHandler(firstScope, camera)
-                    .HandleAsync(new RetireStreamCommand(camera), CancellationToken.None));
+                    .HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None));
         }
 
         await using var freshScope = await VersionedContextAsync();
         var retried = await NewRetireHandler(freshScope, camera, interpose: false)
-            .HandleAsync(new RetireStreamCommand(camera), CancellationToken.None);
+            .HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         retried.IsSuccess.ShouldBeTrue();
         (await CommittedStateAsync(stream)).ShouldBe(StreamState.Retired);

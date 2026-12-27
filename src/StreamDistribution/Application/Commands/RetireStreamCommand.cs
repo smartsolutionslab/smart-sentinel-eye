@@ -15,12 +15,14 @@ namespace SmartSentinelEye.StreamDistribution.Application.Commands;
 /// </para>
 ///
 /// <para>
-/// The result is an <see cref="Option{T}"/> because "there was no stream" is a
-/// success, not a failure. A camera registered without a resolvable fab is
-/// never provisioned one (spec 016 FR-004), and reporting that as a failure
-/// would have the outbox redeliver the retirement forever for a camera that
-/// never had a stream to retire. <c>None</c> says nothing was there.
+/// A retirement can arrive before the registration, so it carries what a stream
+/// needs to be recorded as retired (ADR-0208). <c>None</c> means there was no
+/// stream and none could be recorded, which no redelivery would change.
 /// </para>
 /// </summary>
-public sealed record RetireStreamCommand(CameraIdentifier Camera)
+public sealed record RetireStreamCommand(
+    CameraIdentifier Camera,
+    FabIdentifier Fab,
+    Option<string> RtspSourceUrl,
+    OperatorIdentifier RetiredBy)
     : ICommand<Result<Option<StreamIdentifier>, RetireStreamError>>;

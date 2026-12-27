@@ -19,7 +19,7 @@ public sealed class RepointStreamCommandHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var (camera, rtspSourceUrl, changedAt, cameraVersion) = command;
+        var (camera, rtspSourceUrl, changedAt, cameraVersion, _, _) = command;
 
         var parsedSource = ParseSource(rtspSourceUrl);
 

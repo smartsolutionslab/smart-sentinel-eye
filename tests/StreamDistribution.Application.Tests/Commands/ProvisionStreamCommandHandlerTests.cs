@@ -256,7 +256,7 @@ public class ProvisionStreamCommandHandlerTests
         // path from inside the provision's own AddPathAsync call (spec 318
         // §1.3), not by sleeping and hoping for an interleaving.
         gateway.OnAddPath = (_, _) =>
-            retireHandler.HandleAsync(new RetireStreamCommand(camera), CancellationToken.None)
+            retireHandler.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None)
                 .GetAwaiter().GetResult();
 
         ProvisionStreamCommand redelivery = new(Munich, camera, "rtsp://10.0.5.1/h264", AnAdmin);
@@ -287,7 +287,7 @@ public class ProvisionStreamCommandHandlerTests
             streams, gateway, new FixedClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
 
         gateway.OnAddPath = (_, _) =>
-            retireHandler.HandleAsync(new RetireStreamCommand(camera), CancellationToken.None)
+            retireHandler.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None)
                 .GetAwaiter().GetResult();
 
         var handler = NewHandler(streams, gateway);
@@ -380,7 +380,7 @@ public class ProvisionStreamCommandHandlerTests
             }
         };
         gateway.OnAddPath = (_, _) =>
-            retireHandler.HandleAsync(new RetireStreamCommand(camera), CancellationToken.None)
+            retireHandler.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None)
                 .GetAwaiter().GetResult();
 
         ProvisionStreamCommand redelivery = new(Munich, camera, "rtsp://10.0.5.1/h264", AnAdmin);

@@ -94,7 +94,7 @@ public class RepointStreamOrderCharacterisationTests
         }
 
         public Task<Result<Option<StreamIdentifier>, RepointStreamError>> RepointAsync(string rtspSourceUrl) =>
-            Handler.HandleAsync(new RepointStreamCommand(Camera, rtspSourceUrl, SourceChangedAt.From(Moment), Option<SourceCameraVersion>.None), CancellationToken.None);
+            Handler.HandleAsync(new RepointStreamCommand(Camera, rtspSourceUrl, SourceChangedAt.From(Moment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
     }
 
     [Fact]
@@ -173,19 +173,19 @@ public class RepointStreamOrderCharacterisationTests
     }
 
     [Fact]
-    public async Task A_camera_with_no_stream_is_a_success_with_nothing_saved_and_the_absence_logged()
+    public async Task A_camera_with_no_stream_gets_one_saved_and_logged_without_a_gateway_call()
     {
         var harness = new Harness();
 
         var result = await harness.RepointAsync(CorrectedUrl);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.HasValue.ShouldBeFalse();
-        harness.Calls.ShouldBe(["lookup-camera"]);
+        result.Value.Value.ShouldBe(harness.Repository.Streams.ShouldHaveSingleItem().Id);
+        harness.Calls.ShouldBe(["lookup-camera", "save"]);
 
         var entry = harness.Logger.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Information);
-        entry.Message.ShouldBe($"Camera {CameraText} address changed but has no provisioned stream; nothing to re-point.");
+        entry.Message.ShouldBe($"Camera {CameraText} address changed before its stream existed; provisioned the stream at the new address.");
     }
 
     [Fact]

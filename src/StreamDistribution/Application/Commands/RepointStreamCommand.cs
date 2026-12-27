@@ -18,16 +18,16 @@ namespace SmartSentinelEye.StreamDistribution.Application.Commands;
 /// made against where it carries one (spec 403).
 /// </para>
 /// <para>
-/// The result is an <see cref="Option{T}"/> because "there was no stream" is a
-/// success, not a failure — a camera registered without a resolvable fab is
-/// never provisioned one (spec 016 FR-004), and reporting that as a failure
-/// would have the outbox redeliver the correction forever. The same shape
-/// <c>RetireStreamCommand</c> uses, for the same reason.
+/// A correction can arrive before the registration, so it carries what a stream
+/// needs to be provisioned (ADR-0208). <c>None</c> means the change was not
+/// applied: the stream is retired, or already holds a newer address.
 /// </para>
 /// </remarks>
 public sealed record RepointStreamCommand(
     CameraIdentifier Camera,
     string RtspSourceUrl,
     SourceChangedAt ChangedAt,
-    Option<SourceCameraVersion> CameraVersion)
+    Option<SourceCameraVersion> CameraVersion,
+    FabIdentifier Fab,
+    OperatorIdentifier ChangedBy)
     : ICommand<Result<Option<StreamIdentifier>, RepointStreamError>>;
