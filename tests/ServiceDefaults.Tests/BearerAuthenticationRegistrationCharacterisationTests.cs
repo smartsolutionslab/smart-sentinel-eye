@@ -105,6 +105,7 @@ public class BearerAuthenticationRegistrationCharacterisationTests
         "Singleton IExceptionHandler -> UniqueConstraintExceptionHandler",
         "Singleton IAuthorizationDecisionPoint -> DefaultAuthorizationDecisionPoint",
         "Singleton IAuthorizationHandler -> ScopeRequirementHandler",
+        "Singleton IAuthorizationMiddlewareResultHandler -> ScopeRefusalResultHandler",
     ];
 
     private static readonly string[] ExpectedExceptionHandlers =
