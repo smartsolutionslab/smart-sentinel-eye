@@ -131,14 +131,17 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   const auth = useAuth();
   const getToken = useLatestAccessToken(auth?.user?.access_token);
 
+  // One close path: Cancel and Escape must discard the same entries.
+  const changeOpen = (next: boolean) => {
+    if (!next) reset(defaultValues);
+    onOpenChange(next);
+  };
+
   return (
     <Dialog
       open={open}
       focusFallback={focusFallback}
-      onOpenChange={(next) => {
-        if (!next) reset(defaultValues);
-        onOpenChange(next);
-      }}
+      onOpenChange={changeOpen}
       title={isEdit ? 'Edit layout' : 'New layout'}
       description={
         isEdit
@@ -200,7 +203,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
           saveAvailable={!saveBlocked && !replaced}
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
             Cancel
           </Button>
           {/*
