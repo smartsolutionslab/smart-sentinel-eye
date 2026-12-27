@@ -15,10 +15,16 @@ public sealed class ListOverlaysQueryHandler(IOverlayQuerySource overlays)
 
         if (query.State == OverlayRevisionState.Published)
         {
-            var source = await overlays.Overlays.Where(overlay => overlay.Revisions.Any(revision => revision.State == OverlayRevisionState.Published)).ToListAsync(cancellationToken);
+            // Only the published revision is read: loading the aggregate would fetch the
+            // whole history to drop it.
+            var source = await overlays.Overlays
+                .SelectMany(
+                    overlay => overlay.Revisions.Where(revision => revision.State == OverlayRevisionState.Published),
+                    (overlay, revision) => new { overlay.Id, overlay.Name, Revision = revision })
+                .ToListAsync(cancellationToken);
 
             IReadOnlyList<PublishedOverlayDto> published = source
-                .Select(OverlayMappings.ToPublishedOverlayDto)
+                .Select(row => row.Revision.ToPublishedOverlayDto(row.Id, row.Name))
                 .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
