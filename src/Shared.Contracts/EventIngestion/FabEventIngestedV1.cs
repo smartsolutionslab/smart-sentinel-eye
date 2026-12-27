@@ -8,7 +8,7 @@ namespace SmartSentinelEye.Shared.Contracts.EventIngestion;
 ///
 /// Primitive types only at the wire boundary per ADR-0040.
 /// <c>Payload</c> carries the canonicalised JSON document as a
-/// string (≤ 64 KB). <c>Source</c> is one of
+/// string (≤ 64 KB as sent; escapes can make it longer). <c>Source</c> is one of
 /// <c>"plc" | "inference" | "manual" | "webhook"</c>.
 /// </summary>
 public sealed record FabEventIngestedV1(
