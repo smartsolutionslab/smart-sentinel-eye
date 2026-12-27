@@ -373,6 +373,27 @@ public class AppHostStackPersistenceTests
         names.ShouldNotContain("pgadmin");
     }
 
+    [Fact]
+    public async Task The_publish_lane_provisions_no_object_store_and_takes_its_connection_string_from_outside()
+    {
+        var resources = await ComposedResourcesAsync(PublishArguments);
+
+        var azure = resources
+            .Where(resource => resource.GetType().Namespace!.StartsWith("Aspire.Hosting.Azure", StringComparison.Ordinal))
+            .Select(resource => resource.Name)
+            .ToList();
+
+        azure.ShouldBeEmpty(
+            $"the publish lane composed Azure resources [{string.Join(", ", azure)}]; "
+            + "a deployment must not provision a cloud storage account (constitution §I).");
+
+        var blobs = resources.Single(resource => resource.Name == "blobs");
+
+        blobs.ShouldBeAssignableTo<ParameterResource>(
+            "the operator supplies the object store's connection string at publish time.");
+        ((ParameterResource)blobs).Secret.ShouldBeTrue();
+    }
+
     private static void AssertExactlyPersistent(IReadOnlyList<IResource> resources, string[] expected)
     {
         var persistent = PersistentResourceNames(resources);
