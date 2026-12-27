@@ -89,7 +89,6 @@ export function AuditPage() {
   const {
     data: fetched,
     currentData,
-    isLoading,
     isFetching,
     error,
     refetch,
@@ -233,7 +232,7 @@ export function AuditPage() {
         columns={columns}
         rows={rows}
         getRowKey={(row) => row.auditIdentifier}
-        isLoading={isLoading || isFetching}
+        isLoading={isFetching && (refused || currentData === undefined)}
         emptyMessage={data === undefined ? 'Not loaded.' : 'No audit events match these filters.'}
         caption="Audit trail"
       />
