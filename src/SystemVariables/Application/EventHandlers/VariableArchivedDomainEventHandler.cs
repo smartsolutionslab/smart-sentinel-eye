@@ -36,6 +36,8 @@ public sealed class VariableArchivedDomainEventHandler(
         var archivedMetadata = new EventMetadata(Guid.CreateVersion7(), archivedAt, fab.Value, archivedBy.Value);
         await events.PublishAsync(ToArchivedV1(domainEvent, archivedMetadata), cancellationToken);
 
+        // Before the look-up: once the note is refused, the index is complete.
+        reverseIndex.NoteChange(new UnpushedChange(fab, variableName, archivedAt, archivedBy));
         var affectedOverlays = reverseIndex.LookupOverlays(variableName.Value);
         if (affectedOverlays.Count == 0)
         {

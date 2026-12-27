@@ -44,4 +44,10 @@ internal sealed class ListedReverseIndex(
         throw new NotSupportedException();
 
     public IReadOnlyCollection<Guid> AllOverlays() => throw new NotSupportedException();
+
+    public void NoteChange(UnpushedChange change)
+    {
+    }
+
+    public IReadOnlyCollection<UnpushedChange> CompleteSeed() => [];
 }

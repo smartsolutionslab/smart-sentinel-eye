@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using Microsoft.Extensions.Logging;
+using SmartSentinelEye.SystemVariables.Domain.Variable;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure;
 
@@ -28,6 +29,12 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "ReverseIndex seed failed; the index is empty. Attempt {Attempt} failed, retrying in {RetryDelay}.")]
     public static partial void SeedFailed(this ILogger logger, Exception exception, int attempt, TimeSpan retryDelay);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pushed {Overlays} overlay text(s) for {Variables} variable(s) changed before the ReverseIndex was seeded.")]
+    public static partial void PushedMissedChanges(this ILogger logger, int overlays, int variables);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pushing overlay {Overlay} for the missed change of '{Variable}' failed; its walls show the old text. Retrying in {RetryDelay}.")]
+    public static partial void MissedChangePushFailed(this ILogger logger, Exception exception, Guid overlay, VariableName variable, TimeSpan retryDelay);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying SystemVariables EF Core migrations.")]
     public static partial void ApplyingMigrations(this ILogger logger);

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.SystemVariables.Application.Resolution;
+using SmartSentinelEye.SystemVariables.Domain.Variable;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Resolution;
 
@@ -29,6 +30,8 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     // against the event writes.
     private readonly HashSet<Guid> publishedByEvent = [];
     private readonly Dictionary<Guid, HashSet<int>> revisionsArchivedByEvent = [];
+    private readonly Dictionary<(FabIdentifier Fab, VariableName Variable), UnpushedChange> unpushed = [];
+    private bool seedCompleted;
     private readonly Lock gate = new();
 
     // An archive naming a revision other than the recorded one is ignored: a superseded
@@ -142,4 +145,27 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         labelsByOverlay.TryGetValue(overlayIdentifier, out var labels) ? labels : null;
 
     public IReadOnlyCollection<Guid> AllOverlays() => labelsByOverlay.Keys.ToArray();
+
+    public void NoteChange(UnpushedChange change)
+    {
+        Ensure.That(change).IsNotNull();
+        lock (gate)
+        {
+            if (!seedCompleted)
+            {
+                unpushed[(change.Fab, change.Variable)] = change;
+            }
+        }
+    }
+
+    public IReadOnlyCollection<UnpushedChange> CompleteSeed()
+    {
+        lock (gate)
+        {
+            seedCompleted = true;
+            UnpushedChange[] noted = [.. unpushed.Values];
+            unpushed.Clear();
+            return noted;
+        }
+    }
 }

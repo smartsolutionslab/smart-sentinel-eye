@@ -98,7 +98,9 @@ public static class SystemVariablesInfrastructureModule
             // Scoped, not singleton (spec 148): VariableSnapshotBuilder depends on
             // IVariableRepository, which is itself scoped — a singleton capturing
             // it would be a captive dependency.
-            .AddScoped<IVariableSnapshotBuilder, VariableSnapshotBuilder>();
+            .AddScoped<IVariableSnapshotBuilder, VariableSnapshotBuilder>()
+            .AddScoped<OverlayTextRefresher>()
+            .AddSingleton<IOverlayTextCatchUp, OverlayTextCatchUp>();
 
     // Domain event handlers (in-process, fan out to V1 + broadcaster).
     private static IServiceCollection AddDomainEventHandlers(this IServiceCollection services) =>

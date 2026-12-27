@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -148,6 +149,43 @@ public sealed class VersionSurvivesARestartTests(AspireFixture aspire, ITestOutp
             $"the snapshot's version after restarting {ResourceName} ({versionAfterRestart}) was lower than "
             + $"the highest version issued before the restart ({highestBeforeRestart}) — the REST path resets "
             + "exactly like the push path does (#2426 spec.md Finding A)");
+    }
+
+    /// <summary>
+    /// A value written before the restarted service has read the published overlays finds none to
+    /// push. The wall that stayed connected must still get it, once the read succeeds.
+    /// </summary>
+    [Fact]
+    public async Task A_value_written_before_the_overlays_were_read_reaches_the_wall_afterwards()
+    {
+        (var variableName, var overlay) = await AMunichOverlayBoundToAVariableAsync();
+        (var hub, var frames) = await ListenAsync();
+
+        await using (hub)
+        {
+            using var variables = await aspire.CreateAdminClientAsync(ResourceName);
+            var before = await WriteAndAwaitFrameAsync(variables, frames, variableName, overlay, "1");
+
+            TaskCompletionSource<ResolvedFrame> next = new();
+            await using (var overlayDesigner = await aspire.CreateOverlayDesignerDbContextAsync())
+            await using (await overlayDesigner.Database.BeginTransactionAsync())
+            {
+                // Holds the listing back while overlay-designer stays healthy; stopping it would keep
+                // system-variables from starting at all.
+                await overlayDesigner.Database.ExecuteSqlRawAsync("LOCK TABLE overlays IN ACCESS EXCLUSIVE MODE");
+                await RestartAsync(ResourceName);
+
+                frames[overlay] = next;
+                (await VariableRequests.SetValueAsync(variables, variableName, "2")).EnsureSuccessStatusCode();
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                next.Task.IsCompleted.ShouldBeFalse("control: the service must not know the overlay yet");
+            }
+
+            // One attempt may take 30 s and the next follow up to 30 s later.
+            var frame = await next.Task.WaitAsync(TimeSpan.FromSeconds(90));
+            frame.ResolvedText.ShouldBe("Line 1: 2");
+            frame.Version.ShouldBeGreaterThan(before.Version);
+        }
     }
 
     // ---- helpers ------------------------------------------------------------

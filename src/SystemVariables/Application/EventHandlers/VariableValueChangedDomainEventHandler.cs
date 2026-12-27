@@ -44,6 +44,8 @@ public sealed class VariableValueChangedDomainEventHandler(
         // and cannot otherwise know when the journey began (ADR-0102, #2173).
         var accepted = rootIngestedAt.Match<DateTimeOffset?>(moment => moment, () => null);
 
+        // Before the look-up: once the note is refused, the index is complete.
+        reverseIndex.NoteChange(new UnpushedChange(fab, name, changedAt, changedBy));
         var affectedOverlays = reverseIndex.LookupOverlays(name.Value);
         if (affectedOverlays.Count == 0)
         {

@@ -63,6 +63,8 @@ public class SystemVariablesRegistrationCharacterisationTests
         "Singleton IReverseIndex -> InMemoryReverseIndex",
         "Singleton IResolver -> Resolver",
         "Scoped IVariableSnapshotBuilder -> VariableSnapshotBuilder",
+        "Scoped OverlayTextRefresher -> OverlayTextRefresher",
+        "Singleton IOverlayTextCatchUp -> OverlayTextCatchUp",
         "Scoped IDomainEventHandler<VariableDefinedDomainEvent> -> VariableDefinedDomainEventHandler",
         "Scoped IDomainEventHandler<VariableValueChangedDomainEvent> -> VariableValueChangedDomainEventHandler",
         "Scoped IDomainEventHandler<VariableArchivedDomainEvent> -> VariableArchivedDomainEventHandler",
