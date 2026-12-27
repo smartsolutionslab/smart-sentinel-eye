@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { createApiStore } from '@smart-sentinel-eye/shared/store';
@@ -382,5 +382,62 @@ describe('HeldEventTypesPage — Promote (issue #2855, slice 2)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The first request is still running.');
     expect(screen.queryByText('Already registered — held rows released.')).not.toBeInTheDocument();
+  });
+});
+
+describe('HeldEventTypesPage — focus after Promote', () => {
+  const temperature = row({ deadLetterIdentifier: 'dl-1', kind: 'TemperatureAlarm' });
+  const pressure = row({
+    deadLetterIdentifier: 'dl-2',
+    kind: 'PressureAlarm',
+    rejectedAt: '2025-12-01T00:00:00Z',
+  });
+  let held: DeadLetter[] = [];
+
+  beforeEach(() => {
+    promoteErrorRef.current = undefined;
+    useAuthMock.mockReturnValue({ user: { scope: 'sse.events.types.write' } });
+    promoteEventTypeMock.mockReturnValue({ unwrap: () => Promise.resolve('done') });
+  });
+
+  function renderHeld(rows: DeadLetter[], promoted: string) {
+    held = rows;
+    listHeldEventTypesMock.mockImplementation(() => ({
+      data: held,
+      isLoading: false,
+      error: undefined,
+      refetch: () => {
+        held = held.filter((letter) => letter.kind !== promoted);
+      },
+    }));
+    renderPage();
+  }
+
+  function promoteButton(kind: string) {
+    return within(screen.getByRole('row', { name: new RegExp(kind) })).getByRole('button', { name: 'Promote' });
+  }
+
+  it('Moves focus to the next row’s button when the promoted row leaves the list', async () => {
+    renderHeld([temperature, pressure], 'TemperatureAlarm');
+
+    await userEvent.click(promoteButton('TemperatureAlarm'));
+
+    expect(promoteButton('PressureAlarm')).toHaveFocus();
+  });
+
+  it('Moves focus to the previous row’s button when the last row leaves the list', async () => {
+    renderHeld([temperature, pressure], 'PressureAlarm');
+
+    await userEvent.click(promoteButton('PressureAlarm'));
+
+    expect(promoteButton('TemperatureAlarm')).toHaveFocus();
+  });
+
+  it('Moves focus to the heading when no held row is left', async () => {
+    renderHeld([temperature], 'TemperatureAlarm');
+
+    await userEvent.click(promoteButton('TemperatureAlarm'));
+
+    expect(screen.getByRole('heading', { name: 'Event types' })).toHaveFocus();
   });
 });

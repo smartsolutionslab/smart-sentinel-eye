@@ -1,4 +1,4 @@
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useListHeldEventTypesQuery, HELD_EVENT_TYPES_LIMIT } from '@smart-sentinel-eye/shared/api/eventIngestion.api';
 import { usePromoteEventTypeMutation } from '@smart-sentinel-eye/shared/api/eventTypes.api';
@@ -64,10 +64,26 @@ export function HeldEventTypesPage() {
   // true total — so that must read as partial, not silently as complete.
   const atLimit = (data?.length ?? 0) >= HELD_EVENT_TYPES_LIMIT;
 
+  const promoteButtons = useRef(new Map<string, ComponentRef<'button'>>());
+  const promoted = useRef<{ key: string; index: number } | null>(null);
+
+  // A released group takes its focused button with it, which drops focus to the page.
+  useEffect(() => {
+    const gone = promoted.current;
+    if (gone === null || groups.some((group) => groupRowKey(group) === gone.key)) return;
+    promoted.current = null;
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    const nearest = [...groups.slice(gone.index), ...groups.slice(0, gone.index).reverse()]
+      .map((group) => promoteButtons.current.get(groupRowKey(group)))
+      .find((button) => button !== undefined);
+    (nearest ?? headingRef.current)?.focus();
+  });
+
   async function handlePromote(group: HeldEventTypeGroup) {
     const key = groupRowKey(group);
     if (promotingKey !== null || group.fab === null || group.kind === null) return;
 
+    promoted.current = { key, index: groups.findIndex((candidate) => groupRowKey(candidate) === key) };
     setPromotingKey(key);
     try {
       await promoteEventType({ fab: group.fab, kind: group.kind }).unwrap();
@@ -100,6 +116,14 @@ export function HeldEventTypesPage() {
               const busy = promotingKey === groupRowKey(group);
               return (
                 <Button
+                  ref={(button) => {
+                    if (button === null) return;
+                    const rowKey = groupRowKey(group);
+                    promoteButtons.current.set(rowKey, button);
+                    return () => {
+                      promoteButtons.current.delete(rowKey);
+                    };
+                  }}
                   variant="secondary"
                   unavailable={promotingKey !== null}
                   busy={busy}
