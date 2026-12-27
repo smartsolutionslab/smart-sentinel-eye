@@ -89,7 +89,11 @@ function AuthGate() {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-base text-fg-primary">
         <h1 className="text-3xl font-semibold">Smart Sentinel Eye — Kiosk</h1>
-        <Button variant="secondary" size="touch" onClick={() => void auth.signinRedirect()}>
+        <Button
+          variant="secondary"
+          size="touch"
+          onClick={() => void auth.signinRedirect({ state: { returnTo: window.location.pathname } })}
+        >
           Sign in
         </Button>
       </main>
