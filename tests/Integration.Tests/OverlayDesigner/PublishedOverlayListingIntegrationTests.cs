@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using SmartSentinelEye.Integration.Tests.Builders.OverlayDesigner;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -34,5 +35,39 @@ public sealed class PublishedOverlayListingIntegrationTests(AspireFixture aspire
         listed.GetProperty("elements").GetArrayLength().ShouldBe(2);
         listed.GetProperty("elements").GetRawText().ShouldBe(published.GetProperty("elements").GetRawText());
         listed.GetProperty("publishedAt").GetRawText().ShouldBe(published.GetProperty("publishedAt").GetRawText());
+    }
+
+    [Fact]
+    public async Task The_full_listing_carries_every_revision_but_no_elements_for_a_superseded_archived_one()
+    {
+        using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
+        var chain = await OverlayRequests.PublishWithLabelAsync(overlays, "first", "Lst");
+        (await OverlayRequests.PostAsync(overlays, chain, "draft")).EnsureSuccessStatusCode();
+        (await OverlayRequests.PostAsync(overlays, chain, "revisions/2/publish")).EnsureSuccessStatusCode();
+        (await OverlayRequests.PostAsync(overlays, chain, "draft")).EnsureSuccessStatusCode();
+        await ShouldListLikeTheSingleReadAsync(overlays, chain, ["Archived", "Published", "Draft"], without: [1]);
+
+        (await OverlayRequests.PostAsync(overlays, chain, "revisions/2/archive")).EnsureSuccessStatusCode();
+        (await OverlayRequests.PostAsync(overlays, chain, "revisions/3/archive")).EnsureSuccessStatusCode();
+        await ShouldListLikeTheSingleReadAsync(overlays, chain, ["Archived", "Archived", "Archived"], without: [1, 2]);
+    }
+
+    private static async Task ShouldListLikeTheSingleReadAsync(
+        HttpClient overlays, Guid chain, string[] states, int[] without)
+    {
+        var single = JsonNode.Parse(await overlays.GetStringAsync($"/overlays/{chain}"))!;
+        foreach (var revision in single["revisions"]!.AsArray())
+        {
+            if (without.Contains(revision!["revisionNumber"]!.GetValue<int>()))
+            {
+                revision["elements"] = null;
+            }
+        }
+
+        var listing = JsonNode.Parse(await overlays.GetStringAsync("/overlays"))!;
+
+        var listed = listing["chains"]!.AsArray().Single(row => row!["overlayIdentifier"]!.GetValue<Guid>() == chain)!;
+        listed["revisions"]!.AsArray().Select(revision => revision!["state"]!.GetValue<string>()).ShouldBe(states);
+        listed.ToJsonString().ShouldBe(single.ToJsonString());
     }
 }

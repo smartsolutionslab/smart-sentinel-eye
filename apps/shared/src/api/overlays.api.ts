@@ -80,6 +80,14 @@ export interface Overlay {
   revisions: OverlayRevision[];
 }
 
+/**
+ * A revision as the list returns it. `elements` is null when the list leaves them out: the revision
+ * is Archived and not the newest of its chain. The single read carries them all.
+ */
+export type ListedOverlayRevision = Omit<OverlayRevision, 'elements'> & { elements: OverlayElement[] | null };
+
+export type ListedOverlay = Omit<Overlay, 'revisions'> & { revisions: ListedOverlayRevision[] };
+
 export interface PublishedOverlay {
   overlayIdentifier: string;
   name: string;
@@ -90,7 +98,7 @@ export interface PublishedOverlay {
 }
 
 export interface ListOverlaysResponse {
-  chains: Overlay[];
+  chains: ListedOverlay[];
   published: PublishedOverlay[];
 }
 

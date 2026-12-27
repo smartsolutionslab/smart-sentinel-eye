@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using SmartSentinelEye.Integration.Tests.Builders.LayoutComposition;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -37,5 +38,39 @@ public sealed class PublishedLayoutListingIntegrationTests(AspireFixture aspire)
         listed.GetProperty("tiles").GetArrayLength().ShouldBe(2);
         listed.GetProperty("tiles").GetRawText().ShouldBe(published.GetProperty("tiles").GetRawText());
         listed.GetProperty("publishedAt").GetRawText().ShouldBe(published.GetProperty("publishedAt").GetRawText());
+    }
+
+    [Fact]
+    public async Task The_full_listing_carries_every_revision_but_no_tiles_for_a_superseded_archived_one()
+    {
+        using var layouts = await aspire.CreateAdminClientAsync("layout-composition");
+        var chain = await LayoutRequests.PublishedLayoutAsync(aspire, layouts, "Lst", "munich", CancellationToken.None);
+        (await LayoutRequests.PostAsync(layouts, chain, "draft")).EnsureSuccessStatusCode();
+        (await LayoutRequests.PostAsync(layouts, chain, "revisions/2/publish")).EnsureSuccessStatusCode();
+        (await LayoutRequests.PostAsync(layouts, chain, "draft")).EnsureSuccessStatusCode();
+        await ShouldListLikeTheSingleReadAsync(layouts, chain, ["Archived", "Published", "Draft"], without: [1]);
+
+        (await LayoutRequests.PostAsync(layouts, chain, "revisions/2/archive")).EnsureSuccessStatusCode();
+        (await LayoutRequests.PostAsync(layouts, chain, "revisions/3/archive")).EnsureSuccessStatusCode();
+        await ShouldListLikeTheSingleReadAsync(layouts, chain, ["Archived", "Archived", "Archived"], without: [1, 2]);
+    }
+
+    private static async Task ShouldListLikeTheSingleReadAsync(
+        HttpClient layouts, Guid chain, string[] states, int[] without)
+    {
+        var single = JsonNode.Parse(await layouts.GetStringAsync($"/layouts/{chain}"))!;
+        foreach (var revision in single["revisions"]!.AsArray())
+        {
+            if (without.Contains(revision!["revisionNumber"]!.GetValue<int>()))
+            {
+                revision["tiles"] = null;
+            }
+        }
+
+        var listing = JsonNode.Parse(await layouts.GetStringAsync("/layouts"))!;
+
+        var listed = listing["chains"]!.AsArray().Single(row => row!["layoutIdentifier"]!.GetValue<Guid>() == chain)!;
+        listed["revisions"]!.AsArray().Select(revision => revision!["state"]!.GetValue<string>()).ShouldBe(states);
+        listed.ToJsonString().ShouldBe(single.ToJsonString());
     }
 }

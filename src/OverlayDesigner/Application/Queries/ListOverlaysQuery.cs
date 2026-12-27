@@ -10,12 +10,12 @@ namespace SmartSentinelEye.OverlayDesigner.Application.Queries;
 /// the management-web picker for binding an overlay onto a layout
 /// (one entry per chain that has a Published revision, projected as
 /// <see cref="PublishedOverlayDto"/>). With no filter the admin UI gets
-/// every chain projected as <see cref="OverlayDto"/>. Mirrors the
+/// every chain projected as <see cref="ListedOverlayDto"/>. Mirrors the
 /// LayoutComposition envelope shape.
 /// </summary>
 public sealed record ListOverlaysQuery(OverlayRevisionState? State)
     : IQuery<Result<ListOverlaysResult, ListOverlaysError>>;
 
 public sealed record ListOverlaysResult(
-    IReadOnlyList<OverlayDto> Chains,
+    IReadOnlyList<ListedOverlayDto> Chains,
     IReadOnlyList<PublishedOverlayDto> Published);

@@ -32,7 +32,9 @@ export function useOverlayUsage({ overlayIdentifier, layoutIdentifier, cells }: 
         0,
         ...layout.revisions
           .filter((revision) => revision.state !== 'Archived')
-          .map((revision) => revision.tiles.filter((tile) => tile.overlayIdentifier === overlayIdentifier).length),
+          .map(
+            (revision) => (revision.tiles ?? []).filter((tile) => tile.overlayIdentifier === overlayIdentifier).length,
+          ),
       ),
     )
     .reduce((sum, count) => sum + count, 0);

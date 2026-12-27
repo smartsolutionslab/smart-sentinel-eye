@@ -1,3 +1,4 @@
+using SmartSentinelEye.LayoutComposition.Application.Queries;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 
 namespace SmartSentinelEye.LayoutComposition.Application.DTOs;
@@ -30,8 +31,37 @@ internal static class LayoutMappings
             PublishedAt: revision.PublishedAt?.Value,
             ArchivedAt: revision.ArchivedAt?.Value);
 
-    public static IReadOnlyList<TileDto> ToTileDtos(this Revision revision) =>
-        revision.Tiles
+    public static ListedLayoutDto ToListedLayoutDto(this LayoutListRow row) =>
+        new(
+            LayoutIdentifier: row.Layout.Value,
+            Version: row.Version,
+            Fab: row.Fab.Value,
+            Name: row.Name.Value,
+            CreatedAt: row.Creation.At,
+            CreatedBy: row.Creation.By.Value,
+            Revisions: row.Revisions
+                .OrderBy(revision => revision.Number)
+                .Select(ToListedLayoutRevisionDto)
+                .ToList());
+
+    public static ListedLayoutRevisionDto ToListedLayoutRevisionDto(this LayoutRevisionListRow row) =>
+        new(
+            RevisionIdentifier: row.Revision.Value,
+            RevisionNumber: row.Number.Value,
+            State: row.State.Value,
+            GridRows: row.Grid.Rows,
+            GridCols: row.Grid.Cols,
+            // A stored revision always has a tile, so none means they were not read.
+            Tiles: row.Tiles.Count == 0 ? null : row.Tiles.ToTileDtos(),
+            CreatedAt: row.Creation.At,
+            CreatedBy: row.Creation.By.Value,
+            PublishedAt: row.PublishedAt?.Value,
+            ArchivedAt: row.ArchivedAt?.Value);
+
+    public static IReadOnlyList<TileDto> ToTileDtos(this Revision revision) => revision.Tiles.ToTileDtos();
+
+    private static List<TileDto> ToTileDtos(this IReadOnlyList<Tile> tiles) =>
+        tiles
             .OrderBy(tile => tile.Position.Row)
             .ThenBy(tile => tile.Position.Col)
             .Select(tile => new TileDto(

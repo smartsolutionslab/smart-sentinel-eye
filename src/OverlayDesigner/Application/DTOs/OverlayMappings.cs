@@ -1,3 +1,4 @@
+using SmartSentinelEye.OverlayDesigner.Application.Queries;
 using SmartSentinelEye.OverlayDesigner.Domain.Overlay;
 
 namespace SmartSentinelEye.OverlayDesigner.Application.DTOs;
@@ -37,6 +38,32 @@ internal static class OverlayMappings
             NormalizedHeight: element.Size.Height,
             Text: element.Text?.Value,
             FontSizePx: element.Text?.FontSizePx);
+
+    public static ListedOverlayDto ToListedOverlayDto(this OverlayListRow row) =>
+        new(
+            OverlayIdentifier: row.Overlay.Value,
+            Version: row.Version,
+            Name: row.Name.Value,
+            CreatedAt: row.Creation.At,
+            CreatedBy: row.Creation.By.Value,
+            Revisions: row.Revisions
+                .OrderBy(revision => revision.Number)
+                .Select(ToListedOverlayRevisionDto)
+                .ToList());
+
+    public static ListedOverlayRevisionDto ToListedOverlayRevisionDto(this OverlayRevisionListRow row) =>
+        new(
+            RevisionIdentifier: row.Revision.Value,
+            RevisionNumber: row.Number.Value,
+            State: row.State.Value,
+            // A stored revision always has an element, so none means they were not read.
+            Elements: row.Elements.Count == 0
+                ? null
+                : [.. row.Elements.OrderBy(element => element.Ordinal.Value).Select(ToDto)],
+            CreatedAt: row.Creation.At,
+            CreatedBy: row.Creation.By.Value,
+            PublishedAt: row.PublishedAt?.Value,
+            ArchivedAt: row.ArchivedAt?.Value);
 
     public static PublishedOverlayDto ToPublishedOverlayDto(
         this Revision published, OverlayIdentifier overlay, OverlayName name) =>

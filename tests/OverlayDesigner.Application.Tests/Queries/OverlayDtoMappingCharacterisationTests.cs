@@ -177,4 +177,44 @@ public class OverlayDtoMappingCharacterisationTests
         result.Value.Chains[1].CreatedBy.ShouldBe(Author.Value);
         result.Value.Chains[1].Revisions.Count.ShouldBe(3);
     }
+
+    [Fact]
+    public async Task List_default_carries_every_revision_but_no_elements_for_a_superseded_archived_one()
+    {
+        var (overlay, source) = Chain();
+
+        var listed = await new ListOverlaysQueryHandler(source)
+            .HandleAsync(new ListOverlaysQuery(null), CancellationToken.None);
+
+        var dto = listed.Value.Chains.ShouldHaveSingleItem();
+        dto.OverlayIdentifier.ShouldBe(overlay.Id.Value);
+        dto.Version.ShouldBe(overlay.Version);
+        dto.Revisions.Select(revision => (revision.RevisionNumber, revision.State))
+            .ShouldBe([(1, "Archived"), (2, "Published"), (3, "Draft")]);
+        dto.Revisions[0].Elements.ShouldBeNull();
+        dto.Revisions[1].Elements.ShouldBe([ExpectedText(), ExpectedBox()]);
+        dto.Revisions[2].Elements.ShouldBe([ExpectedText(), ExpectedBox()]);
+        var archived = dto.Revisions[0];
+        archived.RevisionIdentifier.ShouldBe(overlay.Revisions.Single(revision => revision.Number.Value == 1).Id.Value);
+        archived.CreatedAt.ShouldBe(T0);
+        archived.CreatedBy.ShouldBe(Author.Value);
+        archived.PublishedAt.ShouldBe(T1);
+        archived.ArchivedAt.ShouldBe(T3);
+    }
+
+    [Fact]
+    public async Task List_default_keeps_the_elements_of_the_newest_revision_when_the_whole_chain_is_archived()
+    {
+        var (overlay, source) = Chain();
+        overlay.ArchiveRevision(OverlayRevisionNumber.From(2), Publisher, new OverlayBuilder.TestClock(T4));
+        overlay.ArchiveRevision(OverlayRevisionNumber.From(3), Publisher, new OverlayBuilder.TestClock(T4));
+
+        var listed = await new ListOverlaysQueryHandler(source)
+            .HandleAsync(new ListOverlaysQuery(null), CancellationToken.None);
+
+        var revisions = listed.Value.Chains.ShouldHaveSingleItem().Revisions;
+        revisions[0].Elements.ShouldBeNull();
+        revisions[1].Elements.ShouldBeNull();
+        revisions[2].Elements.ShouldBe([ExpectedText(), ExpectedBox()]);
+    }
 }
