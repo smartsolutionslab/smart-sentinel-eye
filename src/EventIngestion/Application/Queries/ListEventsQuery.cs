@@ -26,4 +26,11 @@ public sealed record ListEventsQuery(
     DateTimeOffset? IngestedBefore,
     int PageSize,
     string? Cursor)
-    : IQuery<Result<EventPageDto, ListEventsError>>;
+    : IQuery<Result<EventPageDto, ListEventsError>>
+{
+    // Npgsql refuses a timestamptz parameter with a non-zero offset.
+    public DateTimeOffset? OccurredAfter { get; init; } = OccurredAfter?.ToUniversalTime();
+    public DateTimeOffset? OccurredBefore { get; init; } = OccurredBefore?.ToUniversalTime();
+    public DateTimeOffset? IngestedAfter { get; init; } = IngestedAfter?.ToUniversalTime();
+    public DateTimeOffset? IngestedBefore { get; init; } = IngestedBefore?.ToUniversalTime();
+}

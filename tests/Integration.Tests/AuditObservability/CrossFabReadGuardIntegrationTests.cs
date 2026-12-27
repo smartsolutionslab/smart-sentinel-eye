@@ -34,6 +34,20 @@ public class CrossFabReadGuardIntegrationTests(AspireFixture aspire)
         problem.GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
 
+    [Fact]
+    public async Task A_time_window_given_with_an_offset_is_answered_on_search_and_timeline()
+    {
+        using var client = await aspire.CreateAuthenticatedClientAsync(
+            "audit-observability", "admin@munich.test", SeededCredentials.AdminMunich);
+        const string window = "since=2026-01-01T00%3A00%3A00%2B02%3A00&until=2026-01-02T00%3A00%3A00-05%3A00";
+
+        var search = await client.GetAsync($"/audit?{window}");
+        var timeline = await client.GetAsync($"/audit/overlay/{Guid.CreateVersion7()}?fabId=munich&{window}");
+
+        search.StatusCode.ShouldBe(HttpStatusCode.OK, await search.Content.ReadAsStringAsync());
+        timeline.StatusCode.ShouldBe(HttpStatusCode.OK, await timeline.Content.ReadAsStringAsync());
+    }
+
     /// <summary>
     /// Spec 209 (#2506) US1: the per-resource timeline is the second of two
     /// read paths that unconditionally equality-filtered on <c>fab</c>,

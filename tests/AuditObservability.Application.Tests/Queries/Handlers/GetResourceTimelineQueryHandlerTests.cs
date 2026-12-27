@@ -174,4 +174,19 @@ public class GetResourceTimelineQueryHandlerTests
             result.Value.Rows.Count.ShouldBe(2);
         }
     }
+
+    [Fact]
+    public void A_timeline_window_given_with_an_offset_is_held_in_utc()
+    {
+        var berlin = new DateTimeOffset(2026, 5, 29, 10, 0, 0, TimeSpan.FromHours(2));
+
+        var query = new GetResourceTimelineQuery(
+            "overlay",
+            ResourceIdentifier.From(Guid.CreateVersion7().ToString()),
+            FabIdentifier.From("munich"),
+            berlin, berlin, 50, null);
+
+        DateTimeOffset?[] bounds = [query.Since, query.Until];
+        bounds.ShouldAllBe(bound => bound!.Value.Offset == TimeSpan.Zero && bound.Value == berlin);
+    }
 }
