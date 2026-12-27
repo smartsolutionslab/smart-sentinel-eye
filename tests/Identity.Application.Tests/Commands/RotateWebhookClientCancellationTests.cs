@@ -347,6 +347,23 @@ public class RotateWebhookClientCancellationTests
     }
 
     [Fact]
+    public async Task A_disconnect_after_the_rotation_commits_still_rolls_and_returns_the_new_secret()
+    {
+        using Harness harness = new(
+            CancelPoint.AfterFirstSave, WebhookIntegrationStatus.Active, WebhookIntegrationStatus.Active);
+        await SeedExistingClientAsync(harness);
+
+        var result = await harness.Handler
+            .HandleAsync(CreateRotateCommand(), harness.RequestToken)
+            .WaitAsync(TestTimeout);
+
+        result.IsSuccess.ShouldBeTrue("a roll cut off half-way leaves a secret nobody holds");
+        var current = await harness.InnerKeycloak.ReadClientSecretAsync("webhook-qa", CancellationToken.None);
+        result.Value.ClientSecret.ShouldBe(current.ClientSecret);
+        harness.Bus.Published.OfType<WebhookIntegrationRotatedV1>().ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public async Task A_disconnect_before_the_create_commits_still_propagates_and_commits_nothing()
     {
         using Harness harness = new(
