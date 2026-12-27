@@ -174,7 +174,7 @@ public partial class CameraEventFailurePolicyCharacterisationTests
 
     private static string RuleFor(string messageName) =>
         $"var chain = chains.FirstOrDefault(candidate => candidate.MessageType == typeof({messageName})); "
-        + "chain?.OnException<DbUpdateConcurrencyException>() .RetryWithCooldown(";
+        + "chain?.OnException<DbUpdateConcurrencyException>() .Or<DbUpdateException>(LostStreamInsert.Matches) .RetryWithCooldown(";
 
     // Both are internal to Wolverine and are what its own pipeline calls to pick the continuation for a failed
     // attempt; there is no public way to ask a chain what it would do. A rename in Wolverine fails these tests loudly.
