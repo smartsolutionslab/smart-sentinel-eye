@@ -318,13 +318,15 @@ public class CameraAddressChangedVersionOrderingAdversarialTests
     }
 
     [Fact]
-    public async Task A_versioned_change_for_a_camera_without_a_stream_succeeds_and_saves_nothing()
+    public async Task A_versioned_change_for_a_camera_without_a_stream_is_saved_with_its_version()
     {
         var harness = new Harness();
 
         await harness.HandleAsync("rtsp://camera-sim:8554/nobody", Moment, previousVersion: 3);
 
-        harness.Store.SaveCallCount.ShouldBe(0);
+        harness.Store.SaveCallCount.ShouldBe(1);
+        harness.SourceUrl.ShouldBe("rtsp://camera-sim:8554/nobody");
+        harness.Stream.SourceCameraVersion.ShouldBe(SourceCameraVersion.From(3));
         harness.Gateway.RepointCalls.ShouldBeEmpty();
     }
 

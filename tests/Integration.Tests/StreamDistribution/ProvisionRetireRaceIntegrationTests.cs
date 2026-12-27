@@ -274,7 +274,7 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
                 NullLogger<RetireStreamCommandHandler>.Instance);
 
             var retired =
-                await retire.HandleAsync(new RetireStreamCommand(camera), CancellationToken.None);
+                await retire.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
             retired.IsSuccess.ShouldBeTrue("the staged retire must itself succeed");
             retired.Value.HasValue.ShouldBeTrue("the staged retire must have found the row the provision is working on");

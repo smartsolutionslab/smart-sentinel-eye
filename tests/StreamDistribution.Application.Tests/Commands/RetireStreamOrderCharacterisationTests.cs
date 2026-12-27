@@ -44,7 +44,7 @@ public class RetireStreamOrderCharacterisationTests
             new FixedClock(Moment),
             NullLogger<RetireStreamCommandHandler>.Instance);
 
-        var result = await handler.HandleAsync(new RetireStreamCommand(camera), CancellationToken.None);
+        var result = await handler.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
         savesWhenRemovalWasAttempted.ShouldBe(savesBeforeRetire + 1);

@@ -15,10 +15,8 @@ namespace SmartSentinelEye.StreamDistribution.Application.EventHandlers;
 /// per ADR-0088's per-module queue isolation.
 /// </summary>
 /// <remarks>
-/// No fab check, for the same reason retirement needs none: this looks up a
-/// stream that already exists by its camera, and a camera cannot change fab
-/// (spec 015 FR-004), so the stream's fab is already its camera's. Only the
-/// handler that <em>creates</em> a stream has to care.
+/// The fab is CameraCatalog's own, not a guess. It is used only when the change
+/// arrives before the stream exists (ADR-0208).
 /// </remarks>
 public sealed class CameraAddressChangedIntegrationEventHandler(
     ICommandHandler<RepointStreamCommand, Result<Option<StreamIdentifier>, RepointStreamError>> handler,
@@ -28,7 +26,7 @@ public sealed class CameraAddressChangedIntegrationEventHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (cameraId, _, _, url, changedAt, _, _, previousVersion) = message;
+        var (cameraId, fab, _, url, changedAt, changedBy, _, previousVersion) = message;
 
         var camera = CameraIdentifier.From(cameraId);
         var cameraVersion = previousVersion is { } version
@@ -36,7 +34,13 @@ public sealed class CameraAddressChangedIntegrationEventHandler(
             : Option<SourceCameraVersion>.None;
 
         var repointStreamCommand =
-            new RepointStreamCommand(camera, url, SourceChangedAt.From(changedAt), cameraVersion);
+            new RepointStreamCommand(
+                camera,
+                url,
+                SourceChangedAt.From(changedAt),
+                cameraVersion,
+                FabIdentifier.From(fab),
+                OperatorIdentifier.From(changedBy));
 
         var result = await handler.HandleAsync(repointStreamCommand, cancellationToken);
 

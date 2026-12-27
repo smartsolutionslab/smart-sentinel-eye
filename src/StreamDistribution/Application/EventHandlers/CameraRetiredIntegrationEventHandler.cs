@@ -15,13 +15,8 @@ namespace SmartSentinelEye.StreamDistribution.Application.EventHandlers;
 /// namespaced per ADR-0088's per-module queue isolation.
 ///
 /// <para>
-/// No fab check here, unlike the registered handler. That one needs a fab
-/// because it <em>creates</em> a stream and guessing wrong would put a camera's
-/// video in front of the wrong plant's operators. This one looks up a stream
-/// that already exists by its camera, and a camera cannot change fab (spec 015
-/// FR-004), so the stream's fab is already whatever its camera's was. A camera
-/// registered without a resolvable fab never got a stream at all, which the
-/// command reports as <c>None</c> rather than a failure.
+/// The fab is CameraCatalog's own, not a guess. It is used only when the
+/// retirement arrives before the stream exists (ADR-0208).
 /// </para>
 /// </summary>
 public sealed class CameraRetiredIntegrationEventHandler(
@@ -32,11 +27,15 @@ public sealed class CameraRetiredIntegrationEventHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (cameraId, _, _, _, _, _, _) = message;
+        var (cameraId, fab, _, _, retiredBy, _, url) = message;
 
         var camera = CameraIdentifier.From(cameraId);
 
-        RetireStreamCommand command = new(camera);
+        RetireStreamCommand command = new(
+            camera,
+            FabIdentifier.From(fab),
+            url is null ? Option<string>.None : Option<string>.Some(url),
+            OperatorIdentifier.From(retiredBy));
 
         var result =
             await handler.HandleAsync(command, cancellationToken);
