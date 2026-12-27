@@ -18,6 +18,18 @@ public class AelInterpreterTests
         iv.Value.ShouldBe(7);
     }
 
+    [Theory]
+    [InlineData("$.value + 1", "9223372036854775807")]
+    [InlineData("$.value - 1", "-9223372036854775808")]
+    [InlineData("$.value * 2", "9223372036854775807")]
+    [InlineData("-$.value", "-9223372036854775808")]
+    [InlineData("$.value / -1", "-9223372036854775808")]
+    [InlineData("$.value % -1", "-9223372036854775808")]
+    public void Int_arithmetic_that_leaves_the_long_range_overflows_instead_of_wrapping(string source, string value)
+    {
+        Should.Throw<OverflowException>(() => Eval(source, $$"""{"value":{{value}}}"""));
+    }
+
     [Fact]
     public void Mixed_int_and_decimal_promotes_to_decimal()
     {
