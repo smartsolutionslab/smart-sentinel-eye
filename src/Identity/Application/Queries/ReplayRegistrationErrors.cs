@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Application.Queries;
@@ -55,3 +56,12 @@ public sealed record ReplayedClientDisabled(Guid Client)
         "REPLAYED_CLIENT_DISABLED",
         "The client this Idempotency-Key was answered for has been disabled, so its credentials can no longer be replayed.",
         HttpStatusCode.Conflict);
+
+/// <summary>
+/// The secret cannot be read back right now; same answer as a first registration gives.
+/// </summary>
+public sealed record ReplayedKeycloakUnavailable()
+    : ReplayRegistrationError(
+        "KEYCLOAK_UNAVAILABLE",
+        KeycloakUnavailableText.Message,
+        HttpStatusCode.BadGateway);

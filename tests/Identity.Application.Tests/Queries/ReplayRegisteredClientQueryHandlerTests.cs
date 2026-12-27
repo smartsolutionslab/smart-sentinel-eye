@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.DTOs;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Queries;
@@ -81,6 +83,19 @@ public class ReplayRegisteredClientQueryHandlerTests
 
         Code(result).ShouldBe("REPLAYED_CLIENT_MISSING");
         keycloak.CallCount.ShouldBe(1, "it asked Keycloak once and took no for an answer.");
+    }
+
+    [Fact]
+    public async Task An_unreachable_Keycloak_is_answered_as_a_first_registration_answers_it()
+    {
+        (var handler, var registered, var keycloak) = Arrange();
+        keycloak.FailNextCall = "connection refused";
+
+        var result =
+            await handler.HandleAsync(new ReplayRegisteredClientQuery(registered.Id), CancellationToken.None);
+
+        Code(result).ShouldBe("KEYCLOAK_UNAVAILABLE");
+        result.Match(_ => default, error => error.Status).ShouldBe(HttpStatusCode.BadGateway);
     }
 
     [Fact]
@@ -170,6 +185,9 @@ public class ReplayRegisteredClientQueryHandlerTests
                 CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        return (new ReplayRegisteredClientQueryHandler(clients, keycloak), registered, keycloak);
+        ReplayRegisteredClientQueryHandler handler = new(
+            clients, keycloak, NullLogger<ReplayRegisteredClientQueryHandler>.Instance);
+
+        return (handler, registered, keycloak);
     }
 }

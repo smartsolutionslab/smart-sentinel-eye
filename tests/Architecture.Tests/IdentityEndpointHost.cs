@@ -111,7 +111,8 @@ internal sealed class IdentityEndpointHost : IAsyncDisposable
                 DisableWebhookClient.Object,
                 TimeProvider.System,
                 NullLogger<RotateWebhookClientCommandHandler>.Instance))
-            .AddSingleton(new ReplayRegisteredClientQueryHandler(Clients.Object, Keycloak.Object))
+            .AddSingleton(new ReplayRegisteredClientQueryHandler(
+                Clients.Object, Keycloak.Object, NullLogger<ReplayRegisteredClientQueryHandler>.Instance))
             .AddSingleton(new ListDevicesQueryHandler(QuerySource))
             .AddSingleton(new ListKiosksQueryHandler(QuerySource))
             .AddSingleton(new ListWebhookClientsQueryHandler(QuerySource));

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Identity.Application.DTOs;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
@@ -38,7 +39,8 @@ namespace SmartSentinelEye.Identity.Application.Queries.Handlers;
 /// </summary>
 public sealed class ReplayRegisteredClientQueryHandler(
     IRegisteredClientRepository clients,
-    IKeycloakAdminClient keycloak)
+    IKeycloakAdminClient keycloak,
+    ILogger<ReplayRegisteredClientQueryHandler> logger)
 {
     public async Task<Result<ReplayedClientDto, ReplayRegistrationError>> HandleAsync(
         ReplayRegisteredClientQuery query, CancellationToken cancellationToken)
@@ -81,6 +83,11 @@ public sealed class ReplayRegisteredClientQueryHandler(
             // one key.
             return Result<ReplayedClientDto, ReplayRegistrationError>.Failure(
                 new ReplayedClientMissingInKeycloak(registered.ClientId.Value));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.KeycloakCallFailed(exception, "replaying a registration", registered.ClientId);
+            return Result<ReplayedClientDto, ReplayRegistrationError>.Failure(new ReplayedKeycloakUnavailable());
         }
 
         if (answeredAt.HasValue && !await StillAtAnsweredVersionAsync(client, answeredAt.Value, cancellationToken))
