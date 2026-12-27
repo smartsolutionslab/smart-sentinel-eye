@@ -17,13 +17,14 @@ public partial class PersistenceLoopHostedServiceTests
         FabIdentifier fab,
         EventIdentifier identifier,
         IIngestCompletion completion,
-        DateTimeOffset? occurredAt = null) =>
+        DateTimeOffset? occurredAt = null,
+        string device = "station-4") =>
         new(
             new EventEnvelope(
                 identifier,
                 fab,
                 Source.Plc,
-                DeviceIdentifier.From("station-4"),
+                DeviceIdentifier.From(device),
                 Kind.From("PlcCycleStart"),
                 OccurredAt.From(occurredAt ?? Now),
                 Payload.From("{\"marker\":\"" + fab.Value + "\"}")),

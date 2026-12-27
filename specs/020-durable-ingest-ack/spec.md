@@ -180,6 +180,11 @@ that other events continue and the bad one stops being retried.
   countably before it stops being retried, and MUST NOT be discarded silently.
 - **FR-009**: Other events MUST continue to be stored while one is failing —
   no single event may block the flow.
+  [amended 2026-12-27, owner decision, issue 3692] Later events of the **same
+  device** (fab, source and device) are the exception: they wait behind the
+  failing one, for at most the retry window, because their order matters more
+  (FR-011). Once more than 100 of one device wait, the next retry stores them
+  without it, so that one unstorable event cannot hold up every fab.
 
 ### What must not get worse
 
@@ -187,6 +192,9 @@ that other events continue and the bad one stops being retried.
   built for. Ingest MUST NOT become one round-trip per event.
 - **FR-011**: The order in which events from one source are stored MUST be
   preserved, as it is today.
+  [amended 2026-12-27, issue 3692] "One source" means one device of one fab. An
+  event that is given up, or passed because more than 100 wait behind it, is no
+  longer part of that order.
 - **FR-012**: The time from an event arriving to it being visible MUST stay
   within its share of the end-to-end budget, and MUST be measured rather than
   assumed.

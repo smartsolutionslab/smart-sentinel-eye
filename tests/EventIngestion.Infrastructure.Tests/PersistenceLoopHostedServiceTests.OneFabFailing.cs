@@ -62,7 +62,8 @@ public partial class PersistenceLoopHostedServiceTests
                 {
                     await Task.Delay(20, CancellationToken.None);
                     await channel.WriteAsync(
-                        FabDelivery(DresdenFab, EventIdentifier.New(), new RecordingCompletion()),
+                        FabDelivery(
+                            DresdenFab, EventIdentifier.New(), new RecordingCompletion(), device: $"station-{sent}"),
                         CancellationToken.None);
                 }
 

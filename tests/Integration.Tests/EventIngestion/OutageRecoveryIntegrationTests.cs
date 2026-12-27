@@ -106,6 +106,44 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         distinct.ShouldBe(total, "a redelivered event was stored twice");
     }
 
+    [Fact]
+    public async Task A_device_that_keeps_sending_through_a_short_outage_has_its_events_stored_in_order()
+    {
+        const int count = 60;
+        var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
+
+        await TakeStorageAwayAsync();
+        Task publishing;
+        try
+        {
+            publishing = PublishAsync($"fab/{Fab}/plc/dev-1", kind, count, TimeSpan.FromMilliseconds(100));
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+        finally
+        {
+            await RestoreStorageAsync();
+        }
+
+        await publishing;
+        (var total, _) = await WaitForAsync(kind, count, TimeSpan.FromSeconds(90));
+        total.ShouldBe(count);
+
+        await using var database = await aspire.CreateEventIngestionDbContextAsync();
+        var overtaken = await database.Database
+            .SqlQueryRaw<long>(
+                """
+                SELECT count(*) AS "Value" FROM events earlier
+                WHERE earlier.kind = {0} AND EXISTS (
+                    SELECT 1 FROM events later
+                    WHERE later.kind = {0}
+                      AND later.occurred_at > earlier.occurred_at
+                      AND later.ingested_at < earlier.ingested_at)
+                """,
+                kind)
+            .SingleAsync();
+        overtaken.ShouldBe(0, "a later event of the device was stored before an earlier one");
+    }
+
     /// <summary>
     /// Polls rather than sleeping a fixed time, so a slow recovery reads as a
     /// slow pass instead of a mysterious failure — and so the failure message
@@ -194,7 +232,7 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
 #pragma warning restore EF1002
     }
 
-    private async Task PublishAsync(string topic, string kind, int count)
+    private async Task PublishAsync(string topic, string kind, int count, TimeSpan pause = default)
     {
         using var keycloak = aspire.CreateKeycloakClient();
         using FormUrlEncodedContent form = new(new Dictionary<string, string>
@@ -234,6 +272,10 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
             // else; unchecked it reads later as "the event was lost", which is
             // the very thing this test claims to detect.
             published.IsSuccess.ShouldBeTrue($"the broker refused publish {i} to {topic}");
+            if (pause > TimeSpan.Zero)
+            {
+                await Task.Delay(pause);
+            }
         }
 
         await client.DisconnectAsync();

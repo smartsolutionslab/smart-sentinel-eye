@@ -119,7 +119,7 @@ public partial class PersistenceLoopHostedServiceTests
     {
         RecordingCompletion poison = new();
         RecordingCompletion healthy = new();
-        Harness harness = new(Delivery("poison", poison), Delivery("healthy", healthy))
+        Harness harness = new(Delivery("poison", poison, "station-5"), Delivery("healthy", healthy))
         {
             PoisonPayload = "poison",
             // Far longer than this test waits, so the healthy event can only be
@@ -167,7 +167,7 @@ public partial class PersistenceLoopHostedServiceTests
             {
                 // Arrives while the poisoned delivery is still being retried.
                 await Task.Delay(100, CancellationToken.None);
-                await channel.WriteAsync(Delivery("healthy", later), CancellationToken.None);
+                await channel.WriteAsync(Delivery("healthy", later, "station-5"), CancellationToken.None);
             });
 
         later.Stored.ShouldBe(1, "a good event waited behind a failing one");
@@ -434,7 +434,7 @@ public partial class PersistenceLoopHostedServiceTests
                 // Waits for "dup" to have landed via the batch path, so the
                 // redelivery below finds it already in the repository.
                 await Task.Delay(200, CancellationToken.None);
-                await channel.WriteAsync(Delivery("poison", poison), CancellationToken.None);
+                await channel.WriteAsync(Delivery("poison", poison, "station-5"), CancellationToken.None);
                 await channel.WriteAsync(
                     new IngestDelivery(first.Envelope, redelivered), CancellationToken.None);
             });
@@ -547,13 +547,14 @@ public partial class PersistenceLoopHostedServiceTests
                 Payload.From("{\"marker\":\"skewed\"}")),
             completion);
 
-    private static IngestDelivery Delivery(string marker, IIngestCompletion completion) =>
+    private static IngestDelivery Delivery(
+        string marker, IIngestCompletion completion, string device = "station-4") =>
         new(
             new EventEnvelope(
                 EventIdentifier.New(),
                 FabIdentifier.From("munich"),
                 Source.Plc,
-                DeviceIdentifier.From("station-4"),
+                DeviceIdentifier.From(device),
                 Kind.From("PlcCycleStart"),
                 OccurredAt.From(Now),
                 Payload.From("{\"marker\":\"" + marker + "\"}")),
@@ -923,6 +924,9 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Stands in for a broker connection that has dropped.</summary>
         public bool ThrowOnStored { get; init; }
 
+        /// <summary>Runs when the event is acknowledged as stored.</summary>
+        public Action? OnStored { get; set; }
+
         /// <summary>The same dropped connection, met while releasing a recorded delivery.</summary>
         public bool ThrowOnAbandoned { get; init; }
 
@@ -934,6 +938,7 @@ public partial class PersistenceLoopHostedServiceTests
 
         public async Task StoredAsync(CancellationToken cancellationToken)
         {
+            OnStored?.Invoke();
             Interlocked.Increment(ref stored);
             if (ThrowOnStored)
             {

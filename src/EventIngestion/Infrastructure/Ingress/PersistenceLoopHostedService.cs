@@ -15,8 +15,9 @@ using SmartSentinelEye.Shared.Kernel;
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
 
 /// <summary>
-/// Drains the bounded ingest channel and stores what it finds. Single reader,
-/// so per-source FIFO is preserved: the channel is FIFO and nothing fans out.
+/// Drains the bounded ingest channel and stores what it finds. Single reader over
+/// a FIFO channel, and a device's later events wait behind its failing one, so what
+/// one device sent is stored in the order it arrived.
 ///
 /// <para>
 /// Since spec 020 nothing is acknowledged before it is stored, so a failure
@@ -69,13 +70,20 @@ public sealed partial class PersistenceLoopHostedService(
     public const int MaximumCarried = 1_000;
 
     /// <summary>
+    /// How many deliveries of one device may wait behind its failing one. Past it the
+    /// next retry stores them without it, so that one unstorable event of a busy
+    /// device cannot fill <see cref="MaximumCarried"/> and pause every fab.
+    /// </summary>
+    public const int MaximumWaitingPerDevice = 100;
+
+    /// <summary>
     /// When each delivery was first seen failing, so the bound can be a
     /// duration. Bounded at all because QoS 1 redelivers forever: without a
     /// stopping rule, one permanently unstorable delivery is retried for ever.
     /// </summary>
     private readonly Dictionary<(FabIdentifier Fab, EventIdentifier Identifier), DateTimeOffset> failingSince = [];
 
-    /// <summary>Deliveries still failing; retried on the next cycle.</summary>
+    /// <summary>Deliveries still failing, and those waiting behind one of the same device; retried on the next cycle.</summary>
     private readonly List<IngestDelivery> carried = [];
 
     private TimeSpan backoff;
@@ -138,11 +146,13 @@ public sealed partial class PersistenceLoopHostedService(
             }
         }
 
+        var free = LineUpBehindFailing(arrived, retrying);
+
         var stored = 0;
-        if (arrived.Count > 0)
+        if (free.Count > 0)
         {
             var troubled = failingSince.Keys.Select(key => key.Fab).ToHashSet();
-            foreach (var batch in arrived.GroupBy(delivery => troubled.Contains(delivery.Envelope.Fab)))
+            foreach (var batch in free.GroupBy(delivery => troubled.Contains(delivery.Envelope.Fab)))
             {
                 stored += await StoreArrivalsAsync([.. batch], cancellationToken);
             }
@@ -155,6 +165,34 @@ public sealed partial class PersistenceLoopHostedService(
 
         NoteProgress(stored, carried.Count, arrivalsOnly);
         return true;
+    }
+
+    /// <summary>
+    /// Puts each arrival whose device has a delivery failing behind that one, and
+    /// returns the others, which nothing holds up.
+    /// </summary>
+    private List<IngestDelivery> LineUpBehindFailing(
+        IReadOnlyList<IngestDelivery> arrived, List<IngestDelivery> retrying)
+    {
+        var failingDevices = carried.Concat(retrying).Select(DeviceOf).ToHashSet();
+        List<IngestDelivery> free = [];
+        foreach (var delivery in arrived)
+        {
+            if (!failingDevices.Contains(DeviceOf(delivery)))
+            {
+                free.Add(delivery);
+            }
+            else if (retrying.Count > 0)
+            {
+                retrying.Add(delivery);
+            }
+            else
+            {
+                KeepWaiting(delivery);
+            }
+        }
+
+        return free;
     }
 
     /// <summary>
@@ -250,16 +288,26 @@ public sealed partial class PersistenceLoopHostedService(
     }
 
     /// <summary>
-    /// Stores deliveries one at a time and gives each its own ending.
+    /// Stores deliveries one at a time and gives each its own ending. Behind one that
+    /// stays, the rest of its device is not tried, unless too many wait already.
     /// </summary>
     private async Task<int> RetryAsync(
         IReadOnlyList<IngestDelivery> deliveries, CancellationToken cancellationToken)
     {
         var window = retry.Value.MaximumRetryWindow;
         var stored = 0;
+        var perDevice = deliveries.CountBy(DeviceOf).ToDictionary();
+        HashSet<(FabIdentifier Fab, Source Source, DeviceIdentifier Device)> stuck = [];
 
         foreach (var delivery in deliveries)
         {
+            var device = DeviceOf(delivery);
+            if (stuck.Contains(device))
+            {
+                KeepWaiting(delivery);
+                continue;
+            }
+
             var ending = await StoreOneAsync(delivery, cancellationToken);
             if (ending.Outcome == Outcome.Failed && Exhausted(delivery.Envelope, window))
             {
@@ -271,14 +319,30 @@ public sealed partial class PersistenceLoopHostedService(
                 stored++;
             }
 
-            await CompleteAsync(delivery, ending, cancellationToken);
+            var released = await CompleteAsync(delivery, ending, cancellationToken);
+            if (!released && perDevice[device] <= MaximumWaitingPerDevice)
+            {
+                stuck.Add(device);
+            }
         }
 
         return stored;
     }
 
     /// <summary>
+    /// Keeps a delivery behind its device's failing one. Its retry window starts now:
+    /// were it to start at its first attempt, events that all fail would each add a
+    /// full window to the wait of the next.
+    /// </summary>
+    private void KeepWaiting(IngestDelivery delivery)
+    {
+        NoteFailure(delivery.Envelope);
+        carried.Add(delivery);
+    }
+
+    /// <summary>
     /// Ends a delivery: acknowledged, recorded then acknowledged, or kept.
+    /// Returns false when it was kept.
     ///
     /// <para>
     /// Every acknowledgement in this class goes through here, and it is guarded.
@@ -289,7 +353,7 @@ public sealed partial class PersistenceLoopHostedService(
     /// scenario this feature is built for.
     /// </para>
     /// </summary>
-    private async Task CompleteAsync(
+    private async Task<bool> CompleteAsync(
         IngestDelivery delivery, Ending ending, CancellationToken cancellationToken)
     {
         var identifier = delivery.Envelope.Identifier;
@@ -297,7 +361,7 @@ public sealed partial class PersistenceLoopHostedService(
         if (ending.Outcome == Outcome.Failed)
         {
             carried.Add(delivery);
-            return;
+            return false;
         }
 
         if (ending.Outcome == Outcome.Rejected
@@ -307,7 +371,7 @@ public sealed partial class PersistenceLoopHostedService(
             // for the same reason the event write did, and releasing an
             // unrecorded delivery is the original defect with a bound on it.
             carried.Add(delivery);
-            return;
+            return false;
         }
 
         try
@@ -331,6 +395,8 @@ public sealed partial class PersistenceLoopHostedService(
             // idempotency check absorbs.
             logger.AcknowledgementFailed(identifier, ex);
         }
+
+        return true;
     }
 
     /// <summary>
@@ -559,6 +625,9 @@ public sealed partial class PersistenceLoopHostedService(
     // An identifier is unique within a fab only.
     private static (FabIdentifier Fab, EventIdentifier Identifier) KeyOf(EventEnvelope envelope) =>
         (envelope.Fab, envelope.Identifier);
+
+    private static (FabIdentifier Fab, Source Source, DeviceIdentifier Device) DeviceOf(IngestDelivery delivery) =>
+        (delivery.Envelope.Fab, delivery.Envelope.Source, delivery.Envelope.Device);
 
     private bool Exhausted(EventEnvelope envelope, TimeSpan window) =>
         failingSince.TryGetValue(KeyOf(envelope), out var since)
