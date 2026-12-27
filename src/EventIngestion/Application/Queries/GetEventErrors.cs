@@ -11,6 +11,14 @@ public abstract record GetEventError(string Code, string Message, HttpStatusCode
             "EVENT_NOT_FOUND",
             $"Event {Identifier} not found.",
             HttpStatusCode.NotFound);
+
+    // Every candidate is a fab the caller holds, so naming them leaks nothing.
+    public sealed record EventFabAmbiguous(Guid Identifier, IReadOnlyList<string> Candidates)
+        : GetEventError(
+            "EVENT_FAB_AMBIGUOUS",
+            $"Event {Identifier} exists in more than one of your fabs "
+                + $"({string.Join(", ", Candidates)}); name one with ?fabId=.",
+            HttpStatusCode.BadRequest);
 }
 
 /// <summary>
@@ -23,4 +31,7 @@ public static class GetEventFailures
 {
     public static GetEventError EventNotFound(Guid identifier) =>
         new GetEventError.EventNotFound(identifier);
+
+    public static GetEventError EventFabAmbiguous(Guid identifier, IReadOnlyList<string> candidates) =>
+        new GetEventError.EventFabAmbiguous(identifier, candidates);
 }

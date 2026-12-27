@@ -110,4 +110,22 @@ public class GetEventQueryHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task An_identifier_held_in_two_of_the_callers_fabs_asks_which_one_is_meant()
+    {
+        var id = EventIdentifier.New();
+        TestEventQuerySource source = new([Build(id, fab: "munich"), Build(id, fab: "dresden")]);
+        GetEventQueryHandler handler = new(source);
+
+        var result = await handler.HandleAsync(
+            new GetEventQuery([FabIdentifier.From("munich"), FabIdentifier.From("dresden")], id),
+            CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("EVENT_FAB_AMBIGUOUS");
+        result.Error.Status.ShouldBe(System.Net.HttpStatusCode.BadRequest);
+        result.Error.Message.ShouldContain("dresden, munich");
+        result.Error.Message.ShouldContain("?fabId=");
+    }
 }

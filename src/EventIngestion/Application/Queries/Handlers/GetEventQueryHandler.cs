@@ -17,15 +17,26 @@ public sealed class GetEventQueryHandler(IEventQuerySource events)
         // FR-004: the fabs are part of the lookup rather than a check
         // afterwards, so an event outside them and an identifier that matches
         // nothing leave here identically and produce the same response.
-        var found = await events.Events
+        var matches = await events.Events
             .Where(eventEntity => fabs.Contains(eventEntity.Fab) && eventEntity.Id == identifier)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
 
-        if (found is null)
+        if (matches.Count == 0)
         {
             return Failure(GetEventFailures.EventNotFound(identifier.Value));
         }
 
-        return Success(found.ToDto());
+        IReadOnlyList<string> fabsHolding =
+            [.. matches.Select(match => match.Fab.Value)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)];
+
+        // Not tie-broken: whichever fab's row won would be arbitrary.
+        if (fabsHolding.Count > 1)
+        {
+            return Failure(GetEventFailures.EventFabAmbiguous(identifier.Value, fabsHolding));
+        }
+
+        return Success(matches[0].ToDto());
     }
 }
