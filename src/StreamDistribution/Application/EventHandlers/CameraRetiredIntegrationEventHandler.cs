@@ -32,7 +32,7 @@ public sealed class CameraRetiredIntegrationEventHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (cameraId, _, _, _, _, _) = message;
+        var (cameraId, _, _, _, _, _, _) = message;
 
         var camera = CameraIdentifier.From(cameraId);
 

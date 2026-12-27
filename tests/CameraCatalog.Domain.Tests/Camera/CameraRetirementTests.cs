@@ -47,6 +47,21 @@ public class CameraRetirementTests
         retired.RetiredBy.ShouldBe(Operator);
     }
 
+    [Fact]
+    public void The_retirement_carries_the_address_the_camera_had_when_it_was_retired()
+    {
+        var camera = new CameraBuilder().WithUrl("rtsp://10.0.0.9:554/h264").Build();
+        camera.ChangeAddress(RtspUrl.From("rtsp://10.0.0.10:554/h264"), Operator, new FixedClock(RetiredAt));
+        camera.ClearPendingEvents();
+
+        camera.Retire(Operator, new FixedClock(RetiredAt));
+
+        camera.PendingEvents
+            .OfType<CameraRetiredDomainEvent>()
+            .ShouldHaveSingleItem()
+            .Url.ShouldBe(RtspUrl.From("rtsp://10.0.0.10:554/h264"));
+    }
+
     /// <summary>
     /// FR-005, and the assertion that has to be about the <b>event</b> rather
     /// than the return. A second retire that quietly succeeds while raising

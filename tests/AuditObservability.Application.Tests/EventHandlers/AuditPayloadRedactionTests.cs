@@ -58,6 +58,35 @@ public class AuditPayloadRedactionTests
         return StoredRow.From(repo);
     }
 
+    private static async Task<StoredRow> RetiredAsync(string? url)
+    {
+        InMemoryAuditEventRepository repo = new();
+        CameraRetiredV1 message = new(
+            Guid.CreateVersion7(), "munich", "north-gate", OccurredAt, Guid.CreateVersion7(), Metadata(), url);
+
+        await Build(repo).Handle(message, default);
+
+        return StoredRow.From(repo);
+    }
+
+    [Fact]
+    public async Task A_retired_camera_url_is_stored_as_its_origin()
+    {
+        var row = await RetiredAsync("rtsp://cam/stream?token=SECRET");
+
+        row.Json.GetProperty("Url").GetString().ShouldBe("rtsp://cam");
+        row.Raw.ShouldNotContain(Marker);
+    }
+
+    [Fact]
+    public async Task A_retirement_without_a_url_is_stored_with_a_null_one()
+    {
+        var row = await RetiredAsync(null);
+
+        row.Json.GetProperty("Url").ValueKind.ShouldBe(JsonValueKind.Null);
+        row.Json.GetProperty("Name").GetString().ShouldBe("north-gate");
+    }
+
     [Theory]
     [InlineData("rtsp://cam/stream?token=SECRET")]
     [InlineData("rtsp://cam/SECRET/path")]

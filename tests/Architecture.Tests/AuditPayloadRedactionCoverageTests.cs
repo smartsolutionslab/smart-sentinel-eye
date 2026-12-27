@@ -118,6 +118,7 @@ public class AuditPayloadRedactionCoverageTests
             "CameraAddressChangedV1.PreviousUrl",
             "CameraAddressChangedV1.Url",
             "CameraRegisteredV1.Url",
+            "CameraRetiredV1.Url",
         ]);
 
         // A registered Uri or collection field is not what the redaction rewrites, and would throw on every delivery.
