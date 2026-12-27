@@ -534,9 +534,9 @@ public class AelBinaryOperatorCharacterisationTests
         ("'1' + '2'", "dec 3"),
         ("'1.50' * 2", "dec 3.00"),
         ("9223372036854775807 + 0.5", "dec 9223372036854775807.5"),
-        ("9223372036854775807 + 1", "int -9223372036854775808"),
-        ("9223372036854775807 * 2", "int -2"),
-        ("-9223372036854775807 - 2", "int 9223372036854775807"),
+        ("9223372036854775807 + 1", "OverflowException"),
+        ("9223372036854775807 * 2", "OverflowException"),
+        ("-9223372036854775807 - 2", "OverflowException"),
         ("79228162457264337593543950335.0 * 2", "OverflowException"),
 
         // Ordering coerces numeric strings; equality does not.

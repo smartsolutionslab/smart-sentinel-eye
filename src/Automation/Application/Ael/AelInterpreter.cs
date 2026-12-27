@@ -74,7 +74,7 @@ public static class AelInterpreter
         {
             UnaryOperator.Negate => operand switch
             {
-                AelValue.IntValue intValue => new AelValue.IntValue(-intValue.Value),
+                AelValue.IntValue intValue => new AelValue.IntValue(checked(-intValue.Value)),
                 AelValue.DecimalValue decimalValue => new AelValue.DecimalValue(-decimalValue.Value),
                 _ => throw new InvalidOperationException(
                     $"unary '-' requires a numeric operand; got {operand.GetType().Name}"),
@@ -169,9 +169,9 @@ public static class AelInterpreter
     private static AelValue EvalArithmetic(BinaryOperator binaryOperator, AelValue left, AelValue right) =>
         binaryOperator switch
         {
-            BinaryOperator.Add => Arithmetic(left, right, static (leftOperand, rightOperand) => leftOperand + rightOperand, static (leftOperand, rightOperand) => leftOperand + rightOperand),
-            BinaryOperator.Subtract => Arithmetic(left, right, static (leftOperand, rightOperand) => leftOperand - rightOperand, static (leftOperand, rightOperand) => leftOperand - rightOperand),
-            BinaryOperator.Multiply => Arithmetic(left, right, static (leftOperand, rightOperand) => leftOperand * rightOperand, static (leftOperand, rightOperand) => leftOperand * rightOperand),
+            BinaryOperator.Add => Arithmetic(left, right, static (leftOperand, rightOperand) => checked(leftOperand + rightOperand), static (leftOperand, rightOperand) => leftOperand + rightOperand),
+            BinaryOperator.Subtract => Arithmetic(left, right, static (leftOperand, rightOperand) => checked(leftOperand - rightOperand), static (leftOperand, rightOperand) => leftOperand - rightOperand),
+            BinaryOperator.Multiply => Arithmetic(left, right, static (leftOperand, rightOperand) => checked(leftOperand * rightOperand), static (leftOperand, rightOperand) => leftOperand * rightOperand),
             BinaryOperator.Divide => Arithmetic(left, right, DivideInt, DivideDecimal),
             BinaryOperator.Modulo => Arithmetic(left, right, ModuloInt, ModuloDecimal),
             _ => throw new InvalidOperationException($"Unhandled arithmetic operator: {binaryOperator}"),
