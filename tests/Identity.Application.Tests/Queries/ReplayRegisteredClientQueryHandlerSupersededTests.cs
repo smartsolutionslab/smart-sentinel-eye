@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.DTOs;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Queries;
@@ -150,7 +151,8 @@ public class ReplayRegisteredClientQueryHandlerSupersededTests
         RecheckRepository clients = new(registered, versionAtRecheck, () => keycloak.CallCount - baseline);
 
         return new Harness(
-            new ReplayRegisteredClientQueryHandler(clients, keycloak),
+            new ReplayRegisteredClientQueryHandler(
+                clients, keycloak, NullLogger<ReplayRegisteredClientQueryHandler>.Instance),
             registered,
             keycloak,
             clients,
