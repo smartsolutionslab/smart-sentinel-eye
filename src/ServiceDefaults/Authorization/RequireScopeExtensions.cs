@@ -38,6 +38,8 @@ public static class RequireScopeExtensions
             .TryAddSingleton<IAuthorizationDecisionPoint, DefaultAuthorizationDecisionPoint>();
         builder.Services
             .TryAddEnumerable(ServiceDescriptor.Singleton<IAuthorizationHandler, ScopeRequirementHandler>());
+        builder.Services
+            .AddSingleton<IAuthorizationMiddlewareResultHandler, ScopeRefusalResultHandler>();
 
         foreach (var scope in scopes)
         {
