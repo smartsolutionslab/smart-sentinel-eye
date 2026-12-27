@@ -72,6 +72,16 @@ public class MosquittoConnectionFactoryTests
             .ShouldBe("a-token", "the happy path is unchanged — the token is still minted before the first connect.");
     }
 
+    [Fact]
+    public async Task The_receive_buffer_takes_a_burst_instead_of_the_librarys_eight_kilobytes()
+    {
+        var connection = await Create(HttpStatusCode.OK).CreateAsync(CancellationToken.None);
+
+        connection.Options.ChannelOptions.ShouldBeOfType<MqttClientTcpOptions>()
+            .BufferSize.ShouldBeGreaterThanOrEqualTo(
+                256 * 1024, "with a small window the broker waits on TCP and ingest falls behind an idle database");
+    }
+
     /// <summary>
     /// <b>The 3.1.1 pin, guarded where CI can see it.</b> Until this test the
     /// only coverage of the protocol version lived in the integration suite's

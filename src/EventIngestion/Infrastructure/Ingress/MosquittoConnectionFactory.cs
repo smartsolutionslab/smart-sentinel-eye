@@ -27,6 +27,10 @@ public sealed class MosquittoConnectionFactory(
     MqttTokenProvider tokens,
     ILogger<MosquittoConnectionFactory> logger)
 {
+    // The library fixes the socket's receive buffer at 8 KiB, which also switches off the kernel's own
+    // tuning. The broker then waits for the TCP window while ingest sits idle.
+    private const int SocketBufferBytes = 256 * 1024;
+
     public Task<MqttConnection> CreateAsync(CancellationToken cancellationToken) =>
         CreateAsync(options.Value, persistentSession: true, cancellationToken);
 
@@ -75,6 +79,7 @@ public sealed class MosquittoConnectionFactory(
             .WithProtocolVersion(MqttProtocolVersion.V311)
             .WithClientId(opts.ClientId)
             .WithTcpServer(opts.Host, opts.Port)
+            .WithTcpServer(tcp => tcp.BufferSize = SocketBufferBytes)
             .WithCredentials(new TokenCredentials(opts.Username, token))
             .WithCleanSession(!persistentSession)
             .WithKeepAlivePeriod(TimeSpan.FromSeconds(30));
