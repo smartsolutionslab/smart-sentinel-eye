@@ -23,8 +23,8 @@ reference for the on-call rotation.
   `fab=<fabId-or-_unscoped>/year=YYYY/month=MM/chunk-<chunkId>.ndjson.gz`.
 - **Retention note on camera URLs (ADR-0184)**: chunks archived before the
   first applied run of the URL redaction step (the dry run rewrites nothing), and dead-lettered
-  `CameraRegisteredV1` / `CameraAddressChangedV1` bodies, still hold full
-  camera URLs. The step does not rewrite them. Archived chunks are kept
+  `CameraRegisteredV1` / `CameraAddressChangedV1` / `CameraRetiredV1` bodies,
+  still hold full camera URLs. The step does not rewrite them. Archived chunks are kept
   indefinitely, with no credential-driven retention (ADR-0189), and dead letters
   age out after 14 days (see "Dead letters and the outbox backlog").
   The outgoing table of `wolverine_camera_catalog` also holds such a body
@@ -40,8 +40,8 @@ to their origin, in place.
 First-run procedure:
 
 1. Deploy. The step runs as a dry run: it changes nothing and logs one line
-   with `Examined`, `RegisteredCount`, `AddressChangedCount` and the oldest and
-   newest `occurred_at`. Read it in the `migrations` logs. No URL is ever
+   with `Examined`, `RegisteredCount`, `AddressChangedCount`, `RetiredCount` and the
+   oldest and newest `occurred_at`. Read it in the `migrations` logs. No URL is ever
    logged.
 2. Set the AppHost parameter `AuditUrlRedactionApply` to `true` and redeploy.
    Do this promptly after reading the dry-run count: chunks archived between
@@ -60,8 +60,8 @@ First-run procedure:
 camera URLs were reduced to their origin and `payload_size_bytes` was lowered
 to match. New rows keep the current schema version and are redacted at capture.
 
-If a dead-lettered `CameraRegisteredV1` or `CameraAddressChangedV1` message
-turns up, resolve its cause and purge it rather than leaving it parked: its
+If a dead-lettered `CameraRegisteredV1`, `CameraAddressChangedV1` or
+`CameraRetiredV1` message turns up, resolve its cause and purge it rather than leaving it parked: its
 body holds the full address.
 
 ## Dead letters and the outbox backlog (ADR-0189)
@@ -84,7 +84,7 @@ is kept in two places and both age out after 14 days
 
 A dead letter is gone after 14 days whether or not anyone looked. Triage and
 replay inside that window. Dead-lettered `CameraRegisteredV1` /
-`CameraAddressChangedV1` bodies hold full camera URLs, so the window also
+`CameraAddressChangedV1` / `CameraRetiredV1` bodies hold full camera URLs, so the window also
 bounds how long they are retained.
 
 **Limits of the broker TTL.**

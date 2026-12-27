@@ -20,4 +20,4 @@ public sealed record CameraRetiredDomainEvent(
     CameraName Name,
     DateTimeOffset RetiredAt,
     OperatorIdentifier RetiredBy,
-    RtspUrl? Url = null) : IDomainEvent;
+    RtspUrl Url) : IDomainEvent;

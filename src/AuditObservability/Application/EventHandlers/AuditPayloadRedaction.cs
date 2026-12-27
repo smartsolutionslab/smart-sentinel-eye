@@ -30,6 +30,13 @@ public static class AuditPayloadRedaction
                     var registered = (CameraRegisteredV1)message;
                     return registered with { Url = Origin(registered.Url) };
                 }),
+            [typeof(CameraRetiredV1)] = new(
+                [nameof(CameraRetiredV1.Url)],
+                message =>
+                {
+                    var retired = (CameraRetiredV1)message;
+                    return retired with { Url = Origin(retired.Url) };
+                }),
             [typeof(CameraAddressChangedV1)] = new(
                 [nameof(CameraAddressChangedV1.PreviousUrl), nameof(CameraAddressChangedV1.Url)],
                 message =>

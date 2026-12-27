@@ -57,6 +57,7 @@ public sealed class AuditUrlRedactionStep(
             examined,
             pending.Count(row => row.EventKind == nameof(CameraRegisteredV1)),
             pending.Count(row => row.EventKind == nameof(CameraAddressChangedV1)),
+            pending.Count(row => row.EventKind == nameof(CameraRetiredV1)),
             pending.Count == 0 ? null : pending.Min(row => row.OccurredAt),
             pending.Count == 0 ? null : pending.Max(row => row.OccurredAt));
 
