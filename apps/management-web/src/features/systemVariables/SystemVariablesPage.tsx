@@ -153,13 +153,13 @@ export function SystemVariablesPage() {
         {variables.map((variable) => {
           const inProgress = saving || archiving;
           const editValue = pendingEdit[variable.variableIdentifier];
-          const archiveUnavailable = inProgress || archiving;
+          const rowDescriptionId = `variable-${variable.variableIdentifier}`;
           return (
             <li
               key={variable.variableIdentifier}
               className="rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3"
             >
-              <header className="flex items-center justify-between">
+              <header id={rowDescriptionId} className="flex items-center justify-between">
                 <h2
                   ref={rowNameRef(variable.variableIdentifier)}
                   tabIndex={-1}
@@ -179,6 +179,8 @@ export function SystemVariablesPage() {
                   <input
                     type="text"
                     placeholder="New value"
+                    aria-label={`New value for ${variable.name}`}
+                    aria-describedby={rowDescriptionId}
                     value={editValue ?? ''}
                     onChange={(e) =>
                       setPendingEdit((prev) => ({ ...prev, [variable.variableIdentifier]: e.target.value }))
@@ -187,6 +189,7 @@ export function SystemVariablesPage() {
                   />
                   <Button
                     variant="secondary"
+                    aria-describedby={rowDescriptionId}
                     unavailable={inProgress || editValue === undefined || editValue === ''}
                     onClick={() => {
                       // ADR-0151: `unavailable` keeps Set value focusable and
@@ -202,13 +205,14 @@ export function SystemVariablesPage() {
                   </Button>
                   <Button
                     variant="secondary"
-                    unavailable={archiveUnavailable}
+                    aria-describedby={rowDescriptionId}
+                    unavailable={inProgress}
                     onClick={() => {
                       // ADR-0151: focus-return (ConfirmDialog reopens on this
                       // button once archiving natively disabled it before);
                       // refuse a second confirmation while one archive is
                       // already in flight.
-                      if (archiveUnavailable) return;
+                      if (inProgress) return;
                       archiveFor.ask({
                         variableIdentifier: variable.variableIdentifier,
                         state: variable.state,
