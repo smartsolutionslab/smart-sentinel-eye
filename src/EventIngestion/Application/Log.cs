@@ -63,6 +63,10 @@ internal static partial class Log
     public static partial void RotationTargetMissing(this ILogger logger, string name);
 
     [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Webhook integration '{Name}' in fab '{Fab}' was registered after this rotation; the rotation belongs to an earlier registration and was ignored.")]
+    public static partial void RotationOlderThanRegistration(this ILogger logger, string name, string fab);
+
+    [LoggerMessage(Level = LogLevel.Warning,
         Message = "Webhook integration '{Name}' rotation event carried an unusable fab '{Fab}' and was ignored.")]
     public static partial void RotationFabInvalid(this ILogger logger, Exception? exception, string name, string fab);
 

@@ -159,4 +159,31 @@ public class WebhookIntegrationRotatedV1HandlerTests
             $"an event with no fab at all must be refused, not waved through; got {integration.ValidationMode}");
         integration.KeycloakClientId.ShouldBeNull();
     }
+
+    [Fact]
+    public async Task A_rotation_older_than_the_registration_does_not_flip_the_integration_to_JWT_validation()
+    {
+        InMemoryWebhookIntegrationRepository repo = new();
+        (var integration, _) = WebhookIntegration.Register(
+            WebhookIntegrationName.From("qa"),
+            FabIdentifier.From("munich"),
+            Kind.From("QaResult"),
+            new OperatorIdentifier(Guid.CreateVersion7()),
+            new FakeClock(Now));
+        repo.Add(integration);
+
+        WebhookIntegrationRotatedV1Handler handler = new(
+            repo, new FakeClock(Now.AddMinutes(1)),
+            NullLogger<WebhookIntegrationRotatedV1Handler>.Instance);
+
+        await handler.Handle(
+            new WebhookIntegrationRotatedV1("qa", "webhook-qa", Now.AddMinutes(-1), Metadata: TestMetadata),
+            CancellationToken.None);
+
+        integration.ValidationMode.ShouldBe(
+            BearerValidationMode.StaticHash,
+            "the rotation belongs to an earlier registration of the same name, so the new token must keep working");
+        integration.KeycloakClientId.ShouldBeNull();
+        repo.SaveCallCount.ShouldBe(0);
+    }
 }

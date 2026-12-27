@@ -20,7 +20,7 @@ public sealed class WebhookIntegrationRotatedV1Handler(IWebhookIntegrationReposi
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, clientId, _, metadata) = message;
+        var (integrationName, clientId, rotatedAt, metadata) = message;
 
         WebhookIntegrationName name;
         try
@@ -50,6 +50,14 @@ public sealed class WebhookIntegrationRotatedV1Handler(IWebhookIntegrationReposi
         }
 
         var integration = found.Value;
+
+        // A name can be revoked and registered again while the message waits for the broker.
+        if (rotatedAt < integration.RegisteredAt)
+        {
+            logger.RotationOlderThanRegistration(integrationName, fab.Value.Value);
+            return;
+        }
+
         integration.MarkAsRotated(KeycloakClientIdentifier.From(clientId), clock);
         await integrations.SaveAsync(cancellationToken);
 
