@@ -156,30 +156,10 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
         // the sibling /v3/config/paths/list read.
         Dictionary<MediaMtxPath, RtspPathHealth> health = [];
 
-        var pagesRead = 0;
-        var itemsUnreadablePage = -1;
-
         var read = await ReadPagesAsync(
             "/v3/paths/list",
-            payload =>
-            {
-                pagesRead++;
-                if (!payload.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-                {
-                    itemsUnreadablePage = pagesRead - 1;
-                    return false;
-                }
-
-                return AddPageToHealth(payload, health);
-            },
+            payload => AddPageToHealth(payload, health),
             cancellationToken);
-
-        if (itemsUnreadablePage >= 0)
-        {
-            throw new HttpRequestException(
-                HttpRequestError.InvalidResponse,
-                $"MediaMTX path list page {itemsUnreadablePage} has no readable items array; the health sweep cannot tell an unread path from a missing one.");
-        }
 
         return CompleteHealthOrThrow(read, health);
     }
@@ -196,6 +176,9 @@ public sealed partial class MediaMtxRtspGateway : IRtspGateway
             PageReadEnd.PageCountUnreadable => throw new HttpRequestException(
                 HttpRequestError.InvalidResponse,
                 $"MediaMTX path list reported a pageCount that is not a 32-bit integer on page {read.Page}; the health sweep cannot tell an unread path from a missing one."),
+            PageReadEnd.ItemsUnreadable => throw new HttpRequestException(
+                HttpRequestError.InvalidResponse,
+                $"MediaMTX path list page {read.Page} has no readable items array; the health sweep cannot tell an unread path from a missing one."),
             _ => throw new UnreachableException("ReadPagesAsync returned an undefined PageReadEnd."),
         };
 

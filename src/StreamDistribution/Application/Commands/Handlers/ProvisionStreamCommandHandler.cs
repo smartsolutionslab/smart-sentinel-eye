@@ -113,19 +113,13 @@ public sealed class ProvisionStreamCommandHandler(
         Stream stream,
         CancellationToken cancellationToken)
     {
-        try
+        var removal = await RemoveLeftoverPathAsync(stream, cancellationToken);
+        if (removal.IsSuccess)
         {
-            await rtsp.RemovePathAsync(stream.Path, cancellationToken);
-        }
-        catch (HttpRequestException ex)
-        {
-            logger.ProvisionCompensationFailed(ex, stream.Camera);
-            return Failure(ProvisionStreamFailures.RtspGatewayUnavailable(ex.Message));
+            logger.ProvisionYieldedToRetirement(stream.Id, stream.Camera, stream.Path);
         }
 
-        logger.ProvisionYieldedToRetirement(stream.Id, stream.Camera, stream.Path);
-
-        return Success(stream.Id);
+        return removal;
     }
 
     private async Task<Result<StreamIdentifier, ProvisionStreamError>> RemoveLeftoverPathAsync(
