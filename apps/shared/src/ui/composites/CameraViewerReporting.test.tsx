@@ -150,7 +150,7 @@ describe('CameraViewer reporting seams (FR-003)', () => {
 
   describe('a counter the browser does not report', () => {
     it('Names a counter the decode sampler cannot read, once, with the camera that noticed', async () => {
-      statsBehaviour = statsDouble({ omit: ['totalDecodeTime'] });
+      statsBehaviour = statsDouble({ omit: ['totalProcessingDelay'] });
       render(viewer());
 
       await advance(20_000);
@@ -161,7 +161,7 @@ describe('CameraViewer reporting seams (FR-003)', () => {
           subsystem: 'stream',
           transition: 'stats-field-missing',
           cameraIdentifier: 'cam-42',
-          field: 'totalDecodeTime',
+          field: 'totalProcessingDelay',
         },
       ]);
       expect(latencyLines('receive_to_decoded'), 'the unreadable sample is still dropped').toHaveLength(0);
@@ -201,17 +201,17 @@ describe('CameraViewer reporting seams (FR-003)', () => {
     });
 
     it('Says so separately for each distinct counter, once each', async () => {
-      statsBehaviour = statsDouble({ omit: ['totalDecodeTime', 'jitterBufferDelay'] });
+      statsBehaviour = statsDouble({ omit: ['totalProcessingDelay', 'jitterBufferDelay'] });
       render(viewer({ onLagMeasured: vi.fn() }));
 
       await advance(20_000);
 
       const fields = resilienceLines('stats-field-missing').map((line) => line['field']);
-      expect(fields.slice().sort()).toEqual(['jitterBufferDelay', 'totalDecodeTime']);
+      expect(fields.slice().sort()).toEqual(['jitterBufferDelay', 'totalProcessingDelay']);
     });
 
     it('Reports the camera showing in the tile when it noticed, not the one the tile was mounted with', async () => {
-      statsBehaviour = statsDouble({ omit: ['totalDecodeTime'] });
+      statsBehaviour = statsDouble({ omit: ['totalProcessingDelay'] });
       const { rerender } = render(viewer());
       await advance(1_000);
 
@@ -222,7 +222,7 @@ describe('CameraViewer reporting seams (FR-003)', () => {
 
       const lines = resilienceLines('stats-field-missing');
       expect(lines).toHaveLength(1);
-      expect(lines[0]).toMatchObject({ cameraIdentifier: 'cam-43', field: 'totalDecodeTime' });
+      expect(lines[0]).toMatchObject({ cameraIdentifier: 'cam-43', field: 'totalProcessingDelay' });
     });
   });
 
