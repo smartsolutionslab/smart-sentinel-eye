@@ -99,6 +99,15 @@ describe('PickerPage — the walls it offers', () => {
     expect(screen.getByText('Hall 4')).toBeInTheDocument();
   });
 
+  it('Offers the walls while no layout is published', async () => {
+    answerWalls = () => Response.json([wall('Hall 3')]);
+    answerLayouts = () => Response.json({ ...layouts, published: [] });
+    renderPicker();
+    await advance(50);
+
+    expect(screen.getByText('Hall 3')).toBeInTheDocument();
+  });
+
   it('Offers the walls it knows while the layouts cannot be read, and then the layouts without a touch', async () => {
     answerWalls = () => Response.json([wall('Hall 3')]);
     answerLayouts = () => new Response(null, { status: 503 });
