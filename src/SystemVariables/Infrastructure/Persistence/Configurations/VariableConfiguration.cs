@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartSentinelEye.Shared.Kernel;
@@ -169,7 +170,8 @@ internal static class VariableValueColumnConverter
         {
             "Unset" => VariableValue.Unset.Instance,
             "String" => new VariableValue.StringValue(wire),
-            "Number" => VariableValue.From(VariableType.Number, wire),
+            // Not From: a row holding NaN or Infinity must still load so it can be overwritten.
+            "Number" => new VariableValue.NumberValue(double.Parse(wire, NumberStyles.Float, CultureInfo.InvariantCulture)),
             "Boolean" => VariableValue.From(VariableType.Boolean, wire),
             _ => throw new ArgumentException($"Unknown packed VariableValue kind '{kind}'.", nameof(packed)),
         };

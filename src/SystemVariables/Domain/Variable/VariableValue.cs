@@ -42,7 +42,8 @@ public abstract record VariableValue : IValueObject
         }
         if (type == VariableType.Number)
         {
-            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                || !double.IsFinite(parsed))
             {
                 throw new ArgumentException(
                     $"'{raw}' is not a valid invariant-culture decimal for a Number variable.",
