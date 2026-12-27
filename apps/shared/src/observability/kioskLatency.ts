@@ -212,8 +212,8 @@ export function measureOverlayDraw(camera: string, getToken: () => Promise<strin
 
 /** One sample of the receiver statistics this reads. */
 export interface DecodeSample {
+  /** First packet of a frame to that frame decoded, so buffer wait and decode time are already in it. */
   processingDelaySeconds: number;
-  decodeTimeSeconds: number;
   framesDecoded: number;
 }
 
@@ -227,7 +227,7 @@ export interface DecodeSample {
  * replaces.
  * </p>
  */
-const REQUIRED_DECODE_FIELDS = ['framesDecoded', 'totalProcessingDelay', 'totalDecodeTime'] as const;
+const REQUIRED_DECODE_FIELDS = ['framesDecoded', 'totalProcessingDelay'] as const;
 
 /**
  * Times the receive-to-decoded fragment: the first packet of a frame arriving
@@ -256,14 +256,10 @@ export function decodeSampleFrom(report: Map<string, unknown>): DecodeSample | n
   // Narrowed by the guard immediately above, which TypeScript cannot follow
   // through an array predicate. The guard is the one the predicate reads, so
   // the two cannot disagree about which counters are required.
-  const { framesDecoded, totalProcessingDelay, totalDecodeTime } = stat as Record<
-    (typeof REQUIRED_DECODE_FIELDS)[number],
-    number
-  >;
+  const { framesDecoded, totalProcessingDelay } = stat as Record<(typeof REQUIRED_DECODE_FIELDS)[number], number>;
 
   return {
     processingDelaySeconds: totalProcessingDelay,
-    decodeTimeSeconds: totalDecodeTime,
     framesDecoded,
   };
 }
@@ -310,10 +306,7 @@ export function decodeElapsedBetween(previous: DecodeSample, current: DecodeSamp
   const frames = current.framesDecoded - previous.framesDecoded;
   if (frames <= 0) return null;
 
-  const seconds =
-    current.processingDelaySeconds -
-    previous.processingDelaySeconds +
-    (current.decodeTimeSeconds - previous.decodeTimeSeconds);
+  const seconds = current.processingDelaySeconds - previous.processingDelaySeconds;
   if (seconds < 0) return null;
 
   return (seconds / frames) * 1000;

@@ -105,6 +105,12 @@ statistic that would close the gap depends on the leg that does not exist.**
 **name it for what it is** — receive-to-decoded, not SFU-to-decoded. Its name must
 not claim the leg.
 
+[corrected 2026-12-27] `totalProcessingDelay` alone is the figure. It ends at the
+decoded frame, not at the decoder's input, so adding `totalDecodeTime` counted it
+twice. Measured in Chromium over a local peer connection, per frame: processing
+6.57 ms = buffer wait 5.76 + decode 0.71 + 0.1 other. Figures recorded before this
+date are too high by one decode time.
+
 **This is spec 024's refusal, applied a second time.** That spec declined to
 record an available fragment as the event → overlay leg, on the grounds that *"it
 is not the leg"* and a plausible number reported against a budget looks like the

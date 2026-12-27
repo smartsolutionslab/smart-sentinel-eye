@@ -287,22 +287,20 @@ describe('reportKioskLatency — a caller-supplied throttle', () => {
 });
 
 describe('the decode fragment', () => {
-  const sample = (framesDecoded: number, processing: number, decode: number): DecodeSample => ({
+  const sample = (framesDecoded: number, processing: number): DecodeSample => ({
     framesDecoded,
     processingDelaySeconds: processing,
-    decodeTimeSeconds: decode,
   });
 
   it('Reads the video receiver statistics', () => {
     const report = new Map<string, unknown>([
       ['a', { type: 'inbound-rtp', kind: 'audio', framesDecoded: 1 }],
-      ['v', { type: 'inbound-rtp', kind: 'video', framesDecoded: 100, totalProcessingDelay: 2, totalDecodeTime: 0.5 }],
+      ['v', { type: 'inbound-rtp', kind: 'video', framesDecoded: 100, totalProcessingDelay: 2 }],
     ]);
 
     expect(decodeSampleFrom(report)).toEqual({
       framesDecoded: 100,
       processingDelaySeconds: 2,
-      decodeTimeSeconds: 0.5,
     });
   });
 
@@ -312,20 +310,32 @@ describe('the decode fragment', () => {
    * flattens exactly the excursion a budget is about.
    */
   it('Measures the interval, not the session', () => {
-    const elapsed = decodeElapsedBetween(sample(100, 2, 0.5), sample(110, 2.3, 0.55));
+    const elapsed = decodeElapsedBetween(sample(100, 2), sample(110, 2.3));
 
-    // 0.35s of work over 10 frames = 35 ms per frame.
-    expect(elapsed).toBeCloseTo(35, 1);
+    // 0.3 s over 10 frames = 30 ms per frame.
+    expect(elapsed).toBeCloseTo(30, 1);
+  });
+
+  /** A browser's processing delay ends at the decoded frame, so its decode time is already in there. */
+  it('Does not add the decode time a second time', () => {
+    const at = (framesDecoded: number, totalProcessingDelay: number, totalDecodeTime: number) =>
+      decodeSampleFrom(
+        new Map<string, unknown>([
+          ['v', { type: 'inbound-rtp', kind: 'video', framesDecoded, totalProcessingDelay, totalDecodeTime }],
+        ]),
+      )!;
+
+    expect(decodeElapsedBetween(at(100, 2, 0.5), at(110, 2.3, 0.55))).toBeCloseTo(30, 1);
   });
 
   /** Null rather than zero: no frames means no journey to time. */
   it('Reports nothing when no frames were decoded', () => {
-    expect(decodeElapsedBetween(sample(100, 2, 0.5), sample(100, 2, 0.5))).toBeNull();
+    expect(decodeElapsedBetween(sample(100, 2), sample(100, 2))).toBeNull();
   });
 
   /** A counter that went backwards is a restarted session, not a fast one. */
   it('Reports nothing when the counters went backwards', () => {
-    expect(decodeElapsedBetween(sample(100, 2, 0.5), sample(110, 1, 0.2))).toBeNull();
+    expect(decodeElapsedBetween(sample(100, 2), sample(110, 1))).toBeNull();
   });
 });
 
@@ -349,7 +359,6 @@ describe('missingDecodeFieldIn', () => {
   const complete = (): Record<string, unknown> => ({
     framesDecoded: 100,
     totalProcessingDelay: 2,
-    totalDecodeTime: 0.5,
   });
 
   const report = (stat: Record<string, unknown>): Map<string, unknown> =>

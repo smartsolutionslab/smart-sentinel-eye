@@ -40,7 +40,7 @@ observes (**FR-012**).
 |---|---|
 | **Covers** | First packet of a frame received → frame decoded |
 | **Excludes** | Transit from the SFU to the kiosk — the front half of the budget |
-| **How** | `RTCPeerConnection.getStats()`, `inbound-rtp`: `(totalProcessingDelay + totalDecodeTime) / framesDecoded`, sampled as a delta between reads |
+| **How** | `RTCPeerConnection.getStats()`, `inbound-rtp`: `totalProcessingDelay / framesDecoded`, sampled as a delta between reads. [corrected 2026-12-27] The decode time used to be added on top, but a browser's processing delay ends at the decoded frame and already contains it. |
 | **Name** | `kiosk.receive_to_decoded` — **not** `kiosk.decode_leg`, **not** anything containing the budget |
 | **Budget** | **None recorded against it.** It is a fragment; comparing it to 120 ms would report the budget passing on the strength of its cheaper half |
 | **Dimension** | The tile's camera |

@@ -111,19 +111,13 @@ const PROCESSING_MS_PER_FRAME = 0.5;
 
 const BUFFER_MS_PER_FRAME_BEFORE = 1.0;
 const BUFFER_MS_PER_FRAME_AFTER = 4.0;
-const DECODE_MS_PER_FRAME_BEFORE = 1.0;
-const DECODE_MS_PER_FRAME_AFTER = 4.0;
 
 /**
  * One receiver-statistics report, computed from elapsed time `t` — never
- * mutated per call (see file doc). `bufferStepAtMs` / `decodeStepAtMs` each
- * default to `Infinity` (no step), so a case that only needs one counter to
- * move leaves the other flat.
+ * mutated per call (see file doc). `bufferStepAtMs` defaults to
+ * `Infinity` (no step).
  */
-function videoStatAt(
-  t: number,
-  { bufferStepAtMs = Infinity, decodeStepAtMs = Infinity }: { bufferStepAtMs?: number; decodeStepAtMs?: number } = {},
-): Map<string, unknown> {
+function videoStatAt(t: number, { bufferStepAtMs = Infinity }: { bufferStepAtMs?: number } = {}): Map<string, unknown> {
   const framesDecoded = 200 + FRAMES_PER_MS * t;
   const jitterBufferEmittedCount = 200 + FRAMES_PER_MS * t;
 
@@ -135,11 +129,6 @@ function videoStatAt(
   // As a browser reports it: processing contains the buffer wait.
   const totalProcessingDelay = jitterBufferDelay + coefficientFor(PROCESSING_MS_PER_FRAME) * t;
 
-  const totalDecodeTime =
-    0.5 +
-    coefficientFor(DECODE_MS_PER_FRAME_BEFORE) * Math.min(t, decodeStepAtMs) +
-    coefficientFor(DECODE_MS_PER_FRAME_AFTER) * Math.max(0, t - decodeStepAtMs);
-
   return new Map<string, unknown>([
     [
       'v',
@@ -149,7 +138,6 @@ function videoStatAt(
         jitterBufferDelay,
         jitterBufferEmittedCount,
         totalProcessingDelay,
-        totalDecodeTime,
         framesDecoded,
       },
     ],
@@ -164,7 +152,6 @@ function videoStatAt(
  */
 function steppedStatsDouble(options: {
   bufferStepAtMs?: number;
-  decodeStepAtMs?: number;
   throwAtMs?: number;
 }): () => Promise<Map<string, unknown>> {
   const epoch = Date.now();
@@ -175,9 +162,7 @@ function steppedStatsDouble(options: {
       thrown = true;
       throw new Error('getStats exploded');
     }
-    return Promise.resolve(
-      videoStatAt(t, { bufferStepAtMs: options.bufferStepAtMs, decodeStepAtMs: options.decodeStepAtMs }),
-    );
+    return Promise.resolve(videoStatAt(t, { bufferStepAtMs: options.bufferStepAtMs }));
   });
 }
 
@@ -417,12 +402,12 @@ describe('CameraViewer sampler window after a throw (#2314)', () => {
      * <p>
      * Today: `previous` stays pinned at `S(5 000)`, so the tick at
      * `t = 15 000` reports a 10 000 ms window — half before the step, half
-     * after — and blends to 4.0 ms. The correct, fresh-window answer
-     * (`t = 20 000`, a 5 000 ms window entirely after the step) is 5.5 ms.
+     * after — and blends to 3.0 ms. The correct, fresh-window answer
+     * (`t = 20 000`, a 5 000 ms window entirely after the step) is 4.5 ms.
      * </p>
      */
     it('Reports the fresh-window figure, not the widened blend, after a getStats throw on the decode sampler', async () => {
-      statsBehaviour = steppedStatsDouble({ decodeStepAtMs: 10_000, throwAtMs: 10_000 });
+      statsBehaviour = steppedStatsDouble({ bufferStepAtMs: 10_000, throwAtMs: 10_000 });
 
       const { container } = render(
         <CameraViewer cameraIdentifier="cam-42" getToken={() => Promise.resolve('token')} stream={STREAM} />,
@@ -438,7 +423,7 @@ describe('CameraViewer sampler window after a throw (#2314)', () => {
 
       const decoded = latencyLines('receive_to_decoded');
       expect(decoded.length, 'a receive_to_decoded figure must have been reported after the throw').toBeGreaterThan(0);
-      expect((decoded[0]![1] as { elapsedMilliseconds: number }).elapsedMilliseconds).toBeCloseTo(5.5, 5);
+      expect((decoded[0]![1] as { elapsedMilliseconds: number }).elapsedMilliseconds).toBeCloseTo(4.5, 5);
 
       // #2189's decade cadence, unaffected by this fix: one throw, one line.
       const failed = resilienceLines('decode-sampler-failed');
