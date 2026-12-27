@@ -210,9 +210,9 @@ public static class StreamEndpoints
             });
         }
 
-        // Not-a-number and infinity have to go before the TimeSpan conversion,
-        // which throws on them. A malformed report is refused, never recorded.
-        if (double.IsNaN(report.ElapsedMilliseconds) || double.IsInfinity(report.ElapsedMilliseconds))
+        // Not-a-number, infinity and anything past TimeSpan's range have to go before the
+        // conversion, which throws on them. A malformed report is refused, never recorded.
+        if (!(Math.Abs(report.ElapsedMilliseconds) < TimeSpan.MaxValue.TotalMilliseconds))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
