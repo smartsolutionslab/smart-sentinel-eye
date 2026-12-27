@@ -460,3 +460,35 @@ export function skewAcross(lags: readonly TileLag[]): number | null {
   const values = lags.map((lag) => lag.lagMilliseconds);
   return Math.max(...values) - Math.min(...values);
 }
+
+/** How far the wall comes down per settle cycle while it tries to do with less. */
+const DESCENT_STEP_MS = 5;
+
+/** A wall that has just settled is left alone this long: one minute of two-second cycles. */
+const CYCLES_BEFORE_DESCENT = 30;
+
+/** The lag a wall holds, and for how many cycles nothing has pushed it elsewhere. */
+export interface Setpoint {
+  milliseconds: number;
+  calmCycles: number;
+}
+
+/**
+ * The lag the wall should hold next, from the one it holds, the laggiest tile's and the spread.
+ *
+ * A held tile reads back roughly what it was asked for, so its lag cannot show that a shorter one would
+ * do. The wall finds out by coming down in small steps until the tiles start to separate.
+ */
+export function nextSetpoint(previous: Setpoint | null, laggiest: number, skew: number): Setpoint {
+  if (previous === null) return { milliseconds: laggiest, calmCycles: 0 };
+
+  const { milliseconds, calmCycles } = previous;
+  const outOfBound = skew > WALL_SKEW_BOUND_MS && laggiest > milliseconds;
+  if (outOfBound || Math.abs(laggiest - milliseconds) > WALL_SKEW_BOUND_MS) {
+    return { milliseconds: laggiest, calmCycles: 0 };
+  }
+
+  const mayDescend = calmCycles >= CYCLES_BEFORE_DESCENT && skew <= WALL_SKEW_BOUND_MS / 2;
+  const lowest = Math.max(milliseconds, laggiest) - DESCENT_STEP_MS;
+  return { milliseconds: mayDescend ? Math.min(milliseconds, lowest) : milliseconds, calmCycles: calmCycles + 1 };
+}

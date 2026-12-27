@@ -4,6 +4,7 @@ import {
   lagBetween,
   lagSampleFrom,
   missingLagFieldIn,
+  nextSetpoint,
   skewAcross,
   wallTargetFrom,
   PRESENTATION_BUFFER_BUDGET_MS,
@@ -469,5 +470,39 @@ describe('skewAcross', () => {
 
   it('Reports nothing for a single tile, which has nothing to be skewed against', () => {
     expect(skewAcross([tile('only', 40, 20)])).toBeNull();
+  });
+});
+
+describe('nextSetpoint', () => {
+  const holding = (milliseconds: number, calmCycles = 30) => ({ milliseconds, calmCycles });
+
+  it('Takes the first target as it is', () => {
+    expect(nextSetpoint(null, 80, 60)).toEqual(holding(80, 0));
+  });
+
+  it('Follows a change larger than the bound at once, up and down', () => {
+    expect(nextSetpoint(holding(40), 170, 130)).toEqual(holding(170, 0));
+    expect(nextSetpoint(holding(170), 40, 10)).toEqual(holding(40, 0));
+  });
+
+  it('Follows the laggiest tile as soon as the wall is outside its bound', () => {
+    expect(nextSetpoint(holding(40), 60, 34)).toEqual(holding(60, 0));
+  });
+
+  it('Leaves a wall alone that settled less than a minute ago', () => {
+    expect(nextSetpoint(holding(170, 29), 170, 0)).toEqual(holding(170, 30));
+  });
+
+  it('Then comes down a little at a time while the wall is well aligned', () => {
+    expect(nextSetpoint(holding(170), 170, 0).milliseconds).toBe(165);
+    expect(nextSetpoint(holding(170), 150, 0).milliseconds).toBe(165);
+  });
+
+  it('Stops a step below what the laggiest tile needs', () => {
+    expect(nextSetpoint(holding(95), 100, 0).milliseconds).toBe(95);
+  });
+
+  it('Stays where it is while the tiles are drifting apart inside the bound', () => {
+    expect(nextSetpoint(holding(100), 110, 20).milliseconds).toBe(100);
   });
 });
