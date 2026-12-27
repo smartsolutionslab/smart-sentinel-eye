@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import type { OverlayEditorValue } from './useOverlayEditHistory';
 import { Input } from '../primitives/Input';
 import { parsePercent, toPercentText } from './normalizedPercent';
+import { useRefusedDrafts, type RefusedDraftsProps } from './useRefusedDrafts';
 
 /**
  * In-flight drag/resize geometry, normalized [0,1] (spec 151 FR-013). `null`
@@ -20,7 +21,7 @@ export interface OverlayGeometry {
 /** The one normalized field a single commit changes (spec 151 FR-006). */
 export type OverlayGeometryField = 'normalizedX' | 'normalizedY' | 'normalizedWidth' | 'normalizedHeight';
 
-export interface OverlayGeometryFieldsProps {
+export interface OverlayGeometryFieldsProps extends RefusedDraftsProps {
   /** The committed truth. */
   value: Pick<OverlayEditorValue, 'normalizedX' | 'normalizedY' | 'normalizedWidth' | 'normalizedHeight'>;
   /** In-flight drag/resize geometry (FR-013), or `null` when nothing is dragging. */
@@ -88,6 +89,12 @@ const FIELD_STATUS_CLASSNAME = 'text-xs text-accent-warning';
 const FIELDSET_CLASSNAME = 'm-0 border-0 p-0';
 const LEGEND_CLASSNAME = 'mb-1 p-0 text-sm font-medium text-fg-primary';
 
+/** Why the typed text is refused; `null` means it parses and is within bounds. */
+function refusalOf(spec: FieldSpec, text: string): string | null {
+  const parsed = parsePercent(text);
+  return parsed === null ? NOT_A_NUMBER_MESSAGE : validate(spec, parsed);
+}
+
 /**
  * Reserves the vertical space of the tallest message `candidates` can ever
  * contain, at whatever width the slot actually renders — a static min-height
@@ -140,10 +147,10 @@ function ReservedMessageSlot({
  * advisory when the committed rectangle runs off the canvas (FR-012); a
  * `<label htmlFor>` per field (FR-017).
  */
-export function OverlayGeometryFields({ value, preview, onCommit }: OverlayGeometryFieldsProps) {
+export function OverlayGeometryFields({ value, preview, onCommit, ...refusal }: OverlayGeometryFieldsProps) {
   const instanceId = useId();
   const [drafts, setDrafts] = useState<Partial<Record<OverlayGeometryField, string>>>({});
-  const [errors, setErrors] = useState<Partial<Record<OverlayGeometryField, string>>>({});
+  const [refused, setRefused] = useRefusedDrafts(refusal);
 
   // plan.md §2/§3c: `draft ?? preview ?? value` (FR-004/FR-013). An in-flight
   // draft — what the operator is mid-typing — outranks a live drag/resize;
@@ -154,46 +161,31 @@ export function OverlayGeometryFields({ value, preview, onCommit }: OverlayGeome
   // `commit`, below), so a real controlled parent's next render — a fresh
   // `value` — becomes visible again instead of being shadowed forever.
   function displayValue(spec: FieldSpec): string {
-    const draft = drafts[spec.field];
+    const draft = drafts[spec.field] ?? refused[spec.field];
     if (draft !== undefined) return draft;
     if (preview !== null) return toPercentText(preview[spec.previewKey]);
     return toPercentText(value[spec.field]);
+  }
+
+  function dropDraft(field: OverlayGeometryField): void {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   }
 
   function commit(spec: FieldSpec): void {
     const draft = drafts[spec.field];
     if (draft === undefined) return;
 
-    const parsed = parsePercent(draft);
-    if (parsed === null) {
-      setErrors((prev) => ({ ...prev, [spec.field]: NOT_A_NUMBER_MESSAGE }));
+    dropDraft(spec.field);
+    if (refusalOf(spec, draft) !== null) {
+      setRefused(spec.field, draft);
       return;
     }
-
-    const message = validate(spec, parsed);
-    if (message !== null) {
-      setErrors((prev) => ({ ...prev, [spec.field]: message }));
-      return;
-    }
-
-    // plan.md:173 — "clear draft + error, onCommit(field, parsed)". The
-    // draft is cleared, not kept: a real controlled parent (`Controller`,
-    // `OverlayEditorDialog.tsx:134-147`) feeds the committed value straight
-    // back down as a new `value` prop, and `displayValue`'s `draft ??
-    // preview ?? value` would otherwise let this stale draft shadow it
-    // forever — including a *later, unrelated* change to `value` that has
-    // nothing to do with this field (a reset, a reload).
-    setDrafts((prev) => {
-      const next = { ...prev };
-      delete next[spec.field];
-      return next;
-    });
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next[spec.field];
-      return next;
-    });
-    onCommit(spec.field, parsed);
+    // The draft is gone, so it cannot shadow a later change of `value` from the parent.
+    onCommit(spec.field, parsePercent(draft)!);
   }
 
   // Should-fix 3 (phase 6): `commit` only ever validates a *typed* draft, so
@@ -205,7 +197,7 @@ export function OverlayGeometryFields({ value, preview, onCommit }: OverlayGeome
   // is present the field shows *that* number, not `value`, and `commit`
   // already owns validation for a draft.
   function committedValueError(spec: FieldSpec): string | null {
-    if (drafts[spec.field] !== undefined || preview !== null) return null;
+    if (drafts[spec.field] !== undefined || refused[spec.field] !== undefined || preview !== null) return null;
     return validate(spec, value[spec.field]);
   }
 
@@ -217,16 +209,8 @@ export function OverlayGeometryFields({ value, preview, onCommit }: OverlayGeome
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[spec.field];
-        return next;
-      });
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[spec.field];
-        return next;
-      });
+      dropDraft(spec.field);
+      setRefused(spec.field, null);
     }
   }
 
@@ -248,7 +232,9 @@ export function OverlayGeometryFields({ value, preview, onCommit }: OverlayGeome
           {FIELD_SPECS.map((spec) => {
             const inputId = `${instanceId}-${spec.field}`;
             const errorId = `${instanceId}-${spec.field}-error`;
-            const error = errors[spec.field] ?? committedValueError(spec) ?? undefined;
+            const refusedText = drafts[spec.field] === undefined ? refused[spec.field] : undefined;
+            const refusal = refusedText === undefined ? null : refusalOf(spec, refusedText);
+            const error = refusal ?? committedValueError(spec) ?? undefined;
             return (
               // The error span is a sibling of `<label>`, not a child of it:
               // `aria-describedby` only needs a matching id anywhere in the
@@ -267,19 +253,13 @@ export function OverlayGeometryFields({ value, preview, onCommit }: OverlayGeome
                     value={displayValue(spec)}
                     onChange={(event) => {
                       setDrafts((prev) => ({ ...prev, [spec.field]: event.target.value }));
-                      // Nit 8 (phase 6): a standing error otherwise keeps
-                      // describing a value the operator has already changed
-                      // — a screen reader re-announces a stale description.
-                      setErrors((prev) => {
-                        if (prev[spec.field] === undefined) return prev;
-                        const next = { ...prev };
-                        delete next[spec.field];
-                        return next;
-                      });
+                      setRefused(spec.field, null);
                     }}
                     onBlur={() => commit(spec)}
                     onKeyDown={(event) => handleKeyDown(spec, event)}
                     aria-describedby={error !== undefined ? errorId : undefined}
+                    aria-invalid={refusal !== null || undefined}
+                    data-refused={refusal !== null || undefined}
                   />
                 </label>
                 <ReservedMessageSlot

@@ -170,6 +170,10 @@ geometry — exactly what today's *second* click does. This spec makes click one
 behave like click two; it does not decide whether Save should be refused while
 a geometry field holds a refused draft. That is a separate product question (§8).
 
+[amended 2026-12-27, owner decision, issue 3681] Decided: a save **is** refused while any field of the
+overlay shows a refused value. The one click reaches the form, saves nothing and
+takes the operator to that field. Position, size and colour now behave alike.
+
 ## 5. Acceptance scenarios
 
 ```gherkin
@@ -188,12 +192,13 @@ Feature: A click on Save is not moved out from under the pointer
     And the saved revision's normalizedX is exactly 0.9
 
   # Bad request — trigger A: a refused draft
-  Scenario: One click on Save while a field holds a refused value still submits
+  # [amended 2026-12-27, owner decision, issue 3681]
+  Scenario: One click on Save while a field holds a refused value leads back to it
     Given a new overlay named "E2E Race <timestamp>" with the default label
     And the operator has typed "0" into Width and not left the field
     When the operator clicks "Save as draft" once
-    Then the overlay appears in the overlay list
-    And the saved revision's normalizedWidth is 0.3, the last committed value
+    Then nothing is saved and the Width field has the focus
+    And after "40" is typed and Save is clicked once, the saved normalizedWidth is 0.4
 
   # The mechanism, observed directly
   Scenario: A message appearing on blur does not move the Save button
@@ -240,10 +245,9 @@ With the Aspire stack up (`dotnet run --project src/AppHost`), in Chromium:
 
 1. Sign in to management-web as the operator; open **Overlays → New overlay**.
 2. Type a name. Click into **Width**, type `0`. **Do not** press Tab or Enter.
-3. Click **Save as draft** once. *Before the fix:* a Width message appears, the
-   dialog stays open, nothing is saved. *After:* the dialog closes and the
-   overlay is in the list, saved with width 30% (the message may flash before
-   the dialog closes; that is not asserted).
+3. Click **Save as draft** once. The Width message appears, nothing is saved and
+   the focus is on Width (amended 2026-12-27). Type `40` and click once: the
+   overlay is in the list with width 40%.
 4. Repeat with Left `90` (Width untouched): one click saves, the saved revision
    has `normalizedX` 0.9 (read back through the gateway, as
    `e2e/overlays.spec.ts:125-142` does).
@@ -273,5 +277,6 @@ unmodified; an assertion that has to be edited is evidence the behaviour moved
 - **Whether Save should be refused while a geometry field holds a refused
   draft.** Spec 151 FR-010 decided the last committed value is the truth; this
   spec preserves that. Candidate follow-up issue (F001 in tasks.md).
+  [amended 2026-12-27] Decided and built: see §4.
 - Message wording (spec 151 FR-007–FR-012) — unchanged.
 - The `Dialog` primitive's sizing — unchanged (§3.3).

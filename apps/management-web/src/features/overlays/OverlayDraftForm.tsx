@@ -18,6 +18,7 @@ import { NotADraftNotice } from '../NotADraftNotice';
 import type { OverlayEditTarget } from './overlayDraftForm/overlayEditTarget';
 import { DEFAULT_INPUT, useOverlayDraftFormState } from './overlayDraftForm/useOverlayDraftFormState';
 import { useElementSelection } from './overlayDraftForm/useElementSelection';
+import { useRefusedElements } from './overlayDraftForm/useRefusedElements';
 import { useCameraChoices } from './overlayDraftForm/useCameraChoices';
 import { useResolvedPreview } from './overlayDraftForm/useResolvedPreview';
 import { useDraftChain } from './overlayDraftForm/useDraftChain';
@@ -138,6 +139,11 @@ export function OverlayDraftForm({
     moveElement,
     removeElement,
   } = useElementSelection({ fields, elements, append, move, remove, readOnly });
+  const { refused, fieldRefused, onRefusedChange, showRefusedField } = useRefusedElements(
+    fields,
+    selectedId,
+    setChosenId,
+  );
   const selectedElement = elements[selectedIndex];
   const selectedIsText = selectedElement?.kind === 'Text';
 
@@ -187,13 +193,15 @@ export function OverlayDraftForm({
 
   const notDraftNoticeId = useId();
   const notDraftNoticeRef = useRef<ComponentRef<'p'>>(null);
-  const { saveRef, saveBlocked, onColourValidityChange, handleFormSubmit } = useSaveGate({
+  const { saveRef, saveBlocked, handleFormSubmit } = useSaveGate({
     isLoading,
     isEdit,
     notDraft,
     currentChain,
     chainFetching,
     chainFailed,
+    fieldRefused,
+    showRefusedField,
     onSubmit,
   });
 
@@ -225,7 +233,8 @@ export function OverlayDraftForm({
                   above: elements.slice(selectedIndex + 1),
                 }}
                 onChange={readOnly ? noop : field.onChange}
-                onColourValidityChange={onColourValidityChange}
+                refused={refused}
+                onRefusedChange={onRefusedChange}
                 canvasWidthPx={canvasWidthPx}
                 canvasHeightPx={canvasHeightPx}
                 getToken={getToken}
