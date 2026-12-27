@@ -5,7 +5,7 @@ import { Provider } from 'react-redux';
 import type { LayoutHubCallbacks } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { store } from '../../app/store';
 
-const refetchWall = vi.fn();
+const refetchWall = vi.fn(() => Object.assign(Promise.resolve({ requestId: 'r1' }), { requestId: 'r1' }));
 const hubs: { callbacks: LayoutHubCallbacks; stop: ReturnType<typeof vi.fn> }[] = [];
 
 vi.mock('@smart-sentinel-eye/shared/api/walls.api', async (importOriginal) => ({

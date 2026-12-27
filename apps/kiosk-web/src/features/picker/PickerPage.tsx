@@ -20,6 +20,7 @@ export function PickerPage() {
   const auth = useAuth();
   const navigate = useNavigate();
   const { data, isLoading, error, refetch } = useListLayoutsQuery('Published');
+  useRetryUntilLoaded({ query: 'layout-list', identifier: 'Published', error, data, refetch });
   // Spec 258 US1: walls are listed alongside layouts. A wall's own scene
   // pointer moves via SignalR once the kiosk is on `/walls/:id` (WallPage);
   // the picker just needs the current list to route to one.
@@ -46,7 +47,8 @@ export function PickerPage() {
   return (
     <>
       <PickerBody
-        isLoading={isLoading}
+        // RTK reports loading again for every retry; the failure stays on screen until one succeeds.
+        isLoading={isLoading && error === undefined}
         hasError={error !== undefined && data === undefined}
         published={data?.published ?? []}
         walls={walls ?? []}
@@ -73,19 +75,15 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
   if (isLoading) {
     return <FullScreen message="Loading layouts…" />;
   }
-  if (hasError) {
-    return (
-      <FullScreen
-        message="Could not load layouts."
-        action={
-          <Button variant="secondary" size="touch" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      />
-    );
+  const retry = (
+    <Button variant="secondary" size="touch" onClick={onRetry}>
+      Retry
+    </Button>
+  );
+  if (hasError && walls.length === 0) {
+    return <FullScreen message="Could not load layouts." action={retry} />;
   }
-  if (published.length === 0) {
+  if (!hasError && published.length === 0) {
     return (
       <FullScreen
         message="No layouts published yet."
@@ -97,6 +95,12 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
   return (
     <main className="min-h-screen bg-bg-base p-8">
       <h1 className="mb-6 text-3xl font-semibold">Pick a layout</h1>
+      {hasError && (
+        <div className="flex items-center gap-4">
+          <p className="text-lg">Could not load layouts.</p>
+          {retry}
+        </div>
+      )}
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {published.map((layout) => (
           <li key={layout.layoutIdentifier}>

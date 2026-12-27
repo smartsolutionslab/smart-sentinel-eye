@@ -137,6 +137,9 @@ describe('PickerPage', () => {
     });
 
     renderPage();
+    // The page's own first retry.
+    await vi.waitFor(() => expect(refetch).toHaveBeenCalled());
+    refetch.mockClear();
     await user.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledOnce();
   });
