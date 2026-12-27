@@ -55,6 +55,8 @@ const { CameraViewer } = await import('@smart-sentinel-eye/shared/ui/composites/
 const MEDIA_WATCHDOG_MS = 3_000;
 /** Spec 094: the media poll interval, 1/12 of the window. */
 const MEDIA_POLL_MS = 250;
+/** How long arriving packets keep a pictureless session open. */
+const MEDIA_GIVE_UP_MS = 15_000;
 
 /**
  * The #2108 double, copied from `CameraViewer.test.tsx:12-56` rather than
@@ -97,6 +99,13 @@ class FakePeerConnection {
   addEventListener() {}
 
   removeEventListener() {}
+
+  async getStats() {
+    const packetsReceived = readPackets();
+    return packetsReceived === null
+      ? new Map()
+      : new Map([['v', { type: 'inbound-rtp', kind: 'video', packetsReceived }]]);
+  }
 
   close() {
     this.closed = true;
@@ -141,6 +150,9 @@ function installFrameCounter() {
 function removeFrameCounter() {
   delete (window.HTMLVideoElement.prototype as unknown as Record<string, unknown>)['getVideoPlaybackQuality'];
 }
+
+/** Video packets the session has received, or null for a report without a video stream. */
+let readPackets: () => number | null = () => null;
 
 let streamHealth: StreamHealth | undefined;
 
@@ -221,6 +233,7 @@ describe('CameraViewer media confirmation', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     producedFrames = 0;
+    readPackets = () => null;
     FakePeerConnection.instances = [];
     (globalThis as unknown as { RTCPeerConnection: typeof FakePeerConnection }).RTCPeerConnection = FakePeerConnection;
     fetchMock = vi.fn().mockResolvedValue(sdpResponse());
@@ -295,6 +308,50 @@ describe('CameraViewer media confirmation', () => {
    * gap rather than the first.
    * </p>
    */
+  it('Keeps a session whose packets still arrive until its first keyframe', async () => {
+    installFrameCounter();
+    setHealth('Healthy');
+    let packets = 0;
+    readPackets = () => (packets += 30);
+    renderViewer();
+    await reachConnected();
+
+    await advance(3 * MEDIA_WATCHDOG_MS);
+    expect(fetchMock, 'a new session would wait for the same keyframe from the start').toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Reconnecting…')).toBeNull();
+
+    producedFrames = 1;
+    await advance(MEDIA_POLL_MS);
+    expectLive();
+  });
+
+  it('Retries once the packets stop before any picture', async () => {
+    installFrameCounter();
+    setHealth('Healthy');
+    readPackets = () => 30;
+    renderViewer();
+    await reachConnected();
+
+    await advance(MEDIA_WATCHDOG_MS);
+    expect(screen.queryByText('Reconnecting…')).toBeNull();
+    await advance(MEDIA_WATCHDOG_MS);
+    expect(screen.queryByText('Reconnecting…')).not.toBeNull();
+  });
+
+  it('Gives up on packets that never become a picture', async () => {
+    installFrameCounter();
+    setHealth('Healthy');
+    let packets = 0;
+    readPackets = () => (packets += 30);
+    renderViewer();
+    await reachConnected();
+
+    await advance(MEDIA_GIVE_UP_MS - MEDIA_POLL_MS);
+    expect(screen.queryByText('Reconnecting…')).toBeNull();
+    await advance(MEDIA_POLL_MS);
+    expect(screen.queryByText('Reconnecting…')).not.toBeNull();
+  });
+
   it('Backs off across repeated mediumless sessions rather than retrying at a fixed cadence', async () => {
     installFrameCounter();
     setHealth('Healthy');

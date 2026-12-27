@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { StreamState } from '@smart-sentinel-eye/shared/api/streams.api';
+import { inboundVideoStatIn } from '../../observability/inboundVideoStat';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { WhepClient, WhepError } from '@smart-sentinel-eye/shared/streaming/WhepClient';
 import type { PlayoutTargetOutcome } from '@smart-sentinel-eye/shared/streaming/WhepClient';
@@ -72,6 +73,9 @@ const UNAUTHORIZED_MESSAGE = 'The stream server did not admit this viewer. Recon
 // Spec 002 FR-013 budgets click → first decoded frame at 3 s p95: a session
 // `connected` this long with no frame has already breached it on its own.
 const MEDIA_WATCHDOG_MS = 3_000;
+// Nothing decodes before a keyframe, and cameras send one every 10 s or less often. A new session
+// starts that wait again, so arriving packets keep this one open, up to this limit.
+const MEDIA_GIVE_UP_MS = 15_000;
 // 1/12 of the window. A timer rather than requestAnimationFrame, which stops in
 // a background tab and would let the watchdog demote a healthy backgrounded tile.
 const MEDIA_POLL_MS = 250;
@@ -122,6 +126,18 @@ function framesProduced(videoEl: HTMLVideoElement): number {
     // carrying no video, and this runs inside a timer callback, where an
     // uncaught throw stops the poll while the watchdog still fires. "Cannot be
     // read" is already what the watchdog path is for.
+    return 0;
+  }
+}
+
+/** Video packets this session has received, or 0 where the browser cannot say. */
+async function videoPacketsReceived(client: WhepClient): Promise<number> {
+  try {
+    const report = await client.stats();
+    const packets = report && inboundVideoStatIn(report as unknown as Map<string, unknown>)?.['packetsReceived'];
+    return typeof packets === 'number' ? packets : 0;
+  } catch {
+    // Unreadable statistics mean no evidence of packets, so the session is retried.
     return 0;
   }
 }
@@ -351,6 +367,20 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       mediaTimer = setTimeout(pollForMedia, MEDIA_POLL_MS);
     };
 
+    // Every path out of `connected` ends in a picture, another wait or the retry ladder.
+    const watchForPackets = (packetsBefore: number, waitLeft: number) => {
+      watchdogTimer = setTimeout(() => {
+        void videoPacketsReceived(client).then((packets) => {
+          if (disposed || mediaConfirmed || retryTimer !== null) return;
+          if (packets > packetsBefore && waitLeft > 0) {
+            watchForPackets(packets, waitLeft - MEDIA_WATCHDOG_MS);
+            return;
+          }
+          scheduleRetry('No video received. Reconnecting…');
+        });
+      }, MEDIA_WATCHDOG_MS);
+    };
+
     const armMediaWatch = () => {
       // FR-006: confirmation is sticky, so nothing re-arms the watch once a
       // picture arrived; a blip before one keeps the window already open.
@@ -363,12 +393,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       // black, which is #2111 again in the case a fab wall meets most often.
       mediaBaseline = framesProduced(videoEl);
       mediaTimer = setTimeout(pollForMedia, MEDIA_POLL_MS);
-      watchdogTimer = setTimeout(() => {
-        // FR-003: no path out of `connected` leaves the tile on Connecting… with
-        // nothing pending — the poll confirms, or this re-enters the ladder.
-        clearMediaTimers();
-        scheduleRetry('No video received. Reconnecting…');
-      }, MEDIA_WATCHDOG_MS);
+      watchForPackets(0, MEDIA_GIVE_UP_MS - MEDIA_WATCHDOG_MS);
     };
 
     const onConnectionStateChange = (state: RTCPeerConnectionState) => {
