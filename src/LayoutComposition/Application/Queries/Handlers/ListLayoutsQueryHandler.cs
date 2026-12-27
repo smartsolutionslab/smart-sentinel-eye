@@ -33,18 +33,20 @@ public sealed class ListLayoutsQueryHandler(ILayoutQuerySource layouts)
         return Success(await ListChainsAsync(visible, cancellationToken));
     }
 
-    // Kiosk picker shape: one row per chain that has a Published revision.
-    // Filter pushed into SQL via the LayoutRevisionState value-converter.
+    // Kiosk picker shape: one row per chain that has a Published revision. Only that
+    // revision is read: loading the aggregate would fetch the whole history to drop it.
     private static async Task<ListLayoutsResult> ListPublishedAsync(
         IQueryable<Layout> visible,
         CancellationToken cancellationToken)
     {
         var source = await visible
-            .Where(layout => layout.Revisions.Any(revision => revision.State == LayoutRevisionState.Published))
+            .SelectMany(
+                layout => layout.Revisions.Where(revision => revision.State == LayoutRevisionState.Published),
+                (layout, revision) => new { layout.Id, layout.Name, Revision = revision })
             .ToListAsync(cancellationToken);
 
         IReadOnlyList<PublishedLayoutDto> published = source
-            .Select(LayoutMappings.ToPublishedLayoutDto)
+            .Select(row => row.Revision.ToPublishedLayoutDto(row.Id, row.Name))
             .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

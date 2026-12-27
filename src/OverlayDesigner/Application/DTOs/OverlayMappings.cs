@@ -38,15 +38,13 @@ internal static class OverlayMappings
             Text: element.Text?.Value,
             FontSizePx: element.Text?.FontSizePx);
 
-    public static PublishedOverlayDto ToPublishedOverlayDto(this Overlay overlay)
-    {
-        var pub = overlay.Revisions.Single(revision => revision.State == OverlayRevisionState.Published);
-        return new PublishedOverlayDto(
-            OverlayIdentifier: overlay.Id.Value,
-            Name: overlay.Name.Value,
-            RevisionNumber: pub.Number.Value,
-            Elements: [.. pub.Elements.Select(ToDto)],
-            PublishedAt: pub.PublishedAt!.Value,
-            Publication: pub.Publication?.Value);
-    }
+    public static PublishedOverlayDto ToPublishedOverlayDto(
+        this Revision published, OverlayIdentifier overlay, OverlayName name) =>
+        new(
+            OverlayIdentifier: overlay.Value,
+            Name: name.Value,
+            RevisionNumber: published.Number.Value,
+            Elements: [.. published.Elements.Select(ToDto)],
+            PublishedAt: published.PublishedAt!.Value,
+            Publication: published.Publication?.Value);
 }

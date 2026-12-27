@@ -43,16 +43,14 @@ internal static class LayoutMappings
                 ColSpan: tile.Span.Cols))
             .ToList();
 
-    public static PublishedLayoutDto ToPublishedLayoutDto(this Layout layout)
-    {
-        var pub = layout.Revisions.Single(revision => revision.State == LayoutRevisionState.Published);
-        return new PublishedLayoutDto(
-            LayoutIdentifier: layout.Id.Value,
-            Name: layout.Name.Value,
-            RevisionNumber: pub.Number.Value,
-            GridRows: pub.Grid.Rows,
-            GridCols: pub.Grid.Cols,
-            Tiles: pub.ToTileDtos(),
-            PublishedAt: pub.PublishedAt!.Value);
-    }
+    public static PublishedLayoutDto ToPublishedLayoutDto(
+        this Revision published, LayoutIdentifier layout, LayoutName name) =>
+        new(
+            LayoutIdentifier: layout.Value,
+            Name: name.Value,
+            RevisionNumber: published.Number.Value,
+            GridRows: published.Grid.Rows,
+            GridCols: published.Grid.Cols,
+            Tiles: published.ToTileDtos(),
+            PublishedAt: published.PublishedAt!.Value);
 }
