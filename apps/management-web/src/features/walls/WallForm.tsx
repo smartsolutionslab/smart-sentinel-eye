@@ -163,24 +163,22 @@ export function WallForm({ onSaved }: WallFormProps) {
                   {index + 1}. {nameFor(scene)}
                 </span>
                 <span className="flex gap-1">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
                     aria-label={`Move ${nameFor(scene)} up`}
-                    disabled={index === 0}
-                    className="rounded-md bg-bg-elevated/60 px-2 py-0.5 text-xs disabled:text-fg-disabled"
+                    unavailable={index === 0}
                     onClick={() => moveScene(index, -1)}
                   >
                     Up
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
                     aria-label={`Move ${nameFor(scene)} down`}
-                    disabled={index === scenes.length - 1}
-                    className="rounded-md bg-bg-elevated/60 px-2 py-0.5 text-xs disabled:text-fg-disabled"
+                    unavailable={index === scenes.length - 1}
                     onClick={() => moveScene(index, 1)}
                   >
                     Down
-                  </button>
+                  </Button>
                 </span>
               </li>
             ))}
