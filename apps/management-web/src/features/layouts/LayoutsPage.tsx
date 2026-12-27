@@ -5,8 +5,8 @@ import {
   useListLayoutsQuery,
   usePublishRevisionMutation,
   useRevertRevisionMutation,
-  type Layout,
-  type LayoutRevision,
+  type ListedLayout,
+  type ListedLayoutRevision,
   type LayoutRevisionState,
 } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { revisionSummary } from '@smart-sentinel-eye/shared/format/revisionSummary';
@@ -90,7 +90,7 @@ export function LayoutsPage() {
   // stranded chain (ADR-0121). The server picks the same revision by the same
   // rule; this only decides what the designer opens with. The parameter was
   // called `published` before, which was never quite what the call site passed.
-  const onEdit = async (chain: Layout, baseline: LayoutRevision) => {
+  const onEdit = async (chain: ListedLayout, baseline: ListedLayoutRevision) => {
     const result = await branchDraft({ layoutIdentifier: chain.layoutIdentifier, version: chain.version });
     if ('error' in result) return;
     setEditTarget({
@@ -98,17 +98,17 @@ export function LayoutsPage() {
       revisionNumber: result.data,
       name: chain.name,
       grid: { rows: baseline.gridRows, cols: baseline.gridCols },
-      tiles: baseline.tiles,
+      tiles: baseline.tiles ?? [],
     });
   };
 
-  const onEditDraft = (chain: Layout, draft: LayoutRevision) =>
+  const onEditDraft = (chain: ListedLayout, draft: ListedLayoutRevision) =>
     setEditTarget({
       layoutIdentifier: chain.layoutIdentifier,
       revisionNumber: draft.revisionNumber,
       name: chain.name,
       grid: { rows: draft.gridRows, cols: draft.gridCols },
-      tiles: draft.tiles,
+      tiles: draft.tiles ?? [],
     });
 
   return (
@@ -298,8 +298,10 @@ function revisionOf({ chain, revisionNumber, version }: RevisionTarget) {
 
 // Row summary (T023): the tile count + grid shape replaces the old single
 // camera/identifier line, so a 2×2 wall reads "4 tiles, 2×2".
-function tileSummary(revision: LayoutRevision): string {
+function tileSummary(revision: ListedLayoutRevision): string {
+  const grid = `${revision.gridRows}×${revision.gridCols}`;
+  if (revision.tiles === null) return grid;
   const count = revision.tiles.length;
   const noun = count === 1 ? 'tile' : 'tiles';
-  return `${count} ${noun}, ${revision.gridRows}×${revision.gridCols}`;
+  return `${count} ${noun}, ${grid}`;
 }

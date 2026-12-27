@@ -53,6 +53,14 @@ export interface Layout {
   revisions: LayoutRevision[];
 }
 
+/**
+ * A revision as the list returns it. `tiles` is null when the list leaves them out: the revision
+ * is Archived and not the newest of its chain. The single read carries them all.
+ */
+export type ListedLayoutRevision = Omit<LayoutRevision, 'tiles'> & { tiles: LayoutTile[] | null };
+
+export type ListedLayout = Omit<Layout, 'revisions'> & { revisions: ListedLayoutRevision[] };
+
 export interface PublishedLayout {
   layoutIdentifier: string;
   name: string;
@@ -64,7 +72,7 @@ export interface PublishedLayout {
 }
 
 export interface ListLayoutsResponse {
-  chains: Layout[];
+  chains: ListedLayout[];
   published: PublishedLayout[];
 }
 

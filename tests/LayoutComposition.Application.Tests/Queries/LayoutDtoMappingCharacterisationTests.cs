@@ -157,26 +157,49 @@ public class LayoutDtoMappingCharacterisationTests
     }
 
     [Fact]
-    public async Task List_default_maps_the_full_chain_through_the_same_layout_shape_as_get()
+    public async Task List_default_carries_every_revision_but_no_tiles_for_a_superseded_archived_one()
     {
         var (layout, repository) = Chain();
-        InMemoryLayoutQuerySource source = new(repository);
 
-        var listed = await new ListLayoutsQueryHandler(source)
+        var listed = await new ListLayoutsQueryHandler(new InMemoryLayoutQuerySource(repository))
             .HandleAsync(new ListLayoutsQuery([Hamburg], null), CancellationToken.None);
-        var fetched = await new GetLayoutQueryHandler(source)
-            .HandleAsync(new GetLayoutQuery([Hamburg], layout.Id), CancellationToken.None);
 
         listed.Value.Published.ShouldBeEmpty();
         var dto = listed.Value.Chains.ShouldHaveSingleItem();
-        dto.Revisions.Count.ShouldBe(fetched.Value.Revisions.Count);
-        for (var index = 0; index < dto.Revisions.Count; index++)
-        {
-            dto.Revisions[index].ShouldBe(fetched.Value.Revisions[index] with { Tiles = dto.Revisions[index].Tiles });
-            dto.Revisions[index].Tiles.ShouldBe(fetched.Value.Revisions[index].Tiles);
-        }
-
+        dto.LayoutIdentifier.ShouldBe(layout.Id.Value);
+        dto.Version.ShouldBe(layout.Version);
+        dto.Fab.ShouldBe("hamburg");
+        dto.Name.ShouldBe("Hall-7");
         dto.CreatedAt.ShouldBe(T0);
         dto.CreatedBy.ShouldBe(Author.Value);
+        dto.Revisions.Select(revision => (revision.RevisionNumber, revision.State))
+            .ShouldBe([(1, "Archived"), (2, "Published"), (3, "Draft")]);
+        dto.Revisions[0].Tiles.ShouldBeNull();
+        dto.Revisions[1].Tiles.ShouldBe(ExpectedTiles);
+        dto.Revisions[2].Tiles.ShouldBe(ExpectedTiles);
+        var archived = dto.Revisions[0];
+        archived.RevisionIdentifier.ShouldBe(layout.Revisions.Single(revision => revision.Number.Value == 1).Id.Value);
+        archived.GridRows.ShouldBe(2);
+        archived.GridCols.ShouldBe(2);
+        archived.CreatedAt.ShouldBe(T0);
+        archived.CreatedBy.ShouldBe(Author.Value);
+        archived.PublishedAt.ShouldBe(T1);
+        archived.ArchivedAt.ShouldBe(T3);
+    }
+
+    [Fact]
+    public async Task List_default_keeps_the_tiles_of_the_newest_revision_when_the_whole_chain_is_archived()
+    {
+        var (layout, repository) = Chain();
+        layout.ArchiveRevision(LayoutRevisionNumber.From(2), Publisher, new LayoutBuilder.TestClock(T4));
+        layout.ArchiveRevision(LayoutRevisionNumber.From(3), Publisher, new LayoutBuilder.TestClock(T4));
+
+        var listed = await new ListLayoutsQueryHandler(new InMemoryLayoutQuerySource(repository))
+            .HandleAsync(new ListLayoutsQuery([Hamburg], null), CancellationToken.None);
+
+        var revisions = listed.Value.Chains.ShouldHaveSingleItem().Revisions;
+        revisions[0].Tiles.ShouldBeNull();
+        revisions[1].Tiles.ShouldBeNull();
+        revisions[2].Tiles.ShouldBe(ExpectedTiles);
     }
 }

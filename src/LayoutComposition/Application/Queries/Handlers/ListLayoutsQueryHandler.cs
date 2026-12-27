@@ -50,22 +50,43 @@ public sealed class ListLayoutsQueryHandler(ILayoutQuerySource layouts)
             .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new ListLayoutsResult(Array.Empty<LayoutDto>(), published);
+        return new ListLayoutsResult([], published);
     }
 
-    // Default / admin shape: every chain with its full revision history.
+    // Default / admin shape: every chain with every revision. An archived revision that a later
+    // one replaced is listed without its tiles, so a long history stays cheap to read.
     private static async Task<ListLayoutsResult> ListChainsAsync(
         IQueryable<Layout> visible,
         CancellationToken cancellationToken)
     {
-        var all = await visible
+        var rows = await visible
+            .Select(layout => new LayoutListRow(
+                layout.Id,
+                layout.Version,
+                layout.Fab,
+                layout.Name,
+                layout.Creation,
+                layout.Revisions
+                    .Select(revision => new LayoutRevisionListRow(
+                        revision.Id,
+                        revision.Number,
+                        revision.State,
+                        revision.Grid,
+                        revision.Tiles
+                            .Where(_ => revision.State != LayoutRevisionState.Archived
+                                || !layout.Revisions.Any(later => later.Number > revision.Number))
+                            .ToList(),
+                        revision.Creation,
+                        revision.PublishedAt,
+                        revision.ArchivedAt))
+                    .ToList()))
             .ToListAsync(cancellationToken);
 
-        IReadOnlyList<LayoutDto> chains = all
-            .Select(LayoutMappings.ToLayoutDto)
+        IReadOnlyList<ListedLayoutDto> chains = rows
+            .Select(LayoutMappings.ToListedLayoutDto)
             .OrderByDescending(dto => dto.CreatedAt)
             .ToList();
 
-        return new ListLayoutsResult(chains, Array.Empty<PublishedLayoutDto>());
+        return new ListLayoutsResult(chains, []);
     }
 }

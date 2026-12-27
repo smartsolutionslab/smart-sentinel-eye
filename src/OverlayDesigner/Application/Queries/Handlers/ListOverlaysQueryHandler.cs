@@ -28,7 +28,7 @@ public sealed class ListOverlaysQueryHandler(IOverlayQuerySource overlays)
                 .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            return Success(new ListOverlaysResult(Array.Empty<OverlayDto>(), published));
+            return Success(new ListOverlaysResult([], published));
         }
 
         var chainsQuery = overlays.Overlays;
@@ -37,10 +37,31 @@ public sealed class ListOverlaysQueryHandler(IOverlayQuerySource overlays)
             chainsQuery = chainsQuery.Where(overlay => overlay.Revisions.Any(revision => revision.State == requested));
         }
 
-        var all = await chainsQuery.ToListAsync(cancellationToken);
+        // An archived revision that a later one replaced is listed without its elements, so a
+        // long history stays cheap to read.
+        var rows = await chainsQuery
+            .Select(overlay => new OverlayListRow(
+                overlay.Id,
+                overlay.Version,
+                overlay.Name,
+                overlay.Creation,
+                overlay.Revisions
+                    .Select(revision => new OverlayRevisionListRow(
+                        revision.Id,
+                        revision.Number,
+                        revision.State,
+                        revision.Elements
+                            .Where(_ => revision.State != OverlayRevisionState.Archived
+                                || !overlay.Revisions.Any(later => later.Number > revision.Number))
+                            .ToList(),
+                        revision.Creation,
+                        revision.PublishedAt,
+                        revision.ArchivedAt))
+                    .ToList()))
+            .ToListAsync(cancellationToken);
 
-        IReadOnlyList<OverlayDto> chains = all.Select(OverlayMappings.ToOverlayDto).OrderByDescending(dto => dto.CreatedAt).ToList();
+        IReadOnlyList<ListedOverlayDto> chains = rows.Select(OverlayMappings.ToListedOverlayDto).OrderByDescending(dto => dto.CreatedAt).ToList();
 
-        return Success(new ListOverlaysResult(chains, Array.Empty<PublishedOverlayDto>()));
+        return Success(new ListOverlaysResult(chains, []));
     }
 }

@@ -169,5 +169,5 @@ public static partial class LayoutEndpoints
 /// other is empty.
 /// </summary>
 public sealed record ListLayoutsResponse(
-    IReadOnlyList<LayoutDto> Chains,
+    IReadOnlyList<ListedLayoutDto> Chains,
     IReadOnlyList<PublishedLayoutDto> Published);

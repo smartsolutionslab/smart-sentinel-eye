@@ -174,5 +174,5 @@ public static partial class OverlayEndpoints
 /// other is empty.
 /// </summary>
 public sealed record ListOverlaysResponse(
-    IReadOnlyList<OverlayDto> Chains,
+    IReadOnlyList<ListedOverlayDto> Chains,
     IReadOnlyList<PublishedOverlayDto> Published);
