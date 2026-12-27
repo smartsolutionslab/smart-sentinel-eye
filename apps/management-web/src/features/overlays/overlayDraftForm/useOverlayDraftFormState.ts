@@ -4,6 +4,7 @@ import { newElement } from '@smart-sentinel-eye/shared/ui/composites/overlayLaye
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useUnsavedChanges } from '../../../app/unsavedChanges';
 import type { OverlayEditTarget } from './overlayEditTarget';
 import { useElementsChangeNotifier } from './useElementsChangeNotifier';
 
@@ -65,6 +66,9 @@ export function useOverlayDraftFormState(
   useEffect(() => {
     reset(defaultValues);
   }, [defaultValues, reset]);
+
+  // Unlike the check below, the name counts: a Reload replaces only the elements, leaving the page loses both.
+  useUnsavedChanges(() => JSON.stringify(getValues()) !== JSON.stringify(defaultValues));
 
   function hasUnsavedChanges() {
     return JSON.stringify(getValues('elements')) !== JSON.stringify(defaultValues.elements);
