@@ -31,7 +31,7 @@ public class OverlayRevisionEventOrderTests
         archivedHandler = new(index, NullLogger<OverlayRevisionArchivedV1Handler>.Instance);
     }
 
-    private Task Publish(Guid overlay, int revision, string text)
+    private Task Publish(Guid overlay, int revision, string text, int? publication = null)
     {
         OverlayRevisionPublishedV3 message = new(
             overlay,
@@ -40,18 +40,20 @@ public class OverlayRevisionEventOrderTests
             [new OverlayElementV3("Text", "#FFFFFFD9", 0.1m, 0.1m, 0.3m, 0.08m, text, 32)],
             DateTimeOffset.UtcNow,
             Guid.CreateVersion7(),
-            Metadata: TestMetadata);
+            Metadata: TestMetadata,
+            Publication: publication ?? revision);
         return publishedHandler.Handle(message);
     }
 
-    private Task Archive(Guid overlay, int revision)
+    private Task Archive(Guid overlay, int revision, int? publication = null)
     {
         OverlayRevisionArchivedV1 message = new(
             overlay,
             revision,
             DateTimeOffset.UtcNow,
             Guid.CreateVersion7(),
-            TestMetadata);
+            TestMetadata,
+            Publication: publication ?? revision);
         return archivedHandler.Handle(message);
     }
 
@@ -94,6 +96,80 @@ public class OverlayRevisionEventOrderTests
     }
 
     [Fact]
+    public async Task A_publish_handled_after_its_own_archive_does_not_bring_the_overlay_back()
+    {
+        var overlay = Guid.CreateVersion7();
+
+        await Archive(overlay, 1);
+        await Publish(overlay, 1, "OEE {{oee}}");
+
+        index.LookupOverlays("oee").ShouldBeEmpty();
+        index.LookupLabelTexts(overlay).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_late_copy_of_an_older_publish_does_not_replace_the_newer_text()
+    {
+        var overlay = Guid.CreateVersion7();
+
+        await Publish(overlay, 1, "OEE {{oee}}");
+        await Publish(overlay, 2, "OEE now {{oee}}");
+        await Publish(overlay, 1, "OEE {{oee}}");
+
+        index.LookupLabelTexts(overlay).ShouldBe(["OEE now {{oee}}"]);
+    }
+
+    [Fact]
+    public async Task A_revision_reverted_and_published_again_survives_a_late_copy_of_its_first_archive()
+    {
+        var overlay = Guid.CreateVersion7();
+
+        await Publish(overlay, 1, "first {{oee}}", publication: 1);
+        await Publish(overlay, 1, "again {{oee}}", publication: 2);
+        await Archive(overlay, 1, publication: 1);
+
+        index.LookupLabelTexts(overlay).ShouldBe(["again {{oee}}"]);
+    }
+
+    [Fact]
+    public async Task A_lower_revision_published_later_replaces_a_higher_one()
+    {
+        var overlay = Guid.CreateVersion7();
+
+        await Publish(overlay, 3, "three {{three}}", publication: 1);
+        await Publish(overlay, 1, "one {{one}}", publication: 2);
+        await Archive(overlay, 3, publication: 1);
+
+        index.LookupOverlays("one").ShouldBe([overlay]);
+        index.LookupOverlays("three").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_older_publish_redelivered_before_the_seed_yields_to_the_listing()
+    {
+        var overlay = Guid.CreateVersion7();
+
+        await Publish(overlay, 1, "OEE {{oee}}");
+        index.TrySeedOverlayReferences(overlay, ["OEE now {{oee}}"], 2);
+
+        index.LookupLabelTexts(overlay).ShouldBe(["OEE now {{oee}}"]);
+    }
+
+    [Fact]
+    public async Task A_late_publish_is_logged_as_ignored_and_not_as_upserted()
+    {
+        var overlay = Guid.CreateVersion7();
+        CapturingLogger<OverlayRevisionPublishedV3Handler> logger = new();
+        OverlayRevisionPublishedV3Handler capturingHandler = new(index, logger);
+        await Archive(overlay, 1);
+
+        await capturingHandler.Handle(new OverlayRevisionPublishedV3(
+            overlay, 1, "Line", [], DateTimeOffset.UtcNow, Guid.CreateVersion7(), TestMetadata, Publication: 1));
+
+        logger.Structured.ShouldHaveSingleItem().EventId.Name.ShouldBe("ReverseIndexIgnoredPublish");
+    }
+
+    [Fact]
     public async Task An_ignored_archive_is_logged_as_kept_and_not_as_dropped()
     {
         var overlay = Guid.CreateVersion7();
@@ -107,7 +183,8 @@ public class OverlayRevisionEventOrderTests
             1,
             DateTimeOffset.UtcNow,
             Guid.CreateVersion7(),
-            TestMetadata);
+            TestMetadata,
+            Publication: 1);
         await capturingHandler.Handle(archive);
 
         var information = logger.Entries

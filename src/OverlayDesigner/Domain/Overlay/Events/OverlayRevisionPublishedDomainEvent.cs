@@ -15,4 +15,5 @@ public sealed record OverlayRevisionPublishedDomainEvent(
     OverlayName Name,
     IReadOnlyList<OverlayElement> Elements,
     DateTimeOffset PublishedAt,
-    OperatorIdentifier PublishedBy) : IDomainEvent;
+    OperatorIdentifier PublishedBy,
+    PublicationNumber Publication) : IDomainEvent;

@@ -22,7 +22,7 @@ public class OverlayRevisionArchivedDomainEventHandlerTests
         var overlayId = OverlayIdentifier.From(Guid.CreateVersion7());
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         OverlayRevisionArchivedDomainEvent domainEvent = new(
-            overlayId, OverlayRevisionNumber.One, FixedMoment, by);
+            overlayId, OverlayRevisionNumber.One, FixedMoment, by, PublicationNumber.From(3));
 
         await handler.Handle(domainEvent, CancellationToken.None);
 
@@ -31,5 +31,6 @@ public class OverlayRevisionArchivedDomainEventHandlerTests
         v1.RevisionNumber.ShouldBe(1);
         v1.ArchivedAt.ShouldBe(FixedMoment);
         v1.ArchivedBy.ShouldBe(by.Value);
+        v1.Publication.ShouldBe(3);
     }
 }

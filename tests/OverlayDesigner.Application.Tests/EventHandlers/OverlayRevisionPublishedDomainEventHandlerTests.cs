@@ -24,7 +24,7 @@ public class OverlayRevisionPublishedDomainEventHandlerTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         OverlayRevisionPublishedDomainEvent domainEvent = new(
             overlayId, OverlayRevisionNumber.One,
-            OverlayName.From("Line-1"), [label], FixedMoment, by);
+            OverlayName.From("Line-1"), [label], FixedMoment, by, PublicationNumber.From(3));
 
         await handler.Handle(domainEvent, CancellationToken.None);
 
@@ -41,6 +41,7 @@ public class OverlayRevisionPublishedDomainEventHandlerTests
         wire.NormalizedHeight.ShouldBe(label.Size.Height);
         wire.FontSizePx.ShouldBe(label.Text.FontSizePx);
         v3.PublishedBy.ShouldBe(by.Value);
+        v3.Publication.ShouldBe(3);
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public class OverlayRevisionPublishedDomainEventHandlerTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         OverlayRevisionPublishedDomainEvent domainEvent = new(
             overlayId, OverlayRevisionNumber.One,
-            OverlayName.From("Line-1"), [first, second, third], FixedMoment, by);
+            OverlayName.From("Line-1"), [first, second, third], FixedMoment, by, PublicationNumber.From(3));
 
         await handler.Handle(domainEvent, CancellationToken.None);
 
@@ -79,7 +80,7 @@ public class OverlayRevisionPublishedDomainEventHandlerTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         OverlayRevisionPublishedDomainEvent domainEvent = new(
             overlayId, OverlayRevisionNumber.One,
-            OverlayName.From("Line-1"), [box], FixedMoment, by);
+            OverlayName.From("Line-1"), [box], FixedMoment, by, PublicationNumber.From(3));
 
         await handler.Handle(domainEvent, CancellationToken.None);
 

@@ -94,6 +94,24 @@ public class OverlayRevisionStateMachineTests
     }
 
     [Fact]
+    public void Every_publication_of_a_chain_gets_its_own_number_and_its_archive_names_it()
+    {
+        var overlay = new OverlayBuilder().Build();
+        var by = OperatorIdentifier.From(Guid.CreateVersion7());
+        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        overlay.Publish(OverlayRevisionNumber.One, by, clock);
+        overlay.Revert(OverlayRevisionNumber.One, by, clock);
+        overlay.Publish(OverlayRevisionNumber.One, by, clock);
+        var second = overlay.BranchDraft(by, clock);
+        overlay.Publish(second.Number, by, clock);
+
+        overlay.PendingEvents.OfType<OverlayRevisionPublishedDomainEvent>()
+            .Select(published => published.Publication.Value).ShouldBe([1, 2, 3]);
+        overlay.PendingEvents.OfType<OverlayRevisionArchivedDomainEvent>()
+            .Select(archived => archived.Publication!.Value.Value).ShouldBe([1, 2]);
+    }
+
+    [Fact]
     public void Editing_a_Published_revision_in_place_throws()
     {
         var overlay = new OverlayBuilder().Build();

@@ -17,27 +17,26 @@ public interface IReverseIndex
     /// Re-parses every label in the overlay's set, replaces any previous
     /// references for that overlay with the union of all labels'
     /// placeholders, and caches the label texts for resolution.
-    /// Records <paramref name="revisionNumber"/> as the revision the overlay is held at.
+    /// Returns <see langword="false"/> and changes nothing when a later
+    /// publication, or the end of this one, was already seen. A missing
+    /// <paramref name="publication"/> counts as older than every numbered one.
     /// </summary>
-    void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts);
+    bool TryUpsertOverlayReferences(Guid overlayIdentifier, int? publication, IReadOnlyList<string> labelTexts);
 
     /// <summary>
-    /// Removes every reference from the given overlay and drops its
-    /// cached label text, unless the index holds the overlay at a different
-    /// revision recorded by a publish or the seed. That is a superseded revision's archive,
-    /// which can arrive after its successor's publish. Returns
-    /// <see langword="false"/> only in that case and then changes nothing;
-    /// otherwise it removes and returns <see langword="true"/>.
+    /// Removes every reference from the given overlay and drops its cached
+    /// label text. Returns <see langword="false"/> and changes nothing when
+    /// the index already holds a later publication.
     /// </summary>
-    bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber);
+    bool TryRemoveOverlay(Guid overlayIdentifier, int? publication);
 
     /// <summary>
-    /// Applies a listing entry unless an event has published the overlay or archived the
-    /// revision it lists, and records that revision.
+    /// Applies a listing entry as a publish of the publication it names;
+    /// without one it yields to anything an event has done to the overlay.
     /// Returns whether it was applied.
     /// </summary>
     bool TrySeedOverlayReferences(
-        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null);
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? publication = null);
 
     /// <summary>
     /// Returns the overlay identifiers whose labels reference the

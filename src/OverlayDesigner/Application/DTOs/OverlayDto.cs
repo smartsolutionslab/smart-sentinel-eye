@@ -64,4 +64,5 @@ public sealed record PublishedOverlayDto(
     string Name,
     int RevisionNumber,
     IReadOnlyList<OverlayElementDto> Elements,
-    DateTimeOffset PublishedAt);
+    DateTimeOffset PublishedAt,
+    int? Publication);

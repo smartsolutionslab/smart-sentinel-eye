@@ -222,13 +222,13 @@ public sealed class ReverseIndexSeederHostedService(
                 continue;
             }
 
-            int? revisionNumber = overlay.TryGetProperty("revisionNumber", out var revisionElement)
-                && revisionElement.ValueKind == JsonValueKind.Number
-                && revisionElement.TryGetInt32(out var listed)
+            int? publication = overlay.TryGetProperty("publication", out var publicationElement)
+                && publicationElement.ValueKind == JsonValueKind.Number
+                && publicationElement.TryGetInt32(out var listed)
                     ? listed
                     : null;
 
-            if (reverseIndex.TrySeedOverlayReferences(id, ExtractElementTexts(elementsElement), revisionNumber))
+            if (reverseIndex.TrySeedOverlayReferences(id, ExtractElementTexts(elementsElement), publication))
             {
                 seeded++;
             }

@@ -23,87 +23,70 @@ public sealed class InMemoryReverseIndex : IReverseIndex
     private readonly ConcurrentDictionary<string, HashSet<Guid>> byName = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, IReadOnlyList<string>> labelsByOverlay = new();
 
-    // What events have done to an overlay since the process started. The seed's listing
-    // yields to a publish, and to an archive of the revision it lists: absence from
-    // labelsByOverlay cannot tell "archived" from "never seen". Never cleared; bounded by
-    // the revisions published and archived. The gate makes "checked, then written" atomic
-    // against the event writes.
-    private readonly HashSet<Guid> publishedByEvent = [];
-    private readonly Dictionary<Guid, HashSet<int>> revisionsArchivedByEvent = [];
+    // Publishes and archives travel on separate queues (ADR-0088), so an event can arrive
+    // after a later one. The chain numbers its publications and never repeats a number, so
+    // the highest seen decides. Never cleared; bounded by the overlays seen. The gate makes
+    // "checked, then written" atomic.
+    private readonly Dictionary<Guid, PublicationsSeen> publicationsSeen = [];
     private readonly Dictionary<(FabIdentifier Fab, VariableName Variable), UnpushedChange> unpushed = [];
     private bool seedCompleted;
     private readonly Lock gate = new();
 
-    // An archive naming a revision other than the recorded one is ignored: a superseded
-    // revision's archive can overtake its successor's publish, which travels on a
-    // separate queue (ADR-0088). An entry seeded without a revision has none. Read and
-    // written only under gate, so check-then-remove stays atomic.
-    private readonly ConcurrentDictionary<Guid, int> publishedRevisionByOverlay = new();
-
-    public void UpsertOverlayReferences(Guid overlayIdentifier, int revisionNumber, IReadOnlyList<string> labelTexts)
+    public bool TryUpsertOverlayReferences(Guid overlayIdentifier, int? publication, IReadOnlyList<string> labelTexts)
     {
         Ensure.That(labelTexts).IsNotNull();
         lock (gate)
         {
-            publishedByEvent.Add(overlayIdentifier);
-            Write(overlayIdentifier, labelTexts);
-            publishedRevisionByOverlay[overlayIdentifier] = revisionNumber;
-        }
-    }
-
-    public bool TryRemoveOverlay(Guid overlayIdentifier, int revisionNumber)
-    {
-        lock (gate)
-        {
-            if (publishedRevisionByOverlay.TryGetValue(overlayIdentifier, out var held) && held != revisionNumber)
+            var seen = publicationsSeen.GetValueOrDefault(overlayIdentifier);
+            var published = publication ?? Unnumbered;
+            if (seen.IsPast(published))
             {
                 return false;
             }
 
-            NoteArchived(overlayIdentifier, revisionNumber);
+            Write(overlayIdentifier, labelTexts);
+            publicationsSeen[overlayIdentifier] = seen with { Held = published };
+            return true;
+        }
+    }
+
+    public bool TryRemoveOverlay(Guid overlayIdentifier, int? publication)
+    {
+        lock (gate)
+        {
+            var seen = publicationsSeen.GetValueOrDefault(overlayIdentifier);
+            var ended = publication ?? Unnumbered;
+            if (seen.Held > ended)
+            {
+                return false;
+            }
+
             RemoveOverlayInternal(overlayIdentifier);
             labelsByOverlay.TryRemove(overlayIdentifier, out _);
-            publishedRevisionByOverlay.TryRemove(overlayIdentifier, out _);
+            publicationsSeen[overlayIdentifier] = new(Held: Unnumbered, EndedUpTo: Math.Max(seen.EndedUpTo, ended));
             return true;
         }
     }
 
     public bool TrySeedOverlayReferences(
-        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? revisionNumber = null)
+        Guid overlayIdentifier, IReadOnlyList<string> labelTexts, int? publication = null)
     {
-        Ensure.That(labelTexts).IsNotNull();
         lock (gate)
         {
-            if (publishedByEvent.Contains(overlayIdentifier) || WasArchived(overlayIdentifier, revisionNumber))
-            {
-                return false;
-            }
-
-            Write(overlayIdentifier, labelTexts);
-            if (revisionNumber is { } listed)
-            {
-                publishedRevisionByOverlay[overlayIdentifier] = listed;
-            }
-
-            return true;
+            // A listing that names no publication cannot be ordered against the events, so it yields to them.
+            return (publication is not null || !publicationsSeen.ContainsKey(overlayIdentifier))
+                && TryUpsertOverlayReferences(overlayIdentifier, publication, labelTexts);
         }
     }
 
-    private void NoteArchived(Guid overlayIdentifier, int revisionNumber)
+    // Stands for a message sent before publications were numbered: older than every number.
+    private const int Unnumbered = 0;
+
+    private readonly record struct PublicationsSeen(int Held, int EndedUpTo)
     {
-        if (!revisionsArchivedByEvent.TryGetValue(overlayIdentifier, out var archived))
-        {
-            archived = [];
-            revisionsArchivedByEvent[overlayIdentifier] = archived;
-        }
-
-        archived.Add(revisionNumber);
+        public bool IsPast(int publication) =>
+            publication < Held || (EndedUpTo != Unnumbered && publication <= EndedUpTo);
     }
-
-    // A listing that names no revision cannot be told apart from the archived one, so it yields.
-    private bool WasArchived(Guid overlayIdentifier, int? revisionNumber) =>
-        revisionsArchivedByEvent.TryGetValue(overlayIdentifier, out var archived)
-        && (revisionNumber is not { } listed || archived.Contains(listed));
 
     private void Write(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
     {

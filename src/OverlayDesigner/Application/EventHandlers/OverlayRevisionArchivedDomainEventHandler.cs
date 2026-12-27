@@ -20,7 +20,7 @@ public sealed class OverlayRevisionArchivedDomainEventHandler(IEventBus events)
     {
         Ensure.That(domainEvent).IsNotNull();
 
-        var (overlay, revisionNumber, archivedAt, archivedBy) = domainEvent;
+        var (overlay, revisionNumber, archivedAt, archivedBy, publication) = domainEvent;
 
         await events.PublishAsync(
             new OverlayRevisionArchivedV1(
@@ -32,7 +32,8 @@ public sealed class OverlayRevisionArchivedDomainEventHandler(IEventBus events)
                     Guid.CreateVersion7(),
                     archivedAt,
                     null,
-                    archivedBy.Value)),
+                    archivedBy.Value),
+                Publication: publication?.Value),
             cancellationToken);
     }
 }

@@ -17,8 +17,8 @@ namespace SmartSentinelEye.SystemVariables.Application.EventHandlers;
 /// the cached list stays index-aligned with the published set. Cached
 /// texts are updated for subsequent resolution.
 ///
-/// Idempotent: re-delivery of the same V3 is safe; the upsert is
-/// purely state-overwriting.
+/// Idempotent: re-delivery of the same V3 is safe, and one that arrives
+/// after a later publication or its own archive is ignored.
 /// </summary>
 public sealed class OverlayRevisionPublishedV3Handler(IReverseIndex reverseIndex, ILogger<OverlayRevisionPublishedV3Handler> logger)
 {
@@ -26,10 +26,15 @@ public sealed class OverlayRevisionPublishedV3Handler(IReverseIndex reverseIndex
     {
         Ensure.That(message).IsNotNull();
 
-        var (overlay, revisionNumber, _, elements, _, _, _) = message;
+        var (overlay, revisionNumber, _, elements, _, _, _, publication) = message;
 
         IReadOnlyList<string> elementTexts = [.. elements.Select(element => element.Text ?? string.Empty)];
-        reverseIndex.UpsertOverlayReferences(overlay, revisionNumber, elementTexts);
+        if (!reverseIndex.TryUpsertOverlayReferences(overlay, publication, elementTexts))
+        {
+            logger.ReverseIndexIgnoredPublish(overlay, revisionNumber, publication);
+            return Task.CompletedTask;
+        }
+
         logger.ReverseIndexUpserted(overlay, revisionNumber, elementTexts.Count);
         return Task.CompletedTask;
     }

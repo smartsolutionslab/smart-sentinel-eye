@@ -20,10 +20,10 @@ public sealed class OverlayRevisionArchivedV1Handler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (overlay, revisionNumber, _, _, _) = message;
-        if (!reverseIndex.TryRemoveOverlay(overlay, revisionNumber))
+        var (overlay, revisionNumber, _, _, _, publication) = message;
+        if (!reverseIndex.TryRemoveOverlay(overlay, publication))
         {
-            logger.ReverseIndexKeptOverlay(overlay, revisionNumber);
+            logger.ReverseIndexKeptOverlay(overlay, revisionNumber, publication);
             return Task.CompletedTask;
         }
 

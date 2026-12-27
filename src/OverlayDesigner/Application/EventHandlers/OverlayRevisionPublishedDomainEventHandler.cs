@@ -26,7 +26,7 @@ public sealed class OverlayRevisionPublishedDomainEventHandler(IEventBus events)
     {
         Ensure.That(domainEvent).IsNotNull();
 
-        var (overlay, revisionNumber, name, elements, publishedAt, publishedBy) = domainEvent;
+        var (overlay, revisionNumber, name, elements, publishedAt, publishedBy, publication) = domainEvent;
 
         await events.PublishAsync(
             new OverlayRevisionPublishedV3(
@@ -44,7 +44,8 @@ public sealed class OverlayRevisionPublishedDomainEventHandler(IEventBus events)
                     element.Text?.FontSizePx))],
                 PublishedAt: publishedAt,
                 PublishedBy: publishedBy.Value,
-                Metadata: new EventMetadata(Guid.CreateVersion7(), publishedAt, null, publishedBy.Value)),
+                Metadata: new EventMetadata(Guid.CreateVersion7(), publishedAt, null, publishedBy.Value),
+                Publication: publication.Value),
             cancellationToken);
     }
 }

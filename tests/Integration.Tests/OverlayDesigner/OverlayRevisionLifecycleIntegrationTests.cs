@@ -94,6 +94,49 @@ public sealed class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspir
         revision.GetProperty("publishedAt").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
+    [Fact]
+    public async Task A_reverted_revision_published_again_is_a_new_publication_that_system_variables_holds()
+    {
+        using var overlays = await aspire.CreateAdminClientAsync("overlay-designer");
+        using var variables = await aspire.CreateAdminClientAsync("system-variables");
+        var created = await overlays.PostAsJsonAsync(
+            "/overlays",
+            new CreateOverlayBodyBuilder().WithName($"Rep-{Guid.NewGuid():N}"[..16]).WithElements(SampleLabelBody()).Build());
+        created.EnsureSuccessStatusCode();
+        var overlay = await created.Content.ReadFromJsonAsync<Guid>();
+
+        (await OverlayRequests.PostAsync(overlays, overlay, "revisions/1/publish")).EnsureSuccessStatusCode();
+        (await PublicationAsync(overlays, overlay)).ShouldBe(1);
+        (await OverlayRequests.PostAsync(overlays, overlay, "revisions/1/revert")).EnsureSuccessStatusCode();
+        await UntilSnapshotAnswersAsync(variables, overlay, HttpStatusCode.NotFound);
+
+        (await OverlayRequests.PostAsync(overlays, overlay, "revisions/1/publish")).EnsureSuccessStatusCode();
+        (await PublicationAsync(overlays, overlay)).ShouldBe(2);
+        await UntilSnapshotAnswersAsync(variables, overlay, HttpStatusCode.OK);
+    }
+
+    private static async Task<int> PublicationAsync(HttpClient overlays, Guid overlay)
+    {
+        var listing = await overlays.GetFromJsonAsync<JsonElement>("/overlays?state=Published");
+        return listing.GetProperty("published").EnumerateArray()
+            .Single(published => published.GetProperty("overlayIdentifier").GetGuid() == overlay)
+            .GetProperty("publication")
+            .GetInt32();
+    }
+
+    private static async Task UntilSnapshotAnswersAsync(HttpClient variables, Guid overlay, HttpStatusCode expected)
+    {
+        HttpStatusCode? answered = null;
+        for (var attempt = 0; attempt < 60 && answered != expected; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+            answered = (await variables.GetAsync(
+                $"/system-variables/-/snapshot?overlayIdentifier={overlay}&fabId=munich")).StatusCode;
+        }
+
+        answered.ShouldBe(expected);
+    }
+
     /// <summary>
     /// Spec 037 T024 (ADR-0121) — recovery over real SQL, end to end. The twin
     /// of the LayoutComposition test, and required for the same reason.

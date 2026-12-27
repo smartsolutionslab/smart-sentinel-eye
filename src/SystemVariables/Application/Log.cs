@@ -29,8 +29,11 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Debug, Message = "Reverse-index dropped overlay {Overlay} after archive.")]
     public static partial void ReverseIndexDroppedOverlay(this ILogger logger, Guid overlay);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Reverse-index kept overlay {Overlay}: the archive names revision {Revision}, not the revision a publish recorded for it.")]
-    public static partial void ReverseIndexKeptOverlay(this ILogger logger, Guid overlay, int revision);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reverse-index kept overlay {Overlay}: the archive of revision {Revision} ends publication {Publication}, and a later one is held.")]
+    public static partial void ReverseIndexKeptOverlay(this ILogger logger, Guid overlay, int revision, int? publication);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reverse-index ignored the publish of overlay {Overlay} v{Revision}: publication {Publication} has ended or a later one was seen.")]
+    public static partial void ReverseIndexIgnoredPublish(this ILogger logger, Guid overlay, int revision, int? publication);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Reverse-index upserted for overlay {Overlay} v{Revision}; {LabelCount} label(s).")]
     public static partial void ReverseIndexUpserted(this ILogger logger, Guid overlay, int revision, int labelCount);

@@ -11,4 +11,5 @@ public sealed record OverlayRevisionArchivedDomainEvent(
     OverlayIdentifier Overlay,
     OverlayRevisionNumber RevisionNumber,
     DateTimeOffset ArchivedAt,
-    OperatorIdentifier ArchivedBy) : IDomainEvent;
+    OperatorIdentifier ArchivedBy,
+    PublicationNumber? Publication) : IDomainEvent;
