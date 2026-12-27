@@ -13,22 +13,22 @@ None. `AuditEvent` is explicitly not an aggregate root: "once written it is immu
 ### `AuditEvent` (immutable entity)
 
 - **Identifier:** `AuditEventIdentifier`.
-- **State:** every property has a `private init` setter, and the only constructor is private; the only way to build a row is `AuditEvent.From` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:128`, `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:146`).
+- **State:** every property has a `private init` setter, and the only constructor is private; the only way to build a row is `AuditEvent.From` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:134`, `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:152`).
 - **Lifecycle:** none. A row is created and never changes.
-- **Stored fields:** `OccurredAt`, `ReceivedAt`, `Fab`, `FabAttribution`, `EventKind`, `ResourceKind`, `ResourceIdentifier`, `Actor`, `ActorUsername`, `EventIdentifier`, `Payload`, `SchemaVersion`, `HandlerEnteredAt`, `WrittenAt` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:31`).
+- **Stored fields:** `OccurredAt`, `ReceivedAt`, `Fab`, `FabAttribution`, `EventKind`, `ResourceKind`, `ResourceIdentifier`, `Actor`, `ActorUsername`, `EventIdentifier`, `Payload`, `SchemaVersion`, `TransportReceivedAt`, `HandlerEnteredAt`, `WrittenAt` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:31`).
 
 **Invariants**
 
-- `From` requires an envelope, a mapping and a clock; each is null-guarded. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:149`
-- `ReceivedAt` is taken from the injected clock, not from the envelope. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:157`
-- A row is always written at `SchemaVersion.Current`. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:168`
-- `FabAttribution` is derived once, in `From`: `Resolved` if the envelope carries a fab; otherwise `NotApplicable` if the envelope's `FabScope` is `Neutral`; otherwise `Unresolved`. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:180`
-- A fab is never discarded because the event type is fab-neutral: `Resolved` is chosen first whenever a fab is present. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:182`
+- `From` requires an envelope, a mapping and a clock; each is null-guarded. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:155`
+- `ReceivedAt` is taken from the injected clock, not from the envelope. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:163`
+- A row is always written at `SchemaVersion.Current`. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:175`
+- `FabAttribution` is derived once, in `From`: `Resolved` if the envelope carries a fab; otherwise `NotApplicable` if the envelope's `FabScope` is `Neutral`; otherwise `Unresolved`. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:187`
+- A fab is never discarded because the event type is fab-neutral: `Resolved` is chosen first whenever a fab is present. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:189`
 - The `Actor` defaults to `ActorIdentifier.System` for a row built without one. `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:58`
-- `HandlerEnteredAt` is set only when the caller supplies a value, and `WrittenAt` is never assigned in C# (the database supplies it). `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:158` and `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:126`
+- `HandlerEnteredAt` and `TransportReceivedAt` are set only when the caller supplies a value, and `WrittenAt` is never assigned in C# (the database supplies it). `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:164` and `src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:132`
 - Redelivery of the same event is absorbed by a unique pair `EventIdentifier` + `OccurredAt` enforced by the persistence layer, not by the entity; the contract is stated on the repository. `src/AuditObservability/Domain/AuditEvent/IAuditEventRepository.cs:19`
 
-`V1Envelope` and `V1Mapping` are input records declared in `AuditEvent.cs`: `V1Envelope` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:199`) carries the event type name, occurrence time, optional fab, actor, optional username, event identifier, serialised payload and a `FabScope` (default `Owned`); `V1Mapping` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:214`) carries the optional resource kind and resource identifier, with `V1Mapping.Unmapped` for an event that maps to no resource (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:219`).
+`V1Envelope` and `V1Mapping` are input records declared in `AuditEvent.cs`: `V1Envelope` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:206`) carries the event type name, occurrence time, optional fab, actor, optional username, event identifier, serialised payload, a `FabScope` (default `Owned`) and an optional `TransportReceivedAt`; `V1Mapping` (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:222`) carries the optional resource kind and resource identifier, with `V1Mapping.Unmapped` for an event that maps to no resource (`src/AuditObservability/Domain/AuditEvent/AuditEvent.cs:227`).
 
 ## Value objects
 
@@ -45,6 +45,7 @@ None. `AuditEvent` is explicitly not an aggregate root: "once written it is immu
 | `OccurredAt` | `DateTimeOffset` | normalised to UTC | `src/AuditObservability/Domain/AuditEvent/OccurredAt.cs:36` |
 | `ReceivedAt` | `DateTimeOffset` | normalised to UTC | `src/AuditObservability/Domain/AuditEvent/ReceivedAt.cs:36` |
 | `HandlerEnteredAt` | `DateTimeOffset` | normalised to UTC; null on the row unless the measurement switch is on | `src/AuditObservability/Domain/AuditEvent/HandlerEnteredAt.cs:36` |
+| `TransportReceivedAt` | `DateTimeOffset` | normalised to UTC; null on the row unless the measurement switch is on | `src/AuditObservability/Domain/AuditEvent/TransportReceivedAt.cs:24` |
 | `WrittenAt` | `DateTimeOffset` | normalised to UTC; set by the database insert, not by C# | `src/AuditObservability/Domain/AuditEvent/WrittenAt.cs:36` |
 | `ResourceKind` | `string` | closed vocabulary of 12 kinds; `From` throws for any value not in `All` | `src/AuditObservability/Domain/AuditEvent/ResourceKind.cs:72` |
 | `ResourceIdentifier` | `string` | not blank, at most 255 characters | `src/AuditObservability/Domain/AuditEvent/ResourceIdentifier.cs:20` |

@@ -16,7 +16,8 @@ public sealed record IngestSpanResult(
     ClockOffset Offset,
     AttributionVerdict Verdict,
     IngestRunConditions Conditions,
-    int PacedDrivePosition);
+    int PacedDrivePosition,
+    RequirementSpan Requirement);
 
 /// <summary>
 /// The audit-ingest measurement run, extracted so that the fixture run and the
@@ -173,6 +174,8 @@ public static class IngestSpanMeasurement
         var typical = await AttributionAsync(context, measured, tailOnly: false, cancellationToken);
         var tail = await AttributionAsync(context, measured, tailOnly: true, cancellationToken);
 
+        var requirement = await RequirementSpanAsync(context, measured, cancellationToken);
+
         var offset = await ClockOffsetProbe.MeasureBestOfAsync(
             context.Database.GetConnectionString()!, readings: 20, cancellationToken);
 
@@ -208,7 +211,7 @@ public static class IngestSpanMeasurement
         // deposit, over and over.
         await VariableRequests.ArchiveAllAsync(variables, [warmName, .. measureNames], cancellationToken);
 
-        return new IngestSpanResult(typical, tail, offset, verdict, conditions, PacedDrivesSinceBoot);
+        return new IngestSpanResult(typical, tail, offset, verdict, conditions, PacedDrivesSinceBoot, requirement);
     }
 
     /// <summary>
@@ -368,6 +371,29 @@ public static class IngestSpanMeasurement
     /// would report the nine hundred as though they were the population.
     /// </para>
     /// </summary>
+    internal static async Task<RequirementSpan> RequirementSpanAsync(
+        AuditObservabilityDbContext context, string[] identifiers, CancellationToken cancellationToken)
+    {
+        var parts = await context.Database
+            .SqlQueryRaw<double>(
+                "WITH samples AS (SELECT "
+                + "EXTRACT(EPOCH FROM (written_at - transport_received_at)) * 1000 AS span, "
+                + "EXTRACT(EPOCH FROM (handler_entered_at - transport_received_at)) * 1000 AS waited "
+                + "FROM audit_events "
+                + "WHERE event_kind = 'SystemVariableValueChangedV1' AND resource_identifier = ANY({0})"
+                + ") SELECT unnest(ARRAY["
+                + "COALESCE(percentile_cont(0.50) WITHIN GROUP (ORDER BY span), 0), "
+                + "COALESCE(percentile_cont(0.99) WITHIN GROUP (ORDER BY span), 0), "
+                + "COALESCE(max(span), 0), "
+                + "COALESCE(percentile_cont(0.50) WITHIN GROUP (ORDER BY waited), 0), "
+                + "COALESCE(percentile_cont(0.99) WITHIN GROUP (ORDER BY waited), 0), "
+                + "count(*) FILTER (WHERE span IS NULL OR waited < 0)::float8]) AS \"Value\" FROM samples",
+                (object)identifiers)
+            .ToListAsync(cancellationToken);
+
+        return new RequirementSpan(parts[0], parts[1], parts[2], parts[3], parts[4], (int)parts[5]);
+    }
+
     internal static async Task<IngestAttribution> AttributionAsync(
         AuditObservabilityDbContext context, string[] identifiers, bool tailOnly, CancellationToken cancellationToken)
     {

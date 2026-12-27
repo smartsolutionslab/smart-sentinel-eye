@@ -55,6 +55,7 @@ public class AuditObservabilityModelCharacterisationTests
         "  resource_identifier [ResourceIdentifier]: character varying(255); ResourceIdentifier; null; column null; max 255; converted to String",
         "  resource_kind [ResourceKind]: character varying(32); ResourceKind; null; column null; max 32; converted to String",
         "  schema_version [SchemaVersion]: smallint; SchemaVersion; not null; column not null; converted to Int16",
+        "  transport_received_at [TransportReceivedAt]: timestamp with time zone; TransportReceivedAt; null; column null; converted to DateTimeOffset",
         "  written_at [WrittenAt]: timestamp with time zone; WrittenAt; null; column null; converted to DateTimeOffset",
         "  index ix_audit_actor_occurred (actor_identifier, occurred_at)",
         "  index ix_audit_fab_occurred (fab_id, occurred_at)",

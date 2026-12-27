@@ -232,6 +232,7 @@ public class AuditChunkArchiverStreamingTests
                 "camera",
                 (short)1,
                 DBNull.Value,
+                DBNull.Value,
                 LargePayload,
                 LargePayload.Length);
         }
