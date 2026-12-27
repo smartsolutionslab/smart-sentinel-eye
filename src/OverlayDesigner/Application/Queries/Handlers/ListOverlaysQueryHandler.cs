@@ -28,7 +28,7 @@ public sealed class ListOverlaysQueryHandler(IOverlayQuerySource overlays)
                 .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            return Success(new ListOverlaysResult(Array.Empty<OverlayDto>(), published));
+            return Success(new ListOverlaysResult(Array.Empty<ListedOverlayDto>(), published));
         }
 
         var chainsQuery = overlays.Overlays;
@@ -37,9 +37,14 @@ public sealed class ListOverlaysQueryHandler(IOverlayQuerySource overlays)
             chainsQuery = chainsQuery.Where(overlay => overlay.Revisions.Any(revision => revision.State == requested));
         }
 
-        var all = await chainsQuery.ToListAsync(cancellationToken);
+        var all = await chainsQuery
+            .Select(OverlayMappings.ToListedOverlayRowExpression())
+            .ToListAsync(cancellationToken);
 
-        IReadOnlyList<OverlayDto> chains = all.Select(OverlayMappings.ToOverlayDto).OrderByDescending(dto => dto.CreatedAt).ToList();
+        IReadOnlyList<ListedOverlayDto> chains = all
+            .Select(OverlayMappings.ToListedOverlayDto)
+            .OrderByDescending(dto => dto.CreatedAt)
+            .ToList();
 
         return Success(new ListOverlaysResult(chains, Array.Empty<PublishedOverlayDto>()));
     }

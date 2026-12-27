@@ -1,4 +1,5 @@
 using System.Globalization;
+using SmartSentinelEye.OverlayDesigner.Application.DTOs;
 using SmartSentinelEye.OverlayDesigner.Application.Queries;
 using SmartSentinelEye.OverlayDesigner.Application.Queries.Handlers;
 using SmartSentinelEye.OverlayDesigner.Application.Tests.Fakes;
@@ -82,6 +83,24 @@ public class ListOverlaysSupersededContentTests
         row.ArchivedAt.ShouldBe(expected.ArchivedAt);
         row.Elements.ShouldBe(expected.Elements);
         row.Elements!.Select(element => element.Kind).ShouldBe(["Text", "Box"]);
+    }
+
+    // The database returns the filtered elements in no particular order.
+    [Fact]
+    public void Elements_read_out_of_order_are_listed_in_paint_order()
+    {
+        static OverlayElement At(decimal x) =>
+            OverlayElement.Box(NormalizedPosition.From(x, 0.1m), NormalizedSize.From(0.1m, 0.1m), OverlayColor.Default);
+        var overlay = new OverlayBuilder().Named("Line-1").WithLabels([At(0.3m), At(0.1m), At(0.2m)]).Build();
+        var row = OverlayMappings.ToListedOverlayRowExpression().Compile()(overlay);
+        var shuffled = row with
+        {
+            Revisions = [.. row.Revisions.Select(revision => revision with { Elements = [.. revision.Elements.Reverse()] })],
+        };
+
+        var listed = OverlayMappings.ToListedOverlayDto(shuffled).Revisions.ShouldHaveSingleItem();
+
+        listed.Elements!.Select(element => element.NormalizedX).ShouldBe([0.3m, 0.1m, 0.2m]);
     }
 
     private static Overlay PublishedOnce()

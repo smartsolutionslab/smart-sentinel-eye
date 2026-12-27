@@ -66,3 +66,26 @@ public sealed record PublishedOverlayDto(
     IReadOnlyList<OverlayElementDto> Elements,
     DateTimeOffset PublishedAt,
     int? Publication);
+
+/// <summary>One chain in the full list: every revision, with content only where it is current.</summary>
+public sealed record ListedOverlayDto(
+    Guid OverlayIdentifier,
+    int Version,
+    string Name,
+    DateTimeOffset CreatedAt,
+    Guid CreatedBy,
+    IReadOnlyList<ListedOverlayRevisionDto> Revisions);
+
+/// <summary>
+/// <c>Elements</c> is null when it was not sent: the revision is archived and not the newest of its
+/// chain. <c>GET /overlays/{overlayIdentifier}</c> has it.
+/// </summary>
+public sealed record ListedOverlayRevisionDto(
+    Guid RevisionIdentifier,
+    int RevisionNumber,
+    string State,
+    IReadOnlyList<OverlayElementDto>? Elements,
+    DateTimeOffset CreatedAt,
+    Guid CreatedBy,
+    DateTimeOffset? PublishedAt,
+    DateTimeOffset? ArchivedAt);
