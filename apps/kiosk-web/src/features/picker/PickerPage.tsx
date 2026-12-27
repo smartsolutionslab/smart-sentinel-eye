@@ -83,7 +83,7 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
   if (hasError && walls.length === 0) {
     return <FullScreen message="Could not load layouts." action={retry} />;
   }
-  if (!hasError && published.length === 0) {
+  if (!hasError && published.length === 0 && walls.length === 0) {
     return (
       <FullScreen
         message="No layouts published yet."
