@@ -140,11 +140,13 @@ function AuthGate() {
     setSessionExpired(true);
   }
 
+  const signIn = () => void auth.signinRedirect({ state: { returnTo: window.location.pathname } });
+
   if (sessionExpired || expiredUnrenewed) {
     return (
       <SessionExpired
         signInError={auth.error?.source === 'signinRedirect' ? auth.error.message : undefined}
-        onSignIn={() => void auth.signinRedirect({ state: { returnTo: window.location.pathname } })}
+        onSignIn={signIn}
       />
     );
   }
@@ -179,7 +181,7 @@ function AuthGate() {
       <Centered>
         <h1 className="text-2xl font-semibold">Sign-in failed</h1>
         <p className="text-fg-muted">{auth.error.message}</p>
-        <Button variant="secondary" onClick={() => void auth.signinRedirect()}>
+        <Button variant="secondary" onClick={signIn}>
           Try again
         </Button>
       </Centered>
@@ -190,7 +192,7 @@ function AuthGate() {
     return (
       <Centered>
         <h1 className="text-3xl font-semibold">Smart Sentinel Eye — Management</h1>
-        <Button variant="primary" onClick={() => void auth.signinRedirect()}>
+        <Button variant="primary" onClick={signIn}>
           Sign in
         </Button>
       </Centered>
