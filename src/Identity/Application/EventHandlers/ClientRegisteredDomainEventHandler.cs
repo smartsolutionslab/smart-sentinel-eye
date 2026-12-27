@@ -21,7 +21,7 @@ namespace SmartSentinelEye.Identity.Application.EventHandlers;
 /// <para>
 /// Device V1 carries the <c>(deviceType, deviceIdentifier)</c>
 /// pair derived from the Keycloak client_id string
-/// (<c>&lt;deviceType&gt;-&lt;deviceIdentifier&gt;</c>).
+/// (see <see cref="ClientId.ForDevice"/>).
 /// </para>
 /// </summary>
 public sealed class ClientRegisteredDomainEventHandler(
@@ -37,7 +37,7 @@ public sealed class ClientRegisteredDomainEventHandler(
 
         if (kind == ClientKind.Device)
         {
-            (var deviceType, var deviceIdentifier) = SplitDeviceClientId(clientId.Value);
+            (var deviceType, var deviceIdentifier) = clientId.ToDeviceParts();
             await events.PublishAsync(
                 new DeviceRegisteredV1(
                     RegisteredClientIdentifier: client.Value,
@@ -68,15 +68,5 @@ public sealed class ClientRegisteredDomainEventHandler(
         // WebhookIntegration: no fan-out here — the rotate-command-
         // handler publishes WebhookIntegrationRotatedV1 directly
         // because it has the integration name in scope.
-    }
-
-    private static (string DeviceType, string DeviceIdentifier) SplitDeviceClientId(string clientId)
-    {
-        var sep = clientId.IndexOf('-', StringComparison.Ordinal);
-        if (sep <= 0 || sep == clientId.Length - 1)
-        {
-            return (clientId, string.Empty);
-        }
-        return (clientId[..sep], clientId[(sep + 1)..]);
     }
 }

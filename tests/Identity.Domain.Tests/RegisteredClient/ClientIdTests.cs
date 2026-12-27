@@ -32,4 +32,16 @@ public class ClientIdTests
         Action act = () => ClientId.From(new string('a', ClientId.MaximumLength + 1));
         act.ShouldThrow<ArgumentException>();
     }
+
+    [Theory]
+    [InlineData("plc", "munich", "station-4")]
+    [InlineData("inference", "dresden-2", "press")]
+    public void A_device_client_id_splits_back_into_what_built_it(
+        string deviceType, string fab, string deviceIdentifier)
+    {
+        var clientId = ClientId.ForDevice(deviceType, FabIdentifier.From(fab), deviceIdentifier);
+
+        clientId.Value.ShouldBe($"{deviceType}.{fab}.{deviceIdentifier}");
+        clientId.ToDeviceParts().ShouldBe((deviceType, deviceIdentifier));
+    }
 }

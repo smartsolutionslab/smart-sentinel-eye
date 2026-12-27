@@ -79,7 +79,7 @@ public sealed class RegisterDeviceCommandHandler(
 
         try
         {
-            return Success(ClientId.From($"{deviceType}.{fab.Value}.{deviceIdentifier}"));
+            return Success(ClientId.ForDevice(deviceType, fab, deviceIdentifier));
         }
         catch (ArgumentException ex)
         {

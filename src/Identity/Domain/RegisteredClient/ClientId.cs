@@ -34,6 +34,19 @@ public sealed record ClientId : StringValueObject
         return new ClientId(value);
     }
 
+    // One owner for the device form, so building and splitting cannot drift.
+    public static ClientId ForDevice(string deviceType, FabIdentifier fab, string deviceIdentifier)
+    {
+        Ensure.That(fab).IsNotNull();
+        return From($"{deviceType}.{fab.Value}.{deviceIdentifier}");
+    }
+
+    public (string DeviceType, string DeviceIdentifier) ToDeviceParts()
+    {
+        var parts = Value.Split('.', 3);
+        return parts.Length == 3 ? (parts[0], parts[2]) : (Value, string.Empty);
+    }
+
     private static bool IsValid(string s)
     {
         if (!char.IsLetterOrDigit(s[0]))
