@@ -274,4 +274,16 @@ public class SearchAuditQueryHandlerTests
         result.Value.Rows.Count.ShouldBe(1);
         result.Value.Rows[0].ActorUsername.ShouldBe("admin@munich.test");
     }
+
+    [Fact]
+    public void A_search_window_given_with_an_offset_is_held_in_utc()
+    {
+        var berlin = new DateTimeOffset(2026, 5, 29, 10, 0, 0, TimeSpan.FromHours(2));
+
+        var query = new SearchAuditQuery(
+            null, ["munich"], null, null, null, null, null, berlin, berlin, 50, null);
+
+        DateTimeOffset?[] bounds = [query.Since, query.Until];
+        bounds.ShouldAllBe(bound => bound!.Value.Offset == TimeSpan.Zero && bound.Value == berlin);
+    }
 }

@@ -34,4 +34,9 @@ public sealed record SearchAuditQuery(
     DateTimeOffset? Until,
     int PageSize,
     string? Cursor)
-    : IQuery<Result<AuditPageDto, SearchAuditError>>;
+    : IQuery<Result<AuditPageDto, SearchAuditError>>
+{
+    // Npgsql refuses a timestamptz parameter with a non-zero offset.
+    public DateTimeOffset? Since { get; init; } = Since?.ToUniversalTime();
+    public DateTimeOffset? Until { get; init; } = Until?.ToUniversalTime();
+}

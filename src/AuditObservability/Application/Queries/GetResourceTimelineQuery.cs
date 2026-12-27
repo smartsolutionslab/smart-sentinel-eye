@@ -19,4 +19,9 @@ public sealed record GetResourceTimelineQuery(
     DateTimeOffset? Until,
     int PageSize,
     string? Cursor)
-    : IQuery<Result<AuditPageDto, GetResourceTimelineError>>;
+    : IQuery<Result<AuditPageDto, GetResourceTimelineError>>
+{
+    // Npgsql refuses a timestamptz parameter with a non-zero offset.
+    public DateTimeOffset? Since { get; init; } = Since?.ToUniversalTime();
+    public DateTimeOffset? Until { get; init; } = Until?.ToUniversalTime();
+}

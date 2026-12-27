@@ -84,4 +84,18 @@ public class ListEventsQueryHandlerTests
             Query(cursor: "not-base64-and-not-a-cursor"), CancellationToken.None);
         result.Error.ShouldBeOfType<ListEventsError.InvalidCursor>();
     }
+
+    [Fact]
+    public void Time_bounds_given_with_an_offset_are_held_in_utc()
+    {
+        var berlin = new DateTimeOffset(2026, 5, 28, 14, 0, 0, TimeSpan.FromHours(2));
+
+        ListEventsQuery query = new(
+            [FabIdentifier.From("munich")], null, null, null,
+            berlin, berlin, berlin, berlin, 100, null);
+
+        DateTimeOffset?[] bounds =
+            [query.OccurredAfter, query.OccurredBefore, query.IngestedAfter, query.IngestedBefore];
+        bounds.ShouldAllBe(bound => bound!.Value.Offset == TimeSpan.Zero && bound.Value == berlin);
+    }
 }

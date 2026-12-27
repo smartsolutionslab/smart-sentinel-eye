@@ -87,6 +87,24 @@ public class ListEventsFilteringTests(AspireFixture aspire)
             0, "events filed by an operator were returned under a machine source");
     }
 
+    [Fact]
+    public async Task A_time_filter_given_with_an_offset_selects_the_same_instant()
+    {
+        using var events = await aspire.CreateAdminClientAsync("event-ingestion");
+        var kind = UniqueKind("Offset");
+        var occurredAt = DateTimeOffset.UtcNow.AddMinutes(-10);
+        await SeedAsync(events, kind, device: "press-01", occurredAt: occurredAt);
+        var before = occurredAt.AddMinutes(-1).ToOffset(TimeSpan.FromHours(2));
+        var after = occurredAt.AddHours(1).ToOffset(TimeSpan.FromHours(-5));
+
+        var matched = await ListAsync(
+            events,
+            $"kind={kind}&occurredAfter={Iso(before)}&occurredBefore={Iso(after)}"
+                + $"&ingestedAfter={Iso(before)}&ingestedBefore={Iso(after)}");
+
+        matched.Count.ShouldBe(1);
+    }
+
     /// <summary>
     /// FR-018's cursor contract: pages pick up strictly after the previous one.
     ///
