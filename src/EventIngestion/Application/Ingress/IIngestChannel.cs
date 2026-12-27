@@ -49,14 +49,18 @@ public interface IIngestChannel
     ///
     /// <para>
     /// This exists because a delivery being retried must not stop new arrivals
-    /// being attempted (FR-009). The loop spends its backoff on a timer rather
-    /// than blocked in <see cref="ReadBatchAsync"/>, then picks up whatever
-    /// turned up in the meantime and retries the old and the new together. A
-    /// loop that waited here would let one failing delivery hold every event
-    /// behind it for the whole retry window.
+    /// being attempted (FR-009). The loop spends its backoff in
+    /// <see cref="WaitForArrivalAsync"/> rather than blocked in
+    /// <see cref="ReadBatchAsync"/>. A loop that waited here would let one
+    /// failing delivery hold every event behind it for the whole retry window.
     /// </para>
     /// </summary>
     IReadOnlyList<IngestDelivery> TakeAvailable(int maximum);
+
+    /// <summary>
+    /// Completes once something is queued, without taking it. False when the channel is closed.
+    /// </summary>
+    Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken);
 
     int CurrentDepth { get; }
 }

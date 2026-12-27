@@ -149,6 +149,12 @@ public partial class PersistenceLoopHostedServiceTests
 
         public ValueTask WriteAsync(IngestDelivery delivery, CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
+        public async Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return false;
+        }
+
         public Task<IReadOnlyList<IngestDelivery>> ReadBatchAsync(int maximum, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<IngestDelivery>>(
                 [FabDelivery(DresdenFab, EventIdentifier.New(), new RecordingCompletion())]);

@@ -303,6 +303,8 @@ public class MqttSubscriberAcknowledgementTests
             throw new NotSupportedException();
 
         public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum) => throw new NotSupportedException();
+
+        public Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FullChannel : IIngestChannel
@@ -326,6 +328,8 @@ public class MqttSubscriberAcknowledgementTests
             throw new NotSupportedException();
 
         public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum) => throw new NotSupportedException();
+
+        public Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>Every well-formed delivery would be a different test; none is sent.</summary>
@@ -340,6 +344,8 @@ public class MqttSubscriberAcknowledgementTests
             throw new NotSupportedException();
 
         public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum) => throw new NotSupportedException();
+
+        public Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>A broker of the few MQTT 3.1.1 packets the subscriber exchanges, on an ephemeral loopback port.</summary>

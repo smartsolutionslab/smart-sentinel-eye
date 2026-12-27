@@ -102,6 +102,9 @@ public sealed class BoundedIngestChannel : IIngestChannel
         return batch;
     }
 
+    public async Task<bool> WaitForArrivalAsync(CancellationToken cancellationToken) =>
+        await channel.Reader.WaitToReadAsync(cancellationToken);
+
     public IReadOnlyList<IngestDelivery> TakeAvailable(int maximum)
     {
         Ensure.That(maximum).AtLeast(0);
