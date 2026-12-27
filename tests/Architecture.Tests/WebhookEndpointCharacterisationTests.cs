@@ -13,7 +13,7 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// <summary>
 /// Pins how the webhook ingest route authenticates an anonymous caller and what it answers
 /// (spec 365, #2930, FR-003 and FR-004; security-sensitive). The refusal order is the claim:
-/// <c>Bearer </c> prefix (ordinal), then the integration name, then the lookup, then the revoked
+/// <c>Bearer </c> prefix (any case), then the integration name, then the lookup, then the revoked
 /// check (logged once per window), then the integration's own fab, then the token by mode. Every
 /// refusal is the same empty 401, and each case also proves what was never reached, because a
 /// lookup that moves ahead of a cheaper refusal is exactly what the 401 is meant to hide.
@@ -54,12 +54,10 @@ public class WebhookEndpointCharacterisationTests
     }
 
     [Theory]
-    [InlineData("bearer {token}")]
-    [InlineData("BEARER {token}")]
     [InlineData("Bearer")]
     [InlineData("Bearer{token}")]
     [InlineData("Basic {token}")]
-    public async Task A_delivery_whose_authorization_lacks_the_exact_bearer_prefix_is_refused_without_a_lookup(string authorization)
+    public async Task A_delivery_whose_authorization_lacks_the_bearer_scheme_is_refused_without_a_lookup(string authorization)
     {
         await using var host = new EventIngestionEndpointHost();
         var token = host.Integration("line-7", "dresden", out _);
@@ -68,6 +66,19 @@ public class WebhookEndpointCharacterisationTests
 
         AssertRefused(response);
         host.Integrations.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("bearer {token}")]
+    [InlineData("BEARER {token}")]
+    public async Task A_delivery_spelling_the_bearer_scheme_in_another_case_is_accepted(string authorization)
+    {
+        await using var host = new EventIngestionEndpointHost();
+        var token = host.Integration("line-7", "dresden", out _);
+
+        var response = await Deliver(host, "line-7", authorization.Replace("{token}", token, StringComparison.Ordinal));
+
+        response.Status.ShouldBe(201);
     }
 
     [Theory]
@@ -115,7 +126,7 @@ public class WebhookEndpointCharacterisationTests
         List<EventIngestionEndpointHost.HostResponse> refusals =
         [
             await Deliver(host, "line-7", authorization: null),
-            await Deliver(host, "line-7", "bearer " + token),
+            await Deliver(host, "line-7", "Basic " + token),
             await Deliver(host, "Line 7", "Bearer " + token),
             await Deliver(host, "line-8", "Bearer " + token),
             await Deliver(host, "line-7", "Bearer " + token, fab: "bremen"),
@@ -175,7 +186,7 @@ public class WebhookEndpointCharacterisationTests
         integration.Revoke(host.Clock.Object);
 
         await Deliver(host, "line-7", authorization: null);
-        await Deliver(host, "line-7", "bearer " + token);
+        await Deliver(host, "line-7", "Basic " + token);
         await Deliver(host, "Line 7", "Bearer " + token);
 
         host.Logs.Messages.ShouldBeEmpty();

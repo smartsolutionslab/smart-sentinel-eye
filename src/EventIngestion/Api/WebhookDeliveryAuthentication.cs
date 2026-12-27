@@ -32,7 +32,7 @@ internal static class WebhookDeliveryAuthentication
         var (integrationName, request, fabId) = delivery;
         var (integrations, logger, cache) = services;
         string? authHeader = request.Headers.Authorization;
-        if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith(BearerPrefix, StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
