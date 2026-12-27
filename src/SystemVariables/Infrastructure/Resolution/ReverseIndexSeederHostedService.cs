@@ -45,11 +45,15 @@ namespace SmartSentinelEye.SystemVariables.Infrastructure.Resolution;
 public sealed class ReverseIndexSeederHostedService(
     IHttpClientFactory httpClientFactory,
     IReverseIndex reverseIndex,
+    IOverlayTextCatchUp catchUp,
     ILogger<ReverseIndexSeederHostedService> logger,
     TimeProvider timeProvider) : BackgroundService
 {
     private static readonly TimeSpan InitialDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaximumDelay = TimeSpan.FromSeconds(30);
+
+    // A change is noted inside its transaction, so the last ones may not be readable yet.
+    private static readonly TimeSpan CommitGrace = TimeSpan.FromSeconds(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -65,12 +69,64 @@ public sealed class ReverseIndexSeederHostedService(
             {
                 await Task.Delay(delay, timeProvider, stoppingToken);
                 attempt++;
-                delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaximumDelay.Ticks));
+                delay = Longer(delay);
             }
+
+            await PushMissedChangesAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // Host shutdown ends the loop; it is not a failure.
+        }
+    }
+
+    private static TimeSpan Longer(TimeSpan delay) =>
+        TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaximumDelay.Ticks));
+
+    /// <summary>A change made before the index was filled found no overlay to push; those walls catch up here.</summary>
+    private async Task PushMissedChangesAsync(CancellationToken cancellationToken)
+    {
+        var missed = reverseIndex.CompleteSeed();
+        if (missed.Count == 0)
+        {
+            return;
+        }
+
+        await Task.Delay(CommitGrace, timeProvider, cancellationToken);
+
+        // One push carries every text of an overlay, so two variables of one fab need only one.
+        var pushes = missed
+            .SelectMany(change => reverseIndex.LookupOverlays(change.Variable.Value).Select(overlay => (overlay, change)))
+            .DistinctBy(push => (push.overlay, push.change.Fab))
+            .ToArray();
+        foreach (var (overlay, change) in pushes)
+        {
+            var delay = InitialDelay;
+            while (!await TryPushAsync(overlay, change, delay, cancellationToken))
+            {
+                await Task.Delay(delay, timeProvider, cancellationToken);
+                delay = Longer(delay);
+            }
+        }
+
+        logger.PushedMissedChanges(pushes.Length, missed.Count);
+    }
+
+    private async Task<bool> TryPushAsync(
+        Guid overlay,
+        UnpushedChange change,
+        TimeSpan retryDelay,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await catchUp.PushAsync(overlay, change, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.MissedChangePushFailed(exception, overlay, change.Variable, retryDelay);
+            return false;
         }
     }
 

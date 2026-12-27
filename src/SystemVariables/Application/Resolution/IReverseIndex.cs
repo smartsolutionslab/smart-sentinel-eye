@@ -58,4 +58,10 @@ public interface IReverseIndex
     /// Used by the variable-archived handler to walk and re-resolve.
     /// </summary>
     IReadOnlyCollection<Guid> AllOverlays();
+
+    /// <summary>Remembers a variable whose change may miss overlays, until the seed completes; ignored afterwards.</summary>
+    void NoteChange(UnpushedChange change);
+
+    /// <summary>Marks every published overlay as known and hands over what was noted, the latest change per variable.</summary>
+    IReadOnlyCollection<UnpushedChange> CompleteSeed();
 }

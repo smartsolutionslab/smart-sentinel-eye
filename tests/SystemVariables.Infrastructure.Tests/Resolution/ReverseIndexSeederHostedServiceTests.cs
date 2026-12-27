@@ -805,7 +805,7 @@ public class ReverseIndexSeederHostedServiceTests
         InMemoryReverseIndex index = new();
         CapturingLogger<ReverseIndexSeederHostedService> logger = new();
 
-        ReverseIndexSeederHostedService seeder = new(factory, index, logger, NewClock());
+        ReverseIndexSeederHostedService seeder = new(factory, index, new NothingToCatchUp(), logger, NewClock());
         await seeder.StartAsync(CancellationToken.None);
         await SeederHarness.WaitForFirstLogAsync(logger);
         await seeder.StopAsync(CancellationToken.None);
@@ -888,7 +888,7 @@ public class ReverseIndexSeederHostedServiceTests
         InMemoryReverseIndex index = new();
         CapturingLogger<ReverseIndexSeederHostedService> logger = new();
 
-        ReverseIndexSeederHostedService seeder = new(factory, index, logger, NewClock());
+        ReverseIndexSeederHostedService seeder = new(factory, index, new NothingToCatchUp(), logger, NewClock());
         await seeder.StartAsync(CancellationToken.None);
         await SeederHarness.WaitForFirstLogAsync(logger);
         await seeder.StopAsync(CancellationToken.None);

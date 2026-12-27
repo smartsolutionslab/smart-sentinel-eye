@@ -63,4 +63,10 @@ public sealed class InMemoryReverseIndex : IReverseIndex
         labelsByOverlay.TryGetValue(overlayIdentifier, out var labels) ? labels : null;
 
     public IReadOnlyCollection<Guid> AllOverlays() => labelsByOverlay.Keys.ToArray();
+
+    public void NoteChange(UnpushedChange change)
+    {
+    }
+
+    public IReadOnlyCollection<UnpushedChange> CompleteSeed() => [];
 }

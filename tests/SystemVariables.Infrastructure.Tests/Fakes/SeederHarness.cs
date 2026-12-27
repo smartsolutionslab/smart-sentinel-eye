@@ -17,7 +17,7 @@ internal sealed class SeederHarness
 {
     private static readonly TimeSpan RealWait = TimeSpan.FromSeconds(5);
 
-    private SeederHarness(ScriptedOverlayDesigner transport, IReverseIndex index)
+    private SeederHarness(ScriptedOverlayDesigner transport, IReverseIndex index, IOverlayTextCatchUp catchUp)
     {
         Transport = transport;
         Index = index;
@@ -26,6 +26,7 @@ internal sealed class SeederHarness
         Seeder = new ReverseIndexSeederHostedService(
             new FixedClientFactory(transport),
             index,
+            catchUp,
             Logger,
             Clock);
     }
@@ -40,8 +41,11 @@ internal sealed class SeederHarness
 
     public IHostedService Seeder { get; }
 
-    public static SeederHarness Create(ScriptedOverlayDesigner transport, IReverseIndex? index = null) =>
-        new(transport, index ?? new InMemoryReverseIndex());
+    public static SeederHarness Create(
+        ScriptedOverlayDesigner transport,
+        IReverseIndex? index = null,
+        IOverlayTextCatchUp? catchUp = null) =>
+        new(transport, index ?? new InMemoryReverseIndex(), catchUp ?? new NothingToCatchUp());
 
     /// <summary>Starts the host service; fails the test rather than hang if it blocks on the seed.</summary>
     public async Task StartAsync() =>

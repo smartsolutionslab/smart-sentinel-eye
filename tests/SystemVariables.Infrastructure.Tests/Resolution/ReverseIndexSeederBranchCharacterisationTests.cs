@@ -217,6 +217,7 @@ public class ReverseIndexSeederBranchCharacterisationTests
                 BaseAddress = new Uri("http://overlay-designer"),
             }),
             index,
+            new NothingToCatchUp(),
             logger,
             new ManualTimeProvider(new DateTimeOffset(2026, 10, 27, 8, 0, 0, TimeSpan.Zero)));
 
@@ -252,6 +253,12 @@ public class ReverseIndexSeederBranchCharacterisationTests
         public IReadOnlyList<string>? LookupLabelTexts(Guid overlayIdentifier) => throw new NotSupportedException();
 
         public IReadOnlyCollection<Guid> AllOverlays() => throw new NotSupportedException();
+
+        public void NoteChange(UnpushedChange change)
+        {
+        }
+
+        public IReadOnlyCollection<UnpushedChange> CompleteSeed() => [];
     }
 
     private sealed class StubOverlayDesigner(HttpStatusCode status, string body) : HttpMessageHandler
