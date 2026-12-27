@@ -34,7 +34,7 @@ public static class AuthenticationDefaults
         Ensure.That(keycloakResourceName).IsNotNull().IsNotNullOrWhiteSpace();
         Ensure.That(realm).IsNotNull().IsNotNullOrWhiteSpace();
 
-        var keycloakBaseUrl = KeycloakBaseUrl(builder.Configuration, keycloakResourceName);
+        var keycloakBaseUrl = builder.Configuration.KeycloakBaseUrl(keycloakResourceName);
 
         var authority = $"{keycloakBaseUrl.TrimEnd('/')}/realms/{realm}";
 
@@ -52,19 +52,6 @@ public static class AuthenticationDefaults
             .AddScopePolicies(Scope.All);
 
         return builder;
-    }
-
-    private static string KeycloakBaseUrl(IConfiguration configuration, string keycloakResourceName)
-    {
-        // Aspire publishes Keycloak under one of three keys depending on
-        // the dev-cert / HTTPS-upgrade configuration. Accept any of them.
-        return
-            configuration.GetConnectionString(keycloakResourceName)
-            ?? configuration[$"services:{keycloakResourceName}:http:0"]
-            ?? configuration[$"services:{keycloakResourceName}:https:0"]
-            ?? throw new InvalidOperationException(
-                $"Keycloak base URL not found. Looked for ConnectionStrings:{keycloakResourceName}, " +
-                $"services:{keycloakResourceName}:http:0, services:{keycloakResourceName}:https:0.");
     }
 
     private static void AddJwtBearerScheme(IHostApplicationBuilder builder, string authority)

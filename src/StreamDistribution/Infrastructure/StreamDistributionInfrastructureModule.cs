@@ -292,12 +292,7 @@ public static class StreamDistributionInfrastructureModule
     /// </summary>
     internal static void BindWhepAuthOptions(IHostApplicationBuilder builder)
     {
-        // Derive the Keycloak authority the same way AuthenticationDefaults does.
-        var keycloakBaseUrl =
-            builder.Configuration.GetConnectionString("keycloak")
-            ?? builder.Configuration["services:keycloak:http:0"]
-            ?? builder.Configuration["services:keycloak:https:0"]
-            ?? throw new InvalidOperationException("Keycloak base URL not configured for WHEP auth validator.");
+        var keycloakBaseUrl = builder.Configuration.KeycloakBaseUrl();
 
         var realm = builder.Configuration["Keycloak:Realm"] ?? "smart-sentinel-eye";
 
