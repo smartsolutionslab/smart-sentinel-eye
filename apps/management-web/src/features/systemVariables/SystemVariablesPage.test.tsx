@@ -94,6 +94,28 @@ describe('SystemVariablesPage', () => {
     expect(screen.getByText(/no system variables to show/i)).toBeInTheDocument();
   });
 
+  it('Says which variable each row control acts on', () => {
+    listMock.mockReturnValue({
+      data: [
+        variable(),
+        variable({ variableIdentifier: '33333333-3333-3333-3333-333333333333', name: 'oeeLine2', fab: 'berlin' }),
+      ],
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByRole('textbox', { name: 'New value for oeeLine2' })).toBeInTheDocument();
+    for (const name of ['Set value', 'Archive']) {
+      const [first, second] = screen.getAllByRole('button', { name });
+      expect(first).toHaveAccessibleDescription(/oeeLine1.*munich/);
+      expect(second).toHaveAccessibleDescription(/oeeLine2.*berlin/);
+    }
+  });
+
   it('Groups the state filters under the name Filter by state', () => {
     listMock.mockReturnValue({
       data: [],
