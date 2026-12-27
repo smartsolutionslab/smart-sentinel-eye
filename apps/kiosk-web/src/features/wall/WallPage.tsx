@@ -105,7 +105,8 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
       return undefined;
     }
 
-    return subscribeToLayoutHub({
+    let left = false;
+    const unsubscribe = subscribeToLayoutHub({
       accessTokenFactory: () => accessTokenRef.current ?? '',
       onWallSceneChanged: (message) => {
         if (message.wall !== wallIdentifier) return;
@@ -117,8 +118,18 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
         });
       },
       // The first connect included: a switch between the page's read and the connect was never pushed.
-      onConnected: () => void refetch(),
+      onConnected: () => {
+        const request = refetch();
+        void request.then((answer) => {
+          // RTK answers with the read already in flight, which may predate the switch.
+          if (!left && answer.requestId !== request.requestId) void refetch();
+        });
+      },
     });
+    return () => {
+      left = true;
+      unsubscribe();
+    };
   }, [auth.isAuthenticated, wallIdentifier, refetch]);
 
   // Render from `data` whenever it's present, even alongside a concurrent

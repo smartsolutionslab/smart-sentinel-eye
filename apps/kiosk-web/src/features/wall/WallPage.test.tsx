@@ -150,7 +150,7 @@ describe('WallPage', () => {
   });
 
   it('Re-reads the wall when the hub reconnects (US1-17)', () => {
-    const refetch = vi.fn();
+    const refetch = vi.fn(() => Object.assign(Promise.resolve({ requestId: 'r1' }), { requestId: 'r1' }));
     mockWall(wall(), refetch);
     renderPage();
 

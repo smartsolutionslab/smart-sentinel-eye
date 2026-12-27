@@ -19,6 +19,7 @@ vi.mock('react-oidc-context', () => ({
 }));
 
 const { store } = await import('../../app/store');
+const { layoutsApi } = await import('@smart-sentinel-eye/shared/api/layouts.api');
 const { wallsApi } = await import('@smart-sentinel-eye/shared/api/walls.api');
 const { PickerPage } = await import('./PickerPage');
 
@@ -38,26 +39,29 @@ const wall = (name: string) => ({
 
 describe('PickerPage — the walls it offers', () => {
   let answerWalls: () => Response;
+  let answerLayouts: () => Response;
   const advance = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
 
   beforeEach(() => {
     vi.useFakeTimers();
+    answerLayouts = () => Response.json(layouts);
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (request: Request) => (request.url.includes('/walls') ? answerWalls() : Response.json(layouts))),
+      vi.fn(async (request: Request) => (request.url.includes('/walls') ? answerWalls() : answerLayouts())),
     );
   });
 
   afterEach(() => {
     cleanup();
     store.dispatch(wallsApi.util.resetApiState());
+    store.dispatch(layoutsApi.util.resetApiState());
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
-  const openPicker = async () => {
+  const renderPicker = () =>
     render(
       <Provider store={store}>
         <MemoryRouter>
@@ -65,6 +69,9 @@ describe('PickerPage — the walls it offers', () => {
         </MemoryRouter>
       </Provider>,
     );
+
+  const openPicker = async () => {
+    renderPicker();
     await advance(50);
     expect(screen.getByText('Line 1')).toBeInTheDocument();
   };
@@ -90,5 +97,21 @@ describe('PickerPage — the walls it offers', () => {
     await advance(50);
 
     expect(screen.getByText('Hall 4')).toBeInTheDocument();
+  });
+
+  it('Offers the walls it knows while the layouts cannot be read, and then the layouts without a touch', async () => {
+    answerWalls = () => Response.json([wall('Hall 3')]);
+    answerLayouts = () => new Response(null, { status: 503 });
+    renderPicker();
+    await advance(50);
+
+    expect(screen.getByText('Could not load layouts.')).toBeInTheDocument();
+    expect(screen.getByText('Hall 3')).toBeInTheDocument();
+
+    answerLayouts = () => Response.json(layouts);
+    await advance(60_000);
+
+    expect(screen.getByText('Line 1')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load layouts.')).not.toBeInTheDocument();
   });
 });
