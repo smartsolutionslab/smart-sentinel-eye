@@ -300,6 +300,22 @@ public class KioskLatencyRecordingCharacterisationTests
     }
 
     [Theory]
+    [InlineData("overlay_draw", "1e300")]
+    [InlineData("wall_skew", "-1e300")]
+    [InlineData("label_delay", "1e15")]
+    public async Task An_elapsed_time_too_large_for_a_duration_is_refused(string measurement, string elapsed)
+    {
+        var camera = Guid.NewGuid();
+        using var observer = new MeterObserver(camera);
+
+        var response = await PostAsync(Report(measurement, camera, elapsed), Kiosk());
+
+        response.Status.ShouldBe(StatusCodes.Status400BadRequest);
+        response.Body.ShouldBe(ElapsedRefusalBody);
+        observer.Recorded.ShouldBeEmpty();
+    }
+
+    [Theory]
     [InlineData("overlay_draw")]
     [InlineData("receive_to_decoded")]
     [InlineData("presentation_buffer")]
