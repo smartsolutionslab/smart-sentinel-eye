@@ -321,8 +321,9 @@ public sealed class RotateWebhookClientCommandHandler(
         aggregate.Rotate(clock);
         await clients.SaveAsync(cancellationToken);
 
+        // Not the request token: a disconnect mid-roll would end the old secret and discard the new one.
         var secret = await CallKeycloakAsync(clientId, async () =>
-            (await keycloak.RotateClientSecretAsync(clientId.Value, cancellationToken)).ClientSecret);
+            (await keycloak.RotateClientSecretAsync(clientId.Value, CancellationToken.None)).ClientSecret);
         return secret.IsFailure
             ? Failure(secret.Error)
             : Success(new RotationOutcome(aggregate, secret.Value));
