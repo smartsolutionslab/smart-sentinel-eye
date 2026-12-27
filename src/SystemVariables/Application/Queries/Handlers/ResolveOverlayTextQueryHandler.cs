@@ -26,14 +26,7 @@ public sealed class ResolveOverlayTextQueryHandler(IVariableSnapshotBuilder buil
 
         var resolutions = await builder.BuildAsync(fabs, text, cancellationToken);
 
-        Dictionary<string, VariableSnapshotEntry> snapshot = new(StringComparer.Ordinal);
-        foreach (var resolution in resolutions)
-        {
-            if (resolution is { Outcome: PlaceholderOutcome.Resolved, Entry: { } entry })
-            {
-                snapshot[resolution.Name] = entry;
-            }
-        }
+        var snapshot = resolutions.ToSnapshot();
 
         var resolvedText = resolver.Resolve(text, snapshot);
 

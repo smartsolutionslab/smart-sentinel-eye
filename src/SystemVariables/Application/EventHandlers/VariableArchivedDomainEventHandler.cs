@@ -63,7 +63,7 @@ public sealed class VariableArchivedDomainEventHandler(
 
             var snapshot = await BuildSnapshotAsync(labelTexts, fab, variableName, cancellationToken);
 
-            var texts = ResolveTexts(labelTexts, snapshot);
+            var texts = ResolvedTextPairs.BuildContract(labelTexts, resolver, snapshot);
             var metadata = new EventMetadata(Guid.CreateVersion7(), archivedAt, fab.Value, archivedBy.Value);
 
             ResolvedOverlayTextChangedV3 @event = new(Overlay: overlayId, Texts: texts, Version: versionsByOverlay[overlayId], Metadata: metadata);
@@ -128,13 +128,5 @@ public sealed class VariableArchivedDomainEventHandler(
         }
 
         return snapshot;
-    }
-
-    private IReadOnlyList<ResolvedOverlayTextV3> ResolveTexts(
-        IReadOnlyList<string> labelTexts,
-        IReadOnlyDictionary<string, VariableSnapshotEntry> snapshot)
-    {
-        return [.. ResolvedTextPairs.Build(labelTexts, resolver, snapshot)
-            .Select(pair => new ResolvedOverlayTextV3(pair.Template, pair.Resolved))];
     }
 }
