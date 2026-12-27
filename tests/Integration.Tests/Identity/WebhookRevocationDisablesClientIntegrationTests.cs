@@ -52,7 +52,9 @@ public class WebhookRevocationDisablesClientIntegrationTests(AspireFixture aspir
         var name = UniqueName("revoke-disable");
 
         await RegisterAsync(events, name);
+        var registeredVersion = await VersionAsync(events, name);
         (var clientId, var clientSecret) = await RotateAsync(identity, name);
+        await WaitUntilRotationArrivedAsync(events, name, registeredVersion);
 
         // Controls, asserted before the revoke: the closing assertions below
         // can only fail because of the revoke, not because the client was
@@ -141,7 +143,7 @@ public class WebhookRevocationDisablesClientIntegrationTests(AspireFixture aspir
     /// </summary>
     private static async Task RevokeAsync(HttpClient events, string name)
     {
-        var version = (await FindAsync(events, name)).GetProperty("version").GetInt32();
+        var version = await VersionAsync(events, name);
 
         HttpRequestMessage request = new(HttpMethod.Delete, $"/webhook-integrations/{name}");
         request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
@@ -149,6 +151,26 @@ public class WebhookRevocationDisablesClientIntegrationTests(AspireFixture aspir
         var revoked = await events.SendAsync(request);
         revoked.StatusCode.ShouldBe(HttpStatusCode.OK, await revoked.Content.ReadAsStringAsync());
     }
+
+    /// <summary>
+    /// The rotation reaches EventIngestion by message and moves the version, so a
+    /// revoke sent before it arrives can be refused as stale, and rightly so.
+    /// </summary>
+    private static async Task WaitUntilRotationArrivedAsync(HttpClient events, string name, int registeredVersion)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        var version = await VersionAsync(events, name);
+        while (version == registeredVersion && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            version = await VersionAsync(events, name);
+        }
+
+        version.ShouldBeGreaterThan(registeredVersion, "EventIngestion must have taken the rotation over within 20 s");
+    }
+
+    private static async Task<int> VersionAsync(HttpClient events, string name) =>
+        (await FindAsync(events, name)).GetProperty("version").GetInt32();
 
     private static async Task<JsonElement> FindAsync(HttpClient events, string name)
     {
