@@ -296,7 +296,8 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ux_webhook_integrations_name");
+                        .HasDatabaseName("ux_webhook_integrations_name")
+                        .HasFilter("revoked_at IS NULL");
 
                     b.ToTable("webhook_integrations", (string)null);
                 });

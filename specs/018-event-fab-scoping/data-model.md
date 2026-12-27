@@ -144,7 +144,8 @@ CREATE INDEX ix_webhook_integrations_fab ON webhook_integrations (fab);
 
 `ux_webhook_integrations_name` stays **global**, not `(fab, name)`: the name is
 the path segment of `POST /events/webhook/{name}`, so the ingest lookup has only
-the name to resolve by.
+the name to resolve by. [amended 2026-12-27, issue 3677] It covers live integrations
+only; a revoked one gives its name back.
 
 ## What is deliberately not modelled
 - **No new value object.** `FabIdentifier` already exists in this context —

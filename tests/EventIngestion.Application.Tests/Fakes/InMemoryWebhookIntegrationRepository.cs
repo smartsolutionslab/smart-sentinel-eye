@@ -41,7 +41,7 @@ public sealed class InMemoryWebhookIntegrationRepository : IWebhookIntegrationRe
         WebhookIntegrationName name, CancellationToken cancellationToken)
     {
         Ensure.That(name).IsNotNull();
-        var found = integrations.SingleOrDefault(i => i.Name == name);
+        var found = PreferLive(integrations.Where(i => i.Name == name));
         return Task.FromResult(found is null
             ? Option<WebhookIntegration>.None
             : Option<WebhookIntegration>.Some(found));
@@ -58,25 +58,29 @@ public sealed class InMemoryWebhookIntegrationRepository : IWebhookIntegrationRe
     {
         Ensure.That(fab).IsNotNull();
         Ensure.That(name).IsNotNull();
-        var found = integrations.SingleOrDefault(i => i.Name == name && i.Fab == fab);
+        var found = PreferLive(integrations.Where(i => i.Name == name && i.Fab == fab));
         return Task.FromResult(found is null
             ? Option<WebhookIntegration>.None
             : Option<WebhookIntegration>.Some(found));
     }
 
     /// <summary>
-    /// Mirrors the production fail-closed check (#2814): any row sharing
-    /// this client id that is revoked makes the lookup true, not just one
-    /// picked by recency.
+    /// Mirrors the production check: a revoked row sharing this client id makes
+    /// the lookup true unless its name is live again under the same client.
     /// </summary>
     public Task<bool> IsRevokedByKeycloakClientIdAsync(
         KeycloakClientIdentifier keycloakClientId, CancellationToken cancellationToken)
     {
         Ensure.That(keycloakClientId).IsNotNull();
         var revoked = integrations.Any(
-            i => i.KeycloakClientId == keycloakClientId && i.IsRevoked);
+            i => i.KeycloakClientId == keycloakClientId && i.IsRevoked
+                && !integrations.Any(live =>
+                    live.Name == i.Name && live.KeycloakClientId == keycloakClientId && !live.IsRevoked));
         return Task.FromResult(revoked);
     }
+
+    private static WebhookIntegration? PreferLive(IEnumerable<WebhookIntegration> named) =>
+        named.OrderByDescending(i => !i.IsRevoked).ThenByDescending(i => i.RegisteredAt.Value).FirstOrDefault();
 
     public void Add(WebhookIntegration integration)
     {

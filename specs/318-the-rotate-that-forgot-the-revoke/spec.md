@@ -83,6 +83,9 @@ which is **the same scope the rotate endpoint requires** (`WebhookRotationEndpoi
 It is fab-scoped by the same `IFabAuthorizationGuard` contract. Names are **globally unique,
 revoked rows included** (`ux_webhook_integrations_name`, `WebhookIntegrationConfiguration.cs:83-85`;
 `RegisterWebhookIntegrationCommandHandler.cs:22-31`), so a fab holds at most one row per name.
+[amended 2026-12-27, owner decision, issue 3677] A revocation now gives the name back: a name is
+unique among live integrations, and revoked rows of the same name can stand beside the live one,
+which then decides the status.
 **No new EventIngestion endpoint is needed** (plan §2).
 
 ## 2. User stories

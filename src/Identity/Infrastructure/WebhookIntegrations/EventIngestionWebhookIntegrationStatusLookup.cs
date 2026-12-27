@@ -72,7 +72,7 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
         }
 
         var matched = false;
-        var revoked = false;
+        var live = false;
         foreach (var row in document.RootElement.EnumerateArray())
         {
             var name = row.GetProperty("name").GetString()
@@ -85,7 +85,7 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
             }
 
             matched = true;
-            revoked |= revokedAt.ValueKind != JsonValueKind.Null;
+            live |= revokedAt.ValueKind == JsonValueKind.Null;
         }
 
         if (!matched)
@@ -93,10 +93,7 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
             return WebhookIntegrationStatus.NotRegistered;
         }
 
-        // Names are globally unique (EventIngestion's own index), revoked rows
-        // included, so at most one row can match. If duplicates ever appeared,
-        // picking Revoked when any matching row is revoked is still the closed
-        // direction (plan §2).
-        return revoked ? WebhookIntegrationStatus.Revoked : WebhookIntegrationStatus.Active;
+        // A revocation gives the name back, so revoked rows can stand beside the live one.
+        return live ? WebhookIntegrationStatus.Active : WebhookIntegrationStatus.Revoked;
     }
 }

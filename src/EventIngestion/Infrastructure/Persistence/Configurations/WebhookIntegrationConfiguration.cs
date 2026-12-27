@@ -94,12 +94,13 @@ public sealed class WebhookIntegrationConfiguration : IEntityTypeConfiguration<W
             .IsConcurrencyToken()
             .IsRequired();
 
-        // Still globally unique, not (fab, name): the name is the path segment
+        // Unique among live integrations, and globally, not (fab, name): the name is the path segment
         // of POST /events/webhook/{name} and the ingest lookup has only the name
         // to resolve by. Making it per-fab would make that route ambiguous.
         builder.HasIndex(integration => integration.Name)
             .HasDatabaseName("ux_webhook_integrations_name")
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("revoked_at IS NULL");
 
         builder.HasIndex(integration => integration.Fab)
             .HasDatabaseName("ix_webhook_integrations_fab");
