@@ -36,7 +36,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                new RepointStreamCommand(
+                    camera,
+                    CorrectedUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(existing.Id);
@@ -65,7 +71,13 @@ public class RepointStreamCommandHandlerTests
         FakeRtspGateway gateway = new();
 
         await NewHandler(streams, gateway).HandleAsync(
-            new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            new RepointStreamCommand(
+                camera,
+                CorrectedUrl,
+                SourceChangedAt.From(FixedMoment),
+                Option<SourceCameraVersion>.None,
+                FabIdentifier.From("munich"),
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         gateway.RemoveCalls.ShouldBeEmpty("a re-point must not leave a window with no path");
         gateway.AddCalls.ShouldBeEmpty();
@@ -91,7 +103,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                new RepointStreamCommand(
+                    camera,
+                    CorrectedUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("STREAM_RTSP_GATEWAY_UNAVAILABLE");
@@ -117,7 +135,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                new RepointStreamCommand(
+                    camera,
+                    CorrectedUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(streams.Streams.Single().Id);
@@ -144,7 +168,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                new RepointStreamCommand(
+                    camera,
+                    CorrectedUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("STREAM_RTSP_GATEWAY_UNAVAILABLE");
@@ -161,17 +191,18 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(camera, OriginalUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                new RepointStreamCommand(
+                    camera,
+                    OriginalUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         streams.Streams.Single().SourceUrl.Value.ShouldBe(OriginalUrl);
     }
 
-    /// <summary>
-    /// A camera registered without a resolvable fab is never provisioned a
-    /// stream (spec 016 FR-004). Reporting that as a failure would have the
-    /// outbox redeliver the correction forever for a camera that never had one.
-    /// </summary>
     [Fact]
     public async Task A_camera_with_no_stream_gets_one_at_the_new_address_with_nothing_repointed()
     {
@@ -180,7 +211,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(CameraIdentifier.From(Guid.CreateVersion7()), CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())),
+                new RepointStreamCommand(
+                    CameraIdentifier.From(Guid.CreateVersion7()),
+                    CorrectedUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())),
                 CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
@@ -206,7 +243,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, gateway).HandleAsync(
-                new RepointStreamCommand(camera, CorrectedUrl, SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                new RepointStreamCommand(
+                    camera,
+                    CorrectedUrl,
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.HasValue.ShouldBeFalse();
@@ -223,7 +266,13 @@ public class RepointStreamCommandHandlerTests
 
         var result =
             await NewHandler(streams, new FakeRtspGateway()).HandleAsync(
-                new RepointStreamCommand(camera, "http://not-rtsp.example/stream", SourceChangedAt.From(FixedMoment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())),
+                new RepointStreamCommand(
+                    camera,
+                    "http://not-rtsp.example/stream",
+                    SourceChangedAt.From(FixedMoment),
+                    Option<SourceCameraVersion>.None,
+                    FabIdentifier.From("munich"),
+                    OperatorIdentifier.From(Guid.CreateVersion7())),
                 CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();

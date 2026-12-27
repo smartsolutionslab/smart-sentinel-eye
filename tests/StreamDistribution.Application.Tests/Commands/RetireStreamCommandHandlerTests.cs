@@ -31,7 +31,11 @@ public class RetireStreamCommandHandlerTests
         FakeRtspGateway gateway = new();
 
         var result =
-            await NewHandler(streams, gateway).HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            await NewHandler(streams, gateway).HandleAsync(new RetireStreamCommand(
+                camera,
+                FabIdentifier.From("munich"),
+                Option<string>.None,
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.HasValue.ShouldBeTrue();
@@ -54,7 +58,11 @@ public class RetireStreamCommandHandlerTests
         await SeedAsync(streams, camera);
 
         await NewHandler(streams, new FakeRtspGateway())
-            .HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            .HandleAsync(new RetireStreamCommand(
+                camera,
+                FabIdentifier.From("munich"),
+                Option<string>.None,
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         streams.Streams.Count.ShouldBe(1);
     }
@@ -78,7 +86,11 @@ public class RetireStreamCommandHandlerTests
         };
 
         var result =
-            await NewHandler(streams, gateway).HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            await NewHandler(streams, gateway).HandleAsync(new RetireStreamCommand(
+                camera,
+                FabIdentifier.From("munich"),
+                Option<string>.None,
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         // Unfinished cleanup, not lost work: the periodic sweep removes the path.
         result.IsFailure.ShouldBeTrue();
@@ -104,11 +116,19 @@ public class RetireStreamCommandHandlerTests
         FakeRtspGateway gateway = new();
         var handler = NewHandler(streams, gateway);
 
-        await handler.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+        await handler.HandleAsync(new RetireStreamCommand(
+            camera,
+            FabIdentifier.From("munich"),
+            Option<string>.None,
+            OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
         streams.Streams.Single().ClearPendingEvents();
 
         var second =
-            await handler.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            await handler.HandleAsync(new RetireStreamCommand(
+                camera,
+                FabIdentifier.From("munich"),
+                Option<string>.None,
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         second.IsSuccess.ShouldBeTrue();
         streams.Streams.Single().PendingEvents.ShouldBeEmpty();
@@ -128,7 +148,11 @@ public class RetireStreamCommandHandlerTests
         FakeRtspGateway gateway = new();
 
         var result = await NewHandler(streams, gateway)
-            .HandleAsync(new RetireStreamCommand(CameraIdentifier.From(Guid.CreateVersion7()), FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            .HandleAsync(new RetireStreamCommand(
+                CameraIdentifier.From(Guid.CreateVersion7()),
+                FabIdentifier.From("munich"),
+                Option<string>.None,
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.HasValue.ShouldBeFalse();

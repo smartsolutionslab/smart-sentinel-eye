@@ -94,7 +94,13 @@ public class RepointStreamOrderCharacterisationTests
         }
 
         public Task<Result<Option<StreamIdentifier>, RepointStreamError>> RepointAsync(string rtspSourceUrl) =>
-            Handler.HandleAsync(new RepointStreamCommand(Camera, rtspSourceUrl, SourceChangedAt.From(Moment), Option<SourceCameraVersion>.None, FabIdentifier.From("munich"), OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+            Handler.HandleAsync(new RepointStreamCommand(
+                Camera,
+                rtspSourceUrl,
+                SourceChangedAt.From(Moment),
+                Option<SourceCameraVersion>.None,
+                FabIdentifier.From("munich"),
+                OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
     }
 
     [Fact]

@@ -260,6 +260,29 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
     }
 
     [Fact]
+    public async Task A_retirement_that_arrives_first_is_committed_as_retired_and_the_registration_adds_no_path()
+    {
+        var camera = CameraIdentifier.From(Guid.CreateVersion7());
+
+        await using var retiring = await VersionedContextAsync();
+        var retired = await NewRetireHandler(NewRepository(retiring)).HandleAsync(
+            new RetireStreamCommand(camera, Munich, Option<string>.Some(Source), AnAdmin),
+            CancellationToken.None);
+
+        var stream = retired.Value.Value;
+        (await CommittedStateAsync(stream)).ShouldBe(StreamState.Retired, "a live row would let the late registration start the stream");
+
+        await using var registering = await VersionedContextAsync();
+        await NewProvisionHandler(registering, NewGateway()).HandleAsync(
+            new ProvisionStreamCommand(Munich, camera, Source, AnAdmin),
+            CancellationToken.None);
+
+        (await StreamOfAsync(camera)).ShouldBe(stream);
+        (await CommittedStateAsync(stream)).ShouldBe(StreamState.Retired);
+        (await MediaMtxConfigStatusAsync(MediaMtxPath.For(camera))).ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task A_retirement_whose_insert_loses_to_the_registration_retires_that_row_on_the_next_attempt()
     {
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
@@ -341,7 +364,11 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
                 NullLogger<RetireStreamCommandHandler>.Instance);
 
             var retired =
-                await retire.HandleAsync(new RetireStreamCommand(camera, FabIdentifier.From("munich"), Option<string>.None, OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
+                await retire.HandleAsync(new RetireStreamCommand(
+                    camera,
+                    FabIdentifier.From("munich"),
+                    Option<string>.None,
+                    OperatorIdentifier.From(Guid.CreateVersion7())), CancellationToken.None);
 
             retired.IsSuccess.ShouldBeTrue("the staged retire must itself succeed");
             retired.Value.HasValue.ShouldBeTrue("the staged retire must have found the row the provision is working on");
