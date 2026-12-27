@@ -7,6 +7,7 @@ import { CommandPalette } from '@smart-sentinel-eye/shared/ui/primitives/Command
 import { describeError } from './describeError';
 import { RemoteLoadFailure } from './navigation/RemoteLoadFailure';
 import { useVisibleEntries } from './navigation/useVisibleEntries';
+import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 
 /**
  * The management shell: navigation that is always visible, and the current
@@ -31,6 +32,7 @@ export function ShellLayout() {
   // `useVisibleEntries()` computes (in-shell entries plus any accepted
   // remote's), so the palette can never offer a surface the nav does not.
   const destinations = useVisibleEntries();
+  const unsaved = useUnsavedChangesGuard();
 
   // Mounted once, in the shell — the one component that lives for the whole
   // signed-in session (spec 266 US6, plan.md §4.4). The listener is inline
@@ -92,7 +94,7 @@ export function ShellLayout() {
         >
           Go to…
         </Button>
-        <Button variant="ghost" onClick={() => void auth.signoutRedirect()}>
+        <Button variant="ghost" onClick={() => unsaved.beforeLeaving(() => void auth.signoutRedirect())}>
           Sign out
         </Button>
       </nav>
@@ -109,6 +111,7 @@ export function ShellLayout() {
         placeholder="Go to a surface…"
         emptyText="No matching surfaces"
       />
+      {unsaved.dialog}
     </main>
   );
 }

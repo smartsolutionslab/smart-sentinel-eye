@@ -13,6 +13,7 @@ import {
   type GridDesignerValue,
 } from '../gridDesignerModel';
 import type { LayoutEditTarget } from './layoutEditTarget';
+import { useUnsavedChanges } from '../../../app/unsavedChanges';
 import { useOpening, type FabChoice } from '@smart-sentinel-eye/shared/hooks';
 
 const EMPTY_CREATE: GridDesignerValue = {
@@ -103,6 +104,9 @@ export function useLayoutEditorForm({
       onOpenChange(false);
     }
   });
+
+  // The dialog stays mounted while closed.
+  useUnsavedChanges(() => open && JSON.stringify(form.getValues()) !== JSON.stringify(defaultValues));
 
   function hasUnsavedChanges() {
     const { grid, cells } = form.getValues();
