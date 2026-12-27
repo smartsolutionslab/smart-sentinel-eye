@@ -49,10 +49,16 @@ public sealed class CameraCatalogFabGuard(HttpClient httpClient, ILogger<CameraC
             return Answer([]);
         }
 
-        HashSet<Guid> inFab;
+        HashSet<Guid> inFab = [];
         try
         {
-            inFab = await CamerasInFabAsync(fab, cancellationToken);
+            var pages = await ReadCamerasInFabAsync(fab, inFab, cancellationToken);
+
+            // A camera retired between two pages moves the later rows up, past the next offset, so a miss is read twice.
+            if (pages > 1 && cameras.Any(camera => !inFab.Contains(camera.Value)))
+            {
+                await ReadCamerasInFabAsync(fab, inFab, cancellationToken);
+            }
         }
         catch (Exception ex) when (IsNoAnswer(ex))
         {
@@ -77,16 +83,17 @@ public sealed class CameraCatalogFabGuard(HttpClient httpClient, ILogger<CameraC
     private static Option<IReadOnlyList<CameraIdentifier>> Answer(IReadOnlyList<CameraIdentifier> outside) =>
         Option<IReadOnlyList<CameraIdentifier>>.Some(outside);
 
-    private async Task<HashSet<Guid>> CamerasInFabAsync(
-        FabIdentifier fab, CancellationToken cancellationToken)
+    private async Task<int> ReadCamerasInFabAsync(
+        FabIdentifier fab,
+        HashSet<Guid> identifiers,
+        CancellationToken cancellationToken)
     {
-        HashSet<Guid> identifiers = [];
-        var offset = 0;
+        var pages = 0;
         int fetched;
         do
         {
             using var response = await httpClient.GetAsync(
-                $"/cameras?fabId={fab.Value}&offset={offset}&limit={PageSize}", cancellationToken);
+                $"/cameras?fabId={fab.Value}&offset={pages * PageSize}&limit={PageSize}", cancellationToken);
             response.EnsureSuccessStatusCode();
 
             var page = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
@@ -98,10 +105,10 @@ public sealed class CameraCatalogFabGuard(HttpClient httpClient, ILogger<CameraC
             }
 
             fetched = items.GetArrayLength();
-            offset += PageSize;
+            pages++;
         }
         while (fetched == PageSize);
 
-        return identifiers;
+        return pages;
     }
 }
