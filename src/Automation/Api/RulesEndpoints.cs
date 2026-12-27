@@ -276,14 +276,9 @@ public static partial class RulesEndpoints
 
         var fab = fabResolution.Value;
 
-        RuleName parsed;
-        try
+        if (!BoundaryParse.TryParse(() => RuleName.From(name), "RULE_INVALID_INPUT", out var parsed, out var invalid))
         {
-            parsed = RuleName.From(name);
-        }
-        catch (ArgumentException ex)
-        {
-            return Results.Problem(title: "RULE_INVALID_INPUT", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            return invalid;
         }
 
         if (!ConcurrencyHeaders.TryReadExpectedVersion(request, out var expectedVersion, out var precondition))
@@ -319,14 +314,9 @@ public static partial class RulesEndpoints
 
         var fab = fabResolution.Value;
 
-        RuleName parsed;
-        try
+        if (!BoundaryParse.TryParse(() => RuleName.From(name), "RULE_INVALID_INPUT", out var parsed, out var invalid))
         {
-            parsed = RuleName.From(name);
-        }
-        catch (ArgumentException ex)
-        {
-            return Results.Problem(title: "RULE_INVALID_INPUT", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            return invalid;
         }
 
         if (!ConcurrencyHeaders.TryReadExpectedVersion(request, out var expectedVersion, out var precondition))
