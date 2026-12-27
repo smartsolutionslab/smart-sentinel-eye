@@ -34,6 +34,7 @@ public sealed class CameraRetiredDomainEventHandler(IEventBus events)
                     Guid.CreateVersion7(),
                     domainEvent.RetiredAt,
                     domainEvent.Fab.Value,
-                    domainEvent.RetiredBy.Value)),
+                    domainEvent.RetiredBy.Value),
+                Url: domainEvent.Url.Value),
             cancellationToken);
 }

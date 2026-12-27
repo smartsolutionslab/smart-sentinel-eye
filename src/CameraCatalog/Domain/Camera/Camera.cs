@@ -92,7 +92,8 @@ public sealed class Camera : AggregateRoot<CameraIdentifier>
             Fab: Fab,
             Name: Name,
             RetiredAt: clock.UtcNow,
-            RetiredBy: retiredBy));
+            RetiredBy: retiredBy,
+            Url: Url));
     }
 
     /// <summary>
