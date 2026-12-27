@@ -19,6 +19,8 @@ public static partial class EventsEndpoints
     /// <summary>Route identity an idempotency key is scoped to (ADR-0142).</summary>
     private const string IngestManualEndpoint = "POST /events/manual";
 
+    private const string IngestWebhookEndpoint = "POST /events/webhook";
+
     [SuppressMessage(
         "Major Code Smell",
         "S107:Methods should not have too many parameters",
@@ -193,6 +195,8 @@ public static partial class EventsEndpoints
         [FromServices] IClock clock,
         [FromServices] ILoggerFactory loggerFactory,
         [FromServices] IMemoryCache cache,
+        [FromServices] IIdempotencyStore idempotency,
+        [FromServices] TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         Ensure.That(body).IsNotNull();
@@ -205,6 +209,12 @@ public static partial class EventsEndpoints
         if (integration is null)
         {
             return Results.Unauthorized();
+        }
+
+        // Read after authentication: a stranger gets the 401 whatever the key looks like.
+        if (!IdempotencyHeaders.TryRead(request, out var key, out var keyProblem))
+        {
+            return keyProblem;
         }
 
         // FR-009: the machine path gets the same refusal. Asked after
@@ -228,10 +238,24 @@ public static partial class EventsEndpoints
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
-        return (await EventIngestStore.StoreOrRefuseAsync(limiter, scopeFactory, envelope, cancellationToken)).Match(
-            onSuccess: identifier => Results.Created($"/events/{identifier}", identifier),
-            onFailure: problem => problem);
+        return await IdempotentRequest.ExecuteCreateAsync(
+            new IdempotentExecution(WebhookScope(key, integration, body), idempotency, timeProvider),
+            identifier => $"/events/{identifier}",
+            token => EventIngestStore.StoreOrRefuseAsync(limiter, scopeFactory, envelope, token),
+            cancellationToken);
     }
+
+    // The integration's identifier, not its name: a revoked name can be registered again.
+    private static Option<IdempotencyScope> WebhookScope(
+        Option<IdempotencyKey> key,
+        WebhookIntegration integration,
+        IngestWebhookEventRequest body) =>
+        key.Map(supplied => IdempotencyScope.For(
+            supplied,
+            IngestWebhookEndpoint,
+            integration.Id.Value.ToString(),
+            Option<string>.Some(integration.Fab.Value),
+            IdempotencyFingerprint.Of(body)));
 
     private static EventEnvelope WebhookEnvelope(
         WebhookIntegration integration,

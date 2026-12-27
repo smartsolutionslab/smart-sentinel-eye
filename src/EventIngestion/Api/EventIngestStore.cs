@@ -32,10 +32,9 @@ internal static class EventIngestStore
     /// Yields the stored event's identifier, or the problem to answer with.
     ///
     /// <para>
-    /// Returns the identifier rather than a finished <c>IResult</c> so the manual
-    /// path can hand it to <c>IdempotentRequest.ExecuteCreateAsync</c>, which
-    /// needs to record what was created (ADR-0142). The webhook path maps it
-    /// straight back to a 201 and is otherwise unchanged.
+    /// Returns the identifier rather than a finished <c>IResult</c> so both HTTP
+    /// paths can hand it to <c>IdempotentRequest.ExecuteCreateAsync</c>, which
+    /// needs to record what was created (ADR-0142).
     /// </para>
     /// </summary>
     internal static async Task<Result<Guid, IResult>> StoreOrRefuseAsync(

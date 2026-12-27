@@ -42,15 +42,15 @@ public class IdempotentKeyReuseDeclarationTests
     private const string DeclarationToken = "Status422UnprocessableEntity";
 
     /// <summary>
-    /// The twelve call sites spec 302's table names: one per context file that
+    /// The thirteen call sites: one per context file that
     /// maps the keyed create/rotate — Automation, CameraCatalog,
-    /// EventIngestion (three: manual events, event sources, event types),
+    /// EventIngestion (four: manual events, webhook deliveries, event sources, event types),
     /// Identity (three: devices, kiosks, webhook rotation), LayoutComposition
     /// (two: layouts, walls), OverlayDesigner and SystemVariables.
     /// </summary>
-    private const int IdempotentRequestEndpointCount = 12;
+    private const int IdempotentRequestEndpointCount = 13;
 
-    /// <summary>The twelve endpoints above live in twelve distinct mapping files.</summary>
+    /// <summary>The endpoints above live in twelve distinct mapping files; the two event routes share one.</summary>
     private const int IdempotentRequestFileCount = 12;
 
     private static readonly Regex MappingCall = new(
@@ -138,7 +138,7 @@ public class IdempotentKeyReuseDeclarationTests
         running.Length.ShouldBeGreaterThan(
             0,
             "no endpoint under src/*/Api was read as running IdempotentRequest, which cannot be true while "
-            + "twelve call sites exist. The body reader has stopped finding the helper calls.");
+            + "thirteen call sites exist. The body reader has stopped finding the helper calls.");
 
         var offenders = running
             .Where(m => !DeclaresReuseRefusal.IsMatch(m.Mapping.Chain))
@@ -234,7 +234,7 @@ public class IdempotentKeyReuseDeclarationTests
 
     /// <summary>The corpus, pinned so a file leaving the glob does not shrink both sides of every comparison silently.</summary>
     [Fact]
-    public void The_idempotent_request_corpus_is_twelve_endpoints_across_twelve_files()
+    public void The_idempotent_request_corpus_is_thirteen_endpoints_across_twelve_files()
     {
         var running = TheSurface.Value.Routes.Where(RunsIdempotentRequest).ToArray();
         var files = running

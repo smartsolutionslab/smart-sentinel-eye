@@ -86,11 +86,14 @@ public static partial class EventsEndpoints
                 + "matching the integration's client and the group /fabs/{fabId}. In both modes the "
                 + "delivery's fabId must be the integration's own, and every refusal collapses to one "
                 + "401 so the answer never reveals which integrations exist. A declared discovery "
-                + "source's unregistered kind answers 202 and is held for review (spec 317, #2325).")
+                + "source's unregistered kind answers 202 and is held for review (spec 317, #2325). "
+                + "An optional Idempotency-Key header stores a repeated delivery once and answers it alike.")
             .Produces<Guid>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
