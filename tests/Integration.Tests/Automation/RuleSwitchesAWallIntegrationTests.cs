@@ -121,6 +121,7 @@ public sealed class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IA
         var audited = await PollForWallSceneChangedAuditAsync(wall);
         audited.Cause.ShouldBe("Rule");
         audited.Rule.ShouldNotBe(Guid.Empty);
+        audited.RootIngestedAt.ShouldNotBeEmpty("without the moment the event was accepted, the switch cannot be timed");
 
         (await CountAuditRowsAsync("WallSceneSwitchRequestedV1", wall)).ShouldBeGreaterThanOrEqualTo(
             1, "the rule-switch request itself must be audited (FR-008)");
@@ -676,10 +677,11 @@ public sealed class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IA
 
     // ---- observing: audit ----------------------------------------------------------
 
-    private async Task<(string Cause, Guid Rule)> PollForWallSceneChangedAuditAsync(Guid wall)
+    private async Task<(string Cause, Guid Rule, string RootIngestedAt)> PollForWallSceneChangedAuditAsync(Guid wall)
     {
         const string sql = """
-            SELECT (payload->>'Cause') || '|' || (payload->>'Rule') AS "Value"
+            SELECT (payload->>'Cause') || '|' || (payload->>'Rule') || '|'
+                || COALESCE(payload->'Metadata'->>'RootIngestedAt', '') AS "Value"
             FROM audit_events
             WHERE event_kind = {0}
               AND payload->>'Wall' = {1}
@@ -696,7 +698,7 @@ public sealed class RuleSwitchesAWallIntegrationTests(AspireFixture aspire) : IA
             if (rows.Count > 0)
             {
                 var parts = rows[0].Split('|');
-                return (parts[0], Guid.Parse(parts[1]));
+                return (parts[0], Guid.Parse(parts[1]), parts[2]);
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500));

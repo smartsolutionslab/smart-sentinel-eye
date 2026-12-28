@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
 using SmartSentinelEye.Shared.Contracts.LayoutComposition;
+using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.LayoutComposition.Application.EventHandlers;
@@ -21,6 +22,7 @@ namespace SmartSentinelEye.LayoutComposition.Application.EventHandlers;
 /// </summary>
 public sealed class WallSceneChangedV1Handler(
     ILayoutLifecycleBroadcaster broadcaster,
+    ISceneSwitchLatency latency,
     ILogger<WallSceneChangedV1Handler> logger)
 {
     public async Task Handle(WallSceneChangedV1 message, CancellationToken cancellationToken)
@@ -48,6 +50,8 @@ public sealed class WallSceneChangedV1Handler(
                 LayoutIdentifier.From(current),
                 SceneVersion.From(sceneVersion)),
             cancellationToken);
+
+        latency.RecordEventToSceneSwitch(metadata.RootIngestedAt);
 
         logger.BroadcastWallSceneChanged(wall, sceneVersion);
     }

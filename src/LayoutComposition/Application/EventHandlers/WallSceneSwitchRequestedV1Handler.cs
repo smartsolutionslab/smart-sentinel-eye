@@ -38,7 +38,7 @@ public sealed class WallSceneSwitchRequestedV1Handler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (wall, _, _, rule, _, causingEventIdentifier, _) = message;
+        var (wall, _, _, rule, _, causingEventIdentifier, metadata) = message;
 
         var trace = new SwitchRequestTrace(Wall: wall, Rule: rule, CausingEvent: causingEventIdentifier);
 
@@ -64,7 +64,12 @@ public sealed class WallSceneSwitchRequestedV1Handler(
         var planned = new PlannedSwitch(
             targetWall,
             parsedTarget,
-            new SceneSwitchCause.Rule(ruleIdentifier, causingEvent));
+            new SceneSwitchCause.Rule(
+                ruleIdentifier,
+                causingEvent,
+                metadata.RootIngestedAt is { } accepted
+                    ? Option<DateTimeOffset>.Some(accepted)
+                    : Option<DateTimeOffset>.None));
         await ApplySwitchAsync(planned, trace, cancellationToken);
     }
 

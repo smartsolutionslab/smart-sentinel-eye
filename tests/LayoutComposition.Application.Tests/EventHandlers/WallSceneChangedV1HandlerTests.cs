@@ -20,14 +20,17 @@ public class WallSceneChangedV1HandlerTests
     private static readonly DateTimeOffset Moment =
         DateTimeOffset.Parse("2026-09-26T10:00:00Z", CultureInfo.InvariantCulture);
 
+    private static readonly DateTimeOffset IngestedMoment = Moment.AddMilliseconds(-150);
+
     private static EventMetadata MetadataFor(string? fab) => new(
-        Guid.CreateVersion7(), Moment, fab, Guid.CreateVersion7());
+        Guid.CreateVersion7(), Moment, fab, Guid.CreateVersion7(), IngestedMoment);
 
     [Fact]
     public async Task Calls_broadcaster_WallSceneChangedAsync_with_the_wall_scene_and_version()
     {
         FakeLayoutLifecycleBroadcaster broadcaster = new();
-        WallSceneChangedV1Handler handler = new(broadcaster, NullLogger<WallSceneChangedV1Handler>.Instance);
+        RecordingSceneSwitchLatency latency = new(broadcaster);
+        WallSceneChangedV1Handler handler = new(broadcaster, latency, NullLogger<WallSceneChangedV1Handler>.Instance);
 
         var wall = Guid.CreateVersion7();
         var current = Guid.CreateVersion7();
@@ -49,13 +52,15 @@ public class WallSceneChangedV1HandlerTests
         notification.Wall.ShouldBe(WallIdentifier.From(wall));
         notification.Showing.ShouldBe(LayoutIdentifier.From(current));
         notification.SceneVersion.ShouldBe(SceneVersion.From(3L));
+        latency.Recorded.ShouldBe([(IngestedMoment, 1)], "the time is taken once, after the push");
     }
 
     [Fact]
     public async Task A_message_with_no_fab_is_not_broadcast()
     {
         FakeLayoutLifecycleBroadcaster broadcaster = new();
-        WallSceneChangedV1Handler handler = new(broadcaster, NullLogger<WallSceneChangedV1Handler>.Instance);
+        RecordingSceneSwitchLatency latency = new(broadcaster);
+        WallSceneChangedV1Handler handler = new(broadcaster, latency, NullLogger<WallSceneChangedV1Handler>.Instance);
 
         WallSceneChangedV1 message = new(
             Wall: Guid.CreateVersion7(),
@@ -71,5 +76,6 @@ public class WallSceneChangedV1HandlerTests
         await handler.Handle(message, CancellationToken.None);
 
         broadcaster.WallSceneChanged.ShouldBeEmpty();
+        latency.Recorded.ShouldBeEmpty();
     }
 }

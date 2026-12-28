@@ -27,6 +27,8 @@ public class WallSceneSwitchRequestedV1HandlerTests
     private static readonly DateTimeOffset Moment =
         DateTimeOffset.Parse("2026-09-30T10:00:00Z", CultureInfo.InvariantCulture);
 
+    private static readonly DateTimeOffset IngestedMoment = Moment.AddMilliseconds(-150);
+
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
     private static readonly FabIdentifier Dresden = FabIdentifier.From("dresden");
 
@@ -58,7 +60,7 @@ public class WallSceneSwitchRequestedV1HandlerTests
         Wall wall, string target, LayoutIdentifier? targetLayout, Guid rule, Guid causingEvent, string? fab = "munich") =>
         new(
             wall.Id.Value, target, targetLayout?.Value, rule, Moment, causingEvent,
-            Metadata: new EventMetadata(Guid.CreateVersion7(), Moment, fab, null, Moment));
+            Metadata: new EventMetadata(Guid.CreateVersion7(), Moment, fab, null, IngestedMoment));
 
     private static FakeLayoutPublicationLookup AllPublishedIn(FabIdentifier fab, params LayoutIdentifier[] scenes)
     {
@@ -90,7 +92,10 @@ public class WallSceneSwitchRequestedV1HandlerTests
         wall.Showing.ShouldBe(b);
         wall.SceneVersion.Value.ShouldBe(1);
         walls.EventsAtSave.OfType<WallSceneSwitchedDomainEvent>().ShouldHaveSingleItem().Cause.ShouldBe(
-            new SceneSwitchCause.Rule(RuleIdentifier.From(rule), CausingEventIdentifier.From(causingEvent)));
+            new SceneSwitchCause.Rule(
+                RuleIdentifier.From(rule),
+                CausingEventIdentifier.From(causingEvent),
+                Option<DateTimeOffset>.Some(IngestedMoment)));
     }
 
     [Fact]
@@ -110,7 +115,10 @@ public class WallSceneSwitchRequestedV1HandlerTests
 
         wall.Showing.ShouldBe(b);
         walls.EventsAtSave.OfType<WallSceneSwitchedDomainEvent>().ShouldHaveSingleItem().Cause.ShouldBe(
-            new SceneSwitchCause.Rule(RuleIdentifier.From(rule), CausingEventIdentifier.From(causingEvent)));
+            new SceneSwitchCause.Rule(
+                RuleIdentifier.From(rule),
+                CausingEventIdentifier.From(causingEvent),
+                Option<DateTimeOffset>.Some(IngestedMoment)));
     }
 
     /// <summary>

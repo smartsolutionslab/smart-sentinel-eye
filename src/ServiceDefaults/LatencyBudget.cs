@@ -55,6 +55,21 @@ public static class LatencyBudget
         unit: "ms",
         description: "Time taken by one named segment of the end-to-end latency budget.");
 
+    // Its own instrument, without a leg or a budget: a scene switch is not on the budgeted path (ADR-0157).
+    private static readonly Histogram<double> SceneSwitch = Meter.CreateHistogram<double>(
+        name: "sse.latency.scene_switch.duration",
+        unit: "ms",
+        description: "Time from a plant-floor event being accepted to the push of the scene switch it caused.");
+
+    /// <summary>Records one rule-driven scene switch, under the same guards as a segment.</summary>
+    public static void RecordSceneSwitch(TimeSpan elapsed)
+    {
+        if (elapsed >= TimeSpan.Zero && elapsed <= AbsurdlyLong)
+        {
+            SceneSwitch.Record(elapsed.TotalMilliseconds);
+        }
+    }
+
     /// <summary>
     /// Records one traversal. Tags carry the leg and its budget so a reader can
     /// tell a pass from a breach without knowing the constitution (FR-003), and
