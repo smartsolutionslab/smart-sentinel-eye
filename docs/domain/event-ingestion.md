@@ -30,6 +30,7 @@ Every aggregate derives from `AggregateRoot<TIdentifier>` and has a private cons
   - A dead letter whose reason is `DeadLetterReason.UnknownEventType` must carry a fab (`src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:94`) and a kind (`src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:100`); otherwise `ArgumentException`.
   - For other reasons `Fab` and `Kind` may be null (`src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:32`, `src/EventIngestion/Domain/DeadLetter/DeadLetter.cs:47`). The `Fab` doc comment states a malformed address has no plant and none is invented.
   - A fab has at most one dead letter per event: a delivery whose event is already recorded, whatever the reason, writes no second row, and the unique index `ux_dead_letters_fab_event_id` backs this. A parse failure has no event and is not covered.
+- Retention: a refused event is deleted 90 days after `rejected_at`, without an archive; one of an unknown event type is never deleted (`src/EventIngestion/Infrastructure/Persistence/DeadLetterSweepHostedService.cs:18`).
 - Raises: no domain events.
 
 ### `RegisteredEventType`
