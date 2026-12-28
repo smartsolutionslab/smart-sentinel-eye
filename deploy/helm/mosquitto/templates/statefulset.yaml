@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-mosquitto
+spec:
+  # The broker does not cluster (ADR-0095).
+  replicas: 1
+  serviceName: {{ .Release.Name }}-mosquitto
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mosquitto
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mosquitto
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        # The broker reads its configuration at start only.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1883
+        runAsGroup: 1883
+        fsGroup: 1883
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mosquitto
+          image: {{ required "image.repository is required" .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "/mosquitto/scripts/start.sh"]
+          env:
+            - name: SSE_JWT_JWKS_URI
+              value: {{ required "keycloak.jwksUri is required" .Values.keycloak.jwksUri | quote }}
+          ports:
+            - name: mqtts
+              containerPort: 8883
+          readinessProbe:
+            tcpSocket:
+              port: mqtts
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: mqtts
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /mosquitto/config
+              readOnly: true
+            - name: scripts
+              mountPath: /mosquitto/scripts
+              readOnly: true
+            # A directory mount, not subPath: only that follows a renewed certificate.
+            - name: tls
+              mountPath: /mosquitto/tls
+              readOnly: true
+            - name: data
+              mountPath: /mosquitto/data
+      volumes:
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}-mosquitto
+            defaultMode: 0440
+        - name: scripts
+          configMap:
+            name: {{ .Release.Name }}-mosquitto-scripts
+        - name: tls
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
