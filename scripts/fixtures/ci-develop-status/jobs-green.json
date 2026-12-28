@@ -1,0 +1,109 @@
+{
+  "jobs": [
+    {
+      "name": "changes — classify this diff",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "frontend — lint + typecheck + test",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "integration tests (Docker) (3/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "backend — build + unit tests + coverage gate",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "e2e shard coverage guard",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "integration tests (Docker) (2/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "integration shard coverage guard",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (1/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "integration tests (Docker) (4/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "integration tests (Docker) (1/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (2/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (4/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "e2e (Playwright, full stack) (3/4)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "cancel the run after integration-shard-coverage failed",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "cancel the run after e2e-shard-coverage failed",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "cancel the run after frontend failed",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "cancel the run after backend failed",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "cancel the run after integration-shards failed",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "verdict",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "render leg gate (composite + render, section IV) — report-only",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "cancel the run after e2e-shards failed",
+      "status": "completed",
+      "conclusion": "skipped"
+    }
+  ]
+}
