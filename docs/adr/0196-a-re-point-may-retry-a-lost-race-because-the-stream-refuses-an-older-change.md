@@ -3,7 +3,8 @@
 **Status:** **Accepted** by the owner on 2026-12-24, on #3570, over the two alternatives below.
 **Date:** 2026-12-24
 **Amends:** ADR-0182 (Decision 3, the condition "terminal", for one more named write), ADR-0113 (through ADR-0182)
-**Amended by:** ADR-0208 — the re-point chain also retries an insert lost on the unique index of `streams`
+**Amended by:** ADR-0208 — the re-point chain also retries an insert lost on the unique index of `streams`, and so does the
+registration chain, which has no other retry
 **Relates to:** ADR-0088, ADR-0189, specs 385, 403 and 436, issues 2783 and 3567
 
 ## Context
