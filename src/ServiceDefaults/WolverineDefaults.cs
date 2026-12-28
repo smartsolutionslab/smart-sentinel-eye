@@ -219,7 +219,9 @@ public static class WolverineDefaults
         // Registered beside them for the same reason: every context that applies
         // an effect needs to report the leg, and none of them may reference the
         // meter directly (spec 025).
-        builder.Services.AddSingleton<ILatencyBudget, EventToOverlayLatency>();
+        builder.Services
+            .AddSingleton<ILatencyBudget, EventToOverlayLatency>()
+            .AddSingleton<ISceneSwitchLatency, SceneSwitchLatency>();
 
         // And beside those for a third time: a context that publishes from a
         // background service needs to give what it publishes a cause, and must

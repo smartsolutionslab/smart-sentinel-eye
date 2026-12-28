@@ -27,7 +27,10 @@ public abstract record SceneSwitchCause
     /// and because "caused by" is the same role every <see cref="SceneSwitchCause"/>
     /// variant carries.
     /// </remarks>
-    public sealed record Rule(RuleIdentifier By, CausingEventIdentifier CausingEvent) : SceneSwitchCause;
+    public sealed record Rule(
+        RuleIdentifier By,
+        CausingEventIdentifier CausingEvent,
+        Option<DateTimeOffset> RootIngestedAt) : SceneSwitchCause;
 
     /// <summary>
     /// Editing the scene set dropped the scene that was showing, so the

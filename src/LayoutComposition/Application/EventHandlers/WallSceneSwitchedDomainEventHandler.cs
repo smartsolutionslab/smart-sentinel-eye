@@ -37,6 +37,9 @@ public sealed class WallSceneSwitchedDomainEventHandler(IEventBus events)
 
         var (fab, wall, previous, current, sceneVersion, cause, at) = domainEvent;
         (var label, var actor, var rule, var causingEvent) = Describe(cause);
+        DateTimeOffset? rootIngestedAt = cause is SceneSwitchCause.Rule { RootIngestedAt: { HasValue: true } accepted }
+            ? accepted.Value
+            : null;
 
         await events.PublishAsync(
             new WallSceneChangedV1(
@@ -48,7 +51,7 @@ public sealed class WallSceneSwitchedDomainEventHandler(IEventBus events)
                 Rule: rule,
                 CausingEventIdentifier: causingEvent,
                 ChangedAt: at,
-                Metadata: new EventMetadata(Guid.CreateVersion7(), at, fab.Value, actor)),
+                Metadata: new EventMetadata(Guid.CreateVersion7(), at, fab.Value, actor, rootIngestedAt)),
             cancellationToken);
     }
 

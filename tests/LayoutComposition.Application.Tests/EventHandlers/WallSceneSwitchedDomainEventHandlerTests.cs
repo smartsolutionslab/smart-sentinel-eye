@@ -49,6 +49,7 @@ public class WallSceneSwitchedDomainEventHandlerTests
         v1.Rule.ShouldBeNull();
         v1.CausingEventIdentifier.ShouldBeNull();
         v1.Metadata.Actor.ShouldBe(by.Value);
+        v1.Metadata.RootIngestedAt.ShouldBeNull();
         v1.Metadata.Fab.ShouldBe("munich");
     }
 
@@ -69,5 +70,28 @@ public class WallSceneSwitchedDomainEventHandlerTests
         v1.Rule.ShouldBeNull();
         v1.CausingEventIdentifier.ShouldBeNull();
         v1.Metadata.Actor.ShouldBe(editor.Value);
+    }
+
+    [Fact]
+    public async Task A_Rule_switch_forwards_when_the_causing_event_was_accepted()
+    {
+        FakeEventBus bus = new();
+        WallSceneSwitchedDomainEventHandler handler = new(bus);
+        var rule = RuleIdentifier.From(Guid.CreateVersion7());
+        var causingEvent = CausingEventIdentifier.From(Guid.CreateVersion7());
+        var accepted = FixedMoment.AddMilliseconds(-150);
+        WallSceneSwitchedDomainEvent domainEvent = new(
+            Munich, WallIdentifier.New(), LayoutIdentifier.New(), LayoutIdentifier.New(), SceneVersion.Initial.Next(),
+            new SceneSwitchCause.Rule(rule, causingEvent, Option<DateTimeOffset>.Some(accepted)), FixedMoment);
+
+        await handler.Handle(domainEvent, CancellationToken.None);
+
+        var v1 = bus.Published.ShouldHaveSingleItem().ShouldBeOfType<WallSceneChangedV1>();
+        v1.Cause.ShouldBe("Rule");
+        v1.Rule.ShouldBe(rule.Value);
+        v1.CausingEventIdentifier.ShouldBe(causingEvent.Value);
+        v1.Metadata.Actor.ShouldBeNull();
+        v1.Metadata.OccurredAt.ShouldBe(FixedMoment);
+        v1.Metadata.RootIngestedAt.ShouldBe(accepted);
     }
 }
