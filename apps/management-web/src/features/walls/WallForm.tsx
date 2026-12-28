@@ -66,9 +66,12 @@ export function WallForm({ onSaved }: WallFormProps) {
   // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const scenes = watch('scenes');
 
+  // The server refuses a scene from another fab than the wall's.
+  const offered = fabChoice.fabId === '' ? published : published.filter(({ fab }) => fab === fabChoice.fabId);
+
   // A scene unpublished after it was picked keeps its box: the server refuses the wall until it is taken back.
   const choices = [
-    ...published,
+    ...offered,
     ...scenes
       .filter((scene) => !published.some((layout) => layout.layoutIdentifier === scene))
       .map((scene) => ({ layoutIdentifier: scene, name: `${nameFor(scene)} (no longer published)` })),
@@ -77,6 +80,14 @@ export function WallForm({ onSaved }: WallFormProps) {
   const toggleScene = (layoutIdentifier: string, checked: boolean): void => {
     const next = checked ? [...scenes, layoutIdentifier] : scenes.filter((selected) => selected !== layoutIdentifier);
     setValue('scenes', next, { shouldValidate: true });
+  };
+
+  const dropScenesOfOtherFabs = (fab: string): void => {
+    if (fab === '') return;
+    const next = scenes.filter(
+      (scene) => !published.some((layout) => layout.layoutIdentifier === scene && layout.fab !== fab),
+    );
+    if (next.length !== scenes.length) setValue('scenes', next, { shouldValidate: true });
   };
 
   const moveScene = (index: number, direction: -1 | 1): void => {
@@ -118,7 +129,7 @@ export function WallForm({ onSaved }: WallFormProps) {
         <Input id="wall-name" autoFocus {...register('name')} />
       </FormField>
 
-      <FabChoiceField id="wall-fab-id" choice={fabChoice} />
+      <FabChoiceField id="wall-fab-id" choice={fabChoice} onChosen={dropScenesOfOtherFabs} />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-fg-primary">Scenes</legend>
@@ -128,7 +139,7 @@ export function WallForm({ onSaved }: WallFormProps) {
             The layouts could not be loaded.
           </span>
         )}
-        {data !== undefined && published.length < MIN_SCENES && (
+        {data !== undefined && offered.length < MIN_SCENES && (
           <p className="text-sm text-fg-muted">Publish at least two layouts before creating a wall.</p>
         )}
         {choices.map(({ layoutIdentifier, name }) => (

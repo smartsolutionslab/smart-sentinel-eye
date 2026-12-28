@@ -74,9 +74,10 @@ internal static class LayoutMappings
             .ToList();
 
     public static PublishedLayoutDto ToPublishedLayoutDto(
-        this Revision published, LayoutIdentifier layout, LayoutName name) =>
+        this Revision published, LayoutIdentifier layout, FabIdentifier fab, LayoutName name) =>
         new(
             LayoutIdentifier: layout.Value,
+            Fab: fab.Value,
             Name: name.Value,
             RevisionNumber: published.Number.Value,
             GridRows: published.Grid.Rows,

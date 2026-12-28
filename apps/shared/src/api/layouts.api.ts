@@ -64,6 +64,7 @@ export type ListedLayout = Omit<Layout, 'revisions'> & { revisions: ListedLayout
 
 export interface PublishedLayout {
   layoutIdentifier: string;
+  fab: string;
   name: string;
   revisionNumber: number;
   gridRows: number;
