@@ -24,7 +24,7 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// The outage is one fab's storage rather than the whole database. Pausing the
 /// shared Postgres container would take the other eight contexts and the
 /// fixture's own health checks with it, and the loop cannot tell the two apart
-/// anyway: a dropped partition makes the write fail against a database that is
+/// anyway: a table that refuses every row makes the write fail against a database that is
 /// otherwise perfectly healthy, which is the same code path and a stricter test
 /// of it — the dead-letter escape stays reachable throughout, so the events
 /// have somewhere wrong to go if the retry is not working.
@@ -43,8 +43,8 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
     {
         var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
 
-        await TakeStorageAwayAsync();
-        output.WriteLine($"detached events_{Fab} — writes for this fab now fail");
+        await RefusingFabStorage.StartAsync(aspire, Fab);
+        output.WriteLine($"events_{Fab} refuses every row — writes for this fab now fail");
 
         try
         {
@@ -58,12 +58,12 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         }
         finally
         {
-            // Restored even when an assertion above fails. The partition lives
-            // on the fixture's shared database, so leaving it dropped fails
+            // Restored even when an assertion above fails. The table lives
+            // on the fixture's shared database, so leaving it refusing fails
             // every later hamburg test with an unrelated error - which buries
             // the one that actually found something.
-            await RestoreStorageAsync();
-            output.WriteLine($"restored events_{Fab} — storage is possible again");
+            await RefusingFabStorage.StopAsync(aspire);
+            output.WriteLine($"events_{Fab} accepts rows again — storage is possible again");
         }
 
         (var total, var distinct) = await WaitForAsync(kind, Published, TimeSpan.FromSeconds(90));
@@ -79,8 +79,8 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         const int burst = 8_000;
         var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
 
-        await TakeStorageAwayAsync();
-        output.WriteLine($"detached events_{Fab} — writes for this fab now fail");
+        await RefusingFabStorage.StartAsync(aspire, Fab);
+        output.WriteLine($"events_{Fab} refuses every row — writes for this fab now fail");
 
         try
         {
@@ -94,8 +94,8 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         }
         finally
         {
-            await RestoreStorageAsync();
-            output.WriteLine($"restored events_{Fab} — storage is possible again");
+            await RefusingFabStorage.StopAsync(aspire);
+            output.WriteLine($"events_{Fab} accepts rows again — storage is possible again");
         }
 
         (var total, var distinct) = await WaitForAsync(kind, burst, TimeSpan.FromSeconds(180));
@@ -112,7 +112,7 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         const int count = 60;
         var kind = $"Outage{Guid.CreateVersion7():N}"[..20];
 
-        await TakeStorageAwayAsync();
+        await RefusingFabStorage.StartAsync(aspire, Fab);
         Task publishing;
         try
         {
@@ -121,7 +121,7 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
         }
         finally
         {
-            await RestoreStorageAsync();
+            await RefusingFabStorage.StopAsync(aspire);
         }
 
         await publishing;
@@ -216,20 +216,6 @@ public class OutageRecoveryIntegrationTests(AspireFixture aspire, ITestOutputHel
                 "SELECT count(DISTINCT event_id) AS \"Value\" FROM events WHERE kind = {0}", kind)
             .SingleAsync();
         return (total, distinct);
-    }
-
-    // Detached, not dropped: other tests' rows and the months the rollover built ahead must come back with it.
-    private Task TakeStorageAwayAsync() => ExecuteAsync($"ALTER TABLE events DETACH PARTITION events_{Fab};");
-
-    private Task RestoreStorageAsync() =>
-        ExecuteAsync($"ALTER TABLE events ATTACH PARTITION events_{Fab} FOR VALUES IN ('{Fab}');");
-
-    private async Task ExecuteAsync(string sql)
-    {
-        await using var database = await aspire.CreateEventIngestionDbContextAsync();
-#pragma warning disable EF1002
-        await database.Database.ExecuteSqlRawAsync(sql);
-#pragma warning restore EF1002
     }
 
     private async Task PublishAsync(string topic, string kind, int count, TimeSpan pause = default)

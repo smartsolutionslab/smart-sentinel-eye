@@ -69,24 +69,22 @@ public partial class PersistenceLoopHostedServiceTests
     [Fact]
     public async Task A_delivery_that_is_retried_is_not_reported_as_dropped()
     {
-        RecordingCompletion missingPartition = new();
-        RecordingCompletion otherFault = new();
+        RecordingCompletion completion = new();
         RecordingLogger<PersistenceLoopHostedService> logger = new();
-        PostgresException noPartition = new("no partition of relation \"events\" found for row", "ERROR", "ERROR", PostgresErrorCodes.CheckViolation);
-        Harness harness = new(Delivery("a", missingPartition), Delivery("b", otherFault))
+        InvalidOperationException storageIsAway = new("storage is away");
+        Harness harness = new(Delivery("a", completion))
         {
-            // The batch as a whole, then each delivery by itself.
-            SaveFailures = [noPartition, noPartition, new InvalidOperationException("storage is away")],
+            // The batch, then the delivery by itself.
+            SaveFailures = [storageIsAway, storageIsAway],
             Window = TimeSpan.FromSeconds(30),
             Logger = logger,
         };
 
-        await harness.RunUntilAsync(() => missingPartition.Stored == 1 && otherFault.Stored == 1);
+        await harness.RunUntilAsync(() => completion.Stored == 1);
 
-        var errors = logger.Entries.Where(entry => entry.Level == LogLevel.Error).Select(entry => entry.Message).ToArray();
-        errors.Length.ShouldBe(2);
-        errors.ShouldAllBe(message => message.Contains("retried", StringComparison.Ordinal));
-        errors.ShouldAllBe(message => !message.Contains("dropped", StringComparison.Ordinal));
+        var error = logger.Entries.Where(entry => entry.Level == LogLevel.Error).ShouldHaveSingleItem().Message;
+        error.ShouldContain("retried");
+        error.ShouldNotContain("dropped");
     }
 
     /// <summary>
@@ -577,6 +575,9 @@ public partial class PersistenceLoopHostedServiceTests
         /// <summary>Marker whose delivery always fails, whatever the others do.</summary>
         public string? PoisonPayload { get; init; }
 
+        /// <summary>What the marked delivery fails with, when the kind of failure matters.</summary>
+        public Exception? PoisonFailure { get; init; }
+
         /// <summary>Channel to drain, when the test needs to add to it mid-run.</summary>
         public IIngestChannel? ChannelOverride { get; init; }
 
@@ -660,6 +661,7 @@ public partial class PersistenceLoopHostedServiceTests
         {
             repository.FailuresBeforeSuccess = FailuresBeforeSuccess;
             repository.PoisonPayload = PoisonPayload;
+            repository.PoisonFailure = PoisonFailure;
             repository.SaveFailures = SaveFailures;
             repository.BlockUntilStopped = BlockSaveUntilStopped;
             repository.BlockAttempt = BlockSaveAttempt;
@@ -773,6 +775,8 @@ public partial class PersistenceLoopHostedServiceTests
 
         public string? PoisonPayload { get; set; }
 
+        public Exception? PoisonFailure { get; set; }
+
         public IReadOnlyList<Exception> SaveFailures { get; set; } = [];
 
         public bool BlockUntilStopped { get; set; }
@@ -828,7 +832,9 @@ public partial class PersistenceLoopHostedServiceTests
             if (poisoned || attempt <= FailuresBeforeSuccess)
             {
                 pending.Clear();
-                throw new InvalidOperationException("scripted persistence failure");
+                throw poisoned && PoisonFailure is not null
+                    ? PoisonFailure
+                    : new InvalidOperationException("scripted persistence failure");
             }
 
             stored.AddRange(pending);

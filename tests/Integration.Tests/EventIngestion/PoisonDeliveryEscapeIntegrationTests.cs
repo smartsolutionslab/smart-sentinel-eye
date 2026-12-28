@@ -22,7 +22,7 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </para>
 ///
 /// <para>
-/// The poison is a fab whose partition has been dropped, so the database stays
+/// The poison is a fab whose table refuses every row, so the database stays
 /// healthy throughout. That matters: the escape writes a dead letter, and during
 /// a real outage that write fails for the same reason as the event write. This
 /// test is of the escape working, not of the hole underneath it.
@@ -37,6 +37,9 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
     private const string HealthyFab = "munich";
     private const int HealthyCount = 100;
 
+    /// <summary>More than the ingest loop may hold back at once.</summary>
+    private const int UnstorableCount = 1_200;
+
     /// <summary>Nothing arrives for this long, so the retry backoff grows to its ceiling.</summary>
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(25);
 
@@ -46,8 +49,8 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
         var poisonKind = $"Poison{Guid.CreateVersion7():N}"[..20];
         var healthyKind = $"Healthy{Guid.CreateVersion7():N}"[..20];
 
-        await ExecuteAsync($"DROP TABLE IF EXISTS events_{PoisonFab};");
-        output.WriteLine($"dropped events_{PoisonFab} — one delivery can now never be stored");
+        await RefusingFabStorage.StartAsync(aspire, PoisonFab);
+        output.WriteLine($"events_{PoisonFab} refuses every row — one delivery can now never be stored");
 
         try
         {
@@ -79,9 +82,36 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
             var error = await WaitForDeadLetterAsync(poisonKind, TimeSpan.FromMinutes(4));
             output.WriteLine($"dead letter: {error}");
             error.ShouldNotBeNullOrEmpty("the poisoned delivery was released without being recorded");
-            error.ShouldContain("not storable");
+            error.ShouldContain("not storable after");
 
             (await CountAsync(poisonKind)).ShouldBe(0, "the poisoned event was somehow stored after all");
+        }
+        finally
+        {
+            await RefusingFabStorage.StopAsync(aspire);
+        }
+    }
+
+    [Fact]
+    public async Task A_fab_without_storage_does_not_hold_up_another_fabs_events()
+    {
+        var unstorableKind = $"NoStore{Guid.CreateVersion7():N}"[..20];
+        var healthyKind = $"Healthy{Guid.CreateVersion7():N}"[..20];
+        await ExecuteAsync($"DROP TABLE IF EXISTS events_{PoisonFab};");
+
+        try
+        {
+            await PublishAsync($"fab/{PoisonFab}/plc/dev-1", unstorableKind, UnstorableCount);
+            await PublishAsync($"fab/{HealthyFab}/plc/station-4", healthyKind, 1);
+
+            (await WaitForCountAsync(healthyKind, 1, TimeSpan.FromSeconds(60)))
+                .ShouldBe(1, "a fab without storage paused a healthy one");
+            var waited = await SecondsUntilStoredAsync(healthyKind);
+            output.WriteLine($"healthy event behind {UnstorableCount} unstorable ones: stored after {waited * 1000:F0} ms");
+            waited.ShouldBeLessThan(5, "the healthy event waited for the unstorable ones to be recorded one by one");
+
+            var recorded = await WaitForDeadLettersAsync(unstorableKind, UnstorableCount, TimeSpan.FromSeconds(60));
+            recorded.ShouldBe(UnstorableCount, "an unstorable event was released without being recorded");
         }
         finally
         {
@@ -136,6 +166,25 @@ public class PoisonDeliveryEscapeIntegrationTests(AspireFixture aspire, ITestOut
         }
 
         return string.Empty;
+    }
+
+    private async Task<int> WaitForDeadLettersAsync(string kind, int expected, TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        var count = 0;
+
+        while (count < expected && DateTimeOffset.UtcNow < deadline)
+        {
+            await using var database = await aspire.CreateEventIngestionDbContextAsync();
+            count = await database.Database
+                .SqlQueryRaw<int>(
+                    "SELECT count(*)::int AS \"Value\" FROM dead_letters WHERE raw_payload LIKE {0}",
+                    $"%{kind}%")
+                .SingleAsync();
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+
+        return count;
     }
 
     private async Task<long> CountAsync(string kind)
