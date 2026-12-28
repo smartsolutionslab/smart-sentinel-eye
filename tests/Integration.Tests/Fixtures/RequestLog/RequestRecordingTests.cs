@@ -120,6 +120,20 @@ public class RequestRecordingTests
         RequestLogRig.Only(lines)["body"]!.ToJsonString().ShouldBe("""{"b":1,"a":0.50}""");
     }
 
+    [Theory]
+    [InlineData("""{"action":"\ud800"}""")]
+    [InlineData("""["\ud800"]""")]
+    public async Task A_JSON_body_whose_text_cannot_be_read_is_written_as_its_type_and_length(string json)
+    {
+        using RequestLogRig rig = new();
+
+        var lines = await rig.RecordAsync(client => RequestLogRig.PostJsonAsync(client, "/streams", json));
+
+        var body = RequestLogRig.Only(lines)["body"]!;
+        body["length"]!.GetValue<long>().ShouldBe(json.Length);
+        body["type"]!.GetValue<string>().ShouldBe(nameof(StringContent));
+    }
+
     [Fact]
     public async Task Headers_are_lower_cased_and_the_transport_headers_are_left_out()
     {

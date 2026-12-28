@@ -108,9 +108,9 @@ internal sealed class RecordRequestsPerTestAttribute : BeforeAfterTestAttribute
             {
                 return roles.Apply(JsonNode.Parse(bytes));
             }
-            catch (JsonException)
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException)
             {
-                // Not JSON after all: recorded as its type and length below.
+                // Not JSON, or JSON whose text cannot be unescaped: recorded as its type and length below.
             }
         }
 
