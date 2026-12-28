@@ -55,6 +55,7 @@ public class EventIngestionRegistrationCharacterisationTests
         "Singleton FabPartitionProvisioner -> FabPartitionProvisioner",
         "Singleton EventPartitionRollover -> EventPartitionRollover",
         "Singleton IHostedService -> EventPartitionRolloverHostedService",
+        "Singleton IHostedService -> DeadLetterSweepHostedService",
         "Scoped IEventRepository -> EventRepository",
         "Scoped IWebhookIntegrationRepository -> WebhookIntegrationRepository",
         "Scoped IDeadLetterRepository -> DeadLetterRepository",

@@ -9,10 +9,14 @@ using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.ServiceDefaults.Persistence;
 
-/// <summary>A table of duplicate receipts, the column that says when each was written, and how long one is kept.</summary>
-public sealed record ReceiptTable(string Table, string WrittenAtColumn, TimeSpan Retention);
+/// <summary>A table whose rows expire, the column that says when each was written, how long one is kept, and which rows may expire.</summary>
+public sealed record ReceiptTable(
+    string Table,
+    string WrittenAtColumn,
+    TimeSpan Retention,
+    string MayExpireSql = "TRUE");
 
-/// <summary>Deletes the receipts of a context's table that are older than their retention, once at start and then hourly.</summary>
+/// <summary>Deletes the rows of a context's table that are older than their retention, once at start and then hourly.</summary>
 public abstract class ReceiptSweepHostedService<TDbContext>(
     ReceiptTable receipts,
     IServiceScopeFactory scopeFactory,
@@ -30,6 +34,7 @@ public abstract class ReceiptSweepHostedService<TDbContext>(
             SELECT ctid
             FROM {{receipts.Table}}
             WHERE {{receipts.WrittenAtColumn}} < NOW() - {0} AND {{receipts.WrittenAtColumn}} >= {2}
+                AND ({{receipts.MayExpireSql}})
             ORDER BY {{receipts.WrittenAtColumn}}
             LIMIT {1}))
         RETURNING {{receipts.WrittenAtColumn}};
