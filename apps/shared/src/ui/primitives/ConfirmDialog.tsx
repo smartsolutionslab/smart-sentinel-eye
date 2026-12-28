@@ -80,6 +80,10 @@ export function ConfirmDialog({
             'rounded-lg bg-bg-raised p-6 shadow-overlay border border-border-subtle text-fg-primary ' +
             'data-[state=open]:animate-surface-enter data-[state=closed]:animate-surface-exit'
           }
+          // Like Cancel: closing now would hide whatever the request in flight answers.
+          onEscapeKeyDown={(event) => {
+            if (pending) event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             previouslyFocusedRef.current?.focus();
