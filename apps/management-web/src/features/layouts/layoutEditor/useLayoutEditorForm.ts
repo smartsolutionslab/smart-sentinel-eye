@@ -105,13 +105,15 @@ export function useLayoutEditorForm({
     }
   });
 
+  // Unlike the check below, the name counts: a Reload replaces only the grid and tiles, closing loses both.
+  const isDirty = () => JSON.stringify(form.getValues()) !== JSON.stringify(defaultValues);
   // The dialog stays mounted while closed.
-  useUnsavedChanges(() => open && JSON.stringify(form.getValues()) !== JSON.stringify(defaultValues));
+  useUnsavedChanges(() => open && isDirty());
 
   function hasUnsavedChanges() {
     const { grid, cells } = form.getValues();
     return JSON.stringify([grid, cells]) !== JSON.stringify([defaultValues.grid, defaultValues.cells]);
   }
 
-  return { form, register, errors, reset, defaultValues, onSubmit, hasUnsavedChanges };
+  return { form, register, errors, reset, defaultValues, onSubmit, isDirty, hasUnsavedChanges };
 }

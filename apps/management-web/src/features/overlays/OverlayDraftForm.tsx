@@ -29,7 +29,7 @@ import { useSaveGate } from './overlayDraftForm/useSaveGate';
 import { useUnmountMutationReset } from './overlayDraftForm/useUnmountMutationReset';
 import { useStoredDraft } from '../useStoredDraft';
 import clsx from 'clsx';
-import { useId, useMemo, useRef, type ComponentRef } from 'react';
+import { useId, useImperativeHandle, useMemo, useRef, type ComponentRef, type Ref } from 'react';
 import { Controller } from 'react-hook-form';
 
 export type { OverlayEditTarget };
@@ -64,6 +64,8 @@ export interface OverlayDraftFormProps {
   backdropCameraIdentifier?: string;
   /** Spec 466. Told the live element set after every edit, so a host can show it before it is saved. */
   onElementsChange?: (elements: OverlayElement[]) => void;
+  /** Lets a host that can close around the form ask first whether that would drop changes. */
+  isDirtyRef?: Ref<() => boolean>;
 }
 
 function isSameElements(left: OverlayElement[], right: OverlayElement[]): boolean {
@@ -82,6 +84,7 @@ export function OverlayDraftForm({
   readOnly = false,
   backdropCameraIdentifier,
   onElementsChange,
+  isDirtyRef,
 }: OverlayDraftFormProps) {
   const isEdit = editTarget !== undefined;
   const [createOverlayDraft, createState] = useCreateOverlayDraftMutation();
@@ -127,8 +130,10 @@ export function OverlayDraftForm({
     move,
     remove,
     elements,
+    isDirty,
     hasUnsavedChanges,
   } = useOverlayDraftFormState(shownTarget, onElementsChange);
+  useImperativeHandle(isDirtyRef, () => isDirty);
   const {
     selectedIndex,
     selectedId,

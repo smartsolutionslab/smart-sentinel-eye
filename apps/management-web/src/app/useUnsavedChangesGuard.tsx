@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import { ConfirmDialog } from '@smart-sentinel-eye/shared/ui/primitives/ConfirmDialog';
+import { DiscardChangesDialog } from './DiscardChangesDialog';
 import { hasUnsavedChanges } from './unsavedChanges';
 
 /**
@@ -48,18 +48,11 @@ export function useUnsavedChangesGuard() {
   }
 
   const dialog = (
-    <ConfirmDialog
+    <DiscardChangesDialog
       open={departure !== null || blocker.state === 'blocked'}
-      onOpenChange={(open) => {
-        if (!open) keepEditing();
-      }}
-      title="Discard unsaved changes?"
-      confirmLabel="Discard changes"
-      cancelLabel="Keep editing"
-      onConfirm={discard}
-    >
-      <p>Your changes have not been saved. Leaving now will discard them.</p>
-    </ConfirmDialog>
+      onKeepEditing={keepEditing}
+      onDiscard={discard}
+    />
   );
 
   return { beforeLeaving, dialog };
