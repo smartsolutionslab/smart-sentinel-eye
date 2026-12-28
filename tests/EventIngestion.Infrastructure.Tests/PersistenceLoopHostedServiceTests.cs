@@ -566,6 +566,12 @@ public partial class PersistenceLoopHostedServiceTests
     /// </summary>
     private sealed class Harness(params IngestDelivery[] batch)
     {
+        public ManualTimeProvider Time { get; } = new(DateTimeOffset.UnixEpoch);
+
+        public IngestProgress Progress => progress ??= new IngestProgress(Time);
+
+        private IngestProgress? progress;
+
         public int FailuresBeforeSuccess { get; init; }
 
         /// <summary>Marker whose delivery always fails, whatever the others do.</summary>
@@ -697,6 +703,7 @@ public partial class PersistenceLoopHostedServiceTests
                     InitialBackoff = Backoff ?? TimeSpan.FromMilliseconds(10),
                     MaximumBackoff = MaximumBackoff ?? Backoff ?? TimeSpan.FromMilliseconds(50),
                 }),
+                Progress,
                 clock,
                 Logger ?? NullLogger<PersistenceLoopHostedService>.Instance);
 

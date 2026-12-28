@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.EventIngestion.Application.Commands;
@@ -334,10 +335,13 @@ public static class EventIngestionInfrastructureModule
         builder.Services
             .AddSingleton<MqttTokenProvider>()
             .AddSingleton<MosquittoConnectionFactory>()
+            .AddSingleton<IngestProgress>()
             .AddHostedService<MqttSubscriberHostedService>()
             .AddSingleton<BrokerDropCount>()
             .AddHostedService<BrokerDropCountHostedService>()
-            .AddHostedService<PersistenceLoopHostedService>();
+            .AddHostedService<PersistenceLoopHostedService>()
+            .AddHealthChecks()
+            .AddCheck<IngestHealthCheck>("ingest", failureStatus: HealthStatus.Degraded, tags: ["ready"]);
     }
 
     /// <summary>

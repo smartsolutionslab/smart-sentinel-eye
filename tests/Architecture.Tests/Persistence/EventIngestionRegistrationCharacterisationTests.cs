@@ -115,6 +115,7 @@ public class EventIngestionRegistrationCharacterisationTests
         "Singleton IPostConfigureOptions<MosquittoOptions> -> instance of PostConfigureOptions<MosquittoOptions>",
         "Singleton MqttTokenProvider -> MqttTokenProvider",
         "Singleton MosquittoConnectionFactory -> MosquittoConnectionFactory",
+        "Singleton IngestProgress -> IngestProgress",
         "Singleton IHostedService -> MqttSubscriberHostedService",
         "Singleton BrokerDropCount -> BrokerDropCount",
         "Singleton IHostedService -> BrokerDropCountHostedService",

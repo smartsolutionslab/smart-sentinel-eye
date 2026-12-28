@@ -49,6 +49,7 @@ public sealed partial class PersistenceLoopHostedService(
     IIngestChannel channel,
     IServiceScopeFactory scopeFactory,
     IOptions<IngestRetryOptions> retry,
+    IngestProgress progress,
     IClock clock,
     ILogger<PersistenceLoopHostedService> logger) : BackgroundService
 {
@@ -146,6 +147,7 @@ public sealed partial class PersistenceLoopHostedService(
             }
         }
 
+        progress.EventsWaiting();
         var free = LineUpBehindFailing(arrived, retrying);
 
         var stored = 0;
@@ -161,6 +163,11 @@ public sealed partial class PersistenceLoopHostedService(
         if (retrying.Count > 0)
         {
             stored += await RetryAsync(retrying, cancellationToken);
+        }
+
+        if (carried.Count == 0)
+        {
+            progress.NothingWaiting();
         }
 
         NoteProgress(stored, carried.Count, arrivalsOnly);
@@ -396,6 +403,7 @@ public sealed partial class PersistenceLoopHostedService(
             logger.AcknowledgementFailed(identifier, ex);
         }
 
+        progress.EventReleased();
         return true;
     }
 
