@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -132,6 +133,39 @@ public class MqttResubscribeAfterBrokerOutageIntegrationTests(
             + "resubscribe line beside it is the whole defect.");
     }
 
+    [Fact]
+    public async Task An_outage_of_more_than_a_minute_degrades_health_until_events_can_be_received_again()
+    {
+        (await WaitForHealthAsync("Healthy", ControlDeadline)).ShouldBe("Healthy");
+
+        await RestartBrokerAsync(async () =>
+            (await WaitForHealthAsync("Degraded", RecoveryDeadline)).ShouldBe("Degraded"));
+
+        (await WaitForHealthAsync("Healthy", RecoveryDeadline)).ShouldBe("Healthy");
+    }
+
+    private async Task<string> WaitForHealthAsync(string expected, TimeSpan timeout)
+    {
+        var started = Stopwatch.GetTimestamp();
+        string observed;
+        do
+        {
+            using var response = await aspire.EventIngestion.GetAsync("/health");
+            response.IsSuccessStatusCode.ShouldBeTrue("a standstill must not take the service out of rotation (ADR-0154)");
+            observed = (await response.Content.ReadAsStringAsync()).Trim();
+            if (observed == expected)
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+        while (Stopwatch.GetElapsedTime(started) < timeout);
+
+        output.WriteLine($"/health answered {observed} after {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s");
+        return observed;
+    }
+
     /// <summary>
     /// Asks the broker, in one line of test output, whether it still holds a
     /// session it was handed before the outage.
@@ -208,7 +242,7 @@ public class MqttResubscribeAfterBrokerOutageIntegrationTests(
     /// recovery on.
     /// </para>
     /// </summary>
-    private async Task RestartBrokerAsync()
+    private async Task RestartBrokerAsync(Func<Task>? whileStopped = null)
     {
         var commands =
             aspire.App.Services.GetRequiredService<ResourceCommandService>();
@@ -220,6 +254,11 @@ public class MqttResubscribeAfterBrokerOutageIntegrationTests(
             stopped.Success.ShouldBeTrue($"could not stop {Broker}: {stopped.Message}");
 
             output.WriteLine($"{Broker} stopped");
+
+            if (whileStopped is not null)
+            {
+                await whileStopped();
+            }
         }
         finally
         {

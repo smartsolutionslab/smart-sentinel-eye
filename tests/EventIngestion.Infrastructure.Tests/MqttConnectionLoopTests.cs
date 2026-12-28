@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -128,6 +129,29 @@ public class MqttConnectionLoopTests
             + "in the log, and not one delivery ever again.");
 
         loop.Client.SubscribedTopics.ShouldAllBe(topic => topic == Topic);
+    }
+
+    [Fact]
+    public async Task The_loop_says_when_it_listens_and_when_the_connection_dropped()
+    {
+        using var loop = LoopUnderTest.Start();
+        (await LoopUnderTest.WaitUntilAsync(() => loop.Listening.Count == 1)).ShouldBeTrue("it never said it listens");
+
+        await loop.Client.DropAsync();
+
+        (await LoopUnderTest.WaitUntilAsync(() => loop.Listening.Count >= 3)).ShouldBeTrue("the drop went unreported");
+        loop.Listening.Take(3).ShouldBe([true, false, true]);
+    }
+
+    [Fact]
+    public async Task A_refused_subscription_does_not_count_as_listening()
+    {
+        using var loop = LoopUnderTest.Start(
+            client => client.SubscribeAnswer = MqttClientSubscribeResultCode.NotAuthorized);
+
+        (await LoopUnderTest.WaitUntilAsync(() => loop.Client.ConnectAttempts >= 2)).ShouldBeTrue();
+
+        loop.Listening.ShouldNotContain(true);
     }
 
     [Fact]
@@ -492,13 +516,15 @@ public class MqttConnectionLoopTests
             Client = client;
             this.tokens = tokens;
 
-            running = new MqttConnectionLoop(connection, backoff, OptionsValue(), Logger)
+            running = new MqttConnectionLoop(connection, backoff, OptionsValue(), Listening.Enqueue, Logger)
                 .RunAsync(cancellation.Token);
         }
 
         public FakeMqttClient Client { get; }
 
         public RecordingLogger Logger { get; } = new();
+
+        public ConcurrentQueue<bool> Listening { get; } = [];
 
         /// <summary>
         /// How many times the loop has said it could not connect. Counted from

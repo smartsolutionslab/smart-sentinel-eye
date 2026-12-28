@@ -264,6 +264,7 @@ public class MqttSubscriberAcknowledgementTests
                 new SystemClock(),
                 mosquitto,
                 retry,
+                new IngestProgress(TimeProvider.System),
                 new RecordingLogger<MqttSubscriberHostedService>());
         }
 

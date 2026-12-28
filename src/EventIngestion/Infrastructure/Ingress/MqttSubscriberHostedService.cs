@@ -38,6 +38,7 @@ public sealed class MqttSubscriberHostedService(
     IClock clock,
     IOptions<MosquittoOptions> options,
     IOptions<IngestRetryOptions> retry,
+    IngestProgress progress,
     ILogger<MqttSubscriberHostedService> logger) : IHostedService, IDisposable
 {
     private MqttConnection? connection;
@@ -76,7 +77,8 @@ public sealed class MqttSubscriberHostedService(
         connection.Client.ConnectingAsync += OnConnecting;
 
         loopCancellation = new CancellationTokenSource();
-        loop = new MqttConnectionLoop(connection, new MqttBackoff(), options.Value, logger)
+        loop = new MqttConnectionLoop(
+                connection, new MqttBackoff(), options.Value, progress.ListeningChanged, logger)
             .RunAsync(loopCancellation.Token);
 
         logger.MqttSubscriberStarted(options.Value.SubscribeTopic);

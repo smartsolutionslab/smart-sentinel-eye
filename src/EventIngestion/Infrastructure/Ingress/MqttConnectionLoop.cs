@@ -35,19 +35,26 @@ internal sealed class MqttConnectionLoop
     private readonly MqttConnection connection;
     private readonly MqttBackoff backoff;
     private readonly MosquittoOptions options;
+    private readonly Action<bool> listeningChanged;
     private readonly ILogger logger;
 
     public MqttConnectionLoop(
-        MqttConnection connection, MqttBackoff backoff, MosquittoOptions options, ILogger logger)
+        MqttConnection connection,
+        MqttBackoff backoff,
+        MosquittoOptions options,
+        Action<bool> listeningChanged,
+        ILogger logger)
     {
         Ensure.That(connection).IsNotNull();
         Ensure.That(backoff).IsNotNull();
         Ensure.That(options).IsNotNull();
+        Ensure.That(listeningChanged).IsNotNull();
         Ensure.That(logger).IsNotNull();
 
         this.connection = connection;
         this.backoff = backoff;
         this.options = options;
+        this.listeningChanged = listeningChanged;
         this.logger = logger;
     }
 
@@ -128,7 +135,15 @@ internal sealed class MqttConnectionLoop
             return;
         }
 
-        await drop.WaitAsync(cancellationToken);
+        listeningChanged(true);
+        try
+        {
+            await drop.WaitAsync(cancellationToken);
+        }
+        finally
+        {
+            listeningChanged(false);
+        }
 
         // Cleared here rather than on the CONNACK. A session takeover answers
         // CONNACK and then closes — both clients connect with a fixed client id,
