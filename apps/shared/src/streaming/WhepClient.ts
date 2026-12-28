@@ -35,6 +35,8 @@ export interface WhepClientOptions {
 }
 
 const ICE_GATHERING_CAP_MS = 250;
+// `fetch` has no limit of its own: a server that accepts and never answers would hold the tile on Connecting forever.
+const ANSWER_LIMIT_MS = 10_000;
 
 /**
  * Minimal WHEP-over-fetch client. Wraps `RTCPeerConnection` + a single POST
@@ -105,8 +107,7 @@ export class WhepClient {
       if (!sdp) {
         throw new WhepError('sdp', 'createOffer() returned no SDP.');
       }
-      const response = await this.postOffer(sdp, signal);
-      const answerSdp = await response.text();
+      const answerSdp = await this.postOffer(sdp, signal);
       await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
     } catch (cause) {
       this.teardownLocally();
@@ -150,7 +151,8 @@ export class WhepClient {
     this.teardownLocally();
   }
 
-  private async postOffer(sdp: string, signal?: AbortSignal): Promise<Response> {
+  /** Posts the offer and returns the answer's SDP. */
+  private async postOffer(sdp: string, signal?: AbortSignal): Promise<string> {
     const token = await this.opts.getToken();
     const headers: Record<string, string> = {
       'Content-Type': 'application/sdp',
@@ -159,19 +161,32 @@ export class WhepClient {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    let response: Response;
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(), ANSWER_LIMIT_MS);
+    signal?.addEventListener('abort', () => clearTimeout(timer), { once: true });
     try {
-      response = await fetch(this.opts.whepUrl, { method: 'POST', headers, body: sdp, signal });
-    } catch (cause) {
-      throw new WhepError('network', `WHEP POST failed: ${String(cause)}`);
-    }
-    if (!response.ok) {
-      throw await errorForResponse(response);
-    }
+      const response = await fetch(this.opts.whepUrl, {
+        method: 'POST',
+        headers,
+        body: sdp,
+        signal: signal ? AbortSignal.any([signal, limit.signal]) : limit.signal,
+      });
+      if (!response.ok) {
+        throw await errorForResponse(response);
+      }
 
-    const location = response.headers.get('Location');
-    this.sessionUrl = location === null ? null : new URL(location, this.opts.whepUrl).toString();
-    return response;
+      const location = response.headers.get('Location');
+      this.sessionUrl = location === null ? null : new URL(location, this.opts.whepUrl).toString();
+      return await response.text();
+    } catch (cause) {
+      if (cause instanceof WhepError) throw cause;
+      if (limit.signal.aborted) {
+        throw new WhepError('network', `The stream server did not answer within ${ANSWER_LIMIT_MS / 1_000} seconds.`);
+      }
+      throw new WhepError('network', `WHEP POST failed: ${String(cause)}`);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**

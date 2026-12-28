@@ -622,6 +622,82 @@ describe('WhepClient', () => {
     expect(FakePeerConnection.lastInstance().closed).toBe(true);
   });
 
+  describe('a stream server that does not answer', () => {
+    const ANSWER_LIMIT_MS = 10_000;
+
+    function untilAborted(init?: RequestInit): Promise<never> {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    }
+
+    function newClient() {
+      return new WhepClient({ whepUrl: 'http://mediamtx.test/cam-x/whep', getToken: async () => 'token' });
+    }
+
+    async function outcomeOf(pending: Promise<void>) {
+      const settled = vi.fn();
+      pending.then(
+        () => settled('connected'),
+        (cause: unknown) => settled(cause),
+      );
+      await vi.advanceTimersByTimeAsync(ANSWER_LIMIT_MS - 1);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      return settled;
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    it('Is given up on after ten seconds, so the tile can try again', async () => {
+      fetchMock.mockImplementation((_url: unknown, init?: RequestInit) => untilAborted(init));
+
+      const settled = await outcomeOf(newClient().connect(videoEl));
+
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'WhepError', kind: 'network', message: expect.stringContaining('10 seconds') }),
+      );
+      expect(FakePeerConnection.lastInstance().closed).toBe(true);
+    });
+
+    it('Is given up on when the answer stalls after its headers, and the session it opened is released', async () => {
+      fetchMock.mockImplementation((_url: unknown, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'DELETE'
+            ? new Response(null, { status: 200 })
+            : {
+                ok: true,
+                status: 201,
+                headers: { get: () => '/cam-x/whep/session-1' },
+                text: () => untilAborted(init),
+              },
+        ),
+      );
+      const client = newClient();
+
+      const settled = await outcomeOf(client.connect(videoEl));
+      client.close();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'WhepError', kind: 'network' }));
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        'http://mediamtx.test/cam-x/whep/session-1',
+        expect.objectContaining({ method: 'DELETE' }),
+      );
+    });
+
+    it('Leaves no limit running once the answer has arrived', async () => {
+      fetchMock.mockResolvedValue(new Response(answerSdp, { status: 201 }));
+
+      await newClient().connect(videoEl);
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(FakePeerConnection.lastInstance().closed).toBe(false);
+    });
+  });
+
   it('Waits for ICE gathering completion before posting the offer', async () => {
     FakePeerConnection.initialIceGatheringState = 'gathering';
     fetchMock.mockResolvedValue(new Response(answerSdp, { status: 200 }));
