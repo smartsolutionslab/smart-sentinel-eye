@@ -4,6 +4,7 @@
 **Date:** 2026-10-11
 **Supersedes:** —
 **Superseded by:** —
+**Extended by:** ADR-0203 (network rules for the control API, metrics and pprof; pprof fails closed)
 
 ## Context
 
