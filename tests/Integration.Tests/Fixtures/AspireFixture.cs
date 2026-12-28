@@ -107,6 +107,10 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
 
     private static readonly TimeSpan ProbeSnapshotWindow = TimeSpan.FromSeconds(3);
 
+    private static readonly TimeSpan EndedReadInterval = TimeSpan.FromSeconds(1);
+
+    private const int EndedReadsUntilDead = 10;
+
     private DistributedApplication? app;
 
     /// <summary>
@@ -140,8 +144,8 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     ];
 
     /// <summary>
-    /// The twelve resources <see cref="InitializeAsync"/> waits for, read back
-    /// once after the last of those waits has returned.
+    /// The twelve resources <see cref="InitializeAsync"/> waits for, watched
+    /// while it waits and read back once after the last wait has returned.
     ///
     /// <para>
     /// <c>migrations</c> is deliberately absent: <c>Finished</c> is how it
@@ -365,144 +369,13 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
 
         try
         {
-            await app.StartAsync(cts.Token).ConfigureAwait(false);
-
-            // Subscribe only once the resources exist. Started before
-            // StartAsync, WatchAsync has nothing to watch and completes
-            // immediately — which is why the first attempt at this captured
-            // nothing and reported it as "the service said nothing".
-            foreach (var resource in TailedResources)
-            {
-                logTails.TryAdd(resource, new ConcurrentQueue<string>());
-            }
-
-            logTailTasks = TailedResources
-                .Select(resource => Task.Run(() => TailResourceLogsAsync(resource, logCts.Token), logCts.Token))
-                .ToArray();
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("keycloak", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            // Nine services wait for migrations, so a migration runner that
-            // died takes the whole startup budget with it: the wait succeeded
-            // on `Finished` without asking how, and the fixture then spent the
-            // remaining ~7½ minutes on services that could never start (#2064).
-            //
-            // The predicate overload is used for its *return value* — it hands
-            // back the snapshot that matched — and it filters on state alone.
-            // Judging the exit code inside the predicate would fail open: an
-            // unobserved code satisfies `is null or 0` and the wait proceeds as
-            // before, while a known-bad code merely postpones the same shared
-            // `cts` timeout to the same instant. Read after, decide after,
-            // throw here.
-            //
-            // OrdinalIgnoreCase, not `==`: the string overload it replaces
-            // generates its predicate with `Aspire.StringComparers.ResourceState`,
-            // which is case-insensitive. `ToSnapshot(Executable, …)` passes the
-            // state text through unmodified so the two cannot differ in fact —
-            // but matching the comparer makes "the same condition" exact rather
-            // than true-by-inspection.
-            var migrations = await app.ResourceNotifications
-                .WaitForResourceAsync(
-                    "migrations",
-                    migration => string.Equals(
-                        migration.Snapshot.State?.Text,
-                        KnownResourceStates.Finished,
-                        StringComparison.OrdinalIgnoreCase),
+            await RunUnlessAResourceDiesAsync(
+                    token => StartAndWaitForResourcesAsync(logCts.Token, token),
+                    ReadEndedGatedResources,
+                    () => ThrowIfAnyGatedResourceDiedAsync(HasEnded),
+                    EndedReadInterval,
                     cts.Token)
                 .ConfigureAwait(false);
-
-            if (ExitedNonZero(migrations.Snapshot.ExitCode))
-            {
-                // Only on this branch: a healthy boot must not pay the bounded
-                // five-second log read.
-                var migrationLoggers =
-                    app.Services.GetRequiredService<Aspire.Hosting.ApplicationModel.ResourceLoggerService>();
-
-                var migrationsLog =
-                    await CaptureOneResourceLogAsync(migrationLoggers, "migrations").ConfigureAwait(false);
-
-                // Not a TimeoutException, and not any OperationCanceledException:
-                // the catch below would reclassify this as "did not start within
-                // 8 minutes" — a failure phase 5 measured at 1m38s.
-                throw new InvalidOperationException(
-                    FormatMigrationFailureMessage(migrations.Snapshot.ExitCode.Value, migrationsLog));
-            }
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("camera-catalog", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("mediamtx", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            // The RTSP source behind RtspTestSourceUrl (spec 076, #198). No
-            // WaitOnResourceUnavailable: that matters when waiting across a
-            // restart, where the default gives up on the very transition it
-            // should watch. This is a first boot of a resource that starts
-            // once, like the nine waits around it. No HTTP probe either --
-            // fixture-video.yml declares no `api:` block, so there is nothing
-            // to poll short of opening an RTSP session, which the tests do
-            // transitively; Running plus a test's own settle budget absorbs
-            // FFmpeg's start.
-            await app.ResourceNotifications
-                .WaitForResourceAsync("fixture-video", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("stream-distribution", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("layout-composition", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("overlay-designer", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("audit-observability", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("event-ingestion", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("system-variables", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            await app.ResourceNotifications
-                .WaitForResourceAsync("automation", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            // Identity serves requests and is tailed, and was the only such
-            // resource with no gate here. LogTailDeliversIntegrationTests reads
-            // its tail, so without this the suite relied on identity having
-            // started and logged by the time the first test ran.
-            await app.ResourceNotifications
-                .WaitForResourceAsync("identity", KnownResourceStates.Running, cts.Token)
-                .ConfigureAwait(false);
-
-            // Running only means the process launched, not that Kestrel has
-            // bound its listener — wait for it to answer /health, as
-            // overlay-designer's wait below does.
-            await WaitForServiceHealthAsync("identity", cts.Token).ConfigureAwait(false);
-
-            await WaitForKeycloakRealmAsync(cts.Token).ConfigureAwait(false);
-            await WaitForMediaMtxAsync(cts.Token).ConfigureAwait(false);
-
-            // Running only means the process launched — it does not mean Kestrel
-            // has bound its listener, so the waits above can return while the
-            // first request would still be refused. OverlayDesigner is the one
-            // that lost this race on the Linux runner, timing out ~9 tests while
-            // passing on Windows dev boxes.
-            await WaitForServiceHealthAsync("overlay-designer", cts.Token).ConfigureAwait(false);
-
-            await WarmIdentityClientCreationAsync(cts.Token).ConfigureAwait(false);
 
             // Every wait returned. That is not the same as every resource being
             // alive: DCP publishes `Running` when a process launches, so a
@@ -512,7 +385,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
             // identity dead and a filtered test passing. Sampled here, at the
             // last instant of the boot; a resource that dies after this point is
             // #2146's problem, not this one's.
-            await ThrowIfAnyGatedResourceDiedAsync().ConfigureAwait(false);
+            await ThrowIfAnyGatedResourceDiedAsync(IsFatalStartupState).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OperationCanceledException or TaskCanceledException)
         {
@@ -554,6 +427,150 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         EventIngestion = App.CreateHttpClient("event-ingestion", "http");
         SystemVariables = App.CreateHttpClient("system-variables", "http");
         Automation = App.CreateHttpClient("automation", "http");
+    }
+
+    private async Task StartAndWaitForResourcesAsync(
+        CancellationToken tailing,
+        CancellationToken cancellationToken)
+    {
+        await App.StartAsync(cancellationToken).ConfigureAwait(false);
+
+        // Subscribe only once the resources exist. Started before
+        // StartAsync, WatchAsync has nothing to watch and completes
+        // immediately — which is why the first attempt at this captured
+        // nothing and reported it as "the service said nothing".
+        foreach (var resource in TailedResources)
+        {
+            logTails.TryAdd(resource, new ConcurrentQueue<string>());
+        }
+
+        logTailTasks = TailedResources
+            .Select(resource => Task.Run(() => TailResourceLogsAsync(resource, tailing), tailing))
+            .ToArray();
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("keycloak", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Nine services wait for migrations, so a migration runner that
+        // died takes the whole startup budget with it: the wait succeeded
+        // on `Finished` without asking how, and the fixture then spent the
+        // remaining ~7½ minutes on services that could never start (#2064).
+        //
+        // The predicate overload is used for its *return value* — it hands
+        // back the snapshot that matched — and it filters on state alone.
+        // Judging the exit code inside the predicate would fail open: an
+        // unobserved code satisfies `is null or 0` and the wait proceeds as
+        // before, while a known-bad code merely postpones the same shared
+        // `cts` timeout to the same instant. Read after, decide after,
+        // throw here.
+        //
+        // OrdinalIgnoreCase, not `==`: the string overload it replaces
+        // generates its predicate with `Aspire.StringComparers.ResourceState`,
+        // which is case-insensitive. `ToSnapshot(Executable, …)` passes the
+        // state text through unmodified so the two cannot differ in fact —
+        // but matching the comparer makes "the same condition" exact rather
+        // than true-by-inspection.
+        var migrations = await App.ResourceNotifications
+            .WaitForResourceAsync(
+                "migrations",
+                migration => string.Equals(
+                    migration.Snapshot.State?.Text,
+                    KnownResourceStates.Finished,
+                    StringComparison.OrdinalIgnoreCase),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (ExitedNonZero(migrations.Snapshot.ExitCode))
+        {
+            // Only on this branch: a healthy boot must not pay the bounded
+            // five-second log read.
+            var migrationLoggers =
+                App.Services.GetRequiredService<Aspire.Hosting.ApplicationModel.ResourceLoggerService>();
+
+            var migrationsLog =
+                await CaptureOneResourceLogAsync(migrationLoggers, "migrations").ConfigureAwait(false);
+
+            // Not a TimeoutException, and not any OperationCanceledException:
+            // the catch below would reclassify this as "did not start within
+            // 8 minutes" — a failure phase 5 measured at 1m38s.
+            throw new InvalidOperationException(
+                FormatMigrationFailureMessage(migrations.Snapshot.ExitCode.Value, migrationsLog));
+        }
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("camera-catalog", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("mediamtx", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The RTSP source behind RtspTestSourceUrl (spec 076, #198). No
+        // WaitOnResourceUnavailable: that matters when waiting across a
+        // restart, where the default gives up on the very transition it
+        // should watch. This is a first boot of a resource that starts
+        // once, like the nine waits around it. No HTTP probe either --
+        // fixture-video.yml declares no `api:` block, so there is nothing
+        // to poll short of opening an RTSP session, which the tests do
+        // transitively; Running plus a test's own settle budget absorbs
+        // FFmpeg's start.
+        await App.ResourceNotifications
+            .WaitForResourceAsync("fixture-video", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("stream-distribution", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("layout-composition", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("overlay-designer", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("audit-observability", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("event-ingestion", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("system-variables", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        await App.ResourceNotifications
+            .WaitForResourceAsync("automation", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Identity serves requests and is tailed, and was the only such
+        // resource with no gate here. LogTailDeliversIntegrationTests reads
+        // its tail, so without this the suite relied on identity having
+        // started and logged by the time the first test ran.
+        await App.ResourceNotifications
+            .WaitForResourceAsync("identity", KnownResourceStates.Running, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Running only means the process launched, not that Kestrel has
+        // bound its listener — wait for it to answer /health, as
+        // overlay-designer's wait below does.
+        await WaitForServiceHealthAsync("identity", cancellationToken).ConfigureAwait(false);
+
+        await WaitForKeycloakRealmAsync(cancellationToken).ConfigureAwait(false);
+        await WaitForMediaMtxAsync(cancellationToken).ConfigureAwait(false);
+
+        // Running only means the process launched — it does not mean Kestrel
+        // has bound its listener, so the waits above can return while the
+        // first request would still be refused. OverlayDesigner is the one
+        // that lost this race on the Linux runner, timing out ~9 tests while
+        // passing on Windows dev boxes.
+        await WaitForServiceHealthAsync("overlay-designer", cancellationToken).ConfigureAwait(false);
+
+        await WarmIdentityClientCreationAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -820,6 +837,59 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     internal static bool IsFatalStartupState([NotNullWhen(true)] string? stateText) =>
         stateText is not null
         && FatalStartupStates.Contains(stateText, StringComparer.OrdinalIgnoreCase);
+
+    // Narrower than IsFatalStartupState: FailedToStart is usually another resource's fault,
+    // and RuntimeUnhealthy may still recover.
+    internal static bool HasEnded([NotNullWhen(true)] string? stateText) =>
+        stateText is not null
+        && EndedStates.Contains(stateText, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Runs the boot, and stops it once a resource has ended and stays ended.</summary>
+    internal static async Task RunUnlessAResourceDiesAsync(
+        Func<CancellationToken, Task> boot,
+        Func<IReadOnlyCollection<string>> readEnded,
+        Func<Task> throwIfDead,
+        TimeSpan readInterval,
+        CancellationToken cancellationToken)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        var booting = boot(stop.Token);
+        var watching = ThrowOnceAResourceStaysEndedAsync(readEnded, throwIfDead, readInterval, stop.Token);
+
+        await Task.WhenAny(booting, watching).ConfigureAwait(false);
+        var died = watching.IsFaulted;
+        await stop.CancelAsync().ConfigureAwait(false);
+
+        // The loser is awaited too, so that nothing of the boot outlives this call.
+        await (died ? booting : watching).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await (died ? watching : booting).ConfigureAwait(false);
+    }
+
+    private static async Task ThrowOnceAResourceStaysEndedAsync(
+        Func<IReadOnlyCollection<string>> readEnded,
+        Func<Task> throwIfDead,
+        TimeSpan readInterval,
+        CancellationToken cancellationToken)
+    {
+        // A healthy boot can pass briefly through Finished, so one read proves nothing.
+        Dictionary<string, int> consecutiveReads = new(StringComparer.Ordinal);
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            await Task.Delay(readInterval, cancellationToken).ConfigureAwait(false);
+
+            consecutiveReads = readEnded().ToDictionary(
+                name => name,
+                name => consecutiveReads.GetValueOrDefault(name) + 1,
+                StringComparer.Ordinal);
+
+            if (consecutiveReads.Values.Any(reads => reads >= EndedReadsUntilDead))
+            {
+                await throwIfDead().ConfigureAwait(false);
+            }
+        }
+    }
 
     /// <summary>
     /// The whole message a startup timeout throws, assembled where a test can
@@ -1193,8 +1263,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     /// The verdict sentence deliberately does <b>not</b> say the wait stopped
     /// rather than spending the remaining budget, which
     /// <see cref="FormatMigrationFailureMessage"/> says and is true there. This
-    /// check runs after all twelve waits: it spends the whole boot and only then
-    /// refuses to return. It saves no time; what it changes is the verdict.
+    /// message also serves the check after all twelve waits, which saves no time.
     /// </para>
     /// </summary>
     internal static string FormatResourceDeathMessage(
@@ -1287,6 +1356,12 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         return FormatFailedResourceReport(states, exitCodes, logs);
     }
 
+    private string[] ReadEndedGatedResources() =>
+        GatedResources
+            .Where(name => App.ResourceNotifications.TryGetCurrentState(name, out var current)
+                && HasEnded(current.Snapshot.State?.Text))
+            .ToArray();
+
     /// <summary>
     /// Reads each gated resource's state once and refuses to return if any of
     /// them is dead.
@@ -1337,15 +1412,13 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     /// only once something is known to be dead, so a healthy boot pays nothing.
     /// </para>
     /// </summary>
-    private async Task ThrowIfAnyGatedResourceDiedAsync()
+    private async Task ThrowIfAnyGatedResourceDiedAsync(Func<string?, bool> isDead)
     {
         List<(string Name, string State, int? ExitCode)> dead = [];
 
         foreach (var name in GatedResources)
         {
-            // Defensive rather than reachable, like the branch in
-            // CaptureOneResourceLogAsync: each of the twelve has published a
-            // snapshot by now, because its own wait matched one.
+            // During the boot a resource may not have published a snapshot yet.
             if (!App.ResourceNotifications.TryGetCurrentState(name, out var current))
             {
                 continue;
@@ -1353,7 +1426,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
 
             var stateText = current.Snapshot.State?.Text;
 
-            if (IsFatalStartupState(stateText))
+            if (stateText is not null && isDead(stateText))
             {
                 dead.Add((name, stateText, current.Snapshot.ExitCode));
             }
