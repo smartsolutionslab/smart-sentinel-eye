@@ -171,6 +171,7 @@ public class LostStreamInsertRetryTests
         builder.UseWolverine(opts =>
         {
             opts.Discovery.IncludeAssembly(typeof(CameraRegisteredIntegrationEventHandler).Assembly);
+            opts.Policies.Add<ProvisionStreamFailurePolicy>();
             opts.Policies.Add<RetireStreamFailurePolicy>();
             opts.Policies.Add<RepointStreamFailurePolicy>();
             opts.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
