@@ -57,11 +57,11 @@ public sealed partial record OverlayColor : StringValueObject
         Ensure.That(value).IsNotNullOrWhiteSpace().Matches(
             ColorPatternRegex(), "must be a six- or eight-digit hex colour, e.g. #RRGGBB or #RRGGBBAA.");
 
-        var canonical = Canonicalise(value);
-        Ensure.That(canonical).Satisfies(
+        value = Canonicalise(value);
+        Ensure.That(value).Satisfies(
             hex => RelativeLuminance.OfHex(hex) <= MaximumRelativeLuminance,
-            LuminanceRefusal(canonical));
-        return new OverlayColor(canonical);
+            LuminanceRefusal(value));
+        return new OverlayColor(value);
     }
 
     /// <summary>

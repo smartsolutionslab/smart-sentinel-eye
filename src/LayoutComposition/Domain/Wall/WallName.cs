@@ -16,7 +16,7 @@ public sealed record WallName : StringValueObject
 
     public static WallName From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter()

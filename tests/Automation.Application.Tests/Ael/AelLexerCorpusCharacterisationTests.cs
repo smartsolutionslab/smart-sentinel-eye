@@ -302,6 +302,6 @@ public class AelLexerCorpusCharacterisationTests
     {
         var exception = Should.Throw<ArgumentNullException>(() => AelLexer.Tokenize(null!));
 
-        exception.ParamName.ShouldBe("value");
+        exception.ParamName.ShouldBe("source");
     }
 }

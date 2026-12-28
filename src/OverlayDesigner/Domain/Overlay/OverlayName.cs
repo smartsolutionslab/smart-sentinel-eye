@@ -16,7 +16,7 @@ public sealed record OverlayName : StringValueObject
 
     public static OverlayName From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter()

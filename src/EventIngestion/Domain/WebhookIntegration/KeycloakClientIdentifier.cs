@@ -23,7 +23,7 @@ public sealed record KeycloakClientIdentifier : StringValueObject
 
     public static KeycloakClientIdentifier From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength);
 

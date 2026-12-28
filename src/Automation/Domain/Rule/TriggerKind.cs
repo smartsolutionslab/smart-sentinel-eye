@@ -23,7 +23,7 @@ public sealed record TriggerKind : StringValueObject
 
     public static TriggerKind From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter();

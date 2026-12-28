@@ -22,7 +22,7 @@ public sealed record RejectionReason : StringValueObject
 
     public static RejectionReason From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength);
 
@@ -44,7 +44,7 @@ public sealed record RejectionReason : StringValueObject
     /// </summary>
     public static RejectionReason Truncating(string value)
     {
-        Ensure.That(value, nameof(value)).IsNotNullOrWhiteSpace();
+        Ensure.That(value).IsNotNullOrWhiteSpace();
 
         var text = value.Replace("\0", "\\u0000", StringComparison.Ordinal);
         if (text.Length <= MaximumLength)

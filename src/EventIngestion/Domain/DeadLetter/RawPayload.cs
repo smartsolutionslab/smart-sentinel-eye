@@ -55,7 +55,7 @@ public sealed record RawPayload : StringValueObject
 
     public static RawPayload From(string value)
     {
-        Ensure.That(value, nameof(value)).IsNotNull();
+        Ensure.That(value).IsNotNull();
 
         return new RawPayload(value);
     }

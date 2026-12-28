@@ -73,7 +73,7 @@ public sealed record FabIdentifier : StringValueObject, IComparable<FabIdentifie
 
     public static FabIdentifier From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMinLength(MinimumLength)
             .HasMaxLength(MaximumLength)

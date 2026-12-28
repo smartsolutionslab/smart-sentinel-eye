@@ -22,6 +22,17 @@ public class EnsureTests
     }
 
     [Fact]
+    public void A_refused_string_is_named_after_the_argument_the_caller_passed()
+    {
+        const string clientName = " ";
+
+        var refused = Should.Throw<ArgumentException>(() => Ensure.That(clientName).IsNotNullOrWhiteSpace());
+
+        refused.ParamName.ShouldBe("clientName");
+        refused.Message.ShouldStartWith("clientName must not be null or whitespace.");
+    }
+
+    [Fact]
     public void HasMinLength_accepts_strings_at_or_above_the_floor()
     {
         Should.NotThrow(() => Ensure.That("abc").HasMinLength(3));

@@ -18,7 +18,7 @@ public sealed record Kind : StringValueObject
 
     public static Kind From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .Satisfies(IsValid,

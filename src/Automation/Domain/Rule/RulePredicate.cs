@@ -22,7 +22,7 @@ public sealed record RulePredicate : StringValueObject
 
     public static RulePredicate From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMinLength(MinimumLength)
             .HasMaxLength(MaximumLength)

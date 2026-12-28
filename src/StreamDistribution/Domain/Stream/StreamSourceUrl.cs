@@ -97,7 +97,7 @@ public sealed record StreamSourceUrl : StringValueObject
     }
 
     private static EnsuredString EnsureStoredInvariants(string value) =>
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .StartsWith(RequiredScheme, StringComparison.OrdinalIgnoreCase)

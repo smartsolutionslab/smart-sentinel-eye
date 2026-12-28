@@ -27,7 +27,7 @@ public sealed record StreamError : StringValueObject
 
     public static StreamError From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength);
 
@@ -57,7 +57,7 @@ public sealed record StreamError : StringValueObject
     /// </summary>
     public static StreamError Truncating(string value)
     {
-        Ensure.That(value, nameof(value)).IsNotNullOrWhiteSpace();
+        Ensure.That(value).IsNotNullOrWhiteSpace();
 
         return new StreamError(
             value.Length <= MaximumLength ? value : value[..MaximumLength]);

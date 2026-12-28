@@ -26,7 +26,7 @@ public sealed record TextContent(string Value, int FontSizePx) : IValueObject
 
     public static TextContent From(string text, int fontSizePx)
     {
-        Ensure.That(text, nameof(text))
+        Ensure.That(text)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumTextLength)
             .HasNoNullCharacter();

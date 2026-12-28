@@ -52,7 +52,7 @@ public sealed record IdempotencyScope(
         Ensure.That(fingerprint).IsNotNull();
         if (fab.HasValue)
         {
-            Ensure.That(fab.Value, nameof(fab)).IsNotNullOrWhiteSpace();
+            Ensure.That(fab.Value).IsNotNullOrWhiteSpace();
         }
 
         return new IdempotencyScope(key, endpoint, caller, fab, fingerprint);
