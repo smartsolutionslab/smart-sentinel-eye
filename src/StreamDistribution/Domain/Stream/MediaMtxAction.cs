@@ -13,10 +13,9 @@ namespace SmartSentinelEye.StreamDistribution.Domain.Stream;
 ///
 /// <para>
 /// <c>metrics</c> and <c>pprof</c> are deliberately absent.
-/// <c>mediamtx.yml</c> still excludes both from the hook, so they never
-/// arrive; modelling them would be modelling a path that does not exist.
-/// Should an exclusion ever be deleted, they parse as
-/// <see cref="Option{T}.None"/> and are refused rather than silently admitted.
+/// <c>mediamtx.yml</c> excludes metrics from the hook and leaves pprof off. A
+/// pprof turned on does reach the hook, parses as <see cref="Option{T}.None"/>
+/// and is refused.
 /// </para>
 /// </summary>
 public sealed record MediaMtxAction(string Value) : IValueObject<string>

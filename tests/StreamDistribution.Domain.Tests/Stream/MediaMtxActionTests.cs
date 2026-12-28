@@ -38,10 +38,9 @@ public class MediaMtxActionTests
     }
 
     /// <summary>
-    /// <c>metrics</c> and <c>pprof</c> are excluded from the hook by
-    /// <c>mediamtx.yml</c>, so they never arrive today. They parse as absent
-    /// rather than as anything admissible, which is what keeps the day an
-    /// exclusion is deleted a refusal instead of a silent grant. <c>api</c> is
+    /// <c>mediamtx.yml</c> excludes <c>metrics</c> from the hook and leaves
+    /// <c>pprof</c> off. Both parse as absent, so the day either reaches the
+    /// hook it is a refusal instead of a silent grant. <c>api</c> is
     /// no longer in this list — ADR-0171 un-excludes it, and
     /// <see cref="TryFrom_returns_Some_for_a_modelled_action"/> is its control.
     /// </summary>

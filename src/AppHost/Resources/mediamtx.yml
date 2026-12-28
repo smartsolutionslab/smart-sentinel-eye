@@ -51,15 +51,13 @@ moq: no
 # container network with no credential at all; it is now routed through this
 # same hook and authorized against a shared secret presented as Basic auth.
 # `metrics` stays excluded — it is read-only Prometheus scraping (spec 024),
-# not a control surface. `pprof` is never enabled in this file, so its
-# exclusion is inert; left in place since removing it risks nothing and a
-# future `pprof: yes` would then fail closed through this same hook rather
-# than silently going unauthenticated.
+# not a control surface. Nothing else is: MediaMTX admits an excluded action
+# before it asks the hook, so excluding `pprof` would open it to anyone the day
+# it is turned on (ADR-0203).
 authMethod: http
 authHTTPAddress: http://stream-distribution:8080/streams/authorize
 authHTTPExclude:
   - action: metrics
-  - action: pprof
 
 # Dynamic paths block — populated at runtime via the HTTP API. Static
 # entries here would conflict with the API-managed entries.
