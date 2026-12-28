@@ -331,8 +331,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     }
 
     private static async Task<string> TitleOfAsync(HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync())
-            .RootElement.GetProperty("title").GetString()!;
+        JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("title").GetString()!;
 
     private static async Task<JsonElement> ReadAsync(HttpClient cameras, Guid camera)
     {

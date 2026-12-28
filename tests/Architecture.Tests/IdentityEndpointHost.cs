@@ -193,7 +193,7 @@ internal sealed class IdentityEndpointHost : IAsyncDisposable
 
     /// <summary>The client identifiers a list answer carries, so a wrong fab set fails by name rather than by count.</summary>
     public static IReadOnlyList<string> ClientIds(HostResponse response) =>
-        [.. System.Text.Json.JsonDocument.Parse(response.Body).RootElement.EnumerateArray()
+        [.. System.Text.Json.JsonElement.Parse(response.Body).EnumerateArray()
             .Select(client => client.GetProperty("clientId").GetString()!)];
 
     /// <summary>

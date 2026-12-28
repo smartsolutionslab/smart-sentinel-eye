@@ -25,7 +25,7 @@ public class ScopeRefusalResultHandlerTests
 
         status.ShouldBe(StatusCodes.Status403Forbidden);
         contentType.ShouldBe("application/problem+json");
-        var problem = JsonDocument.Parse(body).RootElement;
+        var problem = JsonElement.Parse(body);
         problem.GetProperty("title").GetString().ShouldBe("SCOPE_NOT_GRANTED");
         problem.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status403Forbidden);
         problem.GetProperty("detail").GetString().ShouldNotBeNull().ShouldContain(Scope.Sse.Rules.Write);

@@ -58,7 +58,7 @@ public class RevokedWebhookDeliveryIsLoggedIntegrationTests(AspireFixture aspire
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     private static readonly JsonElement Payload =
-        JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+        JsonElement.Parse("""{"severity":"high"}""");
 
     /// <summary>
     /// Acceptance scenario 1 (spec.md §3): a delivery to a revoked integration

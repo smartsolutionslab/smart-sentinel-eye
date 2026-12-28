@@ -37,7 +37,7 @@ public class AuditPayloadControlCharacterTests
         var stored = AuditPayloadRedaction.Serialize(
             new CameraRegisteredV1(Guid.Empty, "n", address, At, Guid.Empty, Metadata()));
 
-        JsonDocument.Parse(stored).RootElement.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
+        JsonElement.Parse(stored).GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         stored.ShouldNotContain(marker, Case.Insensitive);
     }
 
@@ -49,7 +49,7 @@ public class AuditPayloadControlCharacterTests
     {
         var stored = Serialize(Ordinary, address);
 
-        var json = JsonDocument.Parse(stored).RootElement;
+        var json = JsonElement.Parse(stored);
         json.GetProperty("PreviousUrl").GetString().ShouldBe("rtsp://10.0.0.66");
         json.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -64,7 +64,7 @@ public class AuditPayloadControlCharacterTests
     {
         var stored = Serialize(address, Ordinary);
 
-        var json = JsonDocument.Parse(stored).RootElement;
+        var json = JsonElement.Parse(stored);
         json.GetProperty("PreviousUrl").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("Url").GetString().ShouldBe("rtsp://10.0.0.66");
         json.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -76,7 +76,7 @@ public class AuditPayloadControlCharacterTests
     {
         var stored = Serialize("rtsp://[fe80::1%25eth0\r\nX-Inject: 1]:8554/live", "rtsp://[fe80::1]:8554/live");
 
-        var json = JsonDocument.Parse(stored).RootElement;
+        var json = JsonElement.Parse(stored);
         json.GetProperty("PreviousUrl").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("Url").GetString().ShouldBe("rtsp://[fe80::1]:8554");
         json.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -91,7 +91,7 @@ public class AuditPayloadControlCharacterTests
         var stored = AuditPayloadRedaction.Serialize(
             new CameraRegisteredV1(Guid.Empty, "n", address, At, Guid.Empty, Metadata()));
 
-        JsonDocument.Parse(stored).RootElement.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
+        JsonElement.Parse(stored).GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         stored.ShouldNotContain("CSeq", Case.Insensitive);
     }
 

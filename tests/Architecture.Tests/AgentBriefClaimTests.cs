@@ -1262,7 +1262,7 @@ public class AgentBriefClaimTests
     /// </summary>
     private static Dictionary<string, WorkflowJob> WorkflowJobs()
     {
-        Dictionary<string, List<string>> lines = new(StringComparer.Ordinal);
+        Dictionary<string, List<string>> lines = [with(StringComparer.Ordinal)];
         string? current = null;
         var inJobs = false;
 

@@ -26,7 +26,7 @@ public class AspireFixtureReportSelectionTests
             ["camera-catalog"] = "Running",
         };
 
-        AspireFixture.SelectResourcesToReport(states, new(StringComparer.Ordinal)).ShouldBe(["automation"]);
+        AspireFixture.SelectResourcesToReport(states, [with(StringComparer.Ordinal)]).ShouldBe(["automation"]);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class AspireFixtureReportSelectionTests
     {
         Dictionary<string, string> states = new(StringComparer.Ordinal) { ["migrations"] = "Finished" };
 
-        AspireFixture.SelectResourcesToReport(states, new(StringComparer.Ordinal)).ShouldBeEmpty();
+        AspireFixture.SelectResourcesToReport(states, [with(StringComparer.Ordinal)]).ShouldBeEmpty();
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public class AspireFixtureReportSelectionTests
             ["automation-rebuilder"] = "NotStarted",
         };
 
-        AspireFixture.SelectResourcesToReport(states, new(StringComparer.Ordinal)).ShouldBeEmpty();
+        AspireFixture.SelectResourcesToReport(states, [with(StringComparer.Ordinal)]).ShouldBeEmpty();
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public class AspireFixtureReportSelectionTests
             ["camera-catalog-rebuilder"] = "NotStarted",
         };
 
-        AspireFixture.SelectResourcesToReport(states, new(StringComparer.Ordinal)).ShouldBe(["automation"]);
+        AspireFixture.SelectResourcesToReport(states, [with(StringComparer.Ordinal)]).ShouldBe(["automation"]);
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public class AspireFixtureReportSelectionTests
             ["keycloak"] = "Running",
         };
 
-        AspireFixture.SelectResourcesToReport(states, new(StringComparer.Ordinal)).ShouldBe(["identity"]);
+        AspireFixture.SelectResourcesToReport(states, [with(StringComparer.Ordinal)]).ShouldBe(["identity"]);
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public class AspireFixtureReportSelectionTests
         var report = AspireFixture.FormatFailedResourceReport(
             StatesFromTheRunThatMotivatedThis(),
             ExitCodesFromTheRunThatMotivatedThis(),
-            new(StringComparer.Ordinal));
+            [with(StringComparer.Ordinal)]);
 
         report.ShouldContain("migrations (Finished, exit code 134");
     }
@@ -338,7 +338,7 @@ public class AspireFixtureReportSelectionTests
         var report = AspireFixture.FormatFailedResourceReport(
             StatesFromTheRunThatMotivatedThis(),
             ExitCodesFromTheRunThatMotivatedThis(),
-            new(StringComparer.Ordinal));
+            [with(StringComparer.Ordinal)]);
 
         report.ShouldContain("ran and died");
         report.ShouldContain("audit-observability (FailedToStart");
@@ -430,8 +430,8 @@ public class AspireFixtureReportSelectionTests
     public void No_cause_is_claimed_when_no_resource_states_were_captured()
     {
         AspireFixture.FormatLikelyCause(
-            new(StringComparer.Ordinal),
-            new(StringComparer.Ordinal)).ShouldBeEmpty();
+            [with(StringComparer.Ordinal)],
+            [with(StringComparer.Ordinal)]).ShouldBeEmpty();
     }
 
     [Fact]
@@ -440,7 +440,7 @@ public class AspireFixtureReportSelectionTests
         var report = AspireFixture.FormatFailedResourceReport(
             StatesFromTheRunThatMotivatedThis(),
             ExitCodesFromTheRunThatMotivatedThis(),
-            new(StringComparer.Ordinal));
+            [with(StringComparer.Ordinal)]);
 
         report.ShouldNotContain("-rebuilder");
     }
@@ -454,7 +454,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, "Connection refused"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("rabbitmq: Running (health Unhealthy)");
         list.ShouldContain("rabbitmq_check");
@@ -470,7 +470,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Healthy,
             Report("keycloak_check", HealthStatus.Healthy, "all good"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("keycloak: Running (health Healthy)");
         list.ShouldNotContain("keycloak_check");
@@ -490,7 +490,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, "Connection refused"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("  camera-catalog: FailedToStart\n");
     }
@@ -519,7 +519,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("identity_check", status: null, description: "waiting for the first probe"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("identity_check");
         var reportLine = list.Split('\n').Single(line => line.Contains("identity_check", StringComparison.Ordinal));
@@ -540,7 +540,7 @@ public class AspireFixtureReportSelectionTests
             Report("check_four", HealthStatus.Unhealthy, "four"),
             Report("check_five", HealthStatus.Unhealthy, "five"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("check_one");
         list.ShouldContain("check_three");
@@ -558,7 +558,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, new string('x', 2000)));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("rabbitmq_check");
         list.ShouldNotContain(new string('x', 201));
@@ -577,7 +577,7 @@ public class AspireFixtureReportSelectionTests
         var message = AspireFixture.FormatTimeoutMessage(
             TimeSpan.FromMinutes(8),
             states,
-            new(StringComparer.Ordinal),
+            [with(StringComparer.Ordinal)],
             string.Empty,
             string.Empty,
             health);
@@ -591,7 +591,7 @@ public class AspireFixtureReportSelectionTests
         var states = StatesFromTheRunThatMotivatedThis();
         states["mediamtx"] = "RuntimeUnhealthy";
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal));
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)]);
 
         cause.ShouldStartWith("Likely cause: ");
         cause.ShouldContain("mediamtx");
@@ -608,7 +608,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, "Connection refused"));
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health);
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health);
 
         cause.ShouldStartWith("Likely cause: ");
         cause.ShouldContain("rabbitmq");
@@ -629,7 +629,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("identity_check", status: null, description: null));
 
-        AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health).ShouldBeEmpty();
+        AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health).ShouldBeEmpty();
     }
 
     [Fact]
@@ -642,7 +642,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Healthy,
             Report("rabbitmq_check", HealthStatus.Healthy, "all good"));
 
-        AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health).ShouldBeEmpty();
+        AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health).ShouldBeEmpty();
     }
 
     [Fact]
@@ -675,7 +675,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, "Connection refused"));
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health);
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health);
 
         cause.ShouldContain("rabbitmq");
         cause.ShouldNotContain("exited");
@@ -688,7 +688,7 @@ public class AspireFixtureReportSelectionTests
         var states = StatesFromTheRunThatMotivatedThis();
         states["mediamtx"] = "RuntimeUnhealthy";
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal));
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)]);
 
         cause.Contains("with health Unhealthy", StringComparison.Ordinal).ShouldBeFalse();
         cause.ShouldContain("container runtime");
@@ -705,7 +705,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, "Connection refused"));
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health);
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health);
 
         cause.Contains("rabbitmq was Running with health Unhealthy", StringComparison.Ordinal).ShouldBeTrue();
     }
@@ -713,13 +713,13 @@ public class AspireFixtureReportSelectionTests
     [Fact]
     public void Many_RuntimeUnhealthy_resources_are_named_in_a_bounded_sentence()
     {
-        Dictionary<string, string> states = new(StringComparer.Ordinal);
+        Dictionary<string, string> states = [with(StringComparer.Ordinal)];
         for (var index = 10; index < 50; index++)
         {
             states[$"svc-{index}"] = "RuntimeUnhealthy";
         }
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal));
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)]);
 
         cause.ShouldContain("svc-10");
         cause.ShouldContain("+37 more");
@@ -730,8 +730,8 @@ public class AspireFixtureReportSelectionTests
     [Fact]
     public void Many_Running_resources_with_Unhealthy_reports_are_named_in_a_bounded_sentence()
     {
-        Dictionary<string, string> states = new(StringComparer.Ordinal);
-        Dictionary<string, ResourceHealth> health = new(StringComparer.Ordinal);
+        Dictionary<string, string> states = [with(StringComparer.Ordinal)];
+        Dictionary<string, ResourceHealth> health = [with(StringComparer.Ordinal)];
         for (var index = 10; index < 50; index++)
         {
             states[$"svc-{index}"] = "Running";
@@ -740,7 +740,7 @@ public class AspireFixtureReportSelectionTests
                 [Report("check", HealthStatus.Unhealthy, "down")]);
         }
 
-        var cause = AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health);
+        var cause = AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health);
 
         cause.ShouldContain("svc-10");
         cause.ShouldContain("+37 more");
@@ -765,7 +765,7 @@ public class AspireFixtureReportSelectionTests
     {
         Dictionary<string, string> states = new(StringComparer.Ordinal) { ["automation-rebuilder"] = "RuntimeUnhealthy" };
 
-        AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal)).ShouldBeEmpty();
+        AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)]).ShouldBeEmpty();
     }
 
     [Fact]
@@ -777,7 +777,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("automation_check", HealthStatus.Unhealthy, "down"));
 
-        AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health).ShouldBeEmpty();
+        AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health).ShouldBeEmpty();
     }
 
     [Fact]
@@ -789,7 +789,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Degraded,
             Report("rabbitmq_check", HealthStatus.Degraded, "slow"));
 
-        AspireFixture.FormatLikelyCause(states, new(StringComparer.Ordinal), health).ShouldBeEmpty();
+        AspireFixture.FormatLikelyCause(states, [with(StringComparer.Ordinal)], health).ShouldBeEmpty();
     }
 
     [Fact]
@@ -801,7 +801,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             new HealthReportSnapshot("rabbitmq_check", HealthStatus.Unhealthy, null, "Boom\n   at X.Y()"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.Split('\n').Single(line => line.Contains("rabbitmq_check", StringComparison.Ordinal)).ShouldEndWith("Boom");
         list.ShouldNotContain("at X.Y");
@@ -816,7 +816,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, "Connection refused\nUNINDENTED-INJECTED-LINE"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.ShouldContain("Connection refused");
         list.ShouldNotContain("UNINDENTED-INJECTED-LINE");
@@ -831,7 +831,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             new HealthReportSnapshot("rabbitmq_check", HealthStatus.Unhealthy, string.Empty, "Boom"));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         list.Split('\n').Single(line => line.Contains("rabbitmq_check", StringComparison.Ordinal)).ShouldEndWith("Boom");
     }
@@ -845,7 +845,7 @@ public class AspireFixtureReportSelectionTests
             HealthStatus.Unhealthy,
             Report("rabbitmq_check", HealthStatus.Unhealthy, new string('x', 2000)));
 
-        var list = AspireFixture.FormatResourceStates(states, new(StringComparer.Ordinal), health);
+        var list = AspireFixture.FormatResourceStates(states, [with(StringComparer.Ordinal)], health);
 
         var line = list.Split('\n').Single(candidate => candidate.Contains("rabbitmq_check", StringComparison.Ordinal));
         var printed = line[(line.IndexOf(" - ", StringComparison.Ordinal) + 3)..];

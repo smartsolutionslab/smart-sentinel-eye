@@ -161,7 +161,7 @@ public static class StackStatusReport
         // back to one line per name in WriteReport via "worst state wins" so
         // the report's one-line-per-resource-name shape (plan.md §2.4, which
         // the gate parses byte-for-byte) never has to change.
-        Dictionary<string, ResourceStatusLine> instances = new(StringComparer.Ordinal);
+        Dictionary<string, ResourceStatusLine> instances = [with(StringComparer.Ordinal)];
         foreach (var name in names)
         {
             instances[name] = new ResourceStatusLine(name, NotReported, string.Empty);

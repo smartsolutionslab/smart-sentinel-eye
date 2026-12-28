@@ -414,7 +414,7 @@ public static class StreamEndpoints
         }
 
         var parts = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        List<CameraIdentifier> result = new(parts.Length);
+        List<CameraIdentifier> result = [with(parts.Length)];
         foreach (var part in parts)
         {
             if (!Guid.TryParse(part, out var value))

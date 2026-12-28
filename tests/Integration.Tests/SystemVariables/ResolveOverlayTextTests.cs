@@ -210,7 +210,7 @@ public sealed class ResolveOverlayTextTests(AspireFixture aspire) : IAsyncLifeti
         (var status, var body) = await ResolveAsync(variables, overlong);
 
         status.ShouldBe(HttpStatusCode.BadRequest, body);
-        var problem = JsonDocument.Parse(body).RootElement;
+        var problem = JsonElement.Parse(body);
         problem.GetProperty("title").GetString().ShouldBe("VARIABLE_INVALID_INPUT");
     }
 
@@ -278,7 +278,7 @@ public sealed class ResolveOverlayTextTests(AspireFixture aspire) : IAsyncLifeti
             await client.GetAsync($"/system-variables/-/resolve?text={Uri.EscapeDataString(text)}");
         var body = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
-        return JsonDocument.Parse(body).RootElement;
+        return JsonElement.Parse(body);
     }
 
     private static JsonElement SinglePlaceholder(JsonElement preview)

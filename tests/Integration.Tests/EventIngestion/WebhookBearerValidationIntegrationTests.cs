@@ -39,7 +39,7 @@ public class WebhookBearerValidationIntegrationTests(AspireFixture aspire)
     private const string JwtScope = "openid sse.events.write";
 
     private static readonly JsonElement Payload =
-        JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+        JsonElement.Parse("""{"severity":"high"}""");
 
     [Fact]
     public async Task StaticHash_mode_accepts_the_matching_legacy_bearer()

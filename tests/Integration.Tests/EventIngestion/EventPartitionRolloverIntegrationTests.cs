@@ -89,7 +89,7 @@ public class EventPartitionRolloverIntegrationTests(AspireFixture aspire)
         try
         {
             var roll = RollCapturingAsync(await FactoryAsync(null), DateTimeOffset.UtcNow);
-            finished = await Task.WhenAny(roll, Task.Delay(TimeSpan.FromSeconds(20))) == roll;
+            finished = await Task.WhenAny(roll, Task.Delay(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)) == roll;
             finished.ShouldBeTrue("the pass queued behind the open transaction instead of giving up");
             thrown = await roll;
         }

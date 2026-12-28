@@ -85,7 +85,7 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
                 return false;
             }
 
-            await Task.WhenAny(signal, Task.Delay(remaining));
+            await Task.WhenAny(signal, Task.Delay(remaining, TestContext.Current.CancellationToken));
         }
     }
 

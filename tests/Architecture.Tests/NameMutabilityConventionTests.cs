@@ -57,8 +57,8 @@ public class NameMutabilityConventionTests
     {
         var sources = ReadSources();
 
-        Dictionary<string, string> addressedByValue = new(StringComparer.Ordinal);
-        HashSet<string> offersRename = new(StringComparer.Ordinal);
+        Dictionary<string, string> addressedByValue = [with(StringComparer.Ordinal)];
+        HashSet<string> offersRename = [with(StringComparer.Ordinal)];
 
         foreach ((var path, var source) in sources)
         {
@@ -123,7 +123,7 @@ public class NameMutabilityConventionTests
     {
         var sources = ReadSources();
 
-        HashSet<string> addressedByValue = new(StringComparer.Ordinal);
+        HashSet<string> addressedByValue = [with(StringComparer.Ordinal)];
 
         foreach ((var path, var source) in sources)
         {

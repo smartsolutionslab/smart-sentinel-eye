@@ -58,7 +58,7 @@ public class RuleEvaluatorEffectOrderCharacterisationTests
         return rule;
     }
 
-    private static EvaluationContext Parsed() => new(JsonDocument.Parse(Context).RootElement);
+    private static EvaluationContext Parsed() => new(JsonElement.Parse(Context));
 
     private static IReadOnlyList<RuleActionEffect> Evaluate(
         InMemoryRuleCache cache,

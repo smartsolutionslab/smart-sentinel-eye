@@ -2036,7 +2036,7 @@ resource scenario-simulator : DotnetProjectResource
   [54] EnvironmentCallbackAnnotation {  }
       env ScenarioSimulator__Runtime__ClientSecret=resource:ScenarioSimulatorClientSecret({ScenarioSimulatorClientSecret.value})
   [55] EnvironmentAnnotation {  }
-      env ScenarioSimulator__ClipsDirectory="<repo>/tests/Integration.Tests/bin/Release/net10.0/Resources/clips"
+      env ScenarioSimulator__ClipsDirectory="<repo>/tests/Integration.Tests/bin/Release/net11.0/Resources/clips"
   [56] ResourceRelationshipAnnotation { Resource=resource:camera-catalog, Type="WaitFor" }
   [57] WaitAnnotation { ExitCode=0, Resource=resource:camera-catalog, WaitBehavior=null, WaitType=WaitUntilHealthy }
   [58] ResourceRelationshipAnnotation { Resource=resource:camera-sim, Type="WaitFor" }

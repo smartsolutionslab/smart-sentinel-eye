@@ -66,7 +66,7 @@ public class WebhookRotationReplaySupersededIntegrationTests(AspireFixture aspir
 
         replay.StatusCode.ShouldBe(HttpStatusCode.Conflict, await DiagnoseAsync(replay));
         var text = await replay.Content.ReadAsStringAsync();
-        TitleOf(JsonDocument.Parse(text).RootElement).ShouldBe(Superseded);
+        TitleOf(JsonElement.Parse(text)).ShouldBe(Superseded);
         text.ShouldNotContain(createdSecret);
         text.ShouldNotContain(rotatedSecret);
         text.ShouldNotContain("clientSecret");
@@ -130,7 +130,7 @@ public class WebhookRotationReplaySupersededIntegrationTests(AspireFixture aspir
 
         replay.StatusCode.ShouldBe(HttpStatusCode.Conflict, await DiagnoseAsync(replay));
         var text = await replay.Content.ReadAsStringAsync();
-        TitleOf(JsonDocument.Parse(text).RootElement).ShouldBe(Superseded);
+        TitleOf(JsonElement.Parse(text)).ShouldBe(Superseded);
         text.ShouldNotContain(secret);
     }
 

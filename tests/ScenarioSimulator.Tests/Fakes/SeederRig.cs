@@ -17,7 +17,7 @@ internal sealed record RigRequest(string Method, string Path, string PathAndQuer
 {
     /// <summary>A top-level string property of the JSON body, or <c>null</c> when absent.</summary>
     public string? Property(string name) =>
-        JsonDocument.Parse(Body).RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
+        JsonElement.Parse(Body).TryGetProperty(name, out var value) ? value.GetString() : null;
 }
 
 /// <summary>

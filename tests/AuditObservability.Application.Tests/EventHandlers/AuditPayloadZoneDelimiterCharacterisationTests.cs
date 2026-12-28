@@ -49,8 +49,8 @@ public class AuditPayloadZoneDelimiterCharacterisationTests
     [MemberData(nameof(DelimiterInsideTheBrackets))]
     public async Task A_delimiter_inside_the_brackets_leaves_the_detail_claim_unknown_in_both_directions(string address)
     {
-        var forward = JsonDocument.Parse(await ChangePayload(address, Ordinary)).RootElement;
-        var backward = JsonDocument.Parse(await ChangePayload(Ordinary, address)).RootElement;
+        var forward = JsonElement.Parse(await ChangePayload(address, Ordinary));
+        var backward = JsonElement.Parse(await ChangePayload(Ordinary, address));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -59,8 +59,8 @@ public class AuditPayloadZoneDelimiterCharacterisationTests
     [Fact]
     public async Task Two_addresses_hiding_a_host_in_the_zone_leave_the_detail_claim_unknown()
     {
-        var payload = JsonDocument.Parse(
-            await ChangePayload("rtsp://@[fe80::1%@10.0.0.66:8554]/live", "rtsp://@[fe80::1%@10.0.0.66:8554]/x")).RootElement;
+        var payload = JsonElement.Parse(
+            await ChangePayload("rtsp://@[fe80::1%@10.0.0.66:8554]/live", "rtsp://@[fe80::1%@10.0.0.66:8554]/x"));
 
         payload.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
     }

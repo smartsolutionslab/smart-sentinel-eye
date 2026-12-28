@@ -334,7 +334,7 @@ public sealed class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifet
         var body = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(expectedStatus, $"unexpected status. response body:\n{body}");
 
-        var title = JsonDocument.Parse(body).RootElement.GetProperty("title").GetString();
+        var title = JsonElement.Parse(body).GetProperty("title").GetString();
         title.ShouldBe(expectedTitle, $"unexpected problem title. response body:\n{body}");
     }
 }

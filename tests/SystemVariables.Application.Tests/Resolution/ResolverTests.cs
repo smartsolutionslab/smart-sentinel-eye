@@ -10,7 +10,7 @@ public class ResolverTests
     private static Dictionary<string, VariableSnapshotEntry> Snapshot(
         params (string name, VariableValue value, BooleanLabels? labels)[] entries)
     {
-        Dictionary<string, VariableSnapshotEntry> d = new(StringComparer.Ordinal);
+        Dictionary<string, VariableSnapshotEntry> d = [with(StringComparer.Ordinal)];
         foreach ((var name, var value, var labels) in entries)
         {
             d[name] = new VariableSnapshotEntry(value, labels);

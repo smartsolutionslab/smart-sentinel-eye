@@ -30,7 +30,7 @@ public static partial class PlaceholderParser
             return Array.Empty<string>();
         }
 
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
         List<string> ordered = [];
         foreach (Match m in PlaceholderRegex().Matches(labelText))
         {

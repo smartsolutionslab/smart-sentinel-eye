@@ -93,7 +93,7 @@ public class StaleCodeConventionTests
     [Fact]
     public void Every_lost_update_refusal_in_the_product_is_accounted_for()
     {
-        HashSet<string> codes = new(StringComparer.Ordinal);
+        HashSet<string> codes = [with(StringComparer.Ordinal)];
 
         foreach ((_, var source) in ReadSources())
         {

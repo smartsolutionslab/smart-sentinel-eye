@@ -13,8 +13,9 @@ internal sealed record RecordedRequest(
     string? BodyType,
     long? BodyLength)
 {
-    private static readonly HashSet<string> TransportHeaders = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> TransportHeaders =
+    [
+        with(StringComparer.Ordinal),
         "host",
         "content-length",
         "transfer-encoding",
@@ -24,7 +25,7 @@ internal sealed record RecordedRequest(
         "user-agent",
         "accept-encoding",
         "content-type",
-    };
+    ];
 
     internal int Sequence { get; init; }
 
@@ -86,7 +87,7 @@ internal sealed record RecordedRequest(
 
     private static SortedDictionary<string, string> CaptureHeaders(HttpRequestMessage request)
     {
-        SortedDictionary<string, string> headers = new(StringComparer.Ordinal);
+        SortedDictionary<string, string> headers = [with(StringComparer.Ordinal)];
         var all = request.Headers.NonValidated.Select(header => (header.Key, Value: header.Value.ToString()));
         if (request.Content is not null)
         {

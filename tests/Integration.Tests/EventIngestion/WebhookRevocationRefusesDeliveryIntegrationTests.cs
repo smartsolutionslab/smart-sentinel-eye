@@ -68,7 +68,7 @@ public class WebhookRevocationRefusesDeliveryIntegrationTests(AspireFixture aspi
     private const string JwtScope = "openid sse.events.write";
 
     private static readonly JsonElement Payload =
-        JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+        JsonElement.Parse("""{"severity":"high"}""");
 
     [Fact]
     public async Task A_credential_that_worked_stops_working_once_it_is_revoked()

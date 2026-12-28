@@ -35,8 +35,8 @@ public class AuditPayloadDetailChangedBracketContentTests
         string first,
         string second)
     {
-        var forward = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload(second, first)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(first, second));
+        var backward = JsonElement.Parse(await StoredPayload(second, first));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -86,8 +86,8 @@ public class AuditPayloadDetailChangedBracketContentTests
         string second,
         JsonValueKind expected)
     {
-        var forward = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload(second, first)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(first, second));
+        var backward = JsonElement.Parse(await StoredPayload(second, first));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(expected);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(expected);

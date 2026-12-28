@@ -70,7 +70,7 @@ public class MediaMtxRtspGatewayHostCharsetLogRedactionTests
     }
 
     private static string SourceOf(string body) =>
-        JsonDocument.Parse(body).RootElement.GetProperty("source").GetString()!;
+        JsonElement.Parse(body).GetProperty("source").GetString()!;
 
     private static (MediaMtxRtspGateway Gateway, CapturingLogger<MediaMtxRtspGateway> Logger, RecordingHandler Handler)
         NewGateway()

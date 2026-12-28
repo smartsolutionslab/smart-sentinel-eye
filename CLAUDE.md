@@ -457,9 +457,9 @@ deploy/helm/            One hand-written Mosquitto chart. The Aspire k8s
   type, so `var x = []` does not compile, which is exactly why the
   type is written out. Enforced by
   `dotnet_style_prefer_collection_expression` at `warning`, so it
-  fails the Release build. A collection needing constructor
-  arguments (`new(StringComparer.Ordinal)`) keeps `new` — it cannot
-  be a collection expression, and the analyzer does not flag it.
+  fails the Release build. Constructor arguments go in `with(...)`:
+  `HashSet<string> seen = [with(StringComparer.Ordinal)];`, not
+  `= new(StringComparer.Ordinal)`.
   Rewriting a materialising `.ToList()` / `.ToArray()` into a spread
   (`[.. query]`) is a *different* transform and only advises
   (IDE0305 at `suggestion`).
@@ -533,7 +533,7 @@ claims a discharge nobody earned.
 | Styling | Tailwind CSS with design tokens via CSS custom properties | 0078 |
 | Frontend forms | React Hook Form + Zod | 0079 |
 | Browser auth | `react-oidc-context` + custom kiosk flow | 0080 |
-| Backend | .NET 10 + ASP.NET Core + .NET Aspire | 0000-initial-decisions.md row 024 |
+| Backend | .NET 11 + ASP.NET Core + .NET Aspire | 0000-initial-decisions.md row 024 |
 | API style | Minimal APIs only | 0070 |
 | Mediator | Hand-rolled `ICommandHandler<T,R>` / `IQueryHandler<T,R>` + Wolverine as dispatcher | 0042, 0057 |
 | Domain events | Separate domain (in-process) and integration (`Shared.Contracts`, `V<N>` suffix) | 0040, 0073 |

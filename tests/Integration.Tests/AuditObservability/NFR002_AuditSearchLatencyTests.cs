@@ -92,7 +92,7 @@ public class NFR002_AuditSearchLatencyTests(AspireFixture aspire, ITestOutputHel
         var emptyJson = "{}";
         // One statement, server-side: spread occurred_at across the last 23h so
         // the rows fall inside the 24h query window and on the warm chunk(s).
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO audit_events (
                 audit_id, occurred_at, received_at, fab_id, event_kind,
                 resource_kind, resource_identifier, actor_identifier,

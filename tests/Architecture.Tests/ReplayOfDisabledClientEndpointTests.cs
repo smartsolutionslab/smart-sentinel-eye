@@ -78,5 +78,5 @@ public class ReplayOfDisabledClientEndpointTests
     }
 
     private static string? TitleOf(IdentityEndpointHost.HostResponse response) =>
-        JsonDocument.Parse(response.Body).RootElement.GetProperty("title").GetString();
+        JsonElement.Parse(response.Body).GetProperty("title").GetString();
 }

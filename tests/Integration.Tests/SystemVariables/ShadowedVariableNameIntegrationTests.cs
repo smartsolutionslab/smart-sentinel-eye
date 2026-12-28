@@ -51,7 +51,7 @@ public sealed class ShadowedVariableNameIntegrationTests(AspireFixture aspire) :
                 + $"route '/{name}' shadows the parameterized GET /system-variables/{{name}} (issue #2358). "
                 + $"Response: {body}");
 
-            var payload = JsonDocument.Parse(body).RootElement;
+            var payload = JsonElement.Parse(body);
             payload.GetProperty("name").GetString().ShouldBe(name);
             fetched.Headers.ETag.ShouldNotBeNull(
                 "a successful GET /system-variables/{name} response carries the concurrency ETag (ADR-0113), "

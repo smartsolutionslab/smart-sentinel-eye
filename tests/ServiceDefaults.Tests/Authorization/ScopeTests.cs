@@ -7,7 +7,7 @@ public class ScopeTests
     [Fact]
     public void Every_scope_string_is_unique()
     {
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
         foreach (var scope in Scope.All)
         {
             seen.Add(scope).ShouldBeTrue($"duplicate scope: {scope}");

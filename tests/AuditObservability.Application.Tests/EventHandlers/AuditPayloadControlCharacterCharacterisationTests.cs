@@ -47,7 +47,7 @@ public class AuditPayloadControlCharacterCharacterisationTests
     {
         var stored = Serialize(previous, url);
 
-        var json = JsonDocument.Parse(stored).RootElement;
+        var json = JsonElement.Parse(stored);
         json.GetProperty("PreviousUrl").GetString().ShouldBe(previousOrigin);
         json.GetProperty("Url").GetString().ShouldBe(origin);
         json.GetProperty("DetailChanged").GetBoolean().ShouldBeTrue();
@@ -62,7 +62,7 @@ public class AuditPayloadControlCharacterCharacterisationTests
     {
         var stored = Serialize(previous, url);
 
-        var json = JsonDocument.Parse(stored).RootElement;
+        var json = JsonElement.Parse(stored);
         json.GetProperty("Url").GetString().ShouldBe(origin);
         json.GetProperty("DetailChanged").GetBoolean().ShouldBeTrue();
     }
@@ -72,7 +72,7 @@ public class AuditPayloadControlCharacterCharacterisationTests
     {
         var stored = Serialize(Ordinary, ZonedWithLineBreak);
 
-        JsonDocument.Parse(stored).RootElement.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonElement.Parse(stored).GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class AuditPayloadControlCharacterCharacterisationTests
     {
         var stored = Serialize(ZonedWithLineBreak, Ordinary);
 
-        JsonDocument.Parse(stored).RootElement.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonElement.Parse(stored).GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class AuditPayloadControlCharacterCharacterisationTests
         var stored = AuditPayloadRedaction.Serialize(
             new CameraRegisteredV1(Guid.Empty, "n", "rtsp://10.0.5.12/h264", At, Guid.Empty, Metadata()));
 
-        JsonDocument.Parse(stored).RootElement.GetProperty("Url").GetString().ShouldBe("rtsp://10.0.5.12");
+        JsonElement.Parse(stored).GetProperty("Url").GetString().ShouldBe("rtsp://10.0.5.12");
     }
 
     private static string Serialize(string previous, string url) =>

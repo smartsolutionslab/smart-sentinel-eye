@@ -225,7 +225,7 @@ public class EventIngestEndpointCharacterisationTests
             "press-4",
             "DoorOpened",
             new DateTimeOffset(2026, 10, 15, 7, 59, 0, TimeSpan.Zero),
-            System.Text.Json.JsonDocument.Parse("""{"a":1}""").RootElement);
+            System.Text.Json.JsonElement.Parse("""{"a":1}"""));
 
         var response = await host.SendAsync(
             "POST", Manual, Caller("dresden"), bodyJson: ValidBody, headers: Header("Idempotency-Key", "key-1"));

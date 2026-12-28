@@ -13,7 +13,7 @@ public sealed class IngestWebhookEventBodyPinTests
     [Fact]
     public void The_webhook_event_body_with_a_parsed_json_element_payload_as_written_today_carries_only_the_payload()
     {
-        var payload = JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+        var payload = JsonElement.Parse("""{"severity":"high"}""");
 
         // Row A: tests/Integration.Tests/EventIngestion/CrossFabWebhookRotationEffectIntegrationTests.cs:180 at the base (1a49412d).
         // The same shape is written at RevokedWebhookDeliveryIsLoggedIntegrationTests.cs:301,
@@ -38,18 +38,18 @@ public sealed class IngestWebhookEventBodyPinTests
         var rowB = new IngestWebhookEventBodyBuilder().Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(Expected);
-        WirePin.AssertEquivalent(JsonDocument.Parse(Expected).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(Expected), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]
     public void The_webhook_event_builder_with_a_parsed_json_element_payload_writes_the_row_a_bytes()
     {
-        var payload = JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+        var payload = JsonElement.Parse("""{"severity":"high"}""");
 
         var rowB = new IngestWebhookEventBodyBuilder().WithPayload(payload).Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(Expected);
-        WirePin.AssertEquivalent(JsonDocument.Parse(Expected).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(Expected), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]
@@ -58,6 +58,6 @@ public sealed class IngestWebhookEventBodyPinTests
         var rowB = new IngestWebhookEventBodyBuilder().WithSeverity("high").Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(Expected);
-        WirePin.AssertEquivalent(JsonDocument.Parse(Expected).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(Expected), rowB, WireRulesReader.Read(WireFile));
     }
 }

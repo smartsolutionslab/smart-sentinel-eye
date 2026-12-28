@@ -29,8 +29,8 @@ public class AuditPayloadDetailChangedUserinfoBracketTests
         string first,
         string second)
     {
-        var forward = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload(second, first)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(first, second));
+        var backward = JsonElement.Parse(await StoredPayload(second, first));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -41,8 +41,8 @@ public class AuditPayloadDetailChangedUserinfoBracketTests
     [Fact]
     public async Task False_unknown_accepted_userinfo_with_a_bracket_makes_the_detail_change_unknown()
     {
-        var forward = JsonDocument.Parse(await StoredPayload("rtsp://us[er@[fe80::1]/x", "rtsp://us[er@[fe80::1]/y")).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload("rtsp://us[er@[fe80::1]/y", "rtsp://us[er@[fe80::1]/x")).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload("rtsp://us[er@[fe80::1]/x", "rtsp://us[er@[fe80::1]/y"));
+        var backward = JsonElement.Parse(await StoredPayload("rtsp://us[er@[fe80::1]/y", "rtsp://us[er@[fe80::1]/x"));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -61,8 +61,8 @@ public class AuditPayloadDetailChangedUserinfoBracketTests
         string second,
         JsonValueKind expected)
     {
-        var forward = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload(second, first)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(first, second));
+        var backward = JsonElement.Parse(await StoredPayload(second, first));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(expected);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(expected);

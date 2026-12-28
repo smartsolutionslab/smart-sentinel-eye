@@ -31,7 +31,7 @@ public static class ResolvedTextPairs
         Ensure.That(snapshot).IsNotNull();
 
         List<(string Template, string Resolved)> pairs = [];
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
 
         foreach (var template in templates)
         {

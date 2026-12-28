@@ -45,7 +45,7 @@ public sealed class AuditEventRepository(AuditObservabilityDbContext dbContext) 
         var fab = row.Fab?.Value;
         var resourceKind = row.ResourceKind?.Value;
         var resourceIdentifier = row.ResourceIdentifier?.Value;
-        return dbContext.Database.ExecuteSqlInterpolatedAsync(
+        return dbContext.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO audit_events (
                 audit_id, occurred_at, received_at, fab_id, fab_attribution,

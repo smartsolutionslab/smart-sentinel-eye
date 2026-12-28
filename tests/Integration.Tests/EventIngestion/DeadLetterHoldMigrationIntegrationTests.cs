@@ -81,19 +81,19 @@ public class DeadLetterHoldMigrationIntegrationTests(AspireFixture aspire)
             const string discoverySource = "probe-discovery";
             const string strictSource = "probe-strict";
 
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO dead_letters (dead_letter_id, topic, fab, raw_payload, error, rejected_at, version)
                 VALUES ({refusedRowId}, {"event/berlin/manual/station-1"}, {"berlin"}, {"{}"}, {"EVENT_TYPE_NOT_REGISTERED: probe"}, {DateTimeOffset.UtcNow}, 0)
                 """);
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO dead_letters (dead_letter_id, topic, fab, raw_payload, error, rejected_at, version)
                 VALUES ({parseFailureRowId}, {"fab/berlin/plc/station-2"}, {"berlin"}, {"<not-json>"}, {"envelope parse failed"}, {DateTimeOffset.UtcNow}, 0)
                 """);
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO source_modes (source_mode_id, fab, source, mode, declared_at, declared_by, version)
                 VALUES ({discoveryRowId}, {"migration-probe"}, {discoverySource}, {"discovery"}, {DateTimeOffset.UtcNow}, {Guid.CreateVersion7()}, 0)
                 """);
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO source_modes (source_mode_id, fab, source, mode, declared_at, declared_by, version)
                 VALUES ({strictRowId}, {"migration-probe"}, {strictSource}, {"strict"}, {DateTimeOffset.UtcNow}, {Guid.CreateVersion7()}, 3)
                 """);

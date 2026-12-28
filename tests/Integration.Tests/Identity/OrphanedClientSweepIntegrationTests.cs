@@ -373,7 +373,7 @@ public class OrphanedClientSweepIntegrationTests(AspireFixture aspire)
             ["sse.fab"] = Fab,
         };
 
-    private static readonly Dictionary<string, string> NoAttributes = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> NoAttributes = [with(StringComparer.Ordinal)];
 
     private Task<HttpClient> MunichClientAsync() =>
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);

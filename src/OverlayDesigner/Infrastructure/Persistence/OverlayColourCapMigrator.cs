@@ -43,10 +43,10 @@ public sealed class OverlayColourCapMigrator(
                 continue;
             }
 
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"UPDATE overlay_revision_elements SET color = {migrated} WHERE revision_id = {revision} AND ordinal = {ordinal}",
                 cancellationToken);
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO overlay_colour_migrations (revision_id, ordinal, previous_color, migrated_color, migrated_at)
                 VALUES ({revision}, {ordinal}, {previous}, {migrated}, {DateTimeOffset.UtcNow})

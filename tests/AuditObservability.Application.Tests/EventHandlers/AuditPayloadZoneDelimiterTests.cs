@@ -46,7 +46,7 @@ public class AuditPayloadZoneDelimiterTests
             default);
 
         var stored = repo.Committed.ShouldHaveSingleItem().Payload.Content.Value;
-        JsonDocument.Parse(stored).RootElement.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
+        JsonElement.Parse(stored).GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         stored.ShouldNotContain(secret, Case.Sensitive);
     }
 
@@ -58,7 +58,7 @@ public class AuditPayloadZoneDelimiterTests
     {
         var stored = await ChangePayload(address, Ordinary);
 
-        var payload = JsonDocument.Parse(stored).RootElement;
+        var payload = JsonElement.Parse(stored);
         payload.GetProperty("PreviousUrl").GetString().ShouldBe(UrlRedaction.Unparseable);
         payload.GetProperty("Url").GetString().ShouldBe("rtsp://[fe80::1]");
         payload.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -73,7 +73,7 @@ public class AuditPayloadZoneDelimiterTests
     {
         var stored = await ChangePayload(Ordinary, address);
 
-        var payload = JsonDocument.Parse(stored).RootElement;
+        var payload = JsonElement.Parse(stored);
         payload.GetProperty("PreviousUrl").GetString().ShouldBe("rtsp://[fe80::1]");
         payload.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         payload.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);

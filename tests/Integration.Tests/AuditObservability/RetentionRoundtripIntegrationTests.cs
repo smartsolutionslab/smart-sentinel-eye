@@ -95,7 +95,7 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
             await aspire.CreateAuditObservabilityDbContextAsync();
 
         var emptyJson = "{}";
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO audit_events (
                 audit_id, occurred_at, received_at, fab_id, event_kind,
                 resource_kind, resource_identifier, actor_identifier,
@@ -173,7 +173,7 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
                 """)
             .ToListAsync();
 
-        return [.. payloads.Select(payload => JsonDocument.Parse(payload).RootElement)];
+        return [.. payloads.Select(payload => JsonElement.Parse(payload))];
     }
 
     private static bool Covers(JsonElement announcement, DateTimeOffset moment)

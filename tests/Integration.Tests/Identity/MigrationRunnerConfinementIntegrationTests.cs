@@ -102,7 +102,7 @@ public partial class MigrationRunnerConfinementIntegrationTests(AspireFixture as
         var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
 
         response.StatusCode.ShouldBeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized);
-        JsonDocument.Parse(body).RootElement.GetProperty("error").GetString().ShouldBe("invalid_client");
+        JsonElement.Parse(body).GetProperty("error").GetString().ShouldBe("invalid_client");
     }
 
     // ---- AS-13: identity-admin cannot rewrite migration-runner into a credential it can use ----
@@ -357,7 +357,7 @@ public partial class MigrationRunnerConfinementIntegrationTests(AspireFixture as
         var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, body);
-        JsonDocument.Parse(body).RootElement.GetProperty("error").GetString().ShouldBe("not_supported");
+        JsonElement.Parse(body).GetProperty("error").GetString().ShouldBe("not_supported");
     }
 
     // The flag gates only resource_set (spec 455 R6). These answers are what the rotated credential gets on the
@@ -397,7 +397,7 @@ public partial class MigrationRunnerConfinementIntegrationTests(AspireFixture as
         }
         else
         {
-            JsonDocument.Parse(body).RootElement.GetProperty("error").GetString().ShouldBe(expected);
+            JsonElement.Parse(body).GetProperty("error").GetString().ShouldBe(expected);
         }
     }
 
@@ -610,7 +610,7 @@ public partial class MigrationRunnerConfinementIntegrationTests(AspireFixture as
             $"{body} | if this is now 403 the ADR-0186 residual has closed (identity-admin can no longer rotate "
             + "admin-permissions); re-mint the secret via the master realm admin to keep probing the credential.");
 
-        return JsonDocument.Parse(body).RootElement.GetProperty("value").GetString()!;
+        return JsonElement.Parse(body).GetProperty("value").GetString()!;
     }
 
     private async Task<string> MintPlantedServiceAccountAsync(string kind, List<string> planted)
@@ -717,10 +717,10 @@ public partial class MigrationRunnerConfinementIntegrationTests(AspireFixture as
     {
         var items = await RealmProbe.ReadJsonAsync(master, path, CancellationToken.None);
 
-        return new JsonArray([.. items.EnumerateArray()
+        return [with([.. items.EnumerateArray()
             .Select(item => item.GetProperty(property).GetString()!)
             .Order(StringComparer.Ordinal)
-            .Select(identifier => (JsonNode?)JsonValue.Create(identifier))]);
+            .Select(identifier => (JsonNode?)JsonValue.Create(identifier))])];
     }
 
     private static async Task RestorePolicyAsync(

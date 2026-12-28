@@ -166,7 +166,7 @@ public class AppHostGatewayRateBudgetTests
             {
                 [PermitLimitKey] = value?.ToString() ?? string.Empty,
             }
-            : new Dictionary<string, string>(StringComparer.Ordinal);
+            : [with(StringComparer.Ordinal)];
     }
 
     /// <summary>

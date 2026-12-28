@@ -19,7 +19,7 @@ public class IdempotencyReservationSweepCancellationTests
             NullLogger<IdempotencyReservationSweepHostedService<DbContext>>.Instance);
 
         await sweep.StartAsync(CancellationToken.None);
-        await Task.WhenAny(scopes.SecondPass, sweep.ExecuteTask!, Task.Delay(TimeSpan.FromSeconds(10)));
+        await Task.WhenAny(scopes.SecondPass, sweep.ExecuteTask!, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
         scopes.SecondPass.IsCompleted.ShouldBeTrue("the sweep must run again after a cancellation it did not ask for");
         await sweep.StopAsync(CancellationToken.None);

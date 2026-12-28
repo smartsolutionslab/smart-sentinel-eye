@@ -357,7 +357,7 @@ public class AppHostWebAppHostingTests
 
         if (!resource.TryGetEnvironmentVariables(out var annotations))
         {
-            return new Dictionary<string, object>(StringComparer.Ordinal);
+            return [with(StringComparer.Ordinal)];
         }
 
         Dictionary<string, object> environmentVariables = [];

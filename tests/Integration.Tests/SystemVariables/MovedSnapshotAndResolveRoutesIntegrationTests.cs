@@ -84,7 +84,7 @@ public sealed class MovedSnapshotAndResolveRoutesIntegrationTests(AspireFixture 
             HttpStatusCode.OK,
             $"GET /system-variables/-/resolve did not answer 200. Response: {body}");
 
-        JsonDocument.Parse(body).RootElement.GetProperty("resolvedText").GetString().ShouldBe("7");
+        JsonElement.Parse(body).GetProperty("resolvedText").GetString().ShouldBe("7");
     }
 
     private async Task PublishAMunichLayoutReferencingAsync(Guid overlay)

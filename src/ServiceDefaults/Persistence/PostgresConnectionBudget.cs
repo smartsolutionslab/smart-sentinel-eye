@@ -186,7 +186,7 @@ public static class PostgresConnectionBudget
             return connectionString;
         }
 
-        NpgsqlConnectionStringBuilder builder = new(connectionString);
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
         if (string.Equals(builder.Host, Localhost, StringComparison.OrdinalIgnoreCase))
         {
             builder.Host = Loopback;

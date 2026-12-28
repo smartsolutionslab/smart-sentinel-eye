@@ -101,7 +101,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
         // ProblemDetails.title, which is where ApiErrorResults.ToProblem puts
         // the code — if that mapping broke, the handler unit test would still
         // pass and every operator would still be told the wrong thing.
-        var problem = JsonDocument.Parse(await replayed.Content.ReadAsStringAsync()).RootElement;
+        var problem = JsonElement.Parse(await replayed.Content.ReadAsStringAsync());
         problem.GetProperty("title").GetString().ShouldBe("CAMERA_VERSION_STALE");
 
         // FR-010: a rejected change leaves the camera exactly as it was.

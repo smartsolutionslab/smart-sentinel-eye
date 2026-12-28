@@ -122,7 +122,7 @@ public class RetireStreamProductionLikeTests
 
         await host.Services.GetRequiredService<IMessageBus>().SendAsync(Retired(script.Camera));
         await script.Committed.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await Task.WhenAny(script.Announced.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await Task.WhenAny(script.Announced.Task, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         script.Announcements.Count.ShouldBe(1);
         script.Announcements[0].ToState.ShouldBe(StreamState.Retired.Value);

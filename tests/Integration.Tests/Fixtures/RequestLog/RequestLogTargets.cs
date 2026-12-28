@@ -4,13 +4,14 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 
 internal static class RequestLogTargets
 {
-    private static readonly HashSet<string> Loopback = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> Loopback =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "localhost",
         "127.0.0.1",
         "[::1]",
         "::1",
-    };
+    ];
 
     // The port changes every run, so an authority no resource owns is written as its host alone.
     internal static string Resolve(
