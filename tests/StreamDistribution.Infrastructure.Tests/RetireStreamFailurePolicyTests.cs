@@ -53,6 +53,7 @@ public class RetireStreamFailurePolicyTests
         builder.UseWolverine(opts =>
         {
             opts.Discovery.IncludeAssembly(typeof(CameraRegisteredIntegrationEventHandler).Assembly);
+            opts.Policies.Add<ProvisionStreamFailurePolicy>();
             opts.Policies.Add<RetireStreamFailurePolicy>();
             opts.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
             opts.StubAllExternalTransports();

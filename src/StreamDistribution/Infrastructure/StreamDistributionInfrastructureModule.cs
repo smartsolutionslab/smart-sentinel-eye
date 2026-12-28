@@ -62,6 +62,7 @@ public static class StreamDistributionInfrastructureModule
             postgresConnectionName: StreamDistributionPersistenceModule.DatabaseConnectionName,
             configureMore: opts =>
             {
+                opts.Policies.Add<ProvisionStreamFailurePolicy>();
                 opts.Policies.Add<RetireStreamFailurePolicy>();
                 opts.Policies.Add<RepointStreamFailurePolicy>();
             });
