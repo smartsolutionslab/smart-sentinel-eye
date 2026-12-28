@@ -13,7 +13,9 @@ namespace SmartSentinelEye.Shared.Kernel;
 /// </summary>
 public static class Ensure
 {
-    public static EnsuredString That(string value, string parameterName = "value") =>
+    public static EnsuredString That(
+        string value,
+        [CallerArgumentExpression(nameof(value))] string parameterName = "") =>
         new(value, parameterName);
 
     /// <summary>

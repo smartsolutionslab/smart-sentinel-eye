@@ -35,13 +35,13 @@ public abstract record RuleAction : IValueObject
 
         public static SetVariableValue From(string variableName, string valueExpression)
         {
-            Ensure.That(variableName, nameof(variableName))
+            Ensure.That(variableName)
                 .IsNotNullOrWhiteSpace()
                 .HasMaxLength(VariableNameMaximumLength)
                 .Satisfies(
                     IsVariableName,
                     "must start with a letter and contain only letters, digits, and underscores");
-            Ensure.That(valueExpression, nameof(valueExpression))
+            Ensure.That(valueExpression)
                 .IsNotNullOrWhiteSpace()
                 .HasMaxLength(ValueExpressionMaximumLength)
                 .HasNoNullCharacter();
@@ -52,8 +52,8 @@ public abstract record RuleAction : IValueObject
         // over-long expression; refusing one would make the whole rules query unloadable. A rule is judged when compiled.
         public static SetVariableValue FromStored(string variableName, string valueExpression)
         {
-            Ensure.That(variableName, nameof(variableName)).IsNotNull();
-            Ensure.That(valueExpression, nameof(valueExpression)).IsNotNull();
+            Ensure.That(variableName).IsNotNull();
+            Ensure.That(valueExpression).IsNotNull();
             return new SetVariableValue(variableName, valueExpression);
         }
 

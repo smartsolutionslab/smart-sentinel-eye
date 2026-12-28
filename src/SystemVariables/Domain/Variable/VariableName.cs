@@ -17,7 +17,7 @@ public sealed record VariableName : StringValueObject
 
     public static VariableName From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .Satisfies(IsValidIdentifier,
@@ -28,7 +28,7 @@ public sealed record VariableName : StringValueObject
     // Persistence read only: a row stored while the grammar still admitted non-ASCII letters must stay loadable. Every write goes through From.
     public static VariableName FromStored(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength);
         return new VariableName(value);

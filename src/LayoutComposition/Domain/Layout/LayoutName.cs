@@ -16,7 +16,7 @@ public sealed record LayoutName : StringValueObject
 
     public static LayoutName From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter()

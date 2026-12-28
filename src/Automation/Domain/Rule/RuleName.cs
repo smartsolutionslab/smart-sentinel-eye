@@ -18,7 +18,7 @@ public sealed record RuleName : StringValueObject
 
     public static RuleName From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMinLength(MinimumLength)
             .HasMaxLength(MaximumLength)

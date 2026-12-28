@@ -46,7 +46,7 @@ public sealed record AuditPayload : StringValueObject
 
     public static AuditPayload From(string value)
     {
-        Ensure.That(value, nameof(value)).IsNotNullOrWhiteSpace();
+        Ensure.That(value).IsNotNullOrWhiteSpace();
 
         return new AuditPayload(value);
     }

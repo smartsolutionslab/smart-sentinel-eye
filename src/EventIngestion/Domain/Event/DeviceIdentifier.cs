@@ -17,7 +17,7 @@ public sealed record DeviceIdentifier : StringValueObject
 
     public static DeviceIdentifier From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .Satisfies(IsValid,

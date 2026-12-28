@@ -36,7 +36,7 @@ public abstract record VariableValue : IValueObject
 
         if (type == VariableType.String)
         {
-            Ensure.That(raw, nameof(raw)).HasMaxLength(MaximumTextLength).HasNoNullCharacter();
+            Ensure.That(raw).HasMaxLength(MaximumTextLength).HasNoNullCharacter();
 
             return new StringValue(raw);
         }

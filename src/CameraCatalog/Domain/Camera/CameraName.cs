@@ -44,7 +44,7 @@ public sealed record CameraName : StringValueObject, IComparable<CameraName>
 
     public static CameraName From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter();

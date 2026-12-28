@@ -17,11 +17,11 @@ public sealed record BooleanLabels(string TruthyLabel, string FalsyLabel) : IVal
 
     public static BooleanLabels From(string truthyLabel, string falsyLabel)
     {
-        Ensure.That(truthyLabel, nameof(truthyLabel))
+        Ensure.That(truthyLabel)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter();
-        Ensure.That(falsyLabel, nameof(falsyLabel))
+        Ensure.That(falsyLabel)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter();

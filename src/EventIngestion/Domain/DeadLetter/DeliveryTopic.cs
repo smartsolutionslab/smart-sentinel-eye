@@ -25,7 +25,7 @@ public sealed record DeliveryTopic : StringValueObject
 
     public static DeliveryTopic From(string value)
     {
-        Ensure.That(value, nameof(value))
+        Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaximumLength);
 
@@ -45,7 +45,7 @@ public sealed record DeliveryTopic : StringValueObject
     /// </summary>
     public static DeliveryTopic Truncating(string value)
     {
-        Ensure.That(value, nameof(value)).IsNotNullOrWhiteSpace();
+        Ensure.That(value).IsNotNullOrWhiteSpace();
 
         if (value.Length <= MaximumLength)
         {
