@@ -19,9 +19,9 @@ namespace SmartSentinelEye.ServiceDefaults.Authorization;
 ///
 /// <para>
 /// Living here makes the mechanism available to any context; it does not
-/// make it adopted. ADR-0114 scopes fab *inference* to Automation's rule
-/// endpoints, and using <see cref="ResolveForWriteAsync"/> elsewhere is a new
-/// decision rather than an application of that one.
+/// make it adopted. ADR-0114 lists the writes that infer a fab, and using
+/// <see cref="ResolveForWriteAsync"/> elsewhere is a new decision rather than
+/// an application of that one.
 /// </para>
 ///
 /// <para>
