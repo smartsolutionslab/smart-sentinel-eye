@@ -2,7 +2,9 @@
 
 **Status:** **Accepted** by the owner on 2026-12-27 (issue 3434), over the alternatives below.
 **Date:** 2026-12-27
-**Amends:** ADR-0182 and ADR-0196 (one more exception on the two retry chains they already name)
+**Amended:** 2026-12-28 by the owner: a registration that loses the insert is retried too (Decision 4)
+**Amends:** ADR-0182 and ADR-0196 (one more exception on the two retry chains they already name, and a retry for the
+registration chain they left without one)
 **Relates to:** ADR-0073, ADR-0088, ADR-0179, ADR-0184, ADR-0185, ADR-0189, ADR-0199; specs 016, 309, 318, 385, 403, 504 and 526
 
 ## Context
@@ -45,7 +47,14 @@ the unique index on the camera rejects the other insert. The retry uses the exis
 matches only a unique violation on the `streams` table. It is safe because the failed insert wrote nothing, and the
 next attempt loads the row and follows the path ADR-0182 or ADR-0196 already covers.
 
-`CameraRegisteredV1` still gets no retry. If it loses the insert, the row already holds the newer state.
+**4. The registration chain retries a lost insert, and nothing else** (added 2026-12-28). It uses the same ladder and
+the same match. The next attempt finds the later event's row and handles it like any existing one: it adds the path at
+the row's own address, or none for a retired stream.
+
+As accepted on 2026-12-27, `CameraRegisteredV1` got no retry, because the row already holds the newer state. The state
+is right, but the message went to the error queue, so readiness turned Degraded (ADR-0189) with nothing wrong. That
+probably also explains three CI failures of `DeadLetterDepthReadinessTests` on 2026-12-27. A lost concurrency race and every other failure of a
+registration still go to the error queue on the first attempt.
 
 Latency budget: **N/A.** This is control-plane work off every §IV leg.
 
@@ -59,8 +68,8 @@ Latency budget: **N/A.** This is control-plane work off every §IV leg.
 - **Neutral:** a retirement that creates its row announces `StreamHealthChangedV1` from Provisioning to Retired, as it
   would have in the normal order.
 - **Negative:** one more message carries a full camera address, also in the error queue for up to 14 days.
-- **Negative:** a registration that loses the insert goes to the error queue although nothing is wrong. Replaying it
-  is harmless.
+- **Neutral:** a registration that loses the insert is handled again up to three times, within 2.6 s of delay. If it
+  still fails, it goes to the error queue as before (Decision 4).
 - **Residual:** a retirement published before this change has no `Url` and is still dropped when no row exists.
 - **Residual:** an address StreamDistribution refuses cannot create a row, so that event is still not remembered.
 - **Residual:** rows that are already wrong are not repaired.
