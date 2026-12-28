@@ -31,6 +31,16 @@ happened to be noticed would fix the instance and leave the class.
 
 Only **OverlayDesigner** and **CameraCatalog** hold no per-instance state.
 
+*Added 2026-12-28 (owner decision, #3316):* EventIngestion has a second
+mechanism. It checks for a stored event before it inserts one, and no database
+constraint backs the check, because Postgres requires the partition key in every
+unique index on `events`. Two processes writing at once can store and announce
+the same event twice. This is accepted while clause 1 holds. Before a second
+instance, **or a deployment in which the old and new process overlap**, clause 3
+applies to it. A built and tested fix, a key table written with the event, is on
+branch `fix/3316-event-dedup-unique` (spec 525). It failed its latency gate at a
+saturating load and has to be measured at the required 1 000 events/s first.
+
 ### The precedent that should settle the appetite for adding backplanes
 
 **The one service already running at two replicas is broken by it.**

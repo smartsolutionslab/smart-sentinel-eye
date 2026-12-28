@@ -15,9 +15,9 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Configurati
 /// <para>
 /// Composite primary key (fab_id, event_id, ingested_at) is required
 /// because Postgres list-partitioning + range-partitioning needs the
-/// partition keys in the PK. The unique <c>(fab_id, event_id)</c>
-/// constraint is added separately by the migration to enforce
-/// hybrid-idempotency (FR-002).
+/// partition keys in the PK, and in every other unique index too. So
+/// nothing here rejects a second <c>(fab_id, event_id)</c>; the handlers
+/// check before they insert (ADR-0153).
 /// </para>
 /// </summary>
 public sealed class EventConfiguration : IEntityTypeConfiguration<EventAggregate>
