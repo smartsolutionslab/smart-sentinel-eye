@@ -1,0 +1,144 @@
+# Plan 537: Events older than 90 days are archived, then removed
+
+**Spec**: [spec.md](spec.md) · **Issue**: #3732 · **ADR**: 0209 (Proposed) · **Phase**: 2 · **Status**: draft
+
+## 1. Approach
+
+A new background service in EventIngestion, next to the partition rollover and independent of it. Each run, for every
+fab and every month that reaches past the retention period:
+
+1. **Archive** each UTC day that is past its retention and has no complete blob yet.
+2. **Remove** the month once its last day is past its retention: compare every day's recorded number of events with
+   Postgres, then drop the partition and announce it in one transaction.
+
+It runs at startup and then daily. If anything was left undone, the next run comes after 5 minutes, as in the audit
+retention.
+
+**Archiving by day, removing by month.** A day is archived as soon as it is 90 days old, while its month is still in
+Postgres. This spreads the work: about half an hour a day at the target rate, instead of about 14 hours once a month.
+The spec's second scenario was worded for this.
+
+## 2. What was measured
+
+Local Postgres 16, 3 million made-up events in one month (977 MB of rows, 804 MB of indexes), one run each:
+
+| Question | Result |
+|---|---|
+| Insert of 200 events, normal | median 3.7 ms, slowest 19 ms |
+| The same while another transaction blocks the drop, `lock_timeout` 100 ms | slowest 98 ms; the drop gave up after 101 ms |
+| The same while the month is dropped | slowest 42 ms; the drop took 6 ms, its commit 585 ms |
+| Read one day of 100,000 events in order | 0.9 s, using the existing `ix_events_ingested` |
+| Compress that day | 1.0 s, 43 MB to 10.5 MB |
+
+The commit is slow because the files are deleted, but inserts did not wait for it.
+
+**Spec 006 NFR-004 is far too low.** It gives 85 GB per fab and month for 2.6 billion events. That is 33 bytes per
+event, less than an event's identifiers and row header need. The measured size is about 620 bytes with indexes, or
+**about 1.6 TB per fab and month** at the target rate. Up to five months are then about 8 TB per fab. The figure
+follows from made-up events, but no realistic event fits into 33 bytes. NFR-004 is corrected with this change.
+
+## 3. Parts
+
+| Part | Where | What |
+|---|---|---|
+| `EventRetentionHostedService` | `Application/Retention` | The loop, the timer, the failure rules |
+| `EventRetentionOptions` | `Application/Retention` | `EventIngestion:Retention`: period (90 days), interval (24 h). Refused at startup if the period is below `Event.MaximumAge` |
+| `IEventMonthInventory` | port in `Application/Retention` | Months per fab, number of events per day, drop with announcement |
+| `IEventDayArchive` | port in `Application/Retention` | Recorded number of a day, write a day |
+| `PostgresEventMonthInventory` | `Infrastructure/Retention` | Reads fab and bounds from the partition catalog, not from table names |
+| `BlobEventDayArchive` | `Infrastructure/Retention` | Writes the blob |
+| `EventMonthArchivedV1` | `Shared.Contracts/EventIngestion` | Fab, month start and end, number of events, container, path prefix |
+| Audit | `AuditObservability` | Handler, resource mapping, coverage tests |
+| AppHost | `AppHost.cs` | `eventIngestion.WithReference(auditArchiveBlobs)`, **without** `WaitFor` |
+
+No migration, and no change to the ingest path or to the rollover.
+
+## 4. Details that matter
+
+- **Reading a day.** In pages by `(ingested_at, event_id)`, each its own short query. Rows of a past day do not
+  change, so the pages fit together, and no transaction stays open for half an hour and holds back vacuum.
+- **Writing a day.** A blob stream, then the number of events as metadata in a second call, conditional on the ETag
+  just written. If the process dies in between, the number is missing and the day is written again. The SDK completes
+  a blob even when the stream is closed after an error, which is why the content alone proves nothing.
+- **A wrong number.** If a day's recorded number differs from Postgres, the month stays and the next run writes that
+  day again. Postgres still has the rows, so it is the one that is right.
+- **Empty days** get no blob. An empty month is dropped without an announcement, with a log line.
+- **Dropping.** One transaction: `SET LOCAL lock_timeout = '100ms'`, check that the partition still exists, `DROP
+  TABLE`, publish, commit. The counts are taken before it, so the lock is held only briefly. Wolverine's outbox
+  commits a transaction that is already open (read in version 6.68.4), and a test holds that.
+- **No late rows.** `ingested_at` is the server's clock at arrival, and a delivery is retried for five minutes. A
+  month that ended 90 days ago gains none.
+- **Boundary.** A day or month counts as past only 5 minutes after its 90 days, because ingest accepts events dated
+  up to 5 minutes ahead (`Event.MaximumFutureSkew`). An event sent again after its removal is then always too old.
+- **Failures.** One failed day keeps its month and goes on with the next fab. An unreachable store ends the run after
+  one log line.
+- **Health.** The Blob client's own health check is switched off (ADR-0154), as in AuditObservability.
+- **No store configured.** The service logs it once and does nothing.
+
+## 5. Tests
+
+**Red first, unit** (`EventIngestion.Application.Tests/Retention`, with fakes): every scenario of the spec that needs
+no database, the boundary to the minute, the startup refusal, empty days and months, no store.
+
+**Red first, integration, real Postgres and Azurite**
+- Events read back from the archive equal the stored ones, field by field, including payloads with characters outside
+  ASCII.
+- A blob without its number is written again. A blob with a wrong number keeps the
+  month and is replaced.
+- An open reader on the partition: the drop gives up, an insert in the meantime stays below 200 ms, a later run
+  removes the month.
+- The announcement and the drop share their fate: a failing commit leaves the month and announces nothing.
+- The audit trail holds the removed month.
+- `events` partitions only: a table with a similar name survives.
+
+The tests use a fab and months of their own, as the stack is shared. New test classes need an entry in the CI shard
+lists.
+
+**Mutation checks before the PR:** skip the comparison, write the number before the content, remove the lock timeout,
+publish outside the transaction. Each must turn a named test red.
+
+**Existing tests that change on purpose:** the AppHost composition snapshots gain the Blob reference on
+event-ingestion. Their own rule is to revert the change instead of editing them, so this needs the owner's approval.
+
+## 6. Commits
+
+Each builds alone, and each behaviour is a red test commit followed by its fix.
+
+1. The contract and its audit entry.
+2. Archiving a day.
+3. Removing a month with its announcement.
+4. The service, its options and the AppHost reference.
+5. Runbook, `docs/domain/event-ingestion.md`, spec 006 FR-013 and NFR-004.
+
+Until commit 4 nothing runs, so no intermediate state deletes anything.
+
+## 7. Phase 5
+
+On a booted stack: insert events for a past month, start a run, read a day from the store, see the month gone, the
+audit entry present and `GET /events` still answering. Measure event to overlay state twice during a run and twice
+without one. If the stack cannot run in the working environment, CI covers the integration tests, and the latency
+measurement is reported as open.
+
+## 8. Risks
+
+- **The first run after the upgrade deletes data.** On an existing system it archives and removes everything past 90
+  days at once. The runbook says so, and that a longer period in the configuration delays it.
+- **CPU next to ingest.** Compression takes about one core for half an hour a day at the target rate, in the same
+  process as the 200 ms leg. Phase 5 measures it. If it shows, the run is slowed down or moved.
+- **A store that loses blobs later.** Not detectable after the drop (ADR-0209).
+- **Two instances.** ADR-0153 allows one. If two ran, both would write the same days, and the existence check inside
+  the transaction leaves only one drop and one announcement.
+
+## 9. Constitution and ADR check
+
+- §I: no cloud service; the store is the operator's (ADR-0207).
+- §II: the ports use `FabIdentifier`; no primitive reaches a domain model.
+- §III: contexts meet only in `Shared.Contracts`.
+- §IV: event → overlay state. Bounded by the 100 ms lock timeout, measured in phase 5.
+- §Data Retention: implemented for the event log.
+- ADR-0185: the announcement type is listed as durable.
+
+## 10. Found on the way, not part of this
+
+`ux_events_fab_eventid` has exactly the columns of the primary key. It rejects nothing the primary key does not
+reject, and at the target rate costs about 165 GB per fab and month. Dropping it would be a change of its own.
