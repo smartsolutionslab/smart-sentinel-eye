@@ -218,3 +218,14 @@ registration's timeout, resolves to Degraded rather than being swallowed as
 Healthy. The framework default response writer still emits one word, so the
 depth and the queue name are not exposed on `/health`; they live in the check's
 data and in a Warning log entry. The decisions above are unchanged.
+
+## Note: the check `ingest` on EventIngestion (2026-12-28, issue #3339)
+
+EventIngestion registers one more check, `ingest`. It is Degraded (HTTP 200) once the service has not been subscribed
+to events for more than a minute, or has held events for more than a minute without storing or recording one of them.
+It registers `failureStatus: Degraded` and never reports Unhealthy.
+
+It meets clause 2: it reads this process's own state, asks no dependency, and names none. It does show the
+consequence of a shared outage, as `revocation-snapshot` already does (ADR-0160 §3). That stays within clause 3,
+because Degraded does not fail readiness: the service stays in rotation, and its log says what stopped. The
+decisions above are unchanged.
