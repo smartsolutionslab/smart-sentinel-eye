@@ -165,6 +165,22 @@ describe('ConfirmDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it('Refuses to close while pending, on Escape', () => {
+    const { onOpenChange } = renderDialog({ pending: true });
+
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('Closes on Escape when nothing is pending', () => {
+    const { onOpenChange } = renderDialog({ pending: false });
+
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('Closes on a click on Cancel when nothing is pending', () => {
     const { onOpenChange } = renderDialog({ pending: false });
 
