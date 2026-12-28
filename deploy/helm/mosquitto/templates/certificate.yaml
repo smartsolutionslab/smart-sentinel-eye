@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Release.Name }}-mosquitto
+spec:
+  secretName: {{ .Values.tls.secretName }}
+  dnsNames:
+    {{- required "tls.dnsNames is required" (.Values.tls.dnsNames | default nil) | toYaml | nindent 4 }}
+  issuerRef:
+    kind: {{ .Values.tls.issuer.kind }}
+    name: {{ required "tls.issuer.name is required" .Values.tls.issuer.name }}
