@@ -1,5 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import {
   useBranchDraftOverlayRevisionMutation,
   useGetOverlayQuery,
@@ -11,6 +11,7 @@ import { CameraFrameGrabber } from '../../CameraFrameGrabber';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
+import { useDiscardQuestion } from '../../../app/useDiscardQuestion';
 import { OverlayDraftForm, type OverlayEditTarget } from '../../overlays/OverlayDraftForm';
 import { SELECT_CLASS, type DesignerCell, type GridDesignerValue } from '../gridDesignerModel';
 import { DEFAULT_DISPLAY_SHAPE, DISPLAY_SHAPES, cellSizePx, fitWithinPx, type SizePx } from './displayShapes';
@@ -42,6 +43,10 @@ export interface TileViewProps {
 type TileViewBodyProps = Omit<TileViewProps, 'open' | 'onOpenChange'> & {
   cell: DesignerCell;
   onClose: () => void;
+  overlayIsDirty: RefObject<(() => boolean) | null>;
+  /** Runs `leave`, after asking if that would drop overlay edits. */
+  askBeforeLeaving: (leave: () => void) => void;
+  dismissQuestion: () => void;
 };
 
 function TileViewBody({
@@ -54,6 +59,9 @@ function TileViewBody({
   getToken,
   canEditOverlays,
   onClose,
+  overlayIsDirty,
+  askBeforeLeaving,
+  dismissQuestion,
 }: TileViewBodyProps) {
   const [shapeKey, setShapeKey] = useState(DEFAULT_DISPLAY_SHAPE.key);
   const shape = DISPLAY_SHAPES.find((candidate) => candidate.key === shapeKey) ?? DEFAULT_DISPLAY_SHAPE;
@@ -245,8 +253,12 @@ function TileViewBody({
           canvasHeightPx={(tile.width * 9) / 16}
           backdropCameraIdentifier={cell.cameraIdentifier}
           onElementsChange={setLiveElements}
-          onDone={stopEditing}
-          onCancel={stopEditing}
+          isDirtyRef={overlayIsDirty}
+          onDone={() => {
+            dismissQuestion();
+            stopEditing();
+          }}
+          onCancel={() => askBeforeLeaving(stopEditing)}
         />
       )}
 
@@ -269,12 +281,19 @@ function TileViewBody({
  * picture, and reopening starts a fresh one. The key restarts it if the tile's camera changes.
  */
 export function TileView({ open, onOpenChange, cells, cellIndex, ...rest }: TileViewProps) {
+  const { askBefore, dismiss, question } = useDiscardQuestion();
+  const overlayIsDirty = useRef<() => boolean>(null);
   const cell = cells[cellIndex];
   if (cell === undefined) return null;
+
+  const askBeforeLeaving = (leave: () => void) => askBefore(overlayIsDirty.current?.() ?? false, leave);
+  const close = () => askBeforeLeaving(() => onOpenChange(false));
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
       title="Tile view"
       description="The tile as it appears on the wall."
       size="wide"
@@ -289,10 +308,14 @@ export function TileView({ open, onOpenChange, cells, cellIndex, ...rest }: Tile
           cell={cell}
           cells={cells}
           cellIndex={cellIndex}
-          onClose={() => onOpenChange(false)}
+          onClose={close}
+          overlayIsDirty={overlayIsDirty}
+          askBeforeLeaving={askBeforeLeaving}
+          dismissQuestion={dismiss}
           {...rest}
         />
       )}
+      {question}
     </Dialog>
   );
 }

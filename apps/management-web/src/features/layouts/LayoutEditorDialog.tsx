@@ -15,6 +15,7 @@ import { ChainRecoveryNotice } from '@smart-sentinel-eye/shared/ui/composites/Ch
 import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { useAuth } from 'react-oidc-context';
+import { useDiscardQuestion } from '../../app/useDiscardQuestion';
 import { useStoredDraft } from '../useStoredDraft';
 import { GridDesigner } from './GridDesigner';
 import { NotADraftNotice } from '../NotADraftNotice';
@@ -89,7 +90,8 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   const { data: overlays, isLoading: overlaysLoading } = overlaysQuery;
   useRereadOnOpen(open, overlaysQuery);
 
-  const { form, register, errors, reset, defaultValues, onSubmit, hasUnsavedChanges } = useLayoutEditorForm({
+  const { askBefore, dismiss, question } = useDiscardQuestion();
+  const { form, register, errors, reset, defaultValues, onSubmit, isDirty, hasUnsavedChanges } = useLayoutEditorForm({
     open,
     editTarget,
     version: baseVersion,
@@ -97,7 +99,10 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     createLayoutDraft,
     editDraftRevision,
     newLayoutFab,
-    onOpenChange,
+    onOpenChange: (next) => {
+      dismiss();
+      onOpenChange(next);
+    },
   });
 
   // "Try again" is the wrong advice on a stale conflict — resubmitting replays
@@ -131,17 +136,20 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   const auth = useAuth();
   const getToken = useLatestAccessToken(auth?.user?.access_token);
 
-  // One close path: Cancel and Escape must discard the same entries.
-  const changeOpen = (next: boolean) => {
-    if (!next) reset(defaultValues);
-    onOpenChange(next);
-  };
+  // One close path: Cancel and Escape must ask the same question and discard the same entries.
+  const close = () =>
+    askBefore(isDirty(), () => {
+      reset(defaultValues);
+      onOpenChange(false);
+    });
 
   return (
     <Dialog
       open={open}
       focusFallback={focusFallback}
-      onOpenChange={changeOpen}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
       title={isEdit ? 'Edit layout' : 'New layout'}
       description={
         isEdit
@@ -203,7 +211,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
           saveAvailable={!saveBlocked && !replaced}
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
+          <Button type="button" variant="secondary" onClick={close}>
             Cancel
           </Button>
           {/*
@@ -240,6 +248,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
         getToken={getToken}
         canEditOverlays={canEditOverlays}
       />
+      {question}
     </Dialog>
   );
 }

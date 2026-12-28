@@ -68,7 +68,8 @@ export function useOverlayDraftFormState(
   }, [defaultValues, reset]);
 
   // Unlike the check below, the name counts: a Reload replaces only the elements, leaving the page loses both.
-  useUnsavedChanges(() => JSON.stringify(getValues()) !== JSON.stringify(defaultValues));
+  const isDirty = () => JSON.stringify(getValues()) !== JSON.stringify(defaultValues);
+  useUnsavedChanges(isDirty);
 
   function hasUnsavedChanges() {
     return JSON.stringify(getValues('elements')) !== JSON.stringify(defaultValues.elements);
@@ -86,6 +87,7 @@ export function useOverlayDraftFormState(
     move,
     remove,
     elements,
+    isDirty,
     hasUnsavedChanges,
   };
 }

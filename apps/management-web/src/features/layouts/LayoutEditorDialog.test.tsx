@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
@@ -147,10 +147,10 @@ vi.mock('@smart-sentinel-eye/shared/api/overlays.api', async (importOriginal) =>
 
 const { LayoutEditorDialog } = await import('./LayoutEditorDialog');
 
-function renderDialog(editTarget?: LayoutEditTarget) {
+function renderDialog(editTarget?: LayoutEditTarget, onOpenChange: (open: boolean) => void = () => {}) {
   return render(
     <Provider store={store}>
-      <LayoutEditorDialog open={true} onOpenChange={() => {}} editTarget={editTarget} />
+      <LayoutEditorDialog open={true} onOpenChange={onOpenChange} editTarget={editTarget} />
     </Provider>,
   );
 }
@@ -303,27 +303,60 @@ describe('LayoutEditorDialog — create', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it.each([
+  describe.each([
     [
       'Cancel',
       async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Cancel' })),
     ],
     ['Escape', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
-  ])('Starts the next new layout empty after %s', async (_path, dismiss) => {
-    const user = userEvent.setup();
-    const { rerender } = renderDialog();
-    await user.type(screen.getByLabelText('Name'), 'Line 3');
+  ])('Closing with %s', (_path, dismiss) => {
+    it('Closes at once while nothing was changed', async () => {
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      renderDialog(undefined, onOpenChange);
 
-    await dismiss(user);
-    for (const open of [false, true]) {
-      rerender(
-        <Provider store={store}>
-          <LayoutEditorDialog open={open} onOpenChange={() => {}} />
-        </Provider>,
-      );
-    }
+      await dismiss(user);
 
-    expect(screen.getByLabelText('Name')).toHaveValue('');
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it('Asks first when something was changed, and keeps it when the operator stays', async () => {
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      renderDialog(undefined, onOpenChange);
+      await user.type(screen.getByLabelText('Name'), 'Line 3');
+
+      await dismiss(user);
+      const question = await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' });
+      expect(onOpenChange).not.toHaveBeenCalled();
+      await user.click(within(question).getByRole('button', { name: 'Keep editing' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Name')).toHaveValue('Line 3');
+    });
+
+    it('Starts the next new layout empty after the changes were discarded', async () => {
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      const { rerender } = renderDialog(undefined, onOpenChange);
+      await user.type(screen.getByLabelText('Name'), 'Line 3');
+
+      await dismiss(user);
+      await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+      for (const open of [false, true]) {
+        rerender(
+          <Provider store={store}>
+            <LayoutEditorDialog open={open} onOpenChange={onOpenChange} />
+          </Provider>,
+        );
+      }
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.getByLabelText('Name')).toHaveValue('');
+    });
   });
 });
 

@@ -292,6 +292,84 @@ describe("TileView - the operator's unsaved overlay edits", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  const ways: [string, (user: ReturnType<typeof userEvent.setup>) => Promise<void>][] = [
+    ['Close', (user) => user.click(screen.getByRole('button', { name: 'Close' }))],
+    [
+      'Escape',
+      async (user) => {
+        act(() => save().focus());
+        await user.keyboard('{Escape}');
+      },
+    ],
+  ];
+
+  it.each(ways)(
+    '%s asks before it discards overlay edits, and keeps them when the operator stays',
+    async (_way, close) => {
+      const user = userEvent.setup();
+      overlayServer();
+      await openEditing(user);
+      await retype(user, MINE);
+
+      await close(user);
+      const question = await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' });
+      await user.click(within(question).getByRole('button', { name: 'Keep editing' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(labelText()).toHaveValue(MINE);
+      expect(onOpenChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(ways)('%s leaves the tile view once discarding is confirmed', async (_way, close) => {
+    const user = userEvent.setup();
+    overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+
+    await close(user);
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('Cancel asks before it ends the editing of a changed overlay, and stays in the tile view', async () => {
+    const user = userEvent.setup();
+    overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(labelText()).toHaveValue(MINE);
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+
+    await waitFor(() => expect(screen.queryByTestId('overlay-editor-text')).toBeNull());
+    expect(preview()).toHaveTextContent(ORIGINAL);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('A save that succeeds behind the question takes the question away', async () => {
+    const user = userEvent.setup();
+    overlayServer();
+    await openEditing(user);
+    await retype(user, MINE);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(fetch).mockImplementation(async (request) => {
+      if ((request as Request).method === 'PATCH') await held;
+      return answer(request);
+    });
+    await user.click(save());
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await screen.findByRole('alertdialog');
+    release();
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('Offers to read the overlay again when that fails after its draft was made', async () => {
     const user = userEvent.setup();
     const { fail, branched } = publishedOverlayServer();
