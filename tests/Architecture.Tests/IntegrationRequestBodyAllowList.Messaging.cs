@@ -6,5 +6,6 @@ internal static class IntegrationRequestBodyAllowListMessaging
     [
         ("Messaging/DeadLetterAgeOutPolicyTests.cs", 1, "third-party: RabbitMQ management"),
         ("Messaging/DeadLetterDepthReadinessTests.cs", 1, "third-party: RabbitMQ management"),
+        ("Messaging/DeadLetterQueueProbe.cs", 1, "third-party: RabbitMQ management"),
     ];
 }

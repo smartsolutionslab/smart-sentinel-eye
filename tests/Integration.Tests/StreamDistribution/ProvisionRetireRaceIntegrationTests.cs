@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using SmartSentinelEye.Integration.Tests.AuditObservability;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
+using SmartSentinelEye.Integration.Tests.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
+using SmartSentinelEye.Integration.Tests.Messaging;
 using SmartSentinelEye.ServiceDefaults.Persistence;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
@@ -330,6 +334,91 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
         var committed = await reader.Streams.AsNoTracking().SingleAsync(candidate => candidate.Camera == camera);
         committed.Id.ShouldBe(registered.Value);
         committed.SourceUrl.Value.ShouldBe(changedSource);
+    }
+
+    /// <summary>
+    /// Through the running service. The lock lets it look for the camera's stream but holds its insert back, so the
+    /// address change's row is always committed first.
+    /// </summary>
+    [Fact]
+    public async Task A_registration_overtaken_by_an_address_change_is_not_dead_lettered_and_keeps_the_new_address()
+    {
+        const string changedSource = "rtsp://10.0.5.2/h264";
+        using var cameras = await aspire.CreateAuthenticatedClientAsync(
+            "camera-catalog", "op-3@munich.test", SeededCredentials.Op3Munich);
+        using var broker = await AuditQueueProbe.ClientAsync(aspire, CancellationToken.None);
+
+        await using var overtaking = await VersionedContextAsync();
+        await using var transaction = await overtaking.Database.BeginTransactionAsync();
+        await overtaking.Database.ExecuteSqlRawAsync("LOCK TABLE streams IN SHARE ROW EXCLUSIVE MODE");
+
+        var camera = await RegisterCameraAsync(cameras);
+        await WaitForBlockedInsertAsync();
+
+        SystemClock clock = new();
+        var changed = StreamAggregate.Provision(Munich, camera, StreamSourceUrl.From(changedSource), AnAdmin, clock);
+        changed.ReportDegraded(StreamError.Truncating(PathNotRegistered), clock);
+        overtaking.Streams.Add(changed);
+        await overtaking.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        (await DeadLetteredTypesAsync(broker, camera)).ShouldBeEmpty();
+        await using var reader = await VersionedContextAsync();
+        var committed = await reader.Streams.AsNoTracking().SingleAsync(candidate => candidate.Camera == camera);
+        committed.Id.ShouldBe(changed.Id);
+        committed.SourceUrl.Value.ShouldBe(changedSource);
+    }
+
+    private static async Task<CameraIdentifier> RegisterCameraAsync(HttpClient cameras)
+    {
+        var body = new RegisterCameraBodyBuilder()
+            .WithName($"overtaken-{Guid.CreateVersion7():N}")
+            .WithRtspUrl(Source)
+            .Build();
+        using var created = await CameraRequests.RegisterAsync(cameras, body, "/cameras", CancellationToken.None);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        return CameraIdentifier.From(await created.Content.ReadFromJsonAsync<Guid>());
+    }
+
+    private async Task WaitForBlockedInsertAsync()
+    {
+        await using var observer = await VersionedContextAsync();
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var blocked = await observer.Database
+                .SqlQuery<int>($"""
+                    SELECT count(*)::int AS "Value"
+                    FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%INSERT INTO streams%'
+                    """)
+                .SingleAsync();
+            if (blocked > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+        }
+
+        throw new TimeoutException("the registration never tried to insert its stream");
+    }
+
+    private static async Task<IReadOnlyList<string>> DeadLetteredTypesAsync(HttpClient broker, CameraIdentifier camera)
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var letters = await DeadLetterQueueProbe.ReadAsync(broker, CancellationToken.None);
+            var ofCamera = letters.Where(letter => letter.Payload.Contains(camera.Value.ToString(), StringComparison.Ordinal));
+            if (ofCamera.Any())
+            {
+                return [.. ofCamera.Select(letter => letter.Type)];
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        return [];
     }
 
     private static void ShouldBeALostStreamInsert(DbUpdateException lost)

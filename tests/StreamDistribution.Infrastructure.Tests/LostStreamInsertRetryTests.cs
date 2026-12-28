@@ -22,8 +22,8 @@ using StreamAggregate = SmartSentinelEye.StreamDistribution.Domain.Stream.Stream
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests;
 
 /// <summary>
-/// ADR-0208: an early retirement or address change whose insert loses to the registration's is retried, and the next
-/// attempt finds the registration's row. The race on real Postgres is in <c>ProvisionRetireRaceIntegrationTests</c>.
+/// ADR-0208: a camera event whose insert loses to another event's is retried, and the next attempt finds that row. The
+/// race on real Postgres is in <c>ProvisionRetireRaceIntegrationTests</c>.
 /// </summary>
 public class LostStreamInsertRetryTests
 {
@@ -34,6 +34,7 @@ public class LostStreamInsertRetryTests
         DateTimeOffset.Parse("2026-12-27T10:00:00Z", CultureInfo.InvariantCulture);
 
     [Theory]
+    [InlineData(typeof(CameraRegisteredV1))]
     [InlineData(typeof(CameraRetiredV1))]
     [InlineData(typeof(CameraAddressChangedV1))]
     public async Task A_lost_insert_is_retried_after_100_ms_500_ms_and_2_s_then_dead_lettered(Type messageType)
@@ -47,6 +48,7 @@ public class LostStreamInsertRetryTests
     }
 
     [Theory]
+    [InlineData(typeof(CameraRegisteredV1))]
     [InlineData(typeof(CameraRetiredV1))]
     [InlineData(typeof(CameraAddressChangedV1))]
     public async Task Any_other_failed_save_is_dead_lettered_on_the_first_attempt(Type messageType)
@@ -66,15 +68,6 @@ public class LostStreamInsertRetryTests
     }
 
     [Fact]
-    public async Task A_registration_that_loses_the_insert_is_not_retried()
-    {
-        var graph = await DiscoverAsync();
-
-        ContinuationFor(graph, typeof(CameraRegisteredV1), UniqueViolationOn("streams"), 1)
-            .GetType().Name.ShouldBe("MoveToErrorQueue");
-    }
-
-    [Fact]
     public async Task A_retirement_that_loses_the_insert_retires_the_registered_stream()
     {
         Script script = new();
@@ -83,7 +76,7 @@ public class LostStreamInsertRetryTests
             script.Camera.Value, "munich", "Gate 1", Moment, Guid.CreateVersion7(), Metadata(), RegisteredUrl));
 
         script.Repositories.ShouldBe(2, "each attempt runs in a new scope with its own repository");
-        script.Registered.State.ShouldBe(StreamState.Retired);
+        script.Existing.State.ShouldBe(StreamState.Retired);
     }
 
     [Fact]
@@ -102,8 +95,41 @@ public class LostStreamInsertRetryTests
             PreviousVersion: 0));
 
         script.Repositories.ShouldBe(2, "each attempt runs in a new scope with its own repository");
-        script.Registered.SourceUrl.Value.ShouldBe(ChangedUrl);
+        script.Existing.SourceUrl.Value.ShouldBe(ChangedUrl);
     }
+
+    [Fact]
+    public async Task A_registration_that_loses_the_insert_to_an_address_change_adds_the_path_at_the_new_address()
+    {
+        Script script = new();
+        script.Existing.RepointTo(
+            StreamSourceUrl.From(ChangedUrl),
+            SourceChangedAt.From(Moment),
+            Option<SourceCameraVersion>.Some(SourceCameraVersion.From(1)),
+            new FixedClock());
+
+        await DeliverAsync(script, Registration(script));
+
+        script.Repositories.ShouldBe(2, "each attempt runs in a new scope with its own repository");
+        script.Gateway.Added.ShouldBe([ChangedUrl]);
+        script.Existing.SourceUrl.Value.ShouldBe(ChangedUrl);
+    }
+
+    [Fact]
+    public async Task A_registration_that_loses_the_insert_to_a_retirement_adds_no_path()
+    {
+        Script script = new();
+        script.Existing.Retire(new FixedClock());
+
+        await DeliverAsync(script, Registration(script));
+
+        script.Repositories.ShouldBe(2, "each attempt runs in a new scope with its own repository");
+        script.Gateway.Added.ShouldBeEmpty();
+        script.Existing.State.ShouldBe(StreamState.Retired);
+    }
+
+    private static CameraRegisteredV1 Registration(Script script) =>
+        new(script.Camera.Value, "Gate 1", RegisteredUrl, Moment, Guid.CreateVersion7(), Metadata());
 
     private static EventMetadata Metadata() => new(Guid.CreateVersion7(), Moment, "munich", null);
 
@@ -117,7 +143,7 @@ public class LostStreamInsertRetryTests
     {
         using var host = BuildHost(services => services
             .AddSingleton(script)
-            .AddSingleton<IRtspGateway, AcceptingGateway>()
+            .AddSingleton<IRtspGateway>(script.Gateway)
             .AddSingleton<IClock, FixedClock>()
             .AddScoped<IStreamRepository, LosingRepository>()
             .AddScoped<
@@ -126,6 +152,10 @@ public class LostStreamInsertRetryTests
             .AddScoped<
                 ICommandHandler<RepointStreamCommand, Result<Option<StreamIdentifier>, RepointStreamError>>,
                 RepointStreamCommandHandler>()
+            .AddScoped<
+                ICommandHandler<ProvisionStreamCommand, Result<StreamIdentifier, ProvisionStreamError>>,
+                ProvisionStreamCommandHandler>()
+            .AddScoped<CameraRegisteredIntegrationEventHandler>()
             .AddScoped<CameraRetiredIntegrationEventHandler>()
             .AddScoped<CameraAddressChangedIntegrationEventHandler>());
         await host.StartAsync();
@@ -191,7 +221,7 @@ public class LostStreamInsertRetryTests
     public sealed class Script
     {
         public Script() =>
-            Registered = StreamAggregate.Provision(
+            Existing = StreamAggregate.Provision(
                 FabIdentifier.From("munich"),
                 Camera,
                 StreamSourceUrl.From(RegisteredUrl),
@@ -200,13 +230,15 @@ public class LostStreamInsertRetryTests
 
         public CameraIdentifier Camera { get; } = CameraIdentifier.From(Guid.CreateVersion7());
 
-        public StreamAggregate Registered { get; }
+        public StreamAggregate Existing { get; }
+
+        public AcceptingGateway Gateway { get; } = new();
 
         public int Repositories { get; set; }
     }
 
     /// <summary>
-    /// The first scope finds no stream and loses its insert to the registration; the next scope finds that row.
+    /// The first scope finds no stream and loses its insert; the next scope finds the row that won.
     /// </summary>
     public sealed class LosingRepository : IStreamRepository
     {
@@ -223,7 +255,7 @@ public class LostStreamInsertRetryTests
         public Task<Option<StreamAggregate>> GetByCameraAsync(CameraIdentifier camera, CancellationToken cancellationToken) =>
             Task.FromResult(losesTheInsert
                 ? Option<StreamAggregate>.None
-                : Option<StreamAggregate>.Some(script.Registered));
+                : Option<StreamAggregate>.Some(script.Existing));
 
         public void Add(StreamAggregate stream) => losesTheInsert.ShouldBeTrue("the row exists by now");
 
@@ -237,7 +269,7 @@ public class LostStreamInsertRetryTests
             throw new NotSupportedException();
 
         public Task<bool> IsUnchangedSinceLoadAsync(StreamAggregate stream, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult(true);
 
         public Task<StreamState> ReadCommittedStateAsync(StreamIdentifier stream, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -245,13 +277,18 @@ public class LostStreamInsertRetryTests
 
     public sealed class AcceptingGateway : IRtspGateway
     {
+        public List<string> Added { get; } = [];
+
         public Task RemovePathAsync(MediaMtxPath path, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task RepointPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
-        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task<PathRegistration> AddPathAsync(MediaMtxPath path, string rtspSourceUrl, CancellationToken cancellationToken)
+        {
+            Added.Add(rtspSourceUrl);
+            return Task.FromResult(PathRegistration.Created);
+        }
 
         public Task<IReadOnlyDictionary<MediaMtxPath, RtspPathHealth>> GetAllPathsHealthAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
