@@ -1,16 +1,16 @@
 # Spec 537: Events older than 90 days are archived, then removed
 
-**Status**: Draft, phase 1. The owner answered the four open questions on 2026-12-28 (see *Decisions*).
+**Status**: Phase 1 approved by the owner on 2026-12-28. Two points changed while planning (see *Changed in phase 2*).
 **Issue**: [#3732](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3732)
 **Lane**: supervised. **Phase 4a colour**: red (new behaviour).
-**Governing decisions**: constitution §I, §Data Retention; ADR-0067, 0073, 0101, 0153, 0155, 0207; specs 006, 009.
+**Governing decisions**: constitution §I, §Data Retention; ADR-0209 (Proposed), 0073, 0101, 0153, 0155, 0185, 0207; specs 006, 009.
 **Latency budget**: the event → overlay state leg (200 ms) must not get slower. The job locks the table ingest writes to.
 
 ## Problem
 
 The constitution keeps the event log "90 days hot in Postgres, then archived". Nothing archives or removes a stored
-event, so `events` grows without limit. Spec 006 NFR-004 sizes it at up to about 85 GB per fab and month at the target
-rate, plus indexes. Spec 006 deferred the job to spec 007, which became Automation.
+event, so `events` grows without limit. At the target rate that is about 1.6 TB per fab and month with indexes
+(measured, see `plan.md` §2; spec 006 NFR-004 says 85 GB, which cannot be right). Spec 006 deferred the job to spec 007, which became Automation.
 
 ## What is already there
 
@@ -38,10 +38,11 @@ Scenario: A month past its retention is archived and removed
   And the month is gone from Postgres
   And the audit trail names the fab, the month, the number of events and the archive location
 
-Scenario: A month still inside its retention is left alone
+Scenario: A month still inside its retention stays in Postgres
   Given fab munich has events in a month that ended 89 days ago
   When the retention run happens
-  Then that month is still in Postgres and nothing was archived
+  Then every event of that month is still in Postgres
+  And only its days older than 90 days have been archived
 
 Scenario: The archive store is unreachable
   Given a month past its retention, and an archive store that does not answer
@@ -82,7 +83,8 @@ Scenario: A removed event is delivered again
 
 - **FR-001** A daily run finds, per fab, each month whose end lies further back than the retention period plus the 5
   minutes ingest accepts ahead of time. It also runs at startup, so a restart catches up.
-- **FR-002** Such a month is archived first and removed second. It is removed only after the archive has been shown to
+- **FR-002** Such a month is archived first and removed second. Its days may be archived one by one as each passes
+  its retention. The month is removed only after the archive has been shown to
   hold every event of the month.
 - **FR-003** The archive keeps every stored field of an event, including its payload, so the event can be read without
   Postgres.
@@ -120,6 +122,13 @@ The owner decided on 2026-12-28:
 - **D4, refused events:** `dead_letters` gets an issue of its own,
   [#3733](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3733).
 
+## Changed in phase 2
+
+- **A month is archived day by day**, each day as it turns 90 days old, instead of all at once when the month ends.
+  It is still removed as a whole. The second scenario and FR-002 were adjusted.
+- **The size was corrected** from 85 GB to about 1.6 TB per fab and month. D3 was decided on the old figure: whole
+  months keep up to one month more than single days would, which is up to 1.6 TB per fab at the target rate.
+
 ## Out of scope
 
 - Reading archived events in the console, and restoring them into Postgres.
@@ -137,5 +146,3 @@ The owner decided on 2026-12-28:
 ## Assumptions
 
 - One EventIngestion instance runs at a time (ADR-0153), so two runs never overlap.
-- The plan settles how a month near 85 GB is archived without holding one database transaction open for hours, and
-  whether the archiver is shared with AuditObservability or written again.
