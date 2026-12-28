@@ -6,7 +6,15 @@ import { expect, type Page } from '@playwright/test';
 // names its granular `sse.*` write scopes explicitly — there is no bundle
 // grandfathering them anymore (ServiceDefaults RequireScopeExtensions).
 export async function signInAsOperator(page: Page): Promise<void> {
-  await page.goto('/');
+  await signInAsOperatorFrom(page, '/');
+
+  // Back in the app, authenticated — the shell renders (opens on Cameras).
+  await expect(page.getByRole('heading', { name: 'Cameras', exact: true })).toBeVisible();
+}
+
+/** Opens `path` signed out and signs in from there, without waiting for a particular page. */
+export async function signInAsOperatorFrom(page: Page, path: string): Promise<void> {
+  await page.goto(path);
 
   // Unauthenticated: the management shell shows the sign-in screen.
   await page.getByRole('button', { name: /sign in/i }).click();
@@ -15,7 +23,4 @@ export async function signInAsOperator(page: Page): Promise<void> {
   await page.locator('#username').fill('operator');
   await page.locator('#password').fill('Cobalt-Meadow-Ripple-24');
   await page.locator('#kc-login').click();
-
-  // Back in the app, authenticated — the shell renders (opens on Cameras).
-  await expect(page.getByRole('heading', { name: 'Cameras', exact: true })).toBeVisible();
 }
