@@ -296,6 +296,9 @@ ready" and "fragile prototype" so it must ship in v1.
   lazily on first insert per month). Indexes:
   ``UNIQUE (fabId, eventId)``, ``(fabId, source, deviceId,
   occurredAt DESC)``, ``(fabId, ingestedAt DESC)``.
+  *(Amended 2026-12-28, owner decision, #3316:* the unique index cannot
+  be built. Postgres requires the partition key ``ingestedAt`` in it, so
+  it rejects no duplicate. See NFR-006.*)*
 - **FR-013** Partitioning is set up; the archive-then-DROP job is
   **out of scope** for spec 006 and deferred to spec 007. The 30-
   day retention contract is documented but enforced manually in
@@ -394,6 +397,11 @@ ready" and "fragile prototype" so it must ship in v1.
   constraint makes the whole ingress idempotent. A device may
   re-publish the same ``eventId`` after a network blip without
   duplicating downstream effects.
+  *(Amended 2026-12-28, owner decision, #3316:* this holds within one
+  process, by a check before the insert; no database constraint backs
+  it. Two processes writing at once could store and announce an event
+  twice. That is accepted while EventIngestion runs as one instance
+  (ADR-0153).*)*
 
 ## Out of Scope (deferred or rejected)
 
