@@ -14,7 +14,7 @@ namespace SmartSentinelEye.Integration.Tests.Messaging;
 [Collection(AspireCollection.Name)]
 public class DeadLetterDepthReadinessTests(AspireFixture aspire)
 {
-    private const string DeadLetterQueue = "wolverine-dead-letter-queue";
+    private const string DeadLetterQueue = DeadLetterQueueProbe.QueueName;
 
     [Fact]
     public async Task A_message_on_the_dead_letter_queue_degrades_readiness_and_purging_it_restores_healthy()
@@ -24,7 +24,10 @@ public class DeadLetterDepthReadinessTests(AspireFixture aspire)
 
         try
         {
-            (await ReadinessAsync(cancellationToken)).ShouldBe("Healthy", "the queue must be empty before the probe");
+            var leftOver = await DeadLetterQueueProbe.ReadAsync(broker, cancellationToken);
+            (await ReadinessAsync(cancellationToken)).ShouldBe(
+                "Healthy",
+                $"the queue must be empty before the probe, but holds: {string.Join(", ", leftOver.Select(letter => letter.Type))}");
 
             var publish = new JsonObject
             {
