@@ -1,7 +1,7 @@
 # ADR-0114: A Rule's Fab Is Inferred for Single-Fab Operators
 
-**Status:** **Accepted** (amended 2026-08-05 — scope extended to the
-SystemVariables endpoints, see below)
+**Status:** **Accepted** (amended 2026-08-05 and 2026-12-28 — scope extended
+to four more contexts, see the amendments below)
 **Date:** 2026-08-03
 **Supersedes:** —
 **Superseded by:** —
@@ -150,3 +150,38 @@ endpoints including the non-mutating snapshot read.
 **Still not a general licence.** A third context wanting inference is a third
 decision. The list of endpoints this covers is exhaustive and is stated in the
 Consequences above.
+
+## Amendment (2026-12-28): scope extended to CameraCatalog, LayoutComposition and EventIngestion
+
+The decision is unchanged. Only its scope widens, and this time the record
+follows the code: specs 015, 017 and 018 fab-scoped these three contexts and
+resolved the fab with the same `FabResolution`, without the new decision this
+ADR asks for. Issue #3339 found the gap.
+
+**Where a write infers the fab.** This list is exhaustive and replaces the one
+in the Consequences above:
+
+| Context | Writes |
+|---|---|
+| Automation | create, publish and archive a rule |
+| SystemVariables | define, set and archive a variable |
+| CameraCatalog | register and retire a camera |
+| LayoutComposition | create a layout draft, create a wall |
+| EventIngestion | ingest an event by hand; register and retire an event type; declare, change and undeclare a source mode; register a webhook integration |
+
+**Why these three.** The reason given for SystemVariables holds for each: an
+operator who is never asked which fab a rule belongs to, but is asked for a
+camera or a wall, would be meeting two rules for one concept. The decision
+table is the same everywhere, so a multi-fab caller who names no fab is refused
+in all five contexts, with that context's own `*_FAB_REQUIRED` code.
+
+**What is not inference.** A list or read without `fabId` spans every fab the
+caller holds, and a write to an existing layout, wall or webhook integration is
+looked up within those fabs. Neither chooses a fab, so neither needs this ADR.
+
+**What still names its fab.** Identity's enrolment, registration and revocation
+of kiosks and devices, the rotation of a webhook client, and the audit export
+keep requiring the fab.
+
+**Still not a general licence.** A sixth context wanting inference on a write is
+a new decision, to be recorded here before the endpoint ships.

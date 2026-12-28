@@ -20,11 +20,11 @@ namespace SmartSentinelEye.ServiceDefaults.Authorization;
 ///
 /// <para>
 /// Callers state the fab per request — with one recorded exception.
-/// Automation's rule endpoints infer it when the operator belongs to
-/// exactly one fab, and refuse a multi-fab operator who names none
-/// (ADR-0114). That is scoped to those endpoints; everywhere else an
-/// explicit <c>fabId</c> is required, and extending inference is a new
-/// decision rather than an application of that one.
+/// The writes ADR-0114 lists infer it when the operator belongs to
+/// exactly one fab, and refuse a multi-fab operator who names none.
+/// Every other write requires an explicit <c>fabId</c> or looks its
+/// target up within the caller's fabs, and extending inference is a
+/// new decision rather than an application of that one.
 /// </para>
 ///
 /// <para>
