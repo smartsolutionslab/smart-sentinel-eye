@@ -27,7 +27,7 @@ public sealed class ChangeEventSourceModeBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(RowA);
         WirePin.AssertEquivalent(
-            JsonDocument.Parse(RowA).RootElement,
+            JsonElement.Parse(RowA),
             rowB,
             WireRulesReader.Read("EventIngestion/ChangeEventSourceModeBody.wire.json"));
     }

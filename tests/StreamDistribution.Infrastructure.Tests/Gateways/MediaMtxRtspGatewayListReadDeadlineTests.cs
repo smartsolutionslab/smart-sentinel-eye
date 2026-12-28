@@ -126,7 +126,7 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
         var read = ReadAsync(gateway, "health", caller.Token);
         await secondPageRequested.Task.WaitAsync(RealTimeBound);
-        await Task.WhenAny(read, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        await Task.WhenAny(read, Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken));
         var stillPending = !read.IsCompleted;
         await caller.CancelAsync();
         await Record.ExceptionAsync(() => read);
@@ -143,7 +143,7 @@ public class MediaMtxRtspGatewayListReadDeadlineTests
 
     private static async Task<Exception> EndedWithFailureAsync(Task<int> read)
     {
-        await Task.WhenAny(read, Task.Delay(RealTimeBound));
+        await Task.WhenAny(read, Task.Delay(RealTimeBound, TestContext.Current.CancellationToken));
         read.IsCompleted.ShouldBeTrue(
             "the read was still running after the clock reached the five-second deadline");
         var failure = await Record.ExceptionAsync(() => read);

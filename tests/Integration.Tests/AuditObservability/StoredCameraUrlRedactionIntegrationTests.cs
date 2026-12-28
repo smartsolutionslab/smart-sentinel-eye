@@ -89,7 +89,7 @@ public class StoredCameraUrlRedactionIntegrationTests(AspireFixture aspire)
         await RunAsync(apply: true);
 
         var registeredRow = await ReadAsync(registered.AuditIdentifier);
-        var registeredJson = JsonDocument.Parse(registeredRow.Payload).RootElement;
+        var registeredJson = JsonElement.Parse(registeredRow.Payload);
         registeredJson.GetProperty("Url").GetString().ShouldBe("rtsp://cam-a.test:8554");
         registeredJson.GetProperty("Name").GetString().ShouldBe("north-gate", "no other member changes");
         registeredRow.Payload.ShouldNotContain(secret);
@@ -99,7 +99,7 @@ public class StoredCameraUrlRedactionIntegrationTests(AspireFixture aspire)
             "payload_size_bytes stays on the serialiser's basis, escaping included");
 
         var changedRow = await ReadAsync(changed.AuditIdentifier);
-        var changedJson = JsonDocument.Parse(changedRow.Payload).RootElement;
+        var changedJson = JsonElement.Parse(changedRow.Payload);
         changedJson.GetProperty("PreviousUrl").GetString().ShouldBe("rtsp://cam-b.test");
         changedJson.GetProperty("Url").GetString().ShouldBe("rtsp://cam-c.test");
         changedJson.TryGetProperty("DetailChanged", out _).ShouldBeFalse("the rewrite adds no member");
@@ -172,7 +172,7 @@ public class StoredCameraUrlRedactionIntegrationTests(AspireFixture aspire)
         var row = await ReadAsync(seeded.AuditIdentifier);
         row.Version.ShouldBe(2);
         row.Payload.ShouldNotContain(secret);
-        JsonDocument.Parse(row.Payload).RootElement.GetProperty("Url").GetString().ShouldBe("rtsp://cam-a.test");
+        JsonElement.Parse(row.Payload).GetProperty("Url").GetString().ShouldBe("rtsp://cam-a.test");
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class StoredCameraUrlRedactionIntegrationTests(AspireFixture aspire)
 
         foreach (var seed in seeds)
         {
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO audit_events (
                     audit_id, occurred_at, received_at, fab_id, event_kind,
                     resource_kind, resource_identifier, actor_identifier,
@@ -273,7 +273,7 @@ public class StoredCameraUrlRedactionIntegrationTests(AspireFixture aspire)
     {
         await using var context = await aspire.CreateAuditObservabilityDbContextAsync();
 
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             SELECT compress_chunk(format('%I.%I', chunk_schema, chunk_name)::regclass, if_not_compressed => true)
             FROM timescaledb_information.chunks
             WHERE hypertable_name = 'audit_events'

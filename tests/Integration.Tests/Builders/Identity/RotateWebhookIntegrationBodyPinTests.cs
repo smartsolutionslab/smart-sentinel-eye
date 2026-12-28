@@ -27,7 +27,7 @@ public sealed class RotateWebhookIntegrationBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(RowA);
         WirePin.AssertEquivalent(
-            JsonDocument.Parse(RowA).RootElement,
+            JsonElement.Parse(RowA),
             rowB,
             WireRulesReader.Read("Identity/RotateWebhookIntegrationBody.wire.json"));
     }

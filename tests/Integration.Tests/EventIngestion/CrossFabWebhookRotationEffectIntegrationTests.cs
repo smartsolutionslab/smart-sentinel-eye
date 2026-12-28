@@ -40,7 +40,7 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
 {
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string OperatorPassword = SeededCredentials.OpDresden;
-    private static readonly JsonElement Payload = JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+    private static readonly JsonElement Payload = JsonElement.Parse("""{"severity":"high"}""");
 
     /// <summary>
     /// AS-5 — the takeover. A munich-scoped first rotation naming an

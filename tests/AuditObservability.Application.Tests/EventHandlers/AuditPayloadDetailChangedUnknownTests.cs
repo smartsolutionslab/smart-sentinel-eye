@@ -46,7 +46,7 @@ public class AuditPayloadDetailChangedUnknownTests
     }
 
     private static JsonElement Stored(InMemoryAuditEventRepository repo) =>
-        JsonDocument.Parse(repo.Committed[0].Payload.Content.Value).RootElement;
+        JsonElement.Parse(repo.Committed[0].Payload.Content.Value);
 
     [Fact]
     public async Task A_host_move_hidden_behind_the_placeholder_reports_the_detail_change_as_unknown()
@@ -59,7 +59,7 @@ public class AuditPayloadDetailChangedUnknownTests
         json.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         raw.ShouldContain("\"DetailChanged\":null", Case.Insensitive);
-        var mapped = JsonDocument.Parse(repo.Committed[0].ToAuditRowDto().Payload).RootElement;
+        var mapped = JsonElement.Parse(repo.Committed[0].ToAuditRowDto().Payload);
         mapped.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 

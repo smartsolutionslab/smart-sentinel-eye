@@ -576,7 +576,7 @@ public class ParseFailureRecorderAdversarialTests
     {
         private readonly Lock gate = new();
         private readonly List<DeadLetter> saved = [];
-        private readonly Dictionary<string, int> attemptsByTopic = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> attemptsByTopic = [with(StringComparer.Ordinal)];
         private int attempts;
         private int opened;
         private int adds;

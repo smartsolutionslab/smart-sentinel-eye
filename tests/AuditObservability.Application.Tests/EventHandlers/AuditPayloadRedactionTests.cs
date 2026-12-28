@@ -223,7 +223,7 @@ public class AuditPayloadRedactionTests
         var dto = repo.Committed[0].ToAuditRowDto();
 
         dto.Payload.ShouldNotContain(Marker);
-        JsonDocument.Parse(dto.Payload).RootElement.GetProperty("Url").GetString().ShouldBe("rtsp://cam");
+        JsonElement.Parse(dto.Payload).GetProperty("Url").GetString().ShouldBe("rtsp://cam");
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public class AuditPayloadRedactionTests
         var dto = repo.Committed[0].ToAuditRowDto();
 
         dto.Payload.ShouldNotContain(Marker);
-        JsonDocument.Parse(dto.Payload).RootElement.GetProperty("DetailChanged").GetBoolean().ShouldBeTrue();
+        JsonElement.Parse(dto.Payload).GetProperty("DetailChanged").GetBoolean().ShouldBeTrue();
     }
 
     private sealed record StoredRow(string Raw, JsonElement Json, int Size)
@@ -248,7 +248,7 @@ public class AuditPayloadRedactionTests
             repo.Committed.Count.ShouldBe(1);
             var payload = repo.Committed[0].Payload;
             var raw = payload.Content.Value;
-            return new StoredRow(raw, JsonDocument.Parse(raw).RootElement.Clone(), payload.Size.Value);
+            return new StoredRow(raw, JsonElement.Parse(raw), payload.Size.Value);
         }
     }
 }

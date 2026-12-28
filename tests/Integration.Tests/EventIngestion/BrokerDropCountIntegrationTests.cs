@@ -42,7 +42,7 @@ public class BrokerDropCountIntegrationTests(AspireFixture aspire)
 
         (await client.ConnectAsync(options)).ResultCode.ShouldBe(MqttClientConnectResultCode.Success);
         await client.SubscribeAsync(DroppedTopic, MqttQualityOfServiceLevel.AtLeastOnce);
-        var first = await Task.WhenAny(heard.Task, Task.Delay(Deadline));
+        var first = await Task.WhenAny(heard.Task, Task.Delay(Deadline, TestContext.Current.CancellationToken));
         await client.DisconnectAsync();
 
         first.ShouldBe(heard.Task, "the broker never sent its counter, so acl.txt does not grant it");

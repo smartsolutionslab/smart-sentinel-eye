@@ -79,7 +79,7 @@ public sealed class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspir
         var layoutIdentifier = await CreateDraftAsync(layouts, camera);
         await using var context = await aspire.CreateLayoutCompositionDbContextAsync();
 
-        var refused = await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+        var refused = await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlAsync(
             $"UPDATE layout_revisions SET grid_rows = 65536, grid_cols = 65536 WHERE layout_id = {layoutIdentifier}"));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
@@ -94,7 +94,7 @@ public sealed class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspir
         var layoutIdentifier = await CreateDraftAsync(layouts, camera);
         await using var context = await aspire.CreateLayoutCompositionDbContextAsync();
 
-        var refused = await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+        var refused = await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlAsync(
             $"""
             UPDATE layout_revision_tiles SET row_span = 0
             WHERE revision_id IN (SELECT revision_id FROM layout_revisions WHERE layout_id = {layoutIdentifier})
@@ -111,7 +111,7 @@ public sealed class OverflowingGridIsRefusedIntegrationTests(AspireFixture aspir
         var layoutIdentifier = await CreateDraftAsync(layouts, camera);
         (await LayoutRequests.PostAsync(layouts, layoutIdentifier, "revisions/1/archive")).EnsureSuccessStatusCode();
         await using var context = await aspire.CreateLayoutCompositionDbContextAsync();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE layout_revisions SET grid_rows = 65536, grid_cols = 65536 WHERE layout_id = {layoutIdentifier}");
 
         var refused = await LayoutRequests.PostAsync(layouts, layoutIdentifier, "draft");

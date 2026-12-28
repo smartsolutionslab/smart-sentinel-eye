@@ -668,7 +668,7 @@ public sealed class OverlayRevisionLifecycleIntegrationTests(AspireFixture aspir
             var rows = page.GetProperty("rows");
             foreach (var row in rows.EnumerateArray())
             {
-                var candidate = JsonDocument.Parse(row.GetProperty("payload").GetString()!).RootElement;
+                var candidate = JsonElement.Parse(row.GetProperty("payload").GetString()!);
                 var candidateElements = candidate.GetProperty("Elements");
                 if (candidateElements.GetArrayLength() > 0
                     && candidateElements[0].GetProperty("Kind").GetString() == firstElementKind)

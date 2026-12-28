@@ -31,7 +31,7 @@ public class AuditPayloadDetailChangedBracketTailAdversarialFindingTests
         string expectedPrevious,
         string expectedUrl)
     {
-        var payload = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement;
+        var payload = JsonElement.Parse(await StoredPayload(previous, url));
 
         payload.GetProperty("PreviousUrl").GetString().ShouldBe(expectedPrevious);
         payload.GetProperty("Url").GetString().ShouldBe(expectedUrl);

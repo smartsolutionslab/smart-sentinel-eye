@@ -48,7 +48,7 @@ public class ManualIngestRefusesRevokedWebhookCallerIntegrationTests(AspireFixtu
     private const string JwtScope = "openid sse.events.write";
 
     private static readonly JsonElement Payload =
-        JsonDocument.Parse("""{"note":"spec 336 manual-ingest revocation check"}""").RootElement;
+        JsonElement.Parse("""{"note":"spec 336 manual-ingest revocation check"}""");
 
     [Fact]
     public async Task A_revoked_webhook_integrations_token_is_refused_by_manual_ingest_too()

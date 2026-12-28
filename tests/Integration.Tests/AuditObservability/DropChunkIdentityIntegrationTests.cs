@@ -198,7 +198,7 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
     {
         var auditId = Guid.CreateVersion7();
         var emptyJson = "{}";
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO audit_events (
                 audit_id, occurred_at, received_at, fab_id, event_kind,
                 resource_kind, resource_identifier, actor_identifier,
@@ -251,7 +251,7 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
         await using var context =
             await aspire.CreateAuditObservabilityDbContextAsync();
 
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             SELECT compress_chunk(format('%I.%I', chunk_schema, chunk_name)::regclass, if_not_compressed => true)
             FROM timescaledb_information.chunks
             WHERE hypertable_name = 'audit_events'

@@ -81,6 +81,6 @@ public class AuditPayloadPreviousVersionAdversarialTests
         await handler.Handle(message, CancellationToken.None);
 
         var raw = repository.Committed.ShouldHaveSingleItem().Payload.Content.Value;
-        return JsonDocument.Parse(raw).RootElement.Clone();
+        return JsonElement.Parse(raw);
     }
 }

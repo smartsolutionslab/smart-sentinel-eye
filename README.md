@@ -49,7 +49,7 @@ and see the live WebRTC frame with the bound overlay composited on top.
 | Layer | Choice |
 |---|---|
 | Frontend | React + TypeScript + Vite; four apps over a shared package (ADR-0074, ADR-0107) |
-| Backend | .NET 10 + ASP.NET Core + **.NET Aspire** |
+| Backend | .NET 11 + ASP.NET Core + **.NET Aspire** |
 | Persistence | PostgreSQL. Marten is permitted but unused (ADR-0130) |
 | Object store | Azure Blob Storage (Azurite emulator, ADR-0155) |
 | Messaging | RabbitMQ (integration events, ADR-0040) |
@@ -63,7 +63,7 @@ and see the live WebRTC frame with the bound overlay composited on top.
 
 ## Quickstart — register your first camera
 
-Prerequisites: .NET 10 SDK, Docker Desktop running, Node 20+, pnpm, and
+Prerequisites: .NET 11 SDK, Docker Desktop running, Node 20+, pnpm, and
 **PowerShell 7** (`pwsh`) — the scripts under `scripts/` declare it and refuse
 to run under Windows PowerShell 5.1, which ships by default on Windows.
 

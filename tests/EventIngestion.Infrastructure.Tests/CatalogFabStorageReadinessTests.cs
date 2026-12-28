@@ -43,7 +43,7 @@ public class CatalogFabStorageReadinessTests
     [Fact]
     public async Task Re_reads_before_answering_that_a_fab_is_not_ready()
     {
-        HashSet<string> catalog = new(StringComparer.Ordinal) { "munich" };
+        HashSet<string> catalog = [with(StringComparer.Ordinal), "munich"];
         (var readiness, var reads) = Readiness(catalog);
 
         (await readiness.IsReadyAsync(Berlin, CancellationToken.None)).ShouldBeFalse();

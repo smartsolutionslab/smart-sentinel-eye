@@ -86,7 +86,7 @@ public class AuditPayloadRedactionAdversarialTests
 
         await Build(repo).Handle(message, default);
 
-        JsonDocument.Parse(repo.Committed[0].Payload.Content.Value).RootElement
+        JsonElement.Parse(repo.Committed[0].Payload.Content.Value)
             .GetProperty("Name").GetString().ShouldBe(name);
     }
 

@@ -47,7 +47,7 @@ public class MediaMtxRtspGatewayWireSchemeTests
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
-            SourceSent = JsonDocument.Parse(body).RootElement.GetProperty("source").GetString();
+            SourceSent = JsonElement.Parse(body).GetProperty("source").GetString();
 
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
         }

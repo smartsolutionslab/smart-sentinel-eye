@@ -313,7 +313,7 @@ public class CameraUrlZoneDelimiterFuzzAdversarialTests
     internal static List<string> Generate(string generator, int seed)
     {
         var random = new Random(seed);
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
 
         for (var attempt = 0; attempt < InputsPerGenerator; attempt++)
         {

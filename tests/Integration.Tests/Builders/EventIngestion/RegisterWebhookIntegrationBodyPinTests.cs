@@ -35,7 +35,7 @@ public sealed class RegisterWebhookIntegrationBodyPinTests
             .Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(RowA);
-        WirePin.AssertEquivalent(JsonDocument.Parse(RowA).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(RowA), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]

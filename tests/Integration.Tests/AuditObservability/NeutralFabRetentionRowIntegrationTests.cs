@@ -250,7 +250,7 @@ public class NeutralFabRetentionRowIntegrationTests(AspireFixture aspire, ITestO
         await using var context = await aspire.CreateAuditObservabilityDbContextAsync();
 
         var emptyJson = "{}";
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO audit_events (
                 audit_id, occurred_at, received_at, fab_id, event_kind,
                 resource_kind, resource_identifier, actor_identifier,
@@ -352,7 +352,7 @@ public class NeutralFabRetentionRowIntegrationTests(AspireFixture aspire, ITestO
     /// reads the <c>payload::text</c> database column directly.
     /// </summary>
     private static JsonElement ParsePayload(JsonElement row) =>
-        JsonDocument.Parse(row.GetProperty("payload").GetString()!).RootElement;
+        JsonElement.Parse(row.GetProperty("payload").GetString()!);
 
     private sealed record Arrangement(JsonElement Announcement, JsonElement FabCarryingRow);
 }

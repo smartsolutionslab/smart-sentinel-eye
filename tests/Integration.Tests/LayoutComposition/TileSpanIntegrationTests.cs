@@ -142,7 +142,7 @@ public sealed class TileSpanIntegrationTests(AspireFixture aspire) : IAsyncLifet
         // with no options (IntegrationEventAuditHandler.AuditAsync) -- PascalCase, unlike the
         // live HTTP API's camelCase (ASP.NET default), confirmed by the established convention
         // in UnresolvedFabAuditRowIntegrationTests.ParsePayload(row).GetProperty("ToState").
-        var payload = JsonDocument.Parse(row.GetProperty("payload").GetString()!).RootElement;
+        var payload = JsonElement.Parse(row.GetProperty("payload").GetString()!);
         var hero = payload.GetProperty("Tiles").EnumerateArray().Single(
             tile => tile.GetProperty("Row").GetInt32() == 0 && tile.GetProperty("Col").GetInt32() == 0);
         hero.GetProperty("RowSpan").GetInt32().ShouldBe(2);

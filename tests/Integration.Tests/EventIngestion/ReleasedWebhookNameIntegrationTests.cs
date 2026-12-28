@@ -119,7 +119,7 @@ public class ReleasedWebhookNameIntegrationTests(AspireFixture aspire)
 
     private async Task<HttpStatusCode> DeliverAsync(string name, string bearer)
     {
-        var payload = JsonDocument.Parse("""{"severity":"high"}""").RootElement;
+        var payload = JsonElement.Parse("""{"severity":"high"}""");
         using HttpRequestMessage request = new(HttpMethod.Post, $"/events/webhook/{name}?fabId={Fab}")
         {
             Content = JsonContent.Create(new IngestWebhookEventBodyBuilder().WithPayload(payload).Build()),

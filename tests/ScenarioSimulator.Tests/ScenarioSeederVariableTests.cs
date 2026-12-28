@@ -357,7 +357,7 @@ public sealed class ScenarioSeederVariableTests
     private sealed class RecordingVariablesHandler(IReadOnlyDictionary<string, string>? preExisting = null) : HttpMessageHandler
     {
         private readonly Dictionary<string, string> known =
-            preExisting is null ? new Dictionary<string, string>(StringComparer.Ordinal) : new Dictionary<string, string>(preExisting, StringComparer.Ordinal);
+            preExisting is null ? [with(StringComparer.Ordinal)] : new Dictionary<string, string>(preExisting, StringComparer.Ordinal);
 
         public List<VariableCreateCall> Creates { get; } = [];
 

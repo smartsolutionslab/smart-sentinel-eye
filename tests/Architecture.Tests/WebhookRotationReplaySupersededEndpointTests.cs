@@ -139,7 +139,7 @@ public class WebhookRotationReplaySupersededEndpointTests
         var response = await RotateAsync(host, ifMatch: "\"3\"");
 
         response.Status.ShouldBe(200);
-        var answered = JsonDocument.Parse(response.Body).RootElement.GetProperty("version").GetInt32();
+        var answered = JsonElement.Parse(response.Body).GetProperty("version").GetInt32();
         host.IdempotencyStore.Verify(
             store => store.CompleteAsync(
                 It.Is<IdempotencyClaim>(claim => claim.Scope.Key.Value == "key-454"),
@@ -169,7 +169,7 @@ public class WebhookRotationReplaySupersededEndpointTests
     }
 
     private static string? TitleOf(IdentityEndpointHost.HostResponse response) =>
-        JsonDocument.Parse(response.Body).RootElement.GetProperty("title").GetString();
+        JsonElement.Parse(response.Body).GetProperty("title").GetString();
 
     private static Task<IdentityEndpointHost.HostResponse> RotateAsync(
         IdentityEndpointHost host, string ifMatch = "\"3\"") =>

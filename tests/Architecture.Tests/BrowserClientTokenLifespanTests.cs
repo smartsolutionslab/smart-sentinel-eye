@@ -58,6 +58,6 @@ public class BrowserClientTokenLifespanTests
         var path = Path.Combine(root.FullName, "src", "AppHost", "Realms", "smart-sentinel-eye-realm.json");
 
         // The file carries a byte-order mark, which the JSON reader rejects.
-        return JsonDocument.Parse(File.ReadAllText(path).TrimStart('\uFEFF')).RootElement;
+        return JsonElement.Parse(File.ReadAllText(path).TrimStart('\uFEFF'));
     }
 }

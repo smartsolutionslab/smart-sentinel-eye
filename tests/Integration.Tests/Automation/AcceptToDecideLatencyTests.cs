@@ -302,7 +302,7 @@ public sealed class AcceptToDecideLatencyTests(AspireFixture aspire, ITestOutput
         output.WriteLine(
             $"warmed up over {warmup + 1} events on {warmVariable} — one readiness event, then {warmup}");
 
-        HashSet<string> expectedValues = new(StringComparer.Ordinal);
+        HashSet<string> expectedValues = [with(StringComparer.Ordinal)];
         for (var index = 0; index < measured; index++)
         {
             expectedValues.Add(ExpectedValue(index));

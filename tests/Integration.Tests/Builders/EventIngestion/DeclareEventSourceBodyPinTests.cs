@@ -29,7 +29,7 @@ public sealed class DeclareEventSourceBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(RowA);
         WirePin.AssertEquivalent(
-            JsonDocument.Parse(RowA).RootElement,
+            JsonElement.Parse(RowA),
             rowB,
             WireRulesReader.Read("EventIngestion/DeclareEventSourceBody.wire.json"));
     }

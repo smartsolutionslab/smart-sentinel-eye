@@ -76,7 +76,7 @@ public class MqttPublishGrantTests
     /// </summary>
     private static HashSet<string> AclWriteGrantedUsers()
     {
-        HashSet<string> users = new(StringComparer.Ordinal);
+        HashSet<string> users = [with(StringComparer.Ordinal)];
         string? currentUser = null;
 
         foreach (var rawLine in File.ReadAllLines(AclPath()))

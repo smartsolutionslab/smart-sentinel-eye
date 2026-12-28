@@ -46,7 +46,7 @@ public class AuditPayloadDetailChangedZoneTests
     }
 
     private static JsonElement Stored(InMemoryAuditEventRepository repo) =>
-        JsonDocument.Parse(repo.Committed[0].Payload.Content.Value).RootElement;
+        JsonElement.Parse(repo.Committed[0].Payload.Content.Value);
 
     [Fact]
     public async Task Two_link_local_addresses_that_differ_only_in_their_zone_report_the_detail_change_as_unknown()
@@ -60,7 +60,7 @@ public class AuditPayloadDetailChangedZoneTests
         json.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         raw.ShouldContain("\"DetailChanged\":null", Case.Insensitive);
         raw.ShouldNotContain("eth", Case.Insensitive);
-        var mapped = JsonDocument.Parse(repo.Committed[0].ToAuditRowDto().Payload).RootElement;
+        var mapped = JsonElement.Parse(repo.Committed[0].ToAuditRowDto().Payload);
         mapped.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 

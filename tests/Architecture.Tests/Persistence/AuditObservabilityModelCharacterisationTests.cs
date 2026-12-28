@@ -176,7 +176,7 @@ public class AuditObservabilityModelCharacterisationTests
         + $"on delete {foreignKey.DeleteBehavior}";
 
     private static string Describe(IIndex index) =>
-        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Select(property => Column(property)))})"
+        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Cast<IProperty>().Select(property => Column(property)))})"
         + (index.IsUnique ? " unique" : string.Empty)
         + (index.GetAreNullsDistinct() == false ? " nulls not distinct" : string.Empty)
         + (index.GetFilter() is { } filter ? $" where {filter}" : string.Empty);

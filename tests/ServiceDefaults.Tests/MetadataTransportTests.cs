@@ -58,7 +58,7 @@ public class MetadataTransportTests
             withRevocationCredentials: true);
 
         var exception = Should.Throw<Exception>(
-            () => provider.GetRequiredService<IStartupValidator>().Validate());
+            () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
 
         // Not asserted as a specific exception type (plan §3.2): in the pinned
         // JwtBearer 10.0.12, JwtBearerPostConfigureOptions throws its own
@@ -94,7 +94,7 @@ public class MetadataTransportTests
         using var provider = builder.Services.BuildServiceProvider();
 
         var exception = Should.Throw<OptionsValidationException>(
-            () => provider.GetRequiredService<IStartupValidator>().Validate(),
+            () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken),
             $"a later Configure<JwtBearerOptions> flipping the flag back to false must still fail "
             + $"startup outside Development ('{environmentName}' here) — the policy is derived from "
             + "the environment, not whatever the last Configure delegate left behind (spec 340 FR-003).");
@@ -116,7 +116,7 @@ public class MetadataTransportTests
             withRevocationCredentials: true);
 
         Should.NotThrow(
-            () => provider.GetRequiredService<IStartupValidator>().Validate(),
+            () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken),
             "Aspire wires Keycloak over plain HTTP by design in Development; this must stay "
             + "byte-for-byte unchanged (spec 340 FR-007).");
 

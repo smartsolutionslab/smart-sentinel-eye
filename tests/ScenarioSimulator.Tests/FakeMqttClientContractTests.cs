@@ -129,7 +129,7 @@ public class FakeMqttClientContractTests
         client.GateConnect();
 
         var connecting = client.ConnectAsync(new MqttClientOptions());
-        var first = await Task.WhenAny(connecting, Task.Delay(TimeSpan.FromSeconds(5)));
+        var first = await Task.WhenAny(connecting, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         first.ShouldBe(
             connecting,

@@ -186,7 +186,7 @@ public sealed class CatalogFabStorageReadiness : IFabStorageReadiness, IDisposab
         DbDataReader reader,
         CancellationToken cancellationToken)
     {
-        HashSet<string> fabs = new(StringComparer.Ordinal);
+        HashSet<string> fabs = [with(StringComparer.Ordinal)];
         while (await reader.ReadAsync(cancellationToken))
         {
             var relation = reader.GetString(0);

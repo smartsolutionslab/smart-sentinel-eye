@@ -274,7 +274,7 @@ public sealed class ScenarioSeeder(
     /// </summary>
     private async Task<HashSet<string>> SeedVariablesAsync(AssetDefinition asset, CancellationToken cancellationToken)
     {
-        HashSet<string> seeded = new(StringComparer.Ordinal);
+        HashSet<string> seeded = [with(StringComparer.Ordinal)];
 
         foreach (var variable in asset.Variables)
         {

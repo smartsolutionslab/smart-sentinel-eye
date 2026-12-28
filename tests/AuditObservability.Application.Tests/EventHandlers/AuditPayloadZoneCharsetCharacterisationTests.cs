@@ -30,8 +30,8 @@ public class AuditPayloadZoneCharsetCharacterisationTests
     [MemberData(nameof(ZonesTheValueObjectsWillRefuse))]
     public void A_zone_the_value_objects_will_refuse_leaves_the_detail_claim_unknown_in_both_directions(string address)
     {
-        var forward = JsonDocument.Parse(Serialize(Ordinary, address)).RootElement;
-        var backward = JsonDocument.Parse(Serialize(address, Ordinary)).RootElement;
+        var forward = JsonElement.Parse(Serialize(Ordinary, address));
+        var backward = JsonElement.Parse(Serialize(address, Ordinary));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -48,7 +48,7 @@ public class AuditPayloadZoneCharsetCharacterisationTests
             Guid.Empty,
             Metadata()));
 
-        var json = JsonDocument.Parse(stored).RootElement;
+        var json = JsonElement.Parse(stored);
         json.GetProperty("Url").GetString().ShouldBe("rtsp://[fe80::1]:8554");
         stored.ShouldNotContain("X-Inject", Case.Insensitive);
     }
@@ -56,8 +56,8 @@ public class AuditPayloadZoneCharsetCharacterisationTests
     [Fact]
     public void A_change_between_two_punctuation_only_hosts_still_compares_the_origins()
     {
-        var same = JsonDocument.Parse(Serialize("rtsp://../a", "rtsp://../b")).RootElement;
-        var other = JsonDocument.Parse(Serialize("rtsp://../a", "rtsp://./a")).RootElement;
+        var same = JsonElement.Parse(Serialize("rtsp://../a", "rtsp://../b"));
+        var other = JsonElement.Parse(Serialize("rtsp://../a", "rtsp://./a"));
 
         same.GetProperty("PreviousUrl").GetString().ShouldBe("rtsp://..");
         same.GetProperty("Url").GetString().ShouldBe("rtsp://..");

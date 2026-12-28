@@ -127,7 +127,7 @@ public class EventMetadataFabDeclarationTests
     public void A_handler_whose_record_carries_a_fab_never_passes_a_literal_null_fab_to_EventMetadata()
     {
         var sources = ReadSources();
-        Dictionary<string, RecordHeader> records = new(StringComparer.Ordinal);
+        Dictionary<string, RecordHeader> records = [with(StringComparer.Ordinal)];
         var shape = ShapeOf(sources, records);
 
         List<string> failures = [];

@@ -96,7 +96,7 @@ public sealed class VariableArchivedDomainEventHandler(
         VariableName archivedName,
         CancellationToken cancellationToken)
     {
-        Dictionary<string, VariableSnapshotEntry> snapshot = new(StringComparer.Ordinal);
+        Dictionary<string, VariableSnapshotEntry> snapshot = [with(StringComparer.Ordinal)];
         foreach (var name in labelTexts.SelectMany(PlaceholderParser.ExtractNames).Distinct(StringComparer.Ordinal))
         {
             if (string.Equals(name, archivedName.Value, StringComparison.Ordinal))

@@ -18,7 +18,7 @@ public class ResolvedTextPairsTests
     private static Dictionary<string, VariableSnapshotEntry> Snapshot(
         params (string name, VariableValue value)[] entries)
     {
-        Dictionary<string, VariableSnapshotEntry> snapshot = new(StringComparer.Ordinal);
+        Dictionary<string, VariableSnapshotEntry> snapshot = [with(StringComparer.Ordinal)];
         foreach ((var name, var value) in entries)
         {
             snapshot[name] = new VariableSnapshotEntry(value, BooleanLabels: null);

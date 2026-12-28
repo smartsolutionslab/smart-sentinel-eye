@@ -49,7 +49,7 @@ public class MediaMtxSourceRepairSweepAdversarialTests
         await slow.WaitForEntriesAsync(1, TimeSpan.FromSeconds(10));
 
         var stop = sweep.StopAsync(CancellationToken.None);
-        (await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(5)))).ShouldBe(stop, "the pass honours the stopping token");
+        (await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken))).ShouldBe(stop, "the pass honours the stopping token");
         await stop;
 
         sweep.ExecuteTask.ShouldNotBeNull().IsFaulted.ShouldBeFalse();

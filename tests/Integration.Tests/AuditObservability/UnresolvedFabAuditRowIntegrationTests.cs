@@ -544,7 +544,7 @@ public sealed class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, 
         && string.Equals(ParsePayload(row).GetProperty("ToState").GetString(), toState, StringComparison.Ordinal);
 
     private static JsonElement ParsePayload(JsonElement row) =>
-        JsonDocument.Parse(row.GetProperty("payload").GetString()!).RootElement;
+        JsonElement.Parse(row.GetProperty("payload").GetString()!);
 
     private static async Task<Guid[]> AuditIdentifiersAsync(HttpResponseMessage response)
     {

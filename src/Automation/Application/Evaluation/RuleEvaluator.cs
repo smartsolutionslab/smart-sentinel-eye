@@ -38,7 +38,7 @@ public sealed class RuleEvaluator(
             return Array.Empty<RuleActionEffect>();
         }
 
-        List<RuleActionEffect> effects = new(candidates.Count);
+        List<RuleActionEffect> effects = [with(candidates.Count)];
         foreach (var rule in candidates)
         {
             if (!TryEvaluatePredicate(rule, context))

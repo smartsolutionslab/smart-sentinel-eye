@@ -618,7 +618,7 @@ public class AelBinaryOperatorCharacterisationTests
     private static AelValue EvaluateSource(string source) =>
         AelInterpreter.Evaluate(AelParser.Parse(source), ContextFor("{}"));
 
-    private static EvaluationContext ContextFor(string json) => new(JsonDocument.Parse(json).RootElement);
+    private static EvaluationContext ContextFor(string json) => new(JsonElement.Parse(json));
 
     internal static string RenderMatrixRows(BinaryOperator binaryOperator)
     {

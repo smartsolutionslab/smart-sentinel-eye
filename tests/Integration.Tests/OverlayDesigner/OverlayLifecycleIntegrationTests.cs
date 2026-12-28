@@ -211,7 +211,7 @@ public sealed class OverlayLifecycleIntegrationTests(AspireFixture aspire) : IAs
             var rows = page.GetProperty("rows");
             if (rows.GetArrayLength() == 1)
             {
-                return JsonDocument.Parse(rows[0].GetProperty("payload").GetString()!).RootElement;
+                return JsonElement.Parse(rows[0].GetProperty("payload").GetString()!);
             }
 
             rows.GetArrayLength().ShouldBeLessThanOrEqualTo(1,

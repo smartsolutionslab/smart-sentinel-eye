@@ -85,7 +85,7 @@ public class GridCapMigrationIntegrationTests(AspireFixture aspire)
         var allArchived = revisions.All(revision => revision.State == "Archived");
         DateTimeOffset? chainArchived = allArchived ? now : null;
 
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO layouts (layout_id, fab, name, created_at, created_by, version, archived_at)
             VALUES ({layoutIdentifier}, 'dresden', {name}, {now}, {by}, 0, {chainArchived})
             """);
@@ -95,13 +95,13 @@ public class GridCapMigrationIntegrationTests(AspireFixture aspire)
             var revisionIdentifier = Guid.CreateVersion7();
             DateTimeOffset? published = state == "Draft" ? null : now;
             DateTimeOffset? archived = state == "Archived" ? now : null;
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO layout_revisions (revision_id, layout_id, revision_number, state, created_at, created_by,
                                               published_at, archived_at, grid_rows, grid_cols)
                 VALUES ({revisionIdentifier}, {layoutIdentifier}, {number}, {state}, {now}, {by},
                         {published}, {archived}, {rows}, {cols})
                 """);
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
+            await context.Database.ExecuteSqlAsync($"""
                 INSERT INTO layout_revision_tiles (revision_id, "row", col, camera_id, row_span, col_span)
                 VALUES ({revisionIdentifier}, 0, 0, {Guid.CreateVersion7()}, {span}, {span})
                 """);

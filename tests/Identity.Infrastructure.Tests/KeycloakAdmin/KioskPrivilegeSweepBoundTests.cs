@@ -83,7 +83,7 @@ public class KioskPrivilegeSweepBoundTests
 
             // Real-time guard: a regression here fails the test instead of
             // hanging the suite.
-            await Task.WhenAny(startTask, Task.Delay(TimeSpan.FromSeconds(10)));
+            await Task.WhenAny(startTask, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
             startTask.IsCompleted.ShouldBeTrue(
                 "the bound has fully elapsed; StartAsync must have returned (FR-001).");
 

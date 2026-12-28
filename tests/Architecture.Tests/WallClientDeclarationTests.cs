@@ -213,6 +213,6 @@ public class WallClientDeclarationTests
         File.Exists(path).ShouldBeTrue($"the realm should be at {path}");
 
         // The file carries a byte-order mark, which the JSON reader rejects.
-        return JsonDocument.Parse(File.ReadAllText(path).TrimStart('﻿')).RootElement;
+        return JsonElement.Parse(File.ReadAllText(path).TrimStart('﻿'));
     }
 }

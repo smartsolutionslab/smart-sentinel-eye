@@ -119,7 +119,7 @@ public class OverlayColourPaletteTests
 
     private static Dictionary<string, string> BuildExcluded()
     {
-        Dictionary<string, string> excluded = new(StringComparer.Ordinal);
+        Dictionary<string, string> excluded = [with(StringComparer.Ordinal)];
         foreach (var step in new[] { 50, 100, 200, 300, 400 })
         {
             excluded[$"gray-{step}"] = OverCap;
@@ -158,7 +158,7 @@ public class OverlayColourPaletteTests
     private static Dictionary<string, string> Primitives()
     {
         var css = File.ReadAllText(Path.Combine(RepositoryRoot().FullName, TokenFile.Replace('/', Path.DirectorySeparatorChar)));
-        Dictionary<string, string> primitives = new(StringComparer.Ordinal);
+        Dictionary<string, string> primitives = [with(StringComparer.Ordinal)];
         foreach (Match match in PrimitiveDeclaration.Matches(css))
         {
             var name = match.Groups["name"].Value;

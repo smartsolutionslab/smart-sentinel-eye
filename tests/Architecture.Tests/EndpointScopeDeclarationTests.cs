@@ -1699,7 +1699,7 @@ public class EndpointScopeDeclarationTests
         var text = SourceMask.Apply(source, MaskStrictness.CommentsBlankedLiteralsIntact);
         var masked = SourceMask.Apply(text, MaskStrictness.LiteralInteriorsOnly);
 
-        Dictionary<string, RouteGroup> groups = new(StringComparer.Ordinal);
+        Dictionary<string, RouteGroup> groups = [with(StringComparer.Ordinal)];
         List<GroupDeclaration> declared = [];
         List<(int From, int To)> declarations = [];
         List<GroupDeclarationSite> sites = [];
@@ -2062,7 +2062,7 @@ public class EndpointScopeDeclarationTests
 
     private static HashSet<string> RouteBuilderNames(string masked)
     {
-        HashSet<string> names = new(StringComparer.Ordinal);
+        HashSet<string> names = [with(StringComparer.Ordinal)];
 
         foreach (Match declaration in RouteGroupBinding.RouteBuilderDeclaration.Matches(masked))
         {
@@ -2184,7 +2184,7 @@ public class EndpointScopeDeclarationTests
     /// </summary>
     private static Dictionary<string, string> BuildScopeCatalogue()
     {
-        Dictionary<string, List<string>> candidates = new(StringComparer.Ordinal);
+        Dictionary<string, List<string>> candidates = [with(StringComparer.Ordinal)];
         Collect(typeof(Scope), nameof(Scope), candidates);
 
         return candidates
