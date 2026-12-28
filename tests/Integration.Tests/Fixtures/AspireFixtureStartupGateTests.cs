@@ -38,6 +38,8 @@ public class AspireFixtureStartupGateTests
 {
     private const string CameraCatalogLog = "Unhandled exception. System.InvalidOperationException";
 
+    private static readonly TimeSpan BootBudget = TimeSpan.FromSeconds(10);
+
     [Fact]
     public void Finished_is_a_fatal_state_for_a_long_running_resource()
     {
@@ -218,9 +220,8 @@ public class AspireFixtureStartupGateTests
         // The verdict sentence, and the one claim this file's rewrite had to
         // correct. The withdrawn wording — "stopped here rather than spending
         // the remaining budget", inherited from
-        // `FormatMigrationFailureMessage` — is false for this check: it runs
-        // *after* all twelve waits, so it spends the whole boot and only then
-        // refuses to return. It saves no time; what it changes is the verdict.
+        // `FormatMigrationFailureMessage` — is not always true here: the message
+        // also serves the check *after* all twelve waits, which saves no time.
         // A reader whose ~3-minute run failed must not be told the fixture
         // aborted early, and must be told what would otherwise have happened —
         // a green report over a dead resource, which phase 4a observed twice.
@@ -292,4 +293,102 @@ public class AspireFixtureStartupGateTests
         message.ShouldNotContain("keycloak");
         message.ShouldNotContain("postgres");
     }
+
+    [Fact]
+    public async Task A_resource_that_stays_ended_stops_the_boot()
+    {
+        using CancellationTokenSource budget = new(BootBudget);
+        var bootStopped = false;
+
+        var exception = await Should.ThrowAsync<InvalidOperationException>(() =>
+            AspireFixture.RunUnlessAResourceDiesAsync(
+                async token =>
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.Infinite, token);
+                    }
+                    finally
+                    {
+                        bootStopped = true;
+                    }
+                },
+                () => ["overlay-designer"],
+                () => throw new InvalidOperationException("overlay-designer died"),
+                TimeSpan.FromMilliseconds(1),
+                budget.Token));
+
+        exception.Message.ShouldBe("overlay-designer died");
+        bootStopped.ShouldBeTrue();
+        budget.IsCancellationRequested.ShouldBeFalse("the death must be reported before the budget runs out");
+    }
+
+    [Fact]
+    public async Task A_resource_that_only_passes_through_an_ended_state_does_not_stop_the_boot()
+    {
+        using CancellationTokenSource budget = new(BootBudget);
+        TaskCompletionSource booted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+
+        await AspireFixture.RunUnlessAResourceDiesAsync(
+            token => booted.Task.WaitAsync(token),
+            () =>
+            {
+                reads++;
+                if (reads == 100)
+                {
+                    booted.SetResult();
+                }
+
+                // Ended for all but every fifth read: often, but never lastingly.
+                return reads % 5 == 0 ? [] : ["automation"];
+            },
+            () => throw new InvalidOperationException("automation died"),
+            TimeSpan.FromMilliseconds(1),
+            budget.Token);
+
+        reads.ShouldBeGreaterThanOrEqualTo(100);
+    }
+
+    [Fact]
+    public async Task A_boot_that_fails_on_its_own_keeps_its_own_failure()
+    {
+        using CancellationTokenSource budget = new(BootBudget);
+
+        var exception = await Should.ThrowAsync<InvalidOperationException>(() =>
+            AspireFixture.RunUnlessAResourceDiesAsync(
+                _ => throw new InvalidOperationException("migrations exited with code 134"),
+                () => [],
+                () => Task.CompletedTask,
+                TimeSpan.FromMilliseconds(1),
+                budget.Token));
+
+        exception.Message.ShouldBe("migrations exited with code 134");
+    }
+
+    [Fact]
+    public async Task A_boot_that_runs_out_of_time_is_still_reported_as_a_timeout()
+    {
+        using CancellationTokenSource budget = new(TimeSpan.FromMilliseconds(50));
+
+        // InitializeAsync builds the timeout report from this exception type.
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            AspireFixture.RunUnlessAResourceDiesAsync(
+                token => Task.Delay(Timeout.Infinite, token),
+                () => [],
+                () => Task.CompletedTask,
+                TimeSpan.FromMilliseconds(1),
+                budget.Token));
+    }
+
+    [Theory]
+    [InlineData("Finished", true)]
+    [InlineData("exited", true)]
+    [InlineData("Terminated", true)]
+    [InlineData("FailedToStart", false)]
+    [InlineData("RuntimeUnhealthy", false)]
+    [InlineData("Running", false)]
+    [InlineData(null, false)]
+    public void Only_a_resource_that_ran_and_ended_can_stop_the_boot_early(string? state, bool stops) =>
+        AspireFixture.HasEnded(state).ShouldBe(stops);
 }
