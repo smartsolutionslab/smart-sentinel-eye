@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsOperator, signInAsOperatorFrom } from './support/sign-in';
 import { readManagementAccessToken } from './support/management-session';
 
 /**
@@ -27,4 +27,11 @@ test('the console carries management-web scopes, not the legacy bundle', async (
   // lost it would break every fab-scoped read (ADR-0114) while every scope
   // assertion above stayed green.
   expect(claims.groups).toContain('/fabs/munich');
+});
+
+test('a link opened while signed out leads to its page after the sign-in', async ({ page }) => {
+  await signInAsOperatorFrom(page, '/layouts');
+
+  await expect(page.getByRole('heading', { name: 'Layouts', exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/layouts');
 });
