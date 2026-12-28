@@ -42,11 +42,11 @@ public sealed class ListLayoutsQueryHandler(ILayoutQuerySource layouts)
         var source = await visible
             .SelectMany(
                 layout => layout.Revisions.Where(revision => revision.State == LayoutRevisionState.Published),
-                (layout, revision) => new { layout.Id, layout.Name, Revision = revision })
+                (layout, revision) => new { layout.Id, layout.Fab, layout.Name, Revision = revision })
             .ToListAsync(cancellationToken);
 
         IReadOnlyList<PublishedLayoutDto> published = source
-            .Select(row => row.Revision.ToPublishedLayoutDto(row.Id, row.Name))
+            .Select(row => row.Revision.ToPublishedLayoutDto(row.Id, row.Fab, row.Name))
             .OrderBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

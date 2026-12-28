@@ -54,6 +54,7 @@ public sealed record LayoutRevisionDto(
 /// </summary>
 public sealed record PublishedLayoutDto(
     Guid LayoutIdentifier,
+    string Fab,
     string Name,
     int RevisionNumber,
     int GridRows,

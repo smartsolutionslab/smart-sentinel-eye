@@ -5,7 +5,7 @@ export interface FabChoiceFieldProps {
   id: string;
   choice: FabChoice;
   /** Told after a new choice, for fields that depend on the fab. */
-  onChosen?: () => void;
+  onChosen?: (fab: string) => void;
 }
 
 /** Renders nothing for an operator who has no choice to make. */
@@ -21,7 +21,7 @@ export function FabChoiceField({ id, choice, onChosen }: FabChoiceFieldProps) {
         value={fabId}
         onChange={(event) => {
           choose(event.target.value);
-          onChosen?.();
+          onChosen?.(event.target.value);
         }}
       >
         <option value="">Choose a fab…</option>

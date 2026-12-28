@@ -31,9 +31,10 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
 
 const { WallForm } = await import('./WallForm');
 
-function publishedLayout(layoutIdentifier: string, name: string) {
+function publishedLayout(layoutIdentifier: string, name: string, fab = 'dresden') {
   return {
     layoutIdentifier,
+    fab,
     name,
     revisionNumber: 1,
     gridRows: 1,
@@ -138,6 +139,63 @@ describe('WallForm for an operator holding two fabs', () => {
     await user.selectOptions(screen.getByLabelText(/^fab$/i), 'munich');
 
     expect(screen.queryByText(MISSING_FAB)).not.toBeInTheDocument();
+  });
+
+  describe('with layouts from both fabs', () => {
+    beforeEach(() => {
+      listLayoutsMock.mockReturnValue({
+        data: {
+          chains: [],
+          published: [
+            publishedLayout('a', 'Layout A'),
+            publishedLayout('b', 'Layout B'),
+            publishedLayout('m', 'Layout M', 'munich'),
+          ],
+        },
+        isLoading: false,
+      });
+    });
+
+    it('Offers only the layouts of the chosen fab', async () => {
+      const user = userEvent.setup();
+      renderForm();
+
+      await user.selectOptions(screen.getByLabelText(/^fab$/i), 'dresden');
+
+      expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual([
+        'Layout A',
+        'Layout B',
+      ]);
+    });
+
+    it('Takes back a scene picked from another fab once the fab is chosen, and keeps the rest in order', async () => {
+      const user = userEvent.setup();
+      renderForm();
+
+      await user.type(screen.getByLabelText(/^name$/i), 'Line 3 rotation');
+      for (const name of [/layout b/i, /layout m/i, /layout a/i]) {
+        await user.click(screen.getByRole('checkbox', { name }));
+      }
+      await user.selectOptions(screen.getByLabelText(/^fab$/i), 'dresden');
+      await user.click(screen.getByRole('button', { name: /save/i }));
+
+      await waitFor(() =>
+        expect(createWallMock).toHaveBeenCalledWith({
+          name: 'Line 3 rotation',
+          scenes: ['b', 'a'],
+          fabId: 'dresden',
+        }),
+      );
+    });
+
+    it('Asks for more published layouts when the chosen fab has too few', async () => {
+      const user = userEvent.setup();
+      renderForm();
+
+      await user.selectOptions(screen.getByLabelText(/^fab$/i), 'munich');
+
+      expect(screen.getByText('Publish at least two layouts before creating a wall.')).toBeInTheDocument();
+    });
   });
 
   it.each([

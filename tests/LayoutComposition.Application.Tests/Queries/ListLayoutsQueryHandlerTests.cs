@@ -131,6 +131,25 @@ public class ListLayoutsQueryHandlerTests
         result.Value.Published.Select(dto => dto.Name).ShouldBe(["Pub-Dresden"]);
     }
 
+    [Fact]
+    public async Task The_published_picker_names_the_fab_of_each_layout()
+    {
+        InMemoryLayoutRepository repository = new();
+        var builder = new LayoutBuilder();
+        foreach (var layout in new[] { NewChain(Munich, "Pub-Munich"), NewChain(Dresden, "Pub-Dresden") })
+        {
+            layout.Publish(LayoutRevisionNumber.One, builder.Operator, builder.Clock);
+            repository.Add(layout);
+        }
+
+        ListLayoutsQueryHandler handler = new(new InMemoryLayoutQuerySource(repository));
+        var result = await handler.HandleAsync(
+            new ListLayoutsQuery([Munich, Dresden], State: LayoutRevisionState.Published), CancellationToken.None);
+
+        result.Value.Published.Select(dto => (dto.Name, dto.Fab))
+            .ShouldBe([("Pub-Dresden", "dresden"), ("Pub-Munich", "munich")]);
+    }
+
     private static Layout NewChain(string name) =>
         new LayoutBuilder().Named(name).At(FixedMoment).Build();
 
