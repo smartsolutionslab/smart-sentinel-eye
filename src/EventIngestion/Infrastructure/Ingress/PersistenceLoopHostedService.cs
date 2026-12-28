@@ -33,7 +33,8 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
 /// a dead letter and then acknowledged, because redelivering it forever helps
 /// nobody and dropping it silently is the defect this feature exists to close.
 /// <b>Failed</b> is transient: it is carried into the next cycle, and only
-/// after the retry window expires does it become Rejected.
+/// after the retry window expires does it become Rejected. A fab without storage
+/// is Rejected at once: waiting for it would only hold up the other fabs.
 /// </para>
 ///
 /// <para>
@@ -255,7 +256,16 @@ public sealed partial class PersistenceLoopHostedService(
     private async Task<int> StoreArrivalsAsync(
         IReadOnlyList<IngestDelivery> arrived, CancellationToken cancellationToken)
     {
-        var result = await TryStoreBatchAsync(arrived, cancellationToken);
+        Option<IngestEventBatchResult> result;
+        try
+        {
+            result = await TryStoreBatchAsync(arrived, cancellationToken);
+        }
+        catch (Exception ex) when (IsMissingPartition(ex))
+        {
+            return await StoreWithoutPartitionAsync(arrived, ex, cancellationToken);
+        }
+
         if (!result.HasValue)
         {
             return await RetryAsync(arrived, cancellationToken);
@@ -293,6 +303,43 @@ public sealed partial class PersistenceLoopHostedService(
 
         return stored;
     }
+
+    /// <summary>
+    /// Finds the fab whose storage is missing by trying each fab's events alone, and
+    /// records that fab's events together: one by one they would hold up the other fabs.
+    /// </summary>
+    private async Task<int> StoreWithoutPartitionAsync(
+        IReadOnlyList<IngestDelivery> arrived, Exception missingPartition, CancellationToken cancellationToken)
+    {
+        IngestDelivery[][] perFab = [.. arrived.GroupBy(delivery => delivery.Envelope.Fab).Select(fab => fab.ToArray())];
+        if (perFab.Length > 1)
+        {
+            var stored = 0;
+            foreach (var deliveries in perFab)
+            {
+                stored += await StoreArrivalsAsync(deliveries, cancellationToken);
+            }
+
+            return stored;
+        }
+
+        var fab = arrived[0].Envelope.Fab;
+        logger.NoStorageForFab(fab, arrived.Count, missingPartition);
+        if (!await RecordRejectionsAsync(arrived, NoStorage(fab), cancellationToken))
+        {
+            return await RetryAsync(arrived, cancellationToken);
+        }
+
+        foreach (var delivery in arrived)
+        {
+            await ReleaseAsync(delivery, Outcome.Rejected, cancellationToken);
+        }
+
+        return 0;
+    }
+
+    private static RejectionReason NoStorage(FabIdentifier fab) =>
+        RejectionReason.From($"not storable: no storage for fab {fab}");
 
     /// <summary>
     /// Stores deliveries one at a time and gives each its own ending. Behind one that
@@ -363,8 +410,6 @@ public sealed partial class PersistenceLoopHostedService(
     private async Task<bool> CompleteAsync(
         IngestDelivery delivery, Ending ending, CancellationToken cancellationToken)
     {
-        var identifier = delivery.Envelope.Identifier;
-
         if (ending.Outcome == Outcome.Failed)
         {
             carried.Add(delivery);
@@ -372,7 +417,7 @@ public sealed partial class PersistenceLoopHostedService(
         }
 
         if (ending.Outcome == Outcome.Rejected
-            && !await RecordRejectionAsync(delivery, ending.Reason.Value, cancellationToken))
+            && !await RecordRejectionsAsync([delivery], ending.Reason.Value, cancellationToken))
         {
             // Not recorded, so not released. During an outage this write fails
             // for the same reason the event write did, and releasing an
@@ -381,9 +426,16 @@ public sealed partial class PersistenceLoopHostedService(
             return false;
         }
 
+        await ReleaseAsync(delivery, ending.Outcome, cancellationToken);
+        return true;
+    }
+
+    private async Task ReleaseAsync(
+        IngestDelivery delivery, Outcome outcome, CancellationToken cancellationToken)
+    {
         try
         {
-            if (ending.Outcome == Outcome.Stored)
+            if (outcome == Outcome.Stored)
             {
                 NoteRecovery(delivery.Envelope);
                 await delivery.Completion.StoredAsync(cancellationToken);
@@ -400,16 +452,15 @@ public sealed partial class PersistenceLoopHostedService(
             // The sender was not told. It still holds its copy, so the event is
             // safe; what is at risk is a duplicate on redelivery, which the
             // idempotency check absorbs.
-            logger.AcknowledgementFailed(identifier, ex);
+            logger.AcknowledgementFailed(delivery.Envelope.Identifier, ex);
         }
 
         progress.EventReleased();
-        return true;
     }
 
     /// <summary>
-    /// Records a delivery nothing will ever store, so it is never merely gone
-    /// (FR-008). Returns whether it is now on the record.
+    /// Records deliveries nothing will ever store, so they are never merely gone
+    /// (FR-008). Returns whether all of them are now on the record.
     ///
     /// <para>
     /// Reason is always <see cref="DeadLetterReason.Refused"/> here — a
@@ -419,10 +470,10 @@ public sealed partial class PersistenceLoopHostedService(
     /// after the envelope parsed, so the kind is always known.
     /// </para>
     /// </summary>
-    private async Task<bool> RecordRejectionAsync(
-        IngestDelivery delivery, RejectionReason reason, CancellationToken cancellationToken)
+    private async Task<bool> RecordRejectionsAsync(
+        IReadOnlyList<IngestDelivery> deliveries, RejectionReason reason, CancellationToken cancellationToken)
     {
-        var envelope = delivery.Envelope;
+        EventEnvelope[] envelopes = [.. deliveries.Select(delivery => delivery.Envelope)];
 
         try
         {
@@ -431,27 +482,26 @@ public sealed partial class PersistenceLoopHostedService(
                 scope.ServiceProvider.GetRequiredService<IDeadLetterRepository>();
 
             // A redelivery, or a save that committed and then failed, is already on the record.
-            var recorded = await deadLetters.ExistingAsync(
-                [(envelope.Fab, envelope.Identifier)], cancellationToken);
-            if (recorded.Count > 0)
+            HashSet<(FabIdentifier Fab, EventIdentifier Identifier)> recorded =
+                [.. await deadLetters.ExistingAsync([.. envelopes.Select(KeyOf)], cancellationToken)];
+            EventEnvelope[] unrecorded = [.. envelopes.Where(envelope => recorded.Add(KeyOf(envelope)))];
+            foreach (var envelope in unrecorded)
             {
-                logger.IngestAbandoned(envelope.Identifier, envelope.Fab, reason);
-                return true;
+                deadLetters.Add(Domain.DeadLetter.DeadLetter.Capture(
+                    DeliveryTopic.ForEnvelope(envelope.Fab, envelope.Source, envelope.Device),
+                    envelope.Fab,
+                    RawPayload.From(envelope.Payload.Value),
+                    reason,
+                    DeadLetterReason.Refused,
+                    envelope.Kind,
+                    clock,
+                    envelope.Identifier));
             }
 
-            deadLetters.Add(Domain.DeadLetter.DeadLetter.Capture(
-                DeliveryTopic.ForEnvelope(envelope.Fab, envelope.Source, envelope.Device),
-                envelope.Fab,
-                RawPayload.From(envelope.Payload.Value),
-                reason,
-                DeadLetterReason.Refused,
-                envelope.Kind,
-                clock,
-                envelope.Identifier));
-            await deadLetters.SaveAsync(cancellationToken);
-
-            logger.IngestAbandoned(envelope.Identifier, envelope.Fab, reason);
-            return true;
+            if (unrecorded.Length > 0)
+            {
+                await deadLetters.SaveAsync(cancellationToken);
+            }
         }
         catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
         {
@@ -460,9 +510,16 @@ public sealed partial class PersistenceLoopHostedService(
             // delivery stays unacknowledged and keeps being retried, which
             // during an outage is exactly right — the escape is for a bad row
             // against a healthy database, not for an outage.
-            logger.IngestAbandonFailed(envelope.Identifier, ex);
+            logger.IngestAbandonFailed(envelopes[0].Identifier, envelopes.Length, ex);
             return false;
         }
+
+        foreach (var envelope in envelopes)
+        {
+            logger.IngestAbandoned(envelope.Identifier, envelope.Fab, reason);
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -499,7 +556,7 @@ public sealed partial class PersistenceLoopHostedService(
                 new IngestEventBatchCommand([.. arrived.Select(delivery => delivery.Envelope)]),
                 cancellationToken));
         }
-        catch (Exception ex) when (!IsShutdown(ex, cancellationToken))
+        catch (Exception ex) when (!IsShutdown(ex, cancellationToken) && !IsMissingPartition(ex))
         {
             logger.BatchFellBackToSingles(arrived.Count, ex);
             return Option<IngestEventBatchResult>.None;
@@ -543,13 +600,11 @@ public sealed partial class PersistenceLoopHostedService(
             NoteFailure(envelope);
             if (IsMissingPartition(ex))
             {
-                logger.NoStorageForFab(envelope.Identifier, envelope.Fab, ex);
-            }
-            else
-            {
-                logger.IngestDispatchFaulted(envelope.Identifier, envelope.Fab, ex);
+                logger.NoStorageForFab(envelope.Fab, 1, ex);
+                return Ending.Rejected(NoStorage(envelope.Fab));
             }
 
+            logger.IngestDispatchFaulted(envelope.Identifier, envelope.Fab, ex);
             return Ending.Failed;
         }
     }

@@ -121,8 +121,8 @@ internal static partial class Log
     // Spec 019 FR-008. Says the cause, not just that something failed: no
     // events_<fab> partition exists, so nothing this fab sends can be stored
     // until provisioning runs.
-    [LoggerMessage(Level = LogLevel.Error, Message = "No event storage for fab {Fab}; {Identifier} is kept and retried. A partition for this fab is missing — provisioning has not run since it was added.")]
-    public static partial void NoStorageForFab(this ILogger logger, EventIdentifier identifier, FabIdentifier fab, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "No event storage for fab {Fab}; {Count} event(s) go to the dead letters instead. A partition for this fab is missing — provisioning has not run since it was added.")]
+    public static partial void NoStorageForFab(this ILogger logger, FabIdentifier fab, int count, Exception exception);
 
     // Spec 020 FR-006. The pair matters more than either line: an interruption
     // with no recovery beside it reads as loss, and a recovery nobody can see is
@@ -157,8 +157,8 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not acknowledge {Identifier} to its sender; it will be redelivered and deduplicated.")]
     public static partial void AcknowledgementFailed(this ILogger logger, EventIdentifier identifier, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Could not record {Identifier} as a dead letter; it stays unacknowledged and will be retried.")]
-    public static partial void IngestAbandonFailed(this ILogger logger, EventIdentifier identifier, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not record {Identifier} as a dead letter ({Count} in this attempt); it stays unacknowledged and will be retried.")]
+    public static partial void IngestAbandonFailed(this ILogger logger, EventIdentifier identifier, int count, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying EventIngestion EF Core migrations.")]
     public static partial void ApplyingMigrations(this ILogger logger);
