@@ -347,6 +347,49 @@ public class IdempotentRequestTests
             1, "a mismatch must be refused on the very first claim, not polled like an in-progress row.");
     }
 
+    [Fact]
+    public async Task An_in_progress_refusal_runs_no_work_and_leaves_the_key_alone()
+    {
+        RecordingStore store = new() { Next = IdempotencyReservation.InProgress };
+
+        var result = await Run(store, new InstantClock());
+
+        result.ShouldBeOfType<ProblemHttpResult>().ProblemDetails.Detail.ShouldBe(
+            "An earlier request with this Idempotency-Key is still running. Retry shortly.");
+        store.Begins.ShouldBe(11, "the first claim and then ten polls.");
+        store.WorkRuns.ShouldBe(0);
+        store.Released.ShouldBe(0);
+        store.Completed.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_key_reuse_refusal_says_to_send_a_new_key()
+    {
+        RecordingStore store = new() { Next = IdempotencyReservation.Mismatched };
+
+        var result = await Run(store);
+
+        result.ShouldBeOfType<ProblemHttpResult>().ProblemDetails.Detail.ShouldBe(
+            "This Idempotency-Key was first used for a different request. Send a new key for a new request.");
+    }
+
+    [Fact]
+    public async Task A_caller_that_gives_up_while_waiting_runs_no_work_and_releases_nothing()
+    {
+        RecordingStore store = new() { Next = IdempotencyReservation.InProgress };
+        using CancellationTokenSource givenUp = new();
+        await givenUp.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => IdempotentRequest.ExecuteAsync(
+            new IdempotentExecution(Option<IdempotencyScope>.Some(Scope), store, TimeProvider.System),
+            store.WorkAsync,
+            (identifier, _) => Task.FromResult<IResult>(TypedResults.Ok($"replayed {identifier}")),
+            givenUp.Token));
+
+        store.WorkRuns.ShouldBe(0);
+        store.Released.ShouldBe(0, "the key belongs to the attempt still running.");
+    }
+
     private static Task<IResult> Run(RecordingStore store) => Run(store, TimeProvider.System);
 
     private static Task<IResult> Run(RecordingStore store, TimeProvider clock) =>
