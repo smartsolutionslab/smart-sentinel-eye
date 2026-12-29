@@ -61,7 +61,7 @@ public sealed class InMemoryReverseIndex : IReverseIndex
                 return false;
             }
 
-            RemoveOverlayInternal(overlayIdentifier);
+            RemoveOverlayInternal(overlayIdentifier, except: []);
             labelsByOverlay.TryRemove(overlayIdentifier, out _);
             publicationsSeen[overlayIdentifier] = new(Held: Unnumbered, EndedUpTo: Math.Max(seen.EndedUpTo, ended));
             return true;
@@ -90,16 +90,20 @@ public sealed class InMemoryReverseIndex : IReverseIndex
 
     private void Write(Guid overlayIdentifier, IReadOnlyList<string> labelTexts)
     {
-        RemoveOverlayInternal(overlayIdentifier);
         labelsByOverlay[overlayIdentifier] = labelTexts;
-        foreach (var name in labelTexts.SelectMany(PlaceholderParser.ExtractNames).Distinct(StringComparer.Ordinal))
+        var names = labelTexts.SelectMany(PlaceholderParser.ExtractNames).ToHashSet(StringComparer.Ordinal);
+        foreach (var name in names)
         {
             var set = byName.GetOrAdd(name, _ => []);
             lock (set)
             { set.Add(overlayIdentifier); }
         }
+
+        // Only names it no longer uses: lookups do not take the gate and would miss it in between.
+        RemoveOverlayInternal(overlayIdentifier, except: names);
     }
-    private void RemoveOverlayInternal(Guid overlayIdentifier)
+
+    private void RemoveOverlayInternal(Guid overlayIdentifier, HashSet<string> except)
     {
         // S3267 prefers `Select(kv => kv.Value)` but the per-value
         // lock makes that impossible — we need each HashSet pinned
@@ -107,6 +111,11 @@ public sealed class InMemoryReverseIndex : IReverseIndex
 #pragma warning disable S3267
         foreach (var kv in byName)
         {
+            if (except.Contains(kv.Key))
+            {
+                continue;
+            }
+
             lock (kv.Value)
             { kv.Value.Remove(overlayIdentifier); }
         }
