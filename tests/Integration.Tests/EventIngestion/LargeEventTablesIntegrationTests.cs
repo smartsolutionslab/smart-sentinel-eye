@@ -37,6 +37,24 @@ public class LargeEventTablesIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task No_two_indexes_on_the_events_hold_the_same_columns()
+    {
+        await using var database = await aspire.CreateEventIngestionDbContextAsync();
+
+        var repeated = await database.Database
+            .SqlQuery<string>($"""
+                SELECT string_agg(indexrelid::regclass::text, ', ' ORDER BY indexrelid) AS "Value"
+                FROM pg_index
+                WHERE indrelid = 'events'::regclass
+                GROUP BY indkey::text
+                HAVING count(*) > 1
+                """)
+            .ToListAsync();
+
+        repeated.ShouldBeEmpty("every event is written into each of these indexes");
+    }
+
+    [Fact]
     public async Task A_promotion_that_breaks_off_keeps_the_rows_it_already_promoted_and_a_retry_finishes_them()
     {
         var kind = Kind.From($"Held{Guid.CreateVersion7():N}");
