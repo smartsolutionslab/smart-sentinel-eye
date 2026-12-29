@@ -232,7 +232,13 @@ export function RulesPage() {
       )}
 
       {dryRunFor !== null && canDryRun && (
-        <DryRunPanel key={dryRunFor.ruleIdentifier} ruleName={dryRunFor.name} fabId={dryRunFor.fab} />
+        <DryRunPanel
+          key={dryRunFor.ruleIdentifier}
+          ruleName={dryRunFor.name}
+          fabId={dryRunFor.fab}
+          triggerSource={dryRunFor.triggerSource}
+          triggerKind={dryRunFor.triggerKind}
+        />
       )}
 
       {/* Spec 036 FR-005. Says what an operator loses, not merely that it is
