@@ -51,13 +51,12 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(original, CancellationToken.None);
-        reserved.Outcome.ShouldBe(IdempotencyOutcome.Reserved);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var differentFingerprint = Scope(key, Option<string>.Some("munich"), Fingerprint("beta"));
         var mismatch = await store.BeginAsync(differentFingerprint, CancellationToken.None);
 
-        mismatch.Outcome.ShouldBe(IdempotencyOutcome.Mismatched);
+        mismatch.Value.ShouldBeOfType<IdempotencyKeyReused>();
     }
 
     /// <summary>I2 — same, for the fab half of the binding.</summary>
@@ -71,12 +70,12 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(original, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var differentFab = Scope(key, Option<string>.Some("dresden"), fingerprint);
         var mismatch = await store.BeginAsync(differentFab, CancellationToken.None);
 
-        mismatch.Outcome.ShouldBe(IdempotencyOutcome.Mismatched);
+        mismatch.Value.ShouldBeOfType<IdempotencyKeyReused>();
     }
 
     /// <summary>
@@ -93,13 +92,12 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(original, CancellationToken.None);
-        reserved.Outcome.ShouldBe(IdempotencyOutcome.Reserved, "the row must still be unfinished for this case to mean anything.");
+        reserved.Value.ShouldBeOfType<IdempotencyClaim>("the row must still be unfinished for this case to mean anything.");
 
         var differentFingerprint = Scope(key, Option<string>.Some("munich"), Fingerprint("beta"));
         var mismatch = await store.BeginAsync(differentFingerprint, CancellationToken.None);
 
-        mismatch.Outcome.ShouldBe(
-            IdempotencyOutcome.Mismatched,
+        mismatch.Value.ShouldBeOfType<IdempotencyKeyReused>(
             "an in-flight row with a different binding must be refused at once, not reported in-progress.");
     }
 
@@ -114,12 +112,11 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(scope, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var replay = await store.BeginAsync(scope, CancellationToken.None);
 
-        replay.Outcome.ShouldBe(IdempotencyOutcome.Completed);
-        replay.ResourceIdentifier.Value.ShouldBe(ResourceA);
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceIdentifier.ShouldBe(ResourceA);
     }
 
     /// <summary>
@@ -137,12 +134,12 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(withFab, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var withoutFab = Scope(key, Option<string>.None, fingerprint);
         var mismatch = await store.BeginAsync(withoutFab, CancellationToken.None);
 
-        mismatch.Outcome.ShouldBe(IdempotencyOutcome.Mismatched);
+        mismatch.Value.ShouldBeOfType<IdempotencyKeyReused>();
     }
 
     /// <summary>
@@ -163,12 +160,11 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(scope, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var replay = await store.BeginAsync(scope, CancellationToken.None);
 
-        replay.Outcome.ShouldBe(IdempotencyOutcome.Completed);
-        replay.ResourceIdentifier.Value.ShouldBe(ResourceA);
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceIdentifier.ShouldBe(ResourceA);
     }
 
     /// <summary>The converse of the case above: a fab-bearing scope does not match a fabless row.</summary>
@@ -182,12 +178,12 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(withoutFab, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var withFab = Scope(key, Option<string>.Some("munich"), fingerprint);
         var mismatch = await store.BeginAsync(withFab, CancellationToken.None);
 
-        mismatch.Outcome.ShouldBe(IdempotencyOutcome.Mismatched);
+        mismatch.Value.ShouldBeOfType<IdempotencyKeyReused>();
     }
 
     /// <summary>
@@ -206,13 +202,12 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(scope, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
         await NullOutFingerprintAsync(scope);
 
         var replay = await store.BeginAsync(scope, CancellationToken.None);
 
-        replay.Outcome.ShouldBe(
-            IdempotencyOutcome.Mismatched,
+        replay.Value.ShouldBeOfType<IdempotencyKeyReused>(
             "a NULL stored fingerprint must never equal anything, including the scope that originally wrote the row.");
     }
 
@@ -235,17 +230,15 @@ public class IdempotencyRequestBindingStoreIntegrationTests(AspireFixture aspire
         await using var dbB = await aspire.CreateCameraCatalogDbContextAsync();
         IdempotencyStore<CameraCatalogDbContext> storeB = new(dbB);
         var reclaimed = await storeB.BeginAsync(reclaimer, CancellationToken.None);
-        reclaimed.Outcome.ShouldBe(IdempotencyOutcome.Reserved, "the reclaimer must win the stale row.");
-        await storeB.CompleteAsync(reclaimed.Claim.Value, ResourceB, CancellationToken.None);
+        reclaimed.Value.ShouldBeOfType<IdempotencyClaim>("the reclaimer must win the stale row.");
+        await storeB.CompleteAsync(reclaimed.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceB, CancellationToken.None);
 
         var replayOfDeadAttempt = await storeA.BeginAsync(deadAttempt, CancellationToken.None);
-        replayOfDeadAttempt.Outcome.ShouldBe(
-            IdempotencyOutcome.Mismatched,
+        replayOfDeadAttempt.Value.ShouldBeOfType<IdempotencyKeyReused>(
             "the row's binding now belongs to the reclaimer; the original, dead attempt's own scope must no longer match it.");
 
         var replayOfReclaimer = await storeB.BeginAsync(reclaimer, CancellationToken.None);
-        replayOfReclaimer.Outcome.ShouldBe(IdempotencyOutcome.Completed);
-        replayOfReclaimer.ResourceIdentifier.Value.ShouldBe(ResourceB);
+        replayOfReclaimer.Value.ShouldBeOfType<IdempotentReplay>().ResourceIdentifier.ShouldBe(ResourceB);
     }
 
     private static IdempotencyKey NewKey() => IdempotencyKey.From($"binding-{Guid.CreateVersion7():N}");

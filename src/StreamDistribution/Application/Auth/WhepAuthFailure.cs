@@ -9,7 +9,7 @@ namespace SmartSentinelEye.StreamDistribution.Application.Auth;
 /// An enum rather than a string value object (constitution §II): this never
 /// crosses the wire, is never parsed and is never persisted, so a
 /// <c>IValueObject&lt;string&gt;</c> would buy nothing that <c>==</c> does not.
-/// The same shape as <c>BearerValidationMode</c> and <c>IdempotencyOutcome</c>.
+/// The same shape as <c>BearerValidationMode</c>.
 /// </para>
 /// </summary>
 public enum WhepAuthFailure
