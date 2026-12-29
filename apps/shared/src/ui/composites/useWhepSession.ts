@@ -289,6 +289,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       return undefined;
     }
     if (offlineMessage !== null) {
+      attemptRef.current = 0;
       transitionTo('offline', offlineMessage);
       return undefined;
     }
@@ -392,6 +393,8 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
           graceTimer = null;
         }
         if (mediaConfirmed) {
+          // The picture is as old as the source's fault; its recovery opens a new session.
+          if (previousStreamStateRef.current === 'Degraded') return;
           // A transport blip on a tile that is already showing video (FR-006).
           transitionTo('live');
           return;
