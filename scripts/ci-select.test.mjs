@@ -234,7 +234,7 @@ function runCli(diff, { args = options(diff), pathPrefix } = {}) {
   });
   const lines = readFileSync(output, 'utf8').split('\n').filter(Boolean);
   // GitHub keeps the last value written for a key.
-  return { status: result.status, stderr: result.stderr, lines, outputs: Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])), summary: readFileSync(summary, 'utf8') };
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr, lines, outputs: Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])), summary: readFileSync(summary, 'utf8') };
 }
 
 test('The_command_writes_a_full_run_before_it_reads_anything', () => {
@@ -365,7 +365,7 @@ test('A_reference_only_MSBuild_knows_fails_and_names_the_project', () => {
 
 // ---- the composed selection ----
 
-const outputNames = ['mode', 'reason', 'selection', 'fixture_logic', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e', 'legacy_full'];
+const outputNames = ['mode', 'reason', 'selection', 'base', 'fixture_logic', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e', 'legacy_full'];
 
 test('A_full_run_expects_every_job', () => {
   const { outputs } = runCli({ ...changed([adr]), event: 'push' });
@@ -401,28 +401,6 @@ test('A_selective_run_hands_every_job_its_part', () => {
   assert.equal(outputs.legacy_full, 'true');
 });
 
-test('In_shadow_every_job_runs_and_the_would_be_selection_is_reported_beside_it', () => {
-  const diff = changed(['src/Automation/Domain/New.cs']);
-  const { outputs, summary } = runCli(diff, { args: [...options(diff), '--mode', 'shadow'] });
-  assert.deepEqual(Object.keys(outputs).sort(), [...outputNames, 'shadow'].sort());
-  assert.equal(outputs.mode, 'full');
-  assert.equal(outputs.integration, 'all');
-  assert.equal(outputs.e2e, 'true');
-  assert.deepEqual(JSON.parse(outputs.shadow), {
-    mode: 'selective',
-    reason: '1 changed path',
-    jobs: ['backend', 'integration-shards'],
-    partial: { backend: 'Architecture.Tests, Automation.Application.Tests, Automation.Domain.Tests', 'integration-shards': 'Automation ServiceDefaults' },
-  });
-  assert.match(summary, /^## CI selection \(shadow, decides nothing\): selective$/m);
-});
-
-test('In_shadow_a_full_run_would_expect_every_job', () => {
-  const diff = changed(['global.json']);
-  const { outputs } = runCli(diff, { args: [...options(diff), '--mode', 'shadow'] });
-  assert.deepEqual(JSON.parse(outputs.shadow).jobs, ['backend', 'frontend', 'integration-shards', 'integration-shard-coverage', 'e2e-shards', 'e2e-shard-coverage']);
-});
-
 test('The_summary_says_what_runs_and_why', () => {
   const { summary } = runCli(changed(['src/Automation/Api/New.cs', 'apps/kiosk-web/src/new.ts']));
   assert.match(summary, /^- \.NET tests: Architecture\.Tests$/m);
@@ -437,6 +415,102 @@ test('A_package_name_that_is_not_a_plain_name_is_full', () => {
     write(directory, 'apps/kiosk-web/package.json', '{ "name": "x --filter evil" }\n');
   };
   expectFull(select(changed(change)), /not a valid name/);
+});
+
+// ---- what the backend job gets ----
+
+function handOver(diff, args = []) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'ci-select-handover-'));
+  const environment = path.join(directory, 'environment');
+  writeFileSync(environment, '');
+  const result = spawnSync(process.execPath, [script, ...options(diff), ...args, '--filters', path.join(directory, 'selection'), '--github-env', environment], { cwd: diff.cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const variables = Object.fromEntries(readFileSync(environment, 'utf8').split('\n').filter(Boolean).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+  return { variables, stdout: result.stdout, directory: path.join(directory, 'selection') };
+}
+
+test('A_selective_run_hands_backend_filters_and_a_selection_outside_the_checkout', () => {
+  const { variables, directory } = handOver(changed(['src/Automation/Domain/New.cs']));
+  assert.deepEqual(variables, {
+    BUILD_TARGET: path.join(directory, 'build.slnf'),
+    FORMAT_TARGET: path.join(directory, 'format.slnf'),
+    FIXTURE_LOGIC: 'true',
+    COVERAGE_SELECTION: path.join(directory, 'selection.json'),
+  });
+  assert.ok(JSON.parse(readFileSync(variables.BUILD_TARGET, 'utf8')).solution.projects.includes(projectPath('Architecture.Tests')));
+  assert.deepEqual(JSON.parse(readFileSync(variables.FORMAT_TARGET, 'utf8')).solution.projects, [projectPath('Automation.Domain')]);
+  assert.ok(JSON.parse(readFileSync(variables.COVERAGE_SELECTION, 'utf8')).dotnet.testProjects.includes(projectPath('Automation.Domain.Tests')));
+});
+
+test('A_run_without_changed_code_has_nothing_to_format_and_no_fixture_logic', () => {
+  const { variables } = handOver(changed([adr]));
+  assert.equal(variables.FORMAT_TARGET, 'none');
+  assert.equal(variables.FIXTURE_LOGIC, 'false');
+});
+
+for (const [name, diff, args] of [
+  ['a_push', () => ({ ...changed([adr]), event: 'push' }), []],
+  ['asked_for', () => changed([adr]), ['--mode', 'full']],
+  ['unreadable', () => ({ ...changed([adr]), base: '' }), []],
+]) {
+  test(`A_full_run_because_${name}_hands_backend_the_whole_solution`, () => {
+    assert.deepEqual(handOver(diff(), args).variables, {
+      BUILD_TARGET: 'SmartSentinelEye.slnx',
+      FORMAT_TARGET: 'SmartSentinelEye.slnx',
+      FIXTURE_LOGIC: 'true',
+      COVERAGE_SELECTION: 'none',
+    });
+  });
+}
+
+test('The_commit_the_diff_was_taken_from_is_an_output_that_gives_the_same_selection_again', () => {
+  const { directory, base } = createRepository();
+  git(directory, 'switch', '-q', '-c', 'feature');
+  write(directory, adr, '\n');
+  const head = commit(directory);
+  git(directory, 'switch', '-q', 'develop');
+  write(directory, 'global.json', '{}\n');
+  commit(directory);
+  const diff = { cwd: directory, base: 'develop', head, event: 'pull_request', baseRef: 'develop' };
+  assert.equal(runCli(diff).outputs.base, base);
+  assert.deepEqual(select({ ...diff, base }), select(diff));
+});
+
+// ---- the cases of the removed classifier ----
+
+for (const [name, ...files] of [
+  ['A_specs_only_diff', 'specs/999-x/spec.md'],
+  ['Specs_plus_an_adr', 'specs/999-x/spec.md', 'docs/adr/0160-x.md'],
+  ['A_claude_md_only_diff', 'CLAUDE.md'],
+]) {
+  test(`${name}_still_runs_the_architecture_tests`, () => {
+    const selection = select(changed(files));
+    assert.equal(selection.mode, 'selective');
+    assert.ok(selection.dotnet.testProjects.includes(projectPath('Architecture.Tests')));
+    assert.equal(selection.legacyFull, false);
+  });
+}
+
+test('An_adr_plus_one_source_file_selects_that_project', () => {
+  const selection = select(changed(['docs/adr/0160-x.md', 'src/Identity/Domain/New.cs']));
+  assert.equal(selection.mode, 'selective');
+  assert.ok(selection.dotnet.testProjects.includes(projectPath('Identity.Domain.Tests')));
+  assert.equal(selection.legacyFull, true);
+});
+
+for (const file of ['.specify/scripts/powershell/x.ps1', '.specify/templates/x.md', 'docs/deployment-frontend-env.md', 'docs/adrx.md']) {
+  test(`${file}_is_guards_only_but_keeps_frontend_and_e2e_running`, () => {
+    const selection = select(changed([file]));
+    assert.deepEqual(selection.paths, [{ path: file, owner: { kind: 'guards' } }]);
+    assert.equal(selection.legacyFull, true);
+  });
+}
+
+test('A_file_named_like_a_workflow_command_is_never_printed_to_the_log', () => {
+  for (const file of ['::stop-commands::x', 'src/Automation/Domain/::error::x']) {
+    const diff = changed([file]);
+    for (const stdout of [runCli(diff).stdout, handOver(diff).stdout]) assert.doesNotMatch(stdout, /^\s*::/m);
+  }
 });
 
 // ---- this repository, against the reference pull requests of the specification ----

@@ -96,3 +96,11 @@ for (const [name, file, namespace] of [
 test('A_child_namespace_belongs_to_its_context', () => {
   assert.deepEqual(violationsWith('tests/Integration.Tests/Identity/Deep/X.cs', 'namespace SmartSentinelEye.Integration.Tests.Identity.Deep;\n'), []);
 });
+
+test('A_context_folder_whose_name_is_not_a_plain_name_cannot_reach_a_job', () => {
+  const context = 'Bad name';
+  const files = new Set(['Domain', 'Application', 'Infrastructure', 'Api'].map((layer) => `src/${context}/${layer}/P.csproj`));
+  files.add(`tests/Integration.Tests/${context}/SomeTests.cs`);
+  const paths = [{ path: `src/${context}/Domain/New.cs`, owner: { kind: 'dotnet', projects: [] } }];
+  assert.throws(() => selectIntegration({ paths, revisions: [{ files }, { files }] }), /not a valid name/);
+});

@@ -71,6 +71,11 @@ export function selectDotnet({ paths, revisions }) {
   const integrationTests = projectsIn(head).filter((project) => project.startsWith(INTEGRATION_TESTS));
   const fixtureLogic = integrationTests.some((project) => reachedByProduction.has(project) || changed.has(project));
 
+  // A changed project must still compile when nothing selected references it.
+  const tested = [...testProjects, ...(fixtureLogic ? integrationTests : [])];
+  const compiled = closure(tested, headGraph);
+  const unreferenced = [...changed].filter((project) => headGraph.has(project) && !compiled.has(project));
+
   const formatProjects = new Set(
     paths.filter(({ path: file, owner }) => /\.cs(proj)?$/.test(file) && head.files.has(file) && owner.projects).flatMap(({ owner }) => owner.projects.filter((project) => headGraph.has(project))),
   );
@@ -79,7 +84,7 @@ export function selectDotnet({ paths, revisions }) {
     testProjects: [...testProjects].sort(),
     coverageScope: inScope.map(({ assembly }) => assembly).sort(),
     fixtureLogic,
-    buildProjects: [...testProjects, ...(fixtureLogic ? integrationTests : [])].sort(),
+    buildProjects: [...tested, ...unreferenced].sort(),
     formatProjects: [...formatProjects].sort(),
   };
 

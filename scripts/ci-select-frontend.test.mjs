@@ -149,7 +149,7 @@ test('A_Domain_folder_outside_a_context_runs_e2e', () => {
   assert.equal(selectE2e(diffOf(['src/Odd/Domain/New.cs'], files)).run, true);
 });
 
-// ---- the bucket the classifier would have given ----
+// ---- the paths that leave frontend and e2e out while they are not yet selected ----
 
 for (const [files, full] of [
   [['docs/adr/0160-x.md'], false],

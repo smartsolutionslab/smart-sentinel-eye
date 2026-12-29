@@ -251,31 +251,31 @@ gh pr view <PR> --json headRefOid -q .headRefOid    # must equal the branch tip 
 
 Green means the **`verdict`** check concluded `SUCCESS` on the head SHA,
 read with `gh pr checks <PR>`. `verdict` is the run's single result: it
-reads every test job, treats a job the `changes` bucket did not select as
+reads every test job, treats a job the selection of `changes` left out as
 a deliberate skip, and fails on anything else that is not `success`,
 including `cancelled`. Never merge past a red, missing or pending
 `verdict`, never use `--admin` to do so, and never change branch
 protection from the lane.
 
-The other checks are evidence for a red `verdict`, not a second gate. The
-`changes` classification is stated in its step summary and log:
-`gh run view <run> --job <changes-job-id> --log | grep 'bucket='`.
+The other checks are evidence for a red `verdict`, not a second gate. What
+the run selected, and why, is in the step summary of `changes`, and
+`node scripts/ci-select.mjs --base origin/develop --head HEAD` shows it
+locally (ADR-0194). Intended skips, not gaps:
 
-- `bucket=backend` (specs/ only, or only paths the backend job reads; the
-  root list lives in `scripts/classify-ci-diff.sh`): only `backend` runs,
-  and `frontend`, `integration-shards`, `integration-shard-coverage`,
-  `e2e-shards` and `e2e-shard-coverage` read `skipped`. Intended, not a gap.
-- The six `cancel-*` jobs read `skipped` on every green run. Intended, not a gap: they run only after a gated job fails.
+- `frontend`, `e2e-shards` and `e2e-shard-coverage` on a PR that changes
+  only documentation or specs; `integration-shards` when no changed path
+  reaches an integration test; `integration-shard-coverage` when no file
+  under `tests/Integration.Tests/` changed.
+- The six `cancel-*` jobs read `skipped` on every green run: they run only after a gated job fails.
 
-`render-leg-gate` is report-only and runs only on `bucket=full`, so its
-green is not evidence of anything about the diff.
+`render-leg-gate` is report-only and runs only when the e2e shards do, so
+its green is not evidence of anything about the diff.
 
-A skip alongside `bucket=full`, a failed `changes` or a diff it couldn't
-read is a real gap, and `verdict` reads it as red.
+A job skipped on a full run, or a failed `changes`, is a real gap, and
+`verdict` reads it as red.
 
-CI classifies a PR against its own base branch. A stacked PR whose base
-branch has no PR of its own never got a full run, so a green `backend`
-bucket on the child says nothing about the unreviewed parent commits.
+The selection of a PR is computed against its merge-base with `develop`,
+so a stacked PR's run also covers its parent's unmerged changes.
 
 **An issue labelled `merge:request-log` needs more than green**
 (ADR-0195 §7: a PR that moves integration-test request bodies). Once

@@ -73,7 +73,7 @@ export function selectE2e({ paths, revisions }) {
   return trigger ? { run: true, trigger: trigger.path } : { run: false };
 }
 
-// What classify-ci-diff.sh calls `full`, for the step in which only the .NET side is selective.
+// Until frontend and e2e are selected too, they run for every path outside these roots.
 const OLD_BACKEND_ROOTS = ['specs/', 'docs/adr/', 'docs/runbooks/', 'docs/design/', '.specify/memory/', '.claude/'];
 
 export const reachesOldFullBucket = (paths) => paths.some(({ path: file }) => file !== 'CLAUDE.md' && !OLD_BACKEND_ROOTS.some((root) => file.startsWith(root)));

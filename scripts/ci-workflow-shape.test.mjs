@@ -2,15 +2,18 @@
 // schedule, an unfiltered pull_request trigger, and a concurrency group that keeps the
 // nightly run from being cancelled by a push.
 //
-// ci.yml is read as text, in the style of classify-ci-diff.test.mjs, with no YAML
+// ci.yml is read as text, with no YAML
 // dependency. Each check is a function over the workflow text, so it can be run against
 // the real file and against a known-good fixture mutated to break exactly that check.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test from 'node:test';
+import { decide } from './ci-verdict.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = readFileSync(path.join(repositoryRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
@@ -340,10 +343,10 @@ const graphChecks = {
     });
   },
 
-  theRenderLegGateIsReportOnlyAndGatedOnTheFullBucket(text) {
+  theRenderLegGateIsReportOnlyAndRunsWithTheE2eShards(text) {
     const problems = [];
     if (jobField(text, 'render-leg-gate', 'needs') !== '[e2e-shards, changes]') problems.push(`render-leg-gate needs must be [e2e-shards, changes], got: ${jobField(text, 'render-leg-gate', 'needs')}`);
-    const condition = "always() && needs.changes.outputs.bucket == 'full'";
+    const condition = "always() && needs.changes.outputs.legacy_full == 'true'";
     if (jobField(text, 'render-leg-gate', 'if') !== condition) problems.push(`render-leg-gate if: must be ${condition}, got: ${jobField(text, 'render-leg-gate', 'if')}`);
     return problems;
   },
@@ -359,7 +362,7 @@ const graphChecks = {
 
 const graphStep = (job) => `  ${job}:
     needs: [changes]
-    if: needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.legacy_full == 'true'
     permissions:
       contents: read
     steps:
@@ -375,7 +378,7 @@ const graphKnownGood = `jobs:
         run: echo changes
 ${testJobs.map((job) => graphStep(job)).join('')}  render-leg-gate:
     needs: [e2e-shards, changes]
-    if: always() && needs.changes.outputs.bucket == 'full'
+    if: always() && needs.changes.outputs.legacy_full == 'true'
     steps:
       - name: Report
         run: echo report
@@ -398,7 +401,7 @@ const graphMutations = {
   theVerdictReadsEveryNeedThroughTheScript: (text) => text.replace('run: node scripts/ci-verdict.mjs', "run: test \"${{ needs.backend.result }}\" != failure\n        # .result"),
   theTestJobsHoldContentsReadOnly: (text) => text.replace('      contents: read\n    steps:\n      - name: Work', '      contents: read\n      actions: write\n    steps:\n      - name: Work'),
   theTokenAppearsOnlyInTheCancelJobsAndTheVerdictLookups: (text) => text.replace('        run: echo work', '        env:\n          GH_TOKEN: ${{ github.token }}\n        run: echo work'),
-  theRenderLegGateIsReportOnlyAndGatedOnTheFullBucket: (text) => text.replace('needs: [e2e-shards, changes]', 'needs: [e2e-shards]'),
+  theRenderLegGateIsReportOnlyAndRunsWithTheE2eShards: (text) => text.replace('needs: [e2e-shards, changes]', 'needs: [e2e-shards]'),
   noRunBodyInterpolatesNeedsEventOrStepsContext: (text) => text.replace('run: echo report', 'run: echo "${{ github.event.pull_request.title }}"'),
 };
 
@@ -420,28 +423,14 @@ for (const name of Object.keys(graphChecks)) {
   });
 }
 
-// Phase 6 findings. A push, a schedule and a manual run are never selective (IR-1); the verdict covers
+// Phase 6 findings. The verdict covers
 // every job in the workflow (IR-2); a self-cancelling job says so before it cancels (IR-3); and a push or
 // schedule verdict reports its commit range without being able to change the conclusion (IR-4).
 
-const changesBaseSha = (text) => /^ {10}BASE_SHA: (.*)$/m.exec(jobBlock(text, 'changes'))?.[1].trim() ?? '';
 const isolatedJobs = new Set(['changes', 'verdict', 'render-leg-gate']);
 const isIsolated = (job) => isolatedJobs.has(job) || job.startsWith('cancel-');
 
 const phase6Checks = {
-  baseShaIsEmptyUnlessAPullRequestIntoANonMainBase(text) {
-    const expression = changesBaseSha(text);
-    const problems = [];
-    if (!expression) return ['the changes job must set BASE_SHA'];
-    if (/github\.event\.before/.test(expression)) problems.push(`BASE_SHA must not use github.event.before: ${expression}`);
-    if (/'push'|'schedule'|'workflow_dispatch'/.test(expression)) problems.push(`BASE_SHA must not branch on another event: ${expression}`);
-    if (!/github\.event_name == 'pull_request'/.test(expression)) problems.push(`BASE_SHA must require a pull_request: ${expression}`);
-    if (!/github\.base_ref != 'main'/.test(expression)) problems.push(`BASE_SHA must exclude a base of main: ${expression}`);
-    if (!/github\.event\.pull_request\.base\.sha/.test(expression)) problems.push(`BASE_SHA must be the pull request base sha: ${expression}`);
-    if (!/\|\| ''\s*\}\}$/.test(expression)) problems.push(`BASE_SHA must fall back to the empty string: ${expression}`);
-    return problems;
-  },
-
   theVerdictNeedsEveryJobExceptTheIsolatedOnes(text) {
     const expected = jobKeys(text).filter((job) => !isIsolated(job));
     const actual = needsOf(text, 'verdict').filter((job) => job !== 'changes');
@@ -468,18 +457,7 @@ const phase6Checks = {
   },
 };
 
-const phase6KnownGood = graphKnownGood
-  .replace('jobs:\n  changes:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Classify\n        run: echo changes\n',
-    `jobs:
-  changes:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Classify
-        env:
-          BASE_SHA: \${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || '' }}
-        run: echo changes
-`)
-  .replace(
+const phase6KnownGood = graphKnownGood.replace(
     '        env:\n          NEEDS_JSON: ${{ toJSON(needs) }}\n        run: node scripts/ci-verdict.mjs\n',
     `      - name: Commit range
         if: github.event_name != 'pull_request'
@@ -497,8 +475,6 @@ const phase6KnownGood = graphKnownGood
   );
 
 const phase6Mutations = {
-  baseShaIsEmptyUnlessAPullRequestIntoANonMainBase: (text) =>
-    text.replace("github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || ''", "github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || ''"),
   theVerdictNeedsEveryJobExceptTheIsolatedOnes: (text) => `${text}  a-job-added-later:\n    needs: [changes]\n    steps:\n      - run: echo new\n`,
   theVerdictIsToldWhichJobsFailed: (text) => text.replace('          FAILED_JOBS: ${{ steps.failed.outputs.jobs }}\n', ''),
   theCommitRangeLookupIsBestEffortAndOnlyOnPushAndSchedule: (text) => text.replace('        continue-on-error: true\n', ''),
@@ -606,7 +582,7 @@ for (const name of Object.keys(guardChecks)) {
   test(`${name}_fails_on_a_mutated_ci_yml`, () => {
     const real = name === 'theFailedJobMapCoversEveryGatedJob'
       ? workflow.replace(/^ {4}name: backend — .*$/m, '    name: unit tests')
-      : workflow.replace('shard-${{ matrix.shard }}.filter', 'shard-${{ github.head_ref }}.filter');
+      : workflow.replace('shard-${{ matrix.shard }}.list', 'shard-${{ github.head_ref }}.list');
     assert.notEqual(real, workflow, `the ${name} mutation must change ci.yml`);
     assert.notDeepEqual(guardChecks[name](real), [], `${name} must fail on a mutated ci.yml`);
   });
@@ -620,9 +596,9 @@ for (const name of Object.keys(guardChecks)) {
 // the six gated jobs that run it are read-only (SR-1), and every job's permissions are pinned (SR-5).
 
 const cancelKey = (job) => `cancel-${job}`;
-const selectiveOnly = "github.event_name == 'pull_request' && github.base_ref != 'main'";
+const selectiveOnly = "needs.changes.outputs.mode == 'selective'";
 const cancelCondition = (job) => `failure() && needs.${job}.result == 'failure' && ${selectiveOnly}`;
-const failFastExpression = '${{ github.event_name == \'pull_request\' && github.base_ref != \'main\' }}';
+const failFastExpression = "${{ needs.changes.outputs.mode == 'selective' }}";
 const matrixJobs = ['integration-shards', 'e2e-shards'];
 const pinnedPermissions = {
   changes: ['contents: read'],
@@ -654,7 +630,7 @@ const isolationChecks = {
     const problems = sameSet(actual, testJobs.map(cancelKey)) ? [] : [`the cancel jobs must be exactly [${testJobs.map(cancelKey).sort()}], got [${actual}]`];
     for (const job of testJobs.filter((candidate) => actual.includes(cancelKey(candidate)))) {
       const cancel = cancelKey(job);
-      if (!sameSet(needsOf(text, cancel), [job])) problems.push(`${cancel} must have needs: [${job}] and nothing else, got [${needsOf(text, cancel)}]`);
+      if (!sameSet(needsOf(text, cancel), [job, 'changes'])) problems.push(`${cancel} must have needs: [${job}, changes] and nothing else, got [${needsOf(text, cancel)}]`);
       if (jobField(text, cancel, 'if') !== cancelCondition(job)) problems.push(`${cancel} if: must be exactly ${cancelCondition(job)}, got: ${jobField(text, cancel, 'if')}`);
     }
     return problems;
@@ -726,7 +702,7 @@ ${matrixJobs.includes(job) ? `    strategy:\n      fail-fast: ${failFastExpressi
 
 const isolationCancelJob = (job) => `  ${cancelKey(job)}:
     name: cancel the run (${job})
-    needs: [${job}]
+    needs: [${job}, changes]
     if: ${cancelCondition(job)}
     runs-on: ubuntu-latest
     permissions:
@@ -784,7 +760,7 @@ const isolationMutations = {
   noGatedJobHoldsTheTokenOrCancels: (text) => text.replace('      - name: Work\n        run: echo work', '      - name: Work\n        run: gh run cancel "$GITHUB_RUN_ID"'),
   everyGatedJobHasExactlyOneCancelJobThatFiresOnlyForIt: (text) => text.replace(` && needs.backend.result == 'failure'`, ''),
   eachCancelJobHoldsActionsWriteAloneAndRunsNoRepositoryCode: (text) =>
-    text.replace('  cancel-backend:\n    name: cancel the run (backend)\n    needs: [backend]', '  cancel-backend:\n    name: cancel the run (backend)\n    needs: [backend]\n    steps-ignored: true').replace('    steps:\n      - name: Cancel the run\n        env:', '    steps:\n      - uses: actions/checkout@abc # v4\n      - name: Cancel the run\n        env:'),
+    text.replace('  cancel-backend:\n    name: cancel the run (backend)\n    needs: [backend, changes]', '  cancel-backend:\n    name: cancel the run (backend)\n    needs: [backend, changes]\n    steps-ignored: true').replace('    steps:\n      - name: Cancel the run\n        env:', '    steps:\n      - uses: actions/checkout@abc # v4\n      - name: Cancel the run\n        env:'),
   eachCancelStepTakesTheTokenThroughEnvAnnouncesAndThenCancels: (text) => text.replace('          /usr/bin/gh run cancel "$GITHUB_RUN_ID"', '          gh run cancel "$GITHUB_RUN_ID"'),
   noCancelJobNameCanBeMistakenForAGatedJob: (text) => text.replace('name: cancel the run (backend)', 'name: backend — cancel'),
   theMatrixJobsFailFastOnlyOnASelectivePullRequest: (text) => text.replace(`fail-fast: ${failFastExpression}`, 'fail-fast: false'),
@@ -861,58 +837,221 @@ test('the_disruptive_tests_run_every_night_and_never_on_a_pull_request', () => {
   assert.doesNotMatch(nightly, /pull_request|push:/);
 });
 
-// ---- the selector in shadow ----
+// ---- the selection decides what runs ----
 
-const shadowChecks = {
-  theClassifierStillDecides(text) {
-    const bucket = /^ {6}bucket: (.*)$/m.exec(jobBlock(text, 'changes'))?.[1];
-    return bucket === '${{ steps.classify.outputs.bucket }}' ? [] : [`the bucket must come from the classifier, got ${bucket}`];
+const fieldOf = (step, key) => new RegExp(`^ {8}${key}: (.*)$`, 'm').exec(step?.text ?? '')?.[1].trim() ?? '';
+const stepNamed = (text, job, name) => stepsOf(text, job).find((step) => step.name === name);
+const selectorStep = (text, job) => stepsOf(text, job).find((step) => step.run.includes('node scripts/ci-select.mjs') && !step.run.includes('ci-select.mjs graph'));
+const onceSelective = (name) => `needs.changes.outputs.${name}`;
+
+const selectorEnv = (step) => {
+  const env = stepEnv(step);
+  const expected = {
+    EVENT_NAME: '${{ github.event_name }}',
+    BASE_REF: '${{ github.base_ref }}',
+    HEAD_SHA: '${{ github.event.pull_request.head.sha || github.sha }}',
+    MERGED_SHA: '${{ github.sha }}',
+  };
+  return Object.entries(expected)
+    .filter(([key, value]) => env[key] !== value)
+    .map(([key, value]) => `${key} must be ${value}, got ${env[key]}`);
+};
+const selectorArguments = ['--event "$EVENT_NAME"', '--base-ref "$BASE_REF"', '--head "$HEAD_SHA"', '--merged "$MERGED_SHA"'];
+const missingArguments = (step, wanted) => wanted.filter((argument) => !step.run.includes(argument)).map((argument) => `the selector must get ${argument}`);
+
+const conditions = {
+  backend: '',
+  frontend: "needs.changes.outputs.legacy_full == 'true'",
+  'integration-shards': "needs.changes.outputs.integration != 'none'",
+  'integration-shard-coverage': "needs.changes.outputs.integration_partition_guard == 'true'",
+  'e2e-shards': "needs.changes.outputs.legacy_full == 'true'",
+  'e2e-shard-coverage': "needs.changes.outputs.legacy_full == 'true'",
+};
+
+const selectionChecks = {
+  theClassifierIsGone(text) {
+    return /classify-ci-diff|outputs\.bucket|steps\.classify/.test(text) ? ['ci.yml must not mention the classifier or its bucket'] : [];
   },
 
-  theShadowSelectionCannotFailTheRun(text) {
-    const step = stepsOf(text, 'changes').find((candidate) => candidate.run.includes('node scripts/ci-select.mjs'));
+  theSelectorDecides(text) {
+    const step = selectorStep(text, 'changes');
     if (!step) return ['the changes job must run node scripts/ci-select.mjs'];
-    const problems = [];
-    if (!/--mode shadow/.test(step.run)) problems.push('the selector must run with --mode shadow');
-    if (!/^ {8}continue-on-error: true *$/m.test(step.text)) problems.push('the shadow step must be continue-on-error: true');
-    if (!/^ {8}timeout-minutes: 1 *$/m.test(step.text)) problems.push('a hanging selector must not use up the job\'s own limit');
-    if (!/^ {10}HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}$/m.test(step.text)) problems.push('the selector must see the head of the pull request, not its merge commit');
+    const problems = [...selectorEnv(step), ...missingArguments(step, [...selectorArguments, '--mode auto', '--base origin/develop', '--github-output "$GITHUB_OUTPUT"', '--summary "$GITHUB_STEP_SUMMARY"'])];
+    if (fieldOf(step, 'continue-on-error')) problems.push('a selector that fails must fail the run');
+    if (fieldOf(step, 'if')) problems.push('the selector must always run');
+    if (!/^ {10}fetch-depth: 0$/m.test(jobBlock(text, 'changes'))) problems.push('changes needs the full history');
     return problems;
   },
 
-  // toJSON(needs) carries every output in one environment variable, and Linux ends a variable at 128 KiB.
-  theSelectionItselfIsNotAnOutputOfTheChangesJob(text) {
-    return /outputs\.selection\b/.test(jobBlock(text, 'changes')) ? ['the selection is too large to be a job output'] : [];
+  theChangesJobHandsOverOnlySmallOutputs(text) {
+    const id = /^ {8}id: (\S+)$/m.exec(selectorStep(text, 'changes')?.text ?? '')?.[1];
+    const outputs = /^ {4}outputs:\n((?: {6}.*\n)+)/m.exec(jobBlock(text, 'changes'))?.[1] ?? '';
+    const problems = ['mode', 'reason', 'base', 'fixture_logic', 'integration', 'integration_matrix', 'integration_partition_guard', 'legacy_full']
+      .filter((name) => !outputs.includes(`      ${name}: \${{ steps.${id}.outputs.${name} }}\n`))
+      .map((name) => `changes must output ${name} from the selector step`);
+    // toJSON(needs) carries every output in one environment variable, and Linux ends a variable at 128 KiB.
+    if (/outputs\.selection\b|outputs\.shadow\b/.test(outputs)) problems.push('the selection is too large to be a job output');
+    return problems;
   },
 
-  aFullRunComparesTheProjectGraphWithMsbuild(text) {
-    const step = stepsOf(text, 'backend').find((candidate) => candidate.run.includes('node scripts/ci-select.mjs graph --verify-msbuild'));
-    const condition = /^ {8}if: (.*)$/m.exec(step?.text ?? '')?.[1];
-    return condition === "(success() || failure()) && needs.changes.outputs.mode == 'full'" ? [] : [`backend must run the graph check when the mode is full, got if: ${condition}`];
+  eachGatedJobRunsExactlyWhenTheSelectionSays(text) {
+    return testJobs
+      .filter((job) => jobField(text, job, 'if') !== conditions[job])
+      .map((job) => `${job} if: must be "${conditions[job]}", got "${jobField(text, job, 'if')}"`);
   },
 
-  theVerdictReceivesTheShadowSelection(text) {
-    const decide = stepsOf(text, 'verdict').find((step) => step.run.includes('node scripts/ci-verdict.mjs'));
-    return /^ {10}SHADOW_JSON: \$\{\{ needs\.changes\.outputs\.shadow \}\}$/m.test(decide?.text ?? '') ? [] : ['the Decide step must receive SHADOW_JSON through env:'];
+  backendComputesTheSameSelectionAgain(text) {
+    const step = selectorStep(text, 'backend');
+    if (!step) return ['backend must run node scripts/ci-select.mjs'];
+    const env = stepEnv(step);
+    const problems = [...selectorEnv(step), ...missingArguments(step, [...selectorArguments, '--mode "$SELECT_MODE"', '--base "$BASE_SHA"', '--filters "$RUNNER_TEMP/selection"', '--github-env "$GITHUB_ENV"'])];
+    // A full run stays full, even where the second computation would have been narrower.
+    if (env.SELECT_MODE !== `\${{ ${onceSelective('mode')} == 'selective' && 'auto' || 'full' }}`) problems.push(`SELECT_MODE must turn everything but selective into full, got ${env.SELECT_MODE}`);
+    if (env.BASE_SHA !== `\${{ ${onceSelective('base')} }}`) problems.push(`BASE_SHA must be the base changes selected against, got ${env.BASE_SHA}`);
+    if (fieldOf(step, 'continue-on-error') || fieldOf(step, 'if')) problems.push('the selection step must be required');
+    if (!/^ {10}fetch-depth: 0$/m.test(jobBlock(text, 'backend'))) problems.push('backend needs the full history');
+    const steps = stepsOf(text, 'backend');
+    if (!(steps.findIndex((candidate) => candidate.text === step.text) < stepIndex(steps, 'Restore'))) problems.push('the selection must come before Restore');
+    return problems;
+  },
+
+  backendRestoresBuildsAndFormatsTheSelection(text) {
+    const problems = [];
+    if (!stepNamed(text, 'backend', 'Restore')?.run.endsWith('dotnet restore "$BUILD_TARGET" -p:Configuration=Release')) problems.push('Restore must restore "$BUILD_TARGET"');
+    if (!stepNamed(text, 'backend', 'Build (Release)')?.run.endsWith('dotnet build "$BUILD_TARGET" -c Release --no-restore')) problems.push('Build must build "$BUILD_TARGET"');
+    const format = stepNamed(text, 'backend', 'Format check');
+    if (!/^name: Format check\n {8}run: dotnet format "\$FORMAT_TARGET" --verify-no-changes --no-restore --exclude-diagnostics IDE1006\n/.test(format?.text ?? '')) problems.push('Format check must be directly followed by its one-line run over "$FORMAT_TARGET"');
+    // `none` and not the empty string: a variable that was never set must fail the step, not skip it.
+    if (fieldOf(format, 'if') !== "env.FORMAT_TARGET != 'none'") problems.push(`Format check if: got "${fieldOf(format, 'if')}"`);
+    const fixture = stepNamed(text, 'backend', 'Docker-free fixture logic tests');
+    if (fieldOf(fixture, 'if') !== "env.FIXTURE_LOGIC != 'false'") problems.push(`the fixture logic tests if: got "${fieldOf(fixture, 'if')}"`);
+    return problems;
+  },
+
+  theIntegrationMatrixComesFromTheSelection(text) {
+    const block = jobBlock(text, 'integration-shards');
+    const problems = [];
+    if (!block.includes('      matrix: ${{ fromJSON(needs.changes.outputs.integration_matrix) }}\n')) problems.push('the matrix must come from integration_matrix');
+    const env = stepEnv(stepNamed(text, 'integration-shards', 'Run integration tests'));
+    if (env.SHARD !== '${{ matrix.slice.shard }}' || env.CONTEXTS !== '${{ matrix.slice.contexts }}' || env.SLICE !== '${{ matrix.slice.key }}') problems.push('the run step must take its slice through env:');
+    if (!block.includes('name: integration-test-results-${{ matrix.slice.key }}\n') && !block.includes('name: integration-test-results-${{ matrix.slice.key }}-of-4\n')) problems.push('the artifact must be named after the slice');
+    return problems;
   },
 };
 
-const shadowMutations = {
-  theClassifierStillDecides: (text) => text.replace('steps.classify.outputs.bucket', 'steps.select.outputs.mode'),
-  theShadowSelectionCannotFailTheRun: (text) => text.replace('        continue-on-error: true\n        timeout-minutes: 1\n', '        timeout-minutes: 1\n'),
-  theSelectionItselfIsNotAnOutputOfTheChangesJob: (text) => text.replace('      shadow: ', '      selection: ${{ steps.select.outputs.selection }}\n      shadow: '),
-  aFullRunComparesTheProjectGraphWithMsbuild: (text) => text.replace("        if: (success() || failure()) && needs.changes.outputs.mode == 'full'\n", ''),
-  theVerdictReceivesTheShadowSelection: (text) => text.replace(/^ {10}SHADOW_JSON:.*\n/m, ''),
+const selectionMutations = {
+  theClassifierIsGone: (text) => `${text}\n# scripts/classify-ci-diff.sh\n`,
+  theSelectorDecides: (text) => text.replace('--mode auto', '--mode shadow'),
+  theChangesJobHandsOverOnlySmallOutputs: (text) => text.replace('      mode: ', '      selection: ${{ steps.select.outputs.selection }}\n      mode: '),
+  eachGatedJobRunsExactlyWhenTheSelectionSays: (text) => text.replace("needs.changes.outputs.integration != 'none'", "needs.changes.outputs.integration == 'all'"),
+  backendComputesTheSameSelectionAgain: (text) => text.replace("needs.changes.outputs.mode == 'selective' && 'auto' || 'full'", "'auto'"),
+  backendRestoresBuildsAndFormatsTheSelection: (text) => text.replace('dotnet build "$BUILD_TARGET"', 'dotnet build SmartSentinelEye.slnx'),
+  theIntegrationMatrixComesFromTheSelection: (text) => text.replace('fromJSON(needs.changes.outputs.integration_matrix)', 'fromJSON(\'{"slice":[]}\')'),
 };
 
-for (const [name, check] of Object.entries(shadowChecks)) {
+for (const [name, check] of Object.entries(selectionChecks)) {
   test(`ci_yml_satisfies_${name}`, () => {
     assert.deepEqual(check(workflow), []);
   });
 
   test(`${name}_fails_on_a_mutated_ci_yml`, () => {
-    const mutated = shadowMutations[name](workflow);
+    const mutated = selectionMutations[name](workflow);
     assert.notEqual(mutated, workflow, `the ${name} mutation must change ci.yml`);
     assert.notDeepEqual(check(mutated), [], `${name} must fail on its mutation`);
+  });
+}
+
+test('a_full_run_compares_the_project_graph_with_msbuild', () => {
+  const step = stepsOf(workflow, 'backend').find((candidate) => candidate.run.includes('node scripts/ci-select.mjs graph --verify-msbuild'));
+  assert.equal(fieldOf(step, 'if'), "(success() || failure()) && needs.changes.outputs.mode == 'full'");
+});
+
+test('the_node_guards_run_in_backend_even_when_an_earlier_step_failed', () => {
+  const guards = stepsOf(workflow, 'backend').find((step) => step.run.includes('pnpm test:guards'));
+  assert.equal(fieldOf(guards, 'if'), 'success() || failure()');
+});
+
+// What the verdict expects has to be what ci.yml starts, or a skipped job reads as one that was left out.
+const holds = (condition, outputs) => {
+  if (!condition) return true;
+  const [, name, operator, value] = /^needs\.changes\.outputs\.(\w+) (==|!=) '([^']*)'$/.exec(condition) ?? [];
+  assert.ok(name, `this test cannot read the condition ${condition}`);
+  return operator === '==' ? outputs[name] === value : outputs[name] !== value;
+};
+
+test('the_verdict_expects_exactly_the_jobs_ci_yml_starts', () => {
+  for (const legacyFull of ['true', 'false']) {
+    for (const integration of ['none', 'contexts', 'all']) {
+      for (const guard of ['true', 'false']) {
+        const outputs = { mode: 'selective', legacy_full: legacyFull, integration, integration_partition_guard: guard };
+        const started = testJobs.filter((job) => holds(jobField(workflow, job, 'if'), outputs));
+        const needs = { changes: { result: 'success', outputs }, ...Object.fromEntries(testJobs.map((job) => [job, { result: started.includes(job) ? 'success' : 'skipped' }])) };
+        const decision = decide({ needs });
+        assert.deepEqual(decision.notSelected.map((entry) => entry.job), testJobs.filter((job) => !started.includes(job)), JSON.stringify(outputs));
+        assert.equal(decision.red, false, JSON.stringify(outputs));
+      }
+    }
+  }
+});
+
+// The slice steps are run as written, against a dotnet that records what it was asked.
+const bodyOf = (step) => /^ {8}run: \|\n((?:(?: {10}.*)?\n)+)/m.exec(`${step?.text ?? ''}\n`)?.[1].replace(/^ {10}/gm, '') ?? '';
+
+function runStep(job, name, env, { listing = '', tool = 'dotnet' } = {}) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'ci-step-'));
+  const calls = path.join(directory, 'calls');
+  writeFileSync(path.join(directory, 'listing'), listing);
+  writeFileSync(path.join(directory, tool), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${calls}'\ncat '${path.join(directory, 'listing')}'\nprintf '%s' "$INTEGRATION_REQUEST_LOG" > '${path.join(directory, 'log-name')}'\nif [ -n "$INTEGRATION_REQUEST_LOG" ]; then mkdir -p "$(dirname "$INTEGRATION_REQUEST_LOG")" && echo x > "$INTEGRATION_REQUEST_LOG"; fi\n`);
+  chmodSync(path.join(directory, tool), 0o755);
+  mkdirSync(path.join(directory, 'tests/Integration.Tests/ci-shards'), { recursive: true });
+  writeFileSync(path.join(directory, 'tests/Integration.Tests/ci-shards/shard-2.filter'), 'FullyQualifiedName~Two');
+  const summary = path.join(directory, 'summary');
+  writeFileSync(summary, '');
+  const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', bodyOf(stepNamed(workflow, job, name))], {
+    cwd: directory,
+    encoding: 'utf8',
+    env: { PATH: `${directory}${path.delimiter}${process.env.PATH}`, GITHUB_WORKSPACE: directory, RUNNER_TEMP: directory, GITHUB_STEP_SUMMARY: summary, ...env },
+  });
+  const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+  const args = read(calls).split('\n').filter(Boolean);
+  return { status: result.status, stderr: result.stderr, args, filter: args[args.indexOf('--filter') + 1], logName: path.basename(read(path.join(directory, 'log-name'))), summary: read(summary) };
+}
+
+const CATEGORIES = 'Category!=Measurement&Category!=Disruptive&Category!=Maintenance';
+const runTests = (env) => runStep('integration-shards', 'Run integration tests', env);
+
+test('a_shard_runs_its_filter_file_under_the_category_clause', () => {
+  const run = runTests({ SHARD: '2', CONTEXTS: '', SLICE: '2-of-4' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.filter, `(FullyQualifiedName~Two)&${CATEGORIES}`);
+  assert.equal(run.logName, 'shard-2.jsonl');
+});
+
+test('a_context_slice_runs_the_namespaces_of_its_contexts', () => {
+  const run = runTests({ SHARD: '', CONTEXTS: 'Automation ServiceDefaults', SLICE: 'contexts' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.filter, `(FullyQualifiedName~SmartSentinelEye.Integration.Tests.Automation.|FullyQualifiedName~SmartSentinelEye.Integration.Tests.ServiceDefaults.)&${CATEGORIES}`);
+  assert.equal(run.logName, 'shard-contexts.jsonl');
+});
+
+test('a_slice_that_names_neither_a_shard_nor_a_context_fails_without_running', () => {
+  const run = runTests({ SHARD: '', CONTEXTS: '', SLICE: '' });
+  assert.notEqual(run.status, 0);
+  assert.deepEqual(run.args, []);
+});
+
+test('a_context_without_a_runnable_test_is_reported', () => {
+  const listing = '  SmartSentinelEye.Integration.Tests.ServiceDefaults.SomeTests.It_runs\n';
+  const run = runStep('integration-shards', 'Report the contexts without a runnable test', { CONTEXTS: 'Automation ServiceDefaults' }, { listing });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.filter, CATEGORIES);
+  assert.equal(run.summary, 'integration: the Automation folder contains no runnable test\n');
+});
+
+for (const [selection, expected] of [['none', false], ['/tmp/x/selection.json', true]]) {
+  test(`the_coverage_gate_${expected ? 'gets' : 'does_not_get'}_a_selection_when_it_is_${expected ? 'a_file' : 'none'}`, () => {
+    const run = runStep('backend', 'Unit + architecture tests + coverage gate (ADR-0065)', { COVERAGE_SELECTION: selection }, { tool: 'pwsh' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(run.args, ['scripts/coverage-check.ps1', '-Configuration', 'Release', '-NoBuild', ...(expected ? ['-Selection', selection] : [])]);
   });
 }
