@@ -6,8 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
+using SmartSentinelEye.Integration.Tests.AuditObservability;
 using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
+using SmartSentinelEye.Shared.Contracts.EventIngestion;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 
@@ -79,6 +81,7 @@ public class IngestThroughputMeasurementTests(AspireFixture aspire, ITestOutputH
         var kind = $"Load{Guid.CreateVersion7():N}"[..20];
         var perPublisher = TargetRatePerSecond * DurationSeconds / Publishers;
 
+        var sinceFirstPublish = Stopwatch.StartNew();
         var publishing = Stopwatch.StartNew();
         var offered = await PublishConcurrentlyAsync(kind, perPublisher);
         publishing.Stop();
@@ -100,8 +103,55 @@ public class IngestThroughputMeasurementTests(AspireFixture aspire, ITestOutputH
                 ? " — everything had landed before publishing stopped, so ingest was not the limit"
                 : string.Empty));
 
+        await ReportConsumersAsync(offered, sinceFirstPublish);
         await ReportLatencyAsync(kind);
         await ReportOrderingAsync(kind);
+    }
+
+    /// <summary>
+    /// How long the contexts that consume the stored events take to catch up. It also leaves the
+    /// next measurement on this stack an empty queue to start from.
+    /// </summary>
+    private async Task ReportConsumersAsync(int offered, Stopwatch sinceFirstPublish)
+    {
+        using var broker = await AuditQueueProbe.ClientAsync(aspire, CancellationToken.None);
+        HashSet<string> behind = [];
+        HashSet<string> caughtUp = [];
+
+        // The broker refreshes its queue figures every five seconds.
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        while (sinceFirstPublish.Elapsed < DrainLimit)
+        {
+            foreach (var queue in await broker.GetFromJsonAsync<JsonElement[]>("/api/queues") ?? [])
+            {
+                var name = queue.GetProperty("name").GetString()!;
+                if (!name.EndsWith($".{nameof(FabEventIngestedV1)}", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (queue.GetProperty("messages").GetInt64() > 0)
+                {
+                    behind.Add(name);
+                }
+                else if (caughtUp.Add(name))
+                {
+                    behind.Remove(name);
+                    output.WriteLine(
+                        $"consumer      : {name.Split('.')[0]} empty after {sinceFirstPublish.Elapsed.TotalSeconds:F0}s "
+                        + $"= at least {offered / sinceFirstPublish.Elapsed.TotalSeconds:F0}/s");
+                }
+            }
+
+            if (caughtUp.Count > 0 && behind.Count == 0)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+
+        output.WriteLine($"consumer      : still behind after {DrainLimit.TotalMinutes:F0} min: {string.Join(", ", behind)}");
     }
 
     /// <summary>
@@ -152,32 +202,29 @@ public class IngestThroughputMeasurementTests(AspireFixture aspire, ITestOutputH
     private async Task ReportOrderingAsync(string kind)
     {
         await using var database = await aspire.CreateEventIngestionDbContextAsync();
-        var total = 0;
+        var total = 0L;
 
         for (var publisher = 0; publisher < Publishers; publisher++)
         {
-            var sequence = await database.Database
+            // Events of one batch can be stored in the same microsecond. Their order cannot be read
+            // back from the timestamp, so only a pair with different timestamps can be an inversion.
+            var inversions = await database.Database
                 .SqlQueryRaw<long>(
                     """
-                    SELECT (payload->>'sequence')::bigint AS "Value"
-                    FROM events WHERE kind = {0} AND device_id = {1}
-                    ORDER BY ingested_at
+                    SELECT count(*) AS "Value" FROM (
+                        SELECT (payload->>'sequence')::bigint AS sequence,
+                               max((payload->>'sequence')::bigint) OVER (
+                                   ORDER BY ingested_at
+                                   RANGE BETWEEN UNBOUNDED PRECEDING AND '1 microsecond' PRECEDING) AS earlier
+                        FROM events WHERE kind = {0} AND device_id = {1}) AS stored
+                    WHERE sequence < earlier
                     """,
                     kind,
                     $"load-{publisher}")
-                .ToArrayAsync();
-
-            var inversions = 0;
-            for (var i = 1; i < sequence.Length; i++)
-            {
-                if (sequence[i] < sequence[i - 1])
-                {
-                    inversions++;
-                }
-            }
+                .SingleAsync();
 
             total += inversions;
-            output.WriteLine($"T024 load-{publisher}   : {sequence.Length} events, {inversions} out of order");
+            output.WriteLine($"T024 load-{publisher}   : {inversions} out of order");
         }
 
         total.ShouldBe(0, "per-source order was lost under load");
