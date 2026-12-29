@@ -72,6 +72,21 @@ public class KioskLatencyRecordingCharacterisationTests
         observer.Recorded.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("receive_to_decoded", SegmentInstrument)]
+    [InlineData("wall_skew", "sse.wall.skew")]
+    [InlineData("sampler_failed", "sse.kiosk.sampler_failures")]
+    public async Task A_screen_signed_in_as_a_wall_display_is_recorded_like_any_other_kiosk(string measurement, string instrument)
+    {
+        var camera = Guid.NewGuid();
+        using var observer = new MeterObserver(camera);
+
+        var response = await PostAsync(Report(measurement, camera, "17"), Wall());
+
+        response.Status.ShouldBe(StatusCodes.Status202Accepted);
+        observer.Recorded.ShouldHaveSingleItem().Instrument.ShouldBe(instrument);
+    }
+
     [Fact]
     public async Task The_overlay_draw_measurement_is_recorded_as_the_whole_composite_render_leg()
     {
@@ -380,6 +395,8 @@ public class KioskLatencyRecordingCharacterisationTests
         $$"""{"measurement":"{{measurement}}","camera":"{{camera}}","elapsedMilliseconds":{{elapsedJson}}}""";
 
     private static ClaimsPrincipal Kiosk() => Principal(AuthenticationDefaults.KioskClientId);
+
+    private static ClaimsPrincipal Wall() => Principal(AuthenticationDefaults.KioskWallClientId);
 
     private static ClaimsPrincipal Operator() => Principal("management-web");
 
