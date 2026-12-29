@@ -6,6 +6,7 @@ using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Specialized;
+using Azure.Storage.Sas;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
@@ -169,6 +170,36 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
 
         (await RecordedCountAsync()).ShouldBeNull();
         thrown.ShouldBeOfType<IOException>();
+    }
+
+    [Fact]
+    public async Task A_day_is_archived_with_access_limited_to_the_archives_container()
+    {
+        await InsertMinimalAsync(Day.Start.AddHours(1));
+        var container = (await BlobServiceAsync()).GetBlobContainerClient("event-archive");
+        await container.CreateIfNotExistsAsync();
+        var access = container.GenerateSasUri(
+            BlobContainerSasPermissions.Read | BlobContainerSasPermissions.Create | BlobContainerSasPermissions.Write,
+            DateTimeOffset.UtcNow.AddHours(1));
+        BlobUriBuilder store = new(access) { BlobContainerName = "" };
+        BlobEventDayArchive archive = new(new BlobServiceClient(store.ToUri()));
+        await using var context = await aspire.CreateEventIngestionDbContextAsync();
+
+        (await archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None)).ShouldBe(1);
+
+        (await archive.RecordedCountAsync(Day, CancellationToken.None)).GetOrDefault(0).ShouldBe(1);
+        (await ReadArchiveAsync()).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_archives_container_is_created_when_it_is_missing()
+    {
+        await InsertMinimalAsync(Day.Start.AddHours(1));
+        await (await BlobServiceAsync()).GetBlobContainerClient("event-archive").DeleteIfExistsAsync();
+
+        (await ArchiveAsync()).ShouldBe(1);
+
+        (await RecordedCountAsync()).ShouldBe(1);
     }
 
     private async IAsyncEnumerable<ArchivedEvent> BreakingOffAsync(
