@@ -13,7 +13,7 @@ namespace SmartSentinelEye.ScenarioSimulator.Mqtt;
 /// </summary>
 public sealed class MqttSampleMapper(TimeProvider clock)
 {
-    private const string FabId = "munich";
+    private const string FabId = ScenarioFab.Name;
 
     // WhenWritingNull is shared by both payload shapes: the sensor payload has
     // no nullable fields, so it is a no-op there, and it is what makes FR-002's

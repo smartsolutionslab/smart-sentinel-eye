@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using SmartSentinelEye.ScenarioSimulator.Keycloak;
+using SmartSentinelEye.ScenarioSimulator.Scenario;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -202,7 +203,7 @@ public sealed class AutomationRulesClient(
     /// — a rule must live in the same fab as the events it reacts to, or it
     /// will never fire (spec 013).
     /// </summary>
-    private const string FabId = "munich";
+    private const string FabId = ScenarioFab.Name;
 
     private const string DraftState = "Draft";
 
