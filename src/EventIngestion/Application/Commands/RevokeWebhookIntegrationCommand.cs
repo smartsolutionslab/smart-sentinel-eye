@@ -11,5 +11,8 @@ namespace SmartSentinelEye.EventIngestion.Application.Commands;
 /// names, but revoking one silently stops that plant's machine ingest.
 /// </summary>
 public sealed record RevokeWebhookIntegrationCommand(
-    IReadOnlyList<FabIdentifier> Fabs, WebhookIntegrationName Name, int ExpectedVersion)
+    IReadOnlyList<FabIdentifier> Fabs,
+    WebhookIntegrationName Name,
+    int ExpectedVersion,
+    OperatorIdentifier RevokedBy)
     : ICommand<Result<WebhookIntegrationIdentifier, RevokeWebhookIntegrationError>>;

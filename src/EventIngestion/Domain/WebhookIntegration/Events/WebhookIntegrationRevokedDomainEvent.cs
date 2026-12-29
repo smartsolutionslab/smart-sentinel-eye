@@ -6,4 +6,5 @@ namespace SmartSentinelEye.EventIngestion.Domain.WebhookIntegration.Events;
 public sealed record WebhookIntegrationRevokedDomainEvent(
     WebhookIntegrationName Name,
     FabIdentifier Fab,
-    DateTimeOffset RevokedAt) : IDomainEvent;
+    DateTimeOffset RevokedAt,
+    OperatorIdentifier RevokedBy) : IDomainEvent;

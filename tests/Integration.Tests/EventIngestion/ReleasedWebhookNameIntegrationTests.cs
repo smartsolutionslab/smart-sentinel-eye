@@ -65,7 +65,7 @@ public class ReleasedWebhookNameIntegrationTests(AspireFixture aspire)
         WebhookIntegrationRepository repository = new(context, commit: null!, domainEventDispatcher: null!);
 
         var revoked = Rotated(name, client);
-        revoked.Revoke(new SystemClock());
+        revoked.Revoke(new SystemClock(), new OperatorIdentifier(Guid.CreateVersion7()));
         context.WebhookIntegrations.Add(revoked);
         await context.SaveChangesAsync();
         (await repository.IsRevokedByKeycloakClientIdAsync(client, CancellationToken.None)).ShouldBeTrue();

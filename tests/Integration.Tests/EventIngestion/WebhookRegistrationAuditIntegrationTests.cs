@@ -60,6 +60,29 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task A_revocation_is_audited_naming_the_operator_who_revoked_it()
+    {
+        var name = UniqueName("revoked");
+        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        (await munich.PostAsJsonAsync(
+            "/webhook-integrations",
+            new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        // Somebody else than the one who registered it, so the two cannot be mistaken for each other.
+        using var multi = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using HttpRequestMessage revoke = new(HttpMethod.Delete, $"/webhook-integrations/{name}");
+        revoke.Headers.TryAddWithoutValidation("If-Match", "\"0\"");
+        var revoked = await multi.SendAsync(revoke);
+        revoked.StatusCode.ShouldBe(HttpStatusCode.OK, await revoked.Content.ReadAsStringAsync());
+
+        var row = await PollForRowAsync(name, "WebhookIntegrationRevokedV1");
+
+        row.Fab.ShouldBe("munich");
+        row.Actor.ShouldBe(await SubjectOfAsync(MultiFabOperator, MultiFabOperatorPassword));
+    }
+
+    [Fact]
     public async Task A_taken_name_is_refused_and_leaves_the_count_at_one()
     {
         var name = UniqueName("conflict");
@@ -112,7 +135,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         await PollForRowAsync(control);
     }
 
-    private async Task<AuditRow> PollForRowAsync(string name)
+    private async Task<AuditRow> PollForRowAsync(string name, string eventKind = EventKind)
     {
         for (var attempt = 0; attempt < 60; attempt++)
         {
@@ -124,7 +147,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
                            actor_identifier AS "Actor",
                            payload::text AS "Payload"
                     FROM audit_events
-                    WHERE event_kind = {EventKind}
+                    WHERE event_kind = {eventKind}
                       AND resource_identifier = {name}
                     """)
                 .ToListAsync();
@@ -137,7 +160,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
             await Task.Delay(TimeSpan.FromMilliseconds(500));
         }
 
-        throw new TimeoutException($"No {EventKind} audit row for {name} within 30s.");
+        throw new TimeoutException($"No {eventKind} audit row for {name} within 30s.");
     }
 
     private async Task<int> CountAsync(string name)

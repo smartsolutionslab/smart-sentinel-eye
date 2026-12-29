@@ -194,10 +194,11 @@ public static class WebhookIntegrationsEndpoints
         }
 
         var fabs = fabsResolution.Value;
+        var revokedBy = user.ToOperatorIdentifier();
 
         var result =
             await handler.HandleAsync(
-                new RevokeWebhookIntegrationCommand(fabs, parsed, expectedVersion),
+                new RevokeWebhookIntegrationCommand(fabs, parsed, expectedVersion, revokedBy),
                 cancellationToken);
 
         return result.Match<IResult>(

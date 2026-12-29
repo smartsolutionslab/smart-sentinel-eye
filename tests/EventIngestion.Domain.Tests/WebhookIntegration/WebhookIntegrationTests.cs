@@ -84,7 +84,7 @@ public class WebhookIntegrationTests
                 new FakeClock(Now));
         integration.ClearPendingEvents();
 
-        integration.Revoke(new FakeClock(Now.AddHours(1)));
+        integration.Revoke(new FakeClock(Now.AddHours(1)), new OperatorIdentifier(Guid.CreateVersion7()));
 
         integration.IsRevoked.ShouldBeTrue();
         integration.RevokedAt!.Value.ShouldBe(Now.AddHours(1));
@@ -99,7 +99,7 @@ public class WebhookIntegrationTests
     /// <c>WebhookIntegrationRevokedDomainEvent</c> gains <c>Fab</c>.
     /// </summary>
     [Fact]
-    public void Revoke_raises_a_domain_event_carrying_the_integrations_fab()
+    public void Revoke_raises_a_domain_event_carrying_the_integrations_fab_and_who_revoked_it()
     {
         (var integration, _) =
             Domain.WebhookIntegration.WebhookIntegration.Register(
@@ -110,7 +110,8 @@ public class WebhookIntegrationTests
                 new FakeClock(Now));
         integration.ClearPendingEvents();
 
-        integration.Revoke(new FakeClock(Now.AddHours(1)));
+        var revokedBy = new OperatorIdentifier(Guid.CreateVersion7());
+        integration.Revoke(new FakeClock(Now.AddHours(1)), revokedBy);
 
         var raised = integration.PendingEvents
             .OfType<WebhookIntegrationRevokedDomainEvent>()
@@ -118,6 +119,7 @@ public class WebhookIntegrationTests
         raised.Fab.ShouldBe(FabIdentifier.From("munich"));
         raised.Name.ShouldBe(integration.Name);
         raised.RevokedAt.ShouldBe(Now.AddHours(1));
+        raised.RevokedBy.ShouldBe(revokedBy);
     }
 
     [Fact]
@@ -130,10 +132,10 @@ public class WebhookIntegrationTests
                 Kind.From("QaResult"),
                 new OperatorIdentifier(Guid.CreateVersion7()),
                 new FakeClock(Now));
-        integration.Revoke(new FakeClock(Now.AddHours(1)));
+        integration.Revoke(new FakeClock(Now.AddHours(1)), new OperatorIdentifier(Guid.CreateVersion7()));
         integration.ClearPendingEvents();
 
-        integration.Revoke(new FakeClock(Now.AddHours(2)));
+        integration.Revoke(new FakeClock(Now.AddHours(2)), new OperatorIdentifier(Guid.CreateVersion7()));
 
         integration.RevokedAt!.Value.ShouldBe(Now.AddHours(1));
         integration.PendingEvents.ShouldBeEmpty();
