@@ -22,6 +22,7 @@ const bindingLike = (error?: unknown) => {
   const settings = { scope: 'openid', silentRequestTimeoutInSeconds: 10 };
   const events = {
     addSilentRenewError: vi.fn(() => noopUnsubscribe),
+    addUserLoaded: vi.fn(() => noopUnsubscribe),
     addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
   };
   const fresh = () =>

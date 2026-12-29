@@ -61,6 +61,8 @@ export type SessionEvent =
   | { type: 'gateway-gave-up' }
   | { type: 'renew-error'; cause: unknown }
   | { type: 'token-expired' }
+  /** A grant reached the page, whoever asked for it: the library renews on its own too. */
+  | { type: 'grant-loaded' }
   | { type: 'renewal-started' }
   | { type: 'renewal-granted' }
   | { type: 'renewal-empty' }
@@ -213,6 +215,16 @@ const answerLadder = (state: SessionState, granted: boolean): SessionStep => {
   };
 };
 
+// ADR-0133: a granted renewal moves "Session expired" on, and no ladder runs there to notice one.
+const loadGrant = (state: SessionState): SessionStep => {
+  if (!state.expired || state.verdict === 'refused') return stay(state);
+
+  return {
+    state: { ...state, verdict: undefined, attempt: 0, expired: false },
+    effects: [log('renewal→recovered')],
+  };
+};
+
 const reduce = (state: SessionState, event: SessionEvent, world: SessionWorld): SessionStep => {
   switch (event.type) {
     case 'started':
@@ -225,6 +237,8 @@ const reduce = (state: SessionState, event: SessionEvent, world: SessionWorld): 
       return ruleOnCause(state, event.cause, world);
     case 'token-expired':
       return state.redirecting || state.verdict !== undefined || state.renewing ? stay(state) : startRenewal(state, []);
+    case 'grant-loaded':
+      return loadGrant(state);
     case 'renewal-started':
       return stay({ ...state, renewing: true });
     case 'renewal-granted':
