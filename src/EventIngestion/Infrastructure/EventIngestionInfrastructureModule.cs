@@ -59,9 +59,14 @@ public static class EventIngestionInfrastructureModule
             outboxSchema: OutboxSchema,
             postgresConnectionName: EventIngestionPersistenceModule.DatabaseConnectionName,
             // ADR-0185: a credential issue and its revocation are admin changes
-            // that must outlive the broker; FabEventIngestedV1 (hot path) is
-            // deliberately not listed.
-            durableOutboxMessageTypes: [typeof(WebhookIntegrationRevokedV1), typeof(WebhookIntegrationRegisteredV1)]);
+            // that must outlive the broker, and a removed month must never go
+            // unannounced; FabEventIngestedV1 (hot path) is deliberately not listed.
+            durableOutboxMessageTypes:
+            [
+                typeof(WebhookIntegrationRevokedV1),
+                typeof(WebhookIntegrationRegisteredV1),
+                typeof(EventMonthArchivedV1),
+            ]);
 
         return builder;
     }
