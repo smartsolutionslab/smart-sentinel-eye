@@ -24,7 +24,7 @@
     "./api/eventTypes.api": "./src/api/eventTypes.api.ts",
     "./api/problemDetail": "./src/api/problemDetail.ts",
     "./format/revisionSummary": "./src/format/revisionSummary.ts",
-    "./format/cameraLabel": "./src/format/cameraLabel.ts",
+    "./format/fabLabel": "./src/format/fabLabel.ts",
     "./realtime/layoutHub": "./src/realtime/layoutHub.ts",
     "./realtime/hubUrl": "./src/realtime/hubUrl.ts",
     "./realtime/reconnectLadder": "./src/realtime/reconnectLadder.ts",

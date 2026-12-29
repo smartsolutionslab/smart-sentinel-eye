@@ -1,6 +1,6 @@
 import type { CameraSummary } from '@smart-sentinel-eye/shared/api/cameras.api';
 import type { PublishedOverlay } from '@smart-sentinel-eye/shared/api/overlays.api';
-import { ambiguousNamesOf, cameraLabel } from '@smart-sentinel-eye/shared/format/cameraLabel';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { useId, useRef } from 'react';
@@ -136,7 +136,7 @@ export function GridDesigner({
    * any other</b>. Computing ambiguity over the matches alone missed them: an
    * operator holding two fabs, each with a <c>Line-1-Entrance</c>, with one on
    * each of two tiles, then typing a fragment matching neither, saw two
-   * identical unqualified options — the exact confusion <c>cameraLabel</c>
+   * identical unqualified options — the exact confusion <c>fabLabel</c>
    * exists to remove, let back in through the retention path.
    * </p>
    *
@@ -334,7 +334,7 @@ export function GridDesigner({
                   )}
                   {optionsFor(camera).map((cameraOption) => (
                     <option key={cameraOption.cameraIdentifier} value={cameraOption.cameraIdentifier}>
-                      {cameraLabel(cameraOption, ambiguousCameraNames)}
+                      {fabLabel(cameraOption, ambiguousCameraNames)}
                     </option>
                   ))}
                 </select>

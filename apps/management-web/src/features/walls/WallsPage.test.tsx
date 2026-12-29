@@ -100,4 +100,31 @@ describe('WallsPage', () => {
     expect(screen.getByRole('button', { name: /retry/i })).toBe(retry);
     expect(retry).toBeInTheDocument();
   });
+
+  it('Tells two walls of the same name in two fabs apart, and leaves other names alone', () => {
+    const wall = (wallIdentifier: string, name: string, fab: string) => ({
+      wallIdentifier,
+      version: 0,
+      fab,
+      name,
+      scenes: [],
+      showing: 'a',
+      sceneVersion: 0,
+    });
+    listWallsMock.mockReturnValue({
+      data: [wall('1', 'Hall 3', 'munich'), wall('2', 'Hall 3', 'dresden'), wall('3', 'Lobby', 'munich')],
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Hall 3 (munich)',
+      'Hall 3 (dresden)',
+      'Lobby',
+    ]);
+  });
 });

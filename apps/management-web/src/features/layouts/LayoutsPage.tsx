@@ -10,6 +10,7 @@ import {
   type LayoutRevisionState,
 } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { revisionSummary } from '@smart-sentinel-eye/shared/format/revisionSummary';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { DropdownMenu, type MenuEntry } from '@smart-sentinel-eye/shared/ui/primitives/DropdownMenu';
@@ -65,6 +66,7 @@ export function LayoutsPage() {
   const [revertRevision, revertState] = useRevertRevisionMutation();
 
   const chains = data?.chains ?? [];
+  const ambiguousNames = ambiguousNamesOf(chains);
   const {
     disabled,
     archiving,
@@ -139,6 +141,7 @@ export function LayoutsPage() {
 
       <ul className="flex flex-col gap-2">
         {visible.map((chain) => {
+          const name = fabLabel(chain, ambiguousNames);
           // Spec 038: read the CHAIN, not its newest revision. A chain is not
           // its newest revision, and deciding from `newest` left a live wall
           // under a discarded draft offering nothing at all, and an Archive
@@ -158,7 +161,7 @@ export function LayoutsPage() {
               onSelect: () =>
                 confirmations.discard.ask({
                   chain: chain.layoutIdentifier,
-                  name: chain.name,
+                  name,
                   revisionNumber: draft.revisionNumber,
                   version: chain.version,
                   liveRevision: live?.revisionNumber,
@@ -173,7 +176,7 @@ export function LayoutsPage() {
               onSelect: () =>
                 confirmations.revert.ask({
                   chain: chain.layoutIdentifier,
-                  name: chain.name,
+                  name,
                   revisionNumber: live.revisionNumber,
                   version: chain.version,
                 }),
@@ -190,7 +193,7 @@ export function LayoutsPage() {
               onSelect: () =>
                 confirmations.archive.ask({
                   chain: chain.layoutIdentifier,
-                  name: chain.name,
+                  name,
                   revisionNumber: live.revisionNumber,
                   version: chain.version,
                 }),
@@ -201,7 +204,7 @@ export function LayoutsPage() {
             <ChainRow
               key={chain.layoutIdentifier}
               identifier={chain.layoutIdentifier}
-              name={chain.name}
+              name={name}
               nameRef={rowNameRef(chain.layoutIdentifier)}
               summary={revisionSummary(live, draft, summarised)}
               detail={
@@ -258,7 +261,7 @@ export function LayoutsPage() {
               {moreActions.length > 0 && (
                 <DropdownMenu
                   trigger={
-                    <Button variant="ghost" unavailable={disabled} aria-label={`More actions for ${chain.name}`}>
+                    <Button variant="ghost" unavailable={disabled} aria-label={`More actions for ${name}`}>
                       More actions
                     </Button>
                   }

@@ -264,4 +264,18 @@ describe('WallDetailPage — live updates', () => {
 
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
+
+  it('Says which fab the wall belongs to, since another fab can have a wall of the same name', () => {
+    getWallMock.mockReturnValue({
+      data: wall(),
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: refetchMock,
+    });
+
+    renderPage();
+
+    expect(screen.getByText('Fab: munich')).toBeInTheDocument();
+  });
 });
