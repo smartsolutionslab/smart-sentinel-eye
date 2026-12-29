@@ -8,6 +8,7 @@ import { overlaysApi } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { rulesApi } from '@smart-sentinel-eye/shared/api/rules.api';
 import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { auditApi } from '@smart-sentinel-eye/shared/api/audit.api';
+import { usersApi } from '@smart-sentinel-eye/shared/api/users.api';
 import { wallsApi } from '@smart-sentinel-eye/shared/api/walls.api';
 import { eventIngestionApi } from '@smart-sentinel-eye/shared/api/eventIngestion.api';
 import { eventTypesApi } from '@smart-sentinel-eye/shared/api/eventTypes.api';
@@ -24,6 +25,7 @@ export const apiSlices = [
   rulesApi,
   systemVariablesApi,
   auditApi,
+  usersApi,
   wallsApi,
   eventIngestionApi,
   eventTypesApi,

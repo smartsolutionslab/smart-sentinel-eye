@@ -31,7 +31,6 @@ export interface AuditPage {
 export interface SearchAuditInput {
   fabId?: string;
   actor?: string;
-  actorUsername?: string;
   eventKind?: string;
   resourceKind?: string;
   resourceIdentifier?: string;

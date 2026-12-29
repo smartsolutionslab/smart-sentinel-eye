@@ -6,6 +6,7 @@ import { overlaysApi, type Overlay } from '@smart-sentinel-eye/shared/api/overla
 import { rulesApi, type Rule, RULE_ACTION_SET_VARIABLE_VALUE } from '@smart-sentinel-eye/shared/api/rules.api';
 import { systemVariablesApi, type Variable } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { auditApi, type AuditRow } from '@smart-sentinel-eye/shared/api/audit.api';
+import { usersApi } from '@smart-sentinel-eye/shared/api/users.api';
 import { wallsApi, type Wall } from '@smart-sentinel-eye/shared/api/walls.api';
 import { eventIngestionApi, type DeadLetter } from '@smart-sentinel-eye/shared/api/eventIngestion.api';
 import { eventTypesApi } from '@smart-sentinel-eye/shared/api/eventTypes.api';
@@ -166,6 +167,9 @@ describe('store.ts — the apiSlices/resetApiCaches contract (spec 303, #2524)',
     store.dispatch(rulesApi.util.upsertQueryData('getRule', { name: 'rule-1' }, ruleFixture));
     store.dispatch(systemVariablesApi.util.upsertQueryData('getVariable', { name: 'variable-1' }, variableFixture));
     store.dispatch(auditApi.util.upsertQueryData('getAuditEvent', 'audit-1', auditFixture));
+    store.dispatch(
+      usersApi.util.upsertQueryData('findUser', 'operator', [{ identifier: 'user-1', username: 'operator' }]),
+    );
     store.dispatch(wallsApi.util.upsertQueryData('getWall', 'wall-1', wallFixture));
     store.dispatch(eventIngestionApi.util.upsertQueryData('listHeldEventTypes', undefined, heldEventTypeFixture));
 
