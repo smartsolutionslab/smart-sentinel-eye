@@ -77,6 +77,9 @@ public sealed partial class V1ResourceMap
             // AuditChunkArchivedV1 (spec 009 itself) pivots on the chunk id.
             Add<AuditChunkArchivedV1>(map, DomainResourceKind.Event, archived => archived.ChunkIdentifier);
 
+            // Carries no Guid; the path is where the month went.
+            Add<EventMonthArchivedV1>(map, DomainResourceKind.Event, archived => archived.ArchivePathPrefix);
+
             // Published into LayoutComposition (spec 020's Automation rule
             // targets a layout's overlay), but the subject is the overlay,
             // not the layout the namespace convention would pick.
