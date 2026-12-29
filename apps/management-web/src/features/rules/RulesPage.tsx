@@ -87,7 +87,7 @@ export function RulesPage() {
   // By identifier: a name is unique per fab, not across the fabs this list spans.
   const isDryRunning = (rule: Rule) => dryRunFor?.ruleIdentifier === rule.ruleIdentifier;
 
-  const dryRunArchived = rules?.some((rule) => isDryRunning(rule) && rule.state === 'Archived') ?? false;
+  const canDryRun = rules?.some((rule) => isDryRunning(rule) && rule.state !== 'Archived') ?? false;
 
   const columns: DataTableColumn<Rule>[] = [
     {
@@ -223,7 +223,7 @@ export function RulesPage() {
         />
       )}
 
-      {dryRunFor !== null && !dryRunArchived && (
+      {dryRunFor !== null && canDryRun && (
         <DryRunPanel key={dryRunFor.ruleIdentifier} ruleName={dryRunFor.name} fabId={dryRunFor.fab} />
       )}
 

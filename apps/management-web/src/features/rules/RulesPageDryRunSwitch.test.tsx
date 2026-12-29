@@ -124,7 +124,10 @@ describe('RulesPage - switching the dry run between rules', () => {
     expect(within(active as HTMLElement).getByRole('button', { name: /dry run/i })).toBeInTheDocument();
   });
 
-  it('Closes the dry run once its rule is archived', async () => {
+  it.each([
+    ['is archived', [rule('first-rule', 'munich', 'Archived'), rule('second-rule')]],
+    ['leaves the filtered list', [rule('second-rule')]],
+  ])('Closes the dry run once its rule %s', async (_, listed) => {
     const user = userEvent.setup();
     const page = () => (
       <Provider store={store}>
@@ -135,7 +138,7 @@ describe('RulesPage - switching the dry run between rules', () => {
     await user.click(screen.getAllByRole('button', { name: 'Dry run' })[0] as HTMLElement);
     expect(screen.getByText(/evaluates this rule/i)).toBeInTheDocument();
 
-    rules.current = [rule('first-rule', 'munich', 'Archived'), rule('second-rule')];
+    rules.current = listed;
     rerender(page());
 
     expect(screen.queryByText(/evaluates this rule/i)).not.toBeInTheDocument();
