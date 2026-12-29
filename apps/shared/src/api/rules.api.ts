@@ -10,22 +10,40 @@ export const RULE_ACTION_SET_VARIABLE_VALUE = 'SetVariableValue';
 export const RULE_ACTION_HIGHLIGHT_OVERLAY = 'HighlightOverlay';
 export const RULE_ACTION_SWITCH_WALL_SCENE = 'SwitchWallScene';
 
-/**
- * Discriminated wire shape mirroring the server's `RuleActionDto`: `kind` is
- * the tag and exactly one variant's fields are populated, so a caller cannot
- * express a combination that means nothing.
- */
-export interface RuleAction {
-  kind:
-    typeof RULE_ACTION_SET_VARIABLE_VALUE | typeof RULE_ACTION_HIGHLIGHT_OVERLAY | typeof RULE_ACTION_SWITCH_WALL_SCENE;
-  variableName: string | null;
-  valueExpression: string | null;
-  overlay: string | null;
-  durationMs: number | null;
-  wall: string | null;
-  sceneTarget: 'Next' | 'Layout' | null;
-  targetLayout: string | null;
+// The server writes every field of the flat `RuleActionDto`; the ones another variant owns arrive as null, not absent.
+export interface SetVariableValueAction {
+  kind: typeof RULE_ACTION_SET_VARIABLE_VALUE;
+  variableName: string;
+  valueExpression: string;
+  overlay: null;
+  durationMs: null;
+  wall: null;
+  sceneTarget: null;
+  targetLayout: null;
 }
+
+export interface HighlightOverlayAction {
+  kind: typeof RULE_ACTION_HIGHLIGHT_OVERLAY;
+  variableName: null;
+  valueExpression: null;
+  overlay: string;
+  durationMs: number;
+  wall: null;
+  sceneTarget: null;
+  targetLayout: null;
+}
+
+export type SwitchWallSceneAction = {
+  kind: typeof RULE_ACTION_SWITCH_WALL_SCENE;
+  variableName: null;
+  valueExpression: null;
+  overlay: null;
+  durationMs: null;
+  wall: string;
+} & ({ sceneTarget: 'Next'; targetLayout: null } | { sceneTarget: 'Layout'; targetLayout: string });
+
+/** Discriminated on `kind`, mirroring the server's `RuleActionDto`. */
+export type RuleAction = SetVariableValueAction | HighlightOverlayAction | SwitchWallSceneAction;
 
 export interface Rule {
   /** Optimistic-concurrency version; echo it back via If-Match to mutate (ADR-0113). */
