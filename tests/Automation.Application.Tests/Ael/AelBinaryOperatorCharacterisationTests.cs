@@ -522,7 +522,7 @@ public class AelBinaryOperatorCharacterisationTests
         ("(1 % 0) + (1 / 0)", "InvalidOperationException: modulo by zero"),
 
         // Integer and decimal arithmetic, promotion and scale.
-        ("1 / 3", "int 0"),
+        ("1 / 3", "dec 0.3333333333333333333333333333"),
         ("1.0 / 3", "dec 0.3333333333333333333333333333"),
         ("7 % 3", "int 1"),
         ("-7 % 3", "int -1"),
