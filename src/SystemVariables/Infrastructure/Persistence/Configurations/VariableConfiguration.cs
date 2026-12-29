@@ -152,7 +152,6 @@ internal static class VariableValueColumnConverter
             VariableValue.StringValue stringValue => "String|" + stringValue.Value,
             VariableValue.NumberValue numberValue => "Number|" + numberValue.ToWireString(),
             VariableValue.BooleanValue booleanValue => "Boolean|" + (booleanValue.Value ? "true" : "false"),
-            _ => throw new InvalidOperationException("Unreachable VariableValue case."),
         };
 
     public static VariableValue FromColumn(string packed)
