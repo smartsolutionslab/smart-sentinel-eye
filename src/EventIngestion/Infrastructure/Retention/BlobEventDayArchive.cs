@@ -5,6 +5,7 @@ using Azure.Storage.Blobs.Models;
 using Azure.Storage.Blobs.Specialized;
 using OpenTelemetry;
 using SmartSentinelEye.EventIngestion.Application.Retention;
+using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
@@ -65,6 +66,13 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
         }
     }
 
+    public EventArchiveLocation LocationOf(EventMonth month)
+    {
+        Ensure.That(month).IsNotNull();
+
+        return new EventArchiveLocation(ContainerName, MonthPath(month.Fab, month.FirstDay));
+    }
+
     private async Task<long> WriteBlobAsync(
         BlockBlobClient blob,
         IAsyncEnumerator<ArchivedEvent> events,
@@ -94,7 +102,10 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
     private BlockBlobClient BlobFor(EventDay day) =>
         blobs.GetBlobContainerClient(ContainerName).GetBlockBlobClient(string.Create(
             CultureInfo.InvariantCulture,
-            $"fab={day.Fab.Value}/year={day.Date:yyyy}/month={day.Date:MM}/day={day.Date:dd}.ndjson.gz"));
+            $"{MonthPath(day.Fab, day.Date)}/day={day.Date:dd}.ndjson.gz"));
+
+    private static string MonthPath(FabIdentifier fab, DateOnly date) =>
+        string.Create(CultureInfo.InvariantCulture, $"fab={fab.Value}/year={date:yyyy}/month={date:MM}");
 
     private static Option<long> RecordedIn(IDictionary<string, string> metadata) =>
         metadata.TryGetValue(EventCountKey, out var text)
