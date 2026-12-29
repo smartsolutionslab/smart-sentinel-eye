@@ -16,25 +16,25 @@ test('The_contexts_are_the_folders_with_all_four_layers', () => {
   assert.deepEqual(contextsOf(real), ['AuditObservability', 'Automation', 'CameraCatalog', 'EventIngestion', 'Identity', 'LayoutComposition', 'OverlayDesigner', 'StreamDistribution', 'SystemVariables']);
 });
 
-for (const file of ['src/CameraCatalog/Domain/New.cs', 'src/CameraCatalog/Api/New.cs', 'tests/Integration.Tests/CameraCatalog/New.cs']) {
+for (const file of ['src/CameraCatalog/Domain/New.cs', 'src/CameraCatalog/Api/New.cs', 'tests/Integration.Tests/CameraCatalog/NewTests.cs']) {
   test(`${file}_selects_its_context_on_one_job`, () => {
     const integration = selected([file]);
     assert.equal(integration.scope, 'contexts');
     assert.deepEqual(integration.contexts, ['CameraCatalog']);
-    assert.deepEqual(integration.matrix, { slice: [{ name: 'CameraCatalog', key: 'contexts', contexts: 'CameraCatalog ServiceDefaults' }] });
+    assert.deepEqual(integration.matrix, { slice: [{ name: 'CameraCatalog', key: 'contexts', contexts: 'CameraCatalog ApiGateway Fixtures Messaging ServiceDefaults' }] });
   });
 }
 
 test('Two_contexts_still_share_one_job', () => {
   const integration = selected(['src/Identity/Domain/New.cs', 'src/Automation/Domain/New.cs']);
-  assert.deepEqual(integration.matrix.slice, [{ name: 'Automation Identity', key: 'contexts', contexts: 'Automation Identity ServiceDefaults' }]);
+  assert.deepEqual(integration.matrix.slice, [{ name: 'Automation Identity', key: 'contexts', contexts: 'Automation Identity ApiGateway Fixtures Messaging ServiceDefaults' }]);
 });
 
 test('Three_contexts_are_the_whole_suite', () => {
   assert.deepEqual(selected(contexts.map((context) => `src/${context}/Domain/New.cs`)), { ...everything(), partitionGuard: false });
 });
 
-for (const file of ['src/AppHost/New.cs', 'src/Shared.Kernel/New.cs', 'tests/Integration.Tests/Fixtures/New.cs', 'tests/Integration.Tests/New.cs', 'tests/Integration.Tests/ci-shards/shard-1.filter', 'tests/Integration.Tests/Unheard/New.cs']) {
+for (const file of ['src/AppHost/New.cs', 'src/Shared.Kernel/New.cs', 'tests/Integration.Tests/Fixtures/New.cs', 'tests/Integration.Tests/New.cs', 'tests/Integration.Tests/ci-shards/shard-1.filter', 'tests/Integration.Tests/Unheard/New.cs', 'tests/Integration.Tests/Identity/SharedProbe.cs']) {
   test(`${file}_selects_the_whole_suite`, () => {
     assert.equal(selected([file]).scope, 'all');
   });
@@ -63,7 +63,7 @@ test('A_context_without_integration_tests_selects_the_whole_suite', () => {
 });
 
 test('The_partition_is_checked_whenever_the_integration_tests_change_and_on_every_full_run', () => {
-  assert.equal(selected(['tests/Integration.Tests/Identity/New.cs']).partitionGuard, true);
+  assert.equal(selected(['tests/Integration.Tests/Identity/NewTests.cs']).partitionGuard, true);
   assert.equal(selected(['src/Identity/Domain/New.cs']).partitionGuard, false);
   assert.equal(everything().partitionGuard, true);
 });

@@ -849,6 +849,7 @@ const selectorEnv = (step) => {
   const expected = {
     EVENT_NAME: '${{ github.event_name }}',
     BASE_REF: '${{ github.base_ref }}',
+    HEAD_REF: '${{ github.head_ref }}',
     HEAD_SHA: '${{ github.event.pull_request.head.sha || github.sha }}',
     MERGED_SHA: '${{ github.sha }}',
   };
@@ -856,7 +857,7 @@ const selectorEnv = (step) => {
     .filter(([key, value]) => env[key] !== value)
     .map(([key, value]) => `${key} must be ${value}, got ${env[key]}`);
 };
-const selectorArguments = ['--event "$EVENT_NAME"', '--base-ref "$BASE_REF"', '--head "$HEAD_SHA"', '--merged "$MERGED_SHA"'];
+const selectorArguments = ['--event "$EVENT_NAME"', '--base-ref "$BASE_REF"', '--head-ref "$HEAD_REF"', '--head "$HEAD_SHA"', '--merged "$MERGED_SHA"'];
 const missingArguments = (step, wanted) => wanted.filter((argument) => !step.run.includes(argument)).map((argument) => `the selector must get ${argument}`);
 
 const conditions = {
@@ -876,7 +877,7 @@ const selectionChecks = {
   theSelectorDecides(text) {
     const step = selectorStep(text, 'changes');
     if (!step) return ['the changes job must run node scripts/ci-select.mjs'];
-    const problems = [...selectorEnv(step), ...missingArguments(step, [...selectorArguments, '--mode auto', '--base origin/develop', '--github-output "$GITHUB_OUTPUT"', '--summary "$GITHUB_STEP_SUMMARY"'])];
+    const problems = [...selectorEnv(step), ...missingArguments(step, [...selectorArguments, '--mode auto', '--base refs/remotes/origin/develop', '--github-output "$GITHUB_OUTPUT"', '--summary "$GITHUB_STEP_SUMMARY"'])];
     if (fieldOf(step, 'continue-on-error')) problems.push('a selector that fails must fail the run');
     if (fieldOf(step, 'if')) problems.push('the selector must always run');
     if (!/^ {10}fetch-depth: 0$/m.test(jobBlock(text, 'changes'))) problems.push('changes needs the full history');
@@ -886,7 +887,7 @@ const selectionChecks = {
   theChangesJobHandsOverOnlySmallOutputs(text) {
     const id = /^ {8}id: (\S+)$/m.exec(selectorStep(text, 'changes')?.text ?? '')?.[1];
     const outputs = /^ {4}outputs:\n((?: {6}.*\n)+)/m.exec(jobBlock(text, 'changes'))?.[1] ?? '';
-    const problems = ['mode', 'reason', 'base', 'fixture_logic', 'integration', 'integration_matrix', 'integration_partition_guard', 'legacy_full']
+    const problems = ['mode', 'reason', 'base', 'integration', 'integration_matrix', 'integration_partition_guard', 'legacy_full']
       .filter((name) => !outputs.includes(`      ${name}: \${{ steps.${id}.outputs.${name} }}\n`))
       .map((name) => `changes must output ${name} from the selector step`);
     // toJSON(needs) carries every output in one environment variable, and Linux ends a variable at 128 KiB.
@@ -934,7 +935,7 @@ const selectionChecks = {
     if (!block.includes('      matrix: ${{ fromJSON(needs.changes.outputs.integration_matrix) }}\n')) problems.push('the matrix must come from integration_matrix');
     const env = stepEnv(stepNamed(text, 'integration-shards', 'Run integration tests'));
     if (env.SHARD !== '${{ matrix.slice.shard }}' || env.CONTEXTS !== '${{ matrix.slice.contexts }}' || env.SLICE !== '${{ matrix.slice.key }}') problems.push('the run step must take its slice through env:');
-    if (!block.includes('name: integration-test-results-${{ matrix.slice.key }}\n') && !block.includes('name: integration-test-results-${{ matrix.slice.key }}-of-4\n')) problems.push('the artifact must be named after the slice');
+    if (!block.includes('name: integration-test-results-${{ matrix.slice.key }}\n')) problems.push('the artifact must be named after the slice');
     return problems;
   },
 };

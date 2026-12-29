@@ -375,3 +375,17 @@ $ node scripts/e2e-shard-plan.mjs check --plan /private/tmp/claude-502/s/9133203
 missing from the listing: [chromium] › audit.spec.ts
 exit=1
 ```
+
+## PR 4: what the two reviews changed (2026-12-29)
+
+- **The base is named in full** (`refs/remotes/origin/develop`), so nothing else with that short name can shorten the diff.
+- **Heads of `hotfix/*` and `release/*` are full runs.** Their commits also go to `main`, and the verdict belongs to the commit.
+  SR-3 stays for every other branch that is retargeted.
+- **A helper in a context's test folder selects the whole suite.** `Identity/RealmProbe.cs` and
+  `AuditObservability/AuditQueueProbe.cs` serve tests of other contexts.
+- **`ApiGateway`, `Fixtures` and `Messaging` run beside every context**, as `ServiceDefaults` already did. They test endpoints
+  and logs of single contexts.
+- **A project that takes files from outside its folder, or a solution entry without a project, gives a full run.**
+- `fixture_logic` is no output of `changes` any more; only `backend` uses it.
+
+The first selective run on GitHub is the first pull request after this one. T051 follows then.

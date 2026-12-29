@@ -10,8 +10,8 @@ const MOST_CONTEXTS_ON_ONE_JOB = 2;
 
 export const WHOLE_SUITE_FOLDERS = ['ApiGateway', 'AppHostComposition', 'Builders', 'Fixtures', 'Messaging', 'ServiceDefaults', 'ci-shards'];
 
-// Holds tests of single contexts' endpoints, so it runs beside every context.
-const WITH_EVERY_CONTEXT = 'ServiceDefaults';
+// These folders test endpoints and logs of single contexts, so they run beside every context.
+const WITH_EVERY_CONTEXT = ['ApiGateway', 'Fixtures', 'Messaging', 'ServiceDefaults'];
 
 export const everything = () => ({
   scope: 'all',
@@ -35,6 +35,8 @@ const suiteFolderOf = (file) => (file.startsWith(SUITE) ? /^[^/]+(?=\/)/.exec(fi
 function reachedBy({ path: file, owner }, contexts) {
   if (owner.kind !== 'dotnet') return undefined;
   if (file.startsWith('tests/') && !file.startsWith(SUITE)) return undefined;
+  // A helper in a context's folder may serve tests of other contexts.
+  if (file.startsWith(SUITE) && !file.endsWith('Tests.cs')) return 'all';
   const folder = file.startsWith(SUITE) ? suiteFolderOf(file) : file.split('/')[1];
   return contexts.has(folder) ? folder : 'all';
 }
@@ -52,12 +54,12 @@ export function selectIntegration({ paths, revisions }) {
   // A folder name from the diff ends up in a job name and a test filter.
   const selected = requireValidNames([...reached].sort());
   const name = selected.join(' ');
-  return { scope: 'contexts', contexts: selected, matrix: { slice: [{ name, key: 'contexts', contexts: `${name} ${WITH_EVERY_CONTEXT}` }] }, partitionGuard };
+  return { scope: 'contexts', contexts: selected, matrix: { slice: [{ name, key: 'contexts', contexts: `${name} ${WITH_EVERY_CONTEXT.join(' ')}` }] }, partitionGuard };
 }
 
 // A context is run by its namespace, so the namespace has to say the same as the folder.
 export function findFolderViolations(revision) {
-  const contexts = new Set([...contextsOf(revision), WITH_EVERY_CONTEXT]);
+  const contexts = new Set([...contextsOf(revision), ...WITH_EVERY_CONTEXT]);
   const sources = [...revision.files].filter((file) => file.startsWith(SUITE));
   const violations = [...new Set(sources.map(suiteFolderOf))]
     .filter((folder) => folder !== undefined && !contexts.has(folder) && !WHOLE_SUITE_FOLDERS.includes(folder))

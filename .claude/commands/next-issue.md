@@ -259,7 +259,7 @@ protection from the lane.
 
 The other checks are evidence for a red `verdict`, not a second gate. What
 the run selected, and why, is in the step summary of `changes`, and
-`node scripts/ci-select.mjs --base origin/develop --head HEAD` shows it
+`node scripts/ci-select.mjs --base refs/remotes/origin/develop --head HEAD` shows it
 locally (ADR-0194). Intended skips, not gaps:
 
 - `frontend`, `e2e-shards` and `e2e-shard-coverage` on a PR that changes

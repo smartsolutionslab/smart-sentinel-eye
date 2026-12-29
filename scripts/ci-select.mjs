@@ -123,10 +123,12 @@ function readDiff({ cwd, base, head, merged, pathsFrom }) {
 }
 
 export function describeDiff(options) {
-  const { event, baseRef } = options;
+  const { event, baseRef, headRef } = options;
   if (options.mode === 'full') throw new FullRun('a full run was asked for');
   if (event && event !== 'pull_request') throw new FullRun(`a ${event} run covers everything`);
   if (baseRef === 'main') throw new FullRun('a pull request into main covers everything');
+  // The verdict belongs to the commit, and this one is merged to main as well.
+  if (/^(hotfix|release)\//.test(headRef ?? '')) throw new FullRun('the commits of a hotfix or release branch also go to main');
 
   const { base, files, revisions } = readDiff(options);
   const [, head] = revisions;
@@ -171,13 +173,12 @@ export function select(options) {
 }
 
 function toOutputs(selection) {
-  const { mode, reason, base, dotnet, integration, frontend, e2e, legacyFull } = selection;
+  const { mode, reason, base, integration, frontend, e2e, legacyFull } = selection;
   const outputs = {
     mode,
     reason,
     selection: JSON.stringify(selection),
     base: base ?? '',
-    fixture_logic: dotnet?.fixtureLogic ?? true,
     frontend: frontend.scope,
     integration: integration.scope,
     integration_matrix: JSON.stringify(integration.matrix),
@@ -209,7 +210,7 @@ function describeSelection({ mode, dotnet, integration, frontend, e2e }) {
 }
 
 function renderSummary(selection) {
-  const lines = [`## CI selection: ${selection.mode}`, '', selection.reason, '', ...describeSelection(selection), '', 'Changed paths and their owners:', ''];
+  const lines = [`## CI selection: ${selection.mode}`, '', selection.reason.replaceAll('[', '\\['), '', ...describeSelection(selection), '', 'Changed paths and their owners:', ''];
   for (const { path: file, owner } of selection.paths) lines.push(`- \`${oneLine(file)}\`: ${oneLine(OWNER_TEXT[owner.kind](owner))}`);
   return `${lines.join('\n')}\n`;
 }
@@ -234,8 +235,9 @@ const writeOutputs = (file, outputs) =>
   );
 
 function parseOptions(args) {
-  const options = { cwd: process.cwd(), base: 'origin/develop', head: 'HEAD', mode: 'auto' };
-  const names = { '--event': 'event', '--base-ref': 'baseRef', '--base': 'base', '--head': 'head', '--merged': 'merged', '--mode': 'mode', '--github-output': 'githubOutput', '--summary': 'summary', '--json': 'json', '--paths-from': 'pathsFrom', '--filters': 'filters', '--github-env': 'githubEnv' };
+  // The full name: a tag called origin/develop would win over the short one.
+  const options = { cwd: process.cwd(), base: 'refs/remotes/origin/develop', head: 'HEAD', mode: 'auto' };
+  const names = { '--event': 'event', '--base-ref': 'baseRef', '--head-ref': 'headRef', '--base': 'base', '--head': 'head', '--merged': 'merged', '--mode': 'mode', '--github-output': 'githubOutput', '--summary': 'summary', '--json': 'json', '--paths-from': 'pathsFrom', '--filters': 'filters', '--github-env': 'githubEnv' };
   for (let index = 0; index < args.length; index += 2) {
     const name = names[args[index]];
     if (name === undefined || args[index + 1] === undefined) throw new Error(`unknown or incomplete option ${args[index]}`);
