@@ -2,8 +2,9 @@
 
 **Status:** **Accepted** by the owner on PR #3085, 2026-10-22 (the owner ruled on 2026-10-17 and 2026-10-18 on #3016, and on 2026-10-22 answered the details those rulings left open; this records all three)
 **Date:** 2026-10-21
+**Amended:** 2026-12-29 by the owner: the scenario simulator may read the address of a simulated camera too (Decision 8)
 **Amends:** none
-**Relates to:** ADR-0070, ADR-0113, ADR-0114, ADR-0142, ADR-0144, spec 373, spec 377, spec 389, spec 404, issues 2990, 2999, 3016
+**Relates to:** ADR-0070, ADR-0111, ADR-0113, ADR-0114, ADR-0142, ADR-0144, spec 373, spec 377, spec 389, spec 404, issues 2990, 2999, 3016
 
 ## Context
 
@@ -42,7 +43,7 @@ and `CameraSummaryDto.RtspUrl` carry `UrlRedaction.ToOrigin(stored)`, as decided
 names, JSON types and the route table entries for the two existing reads do not change. The management
 UI renders what the API returns and never reconstructs an address.
 
-**2. A new route returns the full address, for editing only:**
+**2. A new route returns the full address, for editing only** (Decision 8 names the one exception)**:**
 
 ```
 GET /cameras/{camera:guid}/address[?fabId=...]
@@ -110,6 +111,21 @@ shows the refusal and offers nothing to save. A masked value can therefore never
 **7. Unchanged:** `POST`/`PATCH` semantics and refusals; `RtspUrl`, `FromStored`, `UrlRedaction`;
 stored rows (no rewrite; #2990); `CameraRegisteredV1`/`CameraAddressChangedV1` payloads; the route group's
 existing scopes. Latency budget: **N/A**, management reads off every §IV leg.
+
+**8. The scenario simulator reads it too, for simulated cameras only (added 2026-12-29).** The simulator is
+dev-only (ADR-0111). When camera-sim restarts it forgets its paths, and the masked listing no longer says which
+path a camera needs, so a simulated camera lost its picture for good.
+
+- It asks only for cameras whose masked address already points at camera-sim. It never asks for the address of a
+  real camera.
+- It uses the route of point 2 as it stands, one camera per request in that camera's own fab. No new route, no
+  list form, no new scope.
+- It keeps the answer per camera version, so each address is read once per version and again after the simulator
+  restarts. Every read is audited under the simulator's account, as point 5 says.
+- Its account belongs to every fab in the realm file, so that simulated cameras come back in all of them. The
+  limit to simulated cameras is therefore kept by the simulator's code, not by its permissions.
+
+No other service gains this read by analogy; a further reader needs its own ruling.
 
 ## Consequences
 
