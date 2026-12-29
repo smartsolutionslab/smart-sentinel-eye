@@ -27,6 +27,12 @@ import { useOverlayUsage } from './useOverlayUsage';
 const NOMINAL_DISPLAY: SizePx = { width: 1920, height: 1080 };
 const PREVIEW_AREA: SizePx = { width: 800, height: 450 };
 
+type EditSession =
+  | { kind: 'viewing'; error?: unknown }
+  | { kind: 'branching' }
+  | { kind: 'awaitingDraft' }
+  | { kind: 'editing'; target: OverlayEditTarget; live: OverlayElement[] | null };
+
 export interface TileViewProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -68,8 +74,7 @@ function TileViewBody({
   const shape = DISPLAY_SHAPES.find((candidate) => candidate.key === shapeKey) ?? DEFAULT_DISPLAY_SHAPE;
 
   const { overlayIdentifier } = cell;
-  const [editing, setEditing] = useState(false);
-  const [making, setMaking] = useState(false);
+  const [session, setSession] = useState<EditSession>({ kind: 'viewing' });
   const {
     data: overlay,
     isFetching: readingOverlay,
@@ -77,7 +82,7 @@ function TileViewBody({
     refetch: readOverlayAgain,
   } = useGetOverlayQuery(overlayIdentifier === '' ? skipToken : overlayIdentifier, {
     // The view links to the overlay editor in another tab, and cache tags do not cross tabs.
-    refetchOnFocus: !(editing || making),
+    refetchOnFocus: session.kind === 'viewing',
     refetchOnMountOrArgChange: true,
   });
   const { data: published } = useListOverlaysQuery('Published');
@@ -88,47 +93,48 @@ function TileViewBody({
   const backdropFailed = queue.failed.has(cell.cameraIdentifier);
 
   const [branchDraft] = useBranchDraftOverlayRevisionMutation();
-  const [editTarget, setEditTarget] = useState<OverlayEditTarget>();
-  const [liveElements, setLiveElements] = useState<OverlayElement[] | null>(null);
-  const [draftError, setDraftError] = useState<unknown>(undefined);
   const usage = useOverlayUsage({ overlayIdentifier, layoutIdentifier, cells });
   const { draft } = chainView(overlay?.revisions ?? []);
 
   // An existing draft is edited as it is; otherwise the published revision is branched into one,
   // so the published revision itself is never touched.
   async function startEditing() {
-    if (making) return;
-    setDraftError(undefined);
+    if (session.kind === 'branching') return;
     if (draft === undefined && overlay !== undefined) {
-      setMaking(true);
+      setSession({ kind: 'branching' });
       const result = await branchDraft({ overlayIdentifier, version: overlay.version });
-      setMaking(false);
       if ('error' in result) {
-        setDraftError(result.error);
+        setSession({ kind: 'viewing', error: result.error });
         return;
       }
     }
-    setEditing(true);
+    setSession({ kind: 'awaitingDraft' });
   }
   function stopEditing() {
-    setEditing(false);
-    setEditTarget(undefined);
-    setLiveElements(null);
+    setSession({ kind: 'viewing' });
   }
   // Taken once, from a settled read: the form re-seeds itself whenever this changes, and a later
   // read would replace the operator's unsaved edits.
-  if (editing && editTarget === undefined && draft !== undefined && !readingOverlay) {
-    setEditTarget({
-      overlayIdentifier,
-      revisionNumber: draft.revisionNumber,
-      name: overlay?.name ?? '',
-      elements: draft.elements,
+  if (session.kind === 'awaitingDraft' && draft !== undefined && !readingOverlay) {
+    setSession({
+      kind: 'editing',
+      target: {
+        overlayIdentifier,
+        revisionNumber: draft.revisionNumber,
+        name: overlay?.name ?? '',
+        elements: draft.elements,
+      },
+      live: null,
     });
   }
+  function setLiveElements(live: OverlayElement[]) {
+    setSession((current) => (current.kind === 'editing' && current.live !== live ? { ...current, live } : current));
+  }
 
+  const liveElements = session.kind === 'editing' ? session.live : null;
   const shownElements = useMemo<readonly OverlayElement[]>(
-    () => (editTarget !== undefined && liveElements !== null ? liveElements : (revision?.elements ?? [])),
-    [editTarget, liveElements, revision],
+    () => liveElements ?? revision?.elements ?? [],
+    [liveElements, revision],
   );
   const { elements, resolvers } = useResolvedElements(shownElements);
 
@@ -193,7 +199,7 @@ function TileViewBody({
         openIndex={cellIndex}
         shape={shape}
         stills={queue.stills}
-        openElements={editTarget !== undefined && liveElements !== null ? liveElements : undefined}
+        openElements={liveElements ?? undefined}
       />
 
       <div role="status" className="text-sm text-fg-muted">
@@ -231,27 +237,34 @@ function TileViewBody({
           >
             Open in the overlay editor
           </a>
-          {canEditOverlays && !editing && overlay !== undefined && (
+          {canEditOverlays && (session.kind === 'viewing' || session.kind === 'branching') && overlay !== undefined && (
             <div>
-              <Button type="button" variant="secondary" unavailable={making} onClick={() => void startEditing()}>
+              <Button
+                type="button"
+                variant="secondary"
+                unavailable={session.kind === 'branching'}
+                onClick={() => void startEditing()}
+              >
                 Edit this overlay
               </Button>
             </div>
           )}
-          {draftError !== undefined && (
+          {session.kind === 'viewing' && session.error !== undefined && (
             <p role="alert" className="text-accent-fault">
               {problemDetail(
-                draftError,
-                isStaleConflict(draftError) ? CONFLICT_FALLBACK : 'Could not make a draft of the overlay. Try again.',
+                session.error,
+                isStaleConflict(session.error)
+                  ? CONFLICT_FALLBACK
+                  : 'Could not make a draft of the overlay. Try again.',
               )}
             </p>
           )}
         </div>
       )}
 
-      {editTarget !== undefined && (
+      {session.kind === 'editing' && (
         <OverlayDraftForm
-          editTarget={editTarget}
+          editTarget={session.target}
           canvasWidthPx={tile.width}
           canvasHeightPx={(tile.width * 9) / 16}
           backdropCameraIdentifier={cell.cameraIdentifier}
