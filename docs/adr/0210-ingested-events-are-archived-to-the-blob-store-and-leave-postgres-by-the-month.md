@@ -4,6 +4,7 @@
 **Date:** 2026-12-28
 **Supersedes:** —
 **Superseded by:** —
+**Amended by:** ADR-0211 (accepted 2026-12-29): EventIngestion has access of its own, limited to `event-archive`
 **Amends:** ADR-0155 and ADR-0207 (a second service writes to the object store they describe)
 **Relates to:** ADR-0101, ADR-0153, ADR-0154, ADR-0185, ADR-0189; specs 006 and 537
 

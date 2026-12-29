@@ -4,7 +4,7 @@
 **Date:** 2026-12-27
 **Supersedes:** —
 **Superseded by:** —
-**Amended by:** ADR-0210 (accepted 2026-12-29): the store also holds the event archive, so its backup and access control cover that too
+**Amended by:** ADR-0210 (accepted 2026-12-29): the store also holds the event archive, so its backup and access control cover that too; ADR-0211 (accepted 2026-12-29): each service gets a connection string of its own
 **Amends:** ADR-0155 (how the publish composition wires the object store)
 
 ## Context

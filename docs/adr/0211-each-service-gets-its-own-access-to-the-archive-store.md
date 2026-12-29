@@ -1,6 +1,6 @@
 # ADR-0211: Each service gets its own access to the archive store
 
-**Status:** Proposed
+**Status:** **Accepted** by the owner on 2026-12-29
 **Date:** 2026-12-29
 **Supersedes:** —
 **Superseded by:** —
