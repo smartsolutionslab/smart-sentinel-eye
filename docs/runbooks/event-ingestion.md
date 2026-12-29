@@ -19,6 +19,27 @@ again would be stored a second time.
 Without a store (`ConnectionStrings__blobs`) nothing is archived or removed, and the database keeps growing. The log
 says so once per start: `No event archive is configured`.
 
+## Give the service access to the store
+
+A deployment takes two connection strings: `blobs` for AuditObservability and `event-archive-blobs` for EventIngestion,
+which reaches the service as `ConnectionStrings__blobs` (ADR-0211). Both may point at the same store. Limit the second
+one to its container, with *read*, *create* and *write* but without *delete*:
+
+```bash
+# With full access to the store, once per deployment.
+az storage container create --name event-archive
+az storage container generate-sas --name event-archive --permissions rcw --expiry <yyyy-mm-dd>T00:00Z --output tsv
+```
+
+The connection string is then:
+
+```
+BlobEndpoint=<address of the store>;SharedAccessSignature=<the output above>
+```
+
+Renew it before it expires. With an expired one every day fails with status 403 and all months stay in Postgres. No
+event is lost, and the next run after the renewal catches up. With full access the service creates the container itself.
+
 ## Where the archive is
 
 Container `event-archive` in the same store as the audit archive:
@@ -68,7 +89,7 @@ Find the log line for its fab and month:
 | Log line | What it means | What to do |
 |---|---|---|
 | `The event archive did not answer` | The store is unreachable. Ingest is not affected. | Bring the store back. |
-| `Archiving or removing … failed` | An error with this month only. Others go on. | Read the exception. The month is tried again. |
+| `Archiving or removing … failed` | An error with this month only. Others go on. | Read the exception. The month is tried again. Status 403 means that the access has expired or lacks a permission. |
 | `holds <n> of <m> event(s). Writing it again` | The archive had too few events. | Nothing. If it comes back every five minutes, the store loses data. |
 | `Another process is archiving events` | Two processes overlap, for example during a rollout. | Nothing. If it stays, find the session that holds the advisory lock in `pg_locks`. |
 | `is not one fab's calendar month in UTC` | The partition was created with other bounds, for example by a migration in a session outside UTC. | Its events are safe but stay. Archive and drop it by hand. |
