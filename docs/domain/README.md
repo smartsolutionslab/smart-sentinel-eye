@@ -34,7 +34,7 @@ in-process **domain events** that never leave it (ADR-0040). Because contexts sh
 its own copies of the identifiers it needs (see the [glossary](#glossary)).
 
 Every integration event is also recorded by AuditObservability, so the map below draws that as one dotted
-line instead of 26 arrows. The solid arrows are the events some other context acts on.
+line instead of 27 arrows. The solid arrows are the events some other context acts on.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ flowchart LR
     SV -->|"ResolvedOverlayTextChangedV3"| LC
     ID -->|"WebhookIntegrationRotatedV1"| EI
     EI -->|"WebhookIntegrationRevokedV1"| ID
-    CC -.->|"all 26 integration events"| AO
+    CC -.->|"all 27 integration events"| AO
     SD -.-> AO
     LC -.-> AO
     OD -.-> AO
@@ -77,7 +77,7 @@ it too.
 
 Generated from the nine context pages (each page cites the publish call and the `Handle` method it read) and
 checked to have one publisher per event. "Consumed by" lists contexts other than AuditObservability;
-AuditObservability handles all 26 through one class with one overload per event
+AuditObservability handles all 27 through one class with one overload per event
 (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:35`).
 
 | Event | Published by | Consumed by | Audited |
@@ -89,6 +89,7 @@ AuditObservability handles all 26 through one class with one overload per event
 | `CameraRenamedV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRenamedDomainEventHandler.cs:26`) | none | yes |
 | `CameraRetiredV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRetiredDomainEventHandler.cs:26`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:26`) | yes |
 | `DeviceRegisteredV1` | Identity (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:42`) | none | yes |
+| `EventMonthArchivedV1` | EventIngestion (`src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:221`) | none | yes |
 | `FabEventIngestedV1` | EventIngestion (`src/EventIngestion/Application/EventHandlers/EventIngestedDomainEventHandler.cs:48`) | Automation (`src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:41`) | yes |
 | `KioskEnrolledV1` | Identity (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:58`) | none | yes |
 | `LayoutRevisionArchivedV1` | LayoutComposition (`src/LayoutComposition/Application/EventHandlers/LayoutRevisionArchivedDomainEventHandler.cs:27`) | none | yes |

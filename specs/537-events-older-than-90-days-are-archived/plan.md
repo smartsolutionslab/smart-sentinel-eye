@@ -46,8 +46,9 @@ follows from made-up events, but no realistic event fits into 33 bytes. NFR-004 
 |---|---|---|
 | `EventRetentionHostedService` | `Application/Retention` | The loop, the timer, the failure rules |
 | `EventRetentionOptions` | `Application/Retention` | `EventIngestion:Retention`: period (90 days), interval (24 h). Refused at startup if the period is below `Event.MaximumAge` |
-| `IEventMonthInventory` | port in `Application/Retention` | Months per fab, number of events per day, drop with announcement |
+| `IEventMonthInventory` | port in `Application/Retention` | Months per fab, drop with announcement |
 | `IEventDayArchive` | port in `Application/Retention` | Recorded number of a day, write a day |
+| `IEventDaySource` | port in `Application/Retention` | Number of events of a day, read a day |
 | `PostgresEventMonthInventory` | `Infrastructure/Retention` | Reads fab and bounds from the partition catalog, not from table names |
 | `BlobEventDayArchive` | `Infrastructure/Retention` | Writes the blob |
 | `EventMonthArchivedV1` | `Shared.Contracts/EventIngestion` | Fab, month start and end, number of events, container, path prefix |
@@ -63,11 +64,16 @@ No migration, and no change to the ingest path or to the rollover.
 - **Writing a day.** A blob stream, then the number of events as metadata in a second call, conditional on the ETag
   just written. If the process dies in between, the number is missing and the day is written again. The SDK completes
   a blob even when the stream is closed after an error, which is why the content alone proves nothing.
-- **A wrong number.** If a day's recorded number differs from Postgres, the month stays and the next run writes that
-  day again. Postgres still has the rows, so it is the one that is right.
+- **Too few in the archive.** If a day's recorded number is below that of Postgres, the day is written again, the
+  month stays and the next run checks it once more.
+- **Too many in the archive.** The plan first had Postgres win here as well. But after a restore from an older backup
+  the archive may hold the only copy of the missing events. So nothing is overwritten, the month stays, an error is
+  logged, and a person decides (runbook). Changed during implementation.
+- **Old rows are read as they are**, not through the value objects: a row that today's rules would refuse still has to
+  reach the archive.
 - **Empty days** get no blob. An empty month is dropped without an announcement, with a log line.
-- **Dropping.** One transaction: `SET LOCAL lock_timeout = '100ms'`, check that the partition still exists, `DROP
-  TABLE`, publish, commit. The counts are taken before it, so the lock is held only briefly. Wolverine's outbox
+- **Dropping.** One transaction: `SET LOCAL lock_timeout = '100ms'`, check that the partition still exists, publish,
+  `DROP TABLE`, commit. The counts are taken before it, so the lock is held only briefly. Wolverine's outbox
   commits a transaction that is already open (read in version 6.68.4), and a test holds that. A lock timeout arrives as
   a plain `PostgresException`; EF 11 no longer wraps it.
 - **No late rows.** `ingested_at` is the server's clock at arrival, and a delivery is retried for five minutes. A
@@ -87,8 +93,8 @@ no database, the boundary to the minute, the startup refusal, empty days and mon
 **Red first, integration, real Postgres and Azurite**
 - Events read back from the archive equal the stored ones, field by field, including payloads with characters outside
   ASCII.
-- A blob without its number is written again. A blob with a wrong number keeps the
-  month and is replaced.
+- A blob without its number is written again. A blob with too low a number keeps
+  the month and is replaced.
 - An open reader on the partition: the drop gives up, an insert in the meantime stays below 200 ms, a later run
   removes the month.
 - The announcement and the drop share their fate: a failing commit leaves the month and announces nothing.

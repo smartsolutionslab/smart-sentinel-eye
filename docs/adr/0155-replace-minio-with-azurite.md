@@ -6,6 +6,7 @@
 keep their TimescaleDB / founding-decisions content; only the object-store
 vendor named for AuditObservability's cold archive changes)
 **Superseded by:** (none); amended by ADR-0207 for published deployments
+**Amended by:** ADR-0210 (accepted 2026-12-29): EventIngestion writes its own archive to the same store
 
 ## Context
 

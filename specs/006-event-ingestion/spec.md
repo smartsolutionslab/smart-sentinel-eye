@@ -11,7 +11,7 @@ slice through the **EventIngestion** bounded context. It opens the
 upstream half of the camera → event → overlay loop: PLC events,
 camera-derived inference events, manual operator annotations, and
 generic external webhooks all flow into a single ingestion edge that
-persists them durably (hot 30 days in Postgres) and fans them out to
+persists them durably (hot 90 days in Postgres) and fans them out to
 downstream consumers — primarily **Automation** (real-time, rule
 evaluation) and **audit/query** (durable, partitioned). Spec 005's
 ``SystemVariables`` already showed the resolution + push pipeline;
@@ -300,9 +300,8 @@ ready" and "fragile prototype" so it must ship in v1.
   be built. Postgres requires the partition key ``ingestedAt`` in it, so
   it rejects no duplicate. See NFR-006.*)*
 - **FR-013** Partitioning is set up; the archive-then-DROP job is
-  **out of scope** for spec 006 and deferred to spec 007. The 30-
-  day retention contract is documented but enforced manually in
-  v1.
+  **out of scope** for spec 006. Events stay in Postgres for 90 days
+  (constitution, Data Retention); spec 537 archives and removes them.
 
 ### Validation + error handling
 - **FR-014** A message is **rejected** (HTTP 400 / MQTT
@@ -385,8 +384,10 @@ ready" and "fragile prototype" so it must ship in v1.
   queue + bounded channel without data loss; recovery to steady
   state within ≤ 60 seconds of burst end.
 - **NFR-004** Postgres footprint under steady state: at 1 000
-  ev/s × 86 400 s × 30 days ≈ 2.6 B rows hot. Monthly partitioning
-  keeps each partition ≤ ~85 GB; indexes ≤ ~30 GB per partition.
+  ev/s × 86 400 s × 30 days ≈ 2.6 B rows per fab and month. At about
+  620 bytes per event with indexes (spec 537, measured on made-up
+  events) that is about 1.6 TB per fab and month, and up to five
+  months are hot.
   Plan must confirm these numbers against the deployment
   hardware envelope.
 - **NFR-005** Process restart: subscriber resumes from the broker

@@ -20,6 +20,7 @@ Every aggregate derives from `AggregateRoot<TIdentifier>` and has a private cons
   - `OccurredAt` may not be more than `MaximumAge` (90 days) behind the clock; otherwise `ArgumentException` (`src/EventIngestion/Domain/Event/Event.cs:69`, constant at `src/EventIngestion/Domain/Event/Event.cs:24`).
   - `IngestedAt` is set from the clock at ingest, not supplied by the caller (`src/EventIngestion/Domain/Event/Event.cs:77`).
 - Raises: `EventIngestedDomainEvent` (`src/EventIngestion/Domain/Event/Event.cs:89`).
+- Retention: a day of events is archived once it is 90 days old, and a month leaves Postgres once all its days are archived (`src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:17`, ADR-0210, [runbook](../runbooks/event-ingestion.md)).
 
 ### `DeadLetter`
 
@@ -155,8 +156,9 @@ Classified by reading the `Handle(...)` method or the `PublishAsync` call.
 | `FabEventIngestedV1` | `src/Shared.Contracts/EventIngestion/FabEventIngestedV1.cs` | `src/EventIngestion/Application/EventHandlers/EventIngestedDomainEventHandler.cs:48` (translates `EventIngestedDomainEvent`) |
 | `WebhookIntegrationRegisteredV1` | `src/Shared.Contracts/EventIngestion/WebhookIntegrationRegisteredV1.cs` | `src/EventIngestion/Application/EventHandlers/WebhookIntegrationRegisteredDomainEventHandler.cs:28` |
 | `WebhookIntegrationRevokedV1` | `src/Shared.Contracts/EventIngestion/WebhookIntegrationRevokedV1.cs` | `src/EventIngestion/Application/EventHandlers/WebhookIntegrationRevokedDomainEventHandler.cs:29` |
+| `EventMonthArchivedV1` | `src/Shared.Contracts/EventIngestion/EventMonthArchivedV1.cs` | `src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:221` |
 
-Registered and revoked go through the durable outbox list (`src/EventIngestion/Infrastructure/EventIngestionInfrastructureModule.cs:61`).
+Registered, revoked and month archived go through the durable outbox list (`src/EventIngestion/Infrastructure/EventIngestionInfrastructureModule.cs:61`).
 
 Consumers found by reading their `Handle` methods (outside this context, for orientation):
 
@@ -165,6 +167,7 @@ Consumers found by reading their `Handle` methods (outside this context, for ori
 | `FabEventIngestedV1` | `src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:41`, `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:40` |
 | `WebhookIntegrationRegisteredV1` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:44` |
 | `WebhookIntegrationRevokedV1` | `src/Identity/Application/EventHandlers/WebhookIntegrationRevokedIntegrationEventHandler.cs:26`, `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:45` |
+| `EventMonthArchivedV1` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:61` |
 
 ### Consumed
 
