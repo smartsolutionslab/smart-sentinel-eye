@@ -17,6 +17,16 @@ public abstract class AggregateRoot<TIdentifier> : IVersionedAggregate
 
     public IReadOnlyList<IDomainEvent> PendingEvents => pendingEvents;
 
+    /// <summary>
+    /// Continues the versions of an aggregate that gave up this one's name. Started at 0 again, a caller
+    /// still holding a version of the old one would pass the version check of the new one.
+    /// </summary>
+    public void ContinueAfter(AggregateVersion released)
+    {
+        Ensure.That(released).IsNotNull();
+        Version = AggregateVersion.From(released.Value + 1);
+    }
+
     protected void Raise(IDomainEvent domainEvent) => pendingEvents.Add(domainEvent);
 
     public void ClearPendingEvents() => pendingEvents.Clear();

@@ -1,6 +1,7 @@
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using SmartSentinelEye.Shared.Kernel.Tests;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
@@ -44,6 +45,17 @@ public sealed class InMemoryRegisteredEventTypeRepository : IRegisteredEventType
         return Task.FromResult(found is null
             ? Option<RegisteredEventType>.None
             : Option<RegisteredEventType>.Some(found));
+    }
+
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, Kind kind, CancellationToken cancellationToken)
+    {
+        var last = eventTypes
+            .Where(eventType => eventType.Fab == fab && eventType.Kind == kind && eventType.State == RegistrationState.Retired)
+            .MaxBy(eventType => eventType.Version.Value);
+        return Task.FromResult(last is null
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(last.Version));
     }
 
     public void Add(RegisteredEventType eventType)

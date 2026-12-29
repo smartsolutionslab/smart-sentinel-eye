@@ -145,6 +145,24 @@ public sealed class SystemVariableLifecycleIntegrationTests(AspireFixture aspire
         (await ReadAsync(variables, name)).GetProperty("value").GetString().ShouldBe("3");
     }
 
+    [Fact]
+    public async Task Setting_with_the_version_of_an_archived_variable_leaves_the_one_defined_after_it_alone()
+    {
+        using var variables = await aspire.CreateAdminClientAsync("system-variables");
+        var name = UniqueName();
+        (await DefineNumberAsync(variables, name, "1")).EnsureSuccessStatusCode();
+        var seen = await VariableRequests.VersionAsync(variables, name);
+        (await VariableRequests.ArchiveAsync(variables, name)).EnsureSuccessStatusCode();
+        (await DefineNumberAsync(variables, name, "2")).EnsureSuccessStatusCode();
+
+        var write = VariableRequests.Conditional(HttpMethod.Put, name, "value", seen);
+        write.Content = JsonContent.Create(new SetVariableValueBodyBuilder().WithValue("999").Build());
+        var refused = await variables.SendAsync(write);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync());
+        (await ReadAsync(variables, name)).GetProperty("value").GetString().ShouldBe("2");
+    }
+
     // #2200: SetVariableValueCommandHandler's now-deleted Archived check could
     // never be reached — GetByNameAsync already excludes Archived rows, so the
     // lookup answers not-found first (FR-005; the name is free for re-use).

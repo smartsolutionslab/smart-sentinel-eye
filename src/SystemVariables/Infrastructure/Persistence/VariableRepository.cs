@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Persistence;
@@ -43,6 +44,22 @@ public sealed class VariableRepository(
             .Where(variable => variable.Fab == fab)
             .Where(variable => variable.Name == name)
             .AnyAsync(cancellationToken);
+    }
+
+    public async Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, VariableName name, CancellationToken cancellationToken)
+    {
+        Ensure.That(fab).IsNotNull();
+        Ensure.That(name).IsNotNull();
+        var versions = await dbContext.Variables
+            .Where(variable => variable.Fab == fab)
+            .Where(variable => variable.Name == name)
+            .Where(variable => variable.State == VariableState.Archived)
+            .Select(variable => variable.Version)
+            .ToListAsync(cancellationToken);
+        return versions.Count == 0
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(versions.MaxBy(version => version.Value)!);
     }
 
     public void Add(Variable variable)

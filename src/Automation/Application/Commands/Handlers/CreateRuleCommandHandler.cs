@@ -40,6 +40,12 @@ public sealed class CreateRuleCommandHandler(
             fab, name, triggerSource, triggerKind,
             predicate, action, createdBy, clock);
 
+        var released = await rules.FindReleasedVersionAsync(fab, name, cancellationToken);
+        if (released.HasValue)
+        {
+            rule.ContinueAfter(released.Value);
+        }
+
         rules.Add(rule);
         await rules.SaveAsync(cancellationToken);
 

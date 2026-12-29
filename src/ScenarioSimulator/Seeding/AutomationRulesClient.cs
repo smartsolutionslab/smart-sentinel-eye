@@ -82,6 +82,17 @@ public sealed class AutomationRulesClient(
         publish.Headers.TryAddWithoutValidation(
             "If-Match", ConcurrencyHeaders.ETag(expectedVersion));
         using var published = await http.SendAsync(publish, cancellationToken);
+        if (published.StatusCode == HttpStatusCode.Conflict && expectedVersion == FirstVersion)
+        {
+            // A rule that takes over an archived one's name starts above that one's version.
+            var stored = await ReadRuleAsync(name, token, cancellationToken);
+            if (stored.HasValue && stored.Value.State == DraftState && stored.Value.Version != FirstVersion)
+            {
+                await PublishAsync(name, stored.Value.Version, token, cancellationToken);
+                return;
+            }
+        }
+
         published.EnsureSuccessStatusCode();
     }
 
@@ -131,7 +142,7 @@ public sealed class AutomationRulesClient(
         if (created.StatusCode != HttpStatusCode.Conflict)
         {
             created.EnsureSuccessStatusCode();
-            return (0, null);
+            return (FirstVersion, null);
         }
 
         var existing = await ReadRuleAsync(name, token, cancellationToken);
@@ -194,6 +205,8 @@ public sealed class AutomationRulesClient(
     private const string FabId = "munich";
 
     private const string DraftState = "Draft";
+
+    private const int FirstVersion = 0;
 
     /// <summary>
     /// Just the two fields the seeder acts on. Deliberately not the full

@@ -71,6 +71,29 @@ public class EventTypeCommandHandlerTests
     }
 
     [Fact]
+    public async Task Retiring_the_old_entry_does_not_retire_the_one_registered_after_it()
+    {
+        InMemoryRegisteredEventTypeRepository repo = new();
+        FakeClock clock = new(Now);
+        var colleague = OperatorIdentifier.From(Guid.CreateVersion7());
+        RegisterEventTypeCommandHandler register = new(
+            repo, new InMemoryDeadLetterRepository(), clock, NullLogger<RegisterEventTypeCommandHandler>.Instance);
+        RetireEventTypeCommandHandler retire = new(repo, clock, NullLogger<RetireEventTypeCommandHandler>.Instance);
+        RegisterEventTypeCommand registerCommand = new(Dresden, PersonInRestrictedZone, colleague);
+        await register.HandleAsync(registerCommand, CancellationToken.None);
+        int seen = repo.EventTypes[^1].Version;
+        RetireEventTypeCommand retireCommand = new(Dresden, PersonInRestrictedZone, seen, colleague);
+        (await retire.HandleAsync(retireCommand, CancellationToken.None)).IsSuccess.ShouldBeTrue();
+        await register.HandleAsync(registerCommand, CancellationToken.None);
+
+        var result = await retire.HandleAsync(retireCommand, CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("EVENT_TYPE_STALE");
+        repo.EventTypes[^1].State.ShouldBe(RegistrationState.Registered);
+    }
+
+    [Fact]
     public async Task Registering_a_kind_another_fab_already_has_is_allowed()
     {
         InMemoryRegisteredEventTypeRepository repo = new();

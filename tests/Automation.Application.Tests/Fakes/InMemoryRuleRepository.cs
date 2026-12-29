@@ -1,5 +1,6 @@
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 
 namespace SmartSentinelEye.Automation.Application.Tests.Fakes;
@@ -34,6 +35,17 @@ public sealed class InMemoryRuleRepository : IRuleRepository
         return Task.FromResult(found is null
             ? Option<RuleAggregate>.None
             : Option<RuleAggregate>.Some(found));
+    }
+
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, RuleName name, CancellationToken cancellationToken)
+    {
+        var last = rules
+            .Where(rule => rule.Fab == fab && rule.Name == name && rule.State == RuleState.Archived)
+            .MaxBy(rule => rule.Version.Value);
+        return Task.FromResult(last is null
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(last.Version));
     }
 
     public void Add(RuleAggregate rule)

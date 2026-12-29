@@ -59,6 +59,23 @@ public class AutomationRulesClientTests
     }
 
     [Fact]
+    public async Task A_rule_created_after_an_archived_one_of_its_name_is_published_at_its_own_version()
+    {
+        StubHandler automation = new(request => request switch
+        {
+            { Method: "POST", Path: "/rules" } => Respond(HttpStatusCode.Created),
+            { Method: "GET" } => RespondJson("""{"version":2,"state":"Draft"}"""),
+            { IfMatch: "\"0\"" } => Respond(HttpStatusCode.Conflict),
+            _ => Respond(HttpStatusCode.OK),
+        });
+
+        await SeedAsync(automation);
+
+        automation.Calls[^1].PathAndQuery.ShouldBe("/rules/press-hot/publish?fabId=munich");
+        automation.Calls[^1].IfMatch.ShouldBe("\"2\"");
+    }
+
+    [Fact]
     public async Task An_already_published_rule_is_left_alone()
     {
         StubHandler automation = new(request => request switch

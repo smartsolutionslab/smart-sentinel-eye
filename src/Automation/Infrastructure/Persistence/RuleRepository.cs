@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 
 namespace SmartSentinelEye.Automation.Infrastructure.Persistence;
@@ -35,6 +36,22 @@ public sealed class RuleRepository(
             .Where(rule => rule.State != RuleState.Archived)
             .FirstOrDefaultAsync(cancellationToken);
         return found is null ? Option<RuleAggregate>.None : Option<RuleAggregate>.Some(found);
+    }
+
+    public async Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, RuleName name, CancellationToken cancellationToken)
+    {
+        Ensure.That(fab).IsNotNull();
+        Ensure.That(name).IsNotNull();
+        var versions = await dbContext.Rules
+            .Where(rule => rule.Fab == fab)
+            .Where(rule => rule.Name == name)
+            .Where(rule => rule.State == RuleState.Archived)
+            .Select(rule => rule.Version)
+            .ToListAsync(cancellationToken);
+        return versions.Count == 0
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(versions.MaxBy(version => version.Value)!);
     }
 
     public void Add(RuleAggregate rule)

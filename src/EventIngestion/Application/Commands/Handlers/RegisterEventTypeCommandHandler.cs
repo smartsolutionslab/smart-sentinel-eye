@@ -37,6 +37,12 @@ public sealed class RegisterEventTypeCommandHandler(
         }
 
         var eventType = RegisteredEventType.Register(fab, kind, registeredBy, clock);
+        var released = await eventTypes.FindReleasedVersionAsync(fab, kind, cancellationToken);
+        if (released.HasValue)
+        {
+            eventType.ContinueAfter(released.Value);
+        }
+
         eventTypes.Add(eventType);
         await eventTypes.SaveAsync(cancellationToken);
 

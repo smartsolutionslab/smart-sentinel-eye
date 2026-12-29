@@ -46,6 +46,12 @@ public sealed class DefineVariableCommandHandler(IVariableRepository variables, 
             return Failure(DefineVariableFailures.InitialValueTypeMismatch(type.Value));
         }
 
+        var released = await variables.FindReleasedVersionAsync(fab, name, cancellationToken);
+        if (released.HasValue)
+        {
+            variable.ContinueAfter(released.Value);
+        }
+
         variables.Add(variable);
         await variables.SaveAsync(cancellationToken);
 
