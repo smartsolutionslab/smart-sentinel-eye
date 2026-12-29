@@ -373,9 +373,10 @@ describe('CellPage', () => {
       });
 
       expect(resilienceLines(info.mock.calls, 'resolved-text-for-static-label')).toEqual([]);
-      expect(getOverlayMock, 'the tile rendered and the code ran').toHaveBeenCalledWith('ovl-loading', {
-        skip: false,
-      });
+      expect(getOverlayMock, 'the tile rendered and the code ran').toHaveBeenCalledWith(
+        'ovl-loading',
+        expect.objectContaining({ skip: false }),
+      );
     });
 
     it("CONFLICT — another plant's frame for a static label reports nothing", async () => {

@@ -188,6 +188,24 @@ describe('What a hub frame does to the wall', () => {
       expect(after.unavailable).toBe(true);
     });
 
+    // The hub leaves out a fab in which no published layout carries the overlay at that moment.
+    it('Shows the revision published meanwhile without a frame about it', async () => {
+      const { before, after } = await leaveAndReturn(() => {
+        label = 'Line 4';
+      });
+
+      expect(before).toBe('Line 3');
+      expect(after.text).toBe('Line 4');
+    });
+
+    it('Reports it unavailable when it was archived meanwhile without a frame about it', async () => {
+      const { after } = await leaveAndReturn(() => {
+        state = 'Archived';
+      });
+
+      expect(after.unavailable).toBe(true);
+    });
+
     it('Shows the value set meanwhile', async () => {
       label = TEMPLATE;
       const { before, after } = await leaveAndReturn((handlers) => {
