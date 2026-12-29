@@ -16,7 +16,7 @@ namespace SmartSentinelEye.SystemVariables.Domain.Variable;
 ///   <see cref="BooleanLabels"/> from the owning variable.</item>
 /// </list>
 /// </summary>
-public abstract record VariableValue : IValueObject
+public closed record VariableValue : IValueObject
 {
     /// <summary>What the 512-character column leaves for a text once its <c>String|</c> tag is written.</summary>
     public const int MaximumTextLength = 505;
@@ -83,7 +83,6 @@ public abstract record VariableValue : IValueObject
         StringValue stringValue => stringValue.Value,
         NumberValue numberValue => numberValue.Value.ToString("G17", CultureInfo.InvariantCulture),
         BooleanValue booleanValue => booleanValue.Value ? "true" : "false",
-        _ => throw new InvalidOperationException("Unreachable VariableValue case."),
     };
 
     /// <summary>
@@ -101,7 +100,6 @@ public abstract record VariableValue : IValueObject
         BooleanValue booleanValue => booleanValue.Value ? booleanLabels.TruthyLabel : booleanLabels.FalsyLabel,
         Unset => throw new InvalidOperationException(
             "Unset cannot be rendered; resolver must check state first."),
-        _ => throw new InvalidOperationException("Unreachable VariableValue case."),
     };
 #pragma warning restore S3060
 
