@@ -20,7 +20,7 @@ interface FilterDraft {
   fabId: string;
   eventKind: string;
   resourceKind: string;
-  actorUsername: string;
+  actor: string;
   since: string;
   until: string;
 }
@@ -29,12 +29,12 @@ const EMPTY_DRAFT: FilterDraft = {
   fabId: '',
   eventKind: '',
   resourceKind: '',
-  actorUsername: '',
+  actor: '',
   since: '',
   until: '',
 };
 
-const TEXT_FIELDS = ['fabId', 'eventKind', 'resourceKind', 'actorUsername'] as const;
+const TEXT_FIELDS = ['fabId', 'eventKind', 'resourceKind'] as const;
 
 /**
  * A `datetime-local` input reports a bare wall clock (`2026-09-17T08:00`) with
@@ -52,8 +52,16 @@ function toInstant(wallClock: string): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
+const IDENTIFIER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The Actor column shows an identifier where the row has no username, so both must be searchable. */
+function toActorFilter(text: string): Pick<SearchAuditInput, 'actor' | 'actorUsername'> {
+  if (text === '') return {};
+  return IDENTIFIER.test(text) ? { actor: text } : { actorUsername: text };
+}
+
 function toQuery(draft: FilterDraft): SearchAuditInput {
-  const query: SearchAuditInput = { pageSize: PAGE_SIZE };
+  const query: SearchAuditInput = { pageSize: PAGE_SIZE, ...toActorFilter(draft.actor.trim()) };
   for (const field of TEXT_FIELDS) {
     const text = draft[field].trim();
     if (text !== '') query[field] = text;
@@ -199,12 +207,7 @@ export function AuditPage() {
           />
         </FormField>
         <FormField label="Actor" htmlFor="audit-actor">
-          <Input
-            id="audit-actor"
-            placeholder="username"
-            value={draft.actorUsername}
-            onChange={setField('actorUsername')}
-          />
+          <Input id="audit-actor" placeholder="user id or username" value={draft.actor} onChange={setField('actor')} />
         </FormField>
         <FormField label="Since (your local time)" htmlFor="audit-since">
           <Input id="audit-since" type="datetime-local" value={draft.since} onChange={setField('since')} />

@@ -239,6 +239,20 @@ describe('AuditPage', () => {
     );
   });
 
+  it('Finds an actor by the identifier the table shows for it', async () => {
+    const user = userEvent.setup();
+    searchMock.mockReturnValue(result([]));
+
+    renderPage();
+    await user.type(screen.getByLabelText('Actor'), ' 96BA4B5C-85db-427b-8b49-dde6ffe36964 ');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(searchMock).toHaveBeenLastCalledWith(
+      { pageSize: 50, actor: '96BA4B5C-85db-427b-8b49-dde6ffe36964' },
+      expect.anything(),
+    );
+  });
+
   it('Drops the spaces around a pasted filter, and a filter of nothing but spaces', async () => {
     const user = userEvent.setup();
     searchMock.mockReturnValue(result([]));
