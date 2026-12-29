@@ -1,19 +1,112 @@
+using System.Globalization;
+using Azure;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
+using Azure.Storage.Blobs.Specialized;
+using OpenTelemetry;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 
+/// <summary>
+/// One gzipped NDJSON blob per fab and day (ADR-0210). The number of events is written last, as
+/// metadata: closing a blob's write stream commits whatever arrived, also after an error, so
+/// content alone never proves a complete day.
+/// </summary>
 public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArchive
 {
     public const string ContainerName = "event-archive";
 
-    public Task<Option<long>> RecordedCountAsync(EventDay day, CancellationToken cancellationToken) =>
-        Task.FromResult(Option<long>.None);
+    private const string EventCountKey = "events";
 
-    public Task<long> WriteAsync(
+    public async Task<Option<long>> RecordedCountAsync(EventDay day, CancellationToken cancellationToken)
+    {
+        Ensure.That(day).IsNotNull();
+
+        // A missing blob is an answer here, not a failed request to show in the traces.
+        using var suppressed = SuppressInstrumentationScope.Begin();
+        try
+        {
+            var properties = await BlobFor(day).GetPropertiesAsync(cancellationToken: cancellationToken);
+            return RecordedIn(properties.Value.Metadata);
+        }
+        catch (RequestFailedException exception) when (exception.Status == 404)
+        {
+            return Option<long>.None;
+        }
+        catch (Exception exception) when (IsUnreachable(exception))
+        {
+            throw new EventArchiveUnreachableException(exception);
+        }
+    }
+
+    public async Task<long> WriteAsync(
         EventDay day,
         IAsyncEnumerable<ArchivedEvent> events,
-        CancellationToken cancellationToken) =>
-        Task.FromResult((long)blobs.AccountName.Length);
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(day).IsNotNull();
+        Ensure.That(events).IsNotNull();
+
+        await using var enumerator = events.GetAsyncEnumerator(cancellationToken);
+        if (!await enumerator.MoveNextAsync())
+        {
+            return 0;
+        }
+
+        try
+        {
+            return await WriteBlobAsync(BlobFor(day), enumerator, cancellationToken);
+        }
+        catch (Exception exception) when (IsUnreachable(exception))
+        {
+            throw new EventArchiveUnreachableException(exception);
+        }
+    }
+
+    private async Task<long> WriteBlobAsync(
+        BlockBlobClient blob,
+        IAsyncEnumerator<ArchivedEvent> events,
+        CancellationToken cancellationToken)
+    {
+        await blobs.GetBlobContainerClient(ContainerName).CreateIfNotExistsAsync(cancellationToken: cancellationToken);
+
+        BlockBlobOpenWriteOptions options = new()
+        {
+            HttpHeaders = new BlobHttpHeaders { ContentType = "application/x-ndjson" },
+        };
+        long written;
+        await using (var content = await blob.OpenWriteAsync(overwrite: true, options, cancellationToken))
+        {
+            written = await ArchivedEventWriter.WriteAsync(events, content, cancellationToken);
+        }
+
+        var properties = await blob.GetPropertiesAsync(cancellationToken: cancellationToken);
+        await blob.SetMetadataAsync(
+            new Dictionary<string, string> { [EventCountKey] = written.ToString(CultureInfo.InvariantCulture) },
+            new BlobRequestConditions { IfMatch = properties.Value.ETag },
+            cancellationToken);
+
+        return written;
+    }
+
+    private BlockBlobClient BlobFor(EventDay day) =>
+        blobs.GetBlobContainerClient(ContainerName).GetBlockBlobClient(string.Create(
+            CultureInfo.InvariantCulture,
+            $"fab={day.Fab.Value}/year={day.Date:yyyy}/month={day.Date:MM}/day={day.Date:dd}.ndjson.gz"));
+
+    private static Option<long> RecordedIn(IDictionary<string, string> metadata) =>
+        metadata.TryGetValue(EventCountKey, out var text)
+        && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var recorded)
+            ? Option<long>.Some(recorded)
+            : Option<long>.None;
+
+    // Status 0 is the SDK's way of saying that no response arrived. After retries it collects the attempts.
+    private static bool IsUnreachable(Exception exception) => exception switch
+    {
+        RequestFailedException failed => failed.Status == 0,
+        AggregateException attempts => attempts.InnerExceptions.Any(IsUnreachable),
+        _ => false,
+    };
 }
