@@ -48,7 +48,6 @@ jobs:
       mode: ${{ steps.select.outputs.mode }}
       reason: ${{ steps.select.outputs.reason }}
       base: ${{ steps.select.outputs.base }}
-      fixture_logic: ${{ steps.select.outputs.fixture_logic }}
       integration: ${{ steps.select.outputs.integration }}
       integration_matrix: ${{ steps.select.outputs.integration_matrix }}
       integration_partition_guard: ${{ steps.select.outputs.integration_partition_guard }}
@@ -71,11 +70,12 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           MERGED_SHA: ${{ github.sha }}
         run: |
-          node scripts/ci-select.mjs --mode auto --event "$EVENT_NAME" --base-ref "$BASE_REF" \
-            --base origin/develop --head "$HEAD_SHA" --merged "$MERGED_SHA" \
+          node scripts/ci-select.mjs --mode auto --event "$EVENT_NAME" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" \
+            --base refs/remotes/origin/develop --head "$HEAD_SHA" --merged "$MERGED_SHA" \
             --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   backend:
@@ -126,10 +126,11 @@ jobs:
           BASE_SHA: ${{ needs.changes.outputs.base }}
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           MERGED_SHA: ${{ github.sha }}
         run: |
-          node scripts/ci-select.mjs --mode "$SELECT_MODE" --event "$EVENT_NAME" --base-ref "$BASE_REF" \
+          node scripts/ci-select.mjs --mode "$SELECT_MODE" --event "$EVENT_NAME" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" \
             --base "$BASE_SHA" --head "$HEAD_SHA" --merged "$MERGED_SHA" \
             --filters "$RUNNER_TEMP/selection" --github-env "$GITHUB_ENV"
 

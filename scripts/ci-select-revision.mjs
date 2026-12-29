@@ -73,6 +73,7 @@ export function findGraphViolations(revision) {
   const violations = [];
   for (const [project, text] of revision.read(projects)) {
     if (/<Import\b/.test(text)) violations.push(`${project} imports another file`);
+    if (/<(?:Compile|Content|None|EmbeddedResource)\b[^>]*\bInclude="[^"]*(?:\.\.|\$\()/.test(text)) violations.push(`${project} takes a file from outside its folder`);
     if (/<ProjectReference\b[^>]*\bCondition=/.test(text) || /<(ItemGroup|When)\b[^>]*\bCondition=(?:(?!<\/\1>)[\s\S])*<ProjectReference\b/.test(text)) {
       violations.push(`${project} has a conditional ProjectReference`);
     }
@@ -88,5 +89,8 @@ export function findGraphViolations(revision) {
   }
   const solution = revision.read([SOLUTION]).get(SOLUTION) ?? '';
   for (const project of projects) if (!solution.includes(`"${project}"`)) violations.push(`${project} is not in ${SOLUTION}`);
+  for (const [, project] of solution.matchAll(/<Project\b[^>]*\bPath="([^"]+)"/g)) {
+    if (!revision.files.has(project.replaceAll('\\', '/'))) violations.push(`${project} is in ${SOLUTION} but does not exist`);
+  }
   return violations;
 }

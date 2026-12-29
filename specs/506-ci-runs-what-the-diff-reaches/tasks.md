@@ -440,7 +440,7 @@ T042 to T048 in sequence.
 
 ## PR 4, US2 (P1) on: .NET and integration selection
 
-- [ ] **T049 [US2] (test-writer)** Extends `ci-workflow-shape.test.mjs`:
+- [x] **T049 [US2] (test-writer)** Extends `ci-workflow-shape.test.mjs`:
   - **`changes`:** runs `ci-select.mjs --mode auto`, and `scripts/classify-ci-diff.sh` is gone.
   - **`backend`:**
     - restore and build use `$BUILD_TARGET`, and both `$BUILD_TARGET` and `$FORMAT_TARGET` resolve under `$RUNNER_TEMP` (S2);
@@ -460,7 +460,7 @@ T042 to T048 in sequence.
 
   In `ci-verdict.test.mjs`, expectations come from the selection, and the bucket cases are removed. **Expected red:** today's shadow
   `ci.yml`.
-- [ ] **T050 [US2] (infra-engineer)** Makes T049 pass.
+- [x] **T050 [US2] (infra-engineer)** Makes T049 pass.
   - `ci.yml`: the switch.
   - `ci-verdict.mjs`: reads the selection.
   - Delete `scripts/classify-ci-diff.sh` and its test. The PR body lists plan §11's case-by-case port.
@@ -481,7 +481,7 @@ T042 to T048 in sequence.
   - **SC-012:** the "not selected" cells.
 
   Record the results in `verification.md`.
-- [ ] **T052 [US2] (infra-reviewer, security-reviewer, then orchestrator)** Phase 6.
+- [x] **T052 [US2] (infra-reviewer, security-reviewer, then orchestrator)** Phase 6.
   - Diff-derived outputs reach a step only through `env:`.
   - Names are validated.
   - The §11 rows hold.

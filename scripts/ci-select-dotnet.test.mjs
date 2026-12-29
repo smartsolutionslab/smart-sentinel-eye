@@ -54,27 +54,6 @@ test('The_kernel_reaches_everything', () => {
   assert.equal(dotnet.coverageScope.length, 7);
 });
 
-test('What_referenced_a_deleted_project_is_selected_from_the_base', () => {
-  const dotnet = selected((directory) => {
-    git(directory, 'rm', '-q', '-r', 'src/Automation/Domain');
-    const files = miniatureTree();
-    write(directory, 'SmartSentinelEye.slnx', files['SmartSentinelEye.slnx']);
-    const application = projectPath('Automation.Application');
-    write(directory, application, files[application].replace(/ {4}<ProjectReference.*\n/, ''));
-    const tests = projectPath('Automation.Domain.Tests');
-    write(directory, tests, files[tests].replace(/ {4}<ProjectReference.*\n/, ''));
-  });
-  assert.ok(dotnet.testProjects.includes(projectPath('Automation.Application.Tests')));
-  assert.ok(dotnet.testProjects.includes(projectPath('Automation.Domain.Tests')));
-});
-
-test('A_deleted_test_project_is_not_asked_to_run', () => {
-  const dotnet = selected((directory) => {
-    git(directory, 'rm', '-q', '-r', 'tests/Automation.Domain.Tests');
-  });
-  assert.ok(!dotnet.testProjects.includes(projectPath('Automation.Domain.Tests')));
-});
-
 test('A_change_to_the_integration_tests_runs_their_docker_free_part', () => {
   const dotnet = selected(['tests/Integration.Tests/Fixtures/New.cs']);
   assert.equal(dotnet.fixtureLogic, true);

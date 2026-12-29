@@ -33,6 +33,12 @@ test('A_pull_request_into_main_is_full', () => {
   expectFull(select({ ...changed([adr]), baseRef: 'main' }), /into main/);
 });
 
+for (const headRef of ['hotfix/broken-login', 'release/1.2.0']) {
+  test(`A_pull_request_from_${headRef}_is_full_because_the_same_commit_goes_to_main`, () => {
+    expectFull(select({ ...changed([adr]), headRef }), /also go to main/);
+  });
+}
+
 test('A_pull_request_into_develop_is_selective', () => {
   assert.equal(select(changed([adr])).mode, 'selective');
 });
@@ -49,6 +55,17 @@ test('A_stacked_pull_request_covers_its_parents_changes_too', () => {
   const head = commit(directory);
   const selection = select({ cwd: directory, base, head, event: 'pull_request', baseRef: 'feat/parent' });
   assert.deepEqual(selection.paths.map((entry) => entry.path).sort(), [adr, 'src/Automation/Domain/Parent.cs']);
+});
+
+test('A_tag_named_like_the_develop_branch_does_not_shorten_the_diff', () => {
+  const { directory, base } = createRepository();
+  git(directory, 'update-ref', 'refs/remotes/origin/develop', base);
+  write(directory, 'src/Automation/Domain/First.cs', '\n');
+  git(directory, 'tag', 'origin/develop', commit(directory));
+  write(directory, adr, '\n');
+  commit(directory);
+  const result = spawnSync(process.execPath, [script, '--json', '-'], { cwd: directory, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(result.stdout).paths.map((entry) => entry.path).sort(), [adr, 'src/Automation/Domain/First.cs']);
 });
 
 test('What_landed_on_develop_after_the_branch_is_not_part_of_the_diff', () => {
@@ -106,16 +123,24 @@ for (const target of ['docs/adr/Moved.md', 'specs/Moved.md']) {
   });
 }
 
-test('The_files_of_a_deleted_project_belong_to_the_project_that_was_there', () => {
-  const selection = select(
-    changed((directory) => {
-      git(directory, 'rm', '-q', '-r', 'tests/Automation.Domain.Tests');
+for (const folder of ['src/Automation/Domain', 'tests/Automation.Domain.Tests']) {
+  test(`Deleting_${folder}_but_not_its_line_in_the_solution_is_full`, () => {
+    expectFull(select(changed((directory) => git(directory, 'rm', '-q', '-r', folder))), /project graph cannot be read/);
+  });
+
+  test(`Deleting_${folder}_and_its_line_in_the_solution_is_full`, () => {
+    const change = (directory) => {
+      git(directory, 'rm', '-q', '-r', folder);
       const solution = miniatureTree()['SmartSentinelEye.slnx'];
-      assert.ok(solution.includes('Automation.Domain.Tests'));
-    }),
-  );
-  assert.deepEqual(ownerOf(selection, 'tests/Automation.Domain.Tests/Code.cs').projects, [projectPath('Automation.Domain.Tests')]);
-});
+      const kept = solution.split('\n').filter((line) => !line.includes(`"${folder}/`));
+      write(directory, 'SmartSentinelEye.slnx', kept.join('\n'));
+      for (const [file, text] of Object.entries(miniatureTree())) {
+        if (file.endsWith('.csproj') && !file.startsWith(folder)) write(directory, file, text.replace(/ {4}<ProjectReference[^\n]*Automation\.Domain\.csproj[^\n]*\n/, ''));
+      }
+    };
+    expectFull(select(changed(change)), /SmartSentinelEye\.slnx is read by every job/);
+  });
+}
 
 test('Each_other_kind_of_path_has_its_owner', () => {
   const selection = select(changed(['apps/shared/src/new.ts', 'e2e/new.spec.ts', 'playwright.config.ts', adr, 'scripts/not-run.mjs']));
@@ -220,7 +245,7 @@ test('A_reference_the_graph_cannot_follow_is_full', () => {
 
 // ---- the command ----
 
-const options = (diff) => ['--event', diff.event, '--base-ref', diff.baseRef, '--base', diff.base, '--head', diff.head, '--merged', diff.head];
+const options = (diff) => ['--event', diff.event, '--base-ref', diff.baseRef, '--head-ref', 'feat/x', '--base', diff.base, '--head', diff.head, '--merged', diff.head];
 
 function runCli(diff, { args = options(diff), pathPrefix } = {}) {
   const output = path.join(diff.cwd, 'github-output');
@@ -310,7 +335,9 @@ for (const [name, file, change, expected] of [
   ['a_condition_on_the_group', domain, (text) => text.replace('<ItemGroup>', `<ItemGroup Condition="'$(A)' == ''">`), /conditional/],
   ['a_wildcard', domain, (text) => text.replace('SmartSentinelEye.Shared.Kernel.csproj', '*.csproj'), /computes the reference/],
   ['a_reference_to_nothing', domain, (text) => text.replace('Shared.Kernel.csproj', 'Gone.csproj'), /does not exist/],
+  ['a_source_file_from_outside_the_project', domain, (text) => text.replace('<ItemGroup>', '<ItemGroup><Compile Include="..\\..\\..\\docs\\Shared.cs" />'), /takes a file from outside its folder/],
   ['a_reference_in_the_build_props', 'Directory.Build.props', () => '<Project><ItemGroup><ProjectReference Include="x" /></ItemGroup></Project>', /adds ProjectReferences/],
+  ['a_project_in_the_solution_that_is_gone', 'SmartSentinelEye.slnx', (text) => text.replace('</Solution>', '  <Project Path="tests/Gone/Gone.csproj" />\n</Solution>'), /tests\/Gone\/Gone\.csproj is in SmartSentinelEye\.slnx but does not exist/],
   ['a_project_outside_the_solution', 'SmartSentinelEye.slnx', (text) => text.replace(`  <Project Path="${domain}" />\n`, ''), /is not in SmartSentinelEye\.slnx/],
 ]) {
   test(`The_graph_check_catches_${name}`, () => {
@@ -365,12 +392,11 @@ test('A_reference_only_MSBuild_knows_fails_and_names_the_project', () => {
 
 // ---- the composed selection ----
 
-const outputNames = ['mode', 'reason', 'selection', 'base', 'fixture_logic', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e', 'legacy_full'];
+const outputNames = ['mode', 'reason', 'selection', 'base', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e', 'legacy_full'];
 
 test('A_full_run_expects_every_job', () => {
   const { outputs } = runCli({ ...changed([adr]), event: 'push' });
   assert.deepEqual(Object.keys(outputs).sort(), [...outputNames].sort());
-  assert.equal(outputs.fixture_logic, 'true');
   assert.equal(outputs.frontend, 'all');
   assert.equal(outputs.integration, 'all');
   assert.equal(JSON.parse(outputs.integration_matrix).slice.length, 4);
@@ -392,10 +418,9 @@ test('A_selective_run_hands_every_job_its_part', () => {
   const { outputs } = runCli(changed(['src/Automation/Domain/New.cs']));
   assert.deepEqual(Object.keys(outputs).sort(), [...outputNames].sort());
   assert.equal(outputs.mode, 'selective');
-  assert.equal(outputs.fixture_logic, 'true');
   assert.equal(outputs.frontend, 'none');
   assert.equal(outputs.integration, 'contexts');
-  assert.deepEqual(JSON.parse(outputs.integration_matrix), { slice: [{ name: 'Automation', key: 'contexts', contexts: 'Automation ServiceDefaults' }] });
+  assert.deepEqual(JSON.parse(outputs.integration_matrix), { slice: [{ name: 'Automation', key: 'contexts', contexts: 'Automation ApiGateway Fixtures Messaging ServiceDefaults' }] });
   assert.equal(outputs.integration_partition_guard, 'false');
   assert.equal(outputs.e2e, 'false');
   assert.equal(outputs.legacy_full, 'true');
