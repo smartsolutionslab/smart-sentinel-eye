@@ -277,19 +277,21 @@ function describeAction(
   wallName: (wallIdentifier: string) => string,
   layoutName: (layoutIdentifier: string) => string,
 ): string {
-  switch (rule.action.kind) {
+  const { action } = rule;
+  switch (action.kind) {
     case RULE_ACTION_SET_VARIABLE_VALUE:
-      return `Set ${rule.action.variableName} = ${rule.action.valueExpression}`;
+      return `Set ${action.variableName} = ${action.valueExpression}`;
     case RULE_ACTION_HIGHLIGHT_OVERLAY:
-      return `Highlight overlay for ${rule.action.durationMs} ms`;
+      return `Highlight overlay for ${action.durationMs} ms`;
     case RULE_ACTION_SWITCH_WALL_SCENE: {
-      const wall = rule.action.wall === null ? '(unknown wall)' : wallName(rule.action.wall);
-      const target = rule.action.targetLayout === null ? '(unknown layout)' : layoutName(rule.action.targetLayout);
-      return rule.action.sceneTarget === 'Next' ? `Switch ${wall} to its next scene` : `Switch ${wall} to ${target}`;
+      const wall = wallName(action.wall);
+      return action.sceneTarget === 'Next'
+        ? `Switch ${wall} to its next scene`
+        : `Switch ${wall} to ${layoutName(action.targetLayout)}`;
     }
     default: {
-      const exhaustive: never = rule.action.kind;
-      return exhaustive;
+      const exhaustive: never = action;
+      return (exhaustive as { kind: string }).kind;
     }
   }
 }

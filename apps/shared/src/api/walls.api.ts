@@ -27,14 +27,11 @@ export interface Wall {
   showingSince: string;
 }
 
-export interface SwitchWallSceneInput {
+export type SwitchWallSceneInput = {
   wallIdentifier: string;
   /** The wall's current version, echoed as If-Match (ADR-0113). */
   version: number;
-  target: 'next' | 'layout';
-  /** Required iff `target === 'layout'` (US1-4). */
-  layout?: string;
-}
+} & ({ target: 'next'; layout?: never } | { target: 'layout'; layout: string });
 
 export interface EditWallScenesInput {
   wallIdentifier: string;
