@@ -3,7 +3,7 @@
 **Status**: Phase 1 approved by the owner on 2026-12-28. Two points changed while planning (see *Changed in phase 2*).
 **Issue**: [#3732](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3732)
 **Lane**: supervised. **Phase 4a colour**: red (new behaviour).
-**Governing decisions**: constitution §I, §Data Retention; ADR-0209 (Proposed), 0073, 0101, 0153, 0155, 0185, 0207; specs 006, 009.
+**Governing decisions**: constitution §I, §Data Retention; ADR-0210, 0073, 0101, 0153, 0155, 0185, 0207; specs 006, 009.
 **Latency budget**: the event → overlay state leg (200 ms) must not get slower. The job locks the table ingest writes to.
 
 ## Problem
@@ -120,14 +120,16 @@ The owner decided on 2026-12-28:
 - **D3, precision:** whole months. Events stay between 90 and about 121 days, so up to five months are in Postgres at
   once. The 90 days are a minimum, not an upper limit.
 - **D4, refused events:** `dead_letters` gets an issue of its own,
-  [#3733](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3733).
+  [#3733](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3733). It has been delivered since: refused
+  events are deleted after 90 days, events held for review stay.
 
 ## Changed in phase 2
 
 - **A month is archived day by day**, each day as it turns 90 days old, instead of all at once when the month ends.
   It is still removed as a whole. The second scenario and FR-002 were adjusted.
 - **The size was corrected** from 85 GB to about 1.6 TB per fab and month. D3 was decided on the old figure: whole
-  months keep up to one month more than single days would, which is up to 1.6 TB per fab at the target rate.
+  months keep up to one month more than single days would, which is up to 1.6 TB per fab at the target rate. The owner
+  confirmed whole months on 2026-12-29, knowing this.
 
 ## Out of scope
 
