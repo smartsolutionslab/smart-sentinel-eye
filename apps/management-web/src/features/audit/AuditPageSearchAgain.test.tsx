@@ -9,6 +9,7 @@ import { createApiStore } from '@smart-sentinel-eye/shared/store';
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 
 const { auditApi } = await import('@smart-sentinel-eye/shared/api/audit.api');
+const { usersApi } = await import('@smart-sentinel-eye/shared/api/users.api');
 const { AuditPage } = await import('./AuditPage');
 
 let trail: string[] = [];
@@ -40,7 +41,7 @@ function open(store: ReturnType<typeof createStore>) {
   );
 }
 
-const createStore = () => createApiStore([auditApi]);
+const createStore = () => createApiStore([auditApi, usersApi]);
 
 describe('AuditPage - asking for the trail again', () => {
   beforeEach(() => {

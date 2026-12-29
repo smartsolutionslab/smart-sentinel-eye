@@ -18,6 +18,7 @@
     "./api/systemVariables.api": "./src/api/systemVariables.api.ts",
     "./api/systemVariables.schema": "./src/api/systemVariables.schema.ts",
     "./api/audit.api": "./src/api/audit.api.ts",
+    "./api/users.api": "./src/api/users.api.ts",
     "./api/walls.api": "./src/api/walls.api.ts",
     "./api/walls.schema": "./src/api/walls.schema.ts",
     "./api/eventIngestion.api": "./src/api/eventIngestion.api.ts",

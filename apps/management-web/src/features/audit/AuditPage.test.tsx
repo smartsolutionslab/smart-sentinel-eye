@@ -247,12 +247,12 @@ describe('AuditPage', () => {
 
     renderPage();
     await user.type(screen.getByLabelText('Event kind'), 'CameraRegisteredV1');
-    await user.type(screen.getByLabelText('Actor'), 'admin@munich.test');
+    await user.type(screen.getByLabelText('Actor'), '96BA4B5C-85db-427b-8b49-dde6ffe36964');
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
     // Spec 317 (#2751): see the comment on the first `toHaveBeenLastCalledWith` above.
     expect(searchMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ eventKind: 'CameraRegisteredV1', actorUsername: 'admin@munich.test' }),
+      expect.objectContaining({ eventKind: 'CameraRegisteredV1', actor: '96BA4B5C-85db-427b-8b49-dde6ffe36964' }),
       expect.anything(),
     );
   });
@@ -276,12 +276,12 @@ describe('AuditPage', () => {
     searchMock.mockReturnValue(result([]));
 
     renderPage();
-    await user.type(screen.getByLabelText('Actor'), ' admin@munich.test ');
+    await user.type(screen.getByLabelText('Actor'), ' 96BA4B5C-85db-427b-8b49-dde6ffe36964 ');
     await user.type(screen.getByLabelText('Event kind'), '   ');
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
     expect(searchMock).toHaveBeenLastCalledWith(
-      { pageSize: 50, actorUsername: 'admin@munich.test' },
+      { pageSize: 50, actor: '96BA4B5C-85db-427b-8b49-dde6ffe36964' },
       expect.anything(),
     );
   });

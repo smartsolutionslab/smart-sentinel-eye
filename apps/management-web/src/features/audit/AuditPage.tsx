@@ -1,3 +1,4 @@
+import { skipToken } from '@reduxjs/toolkit/query';
 import { type ComponentRef, useMemo, useState, type FormEvent, useRef, useEffect } from 'react';
 import {
   auditApi,
@@ -5,6 +6,7 @@ import {
   type AuditRow,
   type SearchAuditInput,
 } from '@smart-sentinel-eye/shared/api/audit.api';
+import { useGetUsernamesQuery, useLazyFindUserQuery } from '@smart-sentinel-eye/shared/api/users.api';
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
@@ -15,6 +17,7 @@ import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 
 const PAGE_SIZE = 50;
 const LOAD_FAILED = 'Could not load the audit trail.';
+const LOOKUP_FAILED = 'Could not look up the username.';
 
 interface FilterDraft {
   fabId: string;
@@ -24,6 +27,8 @@ interface FilterDraft {
   since: string;
   until: string;
 }
+
+const NO_USERNAMES: Record<string, string> = {};
 
 const EMPTY_DRAFT: FilterDraft = {
   fabId: '',
@@ -54,14 +59,18 @@ function toInstant(wallClock: string): string | undefined {
 
 const IDENTIFIER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** The Actor column shows an identifier where the row has no username, so both must be searchable. */
-function toActorFilter(text: string): Pick<SearchAuditInput, 'actor' | 'actorUsername'> {
-  if (text === '') return {};
-  return IDENTIFIER.test(text) ? { actor: text } : { actorUsername: text };
+/** A search by username that has no identifier to search the trail with, yet or at all. */
+interface UsernameSearch {
+  filters: FilterDraft;
+  username: string;
+  state: 'looking' | 'unknown' | 'failed';
 }
 
+/** The trail knows an actor by identifier only, so `draft.actor` must be one by now. */
 function toQuery(draft: FilterDraft): SearchAuditInput {
-  const query: SearchAuditInput = { pageSize: PAGE_SIZE, ...toActorFilter(draft.actor.trim()) };
+  const query: SearchAuditInput = { pageSize: PAGE_SIZE };
+  const actor = draft.actor.trim();
+  if (actor !== '') query.actor = actor;
   for (const field of TEXT_FIELDS) {
     const text = draft[field].trim();
     if (text !== '') query[field] = text;
@@ -79,9 +88,18 @@ function formatPayload(payload: string): string {
   }
 }
 
-function actorLabel(row: AuditRow): string {
+function isUnnamed(row: AuditRow): boolean {
+  return !row.actorIsSystem && row.actorUsername === null;
+}
+
+function actorLabel(row: AuditRow, usernames: Record<string, string>): string {
   if (row.actorIsSystem) return 'system';
-  return row.actorUsername ?? row.actorIdentifier;
+  return row.actorUsername ?? usernames[row.actorIdentifier] ?? row.actorIdentifier;
+}
+
+function emptyMessage(usernameSearch: UsernameSearch | null, loaded: boolean): string {
+  if (usernameSearch?.state === 'unknown') return `Nobody has the username “${usernameSearch.username}”.`;
+  return loaded ? 'No audit events match these filters.' : 'Not loaded.';
 }
 
 // Audit page (spec 009 US2 / FR-008). Cross-cutting search over the audit
@@ -90,6 +108,9 @@ export function AuditPage() {
   const headingRef = useRef<ComponentRef<'h1'>>(null);
   const [draft, setDraft] = useState<FilterDraft>(EMPTY_DRAFT);
   const [applied, setApplied] = useState<SearchAuditInput>({ pageSize: PAGE_SIZE });
+  const [usernameSearch, setUsernameSearch] = useState<UsernameSearch | null>(null);
+  const [findUser] = useLazyFindUserQuery();
+  const latestSearchRef = useRef(0);
   const [selected, setSelected] = useState<AuditRow | null>(null);
   const detailsRef = useRef<ComponentRef<'h2'>>(null);
   const openerRef = useRef<HTMLElement>(null);
@@ -132,9 +153,12 @@ export function AuditPage() {
   // failed refresh of THIS query still shows its own stale rows
   // (`currentData`); it must not show a DIFFERENT query's rows carried over
   // by `fetched` alone.
-  const data = refused ? undefined : error !== undefined ? currentData : fetched;
+  const data = refused || usernameSearch !== null ? undefined : error !== undefined ? currentData : fetched;
 
   const rows = useMemo(() => data?.rows ?? [], [data?.rows]);
+  // Sorted, so the same people are the same cache entry whatever order their rows come in.
+  const unnamed = useMemo(() => [...new Set(rows.filter(isUnnamed).map((row) => row.actorIdentifier))].sort(), [rows]);
+  const { data: usernames = NO_USERNAMES } = useGetUsernamesQuery(unnamed.length === 0 ? skipToken : unnamed);
   // ADR-0151: hoisted once so the click guard reads the same value — activating
   // Next on the terminal page would otherwise set cursor: undefined, the FIRST
   // page, not a no-op.
@@ -149,15 +173,37 @@ export function AuditPage() {
     else setApplied(query);
   };
 
+  const searchFor = async (filters: FilterDraft) => {
+    const turn = ++latestSearchRef.current;
+    const actor = filters.actor.trim();
+    if (actor === '' || IDENTIFIER.test(actor)) {
+      setUsernameSearch(null);
+      search(toQuery(filters));
+      return;
+    }
+
+    setUsernameSearch({ filters, username: actor, state: 'looking' });
+    const found = await findUser(actor);
+    if (turn !== latestSearchRef.current) return;
+
+    const user = found.data?.[0];
+    if (found.isError || user === undefined) {
+      setUsernameSearch({ filters, username: actor, state: found.isError ? 'failed' : 'unknown' });
+      return;
+    }
+    setUsernameSearch(null);
+    search(toQuery({ ...filters, actor: user.identifier }));
+  };
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    search(toQuery(draft));
+    void searchFor(draft);
     setSelected(null);
   };
 
   const onClear = () => {
     setDraft(EMPTY_DRAFT);
-    search({ pageSize: PAGE_SIZE });
+    void searchFor(EMPTY_DRAFT);
     setSelected(null);
   };
 
@@ -173,7 +219,7 @@ export function AuditPage() {
         header: 'Resource',
         cell: (row) => (row.resourceKind === null ? '—' : `${row.resourceKind} / ${row.resourceIdentifier ?? ''}`),
       },
-      { id: 'actor', header: 'Actor', cell: actorLabel },
+      { id: 'actor', header: 'Actor', cell: (row) => actorLabel(row, usernames) },
       { id: 'fab', header: 'Fab', cell: (row) => row.fab ?? '—' },
       {
         id: 'details',
@@ -193,7 +239,7 @@ export function AuditPage() {
         ),
       },
     ],
-    [],
+    [usernames],
   );
 
   return (
@@ -242,24 +288,28 @@ export function AuditPage() {
       </form>
 
       <RetryBanner
-        failed={error !== undefined}
-        retrying={isFetching}
+        failed={usernameSearch === null ? error !== undefined : usernameSearch.state === 'failed'}
+        retrying={usernameSearch === null ? isFetching : usernameSearch.state === 'looking'}
         onRecovered={() => headingRef.current?.focus()}
-        message={problemDetail(error, LOAD_FAILED) ?? LOAD_FAILED}
-        onRetry={() => refetch()}
+        message={usernameSearch === null ? (problemDetail(error, LOAD_FAILED) ?? LOAD_FAILED) : LOOKUP_FAILED}
+        onRetry={() => (usernameSearch === null ? refetch() : searchFor(usernameSearch.filters))}
       />
 
       <DataTable
         columns={columns}
         rows={rows}
         getRowKey={(row) => row.auditIdentifier}
-        isLoading={isFetching && (refused || currentData === undefined)}
-        emptyMessage={data === undefined ? 'Not loaded.' : 'No audit events match these filters.'}
+        isLoading={
+          usernameSearch === null
+            ? isFetching && (refused || currentData === undefined)
+            : usernameSearch.state === 'looking'
+        }
+        emptyMessage={emptyMessage(usernameSearch, data !== undefined)}
         caption="Audit trail"
       />
 
       <footer className="mt-3 flex items-center justify-end gap-2 text-sm text-fg-muted">
-        {applied.cursor !== undefined && (
+        {applied.cursor !== undefined && usernameSearch === null && (
           <Button
             variant="secondary"
             onClick={() => {
