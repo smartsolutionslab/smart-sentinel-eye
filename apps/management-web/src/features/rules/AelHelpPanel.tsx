@@ -10,7 +10,7 @@
 const OPERATORS: ReadonlyArray<{ syntax: string; meaning: string }> = [
   { syntax: '==  !=', meaning: 'equal / not equal' },
   { syntax: '<  <=  >  >=', meaning: 'numeric comparison' },
-  { syntax: 'and  or  not', meaning: 'boolean combination (short-circuiting)' },
+  { syntax: '&&  ||  !', meaning: 'boolean combination (short-circuiting)' },
   { syntax: 'contains', meaning: 'substring match on strings' },
   { syntax: '+  -  *  /  %', meaning: 'arithmetic; % is the remainder' },
   { syntax: '( )', meaning: 'grouping' },
@@ -25,7 +25,7 @@ const FIELDS: ReadonlyArray<{ path: string; meaning: string }> = [
 
 const EXAMPLES: ReadonlyArray<{ expression: string; meaning: string }> = [
   { expression: '$.payload.cycleTime <= 30', meaning: 'fires on a fast cycle' },
-  { expression: '$.payload.temp > 900 and $.device == "press-1"', meaning: 'two conditions' },
+  { expression: '$.payload.temp > 900 && $.device == "press-1"', meaning: 'two conditions' },
   { expression: '$.payload.message contains "jam"', meaning: 'substring match' },
   { expression: '100 - $.payload.cycleTime * 2', meaning: 'a value expression, not a predicate' },
 ];
