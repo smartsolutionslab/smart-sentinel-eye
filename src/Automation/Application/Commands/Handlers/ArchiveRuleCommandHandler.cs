@@ -38,7 +38,8 @@ public sealed class ArchiveRuleCommandHandler(
             return Failure(ArchiveRuleFailures.RuleStale(name.Value, expectedVersion, rule.Version));
         }
         rule.Archive(clock);
-        await rules.SaveAsync(cancellationToken);
+        // A caller who disconnects now must not stop the cache from following what the database stores.
+        await rules.SaveAsync(CancellationToken.None);
 
         // Live cache eviction so the next matching event is not
         // evaluated against the archived rule.
