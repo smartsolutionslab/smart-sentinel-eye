@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
@@ -12,16 +13,18 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 public sealed class PostgresEventMonthInventory(
     EventIngestionDbContext context,
     IEventBus events,
-    ITransactionalCommit transactionalCommit) : IEventMonthInventory
+    ITransactionalCommit transactionalCommit,
+    ILogger<PostgresEventMonthInventory> logger) : IEventMonthInventory
 {
     // A drop that queues behind a reader blocks every insert on the fab behind it (constitution IV).
-    private const string SetLockTimeout = "SET LOCAL lock_timeout = '100ms'";
+    // The limit counts for each lock, and the drop takes two: the fab's table and the month's.
+    private const string SetLockTimeout = "SET LOCAL lock_timeout = '50ms'";
 
     // Fab and bounds come from the catalog: a table's name proves neither. The bounds are printed and
     // read back in one session, so its time zone does not matter.
     private const string MonthPartitions = """
         SELECT quote_ident(space.nspname) || '.' || quote_ident(leaf.relname) AS "QualifiedName",
-               substring(pg_get_expr(fab.relpartbound, fab.oid) FROM '^FOR VALUES IN \(''([a-z0-9-]+)''\)$') AS "Fab",
+               substring(pg_get_expr(fab.relpartbound, fab.oid) FROM '^FOR VALUES IN \(''([a-z][a-z0-9-]{{1,31}})''\)$') AS "Fab",
                substring(pg_get_expr(leaf.relpartbound, leaf.oid) FROM 'FROM \(''([^'']+)''\)')::timestamptz AS "From",
                substring(pg_get_expr(leaf.relpartbound, leaf.oid) FROM 'TO \(''([^'']+)''\)')::timestamptz AS "Until"
         FROM pg_inherits fabs
@@ -32,8 +35,23 @@ public sealed class PostgresEventMonthInventory(
         WHERE fabs.inhparent = 'events'::regclass
         """;
 
-    public async Task<IReadOnlyList<EventMonth>> ListAsync(CancellationToken cancellationToken) =>
-        [.. (await FindPartitionsAsync(cancellationToken)).Select(partition => partition.Month)];
+    public async Task<IReadOnlyList<EventMonth>> ListAsync(CancellationToken cancellationToken)
+    {
+        List<EventMonth> months = [];
+        foreach (var row in await ReadPartitionsAsync(cancellationToken))
+        {
+            if (MonthOf(row) is { } month)
+            {
+                months.Add(month);
+            }
+            else
+            {
+                logger.EventPartitionSkipped(row.QualifiedName);
+            }
+        }
+
+        return months;
+    }
 
     public async Task<EventMonthRemoval> RemoveAsync(
         EventMonth month,
@@ -45,7 +63,7 @@ public sealed class PostgresEventMonthInventory(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.Database.ExecuteSqlRawAsync(SetLockTimeout, cancellationToken);
 
-        var partition = (await FindPartitionsAsync(cancellationToken)).Find(candidate => candidate.Month == month);
+        var partition = (await ReadPartitionsAsync(cancellationToken)).Find(row => MonthOf(row) == month);
         if (partition is null)
         {
             return EventMonthRemoval.AlreadyGone;
@@ -74,29 +92,17 @@ public sealed class PostgresEventMonthInventory(
         return EventMonthRemoval.Removed;
     }
 
-    private async Task<List<MonthPartition>> FindPartitionsAsync(CancellationToken cancellationToken)
-    {
-        var rows = await context.Database.SqlQueryRaw<PartitionRow>(MonthPartitions).ToListAsync(cancellationToken);
+    private async Task<List<PartitionRow>> ReadPartitionsAsync(CancellationToken cancellationToken) =>
+        await context.Database.SqlQueryRaw<PartitionRow>(MonthPartitions).ToListAsync(cancellationToken);
 
-        List<MonthPartition> partitions = [];
-        foreach (var (qualifiedName, fab, from, until) in rows)
-        {
-            if (fab is null || from is not { } start || until != start.AddMonths(1) || !IsStartOfMonth(start))
-            {
-                continue;
-            }
-
-            EventMonth month = new(FabIdentifier.From(fab), DateOnly.FromDateTime(start.UtcDateTime));
-            partitions.Add(new MonthPartition(qualifiedName, month));
-        }
-
-        return partitions;
-    }
+    // Null for anything that is not one fab's calendar month in UTC.
+    private static EventMonth? MonthOf(PartitionRow row) =>
+        row is { Fab: { } fab, From: { } start, Until: { } until } && IsStartOfMonth(start) && until == start.AddMonths(1)
+            ? new EventMonth(FabIdentifier.From(fab), DateOnly.FromDateTime(start.UtcDateTime))
+            : null;
 
     private static bool IsStartOfMonth(DateTimeOffset instant) =>
         instant.UtcDateTime is { Day: 1 } utc && utc.TimeOfDay == TimeSpan.Zero;
 
     private sealed record PartitionRow(string QualifiedName, string? Fab, DateTimeOffset? From, DateTimeOffset? Until);
-
-    private sealed record MonthPartition(string QualifiedName, EventMonth Month);
 }

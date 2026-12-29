@@ -66,7 +66,8 @@ public static class EventIngestionInfrastructureModule
                 typeof(WebhookIntegrationRevokedV1),
                 typeof(WebhookIntegrationRegisteredV1),
                 typeof(EventMonthArchivedV1),
-            ]);
+            ],
+            configureMore: EventRetentionModule.KeepRemovedMonthsForAudit);
 
         // After Wolverine: hosted services start in this order, and its first run may already publish.
         builder.AddEventRetention();

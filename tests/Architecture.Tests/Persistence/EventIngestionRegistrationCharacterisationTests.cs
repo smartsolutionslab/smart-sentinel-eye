@@ -129,6 +129,7 @@ public class EventIngestionRegistrationCharacterisationTests
         "Singleton IValidateOptions<EventRetentionOptions> -> instance of ValidateOptions<EventRetentionOptions>",
         "Scoped IEventDayArchive -> BlobEventDayArchive",
         "Scoped IEventDaySource -> PostgresEventDaySource",
+        "Scoped IEventRetentionLock -> PostgresEventRetentionLock",
         "Scoped IEventMonthInventory -> PostgresEventMonthInventory",
         "Singleton IHostedService -> EventRetentionHostedService",
     ];

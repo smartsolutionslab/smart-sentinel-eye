@@ -4,6 +4,9 @@ using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+using SmartSentinelEye.Shared.Contracts.EventIngestion;
+using Wolverine;
+using Wolverine.RabbitMQ;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure;
 
@@ -27,9 +30,19 @@ internal static class EventRetentionModule
 
         builder.Services
             .AddScoped<IEventDaySource, PostgresEventDaySource>()
+            .AddScoped<IEventRetentionLock, PostgresEventRetentionLock>()
             .AddScoped<IEventMonthInventory, PostgresEventMonthInventory>()
             .AddHostedService<EventRetentionHostedService>();
     }
+
+    /// <summary>
+    /// Binds the audit queue from this side as well. An exchange without a queue drops what is sent to
+    /// it, and the first run may come before the audit service has started once.
+    /// </summary>
+    public static void KeepRemovedMonthsForAudit(WolverineOptions options) =>
+        options.ConfigureRabbitMq()
+            .BindExchange(typeof(EventMonthArchivedV1).FullName!)
+            .ToQueue($"audit-observability.{typeof(EventMonthArchivedV1).FullName}");
 
     internal static void BindOptions(IHostApplicationBuilder builder) =>
         builder.Services.AddOptions<EventRetentionOptions>()

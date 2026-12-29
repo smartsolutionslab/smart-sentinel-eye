@@ -20,6 +20,7 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
     public const string ContainerName = "event-archive";
 
     private const string EventCountKey = "events";
+    private const string WriteKey = "write";
 
     public async Task<Option<long>> RecordedCountAsync(EventDay day, CancellationToken cancellationToken)
     {
@@ -36,7 +37,7 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
         {
             return Option<long>.None;
         }
-        catch (Exception exception) when (IsUnreachable(exception))
+        catch (Exception exception) when (IsUnreachable(exception, cancellationToken))
         {
             throw new EventArchiveUnreachableException(exception);
         }
@@ -60,7 +61,7 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
         {
             return await WriteBlobAsync(BlobFor(day), enumerator, cancellationToken);
         }
-        catch (Exception exception) when (IsUnreachable(exception))
+        catch (Exception exception) when (IsUnreachable(exception, cancellationToken))
         {
             throw new EventArchiveUnreachableException(exception);
         }
@@ -80,8 +81,11 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
     {
         await blobs.GetBlobContainerClient(ContainerName).CreateIfNotExistsAsync(cancellationToken: cancellationToken);
 
+        // Another process may have replaced the blob before its ETag is read. This tells whose content it is.
+        var write = Guid.CreateVersion7().ToString("N");
         BlockBlobOpenWriteOptions options = new()
         {
+            Metadata = new Dictionary<string, string> { [WriteKey] = write },
             HttpHeaders = new BlobHttpHeaders { ContentType = "application/x-ndjson" },
         };
         long written;
@@ -91,6 +95,11 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
         }
 
         var properties = await blob.GetPropertiesAsync(cancellationToken: cancellationToken);
+        if (!properties.Value.Metadata.TryGetValue(WriteKey, out var found) || found != write)
+        {
+            throw new IOException($"Another process replaced {blob.Name} while it was written.");
+        }
+
         await blob.SetMetadataAsync(
             new Dictionary<string, string> { [EventCountKey] = written.ToString(CultureInfo.InvariantCulture) },
             new BlobRequestConditions { IfMatch = properties.Value.ETag },
@@ -113,11 +122,13 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
             ? Option<long>.Some(recorded)
             : Option<long>.None;
 
-    // Status 0 is the SDK's way of saying that no response arrived. After retries it collects the attempts.
-    private static bool IsUnreachable(Exception exception) => exception switch
+    // Status 0 is the SDK's way of saying that no response arrived, a cancellation nobody asked for its
+    // timeout. After retries it collects the attempts.
+    private static bool IsUnreachable(Exception exception, CancellationToken cancellationToken) => exception switch
     {
         RequestFailedException failed => failed.Status == 0,
-        AggregateException attempts => attempts.InnerExceptions.Any(IsUnreachable),
+        OperationCanceledException => !cancellationToken.IsCancellationRequested,
+        AggregateException attempts => attempts.InnerExceptions.Any(attempt => IsUnreachable(attempt, cancellationToken)),
         _ => false,
     };
 }
