@@ -63,6 +63,13 @@ for (const file of ['e2e/new.spec.ts', 'playwright.config.ts']) {
   });
 }
 
+test('A_deleted_e2e_file_still_has_the_rest_linted_and_typechecked', () => {
+  const { scope, e2eLint, prettierFiles } = frontend((directory) => {
+    git(directory, 'rm', '-q', 'e2e/a.spec.ts');
+  });
+  assert.deepEqual({ scope, e2eLint, prettierFiles }, { scope: 'selected', e2eLint: true, prettierFiles: [] });
+});
+
 test('Prettier_gets_the_changed_files_of_its_scope_that_still_exist', () => {
   const { prettierFiles } = frontend((directory) => {
     git(directory, 'rm', '-q', 'apps/kiosk-web/src/a.ts');
@@ -103,6 +110,11 @@ test('A_test_that_walks_to_the_root_and_names_nothing_runs_every_time', () => {
   assert.deepEqual(frontend(['CLAUDE.md'], readerTest("const root = path.resolve(here, '..', '..', '..', '..');")).packages, ['@x/shared']);
 });
 
+test('A_test_that_names_a_folder_and_also_reads_elsewhere_runs_every_time', () => {
+  const body = "path.resolve(here, '..', '..', '..', '..', 'src/Automation/Domain/Code.cs'); path.resolve(here, '..', '..', '..', '..', 'docs/colours.json');";
+  assert.deepEqual(frontend(['docs/colours.json'], readerTest(body)).packages, ['@x/shared']);
+});
+
 test('A_test_that_stays_in_its_package_reads_nothing_outside', () => {
   assert.equal(frontend(['src/Automation/Domain/New.cs'], readerTest("import '../../test/x'; 'src/Automation';")).scope, 'none');
 });
@@ -117,6 +129,29 @@ test('The_frontend_tests_of_this_repository_that_read_outside_their_package_are_
       'apps/shared/src/ui/fonts/fonts.test.ts: apps/',
     ],
   );
+});
+
+// `outsideReaders` finds a climb written in one piece in a test. A file listed here climbs in another way, and was
+// checked by hand to stay inside its package or apps/shared. If your file fails this test, check that too; if it reads
+// anything else, let `outsideReaders` find it.
+test('Every_other_frontend_file_that_climbs_and_reads_files_was_checked_by_hand', () => {
+  const revision = openRevision(repositoryRoot, 'HEAD');
+  const found = new Set(outsideReaders(revision).map(({ file }) => file));
+  const sources = [...revision.files].filter((file) => /^apps\/.*\.[cm]?[jt]sx?$/.test(file));
+  const climbing = [...revision.read(sources)]
+    .filter(([, text]) => /node:fs|from 'fs'|fileURLToPath|import\.meta\.(url|dirname|glob)|process\.cwd|__dirname/.test(text))
+    .filter(([, text]) => text.split('\n').some((line) => /['"`!]\.\.(['"`]|\/)/.test(line) && !/^\s*(import|export|\} from|\/\/|\*)|vi\.mock|importActual/.test(line)))
+    .map(([file]) => file);
+  assert.deepEqual(climbing.filter((file) => !found.has(file)).sort(), [
+    'apps/kiosk-web/src/styles/fonts.build.test.ts',
+    'apps/kiosk-web/src/styles/tokens.build.test.ts',
+    'apps/management-cameras/vite.config.ts',
+    'apps/management-event-ingestion/vite.config.ts',
+    'apps/management-web/src/styles/fonts.build.test.ts',
+    'apps/management-web/src/styles/tokens.build.test.ts',
+    'apps/management-web/vite.config.ts',
+    'apps/shared/src/build/sharedSingletons.ts',
+  ]);
 });
 
 // ---- e2e ----

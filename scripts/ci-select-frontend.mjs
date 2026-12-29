@@ -27,12 +27,13 @@ export function outsideReaders(revision) {
     const [name, { directory }] = packages.find(([, candidate]) => file.startsWith(`${candidate.directory}/`)) ?? [undefined, {}];
     if (!name) return [];
     const depth = file.slice(directory.length + 1).split('/').length - 1;
-    const climbs = [...text.matchAll(/(?:(['"])\.\.\1\s*,?\s*)+|(?:\.\.\/)+/g)].map(([chain]) => chain.match(/\.\./g).length);
-    const above = Math.max(0, ...climbs) - depth;
-    if (above <= 0) return [];
-    if (above === 1) return [{ file, name, reads: ['apps/'] }];
-    const named = [...text.matchAll(/(?<=['"/])(?:src|tests)\/[A-Z][\w.]*\//g)].map(([folder]) => folder);
-    return [{ file, name, reads: named.length > 0 ? [...new Set(named)] : [''] }];
+    const climbs = [...text.matchAll(/((?:(['"])\.\.\2\s*,?\s*)+|(?:\.\.\/)+)['"]?((?:src|tests)\/[A-Z][\w.]*\/)?/g)]
+      .map(([, chain, , folder]) => ({ above: chain.match(/\.\./g).length - depth, folder }))
+      .filter(({ above }) => above > 0);
+    if (climbs.length === 0) return [];
+    // A climb to the root that names no folder there may read anything.
+    const reads = climbs.map(({ above, folder }) => (above === 1 ? 'apps/' : (folder ?? '')));
+    return [{ file, name, reads: reads.includes('') ? [''] : [...new Set(reads)] }];
   });
 }
 

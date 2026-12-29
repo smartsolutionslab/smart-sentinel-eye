@@ -519,7 +519,7 @@ T042 to T048 in sequence.
   - **cancelled e2e shards:** the verdict is red, and `render-leg-gate` reports unmeasured (3.6).
 
   Record the results in `verification.md`.
-- [ ] **T057 [US3] (infra-reviewer, then orchestrator)** Phase 6, then Phase 7 for PR 5.
+- [x] **T057 [US3] (infra-reviewer, then orchestrator)** Phase 6, then Phase 7 for PR 5.
 - [ ] **T058 (infra-engineer)** `verification.md` is complete against SC-001 to SC-014, with every figure and run link. The feature
   issue is updated and closed.
 
