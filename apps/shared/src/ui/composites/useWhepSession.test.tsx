@@ -537,6 +537,25 @@ describe('useWhepSession offline and online', () => {
     ]);
   });
 
+  it('Retries_after_a_second_again_once_an_offline_camera_is_back', async () => {
+    const hook = start();
+    for (const delay of [1_000, 2_000, 4_000]) {
+      await flush();
+      await transport('failed');
+      await advance(delay);
+    }
+    hook.set({ streamState: 'Offline' });
+    await flush();
+
+    hook.set({ streamState: 'Healthy' });
+    await flush();
+    const opened = sessions().length;
+    await transport('failed');
+    await advance(1_000);
+
+    expect(sessions()).toHaveLength(opened + 1);
+  });
+
   it('Updates_the_offline_message_without_logging_a_second_transition', async () => {
     const hook = start({ streamState: 'Offline' });
     expect(hook.state).toEqual(['offline', 'Stream is offline.']);
@@ -583,6 +602,18 @@ describe('useWhepSession degraded source', () => {
 
     expect(sessions()).toHaveLength(2);
     expect(hook.state).toEqual(['connecting', null]);
+  });
+
+  it('Does_not_read_live_when_the_connection_heals_while_the_source_is_degraded', async () => {
+    const hook = start();
+    await goLive();
+    hook.set({ streamState: 'Degraded' });
+    await flush();
+
+    await transport('disconnected');
+    await transport('connected');
+
+    expect(hook.state).toEqual(['reconnecting', 'Source unreachable. Reconnecting…']);
   });
 
   it('Leaves_a_tile_that_is_not_live_alone', async () => {
