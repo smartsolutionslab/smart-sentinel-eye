@@ -10,7 +10,7 @@ namespace SmartSentinelEye.Automation.Domain.Rule;
 /// this type through different VOs (<see cref="LayoutIdentifier"/> here,
 /// LayoutComposition's own there).
 /// </summary>
-public abstract record SceneTarget
+public closed record SceneTarget
 {
     /// <summary>
     /// Wire literal for <see cref="Next"/> — Domain's own spelling, owned

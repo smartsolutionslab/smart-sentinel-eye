@@ -9,7 +9,7 @@ namespace SmartSentinelEye.Automation.Application.Ael;
 /// allocation-free via the pooled <c>Span&lt;AelValue&gt;</c> stack
 /// in <see cref="AelInterpreter"/>.
 /// </summary>
-public abstract record AelExpression
+public closed record AelExpression
 {
     public sealed record Literal(AelValue Value) : AelExpression;
 

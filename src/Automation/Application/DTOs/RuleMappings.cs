@@ -32,9 +32,5 @@ internal static class RuleMappings
                     switchWallScene.Wall.Value,
                     SceneTargetWireMapping.Literal(switchWallScene.Target),
                     SceneTargetWireMapping.TargetLayout(switchWallScene.Target)),
-            // A new variant must be given a wire shape deliberately rather than
-            // silently serialising as an empty object.
-            _ => throw new NotSupportedException(
-                $"No wire shape defined for rule action '{action.GetType().Name}'."),
         };
 }

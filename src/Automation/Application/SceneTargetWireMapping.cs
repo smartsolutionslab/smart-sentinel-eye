@@ -14,7 +14,6 @@ internal static class SceneTargetWireMapping
         {
             SceneTarget.Next => SceneTarget.NextLiteral,
             SceneTarget.Layout => SceneTarget.LayoutLiteral,
-            _ => throw new InvalidOperationException($"Unhandled SceneTarget case: {target.GetType().Name}"),
         };
 
     public static Guid? TargetLayout(SceneTarget target) =>

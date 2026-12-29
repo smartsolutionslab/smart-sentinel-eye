@@ -46,7 +46,11 @@ public sealed class RuleEvaluator(
                 continue;
             }
 
-            AddEffect(rule, context, effects);
+            var effect = EffectOf(rule, context);
+            if (effect.HasValue)
+            {
+                effects.Add(effect.Value);
+            }
         }
         return effects;
     }
@@ -73,39 +77,28 @@ public sealed class RuleEvaluator(
     private static bool Matches(CompiledRule rule, EvaluationContext context) =>
         AelInterpreter.Evaluate(rule.CompiledPredicate, context) is AelValue.BoolValue { Value: true };
 
-    private void AddEffect(CompiledRule rule, EvaluationContext context, List<RuleActionEffect> effects)
-    {
-        switch (rule.Action)
+    private Option<RuleActionEffect> EffectOf(CompiledRule rule, EvaluationContext context) =>
+        rule.Action switch
         {
-            case RuleAction.SetVariableValue setValue:
-                if (TryEvaluateValueExpression(rule, context, out var wireValue))
-                {
-                    effects.Add(new RuleActionEffect.SetVariableValue(
-                        setValue.VariableName,
-                        wireValue,
-                        rule.Identifier.Value));
-                }
-                break;
-
-            case RuleAction.HighlightOverlay highlight:
-                effects.Add(new RuleActionEffect.HighlightOverlay(
-                    highlight.Overlay.Value,
-                    highlight.Duration.Value));
-                break;
-
-            case RuleAction.SwitchWallScene switchWallScene:
-                effects.Add(new RuleActionEffect.SwitchWallScene(
+            RuleAction.SetVariableValue setValue => VariableEffect(rule, setValue, context),
+            RuleAction.HighlightOverlay highlight => Option<RuleActionEffect>.Some(
+                new RuleActionEffect.HighlightOverlay(highlight.Overlay.Value, highlight.Duration.Value)),
+            RuleAction.SwitchWallScene switchWallScene => Option<RuleActionEffect>.Some(
+                new RuleActionEffect.SwitchWallScene(
                     switchWallScene.Wall.Value,
                     SceneTargetWireMapping.Literal(switchWallScene.Target),
                     SceneTargetWireMapping.TargetLayout(switchWallScene.Target),
-                    rule.Identifier.Value));
-                break;
+                    rule.Identifier.Value)),
+        };
 
-            default:
-                logger.UnhandledRuleActionCase(rule.Action.GetType().Name, rule.Identifier);
-                break;
-        }
-    }
+    private Option<RuleActionEffect> VariableEffect(
+        CompiledRule rule,
+        RuleAction.SetVariableValue setValue,
+        EvaluationContext context) =>
+        TryEvaluateValueExpression(rule, context, out var wireValue)
+            ? Option<RuleActionEffect>.Some(
+                new RuleActionEffect.SetVariableValue(setValue.VariableName, wireValue, rule.Identifier.Value))
+            : Option<RuleActionEffect>.None;
 
     private bool TryEvaluatePredicate(CompiledRule rule, EvaluationContext context)
     {

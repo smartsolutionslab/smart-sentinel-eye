@@ -5,7 +5,7 @@ namespace SmartSentinelEye.Automation.Application.Evaluation;
 /// event. The <see cref="EventHandlers.FabEventIngestedV1Handler"/>
 /// publishes one V1 integration event per effect.
 /// </summary>
-public abstract record RuleActionEffect
+public closed record RuleActionEffect
 {
     public sealed record SetVariableValue(string Name, string Value, Guid Rule) : RuleActionEffect;
 
