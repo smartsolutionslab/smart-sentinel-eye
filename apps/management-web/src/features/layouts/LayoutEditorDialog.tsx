@@ -29,7 +29,7 @@ import { useLayoutChain } from './layoutEditor/useLayoutChain';
 import { useLayoutEditorForm } from './layoutEditor/useLayoutEditorForm';
 import { useSaveGate } from './layoutEditor/useSaveGate';
 import { useTileView } from './layoutEditor/useTileView';
-import { useCameraPicker } from './layoutEditor/useCameraPicker';
+import { isOfAnotherFab, useCameraPicker } from './layoutEditor/useCameraPicker';
 import { useResetMutationsOnClose } from './layoutEditor/useResetMutationsOnClose';
 
 export type { LayoutEditTarget };
@@ -85,7 +85,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     filtering,
     cameraFilterStatus,
     cameraNoticeId,
-  } = useCameraPicker(open);
+  } = useCameraPicker(open, isEdit ? currentChain?.fab : newLayoutFab.fabId || undefined);
   const overlaysQuery = useListOverlaysQuery('Published');
   const { data: overlays, isLoading: overlaysLoading } = overlaysQuery;
   useRereadOnOpen(open, overlaysQuery);
@@ -130,6 +130,16 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
 
   const overlayItems = overlays?.published ?? [];
 
+  const dropCamerasOfOtherFabs = (fab: string): void => {
+    if (fab === '') return;
+    form.getValues('cells').forEach((cell, index) => {
+      if (!isOfAnotherFab(knownCameras.get(cell.cameraIdentifier), fab)) return;
+      form.setValue(`cells.${index}.cameraIdentifier`, '');
+      form.setValue(`cells.${index}.rowSpan`, 1);
+      form.setValue(`cells.${index}.colSpan`, 1);
+    });
+  };
+
   const { tileViewIndex, setTileViewIndex, watchedGrid, watchedCells, assignOverlay } = useTileView(form);
   const canEditOverlays = useCanEditOverlays();
   // `auth?.`: tests mount the dialog with no `<AuthProvider>`, where `useAuth()` returns undefined.
@@ -163,7 +173,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
             <Input id="layout-name" autoFocus {...register('name')} />
           </FormField>
         )}
-        {!isEdit && <FabChoiceField id="layout-fab-id" choice={newLayoutFab} />}
+        {!isEdit && <FabChoiceField id="layout-fab-id" choice={newLayoutFab} onChosen={dropCamerasOfOtherFabs} />}
         <CameraFilterField
           cameraFilter={cameraFilter}
           setCameraFilter={setCameraFilter}
