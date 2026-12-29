@@ -30,12 +30,14 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
     private readonly string fab = $"t3732{Guid.NewGuid():N}"[..14];
     private readonly string outboxSchema = $"wolverine_t3732_{Guid.NewGuid():N}"[..24];
     private readonly ConcurrentQueue<string> warnings = [];
+    private EventMonthRetentionPause pause = null!;
     private IHost host = null!;
 
     private string HyphenatedFab => $"{fab}-north";
 
     public async ValueTask InitializeAsync()
     {
+        pause = await EventMonthRetentionPause.StartAsync(aspire);
         foreach (var name in new[] { fab, HyphenatedFab })
         {
             await ExecuteAsync(
@@ -63,6 +65,7 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
         host.Dispose();
         await ExecuteAsync($"DROP SCHEMA IF EXISTS {outboxSchema} CASCADE");
         await ExecuteAsync($"DROP TABLE IF EXISTS \"events_{fab}\", \"events_{HyphenatedFab}\" CASCADE");
+        await pause.DisposeAsync();
     }
 
     [Fact]
@@ -97,15 +100,13 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
     [Fact]
     public async Task Only_one_process_holds_the_retention_lock_at_a_time()
     {
-        await using var first = await aspire.CreateEventIngestionDbContextAsync();
-        await using var second = await aspire.CreateEventIngestionDbContextAsync();
+        await using var other = await aspire.CreateEventIngestionDbContextAsync();
 
-        // The services of the shared stack take the same lock for a moment.
-        var held = await TakeLockAsync(first);
-        (await new PostgresEventRetentionLock(second).TryTakeAsync(CancellationToken.None)).HasValue.ShouldBeFalse();
-        await held.DisposeAsync();
+        (await new PostgresEventRetentionLock(other).TryTakeAsync(CancellationToken.None)).HasValue.ShouldBeFalse();
+        await pause.DisposeAsync();
 
-        await (await TakeLockAsync(second)).DisposeAsync();
+        // Starts only once the lock is free.
+        pause = await EventMonthRetentionPause.StartAsync(aspire);
     }
 
     [Fact]
@@ -229,23 +230,6 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
 
         (await RemoveAsync(Month(fab, May))).ShouldBe(EventMonthRemoval.Removed);
         (await AnnouncedAsync()).ShouldBe(1);
-    }
-
-    private static async Task<IAsyncDisposable> TakeLockAsync(EventIngestionDbContext context)
-    {
-        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            var taken = await new PostgresEventRetentionLock(context).TryTakeAsync(CancellationToken.None);
-            if (taken.HasValue)
-            {
-                return taken.Value;
-            }
-
-            await Task.Delay(100);
-        }
-
-        throw new TimeoutException("the retention lock did not become free within 30 seconds");
     }
 
     private static EventMonth Month(string fabName, DateOnly firstDay) => new(FabIdentifier.From(fabName), firstDay);
