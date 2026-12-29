@@ -123,6 +123,14 @@ public class EventIngestionRegistrationCharacterisationTests
         "Singleton IHostedService -> PersistenceLoopHostedService",
         "Scoped IEventBus -> OutboxEventBus<EventIngestionDbContext>",
         "Scoped ITransactionalCommit -> OutboxTransactionalCommit<EventIngestionDbContext>",
+        "Singleton IOptionsChangeTokenSource<EventRetentionOptions> -> instance of ConfigurationChangeTokenSource<EventRetentionOptions>",
+        "Singleton IConfigureOptions<EventRetentionOptions> -> instance of NamedConfigureFromConfigurationOptions<EventRetentionOptions>",
+        "Singleton IValidateOptions<EventRetentionOptions> -> instance of ValidateOptions<EventRetentionOptions>",
+        "Singleton IValidateOptions<EventRetentionOptions> -> instance of ValidateOptions<EventRetentionOptions>",
+        "Scoped IEventDayArchive -> BlobEventDayArchive",
+        "Scoped IEventDaySource -> PostgresEventDaySource",
+        "Scoped IEventMonthInventory -> PostgresEventMonthInventory",
+        "Singleton IHostedService -> EventRetentionHostedService",
     ];
 
     private static ServiceDescriptor[] CaptureComposedRegistrations()
