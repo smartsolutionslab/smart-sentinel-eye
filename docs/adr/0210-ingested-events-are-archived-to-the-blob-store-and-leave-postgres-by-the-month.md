@@ -1,6 +1,6 @@
-# ADR-0209: Ingested events are archived to the Blob store and leave Postgres by the month
+# ADR-0210: Ingested events are archived to the Blob store and leave Postgres by the month
 
-**Status:** Proposed
+**Status:** **Accepted** by the owner on 2026-12-29 (issue 3732)
 **Date:** 2026-12-28
 **Supersedes:** —
 **Superseded by:** —

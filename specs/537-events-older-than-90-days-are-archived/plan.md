@@ -1,6 +1,6 @@
 # Plan 537: Events older than 90 days are archived, then removed
 
-**Spec**: [spec.md](spec.md) · **Issue**: #3732 · **ADR**: 0209 (Proposed) · **Phase**: 2 · **Status**: draft
+**Spec**: [spec.md](spec.md) · **Issue**: #3732 · **ADR**: 0210 · **Phase**: 2 · **Status**: approved by the owner on 2026-12-29
 
 ## 1. Approach
 
@@ -27,10 +27,13 @@ Local Postgres 16, 3 million made-up events in one month (977 MB of rows, 804 MB
 | Insert of 200 events, normal | median 3.7 ms, slowest 19 ms |
 | The same while another transaction blocks the drop, `lock_timeout` 100 ms | slowest 98 ms; the drop gave up after 101 ms |
 | The same while the month is dropped | slowest 42 ms; the drop took 6 ms, its commit 585 ms |
-| Read one day of 100,000 events in order | 0.9 s, using the existing `ix_events_ingested` |
+| Read one day of 100,000 events in order | 0.9 s, using `ix_events_ingested` as it was then |
 | Compress that day | 1.0 s, 43 MB to 10.5 MB |
 
 The commit is slow because the files are deleted, but inserts did not wait for it.
+
+`ix_events_ingested` has since lost its leading `fab_id` (migration `EventsReadInIngestedOrder`). A month's partition
+holds one fab only, so the new index serves the same read. The integration tests run against it.
 
 **Spec 006 NFR-004 is far too low.** It gives 85 GB per fab and month for 2.6 billion events. That is 33 bytes per
 event, less than an event's identifiers and row header need. The measured size is about 620 bytes with indexes, or
@@ -65,7 +68,8 @@ No migration, and no change to the ingest path or to the rollover.
 - **Empty days** get no blob. An empty month is dropped without an announcement, with a log line.
 - **Dropping.** One transaction: `SET LOCAL lock_timeout = '100ms'`, check that the partition still exists, `DROP
   TABLE`, publish, commit. The counts are taken before it, so the lock is held only briefly. Wolverine's outbox
-  commits a transaction that is already open (read in version 6.68.4), and a test holds that.
+  commits a transaction that is already open (read in version 6.68.4), and a test holds that. A lock timeout arrives as
+  a plain `PostgresException`; EF 11 no longer wraps it.
 - **No late rows.** `ingested_at` is the server's clock at arrival, and a delivery is retried for five minutes. A
   month that ended 90 days ago gains none.
 - **Boundary.** A day or month counts as past only 5 minutes after its 90 days, because ingest accepts events dated
@@ -97,8 +101,10 @@ lists.
 **Mutation checks before the PR:** skip the comparison, write the number before the content, remove the lock timeout,
 publish outside the transaction. Each must turn a named test red.
 
-**Existing tests that change on purpose:** the AppHost composition snapshots gain the Blob reference on
-event-ingestion. Their own rule is to revert the change instead of editing them, so this needs the owner's approval.
+**Existing tests that change on purpose:**
+- The AppHost composition snapshots gain the Blob reference on event-ingestion. Their own rule is to revert the change
+  instead of editing them; the owner approved this change on 2026-12-29.
+- `EventIngestionRegistrationCharacterisationTests` lists every registration and gains the new ones.
 
 ## 6. Commits
 
@@ -125,7 +131,7 @@ measurement is reported as open.
   days at once. The runbook says so, and that a longer period in the configuration delays it.
 - **CPU next to ingest.** Compression takes about one core for half an hour a day at the target rate, in the same
   process as the 200 ms leg. Phase 5 measures it. If it shows, the run is slowed down or moved.
-- **A store that loses blobs later.** Not detectable after the drop (ADR-0209).
+- **A store that loses blobs later.** Not detectable after the drop (ADR-0210).
 - **Two instances.** ADR-0153 allows one. If two ran, both would write the same days, and the existence check inside
   the transaction leaves only one drop and one announcement.
 
