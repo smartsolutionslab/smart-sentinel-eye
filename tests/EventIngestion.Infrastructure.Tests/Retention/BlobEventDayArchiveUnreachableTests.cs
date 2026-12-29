@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Azure.Storage.Blobs;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
@@ -18,6 +20,32 @@ public class BlobEventDayArchiveUnreachableTests
     public async Task Asking_a_store_that_does_not_answer_says_so() =>
         await Should.ThrowAsync<EventArchiveUnreachableException>(
             () => new BlobEventDayArchive(Unreachable).RecordedCountAsync(Day, TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task Asking_a_store_that_accepts_the_connection_and_stays_silent_says_so()
+    {
+        using TcpListener silent = new(IPAddress.Loopback, 0);
+        silent.Start();
+        BlobServiceClient client = new(
+            new Uri($"http://{silent.LocalEndpoint}/account"),
+            new BlobClientOptions
+            {
+                Retry = { MaxRetries = 1, Delay = TimeSpan.Zero, NetworkTimeout = TimeSpan.FromMilliseconds(200) },
+            });
+
+        await Should.ThrowAsync<EventArchiveUnreachableException>(
+            () => new BlobEventDayArchive(client).RecordedCountAsync(Day, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Stopping_the_service_is_not_an_unreachable_store()
+    {
+        using CancellationTokenSource stopped = new();
+        await stopped.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(
+            () => new BlobEventDayArchive(Unreachable).RecordedCountAsync(Day, stopped.Token));
+    }
 
     [Fact]
     public async Task Writing_to_a_store_that_does_not_answer_says_so()
