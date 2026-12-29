@@ -211,22 +211,6 @@ public class AutomationRulesClientTests
         publish.IfMatch.ShouldBe("\"0\"");
     }
 
-    [Fact]
-    public async Task An_unsupported_action_throws_before_any_token_is_fetched_or_request_sent()
-    {
-        StubHandler automation = new(_ => Respond(HttpStatusCode.Created));
-        StubHandler keycloak = new(TokenResponse);
-        RuleSeed seed = new("press-hot", "plc", "PlcCycleStart", "$.device == 'press-1'", new UnsupportedAction());
-
-        await Should.ThrowAsync<NotSupportedException>(
-            () => SeedWithAsync(seed, automation, keycloak, new RecordingLogger<AutomationRulesClient>()));
-
-        keycloak.Calls.ShouldBeEmpty();
-        automation.Calls.ShouldBeEmpty();
-    }
-
-    private sealed record UnsupportedAction : RuleSeedAction;
-
     private static HttpResponseMessage TokenResponse(Call call) =>
         RespondJson("""{"access_token":"stub-token","expires_in":300,"token_type":"Bearer"}""");
 

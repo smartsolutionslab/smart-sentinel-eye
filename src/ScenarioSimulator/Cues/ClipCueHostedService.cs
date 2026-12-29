@@ -130,7 +130,6 @@ public sealed class ClipCueHostedService(
             CueDecision.Wait wait => (new PathLoopState(anchor, cursor), Cap(wait.Delay)),
             CueDecision.Skip skip => (new PathLoopState(anchor, HandleSkip(cued.Path, skip)), TimeSpan.Zero),
             CueDecision.Emit emit => (new PathLoopState(anchor, await HandleEmitAsync(cued, emit, stoppingToken)), TimeSpan.Zero),
-            _ => (new PathLoopState(anchor, cursor), NotReadyPollInterval),
         };
     }
 

@@ -125,7 +125,7 @@ public sealed class SystemVariablesClient(
 }
 
 /// <summary>Whether a declared <see cref="VariableDefinition"/> was seeded or refused.</summary>
-internal abstract record VariableSeedResult
+internal closed record VariableSeedResult
 {
     /// <summary>Either created (201) or reused (409 + matching type) — the caller does not distinguish.</summary>
     internal sealed record Seeded : VariableSeedResult;
