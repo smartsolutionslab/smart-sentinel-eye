@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamHealth } from '@smart-sentinel-eye/shared/api/streams.api';
+import { sdpResponse } from '../../test/whepFakes';
 
 /**
  * Spec 094 / issue #2111 — **a tile says Live when a picture has arrived**,
@@ -115,16 +116,6 @@ class FakePeerConnection {
     this.connectionState = state;
     this.onconnectionstatechange?.();
   }
-}
-
-/** Minimal duck-typed WHEP answer; jsdom has no Response constructor. */
-function sdpResponse(location: string | null = 'http://sfu.test/cam-42/whep/session-1') {
-  return {
-    ok: true,
-    status: 200,
-    headers: { get: (name: string) => (name.toLowerCase() === 'location' ? location : null) },
-    text: async () => 'v=0\r\no=mediamtx 1 1 IN IP4 127.0.0.1\r\ns=-\r\n',
-  };
 }
 
 /**
