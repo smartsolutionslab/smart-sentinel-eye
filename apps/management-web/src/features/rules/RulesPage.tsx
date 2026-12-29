@@ -53,6 +53,7 @@ export function RulesPage() {
   const {
     data: rules,
     isLoading,
+    currentData: rulesOfThisFilter,
     isFetching,
     error,
     refetch,
@@ -216,7 +217,7 @@ export function RulesPage() {
         message="Could not load rules."
         onRetry={() => refetch()}
       />
-      {error === undefined && (
+      {(error === undefined || rulesOfThisFilter !== undefined) && (
         <DataTable
           columns={columns}
           rows={rules ?? []}
