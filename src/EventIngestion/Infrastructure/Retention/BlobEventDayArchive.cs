@@ -79,8 +79,6 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
         IAsyncEnumerator<ArchivedEvent> events,
         CancellationToken cancellationToken)
     {
-        await blobs.GetBlobContainerClient(ContainerName).CreateIfNotExistsAsync(cancellationToken: cancellationToken);
-
         // Another process may have replaced the blob before its ETag is read. This tells whose content it is.
         var write = Guid.CreateVersion7().ToString("N");
         BlockBlobOpenWriteOptions options = new()
@@ -89,7 +87,7 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
             HttpHeaders = new BlobHttpHeaders { ContentType = "application/x-ndjson" },
         };
         long written;
-        await using (var content = await blob.OpenWriteAsync(overwrite: true, options, cancellationToken))
+        await using (var content = await OpenAsync(blob, options, cancellationToken))
         {
             written = await ArchivedEventWriter.WriteAsync(events, content, cancellationToken);
         }
@@ -106,6 +104,23 @@ public sealed class BlobEventDayArchive(BlobServiceClient blobs) : IEventDayArch
             cancellationToken);
 
         return written;
+    }
+
+    private async Task<Stream> OpenAsync(
+        BlockBlobClient blob,
+        BlockBlobOpenWriteOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await blob.OpenWriteAsync(overwrite: true, options, cancellationToken);
+        }
+        catch (RequestFailedException exception) when (exception.ErrorCode == BlobErrorCode.ContainerNotFound)
+        {
+            // Only now: access limited to the container may not even ask for its creation (ADR-0211).
+            await blobs.GetBlobContainerClient(ContainerName).CreateIfNotExistsAsync(cancellationToken: cancellationToken);
+            return await blob.OpenWriteAsync(overwrite: true, options, cancellationToken);
+        }
     }
 
     private BlockBlobClient BlobFor(EventDay day) =>

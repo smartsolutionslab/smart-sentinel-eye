@@ -305,6 +305,9 @@ var auditArchiveBlobs = isRunMode
         .AddBlobs("blobs")
     : builder.AddConnectionString("blobs");
 
+// In a deployment event-ingestion gets access of its own, limited to its container (ADR-0211).
+var eventArchiveBlobs = isRunMode ? auditArchiveBlobs : builder.AddConnectionString("event-archive-blobs");
+
 // MigrationRunner orchestrates all per-context migrations and exits (ADR-0067).
 var migrations = builder
     .AddDotnetProject("migrations", "../MigrationRunner/SmartSentinelEye.MigrationRunner.csproj")
@@ -391,7 +394,7 @@ var eventIngestion = builder
     .WithReference(keycloak)
     .WithReference(mosquitto.GetEndpoint("mqtt"))
     // No WaitFor: events are accepted without the archive store, and archived once it is back (ADR-0210).
-    .WithReference(auditArchiveBlobs)
+    .WithReference(eventArchiveBlobs, connectionName: "blobs")
     .WithEnvironment("Mosquitto__ClientSecret", eventIngestionMqttClientSecret)
     // Spec 020 FR-005. Five minutes is the shipped default, sized for a plant
     // whose failover takes minutes. Ninety seconds here so the bounded escape
