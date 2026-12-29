@@ -3,28 +3,6 @@ using SmartSentinelEye.Shared.Kernel.Primitives;
 
 namespace SmartSentinelEye.ServiceDefaults.Idempotency;
 
-/// <summary>What a <see cref="IIdempotencyStore.BeginAsync"/> found.</summary>
-public enum IdempotencyOutcome
-{
-    /// <summary>First arrival — the caller owns the reservation and should do the work.</summary>
-    Reserved,
-
-    /// <summary>An earlier attempt holds the key and has not finished yet.</summary>
-    InProgress,
-
-    /// <summary>An earlier attempt finished; its result identifier is carried alongside.</summary>
-    Completed,
-
-    /// <summary>
-    /// Spec 302 (#2424/#2492) — a stored row with this <c>(key, endpoint,
-    /// caller)</c> exists, but its fab or fingerprint differs from the
-    /// scope's (or the stored fingerprint is <c>NULL</c>, a legacy row that
-    /// fails closed). Reported whether the row is completed or still
-    /// in-progress — a mismatch is refused immediately, never waited on.
-    /// </summary>
-    Mismatched,
-}
-
 /// <summary>
 /// The reservation a <see cref="IIdempotencyStore.BeginAsync"/> claim won —
 /// the only thing entitled to complete or release it (#2491).
@@ -44,36 +22,30 @@ public enum IdempotencyOutcome
 /// </summary>
 public sealed record IdempotencyClaim(IdempotencyScope Scope, DateTime ReservedAt);
 
+/// <summary>An earlier attempt holds the key and has not finished yet.</summary>
+public sealed record IdempotencyInProgress;
+
 /// <summary>
-/// The result of claiming a key. <see cref="ResourceIdentifier"/> is populated
-/// only for <see cref="IdempotencyOutcome.Completed"/>; <see cref="Claim"/>
-/// only for <see cref="IdempotencyOutcome.Reserved"/>.
+/// The key is bound to a different request: its fab or fingerprint differs, whether that attempt has finished or not.
 /// </summary>
-public sealed record IdempotencyReservation(
-    IdempotencyOutcome Outcome, Option<Guid> ResourceIdentifier, Option<IdempotencyClaim> Claim)
+public sealed record IdempotencyKeyReused;
+
+/// <summary>
+/// The result of claiming a key: a claim to do the work under, the finished answer to replay, or why neither.
+/// </summary>
+public union IdempotencyReservation(IdempotencyClaim, IdempotentReplay, IdempotencyInProgress, IdempotencyKeyReused)
 {
-    /// <summary>Spec 454 - the version the completed answer carried, when it recorded one.</summary>
-    public Option<AggregateVersion> ResourceVersion { get; init; } = Option<AggregateVersion>.None;
+    public static IdempotencyReservation ReservedAs(IdempotencyClaim claim) => claim;
 
-    public static IdempotencyReservation ReservedAs(IdempotencyClaim claim) =>
-        new(IdempotencyOutcome.Reserved, Option<Guid>.None, Option<IdempotencyClaim>.Some(claim));
-
-    public static IdempotencyReservation InProgress { get; } =
-        new(IdempotencyOutcome.InProgress, Option<Guid>.None, Option<IdempotencyClaim>.None);
+    public static IdempotencyReservation InProgress { get; } = new IdempotencyInProgress();
 
     public static IdempotencyReservation CompletedWith(Guid resourceIdentifier) =>
-        new(IdempotencyOutcome.Completed, Option<Guid>.Some(resourceIdentifier), Option<IdempotencyClaim>.None);
+        CompletedWith(resourceIdentifier, Option<AggregateVersion>.None);
 
     public static IdempotencyReservation CompletedWith(Guid resourceIdentifier, Option<AggregateVersion> version) =>
-        CompletedWith(resourceIdentifier) with { ResourceVersion = version };
+        new IdempotentReplay(resourceIdentifier, version);
 
-    /// <summary>
-    /// Spec 302 (#2424/#2492) — this caller's key is bound to a different
-    /// request. No identifier to replay (the row is not this caller's answer)
-    /// and no claim (the row was never this caller's to complete or release).
-    /// </summary>
-    public static IdempotencyReservation Mismatched { get; } =
-        new(IdempotencyOutcome.Mismatched, Option<Guid>.None, Option<IdempotencyClaim>.None);
+    public static IdempotencyReservation Mismatched { get; } = new IdempotencyKeyReused();
 }
 
 /// <summary>

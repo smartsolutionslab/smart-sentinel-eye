@@ -153,9 +153,8 @@ public class IdempotencyFencingIntegrationTests(AspireFixture aspire)
                     await aspire.CreateCameraCatalogDbContextAsync(ct);
                 IdempotencyStore<CameraCatalogDbContext> storeC = new(dbC);
                 var reservationC = await storeC.BeginAsync(scope, ct);
-                reservationC.Outcome.ShouldBe(
-                    IdempotencyOutcome.Reserved, "the sweep must have removed A's row for C to reserve afresh.");
-                claimC = reservationC.Claim.Value;
+                claimC = reservationC.Value.ShouldBeOfType<IdempotencyClaim>(
+                    "the sweep must have removed A's row for C to reserve afresh.");
 
                 throw new InvalidOperationException("A is actually dead, just slow to notice.");
             },
@@ -273,10 +272,10 @@ public class IdempotencyFencingIntegrationTests(AspireFixture aspire)
         IdempotencyStore<CameraCatalogDbContext> storeB = new(dbB);
         var reservationB = await storeB.BeginAsync(scope, cancellationToken);
 
-        reservationB.Outcome.ShouldBe(
-            IdempotencyOutcome.Reserved, "B must win the reclaim of A's now-stale row, or this test proves nothing.");
+        var claimB = reservationB.Value.ShouldBeOfType<IdempotencyClaim>(
+            "B must win the reclaim of A's now-stale row, or this test proves nothing.");
 
-        return reservationB.Claim.Value;
+        return claimB;
     }
 
     private static IdempotencyScope NewScope() =>

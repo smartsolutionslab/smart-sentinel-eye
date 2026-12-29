@@ -467,7 +467,7 @@ public class IdempotentRequestTests
             Begins++;
 
             return Task.FromResult(
-                Next.Outcome == IdempotencyOutcome.InProgress && Begins > LandsAfter
+                Next is IdempotencyInProgress && Begins > LandsAfter
                     ? IdempotencyReservation.CompletedWith(Created)
                     : Next);
         }

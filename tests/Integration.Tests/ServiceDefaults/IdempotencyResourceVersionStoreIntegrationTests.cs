@@ -38,13 +38,12 @@ public class IdempotencyResourceVersionStoreIntegrationTests(AspireFixture aspir
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(scope, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, AggregateVersion.From(7), CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, AggregateVersion.From(7), CancellationToken.None);
 
         var replay = await store.BeginAsync(scope, CancellationToken.None);
 
-        replay.Outcome.ShouldBe(IdempotencyOutcome.Completed);
-        replay.ResourceIdentifier.ShouldBe(Option<Guid>.Some(ResourceA));
-        replay.ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(7)));
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceIdentifier.ShouldBe(ResourceA);
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(7)));
     }
 
     [Fact]
@@ -55,11 +54,11 @@ public class IdempotencyResourceVersionStoreIntegrationTests(AspireFixture aspir
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(scope, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, AggregateVersion.From(0), CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, AggregateVersion.From(0), CancellationToken.None);
 
         var replay = await store.BeginAsync(scope, CancellationToken.None);
 
-        replay.ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(0)));
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(0)));
     }
 
     [Fact]
@@ -70,12 +69,11 @@ public class IdempotencyResourceVersionStoreIntegrationTests(AspireFixture aspir
         IdempotencyStore<CameraCatalogDbContext> store = new(db);
 
         var reserved = await store.BeginAsync(scope, CancellationToken.None);
-        await store.CompleteAsync(reserved.Claim.Value, ResourceA, CancellationToken.None);
+        await store.CompleteAsync(reserved.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceA, CancellationToken.None);
 
         var replay = await store.BeginAsync(scope, CancellationToken.None);
 
-        replay.Outcome.ShouldBe(IdempotencyOutcome.Completed);
-        replay.ResourceVersion.ShouldBe(Option<AggregateVersion>.None);
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceVersion.ShouldBe(Option<AggregateVersion>.None);
     }
 
     /// <summary>
@@ -89,22 +87,22 @@ public class IdempotencyResourceVersionStoreIntegrationTests(AspireFixture aspir
         var scope = NewScope();
         await using var dbA = await aspire.CreateCameraCatalogDbContextAsync();
         IdempotencyStore<CameraCatalogDbContext> storeA = new(dbA);
-        var claimA = (await storeA.BeginAsync(scope, CancellationToken.None)).Claim.Value;
+        var claimA = (await storeA.BeginAsync(scope, CancellationToken.None)).Value.ShouldBeOfType<IdempotencyClaim>();
         await AgeAsync(scope, TimeSpan.FromMinutes(30));
 
         await using var dbB = await aspire.CreateCameraCatalogDbContextAsync();
         IdempotencyStore<CameraCatalogDbContext> storeB = new(dbB);
         var reclaimed = await storeB.BeginAsync(scope, CancellationToken.None);
-        reclaimed.Outcome.ShouldBe(IdempotencyOutcome.Reserved, "B must have taken over the stale row.");
+        reclaimed.Value.ShouldBeOfType<IdempotencyClaim>("B must have taken over the stale row.");
 
         await storeA.CompleteAsync(claimA, ResourceA, AggregateVersion.From(9), CancellationToken.None);
 
         (await StoredVersionsAsync(scope)).ShouldBeEmpty("the overtaken attempt's version must not be written.");
 
-        await storeB.CompleteAsync(reclaimed.Claim.Value, ResourceB, AggregateVersion.From(2), CancellationToken.None);
+        await storeB.CompleteAsync(reclaimed.Value.ShouldBeOfType<IdempotencyClaim>(), ResourceB, AggregateVersion.From(2), CancellationToken.None);
         var replay = await storeB.BeginAsync(scope, CancellationToken.None);
-        replay.ResourceIdentifier.ShouldBe(Option<Guid>.Some(ResourceB));
-        replay.ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(2)));
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceIdentifier.ShouldBe(ResourceB);
+        replay.Value.ShouldBeOfType<IdempotentReplay>().ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(2)));
     }
 
     private static IdempotencyScope NewScope() =>

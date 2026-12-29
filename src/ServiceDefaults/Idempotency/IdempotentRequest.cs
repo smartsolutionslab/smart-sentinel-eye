@@ -72,7 +72,7 @@ public sealed record IdempotentExecution(
 ///
 /// <para>
 /// Spec 302 (#2424/#2492) adds a fourth outcome to the three above:
-/// <see cref="IdempotencyOutcome.Mismatched"/> — the key is bound to a
+/// <see cref="IdempotencyKeyReused"/> — the key is bound to a
 /// <i>different</i> request — is refused immediately with
 /// <c>422 IDEMPOTENCY_KEY_REUSED</c>, never waited on and never replayed.
 /// </para>
@@ -136,34 +136,21 @@ public static class IdempotentRequest
 
         var reservation = await ClaimAsync(execution, scope, cancellationToken);
 
-        if (reservation.ResourceIdentifier.HasValue)
+        return reservation switch
         {
-            return await replay(
-                new IdempotentReplay(reservation.ResourceIdentifier.Value, reservation.ResourceVersion),
-                cancellationToken);
-        }
-
-        if (reservation.Outcome == IdempotencyOutcome.InProgress)
-        {
-            return Results.Problem(
+            IdempotentReplay completed => await replay(completed, cancellationToken),
+            IdempotencyClaim claim => await RunAndRecordAsync(execution, claim, work, cancellationToken),
+            IdempotencyInProgress => Results.Problem(
                 title: IdempotencyHeaders.InProgressErrorCode,
                 detail: "An earlier request with this Idempotency-Key is still running. Retry shortly.",
-                statusCode: StatusCodes.Status409Conflict);
-        }
+                statusCode: StatusCodes.Status409Conflict),
 
-        // Spec 302 (#2424/#2492). Neither work nor replay runs: the row
-        // belongs to a different request, so there is nothing of this
-        // caller's to do and nothing of this caller's to release. The detail
-        // names no fab, identifier or name of the first request.
-        if (reservation.Outcome == IdempotencyOutcome.Mismatched)
-        {
-            return Results.Problem(
+            // The detail names no fab, identifier or name of the first request.
+            IdempotencyKeyReused => Results.Problem(
                 title: IdempotencyHeaders.ReusedErrorCode,
                 detail: "This Idempotency-Key was first used for a different request. Send a new key for a new request.",
-                statusCode: StatusCodes.Status422UnprocessableEntity);
-        }
-
-        return await RunAndRecordAsync(execution, reservation.Claim.Value, work, cancellationToken);
+                statusCode: StatusCodes.Status422UnprocessableEntity),
+        };
     }
 
     /// <summary>
@@ -211,7 +198,7 @@ public static class IdempotentRequest
     {
         var reservation = await execution.Store.BeginAsync(scope, cancellationToken);
 
-        for (var poll = 0; poll < InProgressPolls && reservation.Outcome == IdempotencyOutcome.InProgress; poll++)
+        for (var poll = 0; poll < InProgressPolls && reservation is IdempotencyInProgress; poll++)
         {
             await Task.Delay(InProgressPollInterval, execution.Clock, cancellationToken);
             reservation = await execution.Store.BeginAsync(scope, cancellationToken);

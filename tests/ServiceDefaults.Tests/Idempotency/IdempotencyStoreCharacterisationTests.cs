@@ -192,7 +192,7 @@ public class IdempotencyStoreCharacterisationTests
         var reservation = await harness.Store.BeginAsync(scope, CancellationToken.None);
 
         reservation.ShouldBe(IdempotencyReservation.ReservedAs(new IdempotencyClaim(scope, Reserved)));
-        reservation.Claim.Value.ReservedAt.Kind.ShouldBe(DateTimeKind.Utc);
+        reservation.Value.ShouldBeOfType<IdempotencyClaim>().ReservedAt.Kind.ShouldBe(DateTimeKind.Utc);
         harness.Recorder.Commands.Count.ShouldBe(1);
     }
 
@@ -362,8 +362,8 @@ public class IdempotencyStoreCharacterisationTests
         var reservation = await BeginAfterAClaimThatLost(
             Munich, () => BindingTable(Completed, "munich", fingerprint, version: 5));
 
-        reservation.ResourceIdentifier.ShouldBe(Option<Guid>.Some(Completed));
-        reservation.ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(5)));
+        reservation.Value.ShouldBeOfType<IdempotentReplay>().ResourceIdentifier.ShouldBe(Completed);
+        reservation.Value.ShouldBeOfType<IdempotentReplay>().ResourceVersion.ShouldBe(Option<AggregateVersion>.Some(AggregateVersion.From(5)));
     }
 
     [Fact]
@@ -374,8 +374,7 @@ public class IdempotencyStoreCharacterisationTests
         var reservation = await BeginAfterAClaimThatLost(
             Munich, () => BindingTable(Completed, "munich", fingerprint, version: null));
 
-        reservation.Outcome.ShouldBe(IdempotencyOutcome.Completed);
-        reservation.ResourceVersion.ShouldBe(Option<AggregateVersion>.None);
+        reservation.Value.ShouldBeOfType<IdempotentReplay>().ResourceVersion.ShouldBe(Option<AggregateVersion>.None);
     }
 
     [Fact]
@@ -385,7 +384,6 @@ public class IdempotencyStoreCharacterisationTests
             Munich, () => BindingTable(Completed, "berlin", Munich.Fingerprint.Value, version: 5));
 
         reservation.ShouldBe(IdempotencyReservation.Mismatched);
-        reservation.ResourceVersion.ShouldBe(Option<AggregateVersion>.None);
     }
 
     [Fact]
