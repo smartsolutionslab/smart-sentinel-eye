@@ -10,6 +10,7 @@ import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { ChainRecoveryNotice } from '@smart-sentinel-eye/shared/ui/composites/ChainRecoveryNotice';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { OverlayEditor, type OverlayEditorValue } from '@smart-sentinel-eye/shared/ui/composites/OverlayEditor';
+import { useBackdropCapture } from '@smart-sentinel-eye/shared/ui/composites/useBackdropCapture';
 import { useAuth } from 'react-oidc-context';
 import { OverlayLayerList } from '@smart-sentinel-eye/shared/ui/composites/OverlayLayerList';
 import { layerName } from '@smart-sentinel-eye/shared/ui/composites/overlayLayers';
@@ -155,6 +156,8 @@ export function OverlayDraftForm({
   const { resolvedPreview, isResolving, resolveFailed } = useResolvedPreview(selectedElement);
 
   const cameras = useCameraChoices();
+  // Above the keyed editor, which is remounted for each selected layer.
+  const backdropCapture = useBackdropCapture(backdropCameraIdentifier ?? '');
 
   const opening = useOpening(true);
   const onSubmit = handleSubmit(async (input) => {
@@ -244,6 +247,7 @@ export function OverlayDraftForm({
                 canvasHeightPx={canvasHeightPx}
                 getToken={getToken}
                 initialCamera={backdropCameraIdentifier}
+                backdropCapture={backdropCapture}
                 resolvedPreview={resolvedPreview}
                 isResolving={isResolving}
                 resolveFailed={resolveFailed}

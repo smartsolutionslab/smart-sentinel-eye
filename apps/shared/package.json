@@ -59,6 +59,7 @@
     "./ui/composites/useFrameCapture": "./src/ui/composites/useFrameCapture.ts",
     "./ui/composites/useRefusedDrafts": "./src/ui/composites/useRefusedDrafts.ts",
     "./ui/composites/OverlayEditor": "./src/ui/composites/OverlayEditor.tsx",
+    "./ui/composites/useBackdropCapture": "./src/ui/composites/overlayEditor/useBackdropCapture.ts",
     "./ui/composites/OverlayLayerList": "./src/ui/composites/OverlayLayerList.tsx",
     "./ui/composites/overlayLayers": "./src/ui/composites/overlayLayers.ts",
     "./ui/composites/RetryBanner": "./src/ui/composites/RetryBanner.tsx",

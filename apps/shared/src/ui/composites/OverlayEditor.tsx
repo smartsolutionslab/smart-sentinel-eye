@@ -14,7 +14,7 @@ import type { OverlayGeometryField } from './OverlayGeometryFields';
 import type { RefusedDrafts, RefusedDraftsProps } from './useRefusedDrafts';
 import { canvasBackgroundStyle, FOCUS_RING_STYLE } from './overlayEditor/canvasStyle';
 import { LabelFields } from './overlayEditor/LabelFields';
-import { useBackdropCapture } from './overlayEditor/useBackdropCapture';
+import { useBackdropCapture, type BackdropCapture } from './overlayEditor/useBackdropCapture';
 import { useLabelKeyboard } from './overlayEditor/useLabelKeyboard';
 import { useCanvasGestures } from './overlayEditor/useCanvasGestures';
 import { useEmitNormalized } from './overlayEditor/useEmitNormalized';
@@ -90,6 +90,8 @@ export interface OverlayEditorProps<T extends OverlayEditorValue = OverlayEditor
   cameras?: CameraChoicesResult;
   /** The camera the picker starts on, for a host that already knows the tile (spec 466). Absent keeps today's empty start. */
   initialCamera?: string;
+  /** For a host that remounts the editor and must not lose the captured frame. Takes the place of `initialCamera`. */
+  backdropCapture?: BackdropCapture;
   /**
    * Renders the capture-in-flight `FrameGrabber` (spec 147), given the three
    * things only `OverlayEditor` knows (which camera, and where to deliver the
@@ -138,6 +140,7 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
   renderFrameGrabber,
   initialCamera = '',
   layerName,
+  backdropCapture,
 }: OverlayEditorProps<T>) {
   // US3: the canvas box sizes around the string the wall will actually show.
   // Raw text is the fallback while the preview is in flight, has failed, or
@@ -222,7 +225,8 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
 
   const { undoAnnouncement, handleUndoClick, handleRedoClick, handleRootKeyDown } = useUndoRedoControls({ undo, redo });
 
-  const { canvas, controls, grabber } = useBackdropCapture(initialCamera);
+  const ownBackdrop = useBackdropCapture(initialCamera);
+  const { canvas, controls, grabber } = backdropCapture ?? ownBackdrop;
 
   return (
     <div className={className} onKeyDown={handleRootKeyDown}>
