@@ -17,16 +17,16 @@ leave the database.
 
 ## Slice 1: a removed month can be announced and audited
 
-- [ ] **T001 (tests, red)** FR-005
+- [x] **T001 (tests, red)** FR-005
   - Add `EventMonthArchivedV1` to `Shared.Contracts/EventIngestion`.
   - Contract test beside `WebhookIntegrationRevokedV1Tests`.
   - Audit tests: the message becomes an audit row of its fab and names month, number of events and location.
   - `DurableOutboxListTests`: the type is durable in EventIngestion.
-- [ ] **T002 (fix)** Audit handler and resource mapping, the durable list of EventIngestion.
+- [x] **T002 (fix)** Audit handler and resource mapping, the durable list of EventIngestion.
 
 ## Slice 2: a day is archived (needs nothing from slice 1)
 
-- [ ] **T003 (tests, red)** FR-002, FR-003, FR-004
+- [x] **T003 (tests, red)** FR-002, FR-003, FR-004
   - Ports `IEventMonthInventory` and `IEventDayArchive`, with fakes for the unit tests.
   - Integration, real Postgres and Azurite, new `EventDayArchiveIntegrationTests`:
     - events read back equal the stored ones field by field, characters outside ASCII included;
@@ -34,11 +34,11 @@ leave the database.
     - a blob without its number counts as missing and is replaced;
     - a write that fails halfway leaves no complete day.
   - Entry in one CI shard file.
-- [ ] **T004 (fix)** `BlobEventDayArchive`, and the paged read and per-day count in `PostgresEventMonthInventory`.
+- [x] **T004 (fix)** `BlobEventDayArchive`, and the paged read and per-day count in `PostgresEventMonthInventory`.
 
 ## Slice 3: a month is removed with its announcement (needs slices 1 and 2)
 
-- [ ] **T005 (tests, red)** FR-002, FR-005, FR-006, FR-009. New `EventMonthRemovalIntegrationTests`, with a fab and
+- [x] **T005 (tests, red)** FR-002, FR-005, FR-006, FR-009. New `EventMonthRemovalIntegrationTests`, with a fab and
   months of their own:
   - the partition is gone and its announcement is in the outbox;
   - a commit that fails leaves the month and announces nothing;
@@ -46,11 +46,11 @@ leave the database.
   - a month already gone is not announced again;
   - a table with a similar name survives, and so does a fab with a hyphen in its name next to the removed one.
   - Entry in one CI shard file.
-- [ ] **T006 (fix)** Discovery of months from the partition catalog, and the drop, in `PostgresEventMonthInventory`.
+- [x] **T006 (fix)** Discovery of months from the partition catalog, and the drop, in `PostgresEventMonthInventory`.
 
 ## Slice 4: the service runs (needs slice 3)
 
-- [ ] **T007 (tests, red)** FR-001, FR-002, FR-004, FR-007, FR-008, FR-010. Unit tests in
+- [x] **T007 (tests, red)** FR-001, FR-002, FR-004, FR-007, FR-008, FR-010. Unit tests in
   `EventIngestion.Application.Tests/Retention`:
   - the scenarios of the spec on fakes, among them: store unreachable, process stopped in between, one fab fails;
   - the boundary: 90 days and 5 minutes is past, one second less is not, for a day and for a month;
@@ -59,13 +59,13 @@ leave the database.
   - a run that left something undone is repeated after 5 minutes, otherwise after a day;
   - a period below `Event.MaximumAge` stops the start;
   - without a store nothing is read, written or removed, and one line says so.
-- [ ] **T008 (fix)** `EventRetentionHostedService`, its options and log lines, the registration without the Blob health
+- [x] **T008 (fix)** `EventRetentionHostedService`, its options and log lines, the registration without the Blob health
   check, and the AppHost reference without `WaitFor`. Edits on purpose: the composition snapshots (approved) and
   `EventIngestionRegistrationCharacterisationTests`.
 
 ## Slice 5: documents
 
-- [ ] **T009** FR-011, FR-012
+- [x] **T009** FR-011, FR-012
   - New `docs/runbooks/event-ingestion.md`: read an archived day, start a run, a month that stays, and the first run
     after the upgrade, which removes everything past 90 days at once.
   - `docs/domain/event-ingestion.md` and `docs/domain/audit-observability.md`: retention, published and consumed event.
@@ -74,11 +74,12 @@ leave the database.
 
 ## Checks before a PR
 
-- [ ] **T010** Release build and format, then EventIngestion, AuditObservability, Shared.Contracts and Architecture
+- [x] **T010** Release build and format, then EventIngestion, AuditObservability, Shared.Contracts and Architecture
   tests. The four mutations of plan §5, each turning a named test red, then reverted. The integration tests run where
   Docker is available, at the latest in CI.
-- [ ] **T011 (phase 5)** Plan §7 on a booted stack, with the latency measured twice with and twice without a run. Write
-  `verification.md`. What cannot run here is named there as open.
+- [x] **T011 (phase 5)** Plan §7 on a booted stack, with the latency measured twice with and twice without a run. Write
+  `verification.md`. What cannot run here is named there as open. (Done without the booted stack: the whole leg's latency
+  is still open.)
 - [ ] **T012 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
 - [ ] **T013 (phase 7)** Ask the owner before opening the PR against `develop`. The PR quotes the red output of T001,
   T003, T005 and T007 and names the tests edited on purpose.

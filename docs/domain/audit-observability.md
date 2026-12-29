@@ -64,7 +64,7 @@ None. `AuditEvent` raises no domain events, and no `Events/` folder exists in th
 
 ### How AuditObservability consumes
 
-There is one handler class, not one per event: `IntegrationEventAuditHandler` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:33`). It has 26 public `Handle(<Event>V<N> message, CancellationToken)` overloads, one for each concrete integration event type in `Shared.Contracts`, each a one-line delegation to a private `AuditAsync` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:35` to `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:60`). `AuditAsync` is generic over `IIntegrationEvent`: it reads the shared `EventMetadata` envelope, builds a `V1Envelope` and calls `AuditingMessageHandler.HandleAsync` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:62`).
+There is one handler class, not one per event: `IntegrationEventAuditHandler` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:33`). It has 27 public `Handle(<Event>V<N> message, CancellationToken)` overloads, one for each concrete integration event type in `Shared.Contracts`, each a one-line delegation to a private `AuditAsync` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:35` to `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:60`). `AuditAsync` is generic over `IIntegrationEvent`: it reads the shared `EventMetadata` envelope, builds a `V1Envelope` and calls `AuditingMessageHandler.HandleAsync` (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:62`).
 
 The class comment gives the reason for the overloads: handlers are matched by concrete type, so each event needs its own `Handle` entry point (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:24`). Coverage is guarded by an architecture test that fails if a concrete `IIntegrationEvent` has no `Handle` overload on this class: `tests/Architecture.Tests/BoundaryTests.cs:259`.
 
@@ -110,8 +110,9 @@ Each row is a `Handle(...)` overload in `IntegrationEventAuditHandler`. The publ
 | `WallConfiguredV1` | `src/Shared.Contracts/LayoutComposition/WallConfiguredV1.cs` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:58` |
 | `WallSceneChangedV1` | `src/Shared.Contracts/LayoutComposition/WallSceneChangedV1.cs` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:59` |
 | `WallSceneSwitchRequestedV1` | `src/Shared.Contracts/LayoutComposition/WallSceneSwitchRequestedV1.cs` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:60` |
+| `EventMonthArchivedV1` | `src/Shared.Contracts/EventIngestion/EventMonthArchivedV1.cs` | `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:61` |
 
-That is 26 consumed events, which equals the 26 `IIntegrationEvent` records under `src/Shared.Contracts/` at the time of reading (counted by file listing, excluding `RevokedClientsResponse`, which is not named `*V<N>`).
+That is 27 consumed events, which equals the 27 `IIntegrationEvent` records under `src/Shared.Contracts/` at the time of reading (counted by file listing, excluding `RevokedClientsResponse`, which is not named `*V<N>`).
 
 ## Repositories and services
 
@@ -129,6 +130,6 @@ None. Every Domain type is named above.
 ## Questions
 
 - `AuditingMessageHandler`'s comment says Infrastructure "wires this handler into Wolverine by building one bus subscriber per concrete `IIntegrationEvent`" (`src/AuditObservability/Application/EventHandlers/AuditingMessageHandler.cs:25`). The code shows one handler class with 26 overloads (`src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:35`), and `AddAuditObservabilityInfrastructure` registers no per-event subscribers (`src/AuditObservability/Infrastructure/AuditObservabilityInfrastructureModule.cs:80`). How Wolverine discovers `IntegrationEventAuditHandler` was not established; the comment and the code do not describe the same mechanism.
-- The "26" in the Consumed table is a count of contract files at the time of reading, cross-checked by hand against the 26 overloads; the architecture test at `tests/Architecture.Tests/BoundaryTests.cs:259` is the enforced guard, not this page.
+- The "27" in the Consumed table is a count of contract files at the time of reading, cross-checked by hand against the 27 overloads; the architecture test at `tests/Architecture.Tests/BoundaryTests.cs:259` is the enforced guard, not this page.
 - `AuditChunkArchivedV1` is both published (retention service) and consumed (the audit handler records it). That the loop is intended is implied by the overload at `src/AuditObservability/Application/EventHandlers/IntegrationEventAuditHandler.cs:57` and its registration as fab-neutral (`src/AuditObservability/Application/EventHandlers/FabNeutralEvents.cs:45`), but whether the publish reaches the same context's listener at runtime was not verified.
 - `ResourceKind.Rule` and `ResourceKind.Webhook` are documented as currently unproducible (`src/AuditObservability/Domain/AuditEvent/ResourceKind.cs:33`, `src/AuditObservability/Domain/AuditEvent/ResourceKind.cs:45`); this page records that claim from the comments and did not independently verify it against `V1ResourceMap`.
