@@ -51,8 +51,8 @@ public static class PostgresTelemetry
     /// <c>specs/282-the-reference-nobody-calls/T031-counterfactual.md</c>.
     /// This never changes.</item>
     /// <item><b>Retry: disabled.</b> The component's default,
-    /// <c>EnableRetryOnFailure</c>, swaps EF's non-retrying
-    /// <c>NpgsqlExecutionStrategy</c> for <c>NpgsqlRetryingExecutionStrategy</c>,
+    /// <c>EnableRetryOnFailure</c>, swaps EF's
+    /// <c>NonRetryingExecutionStrategy</c> for <c>NpgsqlRetryingExecutionStrategy</c>,
     /// which refuses Wolverine's user-initiated EF transactions
     /// (ADR-0088, <c>UseEntityFrameworkCoreTransactions</c>) and changes the
     /// exception shape <c>OutboxBacklogHealthCheck</c> handles (ADR-0154

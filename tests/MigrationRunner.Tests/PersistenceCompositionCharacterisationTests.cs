@@ -119,26 +119,17 @@ public class PersistenceCompositionCharacterisationTests
         AssertNonRetryingExecutionStrategy<AuditObservabilityDbContext>(scope.ServiceProvider);
     }
 
-    /// <summary>
-    /// The exact runtime type is asserted by its published full name rather
-    /// than by a compile-time reference to <c>Npgsql.EntityFrameworkCore
-    /// .PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy</c>: that type
-    /// lives in Npgsql's own <c>Internal</c> namespace, and referencing it
-    /// directly would either need <c>#pragma warning disable EF1001</c> or
-    /// fail the Release build (ADR-0034 treats warnings as errors). Mirrors
-    /// <c>ExecutionStrategyCharacterisationTests</c>.
-    /// </summary>
     private static void AssertNonRetryingExecutionStrategy<TContext>(IServiceProvider serviceProvider)
         where TContext : DbContext
     {
         const string NonRetryingStrategyTypeName =
-            "Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy";
+            "Microsoft.EntityFrameworkCore.Storage.NonRetryingExecutionStrategy";
 
         using var dbContext = serviceProvider.GetRequiredService<IDbContextFactory<TContext>>().CreateDbContext();
 
         dbContext.Database.CreateExecutionStrategy().GetType().FullName.ShouldBe(
             NonRetryingStrategyTypeName,
-            $"{typeof(TContext).Name} must resolve the non-retrying NpgsqlExecutionStrategy from "
+            $"{typeof(TContext).Name} must resolve the non-retrying execution strategy from "
             + "MigrationRunner's persistence-only composition. A retrying strategy is added only "
             + "by EnrichNpgsqlDbContext (AddXInfrastructure), which MigrationRunner never calls; "
             + "this test would only go red if something reached that enrichment from the "
