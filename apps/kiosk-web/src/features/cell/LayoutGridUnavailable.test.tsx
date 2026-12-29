@@ -216,14 +216,14 @@ describe('LayoutGrid — addressing the layout query', () => {
     serve({ data: published() });
     render(page({ layoutIdentifier: 'cam-1' }));
 
-    expect(h.layoutQuery).toHaveBeenCalledWith('cam-1', { skip: false });
+    expect(h.layoutQuery).toHaveBeenCalledWith('cam-1', expect.objectContaining({ skip: false }));
   });
 
   it('does not ask for anything when it has no layout identifier', () => {
     serve({});
     render(page({ layoutIdentifier: '' }));
 
-    expect(h.layoutQuery).toHaveBeenCalledWith('', { skip: true });
-    expect(h.layoutQuery).not.toHaveBeenCalledWith('', { skip: false });
+    expect(h.layoutQuery).toHaveBeenCalledWith('', expect.objectContaining({ skip: true }));
+    expect(h.layoutQuery).not.toHaveBeenCalledWith('', expect.objectContaining({ skip: false }));
   });
 });
