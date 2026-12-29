@@ -24,7 +24,14 @@ export function PickerPage() {
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
   const { data, isLoading, error, refetch } = useListLayoutsQuery('Published');
-  useRetryUntilLoaded({ query: 'layout-list', identifier: 'Published', error, data, refetch });
+  useRetryUntilLoaded({
+    query: 'layout-list',
+    identifier: 'Published',
+    error,
+    data,
+    refetch,
+    retryWhileHeld: true,
+  });
   // Spec 258 US1: walls are listed alongside layouts. A wall's own scene
   // pointer moves via SignalR once the kiosk is on `/walls/:id` (WallPage);
   // the picker just needs the current list to route to one.
@@ -35,6 +42,7 @@ export function PickerPage() {
     error: wallsError,
     data: walls,
     refetch: refetchWalls,
+    retryWhileHeld: true,
   });
 
   // Not `refetch`: that does nothing while a read is running, and the running read can predate this change.
