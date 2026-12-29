@@ -156,7 +156,7 @@ Classified by reading the `Handle(...)` method or the `PublishAsync` call.
 | `FabEventIngestedV1` | `src/Shared.Contracts/EventIngestion/FabEventIngestedV1.cs` | `src/EventIngestion/Application/EventHandlers/EventIngestedDomainEventHandler.cs:48` (translates `EventIngestedDomainEvent`) |
 | `WebhookIntegrationRegisteredV1` | `src/Shared.Contracts/EventIngestion/WebhookIntegrationRegisteredV1.cs` | `src/EventIngestion/Application/EventHandlers/WebhookIntegrationRegisteredDomainEventHandler.cs:28` |
 | `WebhookIntegrationRevokedV1` | `src/Shared.Contracts/EventIngestion/WebhookIntegrationRevokedV1.cs` | `src/EventIngestion/Application/EventHandlers/WebhookIntegrationRevokedDomainEventHandler.cs:29` |
-| `EventMonthArchivedV1` | `src/Shared.Contracts/EventIngestion/EventMonthArchivedV1.cs` | `src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:221` |
+| `EventMonthArchivedV1` | `src/Shared.Contracts/EventIngestion/EventMonthArchivedV1.cs` | `src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:238` |
 
 Registered, revoked and month archived go through the durable outbox list (`src/EventIngestion/Infrastructure/EventIngestionInfrastructureModule.cs:61`).
 
