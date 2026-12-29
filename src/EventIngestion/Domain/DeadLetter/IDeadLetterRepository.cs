@@ -19,9 +19,9 @@ public interface IDeadLetterRepository
     /// Marks every <see cref="HoldState.Held"/>,
     /// <see cref="DeadLetterReason.UnknownEventType"/> row for
     /// <paramref name="fab"/> and <paramref name="kind"/> as
-    /// <see cref="HoldState.Promoted"/>, as one set-based update (spec 317,
-    /// #2325, FR-007, A7 — never by loading rows). Returns the number of rows
-    /// promoted.
+    /// <see cref="HoldState.Promoted"/>, a limited number at a time. A call that
+    /// breaks off keeps what it promoted, and the next one continues. Returns the
+    /// number of rows promoted.
     /// </summary>
     Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken);
 }
