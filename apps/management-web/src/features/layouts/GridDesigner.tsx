@@ -9,6 +9,7 @@ import {
   buildCells,
   coveredBy,
   GRID_PRESETS,
+  resetCameraDependents,
   SELECT_CLASS,
   spanOptions,
   type DesignerCell,
@@ -49,6 +50,11 @@ export interface GridDesignerProps {
   cameraNoticeId?: string;
   /** When given, each populated tile offers to open its tile view; the host shows it. */
   onOpenTileView?: (cellIndex: number) => void;
+}
+
+function emptyOverlayLabel(hasCamera: boolean, loading: boolean): string {
+  if (!hasCamera) return 'Choose a camera first';
+  return loading ? 'Loading overlays…' : '(none)';
 }
 
 /**
@@ -314,11 +320,7 @@ export function GridDesigner({
                   value={camera}
                   onChange={(event) => {
                     cameraField.onChange(event);
-                    // Spec 262 US3: a cell with no camera has nothing to span.
-                    if (event.target.value === '') {
-                      setValue(`cells.${index}.rowSpan`, 1);
-                      setValue(`cells.${index}.colSpan`, 1);
-                    }
+                    if (event.target.value === '') resetCameraDependents(setValue, index);
                   }}
                 >
                   <option value="">
@@ -341,8 +343,9 @@ export function GridDesigner({
                   {...register(`cells.${index}.overlayIdentifier`)}
                   // Controlled for the camera select's reason: the options arrive after mount.
                   value={overlay}
+                  disabled={!populated}
                 >
-                  <option value="">{overlaysLoading ? 'Loading overlays…' : '(none)'}</option>
+                  <option value="">{emptyOverlayLabel(populated, overlaysLoading)}</option>
                   {!overlaysLoading && !overlayListed && (
                     <option value={overlay}>Assigned overlay (not in the published list)</option>
                   )}

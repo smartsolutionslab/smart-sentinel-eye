@@ -1,4 +1,4 @@
-import type { FieldError, FieldErrors, Resolver } from 'react-hook-form';
+import type { FieldError, FieldErrors, Resolver, UseFormSetValue } from 'react-hook-form';
 import {
   createLayoutDraftSchema,
   editDraftRevisionSchema,
@@ -115,6 +115,13 @@ export function isSameTiling(left: LayoutRevision, right: LayoutRevision): boole
   const cellsOf = (revision: LayoutRevision) =>
     JSON.stringify(cellsFromTiles(revision.gridRows, revision.gridCols, revision.tiles));
   return left === right || cellsOf(left) === cellsOf(right);
+}
+
+/** A tile without a camera is not saved, so nothing else chosen on it may stay on screen. */
+export function resetCameraDependents(setValue: UseFormSetValue<GridDesignerValue>, index: number): void {
+  setValue(`cells.${index}.overlayIdentifier`, '');
+  setValue(`cells.${index}.rowSpan`, 1);
+  setValue(`cells.${index}.colSpan`, 1);
 }
 
 /** Filter the dense cells into the sparse `tiles` wire shape (drops empties). */
