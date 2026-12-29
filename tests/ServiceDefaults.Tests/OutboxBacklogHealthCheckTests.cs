@@ -16,45 +16,8 @@ namespace SmartSentinelEye.ServiceDefaults.Tests;
 /// unreachable does not fail this replica's readiness (ADR-0154).
 ///
 /// <para>
-/// <b><see cref="A_database_that_cannot_be_reached_is_reported_healthy"/> was red on its first
-/// run, against the tree exactly as it stood before this spec.</b> A connection failure against
-/// <see cref="UnreachableConnectionString"/> does not surface to
-/// <c>OutboxBacklogHealthCheck</c> as the <c>DbException</c> its
-/// <c>catch (DbException ex) when (IsUnreachable(ex))</c> guard expects: EF
-/// Core's Npgsql execution strategy (<c>NpgsqlExecutionStrategy</c>) treats any
-/// exception <c>NpgsqlException.IsTransient</c> reports as true — which, per
-/// Npgsql's own source, is any connection failure carrying an
-/// <c>IOException</c>, <c>SocketException</c> <i>or</i> <c>TimeoutException</c>
-/// inner exception, i.e. a refused connection just as much as a timed-out one —
-/// and rethrows it wrapped in a plain <c>InvalidOperationException</c>, which is
-/// not a <c>DbException</c> at all. The production code was widened to also
-/// catch that wrapped shape (see <c>OutboxBacklogHealthCheck.cs</c>'s
-/// <c>catch (InvalidOperationException ...)</c> block) before this test could
-/// pass. That widening is a real, narrow behaviour fix — completing ADR-0154's
-/// decision uniformly rather than only for a shape of failure that turns out
-/// not to occur — and this file's own history is therefore the red/green pair:
-/// red against the unwidened check, green after. It must stay green,
-/// unmodified, from here on; a change that turns it red again is reversing the
-/// widening, not merely moving a characterisation.
-/// </para>
-///
-/// <para>
-/// <b>Spec 238.</b> The audit behind this spec found two more shapes, and pins
-/// both rather than trusting memory of Npgsql's source: one the widening above
-/// does not cover, and one it was never meant to (handled on purpose by the
-/// <c>DbException</c> catch below). A <see cref="PostgresException"/> that
-/// carries a <b>transient</b> SQLSTATE (<c>57P03</c>, "cannot connect now") is
-/// still wrapped in an <see cref="InvalidOperationException"/> exactly like the
-/// connection failures above, but its inner exception has a non-empty
-/// <see cref="PostgresException.SqlState"/> — so <c>IsUnreachable</c> is false
-/// and it escapes every <c>catch</c> in the check, an accepted gap (spec 238
-/// §3). A <b>non-transient</b> SQLSTATE (<c>42P01</c>, "undefined table") is
-/// never wrapped at all — it reaches the check as a bare
-/// <see cref="PostgresException"/>, is caught by the existing
-/// <c>catch (DbException)</c> arm on purpose, and is reported <c>Degraded</c>,
-/// confirming the premise the classifiers at
-/// <c>UniqueConstraintExceptionHandler</c> and
-/// <c>PersistenceLoopHostedService.IsMissingPartition</c> depend on.
+/// Npgsql reports a connection failure as a bare <c>NpgsqlException</c> without a SQLSTATE, and a server's refusal as a
+/// <see cref="PostgresException"/> with one, transient or not. The check tells them apart by the SQLSTATE alone.
 /// </para>
 /// </summary>
 public class OutboxBacklogHealthCheckTests
@@ -166,7 +129,7 @@ public class OutboxBacklogHealthCheckTests
     }
 
     [Fact]
-    public async Task A_transient_refusal_that_carries_a_sqlstate_escapes_the_check()
+    public async Task A_transient_refusal_that_carries_a_sqlstate_is_reported_as_an_unreadable_backlog()
     {
         PostgresException transientRefusal = new(
             "cannot connect now",
@@ -186,16 +149,11 @@ public class OutboxBacklogHealthCheckTests
             NullLogger<OutboxBacklogHealthCheck<ProbeDbContext>>.Instance,
             "wolverine_probe");
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(
-            () => check.CheckHealthAsync(new HealthCheckContext()));
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
 
-        var inner = thrown.InnerException.ShouldBeOfType<PostgresException>(
-            "spec 238 §3 accepted this shape escaping the check unhandled. Red here means "
-            + "either the check now handles it — a reclassification under ADR-0154 that needs "
-            + "a human decision and an update to spec 238 §3 — or the provider stopped "
-            + "wrapping it.");
-
-        inner.SqlState.ShouldBe(PostgresErrorCodes.CannotConnectNow);
+        result.Status.ShouldBe(HealthStatus.Degraded);
+        result.Data["error"].ShouldBe(nameof(PostgresException));
+        transientRefusal.IsTransient.ShouldBeTrue();
     }
 
     [Fact]
