@@ -2,7 +2,7 @@
 // What a CI run has to test for its diff (ADR-0194). Any doubt gives a full run with the reason named.
 //
 //   node scripts/ci-select.mjs --event <event> --base-ref <ref> --base <ref> --head <sha>
-//       [--mode auto|shadow|full] [--github-output <file>] [--summary <file>] [--json <file|->]
+//       [--merged <sha>] [--mode auto|shadow|full] [--github-output <file>] [--summary <file>] [--json <file|->]
 //   node scripts/ci-select.mjs                          # this branch against origin/develop
 //   node scripts/ci-select.mjs --paths-from <file>      # a list of paths against HEAD's graph
 //   node scripts/ci-select.mjs graph [--json | --verify-msbuild]
@@ -109,7 +109,8 @@ function changedPaths(cwd, base, head) {
   return files;
 }
 
-function readDiff({ cwd, base, head, pathsFrom }) {
+// The diff comes from the head of the pull request, the tree from what CI checks out: its merge with develop.
+function readDiff({ cwd, base, head, merged, pathsFrom }) {
   if (pathsFrom) {
     const revision = openRevision(cwd, resolveCommit(cwd, 'head', head));
     return { files: readFileSync(pathsFrom, 'utf8').split('\n').filter(Boolean), revisions: [revision, revision] };
@@ -117,7 +118,7 @@ function readDiff({ cwd, base, head, pathsFrom }) {
   const headCommit = resolveCommit(cwd, 'head', head);
   // The merge base, so a stacked pull request also covers the parent it is built on.
   const mergeBase = git(cwd, ['merge-base', resolveCommit(cwd, 'base', base), headCommit]).toString('utf8').trim();
-  return { files: changedPaths(cwd, mergeBase, headCommit), revisions: [openRevision(cwd, mergeBase), openRevision(cwd, headCommit)] };
+  return { files: changedPaths(cwd, mergeBase, headCommit), revisions: [openRevision(cwd, mergeBase), openRevision(cwd, merged ? resolveCommit(cwd, 'merge', merged) : headCommit)] };
 }
 
 export function describeDiff(options) {
@@ -140,6 +141,10 @@ export function describeDiff(options) {
   }
   return { paths, revisions };
 }
+
+const listed = (names) => (names.length > 0 ? names.join(', ') : 'none');
+const testFolder = (project) => path.posix.basename(path.posix.dirname(project));
+const e2eLintOf = ({ e2eLint }) => (e2eLint ? ['the e2e lint'] : []);
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -192,9 +197,20 @@ function expectedJobs({ frontend, integration, e2e }) {
   return Object.keys(jobs).filter((job) => jobs[job]);
 }
 
+// What a job would have run of itself, so that a failure in the rest does not read as found.
+function partOf({ mode, dotnet, integration, frontend }) {
+  if (mode === 'full') return undefined;
+  const parts = {
+    backend: dotnet.testProjects.map(testFolder).join(', '),
+    frontend: frontend.scope === 'selected' && listed([...frontend.packages, ...e2eLintOf(frontend)]),
+    'integration-shards': integration.scope === 'contexts' && integration.matrix.slice[0].contexts,
+  };
+  return Object.fromEntries(Object.entries(parts).filter(([, part]) => part));
+}
+
 const shadowOutputs = (selection) => ({
   ...toOutputs(fullSelection('the selector runs in shadow')),
-  shadow: JSON.stringify({ mode: selection.mode, reason: selection.reason, jobs: expectedJobs(selection) }),
+  shadow: JSON.stringify({ mode: selection.mode, reason: selection.reason, jobs: expectedJobs(selection), partial: partOf(selection) }),
 });
 
 const OWNER_TEXT = {
@@ -206,17 +222,13 @@ const OWNER_TEXT = {
   unknown: () => 'no known owner',
 };
 
-const listed = (names) => (names.length > 0 ? names.join(', ') : 'none');
-
 function describeSelection({ mode, dotnet, integration, frontend, e2e }) {
   if (mode === 'full') return ['- everything'];
-  const testFolder = (project) => path.posix.basename(path.posix.dirname(project));
-  const e2eLint = frontend.e2eLint ? ['the e2e lint'] : [];
   return [
     `- .NET tests: ${listed(dotnet.testProjects.map(testFolder))}`,
     `- coverage gates: ${listed(dotnet.coverageScope)}`,
     `- integration: ${integration.scope === 'all' ? 'the whole suite' : listed(integration.contexts)}`,
-    `- frontend: ${listed([...frontend.packages, ...e2eLint])}`,
+    `- frontend: ${listed([...frontend.packages, ...e2eLintOf(frontend)])}`,
     `- e2e: ${e2e.run ? `yes, because of \`${oneLine(e2e.trigger)}\`` : 'no, a browser cannot reach any changed path'}`,
   ];
 }
@@ -237,7 +249,7 @@ const writeOutputs = (file, outputs) =>
 
 function parseOptions(args) {
   const options = { cwd: process.cwd(), base: 'origin/develop', head: 'HEAD', mode: 'auto' };
-  const names = { '--event': 'event', '--base-ref': 'baseRef', '--base': 'base', '--head': 'head', '--mode': 'mode', '--github-output': 'githubOutput', '--summary': 'summary', '--json': 'json', '--paths-from': 'pathsFrom' };
+  const names = { '--event': 'event', '--base-ref': 'baseRef', '--base': 'base', '--head': 'head', '--merged': 'merged', '--mode': 'mode', '--github-output': 'githubOutput', '--summary': 'summary', '--json': 'json', '--paths-from': 'pathsFrom' };
   for (let index = 0; index < args.length; index += 2) {
     const name = names[args[index]];
     if (name === undefined || args[index + 1] === undefined) throw new Error(`unknown or incomplete option ${args[index]}`);

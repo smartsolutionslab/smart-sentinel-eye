@@ -18,6 +18,24 @@ export function workspacePackages(revision) {
   );
 }
 
+// Tests that climb out of their package read files no workspace dependency mentions: a rule
+// repeated in C#, or the sources of every app.
+export function outsideReaders(revision) {
+  const packages = [...workspacePackages(revision)];
+  const tests = [...revision.files].filter((file) => /^apps\/.*\.test\.tsx?$/.test(file));
+  return [...revision.read(tests)].flatMap(([file, text]) => {
+    const [name, { directory }] = packages.find(([, candidate]) => file.startsWith(`${candidate.directory}/`)) ?? [undefined, {}];
+    if (!name) return [];
+    const depth = file.slice(directory.length + 1).split('/').length - 1;
+    const climbs = [...text.matchAll(/(?:(['"])\.\.\1\s*,?\s*)+|(?:\.\.\/)+/g)].map(([chain]) => chain.match(/\.\./g).length);
+    const above = Math.max(0, ...climbs) - depth;
+    if (above <= 0) return [];
+    if (above === 1) return [{ file, name, reads: ['apps/'] }];
+    const named = [...text.matchAll(/(?<=['"/])(?:src|tests)\/[A-Z][\w.]*\//g)].map(([folder]) => folder);
+    return [{ file, name, reads: named.length > 0 ? [...new Set(named)] : [''] }];
+  });
+}
+
 export function selectFrontend({ paths, revisions }) {
   const [, head] = revisions;
   const byRevision = revisions.map(workspacePackages);
@@ -27,6 +45,10 @@ export function selectFrontend({ paths, revisions }) {
   const reached = new Set(declared.filter(([, { directory }]) => changedDirectories.has(directory)).map(([name]) => name));
   for (const changed of reached) {
     for (const [name, { dependencies }] of declared) if (dependencies.includes(changed)) reached.add(name);
+  }
+
+  for (const { name, reads } of outsideReaders(head)) {
+    if (paths.some(({ path: file }) => reads.some((folder) => file.startsWith(folder)))) reached.add(name);
   }
 
   const [, existing] = byRevision;

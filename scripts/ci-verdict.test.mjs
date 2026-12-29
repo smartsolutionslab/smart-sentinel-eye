@@ -348,6 +348,19 @@ test('A_job_cancelled_because_another_failed_is_not_a_miss_and_leaves_the_would_
   assert.match(summary, /^- shadow: no would-be verdict, backend did not finish$/m);
 });
 
+test('A_failure_in_a_partly_selected_job_has_to_be_looked_at_by_hand', () => {
+  const needs = needsOf({ ...allSuccess(), 'integration-shards': 'failure' });
+  const shadow = { ...wouldSelect('backend', 'integration-shards'), partial: { 'integration-shards': 'Automation ServiceDefaults' } };
+  const { summary } = runCli({ needs, bucket: 'full', shadow });
+  assert.match(summary, /^- shadow: integration-shards would run only Automation ServiceDefaults: check by hand whether the failure lies in it$/m);
+  assert.doesNotMatch(summary, /would be/);
+});
+
+test('A_job_the_selector_wanted_and_the_classifier_left_out_leaves_the_would_be_verdict_open', () => {
+  const { summary } = runCli({ needs: needsOf(onlyBackend()), bucket: 'backend', shadow: wouldSelect('backend', 'frontend') });
+  assert.match(summary, /^- shadow: no would-be verdict, frontend did not finish$/m);
+});
+
 for (const [name, shadow] of [['missing', undefined], ['empty', ''], ['unreadable', '{'], ['of_another_shape', '{"mode":"selective"}']]) {
   test(`A_shadow_selection_that_is_${name}_changes_nothing`, () => {
     const { status, summary } = runCli({ needs: needsOf(allSuccess()), bucket: 'full', shadow });

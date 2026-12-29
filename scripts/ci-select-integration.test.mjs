@@ -21,13 +21,13 @@ for (const file of ['src/CameraCatalog/Domain/New.cs', 'src/CameraCatalog/Api/Ne
     const integration = selected([file]);
     assert.equal(integration.scope, 'contexts');
     assert.deepEqual(integration.contexts, ['CameraCatalog']);
-    assert.deepEqual(integration.matrix, { slice: [{ name: 'CameraCatalog', key: 'contexts', contexts: 'CameraCatalog' }] });
+    assert.deepEqual(integration.matrix, { slice: [{ name: 'CameraCatalog', key: 'contexts', contexts: 'CameraCatalog ServiceDefaults' }] });
   });
 }
 
 test('Two_contexts_still_share_one_job', () => {
   const integration = selected(['src/Identity/Domain/New.cs', 'src/Automation/Domain/New.cs']);
-  assert.deepEqual(integration.matrix.slice, [{ name: 'Automation Identity', key: 'contexts', contexts: 'Automation Identity' }]);
+  assert.deepEqual(integration.matrix.slice, [{ name: 'Automation Identity', key: 'contexts', contexts: 'Automation Identity ServiceDefaults' }]);
 });
 
 test('Three_contexts_are_the_whole_suite', () => {
@@ -84,6 +84,7 @@ test('A_folder_nobody_knows_is_reported', () => {
 for (const [name, file, namespace] of [
   ['A_context_test_in_another_namespace', 'tests/Integration.Tests/Identity/X.cs', 'SmartSentinelEye.Integration.Tests.Fixtures'],
   ['A_namespace_that_only_begins_like_the_context', 'tests/Integration.Tests/Identity/X.cs', 'SmartSentinelEye.Integration.Tests.IdentityExtras'],
+  ['A_shared_test_in_another_namespace', 'tests/Integration.Tests/ServiceDefaults/X.cs', 'SmartSentinelEye.Integration.Tests.Fixtures'],
   ['A_test_elsewhere_in_a_context_namespace', 'tests/Integration.Tests/Fixtures/X.cs', 'SmartSentinelEye.Integration.Tests.Identity'],
   ['A_context_test_without_a_namespace', 'tests/Integration.Tests/Identity/X.cs', undefined],
 ]) {

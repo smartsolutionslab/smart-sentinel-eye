@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { changed, git, miniatureTree, write } from './ci-select-test-tree.mjs';
 import { openRevision } from './ci-select-revision.mjs';
 import { describeDiff } from './ci-select.mjs';
-import { reachesOldFullBucket, selectE2e, selectFrontend, workspacePackages } from './ci-select-frontend.mjs';
+import { outsideReaders, reachesOldFullBucket, selectE2e, selectFrontend, workspacePackages } from './ci-select-frontend.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const diffOf = (change, files) => describeDiff(changed(change, files));
@@ -76,6 +76,47 @@ test('The_five_packages_of_this_repository_are_read_with_their_dependencies', ()
   assert.equal(packages.size, 5);
   const shared = '@smart-sentinel-eye/shared';
   for (const [name, { dependencies }] of packages) assert.deepEqual(dependencies, name === shared ? [] : [shared], name);
+});
+
+// ---- tests that read files outside their package ----
+
+const readerTest = (body) => ({ ...threeApps(), 'apps/shared/src/api/reader.test.ts': body });
+
+for (const [name, body] of [
+  ['one_segment_at_a_time', "path.resolve(here, '..', '..', '..', '..', 'src/Automation/Domain/Code.cs');"],
+  ['over_several_lines', "path.resolve(\n  here,\n  '..',\n  '..',\n  '..',\n  '..',\n  'src/Automation/Domain/Code.cs',\n);"],
+  ['in_one_string', "new URL('../../../../src/Automation/Domain/Code.cs', import.meta.url);"],
+]) {
+  test(`A_backend_file_a_frontend_test_reads_${name}_selects_its_package`, () => {
+    const { packages } = frontend(['src/Automation/Domain/New.cs'], readerTest(body));
+    assert.deepEqual(packages, ['@x/shared']);
+    assert.equal(frontend(['src/Identity/Domain/New.cs'], readerTest(body)).scope, 'none');
+  });
+}
+
+test('A_test_that_scans_every_app_runs_when_any_app_changes', () => {
+  const { packages } = frontend(['apps/kiosk-web/src/new.ts'], readerTest("const appsRoot = path.resolve(here, '..', '..', '..');"));
+  assert.deepEqual(packages, ['@x/kiosk-web', '@x/shared']);
+});
+
+test('A_test_that_walks_to_the_root_and_names_nothing_runs_every_time', () => {
+  assert.deepEqual(frontend(['CLAUDE.md'], readerTest("const root = path.resolve(here, '..', '..', '..', '..');")).packages, ['@x/shared']);
+});
+
+test('A_test_that_stays_in_its_package_reads_nothing_outside', () => {
+  assert.equal(frontend(['src/Automation/Domain/New.cs'], readerTest("import '../../test/x'; 'src/Automation';")).scope, 'none');
+});
+
+test('The_frontend_tests_of_this_repository_that_read_outside_their_package_are_these', () => {
+  assert.deepEqual(
+    outsideReaders(openRevision(repositoryRoot, 'HEAD')).map(({ file, reads }) => `${file}: ${reads.join(', ')}`).sort(),
+    [
+      'apps/shared/src/api/overlays.colourCap.test.ts: src/OverlayDesigner/',
+      'apps/shared/src/api/overlays.schema.test.ts: src/OverlayDesigner/',
+      'apps/shared/src/ui/composites/textLegibility.test.ts: tests/OverlayDesigner.Domain.Tests/',
+      'apps/shared/src/ui/fonts/fonts.test.ts: apps/',
+    ],
+  );
 });
 
 // ---- e2e ----

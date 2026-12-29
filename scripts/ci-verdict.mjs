@@ -58,15 +58,19 @@ export function renderSummary({ red, mode, notSelected, failures }) {
 }
 
 // What the selector would have run, beside what happened. It never changes the verdict.
-function renderShadow({ mode, reason, jobs }, { failures }) {
+function renderShadow({ mode, reason, jobs, partial = {} }, { failures }, needs) {
   const failed = failures.filter((entry) => entry.reason === 'failure').map((entry) => entry.job);
-  const unfinished = failures.filter((entry) => entry.reason !== 'failure' && jobs.includes(entry.job)).map((entry) => entry.job);
+  const unfinished = jobs.filter((job) => !failed.includes(job) && needs?.[job]?.result !== 'success');
+  const unclear = failed.filter((job) => job in partial);
   const missed = failed.filter((job) => !jobs.includes(job));
-  let verdict = 'would be green';
+  let verdict = missed.length > 0 ? undefined : 'would be green';
   if (unfinished.length > 0) verdict = `no would-be verdict, ${unfinished.join(', ')} did not finish`;
-  if (failed.some((job) => jobs.includes(job))) verdict = 'would be red';
+  if (unclear.length > 0) verdict = undefined;
+  if (failed.some((job) => jobs.includes(job) && !(job in partial))) verdict = 'would be red';
 
-  const lines = [`${mode} (${reason}), would run ${jobs.join(', ')}`, verdict];
+  const lines = [`${mode} (${reason}), would run ${jobs.join(', ')}`];
+  if (verdict) lines.push(verdict);
+  for (const job of unclear) lines.push(`${job} would run only ${partial[job]}: check by hand whether the failure lies in it`);
   if (missed.length > 0) lines.push(`would have missed ${missed.join(', ')}`);
   return `\nThe selector runs in shadow and decides nothing:\n\n${lines.map((line) => `- shadow: ${line}\n`).join('')}`;
 }
@@ -80,13 +84,14 @@ function readJson(raw) {
 }
 
 function main() {
+  const needs = readJson(process.env.NEEDS_JSON);
   const decision = decide({
     bucket: process.env.BUCKET,
-    needs: readJson(process.env.NEEDS_JSON),
+    needs,
     failedJobs: (process.env.FAILED_JOBS ?? '').split(',').map((job) => job.trim()).filter(Boolean),
   });
   const shadow = readJson(process.env.SHADOW_JSON);
-  const summary = renderSummary(decision) + (Array.isArray(shadow?.jobs) ? renderShadow(shadow, decision) : '');
+  const summary = renderSummary(decision) + (Array.isArray(shadow?.jobs) ? renderShadow(shadow, decision, needs) : '');
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   else process.stdout.write(summary);
   const notSelected = decision.notSelected.map((entry) => entry.job).join(',') || 'none';
