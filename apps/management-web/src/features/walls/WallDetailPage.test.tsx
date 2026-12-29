@@ -279,3 +279,39 @@ describe('WallDetailPage — live updates', () => {
     expect(screen.getByText('Fab: munich')).toBeInTheDocument();
   });
 });
+
+describe('WallDetailPage — what a scene switch sends', () => {
+  beforeEach(() => {
+    switchState = { isLoading: false };
+    switchMock.mockClear();
+    getWallMock.mockReset();
+    getWallMock.mockReturnValue({
+      data: wall({ version: 4 }),
+      isLoading: false,
+      error: undefined,
+      refetch: refetchMock,
+    });
+  });
+
+  it('asks for the next scene without naming a layout', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /^next/i }));
+
+    expect(switchMock).toHaveBeenCalledExactlyOnceWith({ wallIdentifier: 'wall-1', version: 4, target: 'next' });
+  });
+
+  it('asks for the shown scene by its layout', () => {
+    renderPage();
+
+    const [, second] = screen.getAllByRole('button', { name: 'Show' });
+    fireEvent.click(second!);
+
+    expect(switchMock).toHaveBeenCalledExactlyOnceWith({
+      wallIdentifier: 'wall-1',
+      version: 4,
+      target: 'layout',
+      layout: 'b',
+    });
+  });
+});
