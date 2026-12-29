@@ -19,7 +19,7 @@ import { useDiscardQuestion } from '../../app/useDiscardQuestion';
 import { useStoredDraft } from '../useStoredDraft';
 import { GridDesigner } from './GridDesigner';
 import { NotADraftNotice } from '../NotADraftNotice';
-import { isSameTiling } from './gridDesignerModel';
+import { isSameTiling, resetCameraDependents } from './gridDesignerModel';
 import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
@@ -135,8 +135,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     form.getValues('cells').forEach((cell, index) => {
       if (!isOfAnotherFab(knownCameras.get(cell.cameraIdentifier), fab)) return;
       form.setValue(`cells.${index}.cameraIdentifier`, '');
-      form.setValue(`cells.${index}.rowSpan`, 1);
-      form.setValue(`cells.${index}.colSpan`, 1);
+      resetCameraDependents(form.setValue, index);
     });
   };
 
