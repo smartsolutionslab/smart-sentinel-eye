@@ -45,8 +45,6 @@ const GLOBAL_FILES = new Set([
   'eslint.config.mjs',
   'eslint.frontend-imports.mjs',
   'eslint.settle-rule.mjs',
-  '.prettierrc.json',
-  '.prettierignore',
 ]);
 const GLOBAL_ROOTS = ['build/guards/', '.github/workflows/', '.github/actions/'];
 
@@ -74,8 +72,11 @@ export function workflowScripts(revision) {
   return found;
 }
 
+// In any folder: it changes how files must look that the diff does not name.
+const PRETTIER_CONFIG = /^(\.prettier(rc|ignore)|prettier\.config\.)/;
+
 const isGlobal = (file, scripts) =>
-  GLOBAL_NAMES.has(path.posix.basename(file)) || GLOBAL_FILES.has(file) || startsWithAny(file, GLOBAL_ROOTS) || scripts.has(file);
+  PRETTIER_CONFIG.test(path.posix.basename(file)) || GLOBAL_NAMES.has(path.posix.basename(file)) || GLOBAL_FILES.has(file) || startsWithAny(file, GLOBAL_ROOTS) || scripts.has(file);
 
 function projectOwners(file, revisions) {
   if (!/^(src|tests)\//.test(file)) return [];

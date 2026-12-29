@@ -33,6 +33,12 @@ test('A_pull_request_into_main_is_full', () => {
   expectFull(select({ ...changed([adr]), baseRef: 'main' }), /into main/);
 });
 
+for (const file of ['apps/kiosk-web/.prettierrc.json', 'e2e/prettier.config.mjs', 'apps/shared/.prettierignore']) {
+  test(`${file}_is_full_because_it_changes_what_other_files_must_look_like`, () => {
+    expectFull(select(changed([file])), /is read by every job/);
+  });
+}
+
 for (const headRef of ['hotfix/broken-login', 'release/1.2.0']) {
   test(`A_pull_request_from_${headRef}_is_full_because_the_same_commit_goes_to_main`, () => {
     expectFull(select({ ...changed([adr]), headRef }), /also go to main/);

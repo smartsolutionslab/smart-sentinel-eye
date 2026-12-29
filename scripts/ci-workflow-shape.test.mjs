@@ -880,11 +880,16 @@ function computesTheSameSelectionAgain(text, job, before) {
   if (fieldOf(step, 'continue-on-error') || fieldOf(step, 'if')) problems.push('the selection step must be required');
   if (!/^ {10}fetch-depth: 0$/m.test(jobBlock(text, job))) problems.push(`${job} needs the full history`);
   const steps = stepsOf(text, job);
-  if (!(steps.findIndex((candidate) => candidate.text === step.text) < stepIndex(steps, before))) problems.push(`the selection must come before ${before}`);
+  const selected = steps.findIndex((candidate) => candidate.text === step.text);
+  if (!(selected < stepIndex(steps, before))) problems.push(`the selection must come before ${before}`);
+  problems.push(...steps.slice(0, selected).filter((earlier) => fieldOf(earlier, 'if').includes('env.')).map((earlier) => `${earlier.name} reads the selection before it is made`));
   return problems;
 }
 
 const selectionChecks = {
+  // A step or job that may fail without failing would let the verdict read green.
+  noGatedJobContinuesOnError: (text) => testJobs.filter((job) => /^\s+continue-on-error:/m.test(jobBlock(text, job))).map((job) => `${job} must not continue on error`),
+
   theClassifierIsGone(text) {
     return /classify-ci-diff|outputs\.bucket|steps\.classify|legacy_full/.test(text) ? ['ci.yml must not mention the classifier, its bucket or legacy_full'] : [];
   },
@@ -955,6 +960,7 @@ const selectionChecks = {
 };
 
 const selectionMutations = {
+  noGatedJobContinuesOnError: (text) => text.replace('      - name: Test the selected packages\n', '      - name: Test the selected packages\n        continue-on-error: true\n'),
   theClassifierIsGone: (text) => `${text}\n# scripts/classify-ci-diff.sh\n`,
   theSelectorDecides: (text) => text.replace('--mode auto', '--mode shadow'),
   theChangesJobHandsOverOnlySmallOutputs: (text) => text.replace('      mode: ', '      selection: ${{ steps.select.outputs.selection }}\n      mode: '),
@@ -1016,11 +1022,11 @@ test('the_verdict_expects_exactly_the_jobs_ci_yml_starts', () => {
 // The slice steps are run as written, against a dotnet that records what it was asked.
 const bodyOf = (step) => /^ {8}run: \|\n((?:(?: {10}.*)?\n)+)/m.exec(`${step?.text ?? ''}\n`)?.[1].replace(/^ {10}/gm, '') ?? '';
 
-function runStep(job, name, env, { listing = '', tool = 'dotnet' } = {}) {
+function runStep(job, name, env, { listing = '', tool = 'dotnet', exit = 0 } = {}) {
   const directory = mkdtempSync(path.join(tmpdir(), 'ci-step-'));
   const calls = path.join(directory, 'calls');
   writeFileSync(path.join(directory, 'listing'), listing);
-  writeFileSync(path.join(directory, tool), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${calls}'\ncat '${path.join(directory, 'listing')}'\nprintf '%s' "$INTEGRATION_REQUEST_LOG" > '${path.join(directory, 'log-name')}'\nif [ -n "$INTEGRATION_REQUEST_LOG" ]; then mkdir -p "$(dirname "$INTEGRATION_REQUEST_LOG")" && echo x > "$INTEGRATION_REQUEST_LOG"; fi\n`);
+  writeFileSync(path.join(directory, tool), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${calls}'\ncat '${path.join(directory, 'listing')}'\nprintf '%s' "$INTEGRATION_REQUEST_LOG" > '${path.join(directory, 'log-name')}'\nif [ -n "$INTEGRATION_REQUEST_LOG" ]; then mkdir -p "$(dirname "$INTEGRATION_REQUEST_LOG")" && echo x > "$INTEGRATION_REQUEST_LOG"; fi\nexit ${exit}\n`);
   chmodSync(path.join(directory, tool), 0o755);
   mkdirSync(path.join(directory, 'tests/Integration.Tests/ci-shards'), { recursive: true });
   writeFileSync(path.join(directory, 'tests/Integration.Tests/ci-shards/shard-2.filter'), 'FullyQualifiedName~Two');
@@ -1085,6 +1091,14 @@ for (const [name, script] of [['Lint the selected packages', 'lint'], ['Typechec
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(run.args, ['-r', '--workspace-concurrency=1', '--fail-if-no-match', '--filter', '@x/kiosk-web', '--filter', '@x/shared', script]);
     assert.equal(fieldOf(stepNamed(workflow, 'frontend', name), 'if'), "env.FRONTEND_SCOPE == 'selected' && env.FRONTEND_FILTERS != 'none'");
+  });
+}
+
+for (const name of ['Format check of the changed files', 'Lint the selected packages', 'Typecheck the selected packages', 'Test the selected packages', 'Lint and typecheck the e2e files']) {
+  test(`${name.replaceAll(' ', '_')}_fails_when_its_tool_fails`, () => {
+    const list = path.join(mkdtempSync(path.join(tmpdir(), 'ci-prettier-')), 'files');
+    writeFileSync(list, 'apps/a.ts\0');
+    assert.notEqual(runStep('frontend', name, { ...SELECTED, PRETTIER_FILES: list }, { tool: 'pnpm', exit: 1 }).status, 0);
   });
 }
 
