@@ -424,12 +424,12 @@ T042 to T048 in sequence.
 
   **Expected red:** neither the shadow step nor the would-be verdict exists.
 - [x] **T045 [US2] (infra-engineer)** The `ci.yml` wiring, and the shadow output of `ci-verdict.mjs`. **Pair R15.**
-- [ ] **T046 [US2] (infra-engineer)** Phase 5.
+- [x] **T046 [US2] (infra-engineer)** Phase 5.
   - PR 3's own run shows the shadow selection and a green cross-check, and the classifier still decides.
   - Replay the 200-PR sample (F2) with `--paths-from`: median and mean jobs, the e2e rate, and the integration rates.
   - Write the results into `verification.md`, labelled as estimates.
-- [ ] **T047 [US2] (infra-reviewer, then orchestrator)** Phase 6, then Phase 7 for PR 3.
-- [ ] **T048 [US2] (infra-engineer)** **The shadow window, at least 20 PR runs after PR 3 merges.**
+- [x] **T047 [US2] (infra-reviewer, then orchestrator)** Phase 6, then Phase 7 for PR 3.
+- [x] **T048 [US2] (infra-engineer)** **The shadow window, at least 20 PR runs after PR 3 merges.**
   - For each run, tabulate: the PR, its would-be selection, the job classes that failed, and whether each failure lies inside the
     selection. The gate is **zero exceptions**. Any exception becomes an issue, and is fixed before T049.
   - Also take SC-008's baseline: `ci-run-metrics.mjs` over the last 20 PR runs, giving median jobs and median wall-clock.
