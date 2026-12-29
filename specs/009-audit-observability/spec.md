@@ -42,8 +42,8 @@ management-web Audit page, type **"adm@munich.test"** into the
 actor filter and **"rule"** into the event-kind filter, set the
 date range to "last 7 days", and hit search.
 
-Management-web calls
-`GET /audit?actor=adm@munich.test&eventKind=Rule*&since=2026-05-22T00:00:00Z`.
+Management-web asks Identity who that is (FR-007a), then calls
+`GET /audit?actor=91d3…&eventKind=Rule*&since=2026-05-22T00:00:00Z`.
 AuditObservability:
 
 1. Verifies the JWT scope (`sse.audit.read`) at the edge.
@@ -210,7 +210,7 @@ bus.
   | `resource_kind`       | `text`                      | `"rule"`, `"overlay"`, `"camera"`, … pulled from a V1-to-resource map |
   | `resource_identifier` | `text`                      | Aggregate identifier from the V1 (Guid as string OR business name) |
   | `actor_identifier`    | `uuid`                      | JWT `sub` propagated by the originating context in the V1 payload |
-  | `actor_username`      | `text`                      | Cached `preferred_username` at write time; nullable for system actors |
+  | `actor_username`      | `text`                      | Not written: always `null`. See FR-007a |
   | `event_identifier`    | `uuid`                      | Globally-unique idempotency key — `UNIQUE` index |
   | `payload`             | `jsonb`                     | Verbatim V1 body for forensic replay |
   | `payload_size_bytes`  | `integer`                   | For storage analytics |
@@ -230,7 +230,24 @@ bus.
   caller's `sub` per existing convention). When the V1 carries
   no actor (e.g. system-emitted `AuditChunkArchivedV1` itself,
   background reconcilers), the row records `actor_identifier =
-  NULL_GUID` + `actor_username = "system"`.
+  NULL_GUID`, and the read API marks it `actorIsSystem`.
+- **FR-007a** (amended 2026-12-29, accepted by the owner) The trail
+  stores who acted by identifier only. The username is personal data,
+  the trail is exported to an archive that is kept indefinitely
+  (ADR-0207), and no V1 or access token carries it. The console looks
+  names up in Identity when it shows or searches the trail:
+  - `GET /users/names?identifier=…` (repeatable, at most 100) returns
+    the names behind the identifiers. Unknown ones are left out, and
+    the console then shows the identifier, as it does when Keycloak
+    cannot be asked.
+  - `GET /users?username=…` finds the one user with exactly that
+    username, whatever its case. The console searches the trail with
+    the identifier it returns, and says so when nobody has the name.
+  - Both require `sse.audit.read` and are not bounded to the caller's
+    fabs: somebody who acted in one may belong to another by now.
+  - The name shown is the current one. **A user who leaves must be
+    disabled in Keycloak, not deleted**; the rows of a deleted user can
+    no longer be put to a name.
 
 ### Read API
 
@@ -239,6 +256,8 @@ bus.
   `[1, 200]`; default 50. The response carries a `nextCursor`
   field — opaque base64-encoded `(occurred_at, audit_id)` tuple
   so pagination is stable under concurrent inserts.
+  `actorUsername` compares with the stored column, so it matches
+  nothing (FR-007a); search by `actor`.
 - **FR-009** `GET /audit/{resourceKind}/{resourceIdentifier}?fabId=…&since=…&until=…&pageSize=…&cursor=…`
   is the per-resource timeline. Same pagination shape.
   `resourceKind` matches the v1 vocabulary

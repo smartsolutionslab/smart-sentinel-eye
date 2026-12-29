@@ -155,7 +155,7 @@ ORDER BY range_start ASC;
 SELECT hypertable_size('audit_events');
 
 -- Most-recent rows.
-SELECT occurred_at, event_kind, fab_id, actor_username
+SELECT occurred_at, event_kind, fab_id, actor_identifier
 FROM audit_events
 ORDER BY occurred_at DESC
 LIMIT 20;

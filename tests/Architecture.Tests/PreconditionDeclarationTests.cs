@@ -194,7 +194,7 @@ public class PreconditionDeclarationTests
     /// EventSourcesEndpoints.cs, independently, from the same 14 baseline:
     /// 15 -&gt; 16.
     /// </summary>
-    private const int EndpointFileCount = 16;
+    private const int EndpointFileCount = 17;
 
     private static readonly Regex MappingCall = new(
         @"\.Map(?<verb>Get|Post|Put|Patch|Delete)\s*\(",
@@ -617,7 +617,7 @@ public class PreconditionDeclarationTests
     /// nothing about a file it is never given.
     /// </summary>
     [Fact]
-    public void The_endpoint_file_glob_still_finds_sixteen_files()
+    public void The_endpoint_file_glob_still_finds_seventeen_files()
     {
         var files = TheSurface.Value.EndpointSources;
 

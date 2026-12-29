@@ -35,7 +35,7 @@ namespace SmartSentinelEye.Identity.Infrastructure.KeycloakAdmin;
 public sealed partial class HttpKeycloakAdminClient(
     HttpClient httpClient,
     IOptions<KeycloakAdminOptions> options,
-    ILogger<HttpKeycloakAdminClient> logger) : IKeycloakAdminClient
+    ILogger<HttpKeycloakAdminClient> logger) : IKeycloakAdminClient, IUsernameLookup
 {
     // WhenWritingNull, not WhenWritingDefault. The wider condition dropped every
     // property equal to its type's default — so every `false` — and an omitted

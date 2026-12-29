@@ -218,7 +218,16 @@ public static class IdentityInfrastructureModule
             .AddScoped<ListWebhookClientsQueryHandler>()
             .AddScoped<
                 IQueryHandler<ListWebhookClientsQuery, Result<IReadOnlyList<RegisteredClientSummaryDto>, ListClientsError>>,
-                ListWebhookClientsQueryHandler>();
+                ListWebhookClientsQueryHandler>()
+            .AddScoped<IUsernameLookup>(services => services.GetRequiredService<HttpKeycloakAdminClient>())
+            .AddScoped<GetUsernamesQueryHandler>()
+            .AddScoped<
+                IQueryHandler<GetUsernamesQuery, Result<IReadOnlyList<UsernameDto>, UsernameLookupError>>,
+                GetUsernamesQueryHandler>()
+            .AddScoped<FindUserQueryHandler>()
+            .AddScoped<
+                IQueryHandler<FindUserQuery, Result<IReadOnlyList<UsernameDto>, UsernameLookupError>>,
+                FindUserQueryHandler>();
     }
 
     private static void AddRevocationSource(IServiceCollection services)

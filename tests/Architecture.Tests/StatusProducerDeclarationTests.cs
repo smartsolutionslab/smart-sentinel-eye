@@ -112,7 +112,7 @@ public class StatusProducerDeclarationTests
     /// 69 -&gt; 70. Spec 438 (#3016) added GET /cameras/{camera}/address to the
     /// existing CameraEndpoints.cs: 70 -&gt; 71.
     /// </summary>
-    private const int RouteHandlerMappingCount = 71;
+    private const int RouteHandlerMappingCount = 73;
 
     /// <summary>
     /// Every file under <c>src/*/Api</c> whose name ends <c>Endpoints.cs</c>.
@@ -121,7 +121,7 @@ public class StatusProducerDeclarationTests
     /// EventSourcesEndpoints.cs, independently, from the same 14 baseline:
     /// 15 -&gt; 16.
     /// </summary>
-    private const int EndpointFileCount = 16;
+    private const int EndpointFileCount = 17;
 
     /// <summary>Where the exception handlers this census classifies are registered.</summary>
     private const string RegistrationSource = "src/ServiceDefaults/AuthenticationDefaults.cs";
