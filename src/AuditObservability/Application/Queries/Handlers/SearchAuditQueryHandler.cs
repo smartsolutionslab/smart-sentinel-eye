@@ -154,9 +154,12 @@ public sealed class SearchAuditQueryHandler(IAuditEventQuerySource events)
             // Strict 'less than' for descending order; tuple compare
             // breaks ties on AuditIdentifier so concurrent inserts
             // sharing the same OccurredAt don't shift the window.
+            // The leading '<=' changes no result: an OR alone is only a filter, and each page would read
+            // everything before the cursor again.
             source = source.Where(auditEvent =>
-                auditEvent.OccurredAt < c.OccurredAt ||
-                (auditEvent.OccurredAt == c.OccurredAt && ((Guid)auditEvent.Id).CompareTo(c.AuditIdentifier) < 0));
+                auditEvent.OccurredAt <= c.OccurredAt &&
+                (auditEvent.OccurredAt < c.OccurredAt ||
+                    (auditEvent.OccurredAt == c.OccurredAt && ((Guid)auditEvent.Id).CompareTo(c.AuditIdentifier) < 0)));
         }
 
         return source;
