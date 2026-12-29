@@ -48,6 +48,10 @@ export function CameraFilterField({
           placeholder="Part of a name, anywhere in it"
           value={cameraFilter}
           onChange={(event) => setCameraFilter(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter would submit the form around it and save the unfinished layout.
+            if (event.key === 'Enter') event.preventDefault();
+          }}
           aria-describedby={cameraFilterStatusId}
         />
       </FormField>
