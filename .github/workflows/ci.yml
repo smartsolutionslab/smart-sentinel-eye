@@ -51,8 +51,8 @@ jobs:
       integration: ${{ steps.select.outputs.integration }}
       integration_matrix: ${{ steps.select.outputs.integration_matrix }}
       integration_partition_guard: ${{ steps.select.outputs.integration_partition_guard }}
-      # Frontend and e2e are not selected yet: they run for every diff outside the documentation roots.
-      legacy_full: ${{ steps.select.outputs.legacy_full }}
+      frontend: ${{ steps.select.outputs.frontend }}
+      e2e: ${{ steps.select.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -258,11 +258,12 @@ jobs:
     needs: [changes]
     permissions:
       contents: read
-    if: needs.changes.outputs.legacy_full == 'true'
+    if: needs.changes.outputs.frontend != 'none'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up pnpm
@@ -280,20 +281,41 @@ jobs:
         timeout-minutes: 4
         run: pnpm install --frozen-lockfile
 
+      # Computed again, as in `backend`.
+      - name: Select the packages to check
+        timeout-minutes: 2
+        env:
+          SELECT_MODE: ${{ needs.changes.outputs.mode == 'selective' && 'auto' || 'full' }}
+          BASE_SHA: ${{ needs.changes.outputs.base }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MERGED_SHA: ${{ github.sha }}
+        run: |
+          node scripts/ci-select.mjs --mode "$SELECT_MODE" --event "$EVENT_NAME" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" \
+            --base "$BASE_SHA" --head "$HEAD_SHA" --merged "$MERGED_SHA" \
+            --filters "$RUNNER_TEMP/selection" --github-env "$GITHUB_ENV"
+
       # The repo has declared a Prettier convention since it had a frontend —
       # .prettierrc.json, .prettierignore, and eslint-config-prettier in all
       # three packages so ESLint defers formatting to it. Nothing ran it, so 47
       # files had drifted out of it unnoticed (#1910). Enforced here rather than
       # left to the next person to rediscover.
+      #
+      # The root scripts below are the whole job; only a selection narrower than every package leaves them out.
       - name: Format check
+        if: env.FRONTEND_SCOPE != 'selected'
         timeout-minutes: 4
         run: pnpm format:check
 
       - name: Lint
+        if: env.FRONTEND_SCOPE != 'selected'
         timeout-minutes: 4
         run: pnpm lint
 
       - name: Typecheck
+        if: env.FRONTEND_SCOPE != 'selected'
         timeout-minutes: 4
         run: pnpm typecheck
 
@@ -306,8 +328,42 @@ jobs:
       # (spec 216 §R2 materialised). This is a resource decision, not a
       # performance one — do not revert it to shave wall-clock time.
       - name: Test
+        if: env.FRONTEND_SCOPE != 'selected'
         timeout-minutes: 13
         run: pnpm test
+
+      - name: Format check of the changed files
+        if: env.FRONTEND_SCOPE == 'selected' && env.PRETTIER_FILES != 'none'
+        timeout-minutes: 4
+        run: |
+          xargs -0 -a "$PRETTIER_FILES" pnpm exec prettier --check
+
+      - name: Lint the selected packages
+        if: env.FRONTEND_SCOPE == 'selected' && env.FRONTEND_FILTERS != 'none'
+        timeout-minutes: 4
+        run: |
+          # Unquoted: the selector writes plain package names, each behind its --filter.
+          pnpm -r --workspace-concurrency=1 --fail-if-no-match $FRONTEND_FILTERS lint
+
+      - name: Typecheck the selected packages
+        if: env.FRONTEND_SCOPE == 'selected' && env.FRONTEND_FILTERS != 'none'
+        timeout-minutes: 4
+        run: |
+          pnpm -r --workspace-concurrency=1 --fail-if-no-match $FRONTEND_FILTERS typecheck
+
+      - name: Test the selected packages
+        if: env.FRONTEND_SCOPE == 'selected' && env.FRONTEND_FILTERS != 'none'
+        timeout-minutes: 13
+        run: |
+          # One at a time, for the reason given at `Test` above.
+          pnpm -r --workspace-concurrency=1 --fail-if-no-match $FRONTEND_FILTERS test
+
+      - name: Lint and typecheck the e2e files
+        if: env.FRONTEND_SCOPE == 'selected' && env.E2E_LINT != 'false'
+        timeout-minutes: 4
+        run: |
+          pnpm lint:e2e
+          pnpm typecheck:e2e
 
   # Spec 218: sharded 4 ways. Modeled from fixed-cost math
   # (specs/218-ci-shard-slow-jobs/plan.md §3: ~132s AspireFixture boot,
@@ -685,7 +741,7 @@ jobs:
     needs: [changes]
     permissions:
       contents: read
-    if: needs.changes.outputs.legacy_full == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     # Boots the full Aspire stack in RUN mode (web apps + gateway + Keycloak)
     # and drives the browser through it (ADR-0108). Gated on the cheap jobs so a
     # branch that already fails lint/units doesn't burn the boot budget.
@@ -906,7 +962,7 @@ jobs:
     permissions:
       contents: read
     # --list only, no build (see above) -- it runs exactly when the shards do.
-    if: needs.changes.outputs.legacy_full == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -1137,7 +1193,7 @@ jobs:
     name: render leg gate (composite + render, section IV) — report-only
     runs-on: ubuntu-latest
     needs: [e2e-shards, changes]
-    if: always() && needs.changes.outputs.legacy_full == 'true'
+    if: always() && needs.changes.outputs.e2e == 'true'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4

@@ -392,7 +392,7 @@ test('A_reference_only_MSBuild_knows_fails_and_names_the_project', () => {
 
 // ---- the composed selection ----
 
-const outputNames = ['mode', 'reason', 'selection', 'base', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e', 'legacy_full'];
+const outputNames = ['mode', 'reason', 'selection', 'base', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e'];
 
 test('A_full_run_expects_every_job', () => {
   const { outputs } = runCli({ ...changed([adr]), event: 'push' });
@@ -402,7 +402,6 @@ test('A_full_run_expects_every_job', () => {
   assert.equal(JSON.parse(outputs.integration_matrix).slice.length, 4);
   assert.equal(outputs.integration_partition_guard, 'true');
   assert.equal(outputs.e2e, 'true');
-  assert.equal(outputs.legacy_full, 'true');
 });
 
 test('The_first_outputs_already_describe_a_complete_full_run', () => {
@@ -423,7 +422,6 @@ test('A_selective_run_hands_every_job_its_part', () => {
   assert.deepEqual(JSON.parse(outputs.integration_matrix), { slice: [{ name: 'Automation', key: 'contexts', contexts: 'Automation ApiGateway Fixtures Messaging ServiceDefaults' }] });
   assert.equal(outputs.integration_partition_guard, 'false');
   assert.equal(outputs.e2e, 'false');
-  assert.equal(outputs.legacy_full, 'true');
 });
 
 test('The_summary_says_what_runs_and_why', () => {
@@ -454,6 +452,8 @@ function handOver(diff, args = []) {
   return { variables, stdout: result.stdout, directory: path.join(directory, 'selection') };
 }
 
+const NO_FRONTEND = { FRONTEND_SCOPE: 'none', FRONTEND_FILTERS: 'none', E2E_LINT: 'false', PRETTIER_FILES: 'none' };
+
 test('A_selective_run_hands_backend_filters_and_a_selection_outside_the_checkout', () => {
   const { variables, directory } = handOver(changed(['src/Automation/Domain/New.cs']));
   assert.deepEqual(variables, {
@@ -461,10 +461,24 @@ test('A_selective_run_hands_backend_filters_and_a_selection_outside_the_checkout
     FORMAT_TARGET: path.join(directory, 'format.slnf'),
     FIXTURE_LOGIC: 'true',
     COVERAGE_SELECTION: path.join(directory, 'selection.json'),
+    ...NO_FRONTEND,
   });
   assert.ok(JSON.parse(readFileSync(variables.BUILD_TARGET, 'utf8')).solution.projects.includes(projectPath('Architecture.Tests')));
   assert.deepEqual(JSON.parse(readFileSync(variables.FORMAT_TARGET, 'utf8')).solution.projects, [projectPath('Automation.Domain')]);
   assert.ok(JSON.parse(readFileSync(variables.COVERAGE_SELECTION, 'utf8')).dotnet.testProjects.includes(projectPath('Automation.Domain.Tests')));
+});
+
+test('A_selective_run_hands_frontend_its_packages_and_the_changed_files', () => {
+  const { variables, directory } = handOver(changed(['apps/kiosk-web/src/new.ts', 'e2e/new.spec.ts']));
+  assert.equal(variables.FRONTEND_SCOPE, 'selected');
+  assert.equal(variables.FRONTEND_FILTERS, '--filter @x/kiosk-web');
+  assert.equal(variables.E2E_LINT, 'true');
+  assert.equal(variables.PRETTIER_FILES, path.join(directory, 'prettier-files'));
+  assert.equal(readFileSync(variables.PRETTIER_FILES, 'utf8'), 'apps/kiosk-web/src/new.ts\0e2e/new.spec.ts\0');
+});
+
+test('A_selective_run_of_every_package_asks_for_the_whole_frontend_job', () => {
+  assert.equal(handOver(changed(['apps/shared/src/new.ts'])).variables.FRONTEND_SCOPE, 'all');
 });
 
 test('A_run_without_changed_code_has_nothing_to_format_and_no_fixture_logic', () => {
@@ -484,6 +498,8 @@ for (const [name, diff, args] of [
       FORMAT_TARGET: 'SmartSentinelEye.slnx',
       FIXTURE_LOGIC: 'true',
       COVERAGE_SELECTION: 'none',
+      ...NO_FRONTEND,
+      FRONTEND_SCOPE: 'all',
     });
   });
 }
@@ -512,7 +528,8 @@ for (const [name, ...files] of [
     const selection = select(changed(files));
     assert.equal(selection.mode, 'selective');
     assert.ok(selection.dotnet.testProjects.includes(projectPath('Architecture.Tests')));
-    assert.equal(selection.legacyFull, false);
+    assert.equal(selection.frontend.scope, 'none');
+    assert.equal(selection.e2e.run, false);
   });
 }
 
@@ -520,14 +537,14 @@ test('An_adr_plus_one_source_file_selects_that_project', () => {
   const selection = select(changed(['docs/adr/0160-x.md', 'src/Identity/Domain/New.cs']));
   assert.equal(selection.mode, 'selective');
   assert.ok(selection.dotnet.testProjects.includes(projectPath('Identity.Domain.Tests')));
-  assert.equal(selection.legacyFull, true);
 });
 
 for (const file of ['.specify/scripts/powershell/x.ps1', '.specify/templates/x.md', 'docs/deployment-frontend-env.md', 'docs/adrx.md']) {
-  test(`${file}_is_guards_only_but_keeps_frontend_and_e2e_running`, () => {
+  test(`${file}_is_guards_only`, () => {
     const selection = select(changed([file]));
     assert.deepEqual(selection.paths, [{ path: file, owner: { kind: 'guards' } }]);
-    assert.equal(selection.legacyFull, true);
+    assert.equal(selection.frontend.scope, 'none');
+    assert.equal(selection.e2e.run, false);
   });
 }
 

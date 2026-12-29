@@ -498,7 +498,7 @@ T042 to T048 in sequence.
 
 ## PR 5, US3 (P2) on: frontend and e2e selection
 
-- [ ] **T054 [US3] (test-writer)** Four changes:
+- [x] **T054 [US3] (test-writer)** Four changes:
   - **`scripts/lint-scope.test.mjs`:** assertion 3 is rewritten as plan §11 describes. The root-script steps' `if:` admits
     `frontend == 'all'`. The selector sets `all` on every full run. No selective step re-spells the apps filter. A selective lint of e2e
     files chains `lint:e2e`.
@@ -508,7 +508,7 @@ T042 to T048 in sequence.
   - **`ci-select-frontend.test.mjs`:** the `legacy_full` cases are removed.
 
   **Expected red:** `ci.yml` is still gated on `legacy_full`.
-- [ ] **T055 [US3] (infra-engineer)** `ci.yml`: the `frontend` steps for `all` and for `selected`, the e2e gating, and `render-leg-gate`.
+- [x] **T055 [US3] (infra-engineer)** `ci.yml`: the `frontend` steps for `all` and for `selected`, the e2e gating, and `render-leg-gate`.
   `legacy_full` is removed from `ci-select-frontend.mjs`. **Pair R17.**
 - [ ] **T056 [US3] (infra-engineer)** Phase 5, through throwaway PRs:
   - **C3** (SC-005);

@@ -346,7 +346,7 @@ const graphChecks = {
   theRenderLegGateIsReportOnlyAndRunsWithTheE2eShards(text) {
     const problems = [];
     if (jobField(text, 'render-leg-gate', 'needs') !== '[e2e-shards, changes]') problems.push(`render-leg-gate needs must be [e2e-shards, changes], got: ${jobField(text, 'render-leg-gate', 'needs')}`);
-    const condition = "always() && needs.changes.outputs.legacy_full == 'true'";
+    const condition = "always() && needs.changes.outputs.e2e == 'true'";
     if (jobField(text, 'render-leg-gate', 'if') !== condition) problems.push(`render-leg-gate if: must be ${condition}, got: ${jobField(text, 'render-leg-gate', 'if')}`);
     return problems;
   },
@@ -362,7 +362,7 @@ const graphChecks = {
 
 const graphStep = (job) => `  ${job}:
     needs: [changes]
-    if: needs.changes.outputs.legacy_full == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     permissions:
       contents: read
     steps:
@@ -378,7 +378,7 @@ const graphKnownGood = `jobs:
         run: echo changes
 ${testJobs.map((job) => graphStep(job)).join('')}  render-leg-gate:
     needs: [e2e-shards, changes]
-    if: always() && needs.changes.outputs.legacy_full == 'true'
+    if: always() && needs.changes.outputs.e2e == 'true'
     steps:
       - name: Report
         run: echo report
@@ -862,16 +862,31 @@ const missingArguments = (step, wanted) => wanted.filter((argument) => !step.run
 
 const conditions = {
   backend: '',
-  frontend: "needs.changes.outputs.legacy_full == 'true'",
+  frontend: "needs.changes.outputs.frontend != 'none'",
   'integration-shards': "needs.changes.outputs.integration != 'none'",
   'integration-shard-coverage': "needs.changes.outputs.integration_partition_guard == 'true'",
-  'e2e-shards': "needs.changes.outputs.legacy_full == 'true'",
-  'e2e-shard-coverage': "needs.changes.outputs.legacy_full == 'true'",
+  'e2e-shards': "needs.changes.outputs.e2e == 'true'",
+  'e2e-shard-coverage': "needs.changes.outputs.e2e == 'true'",
 };
+
+function computesTheSameSelectionAgain(text, job, before) {
+  const step = selectorStep(text, job);
+  if (!step) return [`${job} must run node scripts/ci-select.mjs`];
+  const env = stepEnv(step);
+  const problems = [...selectorEnv(step), ...missingArguments(step, [...selectorArguments, '--mode "$SELECT_MODE"', '--base "$BASE_SHA"', '--filters "$RUNNER_TEMP/selection"', '--github-env "$GITHUB_ENV"'])];
+  // A full run stays full, even where the second computation would have been narrower.
+  if (env.SELECT_MODE !== `\${{ ${onceSelective('mode')} == 'selective' && 'auto' || 'full' }}`) problems.push(`SELECT_MODE must turn everything but selective into full, got ${env.SELECT_MODE}`);
+  if (env.BASE_SHA !== `\${{ ${onceSelective('base')} }}`) problems.push(`BASE_SHA must be the base changes selected against, got ${env.BASE_SHA}`);
+  if (fieldOf(step, 'continue-on-error') || fieldOf(step, 'if')) problems.push('the selection step must be required');
+  if (!/^ {10}fetch-depth: 0$/m.test(jobBlock(text, job))) problems.push(`${job} needs the full history`);
+  const steps = stepsOf(text, job);
+  if (!(steps.findIndex((candidate) => candidate.text === step.text) < stepIndex(steps, before))) problems.push(`the selection must come before ${before}`);
+  return problems;
+}
 
 const selectionChecks = {
   theClassifierIsGone(text) {
-    return /classify-ci-diff|outputs\.bucket|steps\.classify/.test(text) ? ['ci.yml must not mention the classifier or its bucket'] : [];
+    return /classify-ci-diff|outputs\.bucket|steps\.classify|legacy_full/.test(text) ? ['ci.yml must not mention the classifier, its bucket or legacy_full'] : [];
   },
 
   theSelectorDecides(text) {
@@ -887,7 +902,7 @@ const selectionChecks = {
   theChangesJobHandsOverOnlySmallOutputs(text) {
     const id = /^ {8}id: (\S+)$/m.exec(selectorStep(text, 'changes')?.text ?? '')?.[1];
     const outputs = /^ {4}outputs:\n((?: {6}.*\n)+)/m.exec(jobBlock(text, 'changes'))?.[1] ?? '';
-    const problems = ['mode', 'reason', 'base', 'integration', 'integration_matrix', 'integration_partition_guard', 'legacy_full']
+    const problems = ['mode', 'reason', 'base', 'integration', 'integration_matrix', 'integration_partition_guard', 'frontend', 'e2e']
       .filter((name) => !outputs.includes(`      ${name}: \${{ steps.${id}.outputs.${name} }}\n`))
       .map((name) => `changes must output ${name} from the selector step`);
     // toJSON(needs) carries every output in one environment variable, and Linux ends a variable at 128 KiB.
@@ -901,19 +916,18 @@ const selectionChecks = {
       .map((job) => `${job} if: must be "${conditions[job]}", got "${jobField(text, job, 'if')}"`);
   },
 
-  backendComputesTheSameSelectionAgain(text) {
-    const step = selectorStep(text, 'backend');
-    if (!step) return ['backend must run node scripts/ci-select.mjs'];
-    const env = stepEnv(step);
-    const problems = [...selectorEnv(step), ...missingArguments(step, [...selectorArguments, '--mode "$SELECT_MODE"', '--base "$BASE_SHA"', '--filters "$RUNNER_TEMP/selection"', '--github-env "$GITHUB_ENV"'])];
-    // A full run stays full, even where the second computation would have been narrower.
-    if (env.SELECT_MODE !== `\${{ ${onceSelective('mode')} == 'selective' && 'auto' || 'full' }}`) problems.push(`SELECT_MODE must turn everything but selective into full, got ${env.SELECT_MODE}`);
-    if (env.BASE_SHA !== `\${{ ${onceSelective('base')} }}`) problems.push(`BASE_SHA must be the base changes selected against, got ${env.BASE_SHA}`);
-    if (fieldOf(step, 'continue-on-error') || fieldOf(step, 'if')) problems.push('the selection step must be required');
-    if (!/^ {10}fetch-depth: 0$/m.test(jobBlock(text, 'backend'))) problems.push('backend needs the full history');
-    const steps = stepsOf(text, 'backend');
-    if (!(steps.findIndex((candidate) => candidate.text === step.text) < stepIndex(steps, 'Restore'))) problems.push('the selection must come before Restore');
-    return problems;
+  backendComputesTheSameSelectionAgain: (text) => computesTheSameSelectionAgain(text, 'backend', 'Restore'),
+
+  frontendComputesTheSameSelectionAgain: (text) => computesTheSameSelectionAgain(text, 'frontend', 'Format check'),
+
+  frontendRunsTheRootScriptsUnlessItsSelectionIsNarrower(text) {
+    return Object.entries({ 'Format check': 'pnpm format:check', Lint: 'pnpm lint', Typecheck: 'pnpm typecheck', Test: 'pnpm test' }).flatMap(([name, command]) => {
+      const step = stepNamed(text, 'frontend', name);
+      const problems = step?.run.endsWith(`run: ${command}`) ? [] : [`frontend: ${name} must run ${command}`];
+      // Not `== 'all'`: a variable that was never set has to give the whole job.
+      if (fieldOf(step, 'if') !== "env.FRONTEND_SCOPE != 'selected'") problems.push(`frontend: ${name} if: got "${fieldOf(step, 'if')}"`);
+      return problems;
+    });
   },
 
   backendRestoresBuildsAndFormatsTheSelection(text) {
@@ -946,6 +960,8 @@ const selectionMutations = {
   theChangesJobHandsOverOnlySmallOutputs: (text) => text.replace('      mode: ', '      selection: ${{ steps.select.outputs.selection }}\n      mode: '),
   eachGatedJobRunsExactlyWhenTheSelectionSays: (text) => text.replace("needs.changes.outputs.integration != 'none'", "needs.changes.outputs.integration == 'all'"),
   backendComputesTheSameSelectionAgain: (text) => text.replace("needs.changes.outputs.mode == 'selective' && 'auto' || 'full'", "'auto'"),
+  frontendComputesTheSameSelectionAgain: (text) => text.replace(jobBlock(text, 'frontend'), jobBlock(text, 'frontend').replace('--base "$BASE_SHA"', '--base develop')),
+  frontendRunsTheRootScriptsUnlessItsSelectionIsNarrower: (text) => text.replace("env.FRONTEND_SCOPE != 'selected'", "env.FRONTEND_SCOPE == 'all'"),
   backendRestoresBuildsAndFormatsTheSelection: (text) => text.replace('dotnet build "$BUILD_TARGET"', 'dotnet build SmartSentinelEye.slnx'),
   theIntegrationMatrixComesFromTheSelection: (text) => text.replace('fromJSON(needs.changes.outputs.integration_matrix)', 'fromJSON(\'{"slice":[]}\')'),
 };
@@ -981,10 +997,12 @@ const holds = (condition, outputs) => {
 };
 
 test('the_verdict_expects_exactly_the_jobs_ci_yml_starts', () => {
-  for (const legacyFull of ['true', 'false']) {
+  const booleans = ['true', 'false'];
+  const selections = ['none', 'selected', 'all'].flatMap((frontend) => booleans.map((e2e) => ({ frontend, e2e })));
+  for (const browser of selections) {
     for (const integration of ['none', 'contexts', 'all']) {
-      for (const guard of ['true', 'false']) {
-        const outputs = { mode: 'selective', legacy_full: legacyFull, integration, integration_partition_guard: guard };
+      for (const guard of booleans) {
+        const outputs = { mode: 'selective', ...browser, integration, integration_partition_guard: guard };
         const started = testJobs.filter((job) => holds(jobField(workflow, job, 'if'), outputs));
         const needs = { changes: { result: 'success', outputs }, ...Object.fromEntries(testJobs.map((job) => [job, { result: started.includes(job) ? 'success' : 'skipped' }])) };
         const decision = decide({ needs });
@@ -1056,3 +1074,33 @@ for (const [selection, expected] of [['none', false], ['/tmp/x/selection.json', 
     assert.deepEqual(run.args, ['scripts/coverage-check.ps1', '-Configuration', 'Release', '-NoBuild', ...(expected ? ['-Selection', selection] : [])]);
   });
 }
+
+// ---- the frontend job of a narrower selection ----
+
+const SELECTED = { FRONTEND_SCOPE: 'selected', FRONTEND_FILTERS: '--filter @x/kiosk-web --filter @x/shared' };
+
+for (const [name, script] of [['Lint the selected packages', 'lint'], ['Typecheck the selected packages', 'typecheck'], ['Test the selected packages', 'test']]) {
+  test(`${name.replaceAll(' ', '_')}_runs_${script}_for_exactly_those_one_at_a_time`, () => {
+    const run = runStep('frontend', name, SELECTED, { tool: 'pnpm' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(run.args, ['-r', '--workspace-concurrency=1', '--fail-if-no-match', '--filter', '@x/kiosk-web', '--filter', '@x/shared', script]);
+    assert.equal(fieldOf(stepNamed(workflow, 'frontend', name), 'if'), "env.FRONTEND_SCOPE == 'selected' && env.FRONTEND_FILTERS != 'none'");
+  });
+}
+
+test('the_e2e_files_are_linted_and_typechecked_when_they_changed', () => {
+  const name = 'Lint and typecheck the e2e files';
+  const run = runStep('frontend', name, SELECTED, { tool: 'pnpm' });
+  assert.deepEqual(run.args, ['lint:e2e', 'typecheck:e2e']);
+  assert.equal(fieldOf(stepNamed(workflow, 'frontend', name), 'if'), "env.FRONTEND_SCOPE == 'selected' && env.E2E_LINT != 'false'");
+});
+
+test('prettier_gets_each_changed_file_as_one_argument', () => {
+  const name = 'Format check of the changed files';
+  const list = path.join(mkdtempSync(path.join(tmpdir(), 'ci-prettier-')), 'files');
+  writeFileSync(list, 'apps/a b.ts\0e2e/$(x).ts\0');
+  const run = runStep('frontend', name, { ...SELECTED, PRETTIER_FILES: list }, { tool: 'pnpm' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.args, ['exec', 'prettier', '--check', 'apps/a b.ts', 'e2e/$(x).ts']);
+  assert.equal(fieldOf(stepNamed(workflow, 'frontend', name), 'if'), "env.FRONTEND_SCOPE == 'selected' && env.PRETTIER_FILES != 'none'");
+});
