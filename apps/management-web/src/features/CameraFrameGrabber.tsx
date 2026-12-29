@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useGetStreamQuery } from '@smart-sentinel-eye/shared/api/streams.api';
 import { FrameGrabber } from '@smart-sentinel-eye/shared/ui/composites/FrameGrabber';
 
@@ -13,7 +14,10 @@ export function CameraFrameGrabber({
   onCaptured: (dataUrl: string) => void;
   onFailed: () => void;
 }) {
-  const { currentData: stream } = useGetStreamQuery(cameraIdentifier);
+  const [mountedAt] = useState(() => Date.now());
+  const { currentData, fulfilledTimeStamp } = useGetStreamQuery(cameraIdentifier, { refetchOnMountOrArgChange: true });
+  // The cached answer is still handed out during the re-read; an old "offline" would fail this capture at once.
+  const stream = fulfilledTimeStamp !== undefined && fulfilledTimeStamp >= mountedAt ? currentData : undefined;
   return (
     <FrameGrabber
       cameraIdentifier={cameraIdentifier}
