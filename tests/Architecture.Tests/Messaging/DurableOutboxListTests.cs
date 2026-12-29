@@ -45,6 +45,7 @@ public sealed class DurableOutboxListTests
         { "overlay-designer", typeof(OverlayRevisionArchivedV1) },
         { "event-ingestion", typeof(WebhookIntegrationRevokedV1) },
         { "event-ingestion", typeof(WebhookIntegrationRegisteredV1) },
+        { "event-ingestion", typeof(EventMonthArchivedV1) },
         { "audit-observability", typeof(AuditChunkArchivedV1) },
     };
 

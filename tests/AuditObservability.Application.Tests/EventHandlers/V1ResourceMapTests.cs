@@ -126,6 +126,7 @@ public class V1ResourceMapTests
     private static readonly IReadOnlyList<MappingCase> AllCases =
     [
         AuditChunkArchivedCase(),
+        EventMonthArchivedCase(),
         CameraAddressChangedCase(),
         CameraAddressReadCase(),
         CameraRegisteredCase(),
@@ -172,6 +173,20 @@ public class V1ResourceMapTests
                 TestMetadata),
             chunkIdentifier.ToString());
     }
+
+    private static MappingCase EventMonthArchivedCase() =>
+        new(
+            typeof(EventMonthArchivedV1),
+            ResourceKind.Event,
+            () => new EventMonthArchivedV1(
+                "Fab-sentinel",
+                DateTimeOffset.UtcNow.AddSeconds(1),
+                DateTimeOffset.UtcNow.AddSeconds(2),
+                1,
+                "ArchiveContainer-sentinel",
+                "ArchivePathPrefix-sentinel",
+                TestMetadata),
+            "ArchivePathPrefix-sentinel");
 
     // 2. CameraCatalog.CameraAddressChangedV1 -> camera / Camera
     private static MappingCase CameraAddressChangedCase()
