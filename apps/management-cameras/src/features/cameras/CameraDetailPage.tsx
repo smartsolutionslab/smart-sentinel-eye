@@ -3,6 +3,8 @@ import { Badge } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { useAssignedFabs, useLatestAccessToken, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { type ComponentRef, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { SerializedError } from '@reduxjs/toolkit';
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { useAuth } from 'react-oidc-context';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
@@ -100,6 +102,15 @@ export function CameraDetailPage() {
   // keeps `error`, so neither reaches this branch.
   if (isLoading || (isFetching && currentData === undefined && error === undefined)) {
     return <Surface>Loading…</Surface>;
+  }
+
+  if (record === undefined && !refused && isServerUnreached(error)) {
+    return (
+      <Surface>
+        <h1 className="mb-6 text-2xl font-semibold">Camera</h1>
+        <RetryBanner message="Could not load this camera." retrying={isFetching} onRetry={() => refetch()} />
+      </Surface>
+    );
   }
 
   // FR-008. Every refusal renders the same sentence, and that is the whole
@@ -244,6 +255,14 @@ export function CameraDetailPage() {
       </dl>
     </Surface>
   );
+}
+
+/** No answer about the camera: the request never arrived, or the server failed. */
+function isServerUnreached(error: FetchBaseQueryError | SerializedError | undefined): boolean {
+  if (error === undefined || !('status' in error)) return false;
+  if (error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR') return true;
+  const status = error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
+  return typeof status === 'number' && status >= 500;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
