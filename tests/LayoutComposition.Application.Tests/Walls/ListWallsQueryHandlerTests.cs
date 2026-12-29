@@ -29,6 +29,22 @@ public class ListWallsQueryHandlerTests
         result.Select(dto => dto.Name).ShouldBe(["In-Munich", "In-Dresden"], ignoreOrder: true);
     }
 
+    [Fact]
+    public async Task Lists_walls_by_name_whatever_order_the_database_returns()
+    {
+        InMemoryWallRepository walls = new();
+        foreach (var name in new[] { "Line 2", "line 3", "Line 1" })
+        {
+            walls.Add(new WallBuilder().WithFab(Munich).Named(name).At(FixedMoment).Build());
+        }
+
+        ListWallsQueryHandler handler = new(walls);
+
+        var result = await handler.HandleAsync(new ListWallsQuery([Munich]), CancellationToken.None);
+
+        result.Select(dto => dto.Name).ShouldBe(["Line 1", "Line 2", "line 3"]);
+    }
+
     /// <summary>FR-005's read-side pattern, reused for walls.</summary>
     [Fact]
     public async Task Omits_a_wall_in_a_fab_the_caller_does_not_hold()
