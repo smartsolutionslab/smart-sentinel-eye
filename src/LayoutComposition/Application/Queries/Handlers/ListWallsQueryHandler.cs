@@ -17,6 +17,13 @@ public sealed class ListWallsQueryHandler(IWallRepository walls)
         // the caller holds.
         var found = await walls.ListAsync(query.Fabs, cancellationToken);
 
-        return [.. found.Select(WallMappings.ToDto)];
+        // Unsorted, Postgres moves a wall in the list each time its scene switches.
+        return
+        [
+            .. found
+                .Select(WallMappings.ToDto)
+                .OrderBy(wall => wall.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(wall => wall.Fab, StringComparer.Ordinal),
+        ];
     }
 }
