@@ -385,9 +385,9 @@ ready" and "fragile prototype" so it must ship in v1.
   state within ≤ 60 seconds of burst end.
 - **NFR-004** Postgres footprint under steady state: at 1 000
   ev/s × 86 400 s × 30 days ≈ 2.6 B rows per fab and month. At about
-  620 bytes per event with indexes (spec 537, measured on made-up
-  events) that is about 1.6 TB per fab and month, and up to five
-  months are hot.
+  555 bytes per event with indexes (spec 537 measured 620 on made-up
+  events, less about 65 for a repeated index dropped since) that is
+  about 1.4 TB per fab and month, and up to five months are hot.
   Plan must confirm these numbers against the deployment
   hardware envelope.
 - **NFR-005** Process restart: subscriber resumes from the broker
