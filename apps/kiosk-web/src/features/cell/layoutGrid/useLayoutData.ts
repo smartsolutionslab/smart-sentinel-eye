@@ -6,6 +6,8 @@ import { buildGridItems } from '../wallGrid';
 export function useLayoutData(layoutIdentifier: string) {
   const query = useGetLayoutQuery(layoutIdentifier, {
     skip: layoutIdentifier === '',
+    // The answer kept from the last visit can predate a republish.
+    refetchOnMountOrArgChange: true,
   });
   const { error, refetch, currentData, fulfilledTimeStamp } = query;
   // RTK's `data` is the latest result for any argument, so after an identifier change it is the previous layout;
@@ -13,14 +15,22 @@ export function useLayoutData(layoutIdentifier: string) {
   // Adjusted during render (react.dev "you might not need an effect"): a ref cannot be read here.
   const [seenIdentifier, setSeenIdentifier] = useState(layoutIdentifier);
   const [identifierMoved, setIdentifierMoved] = useState(false);
+  const [keptAnswer, setKeptAnswer] = useState(fulfilledTimeStamp);
   if (seenIdentifier !== layoutIdentifier) {
     setSeenIdentifier(layoutIdentifier);
     setIdentifierMoved(true);
+    setKeptAnswer(fulfilledTimeStamp);
   }
   const data = identifierMoved ? currentData : query.data;
   // A failed load shows the fallback even while a ladder retry is in flight (RTK reports isLoading again then);
   // a moved identifier still fetching its first result is loading although RTK, holding a last result, says otherwise.
-  const isLoading = (query.isLoading || (data === undefined && query.isFetching === true)) && error === undefined;
+  // An answer kept from the last visit, or one being re-read, does not yet say that nothing is published. The first
+  // render shows the kept one before RTK reports the re-read as under way.
+  const answerIsKept = keptAnswer !== undefined && keptAnswer === fulfilledTimeStamp;
+  const published = data?.revisions.find((revision) => revision.state === 'Published');
+  const isLoading =
+    (query.isLoading || (published === undefined && (query.isFetching === true || answerIsKept))) &&
+    error === undefined;
 
   const [rereadMark, setRereadMark] = useState<{ past: number | undefined; fromFrame: boolean } | null>(null);
   const rereadOwed = rereadMark !== null && rereadMark.past === fulfilledTimeStamp;
@@ -49,8 +59,6 @@ export function useLayoutData(layoutIdentifier: string) {
       void refetch();
     });
   };
-
-  const published = data?.revisions.find((revision) => revision.state === 'Published');
 
   // Held data with nothing published shows no grid, and the screen leaves only once the read answers; retry it.
   useRetryUntilLoaded({
