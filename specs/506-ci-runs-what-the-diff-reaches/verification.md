@@ -174,6 +174,19 @@ The missing review also blocks this PR, so `BLOCKED` alone is overdetermined. Th
 
 **Earlier the same day,** with the owner's go-ahead, the repository's default workflow token was changed from `write` to `read` (security review SR-2). It was read back as `read`, and `can_approve_pull_request_reviews` stayed `false`.
 
+## PR 2: `develop`'s verdict and its one re-run (T026, 2026-12-29)
+
+`ci-develop-status.mjs` ran against real runs on GitHub:
+
+| Run | Answer |
+|---|---|
+| `develop` itself | `green` |
+| 49152651602, failed only on the report-only render-leg gate | `green` |
+| 52412886212, a throwaway branch whose first attempt fails | `rerunning` (the command started attempt 2), then `green` |
+| 52415605783, the same branch failing on every attempt | `rerunning`, then `red` |
+
+Not proven: no lane run has met a red `develop` yet.
+
 ## Findings (did not behave as the spec says, or needs a decision)
 
 1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the
