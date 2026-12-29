@@ -36,6 +36,7 @@ describe('What a hub frame does to the wall', () => {
   let label: string;
   let state: string;
   let resolved: string;
+  let revision: number;
   let store: ReturnType<typeof createApiStore<[typeof overlaysApi, typeof systemVariablesApi]>>;
 
   const advance = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
@@ -45,6 +46,7 @@ describe('What a hub frame does to the wall', () => {
     label = 'Line 3';
     state = 'Published';
     resolved = 'OEE 10';
+    revision = 1;
     store = createApiStore([overlaysApi, systemVariablesApi]);
     vi.stubGlobal(
       'fetch',
@@ -58,7 +60,7 @@ describe('What a hub frame does to the wall', () => {
               revisions: [
                 {
                   revisionIdentifier: 'revision-1',
-                  revisionNumber: 1,
+                  revisionNumber: revision,
                   state,
                   elements: [
                     {
@@ -200,6 +202,35 @@ describe('What a hub frame does to the wall', () => {
 
       expect(before).toBe('OEE 10');
       expect(after.text).toBe('OEE 20');
+    });
+  });
+
+  // A wall that has just loaded has seen no publish frame to judge an archive frame by.
+  describe('For an archive frame with no publish frame behind it', () => {
+    const archive = async (shownRevision: number, archivedRevision: number) => {
+      revision = shownRevision;
+      const tile = renderTile();
+      await advance(SETTLE_MS);
+      act(() =>
+        tile.shown().handlers.onOverlayArchived({
+          overlay: OVERLAY,
+          revisionNumber: archivedRevision,
+          archivedAt: '',
+        }),
+      );
+      await advance(SETTLE_MS);
+      return tile.shown();
+    };
+
+    it('Keeps a tile that shows a newer revision available', async () => {
+      expect((await archive(5, 4)).unavailable).toBe(false);
+    });
+
+    it.each([
+      ['the revision shown', 5, 5],
+      ['a revision newer than the one shown', 4, 5],
+    ])('Reports the tile unavailable for %s', async (_, shownRevision, archivedRevision) => {
+      expect((await archive(shownRevision, archivedRevision)).unavailable).toBe(true);
     });
   });
 
