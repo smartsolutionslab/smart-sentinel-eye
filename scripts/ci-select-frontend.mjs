@@ -72,8 +72,3 @@ export function selectE2e({ paths, revisions }) {
   const trigger = paths.find((entry) => !unreachable(entry));
   return trigger ? { run: true, trigger: trigger.path } : { run: false };
 }
-
-// Until frontend and e2e are selected too, they run for every path outside these roots.
-const OLD_BACKEND_ROOTS = ['specs/', 'docs/adr/', 'docs/runbooks/', 'docs/design/', '.specify/memory/', '.claude/'];
-
-export const reachesOldFullBucket = (paths) => paths.some(({ path: file }) => file !== 'CLAUDE.md' && !OLD_BACKEND_ROOTS.some((root) => file.startsWith(root)));

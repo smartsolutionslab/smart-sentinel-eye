@@ -262,8 +262,9 @@ the run selected, and why, is in the step summary of `changes`, and
 `node scripts/ci-select.mjs --base refs/remotes/origin/develop --head HEAD` shows it
 locally (ADR-0194). Intended skips, not gaps:
 
-- `frontend`, `e2e-shards` and `e2e-shard-coverage` on a PR that changes
-  only documentation or specs; `integration-shards` when no changed path
+- `frontend` when no changed path reaches a frontend package; `e2e-shards`
+  and `e2e-shard-coverage` when a browser cannot reach any changed path;
+  `integration-shards` when no changed path
   reaches an integration test; `integration-shard-coverage` when no file
   under `tests/Integration.Tests/` changed.
 - The six `cancel-*` jobs read `skipped` on every green run: they run only after a gated job fails.

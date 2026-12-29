@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test from 'node:test';
 import { ESLint } from 'eslint';
+import { select } from './ci-select.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const end2endRoot = path.join(repositoryRoot, 'e2e');
@@ -79,4 +80,18 @@ test('CI gates on the root lint and test scripts, not a re-spelled apps filter',
     /--filter "\.\/apps\/\*\*" (lint|test)/,
     'ci.yml must not re-spell the apps-only filter and bypass the root scripts',
   );
+});
+
+test('A CI run lints e2e/ whenever it runs everything or an e2e file changed', () => {
+  const workflow = readFileSync(path.join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+
+  for (const script of ['lint', 'test']) {
+    assert.match(
+      workflow,
+      new RegExp(`if: env\\.FRONTEND_SCOPE != 'selected'\\n {8}timeout-minutes: \\d+\\n {8}run: pnpm ${script}$`, 'm'),
+      `only a narrower selection may leave the root \`${script}\` script out`,
+    );
+  }
+  assert.match(workflow, /if: env\.FRONTEND_SCOPE == 'selected' && env\.E2E_LINT != 'false'\n(?: {8,}.*\n)* {10}pnpm lint:e2e$/m);
+  assert.equal(select({ cwd: repositoryRoot, mode: 'full' }).frontend.scope, 'all');
 });

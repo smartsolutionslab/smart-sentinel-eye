@@ -14,16 +14,17 @@ const GATED_JOBS = [
   'e2e-shards',
   'e2e-shard-coverage',
 ];
-const BROWSER_JOBS = ['frontend', 'e2e-shards', 'e2e-shard-coverage'];
+const E2E_JOBS = ['e2e-shards', 'e2e-shard-coverage'];
 const BOOLEANS = ['true', 'false'];
 
 // Each gated job this selection leaves out, with the reason; `undefined` when the selection cannot be read.
-function leftOut({ mode, legacy_full: browser, integration, integration_partition_guard: guard } = {}) {
+function leftOut({ mode, frontend, e2e, integration, integration_partition_guard: guard } = {}) {
   if (mode === 'full') return new Map();
-  const readable = mode === 'selective' && BOOLEANS.includes(browser) && ['none', 'contexts', 'all'].includes(integration) && BOOLEANS.includes(guard);
+  const readable = mode === 'selective' && ['none', 'selected', 'all'].includes(frontend) && BOOLEANS.includes(e2e) && ['none', 'contexts', 'all'].includes(integration) && BOOLEANS.includes(guard);
   if (!readable) return undefined;
   const skipped = new Map();
-  if (browser === 'false') for (const job of BROWSER_JOBS) skipped.set(job, 'every changed path is documentation or specs');
+  if (frontend === 'none') skipped.set('frontend', 'no changed path reaches a frontend package');
+  if (e2e === 'false') for (const job of E2E_JOBS) skipped.set(job, 'a browser cannot reach any changed path');
   if (integration === 'none') skipped.set('integration-shards', 'no changed path reaches an integration test');
   if (guard === 'false') skipped.set('integration-shard-coverage', 'no integration test file changed');
   return skipped;

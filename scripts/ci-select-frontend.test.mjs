@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { changed, git, miniatureTree, write } from './ci-select-test-tree.mjs';
 import { openRevision } from './ci-select-revision.mjs';
 import { describeDiff } from './ci-select.mjs';
-import { outsideReaders, reachesOldFullBucket, selectE2e, selectFrontend, workspacePackages } from './ci-select-frontend.mjs';
+import { outsideReaders, selectE2e, selectFrontend, workspacePackages } from './ci-select-frontend.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const diffOf = (change, files) => describeDiff(changed(change, files));
@@ -148,22 +148,3 @@ test('A_Domain_folder_outside_a_context_runs_e2e', () => {
   files['SmartSentinelEye.slnx'] = files['SmartSentinelEye.slnx'].replace('</Solution>', `  <Project Path="${file}" />\n</Solution>`);
   assert.equal(selectE2e(diffOf(['src/Odd/Domain/New.cs'], files)).run, true);
 });
-
-// ---- the paths that leave frontend and e2e out while they are not yet selected ----
-
-for (const [files, full] of [
-  [['docs/adr/0160-x.md'], false],
-  [['CLAUDE.md'], false],
-  [['.specify/memory/constitution.md'], false],
-  [['.claude/agents/x.md', 'docs/runbooks/x.md', 'docs/design/x.md'], false],
-  [['specs/999-x/spec.md', 'docs/adr/0160-x.md'], false],
-  [['docs/adr/0161-ü.md'], false],
-  [['docs/adr/0160-x.md', 'src/Automation/Domain/New.cs'], true],
-  [['.specify/scripts/powershell/x.ps1'], true],
-  [['docs/deployment-frontend-env.md'], true],
-  [['docs/adrx.md'], true],
-]) {
-  test(`${files.join('_and_')}_is_${full ? '' : 'not_'}in_the_old_full_bucket`, () => {
-    assert.equal(reachesOldFullBucket(files.map((file) => ({ path: file }))), full);
-  });
-}

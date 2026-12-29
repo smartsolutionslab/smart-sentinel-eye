@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { selectDotnet, writeFilters } from './ci-select-dotnet.mjs';
-import { reachesOldFullBucket, selectE2e, selectFrontend } from './ci-select-frontend.mjs';
+import { selectE2e, selectFrontend } from './ci-select-frontend.mjs';
 import { everything, selectIntegration } from './ci-select-integration.mjs';
 import { FullRun, findGraphViolations, git, openRevision, projectGraph, resolveReference, splitNul } from './ci-select-revision.mjs';
 import { SOLUTION, owningProject } from './repository-scope.mjs';
@@ -151,7 +151,7 @@ const e2eLintOf = ({ e2eLint }) => (e2eLint ? ['the e2e lint'] : []);
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-const fullSelection = (reason, paths = []) => ({ mode: 'full', reason: oneLine(reason), paths, integration: everything(), frontend: { scope: 'all' }, e2e: { run: true }, legacyFull: true });
+const fullSelection = (reason, paths = []) => ({ mode: 'full', reason: oneLine(reason), paths, integration: everything(), frontend: { scope: 'all' }, e2e: { run: true } });
 
 export function select(options) {
   try {
@@ -165,7 +165,6 @@ export function select(options) {
       integration: selectIntegration(diff),
       frontend: selectFrontend(diff),
       e2e: selectE2e(diff),
-      legacyFull: reachesOldFullBucket(diff.paths),
     };
   } catch (error) {
     return fullSelection(error instanceof FullRun ? error.message : `the selection failed: ${error.message}`, error.paths);
@@ -173,7 +172,7 @@ export function select(options) {
 }
 
 function toOutputs(selection) {
-  const { mode, reason, base, integration, frontend, e2e, legacyFull } = selection;
+  const { mode, reason, base, integration, frontend, e2e } = selection;
   const outputs = {
     mode,
     reason,
@@ -184,7 +183,6 @@ function toOutputs(selection) {
     integration_matrix: JSON.stringify(integration.matrix),
     integration_partition_guard: integration.partitionGuard,
     e2e: e2e.run,
-    legacy_full: legacyFull,
   };
   return Buffer.byteLength(outputs.selection) > LARGEST_SELECTION_BYTES ? toOutputs(fullSelection('the selection is too large to hand over')) : outputs;
 }
@@ -215,15 +213,27 @@ function renderSummary(selection) {
   return `${lines.join('\n')}\n`;
 }
 
-// What the job that builds and tests reads: paths of files outside the checkout, so that no later step sees them.
+// What `backend` and `frontend` read: paths of files outside the checkout, so that no later step sees them.
 function handOver(selection, { cwd, filters, githubEnv }) {
-  const everythingAt = { BUILD_TARGET: SOLUTION, FORMAT_TARGET: SOLUTION, FIXTURE_LOGIC: true, COVERAGE_SELECTION: 'none' };
+  const everythingAt = { BUILD_TARGET: SOLUTION, FORMAT_TARGET: SOLUTION, FIXTURE_LOGIC: true, COVERAGE_SELECTION: 'none', FRONTEND_SCOPE: 'all', FRONTEND_FILTERS: 'none', E2E_LINT: false, PRETTIER_FILES: 'none' };
   if (selection.mode === 'full') return writeOutputs(githubEnv, everythingAt);
   mkdirSync(filters, { recursive: true });
   const { build, format } = writeFilters({ dotnet: selection.dotnet, root: cwd, directory: filters });
   const file = path.join(filters, 'selection.json');
   writeFileSync(file, JSON.stringify(selection));
-  return writeOutputs(githubEnv, { BUILD_TARGET: build, FORMAT_TARGET: format ?? 'none', FIXTURE_LOGIC: selection.dotnet.fixtureLogic, COVERAGE_SELECTION: file });
+  return writeOutputs(githubEnv, { BUILD_TARGET: build, FORMAT_TARGET: format ?? 'none', FIXTURE_LOGIC: selection.dotnet.fixtureLogic, COVERAGE_SELECTION: file, ...frontendPart(selection.frontend, filters) });
+}
+
+function frontendPart({ scope, packages, e2eLint, prettierFiles }, directory) {
+  const list = path.join(directory, 'prettier-files');
+  // Separated by NUL, the one character a file name cannot hold.
+  if (prettierFiles.length > 0) writeFileSync(list, prettierFiles.map((file) => `${file}\0`).join(''));
+  return {
+    FRONTEND_SCOPE: scope,
+    FRONTEND_FILTERS: packages.map((name) => `--filter ${name}`).join(' ') || 'none',
+    E2E_LINT: e2eLint,
+    PRETTIER_FILES: prettierFiles.length > 0 ? list : 'none',
+  };
 }
 
 const writeOutputs = (file, outputs) =>

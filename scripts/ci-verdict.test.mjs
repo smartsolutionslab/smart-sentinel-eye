@@ -2,7 +2,7 @@
 //
 //   decide({ needs, failedJobs }) -> { red, mode, notSelected, failures }
 //     needs        toJSON(needs): { <job>: { result } }, and needs.changes.outputs is the selection:
-//                  mode, legacy_full, integration, integration_partition_guard (strings)
+//                  mode, frontend, e2e, integration, integration_partition_guard (strings)
 //     mode         'full' or 'selective', as the selection says
 //     notSelected  [{ job, reason }] in the canonical order below
 //     failures     [{ job, reason }]; reason is 'selection not computed',
@@ -41,18 +41,20 @@ async function renderSummary(decision) {
   return module.renderSummary(decision);
 }
 
-const selectionOf = (mode, legacyFull, integration, guard) => ({ mode, legacy_full: legacyFull, integration, integration_partition_guard: guard });
-const FULL = selectionOf('full', 'true', 'all', 'true');
-const GUARDS_ONLY = selectionOf('selective', 'false', 'none', 'false');
-const ONE_CONTEXT = selectionOf('selective', 'true', 'contexts', 'false');
+const selectionOf = (mode, frontend, e2e, integration, guard) => ({ mode, frontend, e2e, integration, integration_partition_guard: guard });
+const FULL = selectionOf('full', 'all', 'true', 'all', 'true');
+const GUARDS_ONLY = selectionOf('selective', 'none', 'false', 'none', 'false');
+const ONE_CONTEXT = selectionOf('selective', 'none', 'true', 'contexts', 'false');
 
 // Which jobs each selection expects, written out rather than computed.
 const SELECTIONS = {
   Full_run: [FULL, JOBS],
   Guards_only_run: [GUARDS_ONLY, ['backend']],
-  One_context_run: [ONE_CONTEXT, ['backend', 'frontend', 'integration-shards', 'e2e-shards', 'e2e-shard-coverage']],
-  Integration_test_change_run: [selectionOf('selective', 'true', 'all', 'true'), JOBS],
-  Frontend_only_run: [selectionOf('selective', 'true', 'none', 'false'), ['backend', 'frontend', 'e2e-shards', 'e2e-shard-coverage']],
+  One_context_run: [ONE_CONTEXT, ['backend', 'integration-shards', 'e2e-shards', 'e2e-shard-coverage']],
+  Integration_test_change_run: [selectionOf('selective', 'none', 'false', 'all', 'true'), ['backend', 'integration-shards', 'integration-shard-coverage']],
+  One_app_run: [selectionOf('selective', 'selected', 'true', 'none', 'false'), ['backend', 'frontend', 'e2e-shards', 'e2e-shard-coverage']],
+  Every_app_run: [selectionOf('selective', 'all', 'true', 'none', 'false'), ['backend', 'frontend', 'e2e-shards', 'e2e-shard-coverage']],
+  Domain_only_run: [selectionOf('selective', 'none', 'false', 'contexts', 'false'), ['backend', 'integration-shards']],
 };
 
 function needsOf(results, { selection = FULL, changes = 'success' } = {}) {
@@ -110,7 +112,7 @@ for (const [name, [selection, expected]] of Object.entries(SELECTIONS)) {
 }
 
 test('A_full_run_expects_every_job_whatever_the_other_outputs_say', async () => {
-  const selection = selectionOf('full', 'false', 'none', 'false');
+  const selection = selectionOf('full', 'none', 'false', 'none', 'false');
   const decision = await decide({ needs: needsOf(onlyBackend(), { selection }) });
   assert.equal(decision.red, true);
   assert.deepEqual(decision.notSelected, []);
@@ -119,8 +121,10 @@ test('A_full_run_expects_every_job_whatever_the_other_outputs_say', async () => 
 for (const [name, selection] of [
   ['no_outputs', {}],
   ['an_unknown_mode', { ...GUARDS_ONLY, mode: 'shadow' }],
-  ['no_legacy_full', { ...GUARDS_ONLY, legacy_full: undefined }],
-  ['an_empty_legacy_full', { ...GUARDS_ONLY, legacy_full: '' }],
+  ['no_frontend_scope', { ...GUARDS_ONLY, frontend: undefined }],
+  ['an_unknown_frontend_scope', { ...GUARDS_ONLY, frontend: 'some' }],
+  ['no_e2e', { ...GUARDS_ONLY, e2e: undefined }],
+  ['an_empty_e2e', { ...GUARDS_ONLY, e2e: '' }],
   ['an_unknown_integration_scope', { ...GUARDS_ONLY, integration: 'some' }],
   ['no_partition_guard', { ...GUARDS_ONLY, integration_partition_guard: undefined }],
 ]) {
@@ -170,7 +174,7 @@ test('A_job_that_was_not_expected_but_failed_is_red_and_named', async () => {
 });
 
 test('A_selected_job_that_was_skipped_is_red_and_reads_skipped', async () => {
-  const needs = needsOf(succeeded(['backend', 'frontend', 'e2e-shards', 'e2e-shard-coverage']), { selection: ONE_CONTEXT });
+  const needs = needsOf(succeeded(['backend', 'e2e-shards', 'e2e-shard-coverage']), { selection: ONE_CONTEXT });
   const decision = await decide({ needs });
   assert.deepEqual(decision.failures, [{ job: 'integration-shards', reason: 'skipped' }]);
 });
