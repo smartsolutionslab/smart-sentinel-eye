@@ -172,7 +172,7 @@ public static class KiosksEndpoints
 
         return result.Match(
             onSuccess: dto => IdempotentOutcome.Created(
-                dto.RegisteredClientIdentifier, Results.Created($"/kiosks/{dto.ClientId}", dto)),
+                dto.RegisteredClientIdentifier, Results.Created($"/kiosks/{Uri.EscapeDataString(dto.ClientId)}", dto)),
             onFailure: error => IdempotentOutcome.NothingCreated(error.ToProblem()));
     }
 
@@ -201,7 +201,7 @@ public static class KiosksEndpoints
         // device endpoint this one needs nothing from the replayed body.
         return replayed.Match<IResult>(
             onSuccess: registered => Results.Created(
-                $"/kiosks/{registered.ClientId}",
+                $"/kiosks/{Uri.EscapeDataString(registered.ClientId)}",
                 registered.ToKioskCredentialsDto()),
             onFailure: error => error.ToProblem());
     }

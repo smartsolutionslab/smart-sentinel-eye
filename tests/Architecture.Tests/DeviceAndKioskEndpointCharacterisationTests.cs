@@ -138,6 +138,45 @@ public class DeviceAndKioskEndpointCharacterisationTests
             Times.Never);
     }
 
+    // The server refuses to send a header with a letter outside ASCII, and the secret is shown only in this answer.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_device_with_an_umlaut_answers_an_escaped_location(bool replayed)
+    {
+        await using var host = new IdentityEndpointHost();
+        if (replayed)
+        {
+            host.StoreReplaysAs(Resource);
+            host.Held(
+                RegisteredClientIdentifier.From(Resource), "plc.dresden.Förderband-1", ClientKind.Device, "dresden", 4);
+        }
+
+        var response = await RegisterAsync(host, "dresden", key: "key-1", deviceIdentifier: "Förderband-1");
+
+        response.Status.ShouldBe(201);
+        response.Location.ShouldBe("/devices/plc.dresden.F%C3%B6rderband-1");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_kiosk_with_an_umlaut_answers_an_escaped_location(bool replayed)
+    {
+        await using var host = new IdentityEndpointHost();
+        if (replayed)
+        {
+            host.StoreReplaysAs(Resource);
+            host.Held(
+                RegisteredClientIdentifier.From(Resource), "kiosk.dresden.Süd-1", ClientKind.Kiosk, "dresden", 4);
+        }
+
+        var response = await EnrollAsync(host, "dresden", key: "key-1", name: "Süd-1");
+
+        response.Status.ShouldBe(201);
+        response.Location.ShouldBe("/kiosks/kiosk.dresden.S%C3%BCd-1");
+    }
+
     [Fact]
     public async Task An_unkeyed_register_answers_201_with_the_credentials_and_never_touches_the_store()
     {
