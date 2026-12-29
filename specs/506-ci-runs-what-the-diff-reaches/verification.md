@@ -210,8 +210,16 @@ gave the same two figures as the full run: Application 99.8%, Domain 96.8% (SC-0
 
 | Sample | Full | E2E runs | Integration: none / contexts / all | Jobs, median | Jobs, mean |
 |---|---|---|---|---|---|
-| PRs merged as #2943 to #3284 (202) | 11.4% | 69.8% | 34.7% / 21.8% / 43.6% | 10 | 9.8 |
+| PRs merged as #2943 to #3284 (202) | 11.4% | 69.8% | 34.7% / 21.8% / 43.6% | 10 | 9.9 |
 | The 200 PRs merged last (2026-12-29) | 7.5% | 79.0% | 35.5% / 24.0% / 40.5% | 10 | 10.5 |
+
+**What the phase 6 review found, all fixed in PR 3:** frontend tests that read C# files, or the sources of every app, were not selected;
+tests of single contexts in `ServiceDefaults/` were left out of a context run; the graph came from the PR head instead of the merge CI
+builds; the shadow report counted a failure in a partly selected job as found.
+
+**For the owner to know, not changed:** risk R2 says contexts affect each other only through `Shared.Contracts`. The integration tests are
+wider: the Automation folder drives LayoutComposition and SystemVariables, and `EventReachesItsEffectsTests` is not selected by a
+SystemVariables Application change, which also skips e2e. A break there shows on `develop`, not on the PR.
 
 **One change to the plan's data flow.** `verdict` puts `toJSON(needs)` into one environment variable, and Linux ends a variable at
 128 KiB. `selection` is therefore not an output of `changes`; only `mode` and the small `shadow` are. PR 4 has to hand the selection

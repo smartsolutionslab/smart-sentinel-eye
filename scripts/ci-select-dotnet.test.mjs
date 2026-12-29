@@ -144,6 +144,14 @@ test('The_format_filter_names_the_owners_of_the_changed_code', () => {
   assert.deepEqual(format.projects, paths('Automation.Domain'));
 });
 
+test('A_changed_project_file_is_format_checked_too', () => {
+  const { format } = filtersAfter((directory) => {
+    const file = projectPath('Automation.Domain');
+    write(directory, file, `${miniatureTree()[file]}\n`);
+  });
+  assert.deepEqual(format.projects, paths('Automation.Domain'));
+});
+
 test('Without_changed_code_there_is_no_format_filter', () => {
   assert.equal(filtersAfter(['CLAUDE.md']).format, undefined);
 });

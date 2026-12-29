@@ -76,13 +76,16 @@ jobs:
       - name: Select in shadow
         id: select
         continue-on-error: true
+        timeout-minutes: 1
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MERGED_SHA: ${{ github.sha }}
         run: |
           node scripts/ci-select.mjs --mode shadow --event "$EVENT_NAME" --base-ref "$BASE_REF" \
-            --base origin/develop --head "$HEAD_SHA" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+            --base origin/develop --head "$HEAD_SHA" --merged "$MERGED_SHA" \
+            --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   backend:
     name: backend — build + unit tests + coverage gate
@@ -164,12 +167,6 @@ jobs:
       # shard instead of once per job -- an inherent, accepted cost of
       # parallelizing across processes (plan.md §3).
 
-      # The selector reads project files as text; MSBuild has to see the same references.
-      - name: Project graph equals MSBuild's
-        if: needs.changes.outputs.mode == 'full'
-        timeout-minutes: 3
-        run: node scripts/ci-select.mjs graph --verify-msbuild
-
       # The fixture's pure decision logic needs no Docker, but it lives in
       # Integration.Tests, which coverage-check.ps1 excludes by project name —
       # so this job compiled these tests and never ran them, and their only
@@ -208,6 +205,12 @@ jobs:
         timeout-minutes: 11
         shell: pwsh
         run: pwsh scripts/coverage-check.ps1 -Configuration Release -NoBuild
+
+      # The selector reads project files as text; MSBuild has to see the same references.
+      - name: Project graph equals MSBuild's
+        if: (success() || failure()) && needs.changes.outputs.mode == 'full'
+        timeout-minutes: 3
+        run: node scripts/ci-select.mjs graph --verify-msbuild
 
       # The node guards run in every bucket, and a red .NET step above must
       # not hide them.

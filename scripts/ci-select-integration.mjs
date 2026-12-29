@@ -8,6 +8,9 @@ const MOST_CONTEXTS_ON_ONE_JOB = 2;
 
 export const WHOLE_SUITE_FOLDERS = ['ApiGateway', 'AppHostComposition', 'Builders', 'Fixtures', 'Messaging', 'ServiceDefaults', 'ci-shards'];
 
+// Holds tests of single contexts' endpoints, so it runs beside every context.
+const WITH_EVERY_CONTEXT = 'ServiceDefaults';
+
 export const everything = () => ({
   scope: 'all',
   contexts: [],
@@ -46,12 +49,12 @@ export function selectIntegration({ paths, revisions }) {
 
   const selected = [...reached].sort();
   const name = selected.join(' ');
-  return { scope: 'contexts', contexts: selected, matrix: { slice: [{ name, key: 'contexts', contexts: name }] }, partitionGuard };
+  return { scope: 'contexts', contexts: selected, matrix: { slice: [{ name, key: 'contexts', contexts: `${name} ${WITH_EVERY_CONTEXT}` }] }, partitionGuard };
 }
 
 // A context is run by its namespace, so the namespace has to say the same as the folder.
 export function findFolderViolations(revision) {
-  const contexts = new Set(contextsOf(revision));
+  const contexts = new Set([...contextsOf(revision), WITH_EVERY_CONTEXT]);
   const sources = [...revision.files].filter((file) => file.startsWith(SUITE));
   const violations = [...new Set(sources.map(suiteFolderOf))]
     .filter((folder) => folder !== undefined && !contexts.has(folder) && !WHOLE_SUITE_FOLDERS.includes(folder))

@@ -63,6 +63,24 @@ test('What_landed_on_develop_after_the_branch_is_not_part_of_the_diff', () => {
   assert.deepEqual(select({ cwd: directory, base: 'develop', head, event: 'pull_request' }).paths.map((entry) => entry.path), [adr]);
 });
 
+test('A_test_project_that_landed_on_develop_after_the_branch_is_selected_from_the_merge_commit', () => {
+  const { directory } = createRepository();
+  git(directory, 'switch', '-q', '-c', 'feature');
+  write(directory, 'src/Automation/Domain/New.cs', '\n');
+  const head = commit(directory);
+  git(directory, 'switch', '-q', 'develop');
+  const files = miniatureTree();
+  const late = projectPath('Late.Tests');
+  write(directory, late, files[projectPath('Automation.Domain.Tests')]);
+  write(directory, 'SmartSentinelEye.slnx', files['SmartSentinelEye.slnx'].replace('</Solution>', `  <Project Path="${late}" />\n</Solution>`));
+  commit(directory);
+  git(directory, 'merge', '-q', '--no-edit', 'feature');
+  const merged = git(directory, 'rev-parse', 'HEAD');
+  const selection = select({ cwd: directory, base: 'develop~1', head, merged, event: 'pull_request' });
+  assert.deepEqual(selection.paths.map((entry) => entry.path), ['src/Automation/Domain/New.cs']);
+  assert.ok(selection.dotnet.testProjects.includes(late));
+});
+
 // ---- ownership ----
 
 test('A_file_belongs_to_the_nearest_project', () => {
@@ -202,7 +220,7 @@ test('A_reference_the_graph_cannot_follow_is_full', () => {
 
 // ---- the command ----
 
-const options = (diff) => ['--event', diff.event, '--base-ref', diff.baseRef, '--base', diff.base, '--head', diff.head];
+const options = (diff) => ['--event', diff.event, '--base-ref', diff.baseRef, '--base', diff.base, '--head', diff.head, '--merged', diff.head];
 
 function runCli(diff, { args = options(diff), pathPrefix } = {}) {
   const output = path.join(diff.cwd, 'github-output');
@@ -377,7 +395,7 @@ test('A_selective_run_hands_every_job_its_part', () => {
   assert.equal(outputs.fixture_logic, 'true');
   assert.equal(outputs.frontend, 'none');
   assert.equal(outputs.integration, 'contexts');
-  assert.deepEqual(JSON.parse(outputs.integration_matrix), { slice: [{ name: 'Automation', key: 'contexts', contexts: 'Automation' }] });
+  assert.deepEqual(JSON.parse(outputs.integration_matrix), { slice: [{ name: 'Automation', key: 'contexts', contexts: 'Automation ServiceDefaults' }] });
   assert.equal(outputs.integration_partition_guard, 'false');
   assert.equal(outputs.e2e, 'false');
   assert.equal(outputs.legacy_full, 'true');
@@ -390,7 +408,12 @@ test('In_shadow_every_job_runs_and_the_would_be_selection_is_reported_beside_it'
   assert.equal(outputs.mode, 'full');
   assert.equal(outputs.integration, 'all');
   assert.equal(outputs.e2e, 'true');
-  assert.deepEqual(JSON.parse(outputs.shadow), { mode: 'selective', reason: '1 changed path', jobs: ['backend', 'integration-shards'] });
+  assert.deepEqual(JSON.parse(outputs.shadow), {
+    mode: 'selective',
+    reason: '1 changed path',
+    jobs: ['backend', 'integration-shards'],
+    partial: { backend: 'Architecture.Tests, Automation.Application.Tests, Automation.Domain.Tests', 'integration-shards': 'Automation ServiceDefaults' },
+  });
   assert.match(summary, /^## CI selection \(shadow, decides nothing\): selective$/m);
 });
 
@@ -454,8 +477,13 @@ test('A_change_to_one_api_also_runs_the_browser_tests', () => {
 
 test('A_change_to_one_app_runs_that_app_and_the_browser_tests', () => {
   const selection = onThisRepository('apps/management-web/src/App.tsx');
-  assert.deepEqual(selection.frontend.packages, ['@smart-sentinel-eye/management-web']);
+  assert.deepEqual(selection.frontend.packages, ['@smart-sentinel-eye/management-web', '@smart-sentinel-eye/shared']);
   assert.deepEqual([selection.integration.scope, selection.e2e.run], ['none', true]);
+});
+
+test('The_colour_rule_the_frontend_repeats_selects_the_frontend_test_that_compares_them', () => {
+  const selection = onThisRepository('src/OverlayDesigner/Domain/Overlay/OverlayColor.cs');
+  assert.deepEqual(selection.frontend.packages, ['@smart-sentinel-eye/shared']);
 });
 
 test('A_change_to_the_package_versions_runs_everything', () => {

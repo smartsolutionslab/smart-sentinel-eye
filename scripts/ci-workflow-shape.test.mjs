@@ -875,6 +875,7 @@ const shadowChecks = {
     const problems = [];
     if (!/--mode shadow/.test(step.run)) problems.push('the selector must run with --mode shadow');
     if (!/^ {8}continue-on-error: true *$/m.test(step.text)) problems.push('the shadow step must be continue-on-error: true');
+    if (!/^ {8}timeout-minutes: 1 *$/m.test(step.text)) problems.push('a hanging selector must not use up the job\'s own limit');
     if (!/^ {10}HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}$/m.test(step.text)) problems.push('the selector must see the head of the pull request, not its merge commit');
     return problems;
   },
@@ -887,7 +888,7 @@ const shadowChecks = {
   aFullRunComparesTheProjectGraphWithMsbuild(text) {
     const step = stepsOf(text, 'backend').find((candidate) => candidate.run.includes('node scripts/ci-select.mjs graph --verify-msbuild'));
     const condition = /^ {8}if: (.*)$/m.exec(step?.text ?? '')?.[1];
-    return condition === "needs.changes.outputs.mode == 'full'" ? [] : [`backend must run the graph check when the mode is full, got if: ${condition}`];
+    return condition === "(success() || failure()) && needs.changes.outputs.mode == 'full'" ? [] : [`backend must run the graph check when the mode is full, got if: ${condition}`];
   },
 
   theVerdictReceivesTheShadowSelection(text) {
@@ -898,9 +899,9 @@ const shadowChecks = {
 
 const shadowMutations = {
   theClassifierStillDecides: (text) => text.replace('steps.classify.outputs.bucket', 'steps.select.outputs.mode'),
-  theShadowSelectionCannotFailTheRun: (text) => text.replace('        continue-on-error: true\n        env:\n          EVENT_NAME', '        env:\n          EVENT_NAME'),
+  theShadowSelectionCannotFailTheRun: (text) => text.replace('        continue-on-error: true\n        timeout-minutes: 1\n', '        timeout-minutes: 1\n'),
   theSelectionItselfIsNotAnOutputOfTheChangesJob: (text) => text.replace('      shadow: ', '      selection: ${{ steps.select.outputs.selection }}\n      shadow: '),
-  aFullRunComparesTheProjectGraphWithMsbuild: (text) => text.replace("        if: needs.changes.outputs.mode == 'full'\n", ''),
+  aFullRunComparesTheProjectGraphWithMsbuild: (text) => text.replace("        if: (success() || failure()) && needs.changes.outputs.mode == 'full'\n", ''),
   theVerdictReceivesTheShadowSelection: (text) => text.replace(/^ {10}SHADOW_JSON:.*\n/m, ''),
 };
 

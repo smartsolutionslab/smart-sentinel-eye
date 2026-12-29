@@ -72,7 +72,7 @@ export function selectDotnet({ paths, revisions }) {
   const fixtureLogic = integrationTests.some((project) => reachedByProduction.has(project) || changed.has(project));
 
   const formatProjects = new Set(
-    paths.filter(({ path: file, owner }) => file.endsWith('.cs') && head.files.has(file) && owner.projects).flatMap(({ owner }) => owner.projects.filter((project) => headGraph.has(project))),
+    paths.filter(({ path: file, owner }) => /\.cs(proj)?$/.test(file) && head.files.has(file) && owner.projects).flatMap(({ owner }) => owner.projects.filter((project) => headGraph.has(project))),
   );
 
   const dotnet = {
