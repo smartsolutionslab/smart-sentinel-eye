@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { changed, git, miniatureTree, write } from './ci-select-test-tree.mjs';
+import { openRevision } from './ci-select-revision.mjs';
+import { describeDiff } from './ci-select.mjs';
+import { reachesOldFullBucket, selectE2e, selectFrontend, workspacePackages } from './ci-select-frontend.mjs';
+
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const diffOf = (change, files) => describeDiff(changed(change, files));
+const frontend = (change, files) => selectFrontend(diffOf(change, files));
+
+const threeApps = () => ({
+  ...miniatureTree(),
+  'apps/management-web/package.json': '{ "name": "@x/management-web", "devDependencies": { "@x/shared": "workspace:*" } }\n',
+  'apps/lonely/package.json': '{ "name": "@x/lonely" }\n',
+});
+
+test('A_change_to_one_app_checks_that_app_alone', () => {
+  const { scope, packages, e2eLint } = frontend(['apps/kiosk-web/src/new.ts']);
+  assert.equal(scope, 'selected');
+  assert.deepEqual(packages, ['@x/kiosk-web']);
+  assert.equal(e2eLint, false);
+});
+
+test('A_change_to_a_shared_package_checks_everything_that_depends_on_it', () => {
+  const { scope, packages } = frontend(['apps/shared/src/new.ts'], threeApps());
+  assert.equal(scope, 'selected');
+  assert.deepEqual(packages, ['@x/kiosk-web', '@x/management-web', '@x/shared']);
+});
+
+test('When_every_package_is_reached_the_whole_frontend_job_runs', () => {
+  assert.equal(frontend(['apps/shared/src/new.ts']).scope, 'all');
+});
+
+test('A_dependency_the_branch_removed_still_counts', () => {
+  const { packages } = frontend((directory) => {
+    write(directory, 'apps/kiosk-web/package.json', '{ "name": "@x/kiosk-web" }\n');
+    write(directory, 'apps/shared/src/new.ts', '\n');
+  }, threeApps());
+  assert.ok(packages.includes('@x/kiosk-web'));
+});
+
+test('A_deleted_package_is_not_asked_for_but_its_dependents_are', () => {
+  const { packages } = frontend((directory) => {
+    git(directory, 'rm', '-q', '-r', 'apps/shared');
+  }, threeApps());
+  assert.deepEqual(packages, ['@x/kiosk-web', '@x/management-web']);
+});
+
+test('No_frontend_path_needs_no_frontend_job', () => {
+  assert.deepEqual(frontend(['src/Automation/Domain/New.cs', 'CLAUDE.md']), { scope: 'none', packages: [], e2eLint: false, prettierFiles: [] });
+});
+
+for (const file of ['e2e/new.spec.ts', 'playwright.config.ts']) {
+  test(`${file}_runs_the_e2e_lint_without_any_package`, () => {
+    const { scope, packages, e2eLint, prettierFiles } = frontend([file]);
+    assert.equal(scope, 'selected');
+    assert.deepEqual(packages, []);
+    assert.equal(e2eLint, true);
+    assert.deepEqual(prettierFiles, [file]);
+  });
+}
+
+test('Prettier_gets_the_changed_files_of_its_scope_that_still_exist', () => {
+  const { prettierFiles } = frontend((directory) => {
+    git(directory, 'rm', '-q', 'apps/kiosk-web/src/a.ts');
+    for (const file of ['apps/kiosk-web/src/b.css', 'apps/kiosk-web/public/c.png', 'src/Automation/Domain/d.json']) write(directory, file, '\n');
+  });
+  assert.deepEqual(prettierFiles, ['apps/kiosk-web/src/b.css']);
+});
+
+test('The_five_packages_of_this_repository_are_read_with_their_dependencies', () => {
+  const packages = workspacePackages(openRevision(repositoryRoot, 'HEAD'));
+  assert.equal(packages.size, 5);
+  const shared = '@smart-sentinel-eye/shared';
+  for (const [name, { dependencies }] of packages) assert.deepEqual(dependencies, name === shared ? [] : [shared], name);
+});
+
+// ---- e2e ----
+
+for (const file of ['src/Automation/Domain/New.cs', 'src/Automation/Application/New.cs', 'tests/Automation.Domain.Tests/New.cs', 'tests/Integration.Tests/Fixtures/New.cs', 'docs/adr/x.md', 'scripts/not-run.mjs']) {
+  test(`${file}_cannot_reach_the_browser`, () => {
+    assert.deepEqual(selectE2e(diffOf([file])), { run: false });
+  });
+}
+
+test('The_scenario_simulator_cannot_reach_the_browser', () => {
+  const file = 'src/ScenarioSimulator/SmartSentinelEye.ScenarioSimulator.csproj';
+  const files = miniatureTree();
+  files[file] = '<Project Sdk="Microsoft.NET.Sdk" />\n';
+  files['SmartSentinelEye.slnx'] = files['SmartSentinelEye.slnx'].replace('</Solution>', `  <Project Path="${file}" />\n</Solution>`);
+  assert.deepEqual(selectE2e(diffOf(['src/ScenarioSimulator/New.cs'], files)), { run: false });
+});
+
+for (const file of ['apps/shared/src/new.ts', 'e2e/new.spec.ts', 'playwright.config.ts', 'src/Automation/Api/New.cs', 'src/Automation/Infrastructure/New.cs', 'src/AppHost/Realms/x.json', 'src/Shared.Kernel/New.cs']) {
+  test(`${file}_runs_e2e_and_is_named_as_the_trigger`, () => {
+    assert.deepEqual(selectE2e(diffOf(['CLAUDE.md', file])), { run: true, trigger: file });
+  });
+}
+
+test('A_Domain_folder_outside_a_context_runs_e2e', () => {
+  const file = 'src/Odd/Domain/SmartSentinelEye.Odd.Domain.csproj';
+  const files = miniatureTree();
+  files[file] = '<Project Sdk="Microsoft.NET.Sdk" />\n';
+  files['SmartSentinelEye.slnx'] = files['SmartSentinelEye.slnx'].replace('</Solution>', `  <Project Path="${file}" />\n</Solution>`);
+  assert.equal(selectE2e(diffOf(['src/Odd/Domain/New.cs'], files)).run, true);
+});
+
+// ---- the bucket the classifier would have given ----
+
+for (const [files, full] of [
+  [['docs/adr/0160-x.md'], false],
+  [['CLAUDE.md'], false],
+  [['.specify/memory/constitution.md'], false],
+  [['.claude/agents/x.md', 'docs/runbooks/x.md', 'docs/design/x.md'], false],
+  [['specs/999-x/spec.md', 'docs/adr/0160-x.md'], false],
+  [['docs/adr/0161-ü.md'], false],
+  [['docs/adr/0160-x.md', 'src/Automation/Domain/New.cs'], true],
+  [['.specify/scripts/powershell/x.ps1'], true],
+  [['docs/deployment-frontend-env.md'], true],
+  [['docs/adrx.md'], true],
+]) {
+  test(`${files.join('_and_')}_is_${full ? '' : 'not_'}in_the_old_full_bucket`, () => {
+    assert.equal(reachesOldFullBucket(files.map((file) => ({ path: file }))), full);
+  });
+}

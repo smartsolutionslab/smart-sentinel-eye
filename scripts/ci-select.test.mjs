@@ -1,0 +1,467 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { changed, commit, createRepository, git, miniatureTree, projectPath, write } from './ci-select-test-tree.mjs';
+import { findGraphViolations, openRevision, projectGraph } from './ci-select-revision.mjs';
+import { select, workflowScripts } from './ci-select.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, 'ci-select.mjs');
+const repositoryRoot = path.resolve(here, '..');
+const adr = 'docs/adr/0002-new.md';
+
+const ownerOf = (selection, file) => selection.paths.find((entry) => entry.path === file)?.owner;
+
+function expectFull(selection, reason) {
+  assert.equal(selection.mode, 'full', JSON.stringify(selection));
+  assert.match(selection.reason, reason);
+}
+
+// ---- modes ----
+
+for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+  test(`A_${event}_run_is_full`, () => {
+    expectFull(select({ ...changed([adr]), event }), new RegExp(event));
+  });
+}
+
+test('A_pull_request_into_main_is_full', () => {
+  expectFull(select({ ...changed([adr]), baseRef: 'main' }), /into main/);
+});
+
+test('A_pull_request_into_develop_is_selective', () => {
+  assert.equal(select(changed([adr])).mode, 'selective');
+});
+
+test('A_full_run_can_be_asked_for', () => {
+  expectFull(select({ ...changed([adr]), mode: 'full' }), /asked for/);
+});
+
+test('A_stacked_pull_request_covers_its_parents_changes_too', () => {
+  const { directory, base } = createRepository();
+  write(directory, 'src/Automation/Domain/Parent.cs', '\n');
+  commit(directory);
+  write(directory, adr, '\n');
+  const head = commit(directory);
+  const selection = select({ cwd: directory, base, head, event: 'pull_request', baseRef: 'feat/parent' });
+  assert.deepEqual(selection.paths.map((entry) => entry.path).sort(), [adr, 'src/Automation/Domain/Parent.cs']);
+});
+
+test('What_landed_on_develop_after_the_branch_is_not_part_of_the_diff', () => {
+  const { directory, base } = createRepository();
+  git(directory, 'switch', '-q', '-c', 'feature');
+  write(directory, adr, '\n');
+  const head = commit(directory);
+  git(directory, 'switch', '-q', 'develop');
+  write(directory, 'global.json', '{}\n');
+  commit(directory);
+  assert.notEqual(git(directory, 'rev-parse', 'develop'), base);
+  assert.deepEqual(select({ cwd: directory, base: 'develop', head, event: 'pull_request' }).paths.map((entry) => entry.path), [adr]);
+});
+
+// ---- ownership ----
+
+test('A_file_belongs_to_the_nearest_project', () => {
+  const selection = select(changed(['src/CameraCatalog/Domain/Camera/New.cs', 'tests/Integration.Tests/ci-shards/x.filter']));
+  assert.deepEqual(ownerOf(selection, 'src/CameraCatalog/Domain/Camera/New.cs'), { kind: 'dotnet', projects: [projectPath('CameraCatalog.Domain')] });
+  assert.deepEqual(ownerOf(selection, 'tests/Integration.Tests/ci-shards/x.filter').projects, [projectPath('Integration.Tests')]);
+});
+
+test('A_moved_file_counts_under_its_old_and_its_new_owner', () => {
+  const selection = select(
+    changed((directory) => {
+      git(directory, 'mv', 'src/Automation/Domain/Code.cs', 'src/Identity/Domain/Moved.cs');
+    }),
+  );
+  assert.deepEqual(ownerOf(selection, 'src/Automation/Domain/Code.cs').projects, [projectPath('Automation.Domain')]);
+  assert.deepEqual(ownerOf(selection, 'src/Identity/Domain/Moved.cs').projects, [projectPath('Identity.Domain')]);
+});
+
+for (const target of ['docs/adr/Moved.md', 'specs/Moved.md']) {
+  test(`A_file_moved_out_of_src_into_${path.dirname(target)}_still_belongs_to_its_project`, () => {
+    const selection = select(changed((directory) => git(directory, 'mv', 'src/Automation/Domain/Code.cs', target)));
+    assert.equal(ownerOf(selection, 'src/Automation/Domain/Code.cs').kind, 'dotnet');
+  });
+}
+
+test('The_files_of_a_deleted_project_belong_to_the_project_that_was_there', () => {
+  const selection = select(
+    changed((directory) => {
+      git(directory, 'rm', '-q', '-r', 'tests/Automation.Domain.Tests');
+      const solution = miniatureTree()['SmartSentinelEye.slnx'];
+      assert.ok(solution.includes('Automation.Domain.Tests'));
+    }),
+  );
+  assert.deepEqual(ownerOf(selection, 'tests/Automation.Domain.Tests/Code.cs').projects, [projectPath('Automation.Domain.Tests')]);
+});
+
+test('Each_other_kind_of_path_has_its_owner', () => {
+  const selection = select(changed(['apps/shared/src/new.ts', 'e2e/new.spec.ts', 'playwright.config.ts', adr, 'scripts/not-run.mjs']));
+  assert.equal(selection.mode, 'selective');
+  assert.deepEqual(ownerOf(selection, 'apps/shared/src/new.ts'), { kind: 'frontend', directory: 'apps/shared' });
+  assert.equal(ownerOf(selection, 'e2e/new.spec.ts').kind, 'e2e');
+  assert.equal(ownerOf(selection, 'playwright.config.ts').kind, 'e2e');
+  assert.equal(ownerOf(selection, adr).kind, 'guards');
+  assert.equal(ownerOf(selection, 'scripts/not-run.mjs').kind, 'guards');
+});
+
+for (const file of ['specs/999-x/spec.md', 'CLAUDE.md', '.specify/memory/constitution.md', '.claude/agents/x.md', 'docs/runbooks/x.md', 'docs/design/x.md', 'docs/adr/0161-ü.md', 'deploy/helm/x.yaml', 'README.md']) {
+  test(`${file}_selects_nothing_beyond_the_guards`, () => {
+    const selection = select(changed([file]));
+    assert.equal(selection.mode, 'selective');
+    assert.deepEqual(selection.paths, [{ path: file, owner: { kind: 'guards' } }]);
+  });
+}
+
+// ---- paths that force a full run ----
+
+for (const file of [
+  'Directory.Build.props',
+  'src/Directory.Build.targets',
+  'Directory.Packages.props',
+  'global.json',
+  '.editorconfig',
+  '.gitattributes',
+  'NuGet.config',
+  'SmartSentinelEye.slnx',
+  'BannedSymbols.txt',
+  'build/guards/x.txt',
+  'SonarLint.xml',
+  '.config/dotnet-tools.json',
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'tsconfig.base.json',
+  'eslint.config.mjs',
+  'eslint.frontend-imports.mjs',
+  '.prettierrc.json',
+  '.prettierignore',
+  '.github/workflows/other.yml',
+  '.github/actions/x/action.yml',
+  'scripts/run.mjs',
+  'scripts/imported.mjs',
+]) {
+  test(`${file}_is_read_by_every_job_and_forces_a_full_run`, () => {
+    const change = (directory) => {
+      const content = miniatureTree()[file] ?? '';
+      write(directory, file, `${content}\n`);
+      write(directory, adr, '\n');
+    };
+    const selection = select(changed(change));
+    assert.equal(selection.mode, 'full');
+    assert.ok(selection.reason.startsWith(`${file} `), selection.reason);
+  });
+}
+
+test('A_script_the_workflow_stopped_running_still_forces_a_full_run', () => {
+  const selection = select(
+    changed((directory) => {
+      write(directory, 'scripts/run.mjs', '\n');
+      write(directory, 'scripts/imported.mjs', 'changed\n');
+    }),
+  );
+  assert.equal(ownerOf(selection, 'scripts/imported.mjs').kind, 'global');
+});
+
+for (const file of ['new-root-file.txt', 'apps/CLAUDE.md', 'apps/no-package/x.ts', 'src/docs/adr/x.md', 'src/NewContext/Domain/X.cs', 'CLAUDE.md.bak', 'docsx/a.md']) {
+  test(`${file}_has_no_owner_and_forces_a_full_run_that_names_it`, () => {
+    expectFull(select(changed([file, adr])), new RegExp(`^${file.replaceAll('.', '\\.')} has no known owner`));
+  });
+}
+
+// ---- a diff that cannot be read ----
+
+test('An_empty_diff_is_full', () => {
+  expectFull(select(changed()), /empty/);
+});
+
+for (const [name, base] of [
+  ['An_all_zero_base', '0'.repeat(40)],
+  ['No_base', ''],
+  ['An_unreachable_base', '1'.repeat(40)],
+  ['A_base_that_looks_like_an_option', '--output=x'],
+]) {
+  test(`${name}_is_full`, () => {
+    expectFull(select({ ...changed([adr]), base }), /base commit/);
+  });
+}
+
+test('An_unreadable_head_is_full', () => {
+  expectFull(select({ ...changed([adr]), head: '1'.repeat(40) }), /head commit/);
+});
+
+test('A_reference_the_graph_cannot_follow_is_full', () => {
+  const file = projectPath('Automation.Domain');
+  const change = (directory) => write(directory, file, miniatureTree()[file].replace('Shared.Kernel\\', '$(Kernel)\\'));
+  expectFull(select(changed(change)), /project graph cannot be read/);
+});
+
+// ---- the command ----
+
+const options = (diff) => ['--event', diff.event, '--base-ref', diff.baseRef, '--base', diff.base, '--head', diff.head];
+
+function runCli(diff, { args = options(diff), pathPrefix } = {}) {
+  const output = path.join(diff.cwd, 'github-output');
+  const summary = path.join(diff.cwd, 'github-summary');
+  writeFileSync(output, '');
+  writeFileSync(summary, '');
+  const result = spawnSync(process.execPath, [script, ...args, '--github-output', output, '--summary', summary], {
+    cwd: diff.cwd,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: pathPrefix ? `${pathPrefix}${path.delimiter}${process.env.PATH}` : process.env.PATH },
+  });
+  const lines = readFileSync(output, 'utf8').split('\n').filter(Boolean);
+  // GitHub keeps the last value written for a key.
+  return { status: result.status, stderr: result.stderr, lines, outputs: Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])), summary: readFileSync(summary, 'utf8') };
+}
+
+test('The_command_writes_a_full_run_before_it_reads_anything', () => {
+  const { status, lines, outputs } = runCli(changed([adr]));
+  assert.equal(status, 0);
+  assert.equal(lines[0], 'mode=full');
+  assert.equal(outputs.mode, 'selective');
+  assert.equal(JSON.parse(outputs.selection).paths.length, 1);
+});
+
+test('A_git_that_crashes_leaves_a_full_run_behind', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'ci-select-stub-'));
+  writeFileSync(path.join(directory, 'git'), '#!/bin/sh\nexit 139\n');
+  chmodSync(path.join(directory, 'git'), 0o755);
+  const { status, outputs } = runCli(changed([adr]), { pathPrefix: directory });
+  assert.equal(status, 0);
+  assert.equal(outputs.mode, 'full');
+});
+
+test('A_selection_too_large_to_hand_over_is_full_and_keeps_its_paths_in_the_summary', () => {
+  const files = Array.from({ length: 4200 }, (_, index) => `docs/${'x'.repeat(200)}/${index}.md`);
+  const { outputs, summary } = runCli(changed(files));
+  assert.equal(outputs.mode, 'full');
+  assert.match(outputs.reason, /too large/);
+  assert.ok(outputs.selection.length < 1000);
+  assert.ok(summary.includes(files[0]));
+});
+
+test('A_file_name_cannot_add_an_output_or_a_summary_line', () => {
+  const forged = 'forged\nmode=selective\n::notice::x';
+  const { lines, summary } = runCli(changed([forged]));
+  assert.ok(!lines.includes('mode=selective'), lines.join('\n'));
+  assert.doesNotMatch(summary, /^(mode=|::)/m);
+});
+
+test('Run_by_hand_it_prints_the_summary', () => {
+  const { cwd, base } = changed(['src/Automation/Domain/New.cs']);
+  const result = spawnSync(process.execPath, [script, '--base', base], { cwd, encoding: 'utf8' });
+  assert.match(result.stdout, /^## CI selection: selective$/m);
+  assert.match(result.stdout, /`src\/Automation\/Domain\/New\.cs`: SmartSentinelEye\.Automation\.Domain/);
+});
+
+test('A_list_of_paths_can_be_tried_against_the_current_commit', () => {
+  const { directory } = createRepository();
+  const list = path.join(mkdtempSync(path.join(tmpdir(), 'ci-select-paths-')), 'paths.txt');
+  writeFileSync(list, 'src/Identity/Api/Planned.cs\n');
+  const result = spawnSync(process.execPath, [script, '--paths-from', list, '--json', '-'], { cwd: directory, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(result.stdout).paths, [{ path: 'src/Identity/Api/Planned.cs', owner: { kind: 'dotnet', projects: [projectPath('Identity.Api')] } }]);
+});
+
+test('An_unknown_option_is_an_error', () => {
+  const result = spawnSync(process.execPath, [script, '--bse', 'x'], { cwd: createRepository().directory, encoding: 'utf8' });
+  assert.notEqual(result.status, 0);
+});
+
+// ---- the project graph ----
+
+const violationsAfter = (file, change) => {
+  const files = miniatureTree();
+  files[file] = change(files[file] ?? '');
+  const { directory } = createRepository(files);
+  return findGraphViolations(openRevision(directory, 'HEAD'));
+};
+
+test('The_miniature_tree_breaks_no_condition', () => {
+  assert.deepEqual(violationsAfter('CLAUDE.md', (text) => text), []);
+});
+
+const domain = projectPath('Automation.Domain');
+for (const [name, file, change, expected] of [
+  ['an_import', domain, (text) => text.replace('<ItemGroup>', '<Import Project="x.props" /><ItemGroup>'), /imports another file/],
+  ['a_condition_on_the_reference', domain, (text) => text.replace('<ProjectReference ', `<ProjectReference Condition="'$(A)' == ''" `), /conditional/],
+  ['a_condition_on_the_group', domain, (text) => text.replace('<ItemGroup>', `<ItemGroup Condition="'$(A)' == ''">`), /conditional/],
+  ['a_wildcard', domain, (text) => text.replace('SmartSentinelEye.Shared.Kernel.csproj', '*.csproj'), /computes the reference/],
+  ['a_reference_to_nothing', domain, (text) => text.replace('Shared.Kernel.csproj', 'Gone.csproj'), /does not exist/],
+  ['a_reference_in_the_build_props', 'Directory.Build.props', () => '<Project><ItemGroup><ProjectReference Include="x" /></ItemGroup></Project>', /adds ProjectReferences/],
+  ['a_project_outside_the_solution', 'SmartSentinelEye.slnx', (text) => text.replace(`  <Project Path="${domain}" />\n`, ''), /is not in SmartSentinelEye\.slnx/],
+]) {
+  test(`The_graph_check_catches_${name}`, () => {
+    const violations = violationsAfter(file, change);
+    assert.ok(violations.some((violation) => expected.test(violation)), violations.join('\n') || 'no violation');
+  });
+}
+
+const real = openRevision(repositoryRoot, 'HEAD');
+
+test('Every_project_file_of_this_repository_can_be_read_as_text', () => {
+  assert.deepEqual(findGraphViolations(real), []);
+  assert.ok(projectGraph(real).size >= 70);
+});
+
+test('The_scripts_the_real_workflow_runs_are_found', () => {
+  const found = workflowScripts(real);
+  for (const name of ['coverage-check.ps1', 'coverage-gate.mjs', 'coverage-thresholds.json', 'wait-for-e2e-stack.sh', 'scrub-playwright-artifacts.mjs', 'summarise-e2e-retries.mjs', 'render-leg-summary.mjs', 'render-leg-gate-report.mjs', 'ci-verdict.mjs', 'e2e-shard-plan.mjs']) {
+    assert.ok(found.has(`scripts/${name}`), `${name} is run by ci.yml and was not found`);
+  }
+});
+
+function verifyAgainst(answer) {
+  const { directory } = createRepository();
+  const stub = mkdtempSync(path.join(tmpdir(), 'ci-select-dotnet-'));
+  writeFileSync(path.join(directory, 'answers.json'), JSON.stringify(answer(Object.fromEntries(projectGraph(openRevision(directory, 'HEAD'))))));
+  writeFileSync(
+    path.join(stub, 'dotnet'),
+    `#!${process.execPath}
+const path = require('node:path');
+const project = process.argv[3];
+const references = JSON.parse(require('node:fs').readFileSync('answers.json', 'utf8'))[project];
+const Identity = (to) => path.posix.relative(path.posix.dirname(project), to).replaceAll('/', '\\\\');
+console.log(JSON.stringify({ Items: { ProjectReference: references.map((to) => ({ Identity: Identity(to) })) } }));
+`,
+  );
+  chmodSync(path.join(stub, 'dotnet'), 0o755);
+  return spawnSync(process.execPath, [script, 'graph', '--verify-msbuild'], { cwd: directory, encoding: 'utf8', env: { ...process.env, PATH: `${stub}${path.delimiter}${process.env.PATH}` } });
+}
+
+test('A_graph_that_equals_MSBuilds_passes', () => {
+  const { status, stdout } = verifyAgainst((graph) => graph);
+  assert.equal(status, 0);
+  assert.match(stdout, /0 differ/);
+});
+
+test('A_reference_only_MSBuild_knows_fails_and_names_the_project', () => {
+  const { status, stderr } = verifyAgainst((graph) => ({ ...graph, [domain]: [...graph[domain], projectPath('Identity.Api')] }));
+  assert.equal(status, 1);
+  assert.ok(stderr.includes(domain) && stderr.includes(projectPath('Identity.Api')), stderr);
+});
+
+// ---- the composed selection ----
+
+const outputNames = ['mode', 'reason', 'selection', 'fixture_logic', 'frontend', 'integration', 'integration_matrix', 'integration_partition_guard', 'e2e', 'legacy_full'];
+
+test('A_full_run_expects_every_job', () => {
+  const { outputs } = runCli({ ...changed([adr]), event: 'push' });
+  assert.deepEqual(Object.keys(outputs).sort(), [...outputNames].sort());
+  assert.equal(outputs.fixture_logic, 'true');
+  assert.equal(outputs.frontend, 'all');
+  assert.equal(outputs.integration, 'all');
+  assert.equal(JSON.parse(outputs.integration_matrix).slice.length, 4);
+  assert.equal(outputs.integration_partition_guard, 'true');
+  assert.equal(outputs.e2e, 'true');
+  assert.equal(outputs.legacy_full, 'true');
+});
+
+test('The_first_outputs_already_describe_a_complete_full_run', () => {
+  const { lines } = runCli(changed([adr]));
+  const beforeSelection = Object.fromEntries(lines.slice(0, outputNames.length).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+  assert.deepEqual(Object.keys(beforeSelection).sort(), [...outputNames].sort());
+  assert.equal(beforeSelection.mode, 'full');
+  assert.equal(beforeSelection.integration, 'all');
+  assert.equal(beforeSelection.e2e, 'true');
+});
+
+test('A_selective_run_hands_every_job_its_part', () => {
+  const { outputs } = runCli(changed(['src/Automation/Domain/New.cs']));
+  assert.deepEqual(Object.keys(outputs).sort(), [...outputNames].sort());
+  assert.equal(outputs.mode, 'selective');
+  assert.equal(outputs.fixture_logic, 'true');
+  assert.equal(outputs.frontend, 'none');
+  assert.equal(outputs.integration, 'contexts');
+  assert.deepEqual(JSON.parse(outputs.integration_matrix), { slice: [{ name: 'Automation', key: 'contexts', contexts: 'Automation' }] });
+  assert.equal(outputs.integration_partition_guard, 'false');
+  assert.equal(outputs.e2e, 'false');
+  assert.equal(outputs.legacy_full, 'true');
+});
+
+test('In_shadow_every_job_runs_and_the_would_be_selection_is_reported_beside_it', () => {
+  const diff = changed(['src/Automation/Domain/New.cs']);
+  const { outputs, summary } = runCli(diff, { args: [...options(diff), '--mode', 'shadow'] });
+  assert.deepEqual(Object.keys(outputs).sort(), [...outputNames, 'shadow'].sort());
+  assert.equal(outputs.mode, 'full');
+  assert.equal(outputs.integration, 'all');
+  assert.equal(outputs.e2e, 'true');
+  assert.deepEqual(JSON.parse(outputs.shadow), { mode: 'selective', reason: '1 changed path', jobs: ['backend', 'integration-shards'] });
+  assert.match(summary, /^## CI selection \(shadow, decides nothing\): selective$/m);
+});
+
+test('In_shadow_a_full_run_would_expect_every_job', () => {
+  const diff = changed(['global.json']);
+  const { outputs } = runCli(diff, { args: [...options(diff), '--mode', 'shadow'] });
+  assert.deepEqual(JSON.parse(outputs.shadow).jobs, ['backend', 'frontend', 'integration-shards', 'integration-shard-coverage', 'e2e-shards', 'e2e-shard-coverage']);
+});
+
+test('The_summary_says_what_runs_and_why', () => {
+  const { summary } = runCli(changed(['src/Automation/Api/New.cs', 'apps/kiosk-web/src/new.ts']));
+  assert.match(summary, /^- \.NET tests: Architecture\.Tests$/m);
+  assert.match(summary, /^- coverage gates: none$/m);
+  assert.match(summary, /^- integration: Automation$/m);
+  assert.match(summary, /^- frontend: @x\/kiosk-web$/m);
+  assert.match(summary, /^- e2e: yes, because of `apps\/kiosk-web\/src\/new\.ts`$/m);
+});
+
+test('A_package_name_that_is_not_a_plain_name_is_full', () => {
+  const change = (directory) => {
+    write(directory, 'apps/kiosk-web/package.json', '{ "name": "x --filter evil" }\n');
+  };
+  expectFull(select(changed(change)), /not a valid name/);
+});
+
+// ---- this repository, against the reference pull requests of the specification ----
+
+const onThisRepository = (...files) => {
+  const list = path.join(mkdtempSync(path.join(tmpdir(), 'ci-select-paths-')), 'paths.txt');
+  writeFileSync(list, `${files.join('\n')}\n`);
+  return select({ cwd: repositoryRoot, head: 'HEAD', pathsFrom: list });
+};
+const testNames = ({ dotnet }) => dotnet.testProjects.map((project) => path.posix.basename(path.posix.dirname(project)));
+const readers = ['Architecture.Tests', 'OverlayDesigner.Domain.Tests', 'ScenarioSimulator.Tests', 'ServiceDefaults.Tests', 'StreamDistribution.Infrastructure.Tests', 'SystemVariables.Infrastructure.Tests'];
+
+for (const [name, ...files] of [
+  ['documents', 'docs/adr/0194-a-pull-request-runs-what-its-diff-reaches-and-develop-runs-everything.md', '.claude/agents/architect.md'],
+  ['specifications', 'specs/506-ci-runs-what-the-diff-reaches/quickstart.md'],
+]) {
+  test(`A_change_to_${name}_runs_only_the_guards`, () => {
+    const selection = onThisRepository(...files);
+    assert.deepEqual(testNames(selection), readers);
+    assert.deepEqual([selection.frontend.scope, selection.integration.scope, selection.e2e.run], ['none', 'none', false]);
+  });
+}
+
+test('A_change_to_one_domain_runs_its_tests_and_its_integration_folder', () => {
+  const selection = onThisRepository('src/CameraCatalog/Domain/Camera/Camera.cs', 'tests/CameraCatalog.Domain.Tests/CameraTests.cs');
+  assert.deepEqual(testNames(selection), ['Architecture.Tests', 'CameraCatalog.Application.Tests', 'CameraCatalog.Domain.Tests', 'MigrationRunner.Tests', ...readers.slice(1)]);
+  assert.deepEqual(selection.dotnet.coverageScope, ['SmartSentinelEye.CameraCatalog.Application', 'SmartSentinelEye.CameraCatalog.Domain']);
+  assert.deepEqual(selection.integration.contexts, ['CameraCatalog']);
+  assert.deepEqual([selection.frontend.scope, selection.e2e.run], ['none', false]);
+});
+
+test('A_change_to_one_api_also_runs_the_browser_tests', () => {
+  const selection = onThisRepository('src/LayoutComposition/Api/Program.cs');
+  assert.deepEqual(selection.integration.contexts, ['LayoutComposition']);
+  assert.deepEqual(selection.e2e, { run: true, trigger: 'src/LayoutComposition/Api/Program.cs' });
+  assert.equal(selection.frontend.scope, 'none');
+});
+
+test('A_change_to_one_app_runs_that_app_and_the_browser_tests', () => {
+  const selection = onThisRepository('apps/management-web/src/App.tsx');
+  assert.deepEqual(selection.frontend.packages, ['@smart-sentinel-eye/management-web']);
+  assert.deepEqual([selection.integration.scope, selection.e2e.run], ['none', true]);
+});
+
+test('A_change_to_the_package_versions_runs_everything', () => {
+  expectFull(onThisRepository('Directory.Packages.props'), /^Directory\.Packages\.props /);
+});
+
+test('A_new_file_at_the_root_runs_everything', () => {
+  expectFull(onThisRepository('something-new.toml'), /^something-new\.toml has no known owner/);
+});
