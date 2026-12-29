@@ -139,7 +139,7 @@ export function OverlayDraftForm({
     selectedIndex,
     selectedId,
     editorKey,
-    setChosenId,
+    chooseElement,
     selectFirstInvalidElement,
     addElement,
     moveElement,
@@ -148,7 +148,7 @@ export function OverlayDraftForm({
   const { refused, fieldRefused, onRefusedChange, showRefusedField } = useRefusedElements(
     fields,
     selectedId,
-    setChosenId,
+    chooseElement,
   );
   const selectedElement = elements[selectedIndex];
   const selectedIsText = selectedElement?.kind === 'Text';
@@ -270,7 +270,7 @@ export function OverlayDraftForm({
           elements={elements}
           rowIds={fields.map((field) => field.id)}
           selectedId={selectedId}
-          onSelect={setChosenId}
+          onSelect={chooseElement}
           onMove={moveElement}
           onRemove={removeElement}
           onAdd={addElement}
