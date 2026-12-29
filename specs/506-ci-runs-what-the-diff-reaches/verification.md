@@ -210,6 +210,26 @@ Not proven: no lane run has met a red `develop` yet.
 - The `verdict` step summary text was not read from GitHub; the notice annotation was.
 - Branch protection is unchanged (T022 is the user's).
 
+## PR 3: the selector, before it decides anything (T046)
+
+**The selector agrees with MSBuild.** `node scripts/ci-select.mjs graph --verify-msbuild` compared 75 projects, 0 differ (24 s on 4 cores).
+A selection takes 0.2 s.
+
+**The coverage gate prints what it printed.** `coverage-gate.mjs` on the `Cobertura.xml` of a full run gives the 23 lines the old
+`coverage-check.ps1` gave on that run, byte for byte. A run with `-Selection` for a CameraCatalog Domain change ran 9 test projects and
+gave the same two figures as the full run: Application 99.8%, Domain 96.8% (SC-011, locally; not yet on PR C2).
+
+**Replay (estimates, from `--paths-from` against today's tree):**
+
+| Sample | Full | E2E runs | Integration: none / contexts / all | Jobs, median | Jobs, mean |
+|---|---|---|---|---|---|
+| PRs merged as #2943 to #3284 (202) | 11.4% | 69.8% | 34.7% / 21.8% / 43.6% | 10 | 9.8 |
+| The 200 PRs merged last (2026-12-29) | 7.5% | 79.0% | 35.5% / 24.0% / 40.5% | 10 | 10.5 |
+
+**One change to the plan's data flow.** `verdict` puts `toJSON(needs)` into one environment variable, and Linux ends a variable at
+128 KiB. `selection` is therefore not an output of `changes`; only `mode` and the small `shadow` are. PR 4 has to hand the selection
+to `backend` another way, or compute it there again.
+
 ## (e) Spike evidence (T001 to T003)
 
 - [x] **T001 [P] S1: Playwright `--test-list` keeps dependencies** (`infra-engineer`, local, no stack needed). Get the IDs with
