@@ -1,7 +1,7 @@
 # Tasks 537: Events older than 90 days are archived, then removed
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **ADR**: 0210 · **Issue**: #3732 (feature-level, no
-per-task issues) · **Status**: draft, waiting for the owner
+per-task issues) · **Status**: approved by the owner on 2026-12-29
 
 **Lane**: supervised. **Colour**: red (new behaviour). **Security review**: yes, because event payloads of every fab
 leave the database.
