@@ -380,6 +380,31 @@ describe('RulesPage', () => {
     await user.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalled();
   });
+
+  const failedReread = (kept: { data: unknown; currentData: unknown }) => {
+    listMock.mockReturnValue({
+      ...kept,
+      isLoading: false,
+      isError: true,
+      error: new Error('refused'),
+      refetch: vi.fn(),
+    });
+    renderPage();
+  };
+
+  it('Keeps the rules on screen when reading them again fails', () => {
+    failedReread({ data: [rule()], currentData: [rule()] });
+
+    expect(screen.getByText('Could not load rules.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dry run' })).toBeInTheDocument();
+  });
+
+  it('Does not show the rules of the previous filter when the chosen one fails to load', () => {
+    failedReread({ data: [rule()], currentData: undefined });
+
+    expect(screen.getByText('Could not load rules.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
 });
 
 /**
