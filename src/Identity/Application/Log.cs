@@ -138,4 +138,7 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Keycloak call failed while {Operation} '{ClientId}'.")]
     public static partial void KeycloakCallFailed(this ILogger logger, Exception exception, string operation, ClientId clientId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read usernames from Keycloak.")]
+    public static partial void UsernameLookupFailed(this ILogger logger, Exception exception);
 }

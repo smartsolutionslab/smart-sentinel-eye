@@ -373,9 +373,9 @@ public class EndpointScopeDeclarationTests
     /// mappings. Spec 438 (#3016) added <c>GET /cameras/{camera}/address</c> to
     /// the existing <c>CameraEndpoints.cs</c>: file count unchanged, 70 -&gt; 71.
     /// </summary>
-    private const int EndpointFileCount = 16;
+    private const int EndpointFileCount = 17;
 
-    private const int RouteHandlerMappingCount = 71;
+    private const int RouteHandlerMappingCount = 73;
 
     /// <summary>
     /// The routes that enforce no scope at all, each against the open issue that

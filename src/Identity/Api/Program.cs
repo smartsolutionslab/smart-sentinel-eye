@@ -22,6 +22,7 @@ app.MapDevicesEndpoints();
 app.MapKiosksEndpoints();
 app.MapWebhookRotationEndpoints();
 app.MapRevocationEndpoints();
+app.MapUsersEndpoints();
 
 if (app.Environment.IsDevelopment())
 {
