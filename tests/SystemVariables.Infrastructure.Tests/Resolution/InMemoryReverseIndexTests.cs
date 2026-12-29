@@ -212,6 +212,34 @@ public class InMemoryReverseIndexTests
     }
 
     [Fact]
+    public async Task An_overlay_that_keeps_its_variable_is_found_while_it_is_published_again()
+    {
+        InMemoryReverseIndex index = new();
+        var overlay = Guid.CreateVersion7();
+        index.TryUpsertOverlayReferences(overlay, 1, [Label("shared")]);
+        using CancellationTokenSource published = new();
+
+        var lookups = Task.Run(() =>
+        {
+            var missed = 0;
+            while (!published.IsCancellationRequested)
+            {
+                missed += index.LookupOverlays("shared").Count == 0 ? 1 : 0;
+            }
+
+            return missed;
+        });
+        for (var publication = 2; publication < 50_000; publication++)
+        {
+            index.TryUpsertOverlayReferences(overlay, publication, [Label("shared", "other")]);
+        }
+
+        await published.CancelAsync();
+
+        (await lookups).ShouldBe(0, "a value change in that moment reaches no wall");
+    }
+
+    [Fact]
     public async Task Concurrent_removal_while_reading_leaves_a_consistent_view()
     {
         InMemoryReverseIndex index = new();
