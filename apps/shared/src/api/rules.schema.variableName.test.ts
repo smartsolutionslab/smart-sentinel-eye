@@ -18,8 +18,8 @@ function variableNameIssue(variableName: string) {
   return result.success ? undefined : result.error.issues.find((issue) => issue.path[0] === 'variableName');
 }
 
-describe('createRuleSchema variable name grammar (the server accepts Unicode letters, as char.IsLetter does)', () => {
-  it.each(['oeeLine1', 'a', 'Line_1', 'x_', 'Größe', 'линия1', '線1', 'a'.repeat(64)])('Accepts %s', (name) => {
+describe('createRuleSchema variable name grammar (the server accepts ASCII letters only)', () => {
+  it.each(['oeeLine1', 'a', 'Line_1', 'x_', 'a'.repeat(64)])('Accepts %s', (name) => {
     expect(variableNameIssue(name)).toBeUndefined();
   });
 
@@ -30,7 +30,9 @@ describe('createRuleSchema variable name grammar (the server accepts Unicode let
     ['contains a space', 'line 1'],
     ['contains a dot', 'line.1'],
     ['is longer than 64 characters', 'a'.repeat(65)],
-    ['contains a letter outside the basic plane, which char.IsLetter refuses', 'a\u{1D400}'],
+    ['contains an umlaut', 'Füllstand'],
+    ['starts with a letter outside ASCII', 'линия1'],
+    ['contains a letter outside the basic plane', 'a\u{1D400}'],
     ['starts with a letter outside the basic plane', '\u{1D400}a'],
   ])('Refuses a name that %s', (_label, name) => {
     expect(variableNameIssue(name)).toBeDefined();
@@ -38,7 +40,7 @@ describe('createRuleSchema variable name grammar (the server accepts Unicode let
 
   it('Says what the grammar is when it refuses a name', () => {
     expect(variableNameIssue('line-1')?.message).toBe(
-      'Variable name must start with a letter and contain only letters, digits, and underscores',
+      'Variable name must start with a letter A-Z or a-z and contain only such letters, digits, and underscores',
     );
   });
 

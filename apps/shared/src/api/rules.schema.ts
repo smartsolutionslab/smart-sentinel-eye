@@ -21,14 +21,8 @@ const predicateSchema = z
   .min(1, 'Predicate is required')
   .max(4096, 'Predicate must be 4096 characters or fewer');
 
-// Mirrors VariableName.IsValidIdentifier and RuleAction's copy of it: char.IsLetter, then
-// char.IsLetterOrDigit or '_', over UTF-16 code units, so a letter outside the basic plane
-// (a surrogate pair) is refused as the server refuses it.
-function isValidVariableName(name: string): boolean {
-  const first = name[0];
-  if (first === undefined || !/^\p{L}$/u.test(first)) return false;
-  return [...name.slice(1)].every((unit) => unit.length === 1 && /^[\p{L}\p{Nd}_]$/u.test(unit));
-}
+// Mirrors VariableName.IsValidIdentifier and RuleAction's copy of it, which allow ASCII letters only.
+const VARIABLE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 // Mirror EventIngestion's Source and Kind.
 const EVENT_SOURCES: readonly string[] = ['plc', 'inference', 'manual', 'webhook'];
@@ -76,11 +70,12 @@ export const createRuleSchema = z
             path: ['variableName'],
             message: 'Variable name is required for SetVariableValue',
           });
-        } else if (!isValidVariableName(value.variableName)) {
+        } else if (!VARIABLE_NAME.test(value.variableName)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['variableName'],
-            message: 'Variable name must start with a letter and contain only letters, digits, and underscores',
+            message:
+              'Variable name must start with a letter A-Z or a-z and contain only such letters, digits, and underscores',
           });
         }
         if (!value.valueExpression) {
