@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: test "$GITHUB_RUN_ATTEMPT" -gt "$FAILING_ATTEMPTS"
-        env: { FAILING_ATTEMPTS: "1" }
+        env: { FAILING_ATTEMPTS: "9" }
   verdict:
     name: verdict
     needs: unit
