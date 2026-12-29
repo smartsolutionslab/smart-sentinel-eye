@@ -189,7 +189,6 @@ public sealed class Wall : AggregateRoot<WallIdentifier>
         {
             SceneTarget.Layout layout => ResolveLayoutTarget(layout.Value, publishable),
             SceneTarget.Next => ResolveNextTarget(publishable),
-            _ => throw new InvalidOperationException($"Unknown SceneTarget '{target}'."),
         };
 
         if (resolved is not { } next || next == Showing)
