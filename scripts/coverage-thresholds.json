@@ -1,0 +1,22 @@
+{
+  "SmartSentinelEye.CameraCatalog.Domain": 90,
+  "SmartSentinelEye.CameraCatalog.Application": 80,
+  "SmartSentinelEye.StreamDistribution.Domain": 90,
+  "SmartSentinelEye.StreamDistribution.Application": 80,
+  "SmartSentinelEye.LayoutComposition.Domain": 90,
+  "SmartSentinelEye.LayoutComposition.Application": 80,
+  "SmartSentinelEye.OverlayDesigner.Domain": 90,
+  "SmartSentinelEye.OverlayDesigner.Application": 80,
+  "SmartSentinelEye.SystemVariables.Domain": 90,
+  "SmartSentinelEye.SystemVariables.Application": 80,
+  "SmartSentinelEye.EventIngestion.Domain": 90,
+  "SmartSentinelEye.EventIngestion.Application": 80,
+  "SmartSentinelEye.Automation.Domain": 90,
+  "SmartSentinelEye.Automation.Application": 80,
+  "SmartSentinelEye.Identity.Domain": 90,
+  "SmartSentinelEye.Identity.Application": 80,
+  "SmartSentinelEye.AuditObservability.Domain": 90,
+  "SmartSentinelEye.AuditObservability.Application": 80,
+  "SmartSentinelEye.Shared.Kernel": 90,
+  "SmartSentinelEye.Shared.Contracts": 90
+}
