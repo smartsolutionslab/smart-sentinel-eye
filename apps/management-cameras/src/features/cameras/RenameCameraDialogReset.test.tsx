@@ -24,14 +24,14 @@ const store = createApiStore([camerasApi, streamsApi]);
 
 const CAMERA = '11111111-1111-1111-1111-111111111111';
 
-function ui(open: boolean, currentName: string) {
+function ui(open: boolean, currentName: string, version = 7) {
   return (
     <Provider store={store}>
       <RenameCameraDialog
         open={open}
         onOpenChange={vi.fn()}
         cameraIdentifier={CAMERA}
-        version={7}
+        version={version}
         currentName={currentName}
       />
     </Provider>
@@ -112,6 +112,31 @@ describe('RenameCameraDialog — what resets the form and the mutation state', (
     expect(screen.getByLabelText(/^name$/i)).toHaveValue('line-3-outlet');
     expect(mutationState.current.reset).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  const saveAgainAfterRefusal = async (reread: { name: string; version: number }) => {
+    const user = userEvent.setup();
+    const { rerender } = render(ui(true, 'Line-3-Inlet'));
+    const field = screen.getByLabelText(/^name$/i);
+    await user.clear(field);
+    await user.type(field, 'line-3-outlet');
+    const error = { status: 412, data: { title: 'CAMERA_VERSION_STALE', detail: 'The camera changed meanwhile.' } };
+    mutationState.current = { ...mutationState.current, error, reset: vi.fn() };
+    rerender(ui(true, reread.name, reread.version));
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+  };
+
+  it('Does not overwrite the name someone else gave when Save is pressed again after the refusal', async () => {
+    await saveAgainAfterRefusal({ name: 'Line-4-Inlet', version: 8 });
+
+    expect(renameCamera).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'line-3-outlet', version: 7 }));
+  });
+
+  it('Saves on the second try when the camera changed but not its name', async () => {
+    await saveAgainAfterRefusal({ name: 'Line-3-Inlet', version: 8 });
+
+    expect(renameCamera).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'line-3-outlet', version: 8 }));
   });
 
   it('Starts clean when it is reopened after a refusal', async () => {
