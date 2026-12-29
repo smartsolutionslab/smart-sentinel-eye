@@ -1,8 +1,10 @@
-import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { layoutsApi, useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListWallsQuery, type Wall } from '@smart-sentinel-eye/shared/api/walls.api';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { useAuth } from 'react-oidc-context';
+import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import type { AppDispatch } from '../../app/store';
 import { FullScreen } from '../FullScreen';
 import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
 import { LiveUpdatesBadge } from '../revocation/LiveUpdatesBadge';
@@ -19,6 +21,7 @@ import { useLayoutLifecycle } from '../revocation/useLayoutLifecycle';
 export function PickerPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const dispatch = useDispatch<AppDispatch>();
   const { data, isLoading, error, refetch } = useListLayoutsQuery('Published');
   useRetryUntilLoaded({ query: 'layout-list', identifier: 'Published', error, data, refetch });
   // Spec 258 US1: walls are listed alongside layouts. A wall's own scene
@@ -33,15 +36,16 @@ export function PickerPage() {
     refetch: refetchWalls,
   });
 
+  // Not `refetch`: that does nothing while a read is running, and the running read can predate this change.
+  const readLayoutsAgain = () => {
+    dispatch(layoutsApi.util.invalidateTags([{ type: 'LayoutList', id: 'ALL' }]));
+  };
+
   const { degraded } = useLayoutLifecycle({
     accessTokenFactory: () => auth.user?.access_token ?? '',
     enabled: auth.isAuthenticated,
-    onPublished: () => {
-      void refetch();
-    },
-    onArchived: () => {
-      void refetch();
-    },
+    onPublished: readLayoutsAgain,
+    onArchived: readLayoutsAgain,
   });
 
   return (
