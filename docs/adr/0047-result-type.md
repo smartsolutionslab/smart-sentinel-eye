@@ -1,6 +1,6 @@
 # ADR-0047: Error Handling — Result&lt;T, Error&gt; for Business Failures, Exceptions for Bugs
 
-**Status:** Accepted (confirmed against Yumney divergence by ADR-0058; augmented by ADR-0089: ApiError record with HTTP status; amended 2026-08-03 — construction ergonomics, see below)
+**Status:** Accepted (confirmed against Yumney divergence by ADR-0058; augmented by ADR-0089: ApiError record with HTTP status; amended 2026-08-03 — construction ergonomics, see below; amended by ADR-0212 — the compiler reports a missing case only for a `closed record` or a `union`, not for an `abstract record`)
 **Date:** 2026-05-25
 
 ## Context
