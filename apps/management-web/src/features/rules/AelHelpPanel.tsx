@@ -12,7 +12,7 @@ const OPERATORS: ReadonlyArray<{ syntax: string; meaning: string }> = [
   { syntax: '<  <=  >  >=', meaning: 'numeric comparison' },
   { syntax: '&&  ||  !', meaning: 'boolean combination (short-circuiting)' },
   { syntax: 'contains', meaning: 'substring match on strings' },
-  { syntax: '+  -  *  /  %', meaning: 'arithmetic; % is the remainder' },
+  { syntax: '+  -  *  /  %', meaning: 'arithmetic; / keeps the fraction, % is the remainder' },
   { syntax: '( )', meaning: 'grouping' },
 ];
 

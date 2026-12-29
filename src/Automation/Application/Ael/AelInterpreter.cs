@@ -172,7 +172,7 @@ public static class AelInterpreter
             BinaryOperator.Add => Arithmetic(left, right, static (leftOperand, rightOperand) => checked(leftOperand + rightOperand), static (leftOperand, rightOperand) => leftOperand + rightOperand),
             BinaryOperator.Subtract => Arithmetic(left, right, static (leftOperand, rightOperand) => checked(leftOperand - rightOperand), static (leftOperand, rightOperand) => leftOperand - rightOperand),
             BinaryOperator.Multiply => Arithmetic(left, right, static (leftOperand, rightOperand) => checked(leftOperand * rightOperand), static (leftOperand, rightOperand) => leftOperand * rightOperand),
-            BinaryOperator.Divide => Arithmetic(left, right, DivideInt, DivideDecimal),
+            BinaryOperator.Divide => Divide(left, right),
             BinaryOperator.Modulo => Arithmetic(left, right, ModuloInt, ModuloDecimal),
             _ => throw new InvalidOperationException($"Unhandled arithmetic operator: {binaryOperator}"),
         };
@@ -187,8 +187,16 @@ public static class AelInterpreter
             _ => throw new InvalidOperationException($"Unhandled comparison operator: {binaryOperator}"),
         };
 
-    private static long DivideInt(long dividend, long divisor) =>
-        divisor == 0 ? throw new InvalidOperationException("division by zero") : dividend / divisor;
+    private static AelValue Divide(AelValue left, AelValue right)
+    {
+        if (left is AelValue.IntValue dividend && right is AelValue.IntValue divisor
+            && divisor.Value != 0 && dividend.Value % divisor.Value == 0)
+        {
+            return new AelValue.IntValue(dividend.Value / divisor.Value);
+        }
+
+        return new AelValue.DecimalValue(DivideDecimal(ToDecimal(left), ToDecimal(right)));
+    }
 
     private static decimal DivideDecimal(decimal dividend, decimal divisor) =>
         divisor == 0m ? throw new InvalidOperationException("division by zero") : dividend / divisor;

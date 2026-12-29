@@ -30,6 +30,38 @@ public class AelInterpreterTests
         Should.Throw<OverflowException>(() => Eval(source, $$"""{"value":{{value}}}"""));
     }
 
+    [Theory]
+    [InlineData("1 / 2", "0.5")]
+    [InlineData("-7 / 2", "-3.5")]
+    [InlineData("90 / 60", "1.5")]
+    public void Dividing_ints_with_a_remainder_keeps_the_fraction(string source, string expected)
+    {
+        var quotient = Eval(source, "{}").ShouldBeOfType<AelValue.DecimalValue>();
+
+        quotient.Value.ShouldBe(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("100 / 50", 2)]
+    [InlineData("-6 / 3", -2)]
+    [InlineData("(100 - 100 % 60) / 60", 1)]
+    public void Dividing_ints_without_a_remainder_stays_an_int(string source, long expected)
+    {
+        Eval(source, "{}").ShouldBeOfType<AelValue.IntValue>().Value.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(97, true)]
+    [InlineData(95, true)]
+    [InlineData(94, false)]
+    public void A_percentage_of_two_counts_compares_against_its_threshold(int good, bool reached)
+    {
+        var context = $$"""{ "payload": { "good": {{good}}, "total": 100 } }""";
+
+        Eval("$.payload.good / $.payload.total * 100 >= 95", context)
+            .ShouldBeOfType<AelValue.BoolValue>().Value.ShouldBe(reached);
+    }
+
     [Fact]
     public void Mixed_int_and_decimal_promotes_to_decimal()
     {

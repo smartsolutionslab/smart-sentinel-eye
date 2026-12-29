@@ -151,3 +151,27 @@ anyway.
   across all three.
 - Benchmark target: 100 000 evals of a representative predicate
   complete in ≤ 1 second wall-clock on the dev hardware.
+
+## Amendment (2026-12-29): dividing whole numbers keeps the fraction
+
+**Accepted** by the owner on 2026-12-29.
+
+This ADR allows `/` but never said what it does with two whole numbers. The
+interpreter dropped the remainder, so `$.payload.good / $.payload.total * 100`
+was 0 for every count below the total, and a rule comparing it with a threshold
+never fired.
+
+**Decision.** `int / int` is an int when it divides evenly, and a decimal
+otherwise: `100 / 50` is `2`, `90 / 60` is `1.5`. Dividing by zero is still a
+runtime error, and `%` is unchanged.
+
+**Consequences.**
+
+- A stored rule that divides two whole numbers with a remainder decides
+  differently after the upgrade. No rule in this repository divides; a
+  deployment has to look at its own.
+- A rule that wants the old result subtracts the remainder first:
+  `($.payload.x - $.payload.x % 60) / 60`. That gives the same value before and
+  after the change.
+- A variable written from such a division can carry many digits: `100 / 60` is
+  `1.6666666666666666666666666667`. AEL has no rounding function.
