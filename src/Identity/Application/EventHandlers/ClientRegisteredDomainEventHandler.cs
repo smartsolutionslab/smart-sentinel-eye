@@ -33,7 +33,7 @@ public sealed class ClientRegisteredDomainEventHandler(
     {
         Ensure.That(domainEvent).IsNotNull();
 
-        var (client, clientId, kind, fab, registeredAt, _) = domainEvent;
+        var (client, clientId, kind, fab, registeredAt, registeredBy) = domainEvent;
 
         if (kind == ClientKind.Device)
         {
@@ -46,7 +46,7 @@ public sealed class ClientRegisteredDomainEventHandler(
                     DeviceIdentifier: deviceIdentifier,
                     Fab: fab.Value,
                     RegisteredAt: registeredAt,
-                    Metadata: new EventMetadata(Guid.CreateVersion7(), registeredAt, fab.Value, null)),
+                    Metadata: new EventMetadata(Guid.CreateVersion7(), registeredAt, fab.Value, registeredBy.Value)),
                 cancellationToken);
             logger.PublishedDeviceRegisteredV1(clientId);
             return;
@@ -60,7 +60,7 @@ public sealed class ClientRegisteredDomainEventHandler(
                     ClientId: clientId.Value,
                     Fab: fab.Value,
                     EnrolledAt: registeredAt,
-                    Metadata: new EventMetadata(Guid.CreateVersion7(), registeredAt, fab.Value, null)),
+                    Metadata: new EventMetadata(Guid.CreateVersion7(), registeredAt, fab.Value, registeredBy.Value)),
                 cancellationToken);
             logger.PublishedKioskEnrolledV1(clientId);
         }
