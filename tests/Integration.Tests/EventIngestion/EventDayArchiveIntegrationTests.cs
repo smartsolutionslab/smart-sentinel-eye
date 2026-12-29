@@ -25,11 +25,13 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     private static readonly DateOnly Date = new(2024, 5, 17);
 
     private readonly string fab = $"t3732{Guid.NewGuid():N}"[..14];
+    private EventMonthRetentionPause pause = null!;
 
     private EventDay Day => new(FabIdentifier.From(fab), Date);
 
     public async ValueTask InitializeAsync()
     {
+        pause = await EventMonthRetentionPause.StartAsync(aspire);
         await ExecuteAsync(
             $"CREATE TABLE \"events_{fab}\" PARTITION OF events FOR VALUES IN ('{fab}') PARTITION BY RANGE (ingested_at)");
         await ExecuteAsync(
@@ -37,7 +39,11 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
             + "FOR VALUES FROM ('2024-05-01 00:00:00+00') TO ('2024-06-01 00:00:00+00')");
     }
 
-    public async ValueTask DisposeAsync() => await ExecuteAsync($"DROP TABLE IF EXISTS \"events_{fab}\" CASCADE");
+    public async ValueTask DisposeAsync()
+    {
+        await ExecuteAsync($"DROP TABLE IF EXISTS \"events_{fab}\" CASCADE");
+        await pause.DisposeAsync();
+    }
 
     [Fact]
     public async Task An_archived_event_equals_the_stored_one_in_every_field()

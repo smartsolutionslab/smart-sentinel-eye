@@ -188,7 +188,10 @@ public class ListEventsFilteringTests(AspireFixture aspire)
     {
         using var events = await aspire.CreateAdminClientAsync("event-ingestion");
         var kind = UniqueKind("Tied");
-        var tied = new DateTimeOffset(2026, 5, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(1_234_560);
+
+        // Now and a minute later: older months are removed, and the next one already has its partition.
+        var now = DateTimeOffset.UtcNow;
+        var tied = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond) + 1_234_560).AddMinutes(1);
         var (high, middle, low) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         var older = Guid.CreateVersion7();
         List<Guid> tiedDescending = [high, middle, low];
