@@ -62,7 +62,8 @@ public sealed class CameraSimSweep(
         var assetNames = assets.Select(asset => asset.Name).ToHashSet(StringComparer.Ordinal);
         var simulated = await catalog.ListSimulatedAsync(cancellationToken);
 
-        foreach (var camera in simulated.Where(camera => !assetNames.Contains(camera.Name)))
+        foreach (var camera in simulated
+            .Where(camera => camera.Fab != ScenarioFab.Name || !assetNames.Contains(camera.Name)))
         {
             try
             {
@@ -78,11 +79,11 @@ public sealed class CameraSimSweep(
 
     private async Task RestoreAsync(SimulatedCamera simulated, CancellationToken cancellationToken)
     {
-        var (camera, version, name) = simulated;
+        var (camera, version, fab, name) = simulated;
 
         if (!knownPaths.TryGetValue(camera, out var known) || known.Version != version)
         {
-            known = (version, await ReadPathAsync(camera, cancellationToken));
+            known = (version, await ReadPathAsync(camera, fab, cancellationToken));
             knownPaths[camera] = known;
         }
 
@@ -92,9 +93,9 @@ public sealed class CameraSimSweep(
         }
     }
 
-    private async Task<Option<string>> ReadPathAsync(Guid camera, CancellationToken cancellationToken)
+    private async Task<Option<string>> ReadPathAsync(Guid camera, string fab, CancellationToken cancellationToken)
     {
-        var address = await catalog.ReadAddressAsync(camera, cancellationToken);
+        var address = await catalog.ReadAddressAsync(camera, fab, cancellationToken);
 
         return address.HasValue && RtspPath.TryExtract(address.Value, out var path)
             ? Option<string>.Some(path)

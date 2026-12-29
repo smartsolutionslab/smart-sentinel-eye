@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using SmartSentinelEye.ScenarioSimulator.Keycloak;
+using SmartSentinelEye.ScenarioSimulator.Scenario;
 using SmartSentinelEye.ServiceDefaults;
 
 namespace SmartSentinelEye.ScenarioSimulator.Seeding;
@@ -48,7 +49,7 @@ public sealed class LayoutCompositionClient(
             .Select(tile => new TileBody(tile.Camera, tile.Overlay, tile.Row, tile.Col))
             .ToList();
 
-        using HttpRequestMessage create = new(HttpMethod.Post, "/layouts")
+        using HttpRequestMessage create = new(HttpMethod.Post, $"/layouts?fabId={ScenarioFab.Name}")
         {
             Content = JsonContent.Create(new CreateLayoutBody(name, new GridBody(rows, cols), tileBodies)),
         };
@@ -200,7 +201,7 @@ public sealed class LayoutCompositionClient(
     {
         // GET /layouts with no state filter returns every chain with its full
         // revision history (the Published branch empties Chains), so omit state.
-        using HttpRequestMessage list = new(HttpMethod.Get, "/layouts");
+        using HttpRequestMessage list = new(HttpMethod.Get, $"/layouts?fabId={ScenarioFab.Name}");
         list.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(list, cancellationToken);
         response.EnsureSuccessStatusCode();

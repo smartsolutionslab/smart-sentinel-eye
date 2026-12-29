@@ -991,7 +991,7 @@
       "username": "service-account-scenario-simulator",
       "enabled": true,
       "serviceAccountClientId": "scenario-simulator",
-      "groups": ["/fabs/munich"]
+      "groups": ["/fabs/munich", "/fabs/dresden", "/fabs/berlin", "/fabs/hamburg"]
     },
     {
       "username": "service-account-event-ingestion",

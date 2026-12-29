@@ -92,6 +92,26 @@ public sealed class CameraSimSweepTests
     }
 
     [Fact]
+    public async Task A_camera_in_another_fab_gets_its_stream_back()
+    {
+        Register("Gate North", "rtsp://camera-sim:8554/gate-north", fab: "dresden");
+
+        await SweepAsync(passes: 1);
+
+        paths.ShouldContain("gate-north");
+    }
+
+    [Fact]
+    public async Task A_camera_in_another_fab_that_is_named_like_a_scenario_camera_gets_its_stream_back()
+    {
+        Register(AssetName, "rtsp://camera-sim:8554/gate-north", fab: "dresden");
+
+        await SweepAsync(passes: 1);
+
+        paths.ShouldContain("gate-north");
+    }
+
+    [Fact]
     public async Task A_camera_past_the_first_page_of_the_catalog_gets_its_stream_back()
     {
         foreach (var number in Enumerable.Range(0, 200))
@@ -173,10 +193,10 @@ public sealed class CameraSimSweepTests
     private async Task PassIsOverAsync() =>
         (await clock.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(30))).ShouldBeTrue();
 
-    private Guid Register(string name, string address)
+    private Guid Register(string name, string address, string fab = "munich")
     {
         var camera = Guid.CreateVersion7();
-        cameras[camera] = new CatalogRow(name, address, Version: 0);
+        cameras[camera] = new CatalogRow(name, address, Version: 0, fab);
         return camera;
     }
 
@@ -194,6 +214,11 @@ public sealed class CameraSimSweepTests
         }
 
         var camera = Guid.Parse(request.Path.Split('/')[2]);
+        if (!request.PathAndQuery.EndsWith($"?fabId={cameras[camera].Fab}", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
         return camera == unreadable
             ? new HttpResponseMessage(HttpStatusCode.Forbidden)
             : Json($$"""{"rtspUrl":"{{cameras[camera].Address}}","version":{{cameras[camera].Version}}}""");
@@ -208,7 +233,7 @@ public sealed class CameraSimSweepTests
             .Skip(offset)
             .Take(200)
             .Select(camera =>
-                $$"""{"cameraIdentifier":"{{camera.Key}}","version":{{camera.Value.Version}},"name":"{{camera.Value.Name}}","rtspUrl":"{{camera.Value.Origin}}"}""");
+                $$"""{"cameraIdentifier":"{{camera.Key}}","version":{{camera.Value.Version}},"fab":"{{camera.Value.Fab}}","name":"{{camera.Value.Name}}","rtspUrl":"{{camera.Value.Origin}}"}""");
 
         return Json($$"""{"items":[{{string.Join(',', rows)}}],"count":{{cameras.Count}}}""");
     }
@@ -253,7 +278,7 @@ public sealed class CameraSimSweepTests
     private static HttpResponseMessage Json(string body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private sealed record CatalogRow(string Name, string Address, int Version)
+    private sealed record CatalogRow(string Name, string Address, int Version, string Fab = "munich")
     {
         public string Origin => new Uri(Address).GetLeftPart(UriPartial.Authority);
     }

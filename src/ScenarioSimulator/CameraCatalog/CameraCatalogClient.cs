@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.ScenarioSimulator.Configuration;
 using SmartSentinelEye.ScenarioSimulator.Keycloak;
+using SmartSentinelEye.ScenarioSimulator.Scenario;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.ScenarioSimulator.CameraCatalog;
@@ -41,7 +42,7 @@ public sealed class CameraCatalogClient(
         var token = await tokens.GetAccessTokenAsync(cancellationToken);
         var rtspUrl = $"rtsp://{options.Value.RtspHost.Trim('/')}/{cameraPath}";
 
-        using HttpRequestMessage request = new(HttpMethod.Post, "/cameras")
+        using HttpRequestMessage request = new(HttpMethod.Post, $"/cameras?fabId={ScenarioFab.Name}")
         {
             Content = JsonContent.Create(new RegisterCameraBody(name, rtspUrl)),
         };
@@ -61,7 +62,7 @@ public sealed class CameraCatalogClient(
         return camera;
     }
 
-    /// <summary>The live cameras whose address points at the simulator, across every page.</summary>
+    /// <summary>The live cameras whose address points at the simulator, across every fab and page.</summary>
     public async Task<IReadOnlyList<SimulatedCamera>> ListSimulatedAsync(CancellationToken cancellationToken)
     {
         var token = await tokens.GetAccessTokenAsync(cancellationToken);
@@ -72,10 +73,10 @@ public sealed class CameraCatalogClient(
 
         while (true)
         {
-            var (items, count) = await ReadPageAsync(offset, token, cancellationToken);
+            var (items, count) = await ReadPageAsync(Option<string>.None, offset, token, cancellationToken);
             simulated.AddRange(items
                 .Where(item => string.Equals(item.RtspUrl, simulator, StringComparison.OrdinalIgnoreCase))
-                .Select(item => new SimulatedCamera(item.CameraIdentifier, item.Version, item.Name)));
+                .Select(item => new SimulatedCamera(item.CameraIdentifier, item.Version, item.Fab, item.Name)));
 
             offset += items.Count;
             if (items.Count == 0 || offset >= count)
@@ -89,10 +90,10 @@ public sealed class CameraCatalogClient(
     /// A camera's full address, or none once it is retired. The listing carries the origin only, and the
     /// catalog audits every one of these reads, so callers keep the answer (ADR-0179).
     /// </summary>
-    public async Task<Option<string>> ReadAddressAsync(Guid camera, CancellationToken cancellationToken)
+    public async Task<Option<string>> ReadAddressAsync(Guid camera, string fab, CancellationToken cancellationToken)
     {
         var token = await tokens.GetAccessTokenAsync(cancellationToken);
-        using HttpRequestMessage request = new(HttpMethod.Get, $"/cameras/{camera}/address");
+        using HttpRequestMessage request = new(HttpMethod.Get, $"/cameras/{camera}/address?fabId={fab}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         using var response = await http.SendAsync(request, cancellationToken);
@@ -135,7 +136,8 @@ public sealed class CameraCatalogClient(
 
             do
             {
-                var (items, count) = await ReadPageAsync(offset, token, cancellationToken);
+                var (items, count) = await ReadPageAsync(
+                    Option<string>.Some(ScenarioFab.Name), offset, token, cancellationToken);
 
                 var match = items
                     .FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.Ordinal));
@@ -171,12 +173,14 @@ public sealed class CameraCatalogClient(
     }
 
     private async Task<(IReadOnlyList<CameraSummary> Items, int Count)> ReadPageAsync(
+        Option<string> fab,
         int offset,
         string token,
         CancellationToken cancellationToken)
     {
+        var narrowed = fab.HasValue ? $"&fabId={fab.Value}" : string.Empty;
         using HttpRequestMessage list = new(
-            HttpMethod.Get, $"/cameras?limit={PageSize}&offset={offset}");
+            HttpMethod.Get, $"/cameras?limit={PageSize}&offset={offset}{narrowed}");
         list.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(list, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -199,7 +203,7 @@ public sealed class CameraCatalogClient(
     // missing before anybody gets the chance to ignore it.
     private sealed record CameraPage(IReadOnlyList<CameraSummary> Items, int Count);
 
-    private sealed record CameraSummary(Guid CameraIdentifier, int Version, string Name, string RtspUrl);
+    private sealed record CameraSummary(Guid CameraIdentifier, int Version, string Fab, string Name, string RtspUrl);
 
     private sealed record CameraAddress(string RtspUrl);
 }

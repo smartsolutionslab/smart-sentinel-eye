@@ -107,7 +107,7 @@ public sealed class SystemVariablesClient(
     /// <summary>
     /// The fab the simulator seeds into. Mirrors <c>AutomationRulesClient.FabId</c>.
     /// </summary>
-    private const string FabId = "munich";
+    private const string FabId = ScenarioFab.Name;
 
     private sealed record DefineVariableBody(string Name, string Type, string? InitialValue, string? TruthyLabel, string? FalsyLabel);
 

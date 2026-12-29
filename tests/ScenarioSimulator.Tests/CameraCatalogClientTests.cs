@@ -60,8 +60,8 @@ public class CameraCatalogClientTests
         await ReadBackAsync(catalog, "camera-241");
 
         catalog.Queries.ShouldBe([
-            $"/cameras?limit={PageSize}&offset=0",
-            $"/cameras?limit={PageSize}&offset={PageSize}",
+            $"/cameras?limit={PageSize}&offset=0&fabId=munich",
+            $"/cameras?limit={PageSize}&offset={PageSize}&fabId=munich",
         ]);
     }
 
@@ -131,6 +131,16 @@ public class CameraCatalogClientTests
     }
 
     [Fact]
+    public async Task A_camera_is_registered_in_the_fab_the_scenario_plays_in()
+    {
+        var catalog = Catalog(total: 1, wanted: "camera-001", wantedAt: 0);
+
+        await ReadBackAsync(catalog, "camera-001");
+
+        catalog.Registrations.ShouldBe(["/cameras?fabId=munich"]);
+    }
+
+    [Fact]
     public async Task Every_read_back_request_carries_the_bearer_token()
     {
         var catalog = Catalog(total: 250, wanted: "camera-241", wantedAt: 240);
@@ -162,7 +172,7 @@ public class CameraCatalogClientTests
     {
         var marker = query.IndexOf("offset=", StringComparison.Ordinal);
 
-        return marker < 0 ? 0 : int.Parse(query[(marker + "offset=".Length)..], CultureInfo.InvariantCulture);
+        return marker < 0 ? 0 : int.Parse(query[(marker + "offset=".Length)..].Split('&')[0], CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -207,6 +217,8 @@ public class CameraCatalogClientTests
     {
         public List<string> Queries { get; } = [];
 
+        public List<string> Registrations { get; } = [];
+
         public List<string?> Authorizations { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(
@@ -214,6 +226,7 @@ public class CameraCatalogClientTests
         {
             if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath == "/cameras")
             {
+                Registrations.Add(request.RequestUri.PathAndQuery);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Conflict));
             }
 

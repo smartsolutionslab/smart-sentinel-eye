@@ -42,12 +42,12 @@ public class LayoutCompositionClientCharacterisationTests
 
     private static readonly string[] RetileSequence =
     [
-        "POST /layouts",
-        "GET /layouts",
+        "POST /layouts?fabId=munich",
+        "GET /layouts?fabId=munich",
         $"POST /layouts/{Wall}/draft",
-        "GET /layouts",
+        "GET /layouts?fabId=munich",
         $"PATCH /layouts/{Wall}/revisions/5",
-        "GET /layouts",
+        "GET /layouts?fabId=munich",
         $"POST /layouts/{Wall}/revisions/5/publish",
     ];
 
@@ -112,7 +112,7 @@ public class LayoutCompositionClientCharacterisationTests
 
         run.Calls
             .Select(call => $"{call.Method} {call.PathAndQuery}")
-            .ShouldBe(["POST /layouts", "GET /layouts"]);
+            .ShouldBe(["POST /layouts?fabId=munich", "GET /layouts?fabId=munich"]);
         run.Entries.ShouldBe(
         [
             (LogLevel.Information, "Wall layout 'rolling-mill' already exists and needs no publishing; skipping (idempotent)."),
@@ -168,7 +168,7 @@ public class LayoutCompositionClientCharacterisationTests
 
         run.Calls
             .Select(call => $"{call.Method} {call.PathAndQuery}")
-            .ShouldBe(["POST /layouts", "GET /layouts"]);
+            .ShouldBe(["POST /layouts?fabId=munich", "GET /layouts?fabId=munich"]);
         run.Entries.ShouldBe(
         [
             (LogLevel.Warning, $"Wall layout 'rolling-mill' ({Wall}) came back with no revisions; cannot tell whether it still needs publishing."),
@@ -183,7 +183,7 @@ public class LayoutCompositionClientCharacterisationTests
 
         run.Calls
             .Select(call => $"{call.Method} {call.PathAndQuery}")
-            .ShouldBe(["POST /layouts", "GET /layouts"]);
+            .ShouldBe(["POST /layouts?fabId=munich", "GET /layouts?fabId=munich"]);
         run.Entries.ShouldBe(
         [
             (LogLevel.Information, "Wall layout 'rolling-mill' already exists and needs no publishing; skipping (idempotent)."),

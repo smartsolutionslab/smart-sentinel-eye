@@ -39,8 +39,8 @@ public class LayoutCompositionClientTests
         layouts.Calls
             .Select(call => $"{call.Method} {call.PathAndQuery}")
             .ShouldBe([
-                "POST /layouts",
-                "GET /layouts",
+                "POST /layouts?fabId=munich",
+                "GET /layouts?fabId=munich",
                 $"POST /layouts/{StrandedWall}/revisions/1/publish",
             ]);
     }
@@ -165,12 +165,12 @@ public class LayoutCompositionClientTests
         layouts.Calls
             .Select(call => $"{call.Method} {call.PathAndQuery}")
             .ShouldBe([
-                "POST /layouts",
-                "GET /layouts",
+                "POST /layouts?fabId=munich",
+                "GET /layouts?fabId=munich",
                 $"POST /layouts/{StrandedWall}/draft",
-                "GET /layouts",
+                "GET /layouts?fabId=munich",
                 $"PATCH /layouts/{StrandedWall}/revisions/2",
-                "GET /layouts",
+                "GET /layouts?fabId=munich",
                 $"POST /layouts/{StrandedWall}/revisions/2/publish",
             ]);
     }
@@ -194,7 +194,7 @@ public class LayoutCompositionClientTests
 
         layouts.Calls
             .Select(call => $"{call.Method} {call.PathAndQuery}")
-            .ShouldBe(["POST /layouts", "GET /layouts"]);
+            .ShouldBe(["POST /layouts?fabId=munich", "GET /layouts?fabId=munich"]);
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json;
 using SmartSentinelEye.Integration.Tests.Builders.Automation;
+using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
@@ -54,6 +55,25 @@ public class FabGroupClaimIntegrationTests(AspireFixture aspire)
         var token = await ServiceAccountTokenAsync();
 
         GroupsOf(token).ShouldContain(FabGroup);
+    }
+
+    [Fact]
+    public async Task The_scenario_simulator_service_account_can_read_a_camera_address_in_another_fab()
+    {
+        using var dresden = await aspire.CreateAuthenticatedClientAsync(
+            "camera-catalog", "op-dresden@dresden.test", SeededCredentials.OpDresden);
+        var address = $"rtsp://camera-sim:8554/{UniqueName()}";
+        var registered = await dresden.PostAsJsonAsync(
+            "/cameras", new RegisterCameraBodyBuilder().WithName(UniqueName()).WithRtspUrl(address).Build());
+        registered.StatusCode.ShouldBe(HttpStatusCode.Created, await registered.Content.ReadAsStringAsync());
+        var camera = await registered.Content.ReadFromJsonAsync<Guid>();
+
+        using var simulator = aspire.CreateServiceClient("camera-catalog");
+        simulator.DefaultRequestHeaders.Authorization = new("Bearer", await ServiceAccountTokenAsync());
+        var read = await simulator.GetAsync($"/cameras/{camera}/address?fabId=dresden");
+
+        read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync());
+        (await read.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rtspUrl").GetString().ShouldBe(address);
     }
 
     [Fact]
