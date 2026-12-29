@@ -39,7 +39,7 @@ const wall = (name: string) => ({
 
 describe('PickerPage — the walls it offers', () => {
   let answerWalls: () => Response;
-  let answerLayouts: () => Response;
+  let answerLayouts: () => Response | Promise<Response>;
   const advance = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
 
   beforeEach(() => {
@@ -97,6 +97,29 @@ describe('PickerPage — the walls it offers', () => {
     await advance(50);
 
     expect(screen.getByText('Hall 4')).toBeInTheDocument();
+  });
+
+  it('Offers a layout published while the read for the one before it is still running', async () => {
+    const published = (...names: string[]) =>
+      Response.json({
+        chains: [],
+        published: names.map((name) => ({ ...layouts.published[0], layoutIdentifier: name, name })),
+      });
+    answerWalls = () => Response.json([]);
+    await openPicker();
+    let answerFirstRead: (response: Response) => void = () => undefined;
+    answerLayouts = () => new Promise((resolve) => (answerFirstRead = resolve));
+    const publish = (layout: string) =>
+      act(() => hub?.onPublished?.({ layout } as Parameters<NonNullable<LayoutHubCallbacks['onPublished']>>[0]));
+    publish('Line 2');
+    await advance(50);
+    publish('Line 3');
+    answerLayouts = () => published('Line 1', 'Line 2', 'Line 3');
+
+    answerFirstRead(published('Line 1', 'Line 2'));
+    await advance(50);
+
+    expect(screen.getByText('Line 3')).toBeInTheDocument();
   });
 
   it('Offers the walls while no layout is published', async () => {
