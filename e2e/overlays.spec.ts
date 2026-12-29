@@ -888,6 +888,8 @@ test('the edit page survives a reload (spec 305, #2350)', async ({ page }) => {
   // page's default — is what is on screen when the reload below happens.
   await row.getByRole('button', { name: /^edit draft$/i }).click();
   await expect(page).toHaveURL(urlBeforeReload);
+  // Until the stored draft is read, the page shows a placeholder at the default position.
+  await expect(textField).toHaveValue('Overlay text');
 
   const beforeReload = await labelPositionRelativeToCanvas();
   expect(beforeReload.x).toBeCloseTo(movedPosition.x, 2);
