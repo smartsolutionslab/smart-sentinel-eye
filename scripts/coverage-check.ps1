@@ -18,7 +18,10 @@ param(
     [switch]$OpenReport,
     # CI passes -NoBuild so this reuses the build job's output instead of
     # rebuilding (and re-running) the whole solution a second time.
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # The JSON scripts/ci-select.mjs wrote: runs only its test projects and gates
+    # only the assemblies its diff reaches. Without it, everything runs.
+    [string]$Selection
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +33,8 @@ if (Test-Path $OutputDirectory) {
     Remove-Item -Recurse -Force $OutputDirectory
 }
 New-Item -ItemType Directory -Force -Path $rawDir | Out-Null
+
+if ($Selection) { $Selection = Resolve-Path $Selection }
 
 Push-Location $repoRoot
 try {
@@ -50,6 +55,15 @@ try {
     $testProjects = Get-ChildItem -Path (Join-Path $repoRoot 'tests') -Filter '*.csproj' -Recurse |
         Where-Object { $_.Name -ne 'SmartSentinelEye.Integration.Tests.csproj' } |
         Sort-Object Name
+    if ($Selection) {
+        $selectedProjects = (Get-Content $Selection -Raw | ConvertFrom-Json).dotnet.testProjects
+        $testProjects = @($testProjects | Where-Object {
+            $selectedProjects -contains [IO.Path]::GetRelativePath($repoRoot, $_.FullName).Replace('\', '/')
+        })
+        if ($testProjects.Count -ne $selectedProjects.Count) {
+            throw "The selection names $($selectedProjects.Count) test projects and $($testProjects.Count) of them exist."
+        }
+    }
     if (-not $testProjects) { throw 'No test projects found under tests/.' }
 
     foreach ($proj in $testProjects) {
@@ -100,7 +114,9 @@ try {
         if (Test-Path $indexHtml) { Start-Process $indexHtml }
     }
 
-    & node (Join-Path $PSScriptRoot 'coverage-gate.mjs') --report $cobertura --report-directory $reportDir
+    $gateArgs = @('--report', $cobertura, '--report-directory', $reportDir)
+    if ($Selection) { $gateArgs += '--selection', $Selection }
+    & node (Join-Path $PSScriptRoot 'coverage-gate.mjs') @gateArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {

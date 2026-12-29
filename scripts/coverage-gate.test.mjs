@@ -69,3 +69,53 @@ test('An_assembly_that_is_not_gated_is_ignored', () => {
   assert.equal(status, 0);
   assert.doesNotMatch(stdout, /Other/);
 });
+
+// ---- a run that measures only part of the code ----
+
+const [, second] = assemblies;
+const scoped = (rates, coverageScope) => {
+  const selection = path.join(mkdtempSync(path.join(tmpdir(), 'coverage-gate-')), 'selection.json');
+  writeFileSync(selection, JSON.stringify({ dotnet: { testProjects: [], coverageScope } }));
+  return gate(rates, '--selection', selection);
+};
+const notMeasured = (assembly) => new RegExp(`^${assembly} +not measured on this run \\(not reached by the diff\\)$`, 'm');
+
+test('An_assembly_in_scope_is_gated_at_its_threshold', () => {
+  assert.equal(scoped({ [first]: thresholds[first] / 100 }, [first]).status, 0);
+  assert.equal(scoped({ [first]: 0.5 }, [first]).status, 1);
+});
+
+test('An_assembly_in_scope_that_is_absent_fails', () => {
+  const { status, stderr } = scoped({ [second]: 1 }, [first]);
+  assert.equal(status, 1);
+  assert.ok(stderr.includes(`absent from the coverage report: ${first}.`), stderr);
+});
+
+test('An_assembly_in_scope_at_zero_is_still_lost_data', () => {
+  assert.match(scoped({ [first]: 0 }, [first]).stderr, /Coverage data was lost/);
+});
+
+for (const [name, rates] of [
+  ['absent', { [first]: 1 }],
+  ['present_below_its_threshold', { [first]: 1, [second]: 0.1 }],
+]) {
+  test(`An_assembly_out_of_scope_and_${name}_is_named_as_not_measured_and_passes`, () => {
+    const { status, stdout } = scoped(rates, [first]);
+    assert.equal(status, 0);
+    assert.match(stdout, notMeasured(second));
+    assert.equal(stdout.match(/not measured on this run/g).length, 19);
+  });
+}
+
+test('A_scope_that_names_an_assembly_without_a_threshold_fails', () => {
+  const { status, stderr } = scoped(atTheGate, ['SmartSentinelEye.Other']);
+  assert.notEqual(status, 0);
+  assert.match(stderr, /SmartSentinelEye\.Other/);
+});
+
+test('With_nothing_in_scope_no_report_is_needed', () => {
+  const selection = path.join(mkdtempSync(path.join(tmpdir(), 'coverage-gate-')), 'selection.json');
+  writeFileSync(selection, JSON.stringify({ dotnet: { testProjects: [], coverageScope: [] } }));
+  const result = spawnSync(process.execPath, [path.join(here, 'coverage-gate.mjs'), '--report', '/nowhere/Cobertura.xml', '--report-directory', 'out', '--selection', selection], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});
