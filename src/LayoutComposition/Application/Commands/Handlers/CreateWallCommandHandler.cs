@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
@@ -53,13 +52,12 @@ public sealed class CreateWallCommandHandler(
     {
         var refused = await lookup.FirstRefusedSceneAsync(scenes, fab, cancellationToken);
 
-        return refused?.Refusal switch
+        return refused switch
         {
             null => null,
-            SceneRefusal.NotFound => CreateWallFailures.SceneNotFound(refused.Value.Scene.Value),
-            SceneRefusal.OtherFab => CreateWallFailures.SceneOtherFab(refused.Value.Scene.Value),
-            SceneRefusal.NotPublished => CreateWallFailures.SceneNotPublished(refused.Value.Scene.Value),
-            _ => throw new UnreachableException("FirstRefusedSceneAsync returned an undefined SceneRefusal."),
+            SceneRefusal.NotFound(var scene) => CreateWallFailures.SceneNotFound(scene.Value),
+            SceneRefusal.OtherFab(var scene) => CreateWallFailures.SceneOtherFab(scene.Value),
+            SceneRefusal.NotPublished(var scene) => CreateWallFailures.SceneNotPublished(scene.Value),
         };
     }
 }

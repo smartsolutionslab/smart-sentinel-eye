@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.LayoutComposition.Application.DTOs;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
@@ -63,13 +62,12 @@ public sealed class EditWallScenesCommandHandler(
     {
         var refused = await lookup.FirstRefusedSceneAsync(scenes, fab, cancellationToken);
 
-        return refused?.Refusal switch
+        return refused switch
         {
             null => null,
-            SceneRefusal.NotFound => EditWallScenesFailures.SceneNotFound(refused.Value.Scene.Value),
-            SceneRefusal.OtherFab => EditWallScenesFailures.SceneOtherFab(refused.Value.Scene.Value),
-            SceneRefusal.NotPublished => EditWallScenesFailures.SceneNotPublished(refused.Value.Scene.Value),
-            _ => throw new UnreachableException("FirstRefusedSceneAsync returned an undefined SceneRefusal."),
+            SceneRefusal.NotFound(var scene) => EditWallScenesFailures.SceneNotFound(scene.Value),
+            SceneRefusal.OtherFab(var scene) => EditWallScenesFailures.SceneOtherFab(scene.Value),
+            SceneRefusal.NotPublished(var scene) => EditWallScenesFailures.SceneNotPublished(scene.Value),
         };
     }
 }

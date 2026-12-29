@@ -9,7 +9,7 @@ namespace SmartSentinelEye.LayoutComposition.Domain.Wall;
 /// <c>Cause</c>/<c>Rule</c>/<c>CausingEventIdentifier</c> shape by the
 /// Application-layer domain-event handler — never serialised directly.
 /// </summary>
-public abstract record SceneSwitchCause
+public closed record SceneSwitchCause
 {
     private SceneSwitchCause() { }
 

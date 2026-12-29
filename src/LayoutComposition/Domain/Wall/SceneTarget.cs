@@ -11,7 +11,7 @@ namespace SmartSentinelEye.LayoutComposition.Domain.Wall;
 /// field, and again (a separate, context-local type) inside Automation for
 /// US2.
 /// </summary>
-public abstract record SceneTarget
+public closed record SceneTarget
 {
     private SceneTarget() { }
 
