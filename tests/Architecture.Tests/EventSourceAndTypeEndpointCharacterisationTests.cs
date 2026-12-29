@@ -428,6 +428,18 @@ public class EventSourceAndTypeEndpointCharacterisationTests
         scope.Fingerprint.ShouldBe(IdempotencyFingerprint.Of(body));
     }
 
+    // The server refuses to send a header with a letter outside ASCII, after the type is already registered.
+    [Fact]
+    public async Task A_register_of_a_kind_with_an_umlaut_answers_an_escaped_location()
+    {
+        await using var host = new EventIngestionEndpointHost();
+
+        var response = await host.SendAsync("POST", Types, Caller("dresden"), bodyJson: """{"kind":"TürOffen"}""");
+
+        response.Status.ShouldBe(201);
+        response.Location.ShouldBe("/event-types/T%C3%BCrOffen");
+    }
+
     [Fact]
     public async Task An_unkeyed_register_answers_201_with_the_kind_as_location_and_never_touches_the_store()
     {

@@ -136,7 +136,7 @@ public static class EventTypesEndpoints
                 RegisterScope(key, registeredBy, fabResolution.Value, body),
                 services.Idempotency,
                 services.Clock),
-            _ => $"/event-types/{kind.Value}",
+            _ => $"/event-types/{Uri.EscapeDataString(kind.Value)}",
             token => RegisterAsync(services.Handler, new RegisterEventTypeCommand(fabResolution.Value, kind, registeredBy), token),
             cancellationToken);
     }
