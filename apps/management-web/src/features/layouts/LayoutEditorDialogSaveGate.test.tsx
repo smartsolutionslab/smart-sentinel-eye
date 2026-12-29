@@ -274,6 +274,21 @@ describe('LayoutEditorDialog — Save keeps its focus while it is unavailable (s
     );
   });
 
+  it('Does not save the unfinished layout when Enter ends a camera search', async () => {
+    const user = userEvent.setup();
+    chainQueryState = {
+      data: { layoutIdentifier: EDIT_TARGET.layoutIdentifier, version: 7 },
+      isError: false,
+      isFetching: false,
+    };
+    renderDialog();
+
+    await user.type(screen.getByLabelText(/find a camera/i), 'door{Enter}');
+
+    expect(editDraftMock).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/find a camera/i)).toHaveValue('door');
+  });
+
   /** Spec §5.3, mirrored — see the overlay file's doc comment for why this passes vacuously pre-fix. */
   it('does not submit when Enter is pressed in a field while the gate is closed (passes vacuously pre-fix)', async () => {
     const user = userEvent.setup();
