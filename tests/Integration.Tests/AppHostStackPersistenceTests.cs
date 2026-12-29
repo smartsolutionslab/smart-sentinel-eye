@@ -374,7 +374,7 @@ public class AppHostStackPersistenceTests
     }
 
     [Fact]
-    public async Task The_publish_lane_provisions_no_object_store_and_takes_its_connection_string_from_outside()
+    public async Task The_publish_lane_provisions_no_object_store_and_takes_a_connection_string_for_each_service_from_outside()
     {
         var resources = await ComposedResourcesAsync(PublishArguments);
 
@@ -387,11 +387,13 @@ public class AppHostStackPersistenceTests
             $"the publish lane composed Azure resources [{string.Join(", ", azure)}]; "
             + "a deployment must not provision a cloud storage account (constitution §I).");
 
-        var blobs = resources.Single(resource => resource.Name == "blobs");
+        foreach (var name in new[] { "blobs", "event-archive-blobs" })
+        {
+            var access = resources.SingleOrDefault(resource => resource.Name == name);
 
-        blobs.ShouldBeAssignableTo<ParameterResource>(
-            "the operator supplies the object store's connection string at publish time.");
-        ((ParameterResource)blobs).Secret.ShouldBeTrue();
+            access.ShouldNotBeNull($"the operator has no way to supply '{name}' at publish time.");
+            access.ShouldBeAssignableTo<ParameterResource>().Secret.ShouldBeTrue();
+        }
     }
 
     private static void AssertExactlyPersistent(IReadOnlyList<IResource> resources, string[] expected)
