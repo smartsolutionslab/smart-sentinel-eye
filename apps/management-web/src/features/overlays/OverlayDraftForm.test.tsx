@@ -761,6 +761,8 @@ describe('Frame capture (spec 147)', () => {
         lastSuccessAt: null,
         error: null,
       },
+      // Answered after the capture started, as a real read is.
+      fulfilledTimeStamp: Number.MAX_SAFE_INTEGER,
       currentData: {
         cameraIdentifier: CAMERA.cameraIdentifier,
         state: 'Healthy',
