@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Spec 506: the one verdict over every job's outcome. A job the bucket did not
-// select is skipped on purpose and is green; a job the bucket expected must
-// have succeeded. Input arrives as NEEDS_JSON (toJSON(needs)) and BUCKET.
+// The one verdict over every job's outcome (ADR-0194). A job the selection left out is skipped on
+// purpose and is green; a job it expected must have succeeded. Input arrives as NEEDS_JSON
+// (toJSON(needs)), and the selection is the outputs of its `changes` entry.
 
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,20 @@ const GATED_JOBS = [
   'e2e-shards',
   'e2e-shard-coverage',
 ];
-const EXPECTED_BY_BUCKET = { backend: ['backend'], full: GATED_JOBS };
+const BROWSER_JOBS = ['frontend', 'e2e-shards', 'e2e-shard-coverage'];
+const BOOLEANS = ['true', 'false'];
+
+// Each gated job this selection leaves out, with the reason; `undefined` when the selection cannot be read.
+function leftOut({ mode, legacy_full: browser, integration, integration_partition_guard: guard } = {}) {
+  if (mode === 'full') return new Map();
+  const readable = mode === 'selective' && BOOLEANS.includes(browser) && ['none', 'contexts', 'all'].includes(integration) && BOOLEANS.includes(guard);
+  if (!readable) return undefined;
+  const skipped = new Map();
+  if (browser === 'false') for (const job of BROWSER_JOBS) skipped.set(job, 'every changed path is documentation or specs');
+  if (integration === 'none') skipped.set('integration-shards', 'no changed path reaches an integration test');
+  if (guard === 'false') skipped.set('integration-shard-coverage', 'no integration test file changed');
+  return skipped;
+}
 
 function failureReason(result, failedJobs) {
   if (result === 'cancelled') {
@@ -25,22 +38,20 @@ function failureReason(result, failedJobs) {
 
 // Every need except `changes` is judged, so a job added to `verdict.needs` gates the run without
 // a change here. A job the script does not know is expected: anything but success is red.
-export function decide({ bucket, needs, failedJobs = [] }) {
-  const expected = EXPECTED_BY_BUCKET[bucket];
-  const mode = bucket === 'full' ? 'full' : 'selective';
-  if (expected === undefined || needs?.changes?.result !== 'success') {
+export function decide({ needs, failedJobs = [] }) {
+  const selection = needs?.changes?.outputs;
+  const skipped = leftOut(selection);
+  const mode = selection?.mode === 'full' ? 'full' : 'selective';
+  if (skipped === undefined || needs.changes.result !== 'success') {
     return { red: true, mode, notSelected: [], failures: [{ job: 'changes', reason: 'selection not computed' }] };
   }
 
-  const notSelected = GATED_JOBS.filter((job) => !expected.includes(job)).map((job) => ({
-    job,
-    reason: `not selected: bucket ${bucket}`,
-  }));
+  const notSelected = GATED_JOBS.filter((job) => skipped.has(job)).map((job) => ({ job, reason: `not selected: ${skipped.get(job)}` }));
   const jobs = [...GATED_JOBS, ...Object.keys(needs).filter((job) => job !== 'changes' && !GATED_JOBS.includes(job))];
   const failures = [];
   for (const job of jobs) {
     const result = needs[job]?.result ?? 'skipped';
-    const isExpected = expected.includes(job) || !GATED_JOBS.includes(job);
+    const isExpected = !skipped.has(job);
     if (isExpected ? result !== 'success' : result === 'failure' || result === 'cancelled') {
       failures.push({ job, reason: failedJobs.includes(job) ? 'failure' : failureReason(result, failedJobs) });
     }
@@ -57,24 +68,6 @@ export function renderSummary({ red, mode, notSelected, failures }) {
   return `${lines.join('\n')}\n`;
 }
 
-// What the selector would have run, beside what happened. It never changes the verdict.
-function renderShadow({ mode, reason, jobs, partial = {} }, { failures }, needs) {
-  const failed = failures.filter((entry) => entry.reason === 'failure').map((entry) => entry.job);
-  const unfinished = jobs.filter((job) => !failed.includes(job) && needs?.[job]?.result !== 'success');
-  const unclear = failed.filter((job) => job in partial);
-  const missed = failed.filter((job) => !jobs.includes(job));
-  let verdict = missed.length > 0 ? undefined : 'would be green';
-  if (unfinished.length > 0) verdict = `no would-be verdict, ${unfinished.join(', ')} did not finish`;
-  if (unclear.length > 0) verdict = undefined;
-  if (failed.some((job) => jobs.includes(job) && !(job in partial))) verdict = 'would be red';
-
-  const lines = [`${mode} (${reason}), would run ${jobs.join(', ')}`];
-  if (verdict) lines.push(verdict);
-  for (const job of unclear) lines.push(`${job} would run only ${partial[job]}: check by hand whether the failure lies in it`);
-  if (missed.length > 0) lines.push(`would have missed ${missed.join(', ')}`);
-  return `\nThe selector runs in shadow and decides nothing:\n\n${lines.map((line) => `- shadow: ${line}\n`).join('')}`;
-}
-
 function readJson(raw) {
   try {
     return JSON.parse(raw ?? '');
@@ -84,14 +77,11 @@ function readJson(raw) {
 }
 
 function main() {
-  const needs = readJson(process.env.NEEDS_JSON);
   const decision = decide({
-    bucket: process.env.BUCKET,
-    needs,
+    needs: readJson(process.env.NEEDS_JSON),
     failedJobs: (process.env.FAILED_JOBS ?? '').split(',').map((job) => job.trim()).filter(Boolean),
   });
-  const shadow = readJson(process.env.SHADOW_JSON);
-  const summary = renderSummary(decision) + (Array.isArray(shadow?.jobs) ? renderShadow(shadow, decision, needs) : '');
+  const summary = renderSummary(decision);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   else process.stdout.write(summary);
   const notSelected = decision.notSelected.map((entry) => entry.job).join(',') || 'none';

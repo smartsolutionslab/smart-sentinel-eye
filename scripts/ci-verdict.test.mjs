@@ -1,14 +1,14 @@
-// Spec 506 T006 (SC-012): the outcome table of the verdict.
+// The outcome table of the verdict (ADR-0194 §6).
 //
-//   decide({ bucket, needs }) -> { red, mode, notSelected, failures }
-//     bucket   'backend' expects only `backend`; 'full' expects every job
-//     needs    toJSON(needs): { <job>: { result } }
-//     mode     'full' for bucket full, otherwise 'selective'
+//   decide({ needs, failedJobs }) -> { red, mode, notSelected, failures }
+//     needs        toJSON(needs): { <job>: { result } }, and needs.changes.outputs is the selection:
+//                  mode, legacy_full, integration, integration_partition_guard (strings)
+//     mode         'full' or 'selective', as the selection says
 //     notSelected  [{ job, reason }] in the canonical order below
 //     failures     [{ job, reason }]; reason is 'selection not computed',
 //                  'no verdict: cancelled', 'skipped', or 'failure'
 //   renderSummary(decision) -> Markdown
-//   The CLI reads NEEDS_JSON and BUCKET, appends the summary to
+//   The CLI reads NEEDS_JSON and FAILED_JOBS, appends the summary to
 //   GITHUB_STEP_SUMMARY, prints the notice on stdout, and exits 1 when red.
 
 import assert from 'node:assert/strict';
@@ -41,8 +41,22 @@ async function renderSummary(decision) {
   return module.renderSummary(decision);
 }
 
-function needsOf(results, changes = 'success') {
-  const needs = { changes: { result: changes, outputs: {} } };
+const selectionOf = (mode, legacyFull, integration, guard) => ({ mode, legacy_full: legacyFull, integration, integration_partition_guard: guard });
+const FULL = selectionOf('full', 'true', 'all', 'true');
+const GUARDS_ONLY = selectionOf('selective', 'false', 'none', 'false');
+const ONE_CONTEXT = selectionOf('selective', 'true', 'contexts', 'false');
+
+// Which jobs each selection expects, written out rather than computed.
+const SELECTIONS = {
+  Full_run: [FULL, JOBS],
+  Guards_only_run: [GUARDS_ONLY, ['backend']],
+  One_context_run: [ONE_CONTEXT, ['backend', 'frontend', 'integration-shards', 'e2e-shards', 'e2e-shard-coverage']],
+  Integration_test_change_run: [selectionOf('selective', 'true', 'all', 'true'), JOBS],
+  Frontend_only_run: [selectionOf('selective', 'true', 'none', 'false'), ['backend', 'frontend', 'e2e-shards', 'e2e-shard-coverage']],
+};
+
+function needsOf(results, { selection = FULL, changes = 'success' } = {}) {
+  const needs = { changes: { result: changes, outputs: selection } };
   for (const job of JOBS) {
     needs[job] = { result: results[job] ?? 'skipped', outputs: {} };
   }
@@ -57,14 +71,15 @@ function onlyBackend(backend = 'success') {
   return { backend };
 }
 
-function runCli({ needs, bucket, shadow, failedJobs }) {
+const succeeded = (jobs) => Object.fromEntries(jobs.map((job) => [job, 'success']));
+const guardsOnly = (results) => needsOf(results, { selection: GUARDS_ONLY });
+
+function runCli({ needs, failedJobs }) {
   const directory = mkdtempSync(path.join(tmpdir(), 'ci-verdict-'));
   const summaryPath = path.join(directory, 'summary.md');
   writeFileSync(summaryPath, '');
   const env = { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summaryPath };
   if (needs !== undefined) env.NEEDS_JSON = typeof needs === 'string' ? needs : JSON.stringify(needs);
-  if (bucket !== undefined) env.BUCKET = bucket;
-  if (shadow !== undefined) env.SHADOW_JSON = typeof shadow === 'string' ? shadow : JSON.stringify(shadow);
   if (failedJobs !== undefined) env.FAILED_JOBS = failedJobs;
   const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
   assert.doesNotMatch(result.stderr, /Cannot find module/, 'the script must exist: a crash is not a verdict');
@@ -82,28 +97,43 @@ function expectedRed(result, expected) {
   return result === 'failure' || result === 'cancelled';
 }
 
-for (const job of JOBS) {
-  for (const result of RESULTS) {
-    test(`Full_bucket_with_${job.replaceAll('-', '_')}_${result}_is_${expectedRed(result, true) ? 'red' : 'green'}`, async () => {
-      const decision = await decide({ bucket: 'full', needs: needsOf({ ...allSuccess(), [job]: result }) });
-      assert.equal(decision.red, expectedRed(result, true));
-    });
-
-    if (job === 'backend') continue;
-
-    test(`Backend_bucket_with_${job.replaceAll('-', '_')}_${result}_and_not_expected_is_${expectedRed(result, false) ? 'red' : 'green'}`, async () => {
-      const decision = await decide({ bucket: 'backend', needs: needsOf({ ...onlyBackend(), [job]: result }) });
-      assert.equal(decision.red, expectedRed(result, false));
-    });
+for (const [name, [selection, expected]] of Object.entries(SELECTIONS)) {
+  for (const job of JOBS) {
+    for (const result of RESULTS) {
+      const red = expectedRed(result, expected.includes(job));
+      test(`${name}_with_${job.replaceAll('-', '_')}_${result}_is_${red ? 'red' : 'green'}`, async () => {
+        const decision = await decide({ needs: needsOf({ ...succeeded(expected), [job]: result }, { selection }) });
+        assert.equal(decision.red, red);
+      });
+    }
   }
+}
+
+test('A_full_run_expects_every_job_whatever_the_other_outputs_say', async () => {
+  const selection = selectionOf('full', 'false', 'none', 'false');
+  const decision = await decide({ needs: needsOf(onlyBackend(), { selection }) });
+  assert.equal(decision.red, true);
+  assert.deepEqual(decision.notSelected, []);
+});
+
+for (const [name, selection] of [
+  ['no_outputs', {}],
+  ['an_unknown_mode', { ...GUARDS_ONLY, mode: 'shadow' }],
+  ['no_legacy_full', { ...GUARDS_ONLY, legacy_full: undefined }],
+  ['an_empty_legacy_full', { ...GUARDS_ONLY, legacy_full: '' }],
+  ['an_unknown_integration_scope', { ...GUARDS_ONLY, integration: 'some' }],
+  ['no_partition_guard', { ...GUARDS_ONLY, integration_partition_guard: undefined }],
+]) {
+  test(`A_selection_with_${name}_is_red_because_it_cannot_be_read`, async () => {
+    const decision = await decide({ needs: needsOf(allSuccess(), { selection }) });
+    assert.equal(decision.red, true);
+    assert.deepEqual(decision.failures, [{ job: 'changes', reason: 'selection not computed' }]);
+  });
 }
 
 for (const changes of ['failure', 'cancelled', 'skipped']) {
   test(`A_changes_job_that_is_${changes}_is_red_with_selection_not_computed`, async () => {
-    const decision = await decide({
-      bucket: 'full',
-      needs: needsOf(Object.fromEntries(JOBS.map((job) => [job, 'skipped'])), changes),
-    });
+    const decision = await decide({ needs: needsOf({}, { changes }) });
     assert.equal(decision.red, true);
     assert.ok(
       decision.failures.some((failure) => failure.job === 'changes' && failure.reason === 'selection not computed'),
@@ -111,8 +141,8 @@ for (const changes of ['failure', 'cancelled', 'skipped']) {
   });
 }
 
-test('Backend_bucket_expects_only_backend_so_the_other_five_skipped_are_green', async () => {
-  const decision = await decide({ bucket: 'backend', needs: needsOf(onlyBackend()) });
+test('A_guards_only_run_expects_only_backend_so_the_other_five_skipped_are_green', async () => {
+  const decision = await decide({ needs: guardsOnly(onlyBackend()) });
   assert.equal(decision.red, false);
   assert.equal(decision.mode, 'selective');
   assert.deepEqual(
@@ -121,54 +151,56 @@ test('Backend_bucket_expects_only_backend_so_the_other_five_skipped_are_green', 
   );
 });
 
-test('Full_bucket_expects_everything_and_names_no_job_as_not_selected', async () => {
-  const decision = await decide({ bucket: 'full', needs: needsOf(allSuccess()) });
+test('A_full_run_names_no_job_as_not_selected', async () => {
+  const decision = await decide({ needs: needsOf(allSuccess()) });
   assert.equal(decision.red, false);
   assert.equal(decision.mode, 'full');
   assert.deepEqual(decision.notSelected, []);
 });
 
-test('A_backend_bucket_where_backend_itself_is_skipped_is_red', async () => {
-  const decision = await decide({ bucket: 'backend', needs: needsOf({}) });
+test('A_selective_run_where_backend_itself_is_skipped_is_red', async () => {
+  const decision = await decide({ needs: guardsOnly({}) });
   assert.equal(decision.red, true);
 });
 
 test('A_job_that_was_not_expected_but_failed_is_red_and_named', async () => {
-  const decision = await decide({ bucket: 'backend', needs: needsOf({ backend: 'success', 'e2e-shards': 'failure' }) });
+  const decision = await decide({ needs: guardsOnly({ backend: 'success', 'e2e-shards': 'failure' }) });
   assert.equal(decision.red, true);
   assert.ok(decision.failures.some((failure) => failure.job === 'e2e-shards'));
 });
 
+test('A_selected_job_that_was_skipped_is_red_and_reads_skipped', async () => {
+  const needs = needsOf(succeeded(['backend', 'frontend', 'e2e-shards', 'e2e-shard-coverage']), { selection: ONE_CONTEXT });
+  const decision = await decide({ needs });
+  assert.deepEqual(decision.failures, [{ job: 'integration-shards', reason: 'skipped' }]);
+});
+
 test('A_cancelled_expected_job_reads_no_verdict_cancelled', async () => {
-  const decision = await decide({ bucket: 'full', needs: needsOf({ ...allSuccess(), frontend: 'cancelled' }) });
+  const decision = await decide({ needs: needsOf({ ...allSuccess(), frontend: 'cancelled' }) });
   assert.deepEqual(decision.failures, [{ job: 'frontend', reason: 'no verdict: cancelled' }]);
 });
 
-test('The_summary_says_not_selected_bucket_backend_for_each_unselected_job', async () => {
-  const decision = await decide({ bucket: 'backend', needs: needsOf(onlyBackend()) });
-  const summary = await renderSummary(decision);
+test('The_summary_says_why_each_unselected_job_was_not_selected', async () => {
+  const summary = await renderSummary(await decide({ needs: guardsOnly(onlyBackend()) }));
   for (const job of JOBS.filter((name) => name !== 'backend')) {
-    assert.match(summary, new RegExp(`${job}.*not selected: bucket backend`));
+    assert.match(summary, new RegExp(`^- ${job}: not selected: \\S.*$`, 'm'));
   }
 });
 
 test('The_summary_reads_no_verdict_cancelled_and_names_every_failing_job', async () => {
-  const decision = await decide({
-    bucket: 'full',
-    needs: needsOf({ ...allSuccess(), frontend: 'cancelled', 'e2e-shards': 'failure' }),
-  });
+  const decision = await decide({ needs: needsOf({ ...allSuccess(), frontend: 'cancelled', 'e2e-shards': 'failure' }) });
   const summary = await renderSummary(decision);
   assert.match(summary, /frontend.*no verdict: cancelled/);
   assert.match(summary, /e2e-shards/);
 });
 
 test('The_summary_says_selection_not_computed_when_changes_did_not_succeed', async () => {
-  const decision = await decide({ bucket: 'full', needs: needsOf({}, 'failure') });
+  const decision = await decide({ needs: needsOf({}, { changes: 'failure' }) });
   assert.match(await renderSummary(decision), /selection not computed/);
 });
 
-test('The_cli_exits_0_and_prints_the_notice_for_a_green_backend_bucket', () => {
-  const { status, stdout, summary } = runCli({ needs: needsOf(onlyBackend()), bucket: 'backend' });
+test('The_cli_exits_0_and_prints_the_notice_for_a_green_guards_only_run', () => {
+  const { status, stdout, summary } = runCli({ needs: guardsOnly(onlyBackend()) });
   assert.equal(status, 0);
   assert.ok(
     stdout
@@ -178,78 +210,72 @@ test('The_cli_exits_0_and_prints_the_notice_for_a_green_backend_bucket', () => {
       ),
     stdout,
   );
-  assert.match(summary, /not selected: bucket backend/);
+  assert.match(summary, /not selected: /);
 });
 
 test('The_cli_prints_not_selected_none_for_a_green_full_run', () => {
-  const { status, stdout } = runCli({ needs: needsOf(allSuccess()), bucket: 'full' });
+  const { status, stdout } = runCli({ needs: needsOf(allSuccess()) });
   assert.equal(status, 0);
   assert.ok(stdout.split('\n').includes('::notice title=verdict::mode=full not-selected=none'), stdout);
 });
 
 test('The_cli_exits_1_and_names_the_failing_job_for_a_red_run', () => {
-  const { status, summary } = runCli({ needs: needsOf({ ...allSuccess(), 'e2e-shards': 'failure' }), bucket: 'full' });
+  const { status, summary } = runCli({ needs: needsOf({ ...allSuccess(), 'e2e-shards': 'failure' }) });
   assert.equal(status, 1);
   assert.match(summary, /e2e-shards/);
 });
 
 test('The_cli_exits_1_for_a_cancelled_run', () => {
-  const { status, summary } = runCli({ needs: needsOf(allSuccess(), 'cancelled'), bucket: 'full' });
+  const { status, summary } = runCli({ needs: needsOf(allSuccess(), { changes: 'cancelled' }) });
   assert.equal(status, 1);
   assert.match(summary, /selection not computed/);
 });
 
 test('The_cli_exits_1_when_NEEDS_JSON_is_missing_or_unparseable', () => {
-  for (const input of [{ bucket: 'full' }, { needs: '{not json', bucket: 'full' }]) {
+  for (const input of [{}, { needs: '{not json' }]) {
     const { status, summary } = runCli(input);
     assert.equal(status, 1);
     assert.match(summary, /selection not computed/);
   }
 });
 
-test('The_cli_exits_1_for_an_unknown_bucket_because_a_selection_it_cannot_read_is_not_a_verdict', () => {
-  assert.equal(runCli({ needs: needsOf(allSuccess()), bucket: 'nonsense' }).status, 1);
-  assert.equal(runCli({ needs: needsOf(allSuccess()) }).status, 1);
-});
-
 // Spec 506 phase 6, IR-2: the verdict reads every need it is given, not a hard-coded list.
 // A job added to ci.yml and to `verdict.needs` but not to this script must still gate the run.
 
-for (const [bucket, result] of [
-  ['full', 'failure'],
-  ['full', 'cancelled'],
-  ['full', 'skipped'],
-  ['backend', 'failure'],
-  ['backend', 'cancelled'],
+for (const [name, selection, results] of [
+  ['Full_run', FULL, allSuccess()],
+  ['Selective_run', GUARDS_ONLY, onlyBackend()],
 ]) {
-  test(`${bucket[0].toUpperCase()}${bucket.slice(1)}_bucket_with_an_unknown_need_that_is_${result}_is_red`, async () => {
-    const results = bucket === 'full' ? allSuccess() : onlyBackend();
-    const needs = { ...needsOf(results), 'a-job-added-later': { result, outputs: {} } };
-    const decision = await decide({ bucket, needs });
-    assert.equal(decision.red, true);
-    assert.ok(decision.failures.some((failure) => failure.job === 'a-job-added-later'));
-  });
+  for (const result of ['failure', 'cancelled', 'skipped']) {
+    if (name === 'Selective_run' && result === 'skipped') continue;
+    test(`${name}_with_an_unknown_need_that_is_${result}_is_red`, async () => {
+      const needs = { ...needsOf(results, { selection }), 'a-job-added-later': { result, outputs: {} } };
+      const decision = await decide({ needs });
+      assert.equal(decision.red, true);
+      assert.ok(decision.failures.some((failure) => failure.job === 'a-job-added-later'));
+    });
+  }
 }
 
 test('An_unknown_need_that_succeeded_does_not_turn_the_verdict_red', async () => {
   const needs = { ...needsOf(allSuccess()), 'a-job-added-later': { result: 'success', outputs: {} } };
-  const decision = await decide({ bucket: 'full', needs });
+  const decision = await decide({ needs });
   assert.equal(decision.red, false);
 });
 
 // Spec 506 phase 6, IR-3 / CR-1. A job that fails a step and then cancels the run reports
 // `cancelled`, so the verdict is told which jobs had a failed step.
 //
-//   decide({ bucket, needs, failedJobs })
+//   decide({ needs, failedJobs })
 //     failedJobs  array of job keys that had a failed step (default []); the CLI reads it
 //                 from FAILED_JOBS, a comma-separated list ('' or unset is none)
 //   a failed job reads reason 'failure', whatever its result; it is listed before the others
 //   any other job that is cancelled reads `cancelled after <failedJobs joined by ', '> failed`
 //   without failedJobs a cancelled job still reads 'no verdict: cancelled'
 
-function selfCancelledRun(failedJobs, bucket = 'full') {
+function selfCancelledRun(failedJobs, selection = FULL) {
   const cancelled = Object.fromEntries(JOBS.map((job) => [job, 'cancelled']));
-  return { bucket, needs: needsOf(bucket === 'full' ? cancelled : { backend: 'cancelled' }), failedJobs };
+  return { needs: needsOf(selection === FULL ? cancelled : { backend: 'cancelled' }, { selection }), failedJobs };
 }
 
 test('A_job_that_failed_a_step_and_cancelled_the_run_is_named_as_a_failure', async () => {
@@ -277,8 +303,8 @@ test('Two_failed_jobs_are_both_named_as_failures_and_both_named_in_the_consequen
   assert.equal(shards?.reason, 'cancelled after backend, frontend failed');
 });
 
-test('A_failed_job_in_the_backend_bucket_is_named_as_a_failure', async () => {
-  const decision = await decide(selfCancelledRun(['backend'], 'backend'));
+test('A_failed_job_in_a_guards_only_run_is_named_as_a_failure', async () => {
+  const decision = await decide(selfCancelledRun(['backend'], GUARDS_ONLY));
   assert.deepEqual(decision.failures, [{ job: 'backend', reason: 'failure' }]);
 });
 
@@ -303,7 +329,6 @@ test('The_cli_reads_the_failed_jobs_from_FAILED_JOBS', () => {
     env: {
       PATH: process.env.PATH,
       GITHUB_STEP_SUMMARY: summaryPath,
-      BUCKET: 'full',
       NEEDS_JSON: JSON.stringify(needsOf(cancelled)),
       FAILED_JOBS: 'frontend',
     },
@@ -314,57 +339,3 @@ test('The_cli_reads_the_failed_jobs_from_FAILED_JOBS', () => {
   assert.match(summary, /^- frontend: failure$/m);
   assert.doesNotMatch(summary, /^- frontend: .*no verdict/m);
 });
-
-// ---- the would-be verdict of the selector in shadow ----
-
-const wouldSelect = (...jobs) => ({ mode: 'selective', reason: '1 changed path', jobs });
-
-test('A_failure_outside_the_would_be_selection_is_named_as_missed', () => {
-  const needs = needsOf({ ...allSuccess(), 'e2e-shards': 'failure' });
-  const { status, summary } = runCli({ needs, bucket: 'full', shadow: wouldSelect('backend') });
-  assert.equal(status, 1);
-  assert.match(summary, /^- shadow: selective \(1 changed path\), would run backend$/m);
-  assert.match(summary, /^- shadow: would have missed e2e-shards$/m);
-});
-
-test('A_failure_inside_the_would_be_selection_would_be_red_too', () => {
-  const needs = needsOf({ ...allSuccess(), backend: 'failure' });
-  const { summary } = runCli({ needs, bucket: 'full', shadow: wouldSelect('backend') });
-  assert.match(summary, /^- shadow: would be red$/m);
-  assert.doesNotMatch(summary, /would have missed/);
-});
-
-test('A_green_run_would_be_green_and_misses_nothing', () => {
-  const { status, summary } = runCli({ needs: needsOf(allSuccess()), bucket: 'full', shadow: wouldSelect('backend') });
-  assert.equal(status, 0);
-  assert.match(summary, /^- shadow: would be green$/m);
-  assert.doesNotMatch(summary, /would have missed/);
-});
-
-test('A_job_cancelled_because_another_failed_is_not_a_miss_and_leaves_the_would_be_verdict_open', () => {
-  const needs = needsOf({ ...allSuccess(), backend: 'cancelled', 'e2e-shards': 'cancelled', 'integration-shards': 'cancelled' });
-  const { summary } = runCli({ needs, bucket: 'full', shadow: wouldSelect('backend'), failedJobs: 'e2e-shards' });
-  assert.match(summary, /^- shadow: would have missed e2e-shards$/m);
-  assert.match(summary, /^- shadow: no would-be verdict, backend did not finish$/m);
-});
-
-test('A_failure_in_a_partly_selected_job_has_to_be_looked_at_by_hand', () => {
-  const needs = needsOf({ ...allSuccess(), 'integration-shards': 'failure' });
-  const shadow = { ...wouldSelect('backend', 'integration-shards'), partial: { 'integration-shards': 'Automation ServiceDefaults' } };
-  const { summary } = runCli({ needs, bucket: 'full', shadow });
-  assert.match(summary, /^- shadow: integration-shards would run only Automation ServiceDefaults: check by hand whether the failure lies in it$/m);
-  assert.doesNotMatch(summary, /would be/);
-});
-
-test('A_job_the_selector_wanted_and_the_classifier_left_out_leaves_the_would_be_verdict_open', () => {
-  const { summary } = runCli({ needs: needsOf(onlyBackend()), bucket: 'backend', shadow: wouldSelect('backend', 'frontend') });
-  assert.match(summary, /^- shadow: no would-be verdict, frontend did not finish$/m);
-});
-
-for (const [name, shadow] of [['missing', undefined], ['empty', ''], ['unreadable', '{'], ['of_another_shape', '{"mode":"selective"}']]) {
-  test(`A_shadow_selection_that_is_${name}_changes_nothing`, () => {
-    const { status, summary } = runCli({ needs: needsOf(allSuccess()), bucket: 'full', shadow });
-    assert.equal(status, 0);
-    assert.doesNotMatch(summary, /shadow/);
-  });
-}

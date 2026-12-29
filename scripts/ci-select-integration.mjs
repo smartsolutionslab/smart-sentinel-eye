@@ -1,5 +1,7 @@
 // Which integration tests a diff reaches: one or two contexts on one job, or the whole suite on four.
 
+import { requireValidNames } from './ci-select-revision.mjs';
+
 const SUITE = 'tests/Integration.Tests/';
 const NAMESPACE = 'SmartSentinelEye.Integration.Tests';
 const LAYERS = ['Domain', 'Application', 'Infrastructure', 'Api'];
@@ -47,7 +49,8 @@ export function selectIntegration({ paths, revisions }) {
   const withoutTests = [...reached].some((context) => ![...head.files].some((file) => file.startsWith(`${SUITE}${context}/`)));
   if (reached.has('all') || withoutTests || reached.size > MOST_CONTEXTS_ON_ONE_JOB) return { ...everything(), partitionGuard };
 
-  const selected = [...reached].sort();
+  // A folder name from the diff ends up in a job name and a test filter.
+  const selected = requireValidNames([...reached].sort());
   const name = selected.join(' ');
   return { scope: 'contexts', contexts: selected, matrix: { slice: [{ name, key: 'contexts', contexts: `${name} ${WITH_EVERY_CONTEXT}` }] }, partitionGuard };
 }

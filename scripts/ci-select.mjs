@@ -2,17 +2,18 @@
 // What a CI run has to test for its diff (ADR-0194). Any doubt gives a full run with the reason named.
 //
 //   node scripts/ci-select.mjs --event <event> --base-ref <ref> --base <ref> --head <sha>
-//       [--merged <sha>] [--mode auto|shadow|full] [--github-output <file>] [--summary <file>] [--json <file|->]
+//       [--merged <sha>] [--mode auto|full] [--github-output <file>] [--summary <file>] [--json <file|->]
+//       [--filters <directory> --github-env <file>]
 //   node scripts/ci-select.mjs                          # this branch against origin/develop
 //   node scripts/ci-select.mjs --paths-from <file>      # a list of paths against HEAD's graph
 //   node scripts/ci-select.mjs graph [--json | --verify-msbuild]
 
 import { execFile, spawnSync } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { selectDotnet } from './ci-select-dotnet.mjs';
+import { selectDotnet, writeFilters } from './ci-select-dotnet.mjs';
 import { reachesOldFullBucket, selectE2e, selectFrontend } from './ci-select-frontend.mjs';
 import { everything, selectIntegration } from './ci-select-integration.mjs';
 import { FullRun, findGraphViolations, git, openRevision, projectGraph, resolveReference, splitNul } from './ci-select-revision.mjs';
@@ -118,7 +119,7 @@ function readDiff({ cwd, base, head, merged, pathsFrom }) {
   const headCommit = resolveCommit(cwd, 'head', head);
   // The merge base, so a stacked pull request also covers the parent it is built on.
   const mergeBase = git(cwd, ['merge-base', resolveCommit(cwd, 'base', base), headCommit]).toString('utf8').trim();
-  return { files: changedPaths(cwd, mergeBase, headCommit), revisions: [openRevision(cwd, mergeBase), openRevision(cwd, merged ? resolveCommit(cwd, 'merge', merged) : headCommit)] };
+  return { base: mergeBase, files: changedPaths(cwd, mergeBase, headCommit), revisions: [openRevision(cwd, mergeBase), openRevision(cwd, merged ? resolveCommit(cwd, 'merge', merged) : headCommit)] };
 }
 
 export function describeDiff(options) {
@@ -127,7 +128,7 @@ export function describeDiff(options) {
   if (event && event !== 'pull_request') throw new FullRun(`a ${event} run covers everything`);
   if (baseRef === 'main') throw new FullRun('a pull request into main covers everything');
 
-  const { files, revisions } = readDiff(options);
+  const { base, files, revisions } = readDiff(options);
   const [, head] = revisions;
   const violation = findGraphViolations(head)[0];
   if (violation) throw new FullRun(`the project graph cannot be read: ${violation}`);
@@ -139,7 +140,7 @@ export function describeDiff(options) {
     const why = forcing.owner.kind === 'global' ? 'is read by every job' : 'has no known owner';
     throw Object.assign(new FullRun(`${forcing.path} ${why}`), { paths });
   }
-  return { paths, revisions };
+  return { base, paths, revisions };
 }
 
 const listed = (names) => (names.length > 0 ? names.join(', ') : 'none');
@@ -155,6 +156,7 @@ export function select(options) {
     const diff = describeDiff(options);
     return {
       mode: 'selective',
+      base: diff.base,
       reason: plural(diff.paths.length, 'changed path'),
       paths: diff.paths,
       dotnet: selectDotnet(diff),
@@ -169,11 +171,12 @@ export function select(options) {
 }
 
 function toOutputs(selection) {
-  const { mode, reason, dotnet, integration, frontend, e2e, legacyFull } = selection;
+  const { mode, reason, base, dotnet, integration, frontend, e2e, legacyFull } = selection;
   const outputs = {
     mode,
     reason,
     selection: JSON.stringify(selection),
+    base: base ?? '',
     fixture_logic: dotnet?.fixtureLogic ?? true,
     frontend: frontend.scope,
     integration: integration.scope,
@@ -184,34 +187,6 @@ function toOutputs(selection) {
   };
   return Buffer.byteLength(outputs.selection) > LARGEST_SELECTION_BYTES ? toOutputs(fullSelection('the selection is too large to hand over')) : outputs;
 }
-
-function expectedJobs({ frontend, integration, e2e }) {
-  const jobs = {
-    backend: true,
-    frontend: frontend.scope !== 'none',
-    'integration-shards': integration.scope !== 'none',
-    'integration-shard-coverage': integration.partitionGuard,
-    'e2e-shards': e2e.run,
-    'e2e-shard-coverage': e2e.run,
-  };
-  return Object.keys(jobs).filter((job) => jobs[job]);
-}
-
-// What a job would have run of itself, so that a failure in the rest does not read as found.
-function partOf({ mode, dotnet, integration, frontend }) {
-  if (mode === 'full') return undefined;
-  const parts = {
-    backend: dotnet.testProjects.map(testFolder).join(', '),
-    frontend: frontend.scope === 'selected' && listed([...frontend.packages, ...e2eLintOf(frontend)]),
-    'integration-shards': integration.scope === 'contexts' && integration.matrix.slice[0].contexts,
-  };
-  return Object.fromEntries(Object.entries(parts).filter(([, part]) => part));
-}
-
-const shadowOutputs = (selection) => ({
-  ...toOutputs(fullSelection('the selector runs in shadow')),
-  shadow: JSON.stringify({ mode: selection.mode, reason: selection.reason, jobs: expectedJobs(selection), partial: partOf(selection) }),
-});
 
 const OWNER_TEXT = {
   global: () => 'read by every job',
@@ -233,10 +208,21 @@ function describeSelection({ mode, dotnet, integration, frontend, e2e }) {
   ];
 }
 
-function renderSummary(selection, { shadow }) {
-  const lines = [`## CI selection${shadow ? ' (shadow, decides nothing)' : ''}: ${selection.mode}`, '', selection.reason, '', ...describeSelection(selection), '', 'Changed paths and their owners:', ''];
+function renderSummary(selection) {
+  const lines = [`## CI selection: ${selection.mode}`, '', selection.reason, '', ...describeSelection(selection), '', 'Changed paths and their owners:', ''];
   for (const { path: file, owner } of selection.paths) lines.push(`- \`${oneLine(file)}\`: ${oneLine(OWNER_TEXT[owner.kind](owner))}`);
   return `${lines.join('\n')}\n`;
+}
+
+// What the job that builds and tests reads: paths of files outside the checkout, so that no later step sees them.
+function handOver(selection, { cwd, filters, githubEnv }) {
+  const everythingAt = { BUILD_TARGET: SOLUTION, FORMAT_TARGET: SOLUTION, FIXTURE_LOGIC: true, COVERAGE_SELECTION: 'none' };
+  if (selection.mode === 'full') return writeOutputs(githubEnv, everythingAt);
+  mkdirSync(filters, { recursive: true });
+  const { build, format } = writeFilters({ dotnet: selection.dotnet, root: cwd, directory: filters });
+  const file = path.join(filters, 'selection.json');
+  writeFileSync(file, JSON.stringify(selection));
+  return writeOutputs(githubEnv, { BUILD_TARGET: build, FORMAT_TARGET: format ?? 'none', FIXTURE_LOGIC: selection.dotnet.fixtureLogic, COVERAGE_SELECTION: file });
 }
 
 const writeOutputs = (file, outputs) =>
@@ -249,7 +235,7 @@ const writeOutputs = (file, outputs) =>
 
 function parseOptions(args) {
   const options = { cwd: process.cwd(), base: 'origin/develop', head: 'HEAD', mode: 'auto' };
-  const names = { '--event': 'event', '--base-ref': 'baseRef', '--base': 'base', '--head': 'head', '--merged': 'merged', '--mode': 'mode', '--github-output': 'githubOutput', '--summary': 'summary', '--json': 'json', '--paths-from': 'pathsFrom' };
+  const names = { '--event': 'event', '--base-ref': 'baseRef', '--base': 'base', '--head': 'head', '--merged': 'merged', '--mode': 'mode', '--github-output': 'githubOutput', '--summary': 'summary', '--json': 'json', '--paths-from': 'pathsFrom', '--filters': 'filters', '--github-env': 'githubEnv' };
   for (let index = 0; index < args.length; index += 2) {
     const name = names[args[index]];
     if (name === undefined || args[index + 1] === undefined) throw new Error(`unknown or incomplete option ${args[index]}`);
@@ -301,13 +287,14 @@ function selectCommand(args) {
   if (options.githubOutput) writeOutputs(options.githubOutput, toOutputs(fullSelection('the selection was not computed')));
 
   const selection = select(options);
-  const shadow = options.mode === 'shadow';
-  const summary = renderSummary(selection, { shadow });
-  if (options.githubOutput) writeOutputs(options.githubOutput, shadow ? shadowOutputs(selection) : toOutputs(selection));
+  const summary = renderSummary(selection);
+  if (options.githubOutput) writeOutputs(options.githubOutput, toOutputs(selection));
+  if (options.filters) handOver(selection, options);
   if (options.summary) appendFileSync(options.summary, summary);
   if (options.json === '-') console.log(JSON.stringify(selection, null, 2));
   else if (options.json) writeFileSync(options.json, JSON.stringify(selection));
-  if (!options.summary && options.json !== '-') process.stdout.write(summary);
+  // In a job the summary would put file names into the log, where a name can read as a workflow command.
+  if (!options.summary && !options.filters && options.json !== '-') process.stdout.write(summary);
   return 0;
 }
 

@@ -33,57 +33,48 @@ env:
   ASPIRE_CONTAINER_RUNTIME: docker
 
 jobs:
-  # Sorts the diff into one of two buckets (scripts/classify-ci-diff.sh owns
-  # the path list and the reader inventory; read it there, not here):
-  #   backend  specs/ and paths read only by Architecture.Tests (docs/adr/,
-  #            CLAUDE.md, .claude/, ...) -- only `backend` runs.
-  #   full     anything else, or a diff that cannot be read -- everything runs.
-  #
-  # Six Architecture.Tests guards read those files (AgentBriefClaimTests,
-  # OverlayFrameClaimTests, LatencyLegRecordTests, FoundingDecisionRecordTests,
-  # KioskRecoveryRecordTests, RetiredSeededPasswordTests), which is why they are not skipped outright.
+  # What this run has to test (ADR-0194): scripts/ci-select.mjs owns the rules, read them there.
+  # A push, a schedule, a manual run, a pull request into main, a changed CI file and a diff that
+  # cannot be read are full runs; a selector that crashes fails this job, and the verdict is red.
   #
   # This does NOT narrow the `pull_request` trigger above -- that stays
   # unfiltered because a stacked PR's base is unreviewed code (ADR-0028) and
-  # must still get a CI run. This job only decides whether the OTHER jobs in
-  # that run execute, never whether the run happens.
+  # must still get a CI run. This job only decides what runs in it.
   changes:
     name: changes — classify this diff
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      bucket: ${{ steps.classify.outputs.bucket }}
       mode: ${{ steps.select.outputs.mode }}
-      # The whole selection is too large to travel here: `verdict` puts every output into one variable.
-      shadow: ${{ steps.select.outputs.shadow }}
+      reason: ${{ steps.select.outputs.reason }}
+      base: ${{ steps.select.outputs.base }}
+      fixture_logic: ${{ steps.select.outputs.fixture_logic }}
+      integration: ${{ steps.select.outputs.integration }}
+      integration_matrix: ${{ steps.select.outputs.integration_matrix }}
+      integration_partition_guard: ${{ steps.select.outputs.integration_partition_guard }}
+      # Frontend and e2e are not selected yet: they run for every diff outside the documentation roots.
+      legacy_full: ${{ steps.select.outputs.legacy_full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Classify the diff
-        id: classify
-        # The step summary names the bucket; the manual four-bucket merge read
-        # treats a skipped job as acceptable only alongside it.
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || '' }}
-          HEAD_SHA: ${{ github.sha }}
-        run: bash scripts/classify-ci-diff.sh "$EVENT_NAME" "$BASE_SHA" "$HEAD_SHA"
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
 
-      # Decides nothing yet: the verdict compares what this would have run with what failed (ADR-0194).
-      - name: Select in shadow
+      - name: Select what this diff reaches
         id: select
-        continue-on-error: true
-        timeout-minutes: 1
+        timeout-minutes: 2
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           MERGED_SHA: ${{ github.sha }}
         run: |
-          node scripts/ci-select.mjs --mode shadow --event "$EVENT_NAME" --base-ref "$BASE_REF" \
+          node scripts/ci-select.mjs --mode auto --event "$EVENT_NAME" --base-ref "$BASE_REF" \
             --base origin/develop --head "$HEAD_SHA" --merged "$MERGED_SHA" \
             --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
@@ -97,6 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up pnpm
@@ -126,13 +118,28 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/Directory.Packages.props', 'global.json', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # Computed here again, from the same commits: the selection is too large to be a job output.
+      - name: Select the projects to build and test
+        timeout-minutes: 2
+        env:
+          SELECT_MODE: ${{ needs.changes.outputs.mode == 'selective' && 'auto' || 'full' }}
+          BASE_SHA: ${{ needs.changes.outputs.base }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MERGED_SHA: ${{ github.sha }}
+        run: |
+          node scripts/ci-select.mjs --mode "$SELECT_MODE" --event "$EVENT_NAME" --base-ref "$BASE_REF" \
+            --base "$BASE_SHA" --head "$HEAD_SHA" --merged "$MERGED_SHA" \
+            --filters "$RUNNER_TEMP/selection" --github-env "$GITHUB_ENV"
+
       - name: Restore
         timeout-minutes: 4
         # -p:Configuration=Release so the NuGet audit runs under the same
         # config as the build. TreatWarningsAsErrors is Release-only, so a
         # default (Debug) restore leaves NU1902/NU1903 as warnings and a
         # vulnerable package can never fail this job (#1125).
-        run: dotnet restore SmartSentinelEye.slnx -p:Configuration=Release
+        run: dotnet restore "$BUILD_TARGET" -p:Configuration=Release
 
       # Nothing ran `dotnet format` here before this gate (ADR-0033/0034),
       # mirroring the frontend's Prettier story (#1910): 177 violations had
@@ -149,12 +156,13 @@ jobs:
       # not blanket-disable the gate; any other violation (e.g. whitespace)
       # still fails the step.
       - name: Format check
-        run: dotnet format SmartSentinelEye.slnx --verify-no-changes --no-restore --exclude-diagnostics IDE1006
+        run: dotnet format "$FORMAT_TARGET" --verify-no-changes --no-restore --exclude-diagnostics IDE1006
+        if: env.FORMAT_TARGET != 'none'
         timeout-minutes: 6
 
       - name: Build (Release)
         timeout-minutes: 6
-        run: dotnet build SmartSentinelEye.slnx -c Release --no-restore
+        run: dotnet build "$BUILD_TARGET" -c Release --no-restore
 
       # Spec 218: build-artifact reuse across jobs was tried and measured
       # net-negative on the critical path (verification.md) -- `backend`'s
@@ -181,6 +189,7 @@ jobs:
       # omission this step exists to remove (#2064). A trait is the one selector
       # a new class cannot silently fall outside of.
       - name: Docker-free fixture logic tests
+        if: env.FIXTURE_LOGIC != 'false'
         timeout-minutes: 4
         run: |
           # #2409: same hang-watchdog reasoning as coverage-check.ps1's
@@ -203,8 +212,10 @@ jobs:
       - name: Unit + architecture tests + coverage gate (ADR-0065)
         # Above the slowest suite plus the 3 min hang watchdog, so its dump comes first.
         timeout-minutes: 11
-        shell: pwsh
-        run: pwsh scripts/coverage-check.ps1 -Configuration Release -NoBuild
+        run: |
+          arguments=(-Configuration Release -NoBuild)
+          if [ "$COVERAGE_SELECTION" != none ]; then arguments+=(-Selection "$COVERAGE_SELECTION"); fi
+          pwsh scripts/coverage-check.ps1 "${arguments[@]}"
 
       # The selector reads project files as text; MSBuild has to see the same references.
       - name: Project graph equals MSBuild's
@@ -212,7 +223,7 @@ jobs:
         timeout-minutes: 3
         run: node scripts/ci-select.mjs graph --verify-msbuild
 
-      # The node guards run in every bucket, and a red .NET step above must
+      # The node guards run in every run, and a red .NET step above must
       # not hide them.
       - name: Node guards
         timeout-minutes: 4
@@ -246,7 +257,7 @@ jobs:
     needs: [changes]
     permissions:
       contents: read
-    if: needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.legacy_full == 'true'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -320,22 +331,19 @@ jobs:
   # zero gaps, zero overlaps). `integration-shard-coverage` below re-checks
   # this same invariant on every push, so a class added later without being
   # assigned to a shard fails loudly instead of silently never running.
+  # A selective run of one or two contexts takes one job instead of the four shards, and runs their
+  # namespaces (ServiceDefaults holds tests of single contexts, so it runs beside every one).
   integration-shards:
-    name: integration tests (Docker) (${{ matrix.shard }}/4)
+    name: integration tests (Docker) (${{ matrix.slice.name }})
     runs-on: ubuntu-latest
     needs: [changes]
     permissions:
       contents: read
-    # `backend` runs on the backend bucket, so it is not enough of a gate.
-    if: needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.integration != 'none'
     timeout-minutes: 30
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' }}
-      matrix:
-        shard: [1, 2, 3, 4]
-    # Integration tests are gated on the cheaper backend job passing
-    # first; no point burning the container-startup budget on
-    # a branch that already fails unit tests.
+      fail-fast: ${{ needs.changes.outputs.mode == 'selective' }}
+      matrix: ${{ fromJSON(needs.changes.outputs.integration_matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -365,9 +373,28 @@ jobs:
         timeout-minutes: 8
         run: dotnet build tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj -c Release --no-restore
 
+      - name: Report the contexts without a runnable test
+        if: matrix.slice.contexts != ''
+        timeout-minutes: 5
+        env:
+          CONTEXTS: ${{ matrix.slice.contexts }}
+        run: |
+          dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
+            -c Release --no-build --no-ansi --list-tests text \
+            --filter "Category!=Measurement&Category!=Disruptive&Category!=Maintenance" > "$RUNNER_TEMP/admitted.txt"
+          for context in $CONTEXTS; do
+            if ! grep -q "^  SmartSentinelEye\.Integration\.Tests\.$context\." "$RUNNER_TEMP/admitted.txt"; then
+              echo "integration: the $context folder contains no runnable test" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
       - name: Run integration tests
         # Above the slowest suite plus the 12 min hang watchdog, so its dump comes first.
         timeout-minutes: 24
+        env:
+          SHARD: ${{ matrix.slice.shard }}
+          CONTEXTS: ${{ matrix.slice.contexts }}
+          SLICE: ${{ matrix.slice.key }}
         # #2410: hang watchdog, sized against this job's own measured
         # timing (specs/167-a-slow-hang-that-fails-loudly/spec.md §2-3), not
         # copied from `backend`'s (#2409) 3-minute figure — that population
@@ -465,12 +492,21 @@ jobs:
           # cross-checks every test class's [Trait("Category", ...)] against.
           # Learned the hard way: an earlier version of this step folded the
           # category clause into the shard file and broke exactly that guard.
-          shard_classes="$(cat "tests/Integration.Tests/ci-shards/shard-${{ matrix.shard }}.filter")"
-          export INTEGRATION_REQUEST_LOG="$GITHUB_WORKSPACE/tests/Integration.Tests/TestResults/request-log/shard-${{ matrix.shard }}.jsonl"
+          slice_classes=""
+          if [ -n "$SHARD" ]; then
+            slice_classes="$(cat "tests/Integration.Tests/ci-shards/shard-$SHARD.filter")"
+          else
+            for context in $CONTEXTS; do
+              slice_classes="$slice_classes${slice_classes:+|}FullyQualifiedName~SmartSentinelEye.Integration.Tests.$context."
+            done
+          fi
+          # An empty clause would be no selection at all.
+          test -n "$slice_classes"
+          export INTEGRATION_REQUEST_LOG="$GITHUB_WORKSPACE/tests/Integration.Tests/TestResults/request-log/shard-${SHARD:-$SLICE}.jsonl"
           dotnet test --project tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj \
             -c Release \
             --no-build \
-            --filter "($shard_classes)&Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
+            --filter "($slice_classes)&Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
             --results-directory tests/Integration.Tests/TestResults \
             --report-trx --report-trx-filename integration.trx \
             --hangdump --hangdump-type Mini --hangdump-timeout 12m
@@ -481,7 +517,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: integration-test-results-${{ matrix.shard }}-of-4
+          name: integration-test-results-${{ matrix.slice.key }}
           path: |
             **/TestResults/*.trx
             **/TestResults/*.dmp
@@ -553,8 +589,8 @@ jobs:
     needs: [changes]
     permissions:
       contents: read
-    # Same as integration-shards: guards that job's shard partition.
-    if: needs.changes.outputs.bucket != 'backend'
+    # The partition can only change with a file under tests/Integration.Tests.
+    if: needs.changes.outputs.integration_partition_guard == 'true'
     # Slowest healthy run is 3.1 min. A step timeout concludes `failure`, so the verdict names the job
     # and its cancel job fires; a job-level timeout concludes `cancelled` and does neither.
     timeout-minutes: 10
@@ -648,8 +684,7 @@ jobs:
     needs: [changes]
     permissions:
       contents: read
-    # `backend` runs on the backend bucket, so it is not enough of a gate.
-    if: needs.changes.outputs.bucket != 'backend'
+    if: needs.changes.outputs.legacy_full == 'true'
     # Boots the full Aspire stack in RUN mode (web apps + gateway + Keycloak)
     # and drives the browser through it (ADR-0108). Gated on the cheap jobs so a
     # branch that already fails lint/units doesn't burn the boot budget.
@@ -669,7 +704,7 @@ jobs:
     # distribution that still contains it would repeat this issue's mistake).
     timeout-minutes: 45
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' }}
+      fail-fast: ${{ needs.changes.outputs.mode == 'selective' }}
       matrix:
         shard: [1, 2, 3, 4]
     env:
@@ -869,9 +904,8 @@ jobs:
     needs: [changes]
     permissions:
       contents: read
-    # --list only, no build (see above) -- gated purely so a backend diff
-    # skips this too, not because it has a real dependency on changes.
-    if: needs.changes.outputs.bucket != 'backend'
+    # --list only, no build (see above) -- it runs exactly when the shards do.
+    if: needs.changes.outputs.legacy_full == 'true'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -912,8 +946,8 @@ jobs:
   # The cancel token lives in these jobs, which run no repository code (ADR-0194 §10).
   cancel-backend:
     name: cancel the run after backend failed
-    needs: [backend]
-    if: failure() && needs.backend.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'
+    needs: [backend, changes]
+    if: failure() && needs.backend.result == 'failure' && needs.changes.outputs.mode == 'selective'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -929,8 +963,8 @@ jobs:
 
   cancel-frontend:
     name: cancel the run after frontend failed
-    needs: [frontend]
-    if: failure() && needs.frontend.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'
+    needs: [frontend, changes]
+    if: failure() && needs.frontend.result == 'failure' && needs.changes.outputs.mode == 'selective'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -946,8 +980,8 @@ jobs:
 
   cancel-integration-shards:
     name: cancel the run after integration-shards failed
-    needs: [integration-shards]
-    if: failure() && needs.integration-shards.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'
+    needs: [integration-shards, changes]
+    if: failure() && needs.integration-shards.result == 'failure' && needs.changes.outputs.mode == 'selective'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -963,8 +997,8 @@ jobs:
 
   cancel-integration-shard-coverage:
     name: cancel the run after integration-shard-coverage failed
-    needs: [integration-shard-coverage]
-    if: failure() && needs.integration-shard-coverage.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'
+    needs: [integration-shard-coverage, changes]
+    if: failure() && needs.integration-shard-coverage.result == 'failure' && needs.changes.outputs.mode == 'selective'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -980,8 +1014,8 @@ jobs:
 
   cancel-e2e-shards:
     name: cancel the run after e2e-shards failed
-    needs: [e2e-shards]
-    if: failure() && needs.e2e-shards.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'
+    needs: [e2e-shards, changes]
+    if: failure() && needs.e2e-shards.result == 'failure' && needs.changes.outputs.mode == 'selective'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -997,8 +1031,8 @@ jobs:
 
   cancel-e2e-shard-coverage:
     name: cancel the run after e2e-shard-coverage failed
-    needs: [e2e-shard-coverage]
-    if: failure() && needs.e2e-shard-coverage.result == 'failure' && github.event_name == 'pull_request' && github.base_ref != 'main'
+    needs: [e2e-shard-coverage, changes]
+    if: failure() && needs.e2e-shard-coverage.result == 'failure' && needs.changes.outputs.mode == 'selective'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -1069,9 +1103,7 @@ jobs:
       - name: Decide the verdict
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-          BUCKET: ${{ needs.changes.outputs.bucket }}
           FAILED_JOBS: ${{ steps.failed.outputs.jobs }}
-          SHADOW_JSON: ${{ needs.changes.outputs.shadow }}
         run: node scripts/ci-verdict.mjs
 
   # Spec 225 §9.4/§9.5, #2770 — the composite-and-render leg's cross-shard
@@ -1104,7 +1136,7 @@ jobs:
     name: render leg gate (composite + render, section IV) — report-only
     runs-on: ubuntu-latest
     needs: [e2e-shards, changes]
-    if: always() && needs.changes.outputs.bucket == 'full'
+    if: always() && needs.changes.outputs.legacy_full == 'true'
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4

@@ -162,3 +162,12 @@ test('A_selected_project_outside_the_solution_is_an_error_and_not_a_silent_gap',
   const without = { ...revision, read: (files) => new Map([...revision.read(files)].map(([file, text]) => [file, file.endsWith('.slnx') ? '' : text])) };
   assert.throws(() => selectDotnet({ paths: [], revisions: [without, without] }), /is not in SmartSentinelEye\.slnx/);
 });
+
+test('A_changed_project_that_no_test_reaches_is_still_built', () => {
+  const files = miniatureTree();
+  const orphan = 'src/Orphan/SmartSentinelEye.Orphan.csproj';
+  files[orphan] = '<Project Sdk="Microsoft.NET.Sdk" />\n';
+  files['SmartSentinelEye.slnx'] = files['SmartSentinelEye.slnx'].replace('</Solution>', `  <Project Path="${orphan}" />\n</Solution>`);
+  const dotnet = selectDotnet(describeDiff(changed(['src/Orphan/Code.cs'], files)));
+  assert.ok(dotnet.buildProjects.includes(orphan), dotnet.buildProjects.join(', '));
+});
