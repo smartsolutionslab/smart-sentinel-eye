@@ -131,7 +131,7 @@ public class EventIngestionDtoMappingCharacterisationTests
             Kind.From("DefectDetected"),
             new OperatorIdentifier(Guid.CreateVersion7()),
             new FakeClock(registeredAt));
-        integration.Revoke(new FakeClock(revokedAt));
+        integration.Revoke(new FakeClock(revokedAt), new OperatorIdentifier(Guid.CreateVersion7()));
         ListWebhookIntegrationsQueryHandler handler = new(new TestWebhookIntegrationQuerySource([integration]));
 
         var result = await handler.HandleAsync(

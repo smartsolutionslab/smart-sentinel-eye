@@ -95,7 +95,7 @@ public sealed class WebhookIntegration : AggregateRoot<WebhookIntegrationIdentif
 
     public bool IsRevoked => RevokedAt is not null;
 
-    public void Revoke(IClock clock)
+    public void Revoke(IClock clock, OperatorIdentifier revokedBy)
     {
         Ensure.That(clock).IsNotNull();
         if (IsRevoked)
@@ -104,7 +104,7 @@ public sealed class WebhookIntegration : AggregateRoot<WebhookIntegrationIdentif
         }
 
         RevokedAt = RevokedAt.From(clock.UtcNow);
-        Raise(new WebhookIntegrationRevokedDomainEvent(Name, Fab, RevokedAt.Value));
+        Raise(new WebhookIntegrationRevokedDomainEvent(Name, Fab, RevokedAt.Value, revokedBy));
     }
 
     /// <summary>

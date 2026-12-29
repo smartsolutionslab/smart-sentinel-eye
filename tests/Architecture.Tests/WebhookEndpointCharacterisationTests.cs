@@ -120,7 +120,7 @@ public class WebhookEndpointCharacterisationTests
         await using var host = new EventIngestionEndpointHost();
         var token = host.Integration("line-7", "dresden", out var integration);
         host.Integration("line-8", "dresden", out var revoked);
-        revoked.Revoke(host.Clock.Object);
+        revoked.Revoke(host.Clock.Object, new OperatorIdentifier(Guid.CreateVersion7()));
         var unknown = await Deliver(host, "line-9", "Bearer " + token);
 
         List<EventIngestionEndpointHost.HostResponse> refusals =
@@ -147,7 +147,7 @@ public class WebhookEndpointCharacterisationTests
     {
         await using var host = new EventIngestionEndpointHost();
         var token = host.Integration("line-7", "dresden", out var integration);
-        integration.Revoke(host.Clock.Object);
+        integration.Revoke(host.Clock.Object, new OperatorIdentifier(Guid.CreateVersion7()));
 
         var response = await Deliver(host, "line-7", "Bearer " + token);
 
@@ -165,7 +165,7 @@ public class WebhookEndpointCharacterisationTests
     {
         await using var host = new EventIngestionEndpointHost();
         var token = host.Integration("line-7", "dresden", out var integration);
-        integration.Revoke(host.Clock.Object);
+        integration.Revoke(host.Clock.Object, new OperatorIdentifier(Guid.CreateVersion7()));
 
         var first = await Deliver(host, "line-7", "Bearer " + token, fab: "bremen");
         var second = await Deliver(host, "line-7", "Bearer " + token, fab: "bremen");
@@ -183,7 +183,7 @@ public class WebhookEndpointCharacterisationTests
     {
         await using var host = new EventIngestionEndpointHost();
         var token = host.Integration("line-7", "dresden", out var integration);
-        integration.Revoke(host.Clock.Object);
+        integration.Revoke(host.Clock.Object, new OperatorIdentifier(Guid.CreateVersion7()));
 
         await Deliver(host, "line-7", authorization: null);
         await Deliver(host, "line-7", "Basic " + token);

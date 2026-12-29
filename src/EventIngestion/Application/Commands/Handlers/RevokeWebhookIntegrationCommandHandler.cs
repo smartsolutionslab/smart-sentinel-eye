@@ -17,7 +17,7 @@ public sealed class RevokeWebhookIntegrationCommandHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var (fabs, name, expectedVersion) = command;
+        var (fabs, name, expectedVersion, revokedBy) = command;
 
         var found = await integrations.GetByNameAsync(name, cancellationToken);
         if (!found.HasValue)
@@ -61,7 +61,7 @@ public sealed class RevokeWebhookIntegrationCommandHandler(
                     name.Value, expectedVersion, integration.Version));
         }
 
-        integration.Revoke(clock);
+        integration.Revoke(clock, revokedBy);
         await integrations.SaveAsync(cancellationToken);
 
         logger.WebhookIntegrationRevoked(integration.Name, integration.Id);

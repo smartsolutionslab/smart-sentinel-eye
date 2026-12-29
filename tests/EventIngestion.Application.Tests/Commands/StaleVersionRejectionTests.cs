@@ -30,6 +30,7 @@ public class StaleVersionRejectionTests
         DateTimeOffset.Parse("2026-05-28T08:14:33Z", CultureInfo.InvariantCulture);
 
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
+    private static readonly OperatorIdentifier Operator = OperatorIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task Revoke_rejects_a_stale_version_and_leaves_the_integration_live()
@@ -38,7 +39,7 @@ public class StaleVersionRejectionTests
 
         var result =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, Stale), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, Stale, Operator), CancellationToken.None);
 
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("WEBHOOK_INTEGRATION_STALE");
@@ -53,7 +54,7 @@ public class StaleVersionRejectionTests
 
         var result =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, Stale), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, Stale, Operator), CancellationToken.None);
 
         result.Error.Message.ShouldContain("qa");
         result.Error.Message.ShouldContain(Stale.ToString(CultureInfo.InvariantCulture));
@@ -68,7 +69,7 @@ public class StaleVersionRejectionTests
 
         var result =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, seeded.Version), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, seeded.Version, Operator), CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         integrations.Integrations.ShouldHaveSingleItem().IsRevoked.ShouldBeTrue();
@@ -87,7 +88,7 @@ public class StaleVersionRejectionTests
 
         var atZero =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, 0), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, 0, Operator), CancellationToken.None);
 
         atZero.IsFailure.ShouldBeTrue();
         atZero.Error.Code.ShouldBe("WEBHOOK_INTEGRATION_STALE");
@@ -95,7 +96,7 @@ public class StaleVersionRejectionTests
 
         var atSeven =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, 7), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, 7, Operator), CancellationToken.None);
 
         atSeven.IsSuccess.ShouldBeTrue();
     }
@@ -111,7 +112,7 @@ public class StaleVersionRejectionTests
         (var integrations, var seeded) = Seeded(version: 3);
 
         await Revoker(integrations).HandleAsync(
-            new RevokeWebhookIntegrationCommand([Munich], seeded.Name, 3), CancellationToken.None);
+            new RevokeWebhookIntegrationCommand([Munich], seeded.Name, 3, Operator), CancellationToken.None);
 
         integrations.Integrations.ShouldHaveSingleItem().Version.Value.ShouldBe(4);
     }
@@ -131,7 +132,7 @@ public class StaleVersionRejectionTests
 
         var first =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, heldByTheCaller), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, heldByTheCaller, Operator), CancellationToken.None);
 
         // The retry re-sends the version it still holds, which the committed
         // revoke has now moved past. That is a genuinely stale request by the
@@ -141,7 +142,7 @@ public class StaleVersionRejectionTests
 
         var retry =
             await Revoker(integrations).HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, heldByTheCaller), CancellationToken.None);
+                new RevokeWebhookIntegrationCommand([Munich], seeded.Name, heldByTheCaller, Operator), CancellationToken.None);
 
         first.IsSuccess.ShouldBeTrue();
         retry.IsSuccess.ShouldBeTrue();

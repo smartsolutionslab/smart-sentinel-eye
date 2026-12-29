@@ -6,6 +6,7 @@ using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration.Events;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.EventHandlers;
 
@@ -30,7 +31,8 @@ public class WebhookIntegrationRevokedDomainEventHandlerTests
 
         var name = WebhookIntegrationName.From("w");
         var fab = FabIdentifier.From("munich");
-        WebhookIntegrationRevokedDomainEvent domainEvent = new(name, fab, RevokedAtMoment);
+        var revokedBy = OperatorIdentifier.From(Guid.CreateVersion7());
+        WebhookIntegrationRevokedDomainEvent domainEvent = new(name, fab, RevokedAtMoment, revokedBy);
 
         await handler.Handle(domainEvent, CancellationToken.None);
 
@@ -39,6 +41,6 @@ public class WebhookIntegrationRevokedDomainEventHandlerTests
         v1.RevokedAt.ShouldBe(RevokedAtMoment);
         v1.Metadata.Fab.ShouldBe("munich");
         v1.Metadata.OccurredAt.ShouldBe(RevokedAtMoment);
-        v1.Metadata.Actor.ShouldBeNull();
+        v1.Metadata.Actor.ShouldBe(revokedBy.Value);
     }
 }

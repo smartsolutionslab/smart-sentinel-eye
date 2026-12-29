@@ -16,6 +16,7 @@ public class WebhookIntegrationCommandHandlerTests
         DateTimeOffset.Parse("2026-05-28T08:14:33Z", CultureInfo.InvariantCulture);
 
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
+    private static readonly OperatorIdentifier Revoker = OperatorIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task Register_persists_the_integration_and_returns_the_plain_token_once()
@@ -104,7 +105,7 @@ public class WebhookIntegrationCommandHandlerTests
         var name = WebhookIntegrationName.From("qa");
         (var revoked, _) = WebhookIntegration.Register(
             name, Munich, Kind.From("QaResult"), new OperatorIdentifier(Guid.CreateVersion7()), new FakeClock(Now));
-        revoked.Revoke(new FakeClock(Now.AddHours(1)));
+        revoked.Revoke(new FakeClock(Now.AddHours(1)), Revoker);
         repo.Seed(revoked);
         RegisterWebhookIntegrationCommandHandler handler = new(
             repo, new FakeClock(Now.AddHours(2)),
@@ -138,7 +139,7 @@ public class WebhookIntegrationCommandHandlerTests
 
         var result =
             await handler.HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], WebhookIntegrationName.From("qa"), 0),
+                new RevokeWebhookIntegrationCommand([Munich], WebhookIntegrationName.From("qa"), 0, Revoker),
                 CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
@@ -160,7 +161,7 @@ public class WebhookIntegrationCommandHandlerTests
             name, Munich, Kind.From("QaResult"), new OperatorIdentifier(Guid.CreateVersion7()));
         await register.HandleAsync(registerCommand, CancellationToken.None);
         int seen = repo.Integrations[^1].Version;
-        RevokeWebhookIntegrationCommand revokeCommand = new([Munich], name, seen);
+        RevokeWebhookIntegrationCommand revokeCommand = new([Munich], name, seen, Revoker);
         (await revoke.HandleAsync(revokeCommand, CancellationToken.None)).IsSuccess.ShouldBeTrue();
         await register.HandleAsync(registerCommand, CancellationToken.None);
 
@@ -193,7 +194,7 @@ public class WebhookIntegrationCommandHandlerTests
 
         var result =
             await handler.HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], WebhookIntegrationName.From("qa"), 0),
+                new RevokeWebhookIntegrationCommand([Munich], WebhookIntegrationName.From("qa"), 0, Revoker),
                 CancellationToken.None);
 
         result.IsSuccess.ShouldBeFalse();
@@ -211,7 +212,7 @@ public class WebhookIntegrationCommandHandlerTests
 
         var result =
             await handler.HandleAsync(
-                new RevokeWebhookIntegrationCommand([Munich], WebhookIntegrationName.From("ghost"), 0),
+                new RevokeWebhookIntegrationCommand([Munich], WebhookIntegrationName.From("ghost"), 0, Revoker),
                 CancellationToken.None);
 
         result.IsSuccess.ShouldBeFalse();
