@@ -290,7 +290,7 @@ share `ci.yml`), then T018 to T022.
 
 ## PR 2, US4 (P2): a red `develop` is seen and stops the lane
 
-- [ ] **T023 [US4] (test-writer)** `scripts/ci-develop-status.test.mjs`, using recorded API responses in `scripts/fixtures/`:
+- [x] **T023 [US4] (test-writer)** `scripts/ci-develop-status.test.mjs`, using recorded API responses in `scripts/fixtures/`:
   - **green**;
   - attempt 1 failed with no re-run running gives **rerunning**, and exactly one `gh run rerun <id> --failed` reaches a fake runner;
   - a re-run already in progress gives **rerunning** and no second re-run;
@@ -302,8 +302,8 @@ share `ci.yml`), then T018 to T022.
   - `--branch` defaults to `develop`.
 
   **Expected red:** the module is missing.
-- [ ] **T024 [US4] (infra-engineer)** `scripts/ci-develop-status.mjs`. **Pair R8.**
-- [ ] **T025 [US4] (infra-engineer)** `.claude/commands/next-issue.md` and `deliver-board.md`.
+- [x] **T024 [US4] (infra-engineer)** `scripts/ci-develop-status.mjs`. **Pair R8.**
+- [x] **T025 [US4] (infra-engineer)** `.claude/commands/next-issue.md` and `deliver-board.md`.
   - Before every merge, the lane runs `node scripts/ci-develop-status.mjs --json`, and merges only on `green`.
   - On `rerunning` or `unknown` it holds.
   - On `red` it:
@@ -315,7 +315,7 @@ share `ci.yml`), then T018 to T022.
 
   Also add ADR-0194's red-`develop` paragraph to CLAUDE.md. This is prose with no phase 4a test; `AgentBriefClaimTests` checks it.
   Commit `docs(lane): a red develop stops the lane's merges`.
-- [ ] **T026 [US4] (infra-engineer)** Phase 5, Scenarios 4.1 to 4.4, on `throwaway/506-red-develop`.
+- [x] **T026 [US4] (infra-engineer)** Phase 5, Scenarios 4.1 to 4.4, on `throwaway/506-red-develop`.
   - Dispatch a full run with a unit test that fails only when `GITHUB_RUN_ATTEMPT == 1`. The command reads `rerunning`, then `green`,
     and both attempts are kept (4.2).
   - Then make the test fail always: `rerunning`, then `red`, naming the failing job and the range (4.1).
