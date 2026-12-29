@@ -28,20 +28,23 @@ fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.ndjson.gz
 ```
 
 - The day is that of the arrival (`IngestedAt`) in UTC. `OccurredAt` may be earlier.
-- The metadata `events` holds the number of events. A file without it is incomplete and is written again.
+- The metadata `events` holds the number of events. While its month is still in Postgres, a file without it is
+  incomplete and is written again. Keep the metadata when files are copied to another store: without it a removed
+  month's file looks incomplete although it is the only copy, and a month still in Postgres is written again.
 - A day without events has no file.
 - Files hold the full payloads of a fab and never expire. Who may read the store may read them. Back the store up:
   after the removal it holds the only copy.
 
 ## Read an archived day
 
-Tools and the connection string `$CONN` are described in
-[audit-observability.md](audit-observability.md#read-an-archived-ndjson-blob).
+The tools are described in [audit-observability.md](audit-observability.md#read-an-archived-ndjson-blob). For a
+production store use a read-only access limited to this container, pass it in an environment variable, and delete the
+downloaded file afterwards.
 
 ```bash
+export AZURE_STORAGE_CONNECTION_STRING="…"
 az storage blob download --container-name event-archive \
-  --name "fab=munich/year=2026/month=05/day=17.ndjson.gz" \
-  --file day.ndjson.gz --connection-string "$CONN"
+  --name "fab=munich/year=2026/month=05/day=17.ndjson.gz" --file day.ndjson.gz
 
 # One event per line.
 zcat day.ndjson.gz | jq 'select(.Device == "station-4")'
@@ -67,6 +70,8 @@ Find the log line for its fab and month:
 | `The event archive did not answer` | The store is unreachable. Ingest is not affected. | Bring the store back. |
 | `Archiving or removing … failed` | An error with this month only. Others go on. | Read the exception. The month is tried again. |
 | `holds <n> of <m> event(s). Writing it again` | The archive had too few events. | Nothing. If it comes back every five minutes, the store loses data. |
+| `Another process is archiving events` | Two processes overlap, for example during a rollout. | Nothing. If it stays, find the session that holds the advisory lock in `pg_locks`. |
+| `is not one fab's calendar month in UTC` | The partition was created with other bounds, for example by a migration in a session outside UTC. | Its events are safe but stay. Archive and drop it by hand. |
 | `: Blocked` | A query was using the month. The removal waits 100 ms at most, so that ingest is not held up. | Nothing. If it stays, find the query in `pg_stat_activity`. |
 | `holds <n> event(s), the database only <m>` | See below. | Needs a decision. |
 

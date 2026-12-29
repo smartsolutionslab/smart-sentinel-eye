@@ -80,7 +80,8 @@ leave the database.
 - [x] **T011 (phase 5)** Plan §7 on a booted stack, with the latency measured twice with and twice without a run. Write
   `verification.md`. What cannot run here is named there as open. (Done without the booted stack: the whole leg's latency
   is still open.)
-- [ ] **T012 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
+- [x] **T012 (phase 6)** Code review and security review of the whole diff. Fix or record every finding. (Fixed in a red
+  and a green commit of their own; plan §4 and §8 name what changed.)
 - [ ] **T013 (phase 7)** Ask the owner before opening the PR against `develop`. The PR quotes the red output of T001,
   T003, T005 and T007 and names the tests edited on purpose.
 

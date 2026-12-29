@@ -89,7 +89,7 @@ AuditObservability handles all 27 through one class with one overload per event
 | `CameraRenamedV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRenamedDomainEventHandler.cs:26`) | none | yes |
 | `CameraRetiredV1` | CameraCatalog (`src/CameraCatalog/Application/EventHandlers/CameraRetiredDomainEventHandler.cs:26`) | StreamDistribution (`src/StreamDistribution/Application/EventHandlers/CameraRetiredIntegrationEventHandler.cs:26`) | yes |
 | `DeviceRegisteredV1` | Identity (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:42`) | none | yes |
-| `EventMonthArchivedV1` | EventIngestion (`src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:221`) | none | yes |
+| `EventMonthArchivedV1` | EventIngestion (`src/EventIngestion/Application/Retention/EventRetentionHostedService.cs:238`) | none | yes |
 | `FabEventIngestedV1` | EventIngestion (`src/EventIngestion/Application/EventHandlers/EventIngestedDomainEventHandler.cs:48`) | Automation (`src/Automation/Application/EventHandlers/FabEventIngestedV1Handler.cs:41`) | yes |
 | `KioskEnrolledV1` | Identity (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:58`) | none | yes |
 | `LayoutRevisionArchivedV1` | LayoutComposition (`src/LayoutComposition/Application/EventHandlers/LayoutRevisionArchivedDomainEventHandler.cs:27`) | none | yes |

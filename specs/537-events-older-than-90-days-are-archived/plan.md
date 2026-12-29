@@ -72,14 +72,19 @@ No migration, and no change to the ingest path or to the rollover.
 - **Old rows are read as they are**, not through the value objects: a row that today's rules would refuse still has to
   reach the archive.
 - **Empty days** get no blob. An empty month is dropped without an announcement, with a log line.
-- **Dropping.** One transaction: `SET LOCAL lock_timeout = '100ms'`, check that the partition still exists, publish,
-  `DROP TABLE`, commit. The counts are taken before it, so the lock is held only briefly. Wolverine's outbox
+- **Dropping.** One transaction: `SET LOCAL lock_timeout = '50ms'`, check that the partition still exists, publish,
+  `DROP TABLE`, commit. The counts are taken before it, so the lock is held only briefly. The timeout counts for each lock, and the drop takes two, the
+  fab's table and the month's: 100 ms together (FR-006). Wolverine's outbox
   commits a transaction that is already open (read in version 6.68.4), and a test holds that. A lock timeout arrives as
   a plain `PostgresException`; EF 11 no longer wraps it.
 - **No late rows.** `ingested_at` is the server's clock at arrival, and a delivery is retried for five minutes. A
   month that ended 90 days ago gains none.
 - **Boundary.** A day or month counts as past only 5 minutes after its 90 days, because ingest accepts events dated
   up to 5 minutes ahead (`Event.MaximumFutureSkew`). An event sent again after its removal is then always too old.
+- **Reading row by row.** With payloads of up to 64 KB a page as a list could take hundreds of megabytes.
+- **The audit queue** is bound from the publisher's side as well. The outbox only guarantees delivery to the exchange,
+  and an exchange without a queue drops the message. The first run may come before the new audit version has started.
+- **Partitions that are not calendar months** are skipped with a log line that names them.
 - **Failures.** One failed day keeps its month and goes on with the next fab. An unreachable store ends the run after
   one log line.
 - **Health.** The Blob client's own health check is switched off (ADR-0154), as in AuditObservability.
@@ -138,8 +143,11 @@ measurement is reported as open.
 - **CPU next to ingest.** Compression takes about one core for half an hour a day at the target rate, in the same
   process as the 200 ms leg. Phase 5 measures it. If it shows, the run is slowed down or moved.
 - **A store that loses blobs later.** Not detectable after the drop (ADR-0210).
-- **Two instances.** ADR-0153 allows one. If two ran, both would write the same days, and the existence check inside
-  the transaction leaves only one drop and one announcement.
+- **Two instances.** ADR-0153 allows one, but during a rollout the old and the new process can overlap. One could then
+  rewrite a day while the other removes its month. A session advisory lock lets only one run at a time. Each write also
+  marks its content, so a day another process replaced is never recorded as complete.
+- **A blocked month is counted again** every five minutes for as long as a query holds it. Accepted, because a query on
+  a past month is rare and short.
 
 ## 9. Constitution and ADR check
 

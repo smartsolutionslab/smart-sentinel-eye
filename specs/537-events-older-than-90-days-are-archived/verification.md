@@ -31,6 +31,14 @@ while its expired days were already archived. Read back from the store and unpac
 **Without a store nothing happens**: no month was touched, and the log says once
 `No event archive is configured, so events past their retention stay in the database.`
 
+**After the review**, with the fixed version:
+
+- With the audit service never started, the announcement of a removed month waits in the audit service's queue
+  (`…EventMonthArchivedV1  1`).
+- While another session holds the lock: `Another process is archiving events. This one tries again within minutes.`
+- With `ConnectionStrings__blobs=not a connection string` the service answers `/alive` with 200 and logs the error.
+- A day of 10,000 events of 60 KB: at most 431 MB of memory for the whole process, against 430 MB without work.
+
 ## Latency (event arrival to overlay state, budget 200 ms)
 
 Only the database part was measured: 20 events per insert, 50 inserts a second, for 24 seconds, while the service ran.
@@ -38,12 +46,13 @@ Only the database part was measured: 20 events per insert, 50 inserts a second, 
 
 | | median | p95 | p99 | slowest |
 |---|---|---|---|---|
-| without, 1st | 1.3 ms | 1.9 ms | 2.8 ms | 4.6 ms |
-| with, 1st | 1.2 ms | 1.8 ms | 2.6 ms | 5.1 ms |
-| without, 2nd | 1.3 ms | 1.9 ms | 2.4 ms | 12.6 ms |
-| with, 2nd | 1.2 ms | 1.8 ms | 2.2 ms | 10.6 ms |
+| without, 1st | 1.4 ms | 2.1 ms | 2.6 ms | 6.2 ms |
+| with, 1st | 1.5 ms | 2.2 ms | 4.5 ms | 55.2 ms |
+| without, 2nd | 1.4 ms | 2.1 ms | 2.7 ms | 7.2 ms |
+| with, 2nd | 1.5 ms | 2.3 ms | 3.1 ms | 6.4 ms |
 
-No difference shows.
+A run costs about 0.1 ms in the median. One insert in the first run took 55 ms; the second run had none like it. The
+figures were taken after the review fixes. Before them, the same measurement showed no difference.
 
 ## Not covered
 
