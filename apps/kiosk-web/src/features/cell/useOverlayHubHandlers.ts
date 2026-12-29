@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import type { LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { overlaysApi } from '@smart-sentinel-eye/shared/api/overlays.api';
@@ -6,6 +6,7 @@ import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariabl
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import type { AppDispatch, RootState } from '../../app/store';
 import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle';
+import { useOverlayHighlights, type OverlayHighlights } from './useOverlayHighlights';
 import { boundOverlayIn, namedFab } from './wallBindings';
 
 /**
@@ -40,7 +41,7 @@ export interface OverlayHubHandlers {
   >;
   /** Overlays a pushed OverlayRevisionArchived has flagged (spec 011 path). */
   unavailableOverlays: ReadonlySet<string>;
-  /** Overlays with an active highlight (spec 010 US3, ADR-0112 §5). */
+  /** Overlays shown here with an active highlight (ADR-0112 §5). */
   highlightedOverlays: ReadonlySet<string>;
   /** Stable. Tile → page placeholder verdict (spec 141 site 3). */
   onLabelVerdict: (overlayIdentifier: string, hasPlaceholder: boolean) => void;
@@ -48,27 +49,26 @@ export interface OverlayHubHandlers {
   forgetPushedOverlayState: () => void;
 }
 
-export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: string | undefined): OverlayHubHandlers {
+export function useOverlayHubHandlers(
+  tiles: readonly LayoutTile[],
+  wallFab: string | undefined,
+  /** Highlights that outlive this grid; without them the grid keeps its own. */
+  keptHighlights?: OverlayHighlights,
+): OverlayHubHandlers {
   const dispatch = useDispatch<AppDispatch>();
 
   // Cross-tile event state. The hub is a single subscription on the page;
   // overlay-scoped events are routed by `overlayIdentifier` to whichever
   // tile(s) bind that overlay (a tile derives its own flag from the set).
   const [unavailableOverlays, setUnavailableOverlays] = useState<ReadonlySet<string>>(() => new Set());
-  const [highlightedOverlays, setHighlightedOverlays] = useState<ReadonlySet<string>>(() => new Set());
+  const ownHighlights = useOverlayHighlights();
+  const highlights = keptHighlights ?? ownHighlights;
   // Monotonic per-overlay version guard for resolved-text pushes — drops
   // out-of-order frames (mirrors the pre-feature single-cell ref).
   const overlayTextVersionsRef = useRef<Map<string, number>>(new Map());
   // Revision of the last Published frame per overlay, by arrival; never pruned,
   // so it outlives the overlay leaving the layout.
   const lastPublishedRevisionsRef = useRef<Map<string, number>>(new Map());
-  // Per-overlay highlight expiry so overlapping highlights on the same
-  // overlay survive until the LATER expiry (OR'd, FR-012 / US3 sc.3).
-  // performance.now(), never Date.now(): fab clocks are PTP-stepped and an
-  // epoch comparison can pin a highlight on forever or clear it early
-  // (spec 011 edge case).
-  const highlightExpiryRef = useRef<Map<string, number>>(new Map());
-  const highlightTimersRef = useRef<Set<number>>(new Set());
   // How many fab-less frames each route has dropped this session (#2084).
   // Counted per route, never shared: a server that carries `fab` on one frame
   // type and not the other is exactly the skew this reports, and one counter
@@ -88,45 +88,12 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
     staticLabelOverlaysRef.current.set(overlay, hasPlaceholder);
   }, []);
 
-  useEffect(() => {
-    const timers = highlightTimersRef.current;
-    return () => {
-      for (const timer of timers) {
-        window.clearTimeout(timer);
-      }
-      timers.clear();
-    };
-  }, []);
-
-  // The set of overlays actually bound to a rendered tile — used so a
-  // highlight (or any overlay event) for an unbound overlay is a no-op.
   const boundOverlays = tilesToBoundOverlays(tiles);
 
-  const startHighlight = (overlay: string, durationMs: number) => {
-    if (!boundOverlays.has(overlay)) {
-      // No rendered tile binds this overlay — nothing to light (US3 sc.4).
-      return;
-    }
-    // startHighlight is defined during render but never called during it: its
-    // only caller is the onOverlayHighlightChanged hub callback below.
-    const expireAt = performance.now() + durationMs;
-    const expiries = highlightExpiryRef.current;
-    expiries.set(overlay, Math.max(expiries.get(overlay) ?? 0, expireAt));
-    setHighlightedOverlays((current) => withAdded(current, overlay));
-
-    const timer = window.setTimeout(() => {
-      highlightTimersRef.current.delete(timer);
-      // Only revert once the LATEST expiry has passed; a later overlapping
-      // highlight pushes the expiry out and keeps the tile lit (US3 sc.3).
-      // Not measured against the clock: it can read a hair before the expiry when the timer runs, and nothing would
-      // look again.
-      if ((highlightExpiryRef.current.get(overlay) ?? 0) <= expireAt) {
-        highlightExpiryRef.current.delete(overlay);
-        setHighlightedOverlays((current) => withRemoved(current, overlay));
-      }
-    }, durationMs);
-    highlightTimersRef.current.add(timer);
-  };
+  const fab = namedFab(wallFab);
+  const highlightedOverlays = new Set(
+    fab === null ? [] : [...boundOverlays].filter((overlay) => highlights.isLit(overlay, fab)),
+  );
 
   const handlers: OverlayHubHandlers['handlers'] = {
     onOverlayPublished: (message) => {
@@ -253,9 +220,6 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       );
     },
     onOverlayHighlightChanged: (message) => {
-      // A rule that fired in another plant must not light this wall's tiles
-      // (ADR-0145 §1).
-      //
       // A highlight that never fires leaves nothing stale behind to notice —
       // just a tile that never lights — and this route has no version guard
       // behind it either, so the fab-less frame is reported here too (#2084).
@@ -263,8 +227,9 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       if (highlightSkewCount !== null) {
         logResilienceEvent('hub', 'highlight-without-fab', { overlay: message.overlay, count: highlightSkewCount });
       }
-      if (namedFab(wallFab) === null || message.fab !== wallFab) return;
-      startHighlight(message.overlay, message.durationMs);
+      // Kept under its own fab even while the layout, and so the wall's fab, is still loading.
+      if (namedFab(message.fab) === null) return;
+      highlights.start(message.overlay, message.fab, message.durationMs);
     },
   };
 

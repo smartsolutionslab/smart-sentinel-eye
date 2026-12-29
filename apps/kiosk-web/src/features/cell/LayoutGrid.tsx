@@ -5,6 +5,7 @@ import { useAuth } from 'react-oidc-context';
 import { useNavigate } from 'react-router-dom';
 import { LiveUpdatesBadge } from '../revocation/LiveUpdatesBadge';
 import { useLayoutLifecycle } from '../revocation/useLayoutLifecycle';
+import type { OverlayHighlights } from './useOverlayHighlights';
 import { useOverlayHubHandlers } from './useOverlayHubHandlers';
 import { useWallAlignment } from './useWallAlignment';
 import { FullScreen } from '../FullScreen';
@@ -35,6 +36,8 @@ export interface LayoutGridProps {
    * unchanged.
    */
   headerTitle?: string;
+  /** Highlights that outlive this grid. `WallPage` passes them, because it remounts the grid per scene. */
+  highlights?: OverlayHighlights;
 }
 
 /**
@@ -57,10 +60,10 @@ export interface LayoutGridProps {
  * Per-tile highlight (US3): on an `OverlayHighlightChanged` frame, every
  * tile whose `overlayIdentifier` matches lights for `durationMs`, then
  * auto-reverts; overlapping durations on the same overlay are OR'd
- * (highlight-all-matching, ADR-0112 §5). A highlight for an overlay bound
- * to no rendered tile is a no-op.
+ * (highlight-all-matching, ADR-0112 §5). A highlight for an overlay no tile
+ * shows lights nothing until a tile shows it.
  */
-export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: LayoutGridProps) {
+export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle, highlights }: LayoutGridProps) {
   const navigate = useNavigate();
   const auth = useAuth();
   const handleUnavailable = useCallback(() => {
@@ -83,7 +86,7 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle }: Lay
   // OverlayRevisionArchived, ResolvedOverlayTextChanged,
   // OverlayHighlightChanged) and the state they own now live in their own
   // hook, spread into useLayoutLifecycle below.
-  const overlayHub = useOverlayHubHandlers(tiles, wallFab);
+  const overlayHub = useOverlayHubHandlers(tiles, wallFab, highlights);
 
   useLayoutFaultReporting({ layoutIdentifier, published, wallFab });
 

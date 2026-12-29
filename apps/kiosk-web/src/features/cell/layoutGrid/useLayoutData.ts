@@ -78,10 +78,9 @@ export function useLayoutData(layoutIdentifier: string) {
   // chosen, never inferred from the token, never held as session state. It is
   // both the fab the opening label resolves in and the fab a pushed frame has
   // to carry to be applied. `undefined` while the layout is still loading —
-  // and both hub handlers in useOverlayHubHandlers read it through `namedFab`,
-  // which classifies that `undefined` (and any blank or whitespace-only fab)
-  // as "no fab", so every frame is dropped in that window by the guard, not
-  // by coincidence of equality.
+  // and useOverlayHubHandlers reads it through `namedFab`, which classifies
+  // that `undefined` (and any blank or whitespace-only fab) as "no fab", so in
+  // that window text frames are dropped and no highlight lights a tile.
   //
   // `undefined` rather than a `''` sentinel, because unmatchability has to
   // hold on both halves of this. `namedFab` is what actually enforces that:
