@@ -65,8 +65,8 @@ public sealed class CameraSimReconciler(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // Best-effort: a camera-sim outage must not block the host from
-                    // starting. The remaining assets still reconcile, and the next
-                    // restart retries this one.
+                    // starting. The remaining assets still reconcile, and
+                    // CameraSimSweep retries this one.
                     logger.CameraSimReconcileFailed(sim.Path, ex.Message);
                 }
             }

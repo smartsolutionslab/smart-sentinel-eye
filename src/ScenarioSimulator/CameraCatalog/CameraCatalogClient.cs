@@ -61,6 +61,51 @@ public sealed class CameraCatalogClient(
         return camera;
     }
 
+    /// <summary>The live cameras whose address points at the simulator, across every page.</summary>
+    public async Task<IReadOnlyList<SimulatedCamera>> ListSimulatedAsync(CancellationToken cancellationToken)
+    {
+        var token = await tokens.GetAccessTokenAsync(cancellationToken);
+        var simulator = UrlRedaction.ToOrigin($"rtsp://{options.Value.RtspHost.Trim('/')}");
+
+        List<SimulatedCamera> simulated = [];
+        var offset = 0;
+
+        while (true)
+        {
+            var (items, count) = await ReadPageAsync(offset, token, cancellationToken);
+            simulated.AddRange(items
+                .Where(item => string.Equals(item.RtspUrl, simulator, StringComparison.OrdinalIgnoreCase))
+                .Select(item => new SimulatedCamera(item.CameraIdentifier, item.Version, item.Name)));
+
+            offset += items.Count;
+            if (items.Count == 0 || offset >= count)
+            {
+                return simulated;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A camera's full address, or none once it is retired. The listing carries the origin only, and the
+    /// catalog audits every one of these reads, so callers keep the answer (ADR-0179).
+    /// </summary>
+    public async Task<Option<string>> ReadAddressAsync(Guid camera, CancellationToken cancellationToken)
+    {
+        var token = await tokens.GetAccessTokenAsync(cancellationToken);
+        using HttpRequestMessage request = new(HttpMethod.Get, $"/cameras/{camera}/address");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return Option<string>.None;
+        }
+
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<CameraAddress>(cancellationToken);
+        return body is null ? Option<string>.None : Option<string>.Some(body.RtspUrl);
+    }
+
     /// <summary>The largest page the catalog serves; it refuses more rather than clamping.</summary>
     private const int PageSize = 200;
 
@@ -154,5 +199,7 @@ public sealed class CameraCatalogClient(
     // missing before anybody gets the chance to ignore it.
     private sealed record CameraPage(IReadOnlyList<CameraSummary> Items, int Count);
 
-    private sealed record CameraSummary(Guid CameraIdentifier, string Name);
+    private sealed record CameraSummary(Guid CameraIdentifier, int Version, string Name, string RtspUrl);
+
+    private sealed record CameraAddress(string RtspUrl);
 }
