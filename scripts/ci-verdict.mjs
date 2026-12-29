@@ -57,7 +57,21 @@ export function renderSummary({ red, mode, notSelected, failures }) {
   return `${lines.join('\n')}\n`;
 }
 
-function readNeeds(raw) {
+// What the selector would have run, beside what happened. It never changes the verdict.
+function renderShadow({ mode, reason, jobs }, { failures }) {
+  const failed = failures.filter((entry) => entry.reason === 'failure').map((entry) => entry.job);
+  const unfinished = failures.filter((entry) => entry.reason !== 'failure' && jobs.includes(entry.job)).map((entry) => entry.job);
+  const missed = failed.filter((job) => !jobs.includes(job));
+  let verdict = 'would be green';
+  if (unfinished.length > 0) verdict = `no would-be verdict, ${unfinished.join(', ')} did not finish`;
+  if (failed.some((job) => jobs.includes(job))) verdict = 'would be red';
+
+  const lines = [`${mode} (${reason}), would run ${jobs.join(', ')}`, verdict];
+  if (missed.length > 0) lines.push(`would have missed ${missed.join(', ')}`);
+  return `\nThe selector runs in shadow and decides nothing:\n\n${lines.map((line) => `- shadow: ${line}\n`).join('')}`;
+}
+
+function readJson(raw) {
   try {
     return JSON.parse(raw ?? '');
   } catch {
@@ -68,10 +82,11 @@ function readNeeds(raw) {
 function main() {
   const decision = decide({
     bucket: process.env.BUCKET,
-    needs: readNeeds(process.env.NEEDS_JSON),
+    needs: readJson(process.env.NEEDS_JSON),
     failedJobs: (process.env.FAILED_JOBS ?? '').split(',').map((job) => job.trim()).filter(Boolean),
   });
-  const summary = renderSummary(decision);
+  const shadow = readJson(process.env.SHADOW_JSON);
+  const summary = renderSummary(decision) + (Array.isArray(shadow?.jobs) ? renderShadow(shadow, decision) : '');
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   else process.stdout.write(summary);
   const notSelected = decision.notSelected.map((entry) => entry.job).join(',') || 'none';

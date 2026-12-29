@@ -57,13 +57,15 @@ function onlyBackend(backend = 'success') {
   return { backend };
 }
 
-function runCli({ needs, bucket }) {
+function runCli({ needs, bucket, shadow, failedJobs }) {
   const directory = mkdtempSync(path.join(tmpdir(), 'ci-verdict-'));
   const summaryPath = path.join(directory, 'summary.md');
   writeFileSync(summaryPath, '');
   const env = { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summaryPath };
   if (needs !== undefined) env.NEEDS_JSON = typeof needs === 'string' ? needs : JSON.stringify(needs);
   if (bucket !== undefined) env.BUCKET = bucket;
+  if (shadow !== undefined) env.SHADOW_JSON = typeof shadow === 'string' ? shadow : JSON.stringify(shadow);
+  if (failedJobs !== undefined) env.FAILED_JOBS = failedJobs;
   const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
   assert.doesNotMatch(result.stderr, /Cannot find module/, 'the script must exist: a crash is not a verdict');
   return {
@@ -312,3 +314,44 @@ test('The_cli_reads_the_failed_jobs_from_FAILED_JOBS', () => {
   assert.match(summary, /^- frontend: failure$/m);
   assert.doesNotMatch(summary, /^- frontend: .*no verdict/m);
 });
+
+// ---- the would-be verdict of the selector in shadow ----
+
+const wouldSelect = (...jobs) => ({ mode: 'selective', reason: '1 changed path', jobs });
+
+test('A_failure_outside_the_would_be_selection_is_named_as_missed', () => {
+  const needs = needsOf({ ...allSuccess(), 'e2e-shards': 'failure' });
+  const { status, summary } = runCli({ needs, bucket: 'full', shadow: wouldSelect('backend') });
+  assert.equal(status, 1);
+  assert.match(summary, /^- shadow: selective \(1 changed path\), would run backend$/m);
+  assert.match(summary, /^- shadow: would have missed e2e-shards$/m);
+});
+
+test('A_failure_inside_the_would_be_selection_would_be_red_too', () => {
+  const needs = needsOf({ ...allSuccess(), backend: 'failure' });
+  const { summary } = runCli({ needs, bucket: 'full', shadow: wouldSelect('backend') });
+  assert.match(summary, /^- shadow: would be red$/m);
+  assert.doesNotMatch(summary, /would have missed/);
+});
+
+test('A_green_run_would_be_green_and_misses_nothing', () => {
+  const { status, summary } = runCli({ needs: needsOf(allSuccess()), bucket: 'full', shadow: wouldSelect('backend') });
+  assert.equal(status, 0);
+  assert.match(summary, /^- shadow: would be green$/m);
+  assert.doesNotMatch(summary, /would have missed/);
+});
+
+test('A_job_cancelled_because_another_failed_is_not_a_miss_and_leaves_the_would_be_verdict_open', () => {
+  const needs = needsOf({ ...allSuccess(), backend: 'cancelled', 'e2e-shards': 'cancelled', 'integration-shards': 'cancelled' });
+  const { summary } = runCli({ needs, bucket: 'full', shadow: wouldSelect('backend'), failedJobs: 'e2e-shards' });
+  assert.match(summary, /^- shadow: would have missed e2e-shards$/m);
+  assert.match(summary, /^- shadow: no would-be verdict, backend did not finish$/m);
+});
+
+for (const [name, shadow] of [['missing', undefined], ['empty', ''], ['unreadable', '{'], ['of_another_shape', '{"mode":"selective"}']]) {
+  test(`A_shadow_selection_that_is_${name}_changes_nothing`, () => {
+    const { status, summary } = runCli({ needs: needsOf(allSuccess()), bucket: 'full', shadow });
+    assert.equal(status, 0);
+    assert.doesNotMatch(summary, /shadow/);
+  });
+}
