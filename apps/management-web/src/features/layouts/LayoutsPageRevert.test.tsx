@@ -155,4 +155,23 @@ describe('LayoutsPage — revert confirmation', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(revertMock).not.toHaveBeenCalled();
   });
+
+  it('Names the fab in the row and in the question when another fab has a layout of the same name', async () => {
+    const user = userEvent.setup();
+    const elsewhere = { ...liveWithDraft(), layoutIdentifier: '99999999-9999-9999-9999-999999999999', fab: 'dresden' };
+    listLayoutsMock.mockReturnValue({
+      data: response([liveWithDraft(), elsewhere]),
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    expect(screen.getByText('Line-1 (munich)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Line-1 (dresden)' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^revert$/i }));
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Revert revision 4 of Line-1 (dresden)?');
+  });
 });

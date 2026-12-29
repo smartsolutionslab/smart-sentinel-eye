@@ -146,4 +146,25 @@ describe('PickerPage — the walls it offers', () => {
     expect(screen.getByText('Line 1')).toBeInTheDocument();
     expect(screen.queryByText('Could not load layouts.')).not.toBeInTheDocument();
   });
+
+  it('Tells layouts and walls of the same name in two fabs apart', async () => {
+    const layout = (layoutIdentifier: string, fab: string) => ({
+      ...layouts.published[0],
+      layoutIdentifier,
+      name: 'Line 3',
+      fab,
+    });
+    answerLayouts = () => Response.json({ chains: [], published: [layout('1', 'munich'), layout('2', 'dresden')] });
+    answerWalls = () =>
+      Response.json([
+        { ...wall('Hall 3'), wallIdentifier: '1' },
+        { ...wall('Hall 3'), wallIdentifier: '2', fab: 'dresden' },
+      ]);
+    renderPicker();
+    await advance(50);
+
+    for (const name of ['Line 3 (munich)', 'Line 3 (dresden)', 'Hall 3 (munich)', 'Hall 3 (dresden)']) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    }
+  });
 });

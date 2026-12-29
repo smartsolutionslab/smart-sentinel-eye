@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { CameraChoices } from '@smart-sentinel-eye/shared/api/cameras.api';
-import { ambiguousNamesOf, cameraLabel } from '../../format/cameraLabel';
+import { ambiguousNamesOf, fabLabel } from '../../format/fabLabel';
 import { Button } from '../primitives/Button';
 import { FormField } from './FormField';
 import type { CaptureState } from './useFrameCapture';
@@ -147,7 +147,7 @@ function CameraCaptureSection({
   const ambiguousCameraNames = ambiguousNamesOf(cameraItems);
   const selectedCameraSummary = cameraItems.find((camera) => camera.cameraIdentifier === selectedCamera);
   const cameraName =
-    selectedCameraSummary === undefined ? selectedCamera : cameraLabel(selectedCameraSummary, ambiguousCameraNames);
+    selectedCameraSummary === undefined ? selectedCamera : fabLabel(selectedCameraSummary, ambiguousCameraNames);
 
   // Spec 234 (issue #2356) FR-006/FR-007: focus must return to "Capture
   // frame" when a capture in flight ends (cancel, success, failure, or the
@@ -183,7 +183,7 @@ function CameraCaptureSection({
           <option value="">{emptyCameraLabel(camerasLoading, camerasFailed, cameraItems.length === 0)}</option>
           {cameraItems.map((camera) => (
             <option key={camera.cameraIdentifier} value={camera.cameraIdentifier}>
-              {cameraLabel(camera, ambiguousCameraNames)}
+              {fabLabel(camera, ambiguousCameraNames)}
             </option>
           ))}
         </select>

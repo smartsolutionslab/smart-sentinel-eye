@@ -6,6 +6,7 @@ import { problemCode, problemDetail } from '@smart-sentinel-eye/shared/api/probl
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FabChoiceField } from '@smart-sentinel-eye/shared/ui/composites/FabChoiceField';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -43,6 +44,7 @@ export function WallForm({ onSaved }: WallFormProps) {
     refetch: rereadLayouts,
   } = useListLayoutsQuery('Published', { refetchOnMountOrArgChange: true });
   const published = data?.published ?? [];
+  const ambiguousNames = ambiguousNamesOf(published);
   const nameFor = useLayoutName();
 
   const {
@@ -71,7 +73,10 @@ export function WallForm({ onSaved }: WallFormProps) {
 
   // A scene unpublished after it was picked keeps its box: the server refuses the wall until it is taken back.
   const choices = [
-    ...offered,
+    ...offered.map((layout) => ({
+      layoutIdentifier: layout.layoutIdentifier,
+      name: fabLabel(layout, ambiguousNames),
+    })),
     ...scenes
       .filter((scene) => !published.some((layout) => layout.layoutIdentifier === scene))
       .map((scene) => ({ layoutIdentifier: scene, name: `${nameFor(scene)} (no longer published)` })),

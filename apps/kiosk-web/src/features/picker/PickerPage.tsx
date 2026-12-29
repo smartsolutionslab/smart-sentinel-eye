@@ -1,5 +1,6 @@
 import { layoutsApi, useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListWallsQuery, type Wall } from '@smart-sentinel-eye/shared/api/walls.api';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { useAuth } from 'react-oidc-context';
 import { useDispatch } from 'react-redux';
@@ -68,7 +69,7 @@ export function PickerPage() {
 interface PickerBodyProps {
   isLoading: boolean;
   hasError: boolean;
-  published: { layoutIdentifier: string; name: string; revisionNumber: number }[];
+  published: { layoutIdentifier: string; fab: string; name: string; revisionNumber: number }[];
   walls: Wall[];
   onRetry: () => void;
   onOpen: (layoutIdentifier: string) => void;
@@ -96,6 +97,9 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
     );
   }
 
+  const ambiguousLayouts = ambiguousNamesOf(published);
+  const ambiguousWalls = ambiguousNamesOf(walls);
+
   return (
     <main className="min-h-screen bg-bg-base p-8">
       <h1 className="mb-6 text-3xl font-semibold">Pick a layout</h1>
@@ -113,7 +117,7 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
               onClick={() => onOpen(layout.layoutIdentifier)}
               className="w-full rounded-lg border border-fg-muted/30 bg-bg-elevated p-6 text-left hover:border-accent"
             >
-              <h2 className="text-xl font-medium">{layout.name}</h2>
+              <h2 className="text-xl font-medium">{fabLabel(layout, ambiguousLayouts)}</h2>
               <p className="mt-1 text-xs text-fg-muted">v{layout.revisionNumber}</p>
             </button>
           </li>
@@ -131,7 +135,7 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
                   onClick={() => onOpenWall(wall.wallIdentifier)}
                   className="w-full rounded-lg border border-fg-muted/30 bg-bg-elevated p-6 text-left hover:border-accent"
                 >
-                  <h2 className="text-xl font-medium">{wall.name}</h2>
+                  <h2 className="text-xl font-medium">{fabLabel(wall, ambiguousWalls)}</h2>
                 </button>
               </li>
             ))}
