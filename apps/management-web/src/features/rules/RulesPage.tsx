@@ -15,6 +15,7 @@ import { Badge, type BadgeTone } from '@smart-sentinel-eye/shared/ui/composites/
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { RuleDialog } from './RuleDialog';
+import { awaitsReread } from '../awaitsReread';
 import { latestRefusal } from '../latestRefusal';
 import { RefusalNotice } from '../RefusalNotice';
 import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
@@ -65,7 +66,14 @@ export function RulesPage() {
     focusHeading,
     isFetching,
   );
-  const changing = publishState.isLoading || archiving;
+  const stale = awaitsReread(
+    isFetching,
+    [publishState, archiveState],
+    (write: { name: string; version: number; fabId?: string }) =>
+      rules?.some((rule) => rule.name === write.name && rule.fab === write.fabId && rule.version === write.version) ??
+      false,
+  );
+  const changing = publishState.isLoading || archiving || stale;
 
   // SwitchWallScene's wording ("Switch Line 3 rotation to Line 3 fault
   // view") names a wall and a layout the DTO carries only as identifiers —

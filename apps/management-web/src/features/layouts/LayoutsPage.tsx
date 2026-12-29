@@ -64,14 +64,17 @@ export function LayoutsPage() {
   const [branchDraft, branchState] = useBranchDraftRevisionMutation();
   const [revertRevision, revertState] = useRevertRevisionMutation();
 
+  const chains = data?.chains ?? [];
   const {
     disabled,
     archiving,
     reverting,
     refusal: mutationError,
-  } = useChainActions(publishState, archiveState, branchState, revertState);
-
-  const chains = data?.chains ?? [];
+  } = useChainActions(publishState, archiveState, branchState, revertState, {
+    fetching: isFetching,
+    stillShows: (write: { layoutIdentifier: string; version: number }) =>
+      chains.some((chain) => chain.layoutIdentifier === write.layoutIdentifier && chain.version === write.version),
+  });
   const visible = filter === 'All' ? chains : chains.filter((c) => hasRevisionIn(c, filter));
 
   const { track, rowNameRef } = useFocusAfterAction(
