@@ -79,9 +79,12 @@ public sealed class GetResourceTimelineQueryHandler(IAuditEventQuerySource event
         if (cursor is { } c)
         {
             // Ascending order — strict 'greater than' for the tuple.
+            // The leading '>=' changes no result: an OR alone is only a filter, and each page would read
+            // everything before the cursor again.
             source = source.Where(auditEvent =>
-                auditEvent.OccurredAt > c.OccurredAt ||
-                (auditEvent.OccurredAt == c.OccurredAt && ((Guid)auditEvent.Id).CompareTo(c.AuditIdentifier) > 0));
+                auditEvent.OccurredAt >= c.OccurredAt &&
+                (auditEvent.OccurredAt > c.OccurredAt ||
+                    (auditEvent.OccurredAt == c.OccurredAt && ((Guid)auditEvent.Id).CompareTo(c.AuditIdentifier) > 0)));
         }
 
         return source;
