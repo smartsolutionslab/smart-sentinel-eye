@@ -390,6 +390,8 @@ var eventIngestion = builder
     .WithReference(rabbitmq)
     .WithReference(keycloak)
     .WithReference(mosquitto.GetEndpoint("mqtt"))
+    // No WaitFor: events are accepted without the archive store, and archived once it is back (ADR-0210).
+    .WithReference(auditArchiveBlobs)
     .WithEnvironment("Mosquitto__ClientSecret", eventIngestionMqttClientSecret)
     // Spec 020 FR-005. Five minutes is the shipped default, sized for a plant
     // whose failover takes minutes. Ninety seconds here so the bounded escape

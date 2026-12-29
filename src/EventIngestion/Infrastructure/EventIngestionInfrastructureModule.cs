@@ -68,6 +68,9 @@ public static class EventIngestionInfrastructureModule
                 typeof(EventMonthArchivedV1),
             ]);
 
+        // After Wolverine: hosted services start in this order, and its first run may already publish.
+        builder.AddEventRetention();
+
         return builder;
     }
 

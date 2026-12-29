@@ -827,31 +827,36 @@ resource event-ingestion : DotnetProjectResource
       env MOSQUITTO_MQTT={mosquitto.bindings.mqtt.url}
       env services__mosquitto__mqtt__0={mosquitto.bindings.mqtt.url}
   [39] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="Reference" }
-  [40] ResourceRelationshipAnnotation { Resource=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value}), Type="Reference" }
+  [40] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="Reference" }
   [41] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__blobs={blobs.connectionString}
+      env BLOBS_URI={storage.bindings.blob.url}
+      env BLOBS_CONNECTIONSTRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint={storage.bindings.blob.scheme}://{storage.bindings.blob.host}:{storage.bindings.blob.port}/devstoreaccount1;
+  [42] ResourceRelationshipAnnotation { Resource=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value}), Type="Reference" }
+  [43] EnvironmentCallbackAnnotation {  }
       env Mosquitto__ClientSecret=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value})
-  [42] EnvironmentAnnotation {  }
+  [44] EnvironmentAnnotation {  }
       env EventIngestion__IngestRetry__MaximumRetryWindow="00:01:30"
-  [43] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [44] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [45] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [46] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [47] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="WaitFor" }
-  [48] WaitAnnotation { ExitCode=0, Resource=resource:mosquitto, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [49] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [50] EnvironmentCallbackAnnotation {  }
+  [45] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [46] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [47] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [48] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [49] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="WaitFor" }
+  [50] WaitAnnotation { ExitCode=0, Resource=resource:mosquitto, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [51] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [52] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
-  [51] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [52] EnvironmentAnnotation {  }
+  [53] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [54] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [53] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [54] EnvironmentCallbackAnnotation {  }
+  [55] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [56] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [55] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [56] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+  [57] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [58] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
 resource event-ingestion-rebuilder : ProjectRebuilderResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
   [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/EventIngestion/Api", WorkingDirectoryExplicitlySet=False }

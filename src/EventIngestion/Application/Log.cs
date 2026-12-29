@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
+using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
@@ -116,4 +117,39 @@ internal static partial class Log
         Message = "Undeclared source mode for {Source} in fab {Fab} ({Identifier}).")]
     public static partial void SourceModeUndeclared(
         this ILogger logger, FabIdentifier fab, Source source, SourceModeIdentifier identifier);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "No event archive is configured, so events past their retention stay in the database.")]
+    public static partial void EventRetentionWithoutArchive(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Archived {Count} event(s) of fab {Fab} from {Day:yyyy-MM-dd}.")]
+    public static partial void EventDayArchived(this ILogger logger, FabIdentifier fab, DateOnly day, long count);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The archive of fab {Fab} for {Day:yyyy-MM-dd} holds {Recorded} of {Stored} event(s). Writing it again; the month stays until it is complete.")]
+    public static partial void EventArchiveIncomplete(
+        this ILogger logger, FabIdentifier fab, DateOnly day, long recorded, long stored);
+
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "The archive of fab {Fab} for {Day:yyyy-MM-dd} holds {Recorded} event(s), the database only {Stored}. Neither is touched; the month stays until someone settles this.")]
+    public static partial void EventArchiveHoldsMore(
+        this ILogger logger, FabIdentifier fab, DateOnly day, long recorded, long stored);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Removal of fab {Fab}'s events of {Month:yyyy-MM} ({Count} event(s)): {Removal}.")]
+    public static partial void EventMonthRemoval(
+        this ILogger logger, FabIdentifier fab, DateOnly month, long count, EventMonthRemoval removal);
+
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "Archiving or removing fab {Fab}'s events of {Month:yyyy-MM} failed; they stay in the database until a later run.")]
+    public static partial void EventMonthFailed(
+        this ILogger logger, Exception exception, FabIdentifier fab, DateOnly month);
+
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "The event archive did not answer for fab {Fab}'s events of {Month:yyyy-MM}. Nothing more is archived or removed until the next run.")]
+    public static partial void EventArchiveUnreachable(
+        this ILogger logger, Exception exception, FabIdentifier fab, DateOnly month);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The event retention run failed; it is repeated within minutes.")]
+    public static partial void EventRetentionRunFailed(this ILogger logger, Exception exception);
 }

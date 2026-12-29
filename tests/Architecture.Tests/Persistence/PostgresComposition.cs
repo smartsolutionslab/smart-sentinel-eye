@@ -225,7 +225,7 @@ public static class PostgresComposition
             configuration["Mosquitto:Endpoint"] = "127.0.0.1:1883";
         }
 
-        if (contextName == "audit-observability")
+        if (contextName is "audit-observability" or "event-ingestion")
         {
             configuration["ConnectionStrings:blobs"] = "UseDevelopmentStorage=true";
         }
