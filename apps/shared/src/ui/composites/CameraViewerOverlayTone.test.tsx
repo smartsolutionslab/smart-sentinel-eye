@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamHealth } from '@smart-sentinel-eye/shared/api/streams.api';
+import { FakePeerConnection, sdpResponse } from '../../test/whepFakes';
 
 /**
  * Spec 308 (issue #2709), plan.md §6.3. `ViewerOverlay`'s fault/warning tone
@@ -18,9 +19,8 @@ import type { StreamHealth } from '@smart-sentinel-eye/shared/api/streams.api';
  * case below, moved off spec 308's "untouched" assertion) and the hint line
  * (new `it`).
  *
- * Reuses `CameraViewer.test.tsx`'s harness shape (its WHEP/stream-health
- * doubles and `setHealth`), copied rather than imported — that file's
- * doubles are module-private (plan.md §6.3, §9 R3; spec 297 precedent).
+ * Reuses `CameraViewer.test.tsx`'s harness shape (its
+ * stream-health doubles and `setHealth`), copied rather than imported.
  *
  * Phase-4a colour: red (spec §6). Red on develop: `ViewerOverlay` still
  * emits `text-accent-fault` / `text-accent-warning`, so every `-on-video`
@@ -28,62 +28,6 @@ import type { StreamHealth } from '@smart-sentinel-eye/shared/api/streams.api';
  */
 
 const { CameraViewer } = await import('@smart-sentinel-eye/shared/ui/composites/CameraViewer');
-
-class FakePeerConnection {
-  static instances: FakePeerConnection[] = [];
-  static lastInstance(): FakePeerConnection {
-    return FakePeerConnection.instances[FakePeerConnection.instances.length - 1]!;
-  }
-  ontrack: ((event: { streams: unknown[] }) => void) | null = null;
-  onconnectionstatechange: (() => void) | null = null;
-  connectionState = 'new';
-  iceGatheringState = 'complete';
-  localDescription: { type: string; sdp: string } | null = null;
-  closed = false;
-
-  constructor() {
-    FakePeerConnection.instances.push(this);
-  }
-
-  addTransceiver() {}
-
-  async createOffer() {
-    return { type: 'offer', sdp: 'v=0\r\no=fake 1 1 IN IP4 127.0.0.1\r\ns=-\r\n' };
-  }
-
-  async setLocalDescription(desc: { type: string; sdp: string }) {
-    this.localDescription = desc;
-  }
-
-  async setRemoteDescription() {}
-
-  getReceivers() {
-    return [];
-  }
-
-  addEventListener() {}
-
-  removeEventListener() {}
-
-  close() {
-    this.closed = true;
-  }
-
-  setConnectionState(state: string) {
-    this.connectionState = state;
-    this.onconnectionstatechange?.();
-  }
-}
-
-/** Minimal duck-typed WHEP answer; jsdom has no Response constructor. */
-function sdpResponse(location: string | null = 'http://sfu.test/cam-42/whep/session-1') {
-  return {
-    ok: true,
-    status: 200,
-    headers: { get: (name: string) => (name.toLowerCase() === 'location' ? location : null) },
-    text: async () => 'v=0\r\no=mediamtx 1 1 IN IP4 127.0.0.1\r\ns=-\r\n',
-  };
-}
 
 let streamHealth: StreamHealth | undefined;
 let streamQueryError: unknown;
