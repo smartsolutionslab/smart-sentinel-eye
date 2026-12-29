@@ -112,9 +112,10 @@ describe('CellPage', () => {
       renderPage();
 
       expect(resilienceLines(info.mock.calls, 'tile-without-overlay-identifier')).toEqual([]);
-      expect(getOverlayMock, 'the tile must have rendered and evaluated the guard').toHaveBeenCalledWith('', {
-        skip: true,
-      });
+      expect(getOverlayMock, 'the tile must have rendered and evaluated the guard').toHaveBeenCalledWith(
+        '',
+        expect.objectContaining({ skip: true }),
+      );
     });
 
     it('QUIET — a bound overlayIdentifier still queries, and reports nothing', () => {
@@ -124,7 +125,7 @@ describe('CellPage', () => {
       renderPage();
 
       expect(resilienceLines(info.mock.calls, 'tile-without-overlay-identifier')).toEqual([]);
-      expect(getOverlayMock).toHaveBeenCalledWith('ovl-real', { skip: false });
+      expect(getOverlayMock).toHaveBeenCalledWith('ovl-real', expect.objectContaining({ skip: false }));
     });
   });
 

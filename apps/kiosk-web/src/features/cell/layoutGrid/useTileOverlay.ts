@@ -33,6 +33,8 @@ export function useTileOverlay({ tile, unavailable, onLabelVerdict }: TileOverla
     refetch,
   } = useGetOverlayQuery(overlayIdentifier ?? '', {
     skip: overlayIdentifier === null,
+    // While no published layout carries the overlay, the hub sends this fab nothing about it.
+    refetchOnMountOrArgChange: true,
   });
   useRetryUntilLoaded({
     query: 'overlay',
