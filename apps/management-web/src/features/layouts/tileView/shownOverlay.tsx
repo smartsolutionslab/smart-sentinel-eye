@@ -3,6 +3,7 @@ import type { Overlay, OverlayElement, OverlayRevision } from '@smart-sentinel-e
 import { useResolveOverlayTextQuery } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { useDebouncedValue } from '@smart-sentinel-eye/shared/hooks';
 import type { CameraViewerOverlay } from '@smart-sentinel-eye/shared/ui/composites/CameraViewer';
+import { chainView } from '../../chainView';
 
 export interface Shown {
   revision: OverlayRevision | undefined;
@@ -12,11 +13,8 @@ export interface Shown {
 /** What the wall would show for this overlay, or the draft with a warning, or nothing. */
 export function revisionToShow(overlay: Overlay | undefined): Shown {
   if (overlay === undefined) return { revision: undefined, notice: null };
-  const published = overlay.revisions.find((revision) => revision.state === 'Published');
-  if (published !== undefined) return { revision: published, notice: null };
-  const draft = overlay.revisions
-    .filter((revision) => revision.state === 'Draft')
-    .sort((a, b) => b.revisionNumber - a.revisionNumber)[0];
+  const { live, draft } = chainView(overlay.revisions);
+  if (live !== undefined) return { revision: live, notice: null };
   if (draft !== undefined) {
     return {
       revision: draft,

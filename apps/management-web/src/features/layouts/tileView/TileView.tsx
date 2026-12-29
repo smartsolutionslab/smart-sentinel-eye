@@ -8,6 +8,7 @@ import {
 } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { CameraFrameGrabber } from '../../CameraFrameGrabber';
+import { chainView } from '../../chainView';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
@@ -91,9 +92,7 @@ function TileViewBody({
   const [liveElements, setLiveElements] = useState<OverlayElement[] | null>(null);
   const [draftError, setDraftError] = useState<unknown>(undefined);
   const usage = useOverlayUsage({ overlayIdentifier, layoutIdentifier, cells });
-  const draft = overlay?.revisions
-    .filter((candidate) => candidate.state === 'Draft')
-    .sort((a, b) => b.revisionNumber - a.revisionNumber)[0];
+  const { draft } = chainView(overlay?.revisions ?? []);
 
   // An existing draft is edited as it is; otherwise the published revision is branched into one,
   // so the published revision itself is never touched.
