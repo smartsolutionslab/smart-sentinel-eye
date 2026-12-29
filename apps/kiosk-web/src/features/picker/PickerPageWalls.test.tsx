@@ -99,6 +99,25 @@ describe('PickerPage — the walls it offers', () => {
     expect(screen.getByText('Hall 4')).toBeInTheDocument();
   });
 
+  it('Offers what changed while live updates were down, when the first read after it fails', async () => {
+    answerWalls = () => Response.json([wall('Hall 3')]);
+    await openPicker();
+
+    answerWalls = () => new Response(null, { status: 502 });
+    answerLayouts = () => new Response(null, { status: 502 });
+    act(() => hub?.onReconnected?.());
+    await advance(50);
+    expect(screen.getByText('Line 1')).toBeInTheDocument();
+    expect(screen.getByText('Hall 3')).toBeInTheDocument();
+
+    answerWalls = () => Response.json([wall('Hall 3'), wall('Hall 4')]);
+    answerLayouts = () => Response.json({ ...layouts, published: [{ ...layouts.published[0], name: 'Line 2' }] });
+    await advance(60_000);
+
+    expect(screen.getByText('Hall 4')).toBeInTheDocument();
+    expect(screen.getByText('Line 2')).toBeInTheDocument();
+  });
+
   it('Offers a layout published while the read for the one before it is still running', async () => {
     const published = (...names: string[]) =>
       Response.json({
