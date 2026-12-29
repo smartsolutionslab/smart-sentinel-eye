@@ -1,6 +1,6 @@
 # ADR-0209: The backend runs on .NET 11
 
-**Status:** Proposed
+**Status:** **Accepted** by the owner on 2026-12-29, on #3741.
 **Date:** 2026-12-29
 **Supersedes:** —
 **Superseded by:** —
