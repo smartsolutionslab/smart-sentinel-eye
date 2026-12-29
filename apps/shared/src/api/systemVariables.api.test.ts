@@ -124,3 +124,26 @@ describe('resolveOverlayText (spec 148 US1)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('resolveOverlayText cache', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // A variable defined since the last preview must not still read as undefined.
+  it('Asks again when a text is previewed again after the preview was left', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(resolveResponse()));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = createStore();
+    const preview = () =>
+      store.dispatch(systemVariablesApi.endpoints.resolveOverlayText.initiate({ text: '{{temperature}}' }));
+
+    const first = preview();
+    await first;
+    first.unsubscribe();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await preview();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
