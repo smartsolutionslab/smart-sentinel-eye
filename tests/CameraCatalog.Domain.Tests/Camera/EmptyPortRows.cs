@@ -12,7 +12,7 @@ internal static class EmptyPortRows
         "rtsp://10.0.0.66:554/live", "rtsp://10.0.0.66/live", "rtsp://cam:554/x", "rtsp://cam:0/x",
         "rtsp://cam:00/x", "rtsp://[::]:0/x", "rtsp://[fe80::1]:0554/s", "rtsp://[::1]:8554/live",
         "rtsp://cam/x:", "rtsp://cam/:/x", "rtsp://cam/x?a=:", "rtsp://cam/x#:",
-        "rtsp://[1:2:3:4:5:6:7::/64]/s", "rtsp://[fe80::1/64]/x", "rtsp://cam",
+        "rtsp://cam",
     ];
 
     public static readonly string[] EmptyPort =

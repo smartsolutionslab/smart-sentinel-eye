@@ -33,7 +33,7 @@ public class CameraUrlGuardedUriReadTests
         TimeSpan.FromSeconds(5));
 
     private static readonly Regex GuardedUserInfoRead = new(
-        @"\bUrlAuthority\s*\.\s*TryReadUserInfo\s*\(",
+        @"\bUrlAuthority\s*\.\s*(TryReadUserInfo|CarriesUserInfo)\s*\(",
         RegexOptions.None,
         TimeSpan.FromSeconds(5));
 

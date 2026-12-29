@@ -41,6 +41,7 @@ public class CameraUrlZoneDelimiterEndpointTests
         { "rtsp://[1:2:3:4:5:6:7:8:/64]", "1:2:3:4", UnreadableHostRefusal },
         { "rtsp://[::1:2:3:4:5:6:7:/64]/s", "1:2:3:4", UnreadableHostRefusal },
         { "RTSP://[]@[1:2:3:4:5:6:7:8:/64%25eth0]/s", "1:2:3:4", UserInfoRefusal },
+        { "rtsp://[fe80::1/64%25eth0]/s", "eth0", UnreadableHostRefusal },
     };
 
     [Theory]
@@ -96,7 +97,6 @@ public class CameraUrlZoneDelimiterEndpointTests
 
     [Theory]
     [InlineData("rtsp://[fe80::1%25eth0]/x")]
-    [InlineData("rtsp://[fe80::1/64%25eth0]/s")]
     [InlineData("rtsp://@[fe80::1]/x")]
     [InlineData("rtsp://[::1%25%40x]/s")]
     public async Task An_ordinary_or_zoned_address_is_still_registered(string address)

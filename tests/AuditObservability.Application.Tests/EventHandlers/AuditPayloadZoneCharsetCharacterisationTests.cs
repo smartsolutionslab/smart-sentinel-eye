@@ -3,6 +3,7 @@ using System.Text.Json;
 using SmartSentinelEye.AuditObservability.Application.EventHandlers;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.AuditObservability.Application.Tests.EventHandlers;
 
@@ -38,7 +39,7 @@ public class AuditPayloadZoneCharsetCharacterisationTests
     }
 
     [Fact]
-    public void A_registration_with_such_a_zone_stores_the_origin_without_the_zone()
+    public void A_registration_with_a_zone_the_parser_refuses_stores_the_placeholder()
     {
         var stored = AuditPayloadRedaction.Serialize(new CameraRegisteredV1(
             Guid.Empty,
@@ -49,7 +50,7 @@ public class AuditPayloadZoneCharsetCharacterisationTests
             Metadata()));
 
         var json = JsonElement.Parse(stored);
-        json.GetProperty("Url").GetString().ShouldBe("rtsp://[fe80::1]:8554");
+        json.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         stored.ShouldNotContain("X-Inject", Case.Insensitive);
     }
 

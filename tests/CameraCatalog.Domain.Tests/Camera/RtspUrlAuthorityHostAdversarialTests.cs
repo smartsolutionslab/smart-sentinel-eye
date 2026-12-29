@@ -134,8 +134,6 @@ public class RtspUrlAuthorityHostAdversarialTests
         "rtsp://[fe80::1%25eth0]:554/s",
         "rtsp://[FE80::1%25ETH0]/s",
         "rtsp://[fe80::1%eth0]/x",
-        "rtsp://[fe80::1%25eth0/64]/x",
-        "rtsp://[fe80::1/64]/x",
         "rtsp://@[fe80::1]/s",
         "rtsp://@[fe80::1]:554/s",
         "rtsp://[fe80::1]?",

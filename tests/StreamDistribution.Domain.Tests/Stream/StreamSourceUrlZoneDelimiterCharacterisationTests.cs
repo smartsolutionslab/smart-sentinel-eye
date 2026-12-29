@@ -22,8 +22,6 @@ public class StreamSourceUrlZoneDelimiterCharacterisationTests
     public static TheoryData<string> Accepted =>
     [
         "rtsp://[fe80::1%25eth0]/x",
-        "rtsp://[fe80::1/64%25eth0]/s",
-        "rtsp://[fe80::1%25eth0/64]/s",
         "rtsp://[fe80::1]/x",
         "rtsp://@[fe80::1]/x",
         "rtsp://@cam/s",
@@ -97,7 +95,7 @@ public class StreamSourceUrlZoneDelimiterCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Count.ShouldBe(11);
+        Accepted.Count.ShouldBe(9);
         RefusedOnTheAtSignRule.Count.ShouldBe(2);
         RefusedOnTheBracketTailRule.Count.ShouldBe(1);
         RefusedOnTheUserInfoRule.Count.ShouldBe(3);

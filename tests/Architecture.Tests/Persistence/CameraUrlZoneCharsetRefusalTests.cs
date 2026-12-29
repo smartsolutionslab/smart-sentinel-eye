@@ -34,7 +34,7 @@ public class CameraUrlZoneCharsetRefusalTests
             foreach (var address in new[]
                      {
                          "rtsp://[fe80::1%25eth0]:8554/x", "rtsp://[fe80::1%2512]/s", "rtsp://[fe80::1%eth0]/s",
-                         "rtsp://[fe80::1%25eth0%zz]/s", "rtsp://[fe80::1%25]/s", "rtsp://[fe80::1/64%25eth0]/s",
+                         "rtsp://[fe80::1%25eth0%zz]/s", "rtsp://[fe80::1%25]/s",
                          "rtsp://cam./x", "rtsp://cam_1/x", "rtsp://a-b/x", "rtsp://0/x", "rtsp://[::]/x",
                      })
             {
@@ -57,7 +57,7 @@ public class CameraUrlZoneCharsetRefusalTests
                      {
                          "rtsp://[fe80::1%25eth0\r\nX]/s", "rtsp://[fe80::1%25 x]/s", "rtsp://[fe80::1%25%0D@x]/s",
                          "rtsp://[::1%25x?y]/s", "rtsp://[fe80::1%25eth0]%0D/s", "rtsp://.../x", "rtsp://.cam/x",
-                         "rtsp://..:554/x", "rtsp://‎/p",
+                         "rtsp://..:554/x", "rtsp://‎/p", "rtsp://[fe80::1/64%25eth0]/s",
                      })
             {
                 rows.Add(address, Older);
@@ -100,12 +100,12 @@ public class CameraUrlZoneCharsetRefusalTests
     {
         var rows = Corpus.Select(row => (row.Data.Item1, row.Data.Item2)).ToList();
 
-        rows.Count.ShouldBe(11 + 33 + 10 + 9);
+        rows.Count.ShouldBe(10 + 33 + 10 + 10);
         rows.Select(row => row.Item1).Distinct(StringComparer.Ordinal).Count().ShouldBe(rows.Count);
-        rows.Count(row => row.Item2 == Accepted).ShouldBe(11);
+        rows.Count(row => row.Item2 == Accepted).ShouldBe(10);
         rows.Count(row => row.Item2 == Zone).ShouldBe(33);
         rows.Count(row => row.Item2 == Punctuation).ShouldBe(10);
-        rows.Count(row => row.Item2 == Older).ShouldBe(9);
+        rows.Count(row => row.Item2 == Older).ShouldBe(10);
     }
 
     private static string Classify(string outcome) => outcome switch

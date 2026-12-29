@@ -5,7 +5,7 @@ namespace SmartSentinelEye.Shared.Kernel.Tests;
 /// <see cref="UrlAuthority.DelimiterInsideTheBrackets"/> fires for an '@', '?' or '#' between the brackets of the
 /// host on either '@' reading and for no bracket outside the host (path, query, fragment, an unclosed or empty
 /// pair). <see cref="UrlAuthority.TryReadHost"/> and <see cref="UrlAuthority.TryReadUserInfo"/> answer false rather
-/// than throw for text the parser cannot create, cannot read, or throws on while creating. <see cref="UrlRedaction.ToOrigin"/>
+/// than throw for text the parser cannot create or cannot read. <see cref="UrlRedaction.ToOrigin"/>
 /// withholds the origin for the delimiter shapes on every scheme spelling the authority scan recognises.
 /// </summary>
 public class UrlAuthorityZoneDelimiterAdversarialTests
@@ -87,6 +87,7 @@ public class UrlAuthorityZoneDelimiterAdversarialTests
     [InlineData("rtsp://[1:2:3:4:5:6:7:8:/64]")]
     [InlineData("rtsp://[1:2:3:4:5:6:7:8:/64]?x")]
     [InlineData("rtsp://[1:2:3:4:5:6:7:8:%25eth0/64]/s")]
+    [InlineData("rtsp://[1:2:3:4:5:6:7::/64]/s")]
     [InlineData("rtsp://[edda:7a56:BBCC:65D6:364E:99F2:e024:2de2:/0]?/")]
     public void TryReadHost_answers_false_for_text_with_no_readable_host(string url)
     {
@@ -98,7 +99,6 @@ public class UrlAuthorityZoneDelimiterAdversarialTests
     [InlineData("rtsp://cam/s", "cam")]
     [InlineData("rtsp://@cam/s", "cam")]
     [InlineData("rtsp://[fe80::1%25eth0]:554/s", "[fe80::1]")]
-    [InlineData("rtsp://[1:2:3:4:5:6:7::/64]/s", "[1:2:3:4:5:6:7:0]")]
     [InlineData("rtsp:///s", "")]
     [InlineData("rtsp:", "")]
     public void TryReadHost_reads_the_host_the_parser_reads(string url, string expected)
@@ -112,6 +112,8 @@ public class UrlAuthorityZoneDelimiterAdversarialTests
     [InlineData("not a url")]
     [InlineData("rtsp://[]@[1:2:3:4:5:6:7:8:/64%25eth0]/s")]
     [InlineData("rtsp://[x]@[1:2:3:4:5:6:7:8:/64]x/s")]
+    [InlineData("rtsp://[1:2:3:4:5:6:7:8:/64]")]
+    [InlineData("rtsp://:@[1:2:3:4:5:6:7:8:/64]/s")]
     public void TryReadUserInfo_answers_false_for_text_with_no_readable_userinfo(string url)
     {
         UrlAuthority.TryReadUserInfo(url, out var userInfo).ShouldBeFalse();
@@ -119,28 +121,25 @@ public class UrlAuthorityZoneDelimiterAdversarialTests
     }
 
     [Theory]
-    [InlineData("rtsp://[1:2:3:4:5:6:7:8:/64]", "")]
     [InlineData("rtsp://@cam/s", "")]
     [InlineData("rtsp://u%40x@cam/s", "u%40x")]
-    [InlineData("rtsp://:@[1:2:3:4:5:6:7:8:/64]/s", ":")]
+    [InlineData("rtsp://:@cam/s", ":")]
     public void TryReadUserInfo_reads_the_userinfo_the_parser_reads(string url, string expected)
     {
         UrlAuthority.TryReadUserInfo(url, out var userInfo).ShouldBeTrue();
         userInfo.ShouldBe(expected);
     }
 
-    public static TheoryData<string> UrlsTheParserThrowsOnWhileCreatingTheUri =>
+    public static TheoryData<string> UrlsTheParserOnceThrewOn =>
         [
             "FILE://" + LeftToRightMark + "/x",
             "file:/\\" + LeftToRightMark,
         ];
 
     [Theory]
-    [MemberData(nameof(UrlsTheParserThrowsOnWhileCreatingTheUri))]
-    public void Neither_read_throws_where_the_parser_throws_while_creating_the_uri(string url)
+    [MemberData(nameof(UrlsTheParserOnceThrewOn))]
+    public void Neither_read_throws_where_the_parser_once_threw_while_creating_the_uri(string url)
     {
-        Should.Throw<IndexOutOfRangeException>(() => Uri.TryCreate(url, UriKind.Absolute, out _));
-
         Should.NotThrow(() => UrlAuthority.TryReadHost(url, out _));
         Should.NotThrow(() => UrlAuthority.TryReadUserInfo(url, out _));
         Should.NotThrow(() => UrlAuthority.DelimiterInsideTheBrackets(url));

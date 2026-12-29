@@ -33,13 +33,20 @@ public class UrlRedactionAuthorityHostCharacterisationTests
     [InlineData("rtsp://[fe80::1]?q", "rtsp://[fe80::1]")]
     [InlineData("rtsp://[fe80::1]#f", "rtsp://[fe80::1]")]
     [InlineData("rtsp://[fe80::1%25eth0]/x", "rtsp://[fe80::1]")]
-    [InlineData("rtsp://[fe80::1/64%25eth0]/s", "rtsp://[fe80::1]")]
     [InlineData("rtsp://user:pass@[fd00::5]:8554/x", "rtsp://[fd00::5]:8554")]
-    [InlineData("rtsp://[]@[fe80::1/64%25eth0]/s", "rtsp://[fe80::1]")]
     [InlineData("\\\\[fe80::1]\\x", "file://[fe80::1]")]
     [InlineData("file:////[fe80::1]/x", "file://[fe80::1]")]
     public void A_bracketed_host_with_nothing_but_a_port_after_it_keeps_its_origin(string url, string expected)
     {
         UrlRedaction.ToOrigin(url).ShouldBe(expected);
+    }
+
+    // .NET 11's parser refuses these, so no origin is read from them: withheld rather than guessed.
+    [Theory]
+    [InlineData("rtsp://[fe80::1/64%25eth0]/s")]
+    [InlineData("rtsp://[]@[fe80::1/64%25eth0]/s")]
+    public void An_address_the_runtime_parser_no_longer_reads_is_withheld(string url)
+    {
+        UrlRedaction.ToOrigin(url).ShouldBe(UrlRedaction.Unparseable);
     }
 }
