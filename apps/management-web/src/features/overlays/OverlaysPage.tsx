@@ -63,14 +63,17 @@ export function OverlaysPage() {
   const [branchDraft, branchState] = useBranchDraftOverlayRevisionMutation();
   const [revertRevision, revertState] = useRevertOverlayRevisionMutation();
 
+  const chains = data?.chains ?? [];
   const {
     disabled,
     archiving,
     reverting,
     refusal: mutationError,
-  } = useChainActions(publishState, archiveState, branchState, revertState);
-
-  const chains = data?.chains ?? [];
+  } = useChainActions(publishState, archiveState, branchState, revertState, {
+    fetching: isFetching,
+    stillShows: (write: { overlayIdentifier: string; version: number }) =>
+      chains.some((chain) => chain.overlayIdentifier === write.overlayIdentifier && chain.version === write.version),
+  });
   const visible = filter === 'All' ? chains : chains.filter((c) => hasRevisionIn(c, filter));
 
   const { track, rowNameRef } = useFocusAfterAction(

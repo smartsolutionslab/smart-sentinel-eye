@@ -10,6 +10,7 @@ import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanne
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
+import { awaitsReread } from '../awaitsReread';
 import { latestRefusal } from '../latestRefusal';
 import { RefusalNotice } from '../RefusalNotice';
 import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
@@ -89,6 +90,15 @@ export function SystemVariablesPage() {
   const mutationError = latestRefusal(setValueState, archiveState);
 
   const variables = data ?? [];
+  const stale = awaitsReread(
+    isFetching,
+    [setValueState, archiveState],
+    (write: { name: string; version: number; fabId?: string }) =>
+      variables.some(
+        (variable) =>
+          variable.name === write.name && variable.fab === write.fabId && variable.version === write.version,
+      ),
+  );
   const { track, rowNameRef } = useFocusAfterStateAction(
     variables.map((variable) => ({ key: variable.variableIdentifier, state: variable.state })),
     focusHeading,
@@ -151,7 +161,7 @@ export function SystemVariablesPage() {
 
       <ul className="flex flex-col gap-2">
         {variables.map((variable) => {
-          const inProgress = saving || archiving;
+          const inProgress = saving || archiving || stale;
           const editValue = pendingEdit[variable.variableIdentifier];
           const rowDescriptionId = `variable-${variable.variableIdentifier}`;
           return (
