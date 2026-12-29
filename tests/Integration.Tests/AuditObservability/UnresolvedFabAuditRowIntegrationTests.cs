@@ -355,6 +355,15 @@ public sealed class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, 
             berlinCameras, $"Cam-BerlinControl-{Guid.NewGuid():N}",
             $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264");
 
+        // Audit rows arrive by message, and the facts read this one without waiting.
+        using var berlinAudit = await aspire.CreateAuthenticatedClientAsync(
+            "audit-observability", BerlinOperatorUsername, BerlinOperatorPassword);
+        await PollForRowAsync(
+            berlinAudit, berlinCamera,
+            $"/audit?eventKind=CameraRegisteredV1&resourceIdentifier={berlinCamera}&pageSize=1",
+            rows => rows.Select(row => (JsonElement?)row).FirstOrDefault(),
+            "(berlin) CameraRegisteredV1");
+
         output.WriteLine($"Arrangement complete. camera={camera}, munichRow={munichRow}, nullFabRow={nullFabRow}");
 
         return new Arrangement(camera, munichRow, nullFabRow, berlinCamera);
@@ -515,13 +524,21 @@ public sealed class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, 
     /// caller — until <paramref name="select"/> finds the row it is looking
     /// for among the rows currently on the page.
     /// </summary>
-    private static async Task<JsonElement> PollForTimelineRowAsync(
-        HttpClient audit, Guid camera, Func<JsonElement[], JsonElement?> select, string what)
+    private static Task<JsonElement> PollForTimelineRowAsync(
+        HttpClient audit, Guid camera, Func<JsonElement[], JsonElement?> select, string what) =>
+        PollForRowAsync(audit, camera, $"/audit/stream/{camera}?fabId=munich&pageSize=200", select, what);
+
+    private static async Task<JsonElement> PollForRowAsync(
+        HttpClient audit,
+        Guid camera,
+        string query,
+        Func<JsonElement[], JsonElement?> select,
+        string what)
     {
         var deadline = DateTime.UtcNow + AuditPollTimeout;
         while (DateTime.UtcNow < deadline)
         {
-            var response = await audit.GetAsync($"/audit/stream/{camera}?fabId=munich&pageSize=200");
+            var response = await audit.GetAsync(query);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
             var page = await response.Content.ReadFromJsonAsync<JsonElement>();
