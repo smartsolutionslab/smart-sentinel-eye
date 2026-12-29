@@ -15,6 +15,8 @@ import { RetireCameraDialog } from './RetireCameraDialog';
 
 const RETIRED = 'Decommissioned';
 
+type DetailDialog = 'address' | 'rename' | 'retire';
+
 /**
  * One camera (spec 030 FR-001). The endpoint has existed since spec 029 and
  * nothing called it until now.
@@ -29,9 +31,7 @@ export function CameraDetailPage() {
   // guards its own use of the prop behind a ref, so the peer connection survives
   // an unstable getter — the sampler is what does not.
   const getToken = useLatestAccessToken(auth.user?.access_token);
-  const [editing, setEditing] = useState(false);
-  const [retiring, setRetiring] = useState(false);
-  const [renaming, setRenaming] = useState(false);
+  const [dialog, setDialog] = useState<DetailDialog | null>(null);
   const {
     data: camera,
     currentData,
@@ -44,7 +44,7 @@ export function CameraDetailPage() {
     // `version` live (`If-Match`, ADR-0113) behind a modal — a focus
     // refresh must not advance it silently under an edit the operator has
     // not seen.
-  } = useGetCameraQuery({ cameraIdentifier }, { refetchOnFocus: !(editing || renaming || retiring) });
+  } = useGetCameraQuery({ cameraIdentifier }, { refetchOnFocus: dialog === null });
 
   // Spec 310 (#2725). Three consecutive 403 refreshes of this identifier take
   // the record off screen — the operator's access was revoked mid-session,
@@ -144,6 +144,9 @@ export function CameraDetailPage() {
   const retired = record.status === RETIRED;
   // The server infers a single fab and refuses to guess between two.
   const fabId = fabs.length > 1 ? record.fab : undefined;
+  // A close answers for its own dialog only: a late one must not shut whichever is open by then.
+  const onOpenChangeOf = (own: DetailDialog) => (open: boolean) =>
+    setDialog((current) => (open ? own : current === own ? null : current));
 
   return (
     <Surface>
@@ -155,26 +158,18 @@ export function CameraDetailPage() {
           {retired ? <Badge tone="neutral">Retired</Badge> : null}
         </div>
         <div className="flex items-center gap-4">
-          {/* Spec 035 FR-009, gated like the two beside it. Ordered first
-              because it corrects the thing the heading shows; the destructive
-              control stays last, before the link. A fourth control here wants a
-              menu rather than a fourth button. */}
+          {/* Absent for a retired camera, not present-and-failing: the refusal has to be visible before the attempt.
+              The destructive control stays last; a fourth one wants a menu rather than a fourth button. */}
           {retired ? null : (
-            <Button variant="secondary" onClick={() => setRenaming(true)}>
-              Rename
-            </Button>
-          )}
-          {/* FR-007: absent for a retired camera, not present-and-failing. The
-              refusal has to be visible before the attempt — discovering it on
-              submit is the thing the requirement rules out. */}
-          {retired ? null : <Button onClick={() => setEditing(true)}>Correct the address</Button>}
-          {/* Spec 032 FR-004, gated the same way and for the same reason. A
-              retired camera cannot be retired again in any sense the operator
-              cares about, and offering the control would imply otherwise. */}
-          {retired ? null : (
-            <Button variant="danger" onClick={() => setRetiring(true)}>
-              Retire camera
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => setDialog('rename')}>
+                Rename
+              </Button>
+              <Button onClick={() => setDialog('address')}>Correct the address</Button>
+              <Button variant="danger" onClick={() => setDialog('retire')}>
+                Retire camera
+              </Button>
+            </>
           )}
           <Link to="/cameras" className="text-sm text-fg-muted hover:text-fg-primary">
             Back to cameras
@@ -206,16 +201,16 @@ export function CameraDetailPage() {
       )}
 
       <EditCameraAddressDialog
-        open={editing}
-        onOpenChange={setEditing}
+        open={dialog === 'address'}
+        onOpenChange={onOpenChangeOf('address')}
         cameraIdentifier={record.cameraIdentifier}
         fabId={fabId}
         focusFallback={() => headingRef.current?.focus()}
       />
 
       <RenameCameraDialog
-        open={renaming}
-        onOpenChange={setRenaming}
+        open={dialog === 'rename'}
+        onOpenChange={onOpenChangeOf('rename')}
         cameraIdentifier={record.cameraIdentifier}
         version={record.version}
         currentName={record.name}
@@ -224,8 +219,8 @@ export function CameraDetailPage() {
       />
 
       <RetireCameraDialog
-        open={retiring}
-        onOpenChange={setRetiring}
+        open={dialog === 'retire'}
+        onOpenChange={onOpenChangeOf('retire')}
         cameraIdentifier={record.cameraIdentifier}
         name={record.name}
         fabId={fabId}
