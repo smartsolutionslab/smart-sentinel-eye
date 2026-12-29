@@ -443,6 +443,38 @@ describe('Session expired is a resting state', () => {
   });
 });
 
+describe('A grant that arrives while Session expired is shown', () => {
+  const wall = world({ grant: 'outlives-session' });
+
+  it('gives the wall back although nothing of ours asked for it', () => {
+    const expired = play([{ type: 'gateway-gave-up' }], { world: wall });
+    expect(expired.state.expired).toBe(true);
+
+    const { state, effects } = play([{ type: 'grant-loaded' }], { from: expired.state, world: wall });
+
+    expect(state).toMatchObject({ verdict: undefined, expired: false });
+    expect(logged(effects)).toEqual(['renewal→recovered']);
+  });
+
+  it('leaves a refused screen refused', () => {
+    const refused = play([{ type: 'renew-error', cause: disabled }], { world: wall });
+
+    expect(play([{ type: 'grant-loaded' }], { from: refused.state, world: wall })).toEqual({
+      state: refused.state,
+      effects: [],
+    });
+  });
+
+  it('does not touch a ladder that is still climbing', () => {
+    const climbing = play([{ type: 'renew-error', cause: outage }], { world: wall });
+
+    expect(play([{ type: 'grant-loaded' }], { from: climbing.state, world: wall })).toEqual({
+      state: climbing.state,
+      effects: [],
+    });
+  });
+});
+
 describe('A lost session and its cause in one commit', () => {
   it('is ruled by the cause, not redirected before it is read', () => {
     const signedIn = play([{ type: 'observed', auth: auth({ isAuthenticated: true }) }]);

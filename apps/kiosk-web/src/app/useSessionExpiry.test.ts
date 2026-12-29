@@ -34,6 +34,7 @@ const authWith = (overrides: Partial<AuthContextProps> = {}) =>
     signinSilent: vi.fn(() => Promise.resolve(null)),
     events: {
       addSilentRenewError: vi.fn(() => noopUnsubscribe),
+      addUserLoaded: vi.fn(() => noopUnsubscribe),
       addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
     },
     ...overrides,
@@ -132,6 +133,39 @@ describe('The gateway reports an expired session straight after a renewal that r
     await gatewayFailsARenewal();
 
     await waitFor(() => expect(auth.signinRedirect).toHaveBeenCalledTimes(1), { timeout: 2000 });
+  });
+});
+
+describe('A wall that shows Session expired while the library goes on renewing', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('gives the wall back at the next granted renewal', () => {
+    const userLoaded: Array<() => void> = [];
+    const auth = authWith({
+      isAuthenticated: true,
+      settings: { scope: 'openid offline_access', silentRequestTimeoutInSeconds: 10 },
+      events: {
+        addSilentRenewError: vi.fn(() => noopUnsubscribe),
+        addUserLoaded: vi.fn((handler: () => void) => {
+          userLoaded.push(handler);
+          return noopUnsubscribe;
+        }),
+        addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
+      },
+    } as unknown as Partial<AuthContextProps>);
+    const { result } = renderHook(() => useSessionExpiry(auth));
+    act(() => expired.current?.());
+    expect(result.current.sessionExpired).toBe(true);
+
+    act(() => userLoaded.forEach((handler) => handler()));
+
+    expect(result.current.sessionExpired).toBe(false);
   });
 });
 

@@ -29,6 +29,7 @@ function unauthenticatedAuth() {
     signinSilent: vi.fn(() => Promise.resolve(null)),
     events: {
       addSilentRenewError: vi.fn(() => noopUnsubscribe),
+      addUserLoaded: vi.fn(() => noopUnsubscribe),
       addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
     },
   };
@@ -107,6 +108,7 @@ describe('Kiosk app shell', () => {
       signinSilent: vi.fn(() => Promise.resolve(null)),
       events: {
         addSilentRenewError: vi.fn(() => noopUnsubscribe),
+        addUserLoaded: vi.fn(() => noopUnsubscribe),
         addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
       },
     } as never;
@@ -163,6 +165,7 @@ describe('Kiosk app shell', () => {
     window.localStorage.clear();
     const events = {
       addSilentRenewError: vi.fn(() => noopUnsubscribe),
+      addUserLoaded: vi.fn(() => noopUnsubscribe),
       addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
     };
     const signinRedirect = vi.fn(() => Promise.resolve());
@@ -420,6 +423,7 @@ describe('Kiosk app shell: an invalid_grant renewal ends on the not-authorized s
       signinSilent: vi.fn(() => Promise.resolve(null)),
       events: {
         addSilentRenewError: vi.fn(() => noopUnsubscribe),
+        addUserLoaded: vi.fn(() => noopUnsubscribe),
         addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
       },
     } as never;
@@ -458,6 +462,7 @@ describe('Kiosk app shell: a silent renewal does not take the wall away', () => 
       signinSilent: vi.fn(() => new Promise(() => undefined)),
       events: {
         addSilentRenewError: vi.fn(() => noopUnsubscribe),
+        addUserLoaded: vi.fn(() => noopUnsubscribe),
         addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
       },
     } as never;
