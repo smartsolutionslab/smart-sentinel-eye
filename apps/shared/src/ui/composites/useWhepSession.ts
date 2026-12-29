@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import type { StreamState } from '@smart-sentinel-eye/shared/api/streams.api';
 import { inboundVideoStatIn } from '../../observability/inboundVideoStat';
+import { createSessionStatusStore } from './cameraViewer/sessionStatusStore';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
 import { WhepClient, WhepError } from '@smart-sentinel-eye/shared/streaming/WhepClient';
 import type { PlayoutTargetOutcome } from '@smart-sentinel-eye/shared/streaming/WhepClient';
@@ -175,10 +176,9 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
   // Spec 040: the live client, so a caller can read receiver statistics.
   // Read-only access to an object this hook already owns.
   const clientRef = useRef<WhepClient | null>(null);
-  const [status, setStatus] = useState<CameraViewerStatus>('idle');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusStore] = useState(createSessionStatusStore);
+  const { status, errorMessage } = useSyncExternalStore(statusStore.subscribe, statusStore.read);
   const [retryNonce, setRetryNonce] = useState(0);
-  const statusRef = useRef<CameraViewerStatus>('idle');
   const attemptRef = useRef(0);
   const previousStreamStateRef = useRef<StreamState | undefined>(undefined);
   // Spec 157 FR-003/FR-004: mirrors `previousStreamStateRef` above — this
@@ -218,14 +218,10 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
 
   const transitionTo = useCallback(
     (next: CameraViewerStatus, message: string | null = null) => {
-      setErrorMessage(message);
-      if (statusRef.current === next) return;
-      logResilienceEvent('stream', `${statusRef.current}→${next}`, { cameraIdentifier });
-      statusRef.current = next;
-      if (next === 'live') unauthorizedReportedRef.current = false;
-      setStatus(next);
+      const changed = statusStore.transitionTo(next, message, cameraIdentifier);
+      if (changed && next === 'live') unauthorizedReportedRef.current = false;
     },
-    [cameraIdentifier],
+    [cameraIdentifier, statusStore],
   );
 
   const offlineMessage = offlineMessageFor(streamState, streamError);
@@ -284,23 +280,15 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     const videoEl = videoRef.current;
     if (!whepUrl || !videoEl) return undefined;
     if (streamReadRefused) {
-      // Same single-state-machine reasoning as the offline branch below.
       logResilienceEvent('stream', 'stream-read-refused', { cameraIdentifier });
       // Otherwise the last decoded frame stays under the scrim.
       videoEl.srcObject = null;
       // Recovery restarts the backoff ladder, as a camera swap does.
       attemptRef.current = 0;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- see the offline branch
       transitionTo('error', READ_REFUSED_MESSAGE);
       return undefined;
     }
     if (offlineMessage !== null) {
-      // `status` is one state machine driven from two directions: derived props
-      // (this branch) and the async connection lifecycle below, which
-      // transitions from promise callbacks the rule cannot see. Deriving the
-      // offline case during render would leave the machine with two owners and
-      // a ref mirror to keep in step. Restructuring it is a change to a §IV-path
-      // hook and wants its own spec plus a latency check, not a lint fix.
       transitionTo('offline', offlineMessage);
       return undefined;
     }
@@ -489,7 +477,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
   useEffect(() => {
     const previous = previousStreamStateRef.current;
     previousStreamStateRef.current = streamState;
-    if (streamState === 'Degraded' && statusRef.current === 'live') {
+    if (streamState === 'Degraded' && statusStore.read().status === 'live') {
       transitionTo('reconnecting', streamError ?? 'Source unreachable. Reconnecting…');
       return;
     }
@@ -498,7 +486,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       // only returns to Live once the new peer connection reports connected.
       setRetryNonce((nonce) => nonce + 1);
     }
-  }, [streamState, streamError, transitionTo]);
+  }, [streamState, streamError, transitionTo, statusStore]);
 
   // Stable across renders, deliberately. Callers put this in effect dependency
   // arrays, and a fresh identity each render tears their effect down and rebuilds
