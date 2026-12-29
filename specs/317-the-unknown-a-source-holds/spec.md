@@ -559,6 +559,10 @@ registered kind). The `POST /event-types` contract (request, `201`/`409`, body,
 once quarantine exists (A1). A replayed `Idempotency-Key` does not re-run the
 handler and promotes nothing.
 
+*Amended 2026-12-29:* the update runs in batches of 10,000 rows, each committed on
+its own. As a single `UPDATE`, two million held rows took about 30 s, reached the
+command timeout, rolled back, and every retry did the same.
+
 **FR-008 — The listing filters and reports the new fields.**
 `GET /events/dead-letters` gains optional `?reason=` (`ParseFailure` | `Refused`
 | `UnknownEventType`) and `?state=` (`Held` | `Promoted`); an unknown value is

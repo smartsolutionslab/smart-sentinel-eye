@@ -23,6 +23,8 @@ public sealed class DeadLetterRepository(
     EventIngestionDbContext dbContext,
     ITransactionalCommit commit) : IDeadLetterRepository
 {
+    private const int PromotionBatchSize = 10_000;
+
     public void Add(DeadLetter deadLetter)
     {
         Ensure.That(deadLetter).IsNotNull();
@@ -59,24 +61,30 @@ public sealed class DeadLetterRepository(
             .ToHashSet();
     }
 
-    /// <summary>
-    /// Promotes every <see cref="HoldState.Held"/>,
-    /// <see cref="DeadLetterReason.UnknownEventType"/> row for
-    /// <paramref name="fab"/> and <paramref name="kind"/> as one set-based
-    /// <c>UPDATE</c> (spec 317, #2325, FR-007, A7) — never by loading rows:
-    /// a chatty source can hold millions of rows for one kind in an hour.
-    /// The predicate's <c>reason</c> and <c>state</c> terms are the
-    /// invariant (plan.md §3.3): a <c>Refused</c> row for the same
-    /// <c>(fab, kind)</c>, or a row already <c>Promoted</c>, is untouched.
-    /// </summary>
-    public Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken) =>
-        dbContext.DeadLetters
+    // In batches that commit on their own: one update over millions of rows runs into the command
+    // timeout, rolls back, and every retry would do the same.
+    public async Task<int> PromoteHeldAsync(FabIdentifier fab, Kind kind, CancellationToken cancellationToken)
+    {
+        // Unordered on purpose: any order makes each batch walk past the rows already promoted.
+        var batch = dbContext.DeadLetters
             .Where(deadLetter =>
                 deadLetter.Fab == fab
                 && deadLetter.Kind == kind
                 && deadLetter.Reason == DeadLetterReason.UnknownEventType
                 && deadLetter.State == HoldState.Held)
-            .ExecuteUpdateAsync(
+            .Take(PromotionBatchSize);
+
+        var total = 0;
+        int promoted;
+        do
+        {
+            promoted = await batch.ExecuteUpdateAsync(
                 setters => setters.SetProperty(deadLetter => deadLetter.State, HoldState.Promoted),
                 cancellationToken);
+            total += promoted;
+        }
+        while (promoted == PromotionBatchSize);
+
+        return total;
+    }
 }
