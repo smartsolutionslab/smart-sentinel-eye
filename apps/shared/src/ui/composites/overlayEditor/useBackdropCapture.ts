@@ -56,3 +56,5 @@ export function useBackdropCapture(initialCamera: string) {
     grabber: { activeCamera, onCaptured: handleCaptured, onFailed: fail },
   };
 }
+
+export type BackdropCapture = ReturnType<typeof useBackdropCapture>;
