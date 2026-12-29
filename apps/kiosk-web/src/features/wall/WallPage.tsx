@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useParams } from 'react-router-dom';
 import { LayoutGrid } from '../cell/LayoutGrid';
+import { useOverlayHighlights } from '../cell/useOverlayHighlights';
 import { FullScreen } from '../FullScreen';
 import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
 import { subscribeToLayoutHub } from '../revocation/sharedLayoutHub';
@@ -75,6 +76,9 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
   // (empty deps) so the effect below, and LayoutGrid's own, never see it as
   // "changed" on an unrelated re-render.
   const stayOnWall = useCallback(() => undefined, []);
+
+  // Here and not in the grid: one event can light an overlay and switch to the scene that shows it.
+  const highlights = useOverlayHighlights();
 
   // The locally-tracked pointer. Seeded from the query result and moved only
   // forward by a WallSceneChanged frame's sceneVersion (US1-16) — never
@@ -162,6 +166,7 @@ function WallPageForWall({ wallIdentifier }: { wallIdentifier: string }) {
       key={currentLayout}
       onUnavailable={stayOnWall}
       headerTitle={data.name}
+      highlights={highlights}
     />
   );
 }
