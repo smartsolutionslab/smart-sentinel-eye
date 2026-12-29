@@ -16,6 +16,11 @@ internal static partial class Log
     public static partial void ScenarioSeeded(this ILogger logger, string scenario);
 
     [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Asset '{Scenario}'/'{Asset}' failed at first: {Error}. It is tried again after the others.")]
+    public static partial void AssetSeedPostponed(this ILogger logger, string scenario, string asset, string error);
+
+    [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Asset '{Scenario}'/'{Asset}' could not be seeded: {Error}. Its tile will be missing; the rest of the run continues.")]
     public static partial void AssetSeedFailed(this ILogger logger, string scenario, string asset, string error);

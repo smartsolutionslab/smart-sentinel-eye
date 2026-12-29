@@ -265,7 +265,7 @@ public sealed class ScenarioSeederVariableTests
         };
 
         ScenarioSeeder seeder = new(
-            new CameraCatalogClient(Failing(), Tokens(), Simulator(), NullLogger<CameraCatalogClient>.Instance),
+            new CameraCatalogClient(SeederRig.AnsweringCameras(), Tokens(), Simulator(), NullLogger<CameraCatalogClient>.Instance),
             new OverlayDesignerClient(overlayClient, Tokens(), NullLogger<OverlayDesignerClient>.Instance),
             new AutomationRulesClient(rulesClient, Tokens(), NullLogger<AutomationRulesClient>.Instance),
             new SystemVariablesClient(variablesClient, Tokens(), NullLogger<SystemVariablesClient>.Instance),
