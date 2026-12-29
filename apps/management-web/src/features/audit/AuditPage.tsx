@@ -1,4 +1,4 @@
-import { type ComponentRef, useMemo, useState, type FormEvent, useRef } from 'react';
+import { type ComponentRef, useMemo, useState, type FormEvent, useRef, useEffect } from 'react';
 import {
   auditApi,
   useSearchAuditQuery,
@@ -91,6 +91,16 @@ export function AuditPage() {
   const [draft, setDraft] = useState<FilterDraft>(EMPTY_DRAFT);
   const [applied, setApplied] = useState<SearchAuditInput>({ pageSize: PAGE_SIZE });
   const [selected, setSelected] = useState<AuditRow | null>(null);
+  const detailsRef = useRef<ComponentRef<'h2'>>(null);
+  const openerRef = useRef<HTMLElement>(null);
+
+  // The details open below the whole table, which can be out of sight of the button that opened them.
+  useEffect(() => detailsRef.current?.focus(), [selected]);
+
+  const closeDetails = () => {
+    setSelected(null);
+    (openerRef.current?.isConnected === true ? openerRef : headingRef).current?.focus();
+  };
 
   // Spec 317 (#2751): strikes need a refresh, and a passive tab otherwise
   // never refetches on its own.
@@ -169,7 +179,15 @@ export function AuditPage() {
         id: 'details',
         header: '',
         cell: (row) => (
-          <Button variant="ghost" onClick={() => setSelected(row)}>
+          <Button
+            variant="ghost"
+            onClick={(event) => {
+              openerRef.current = event.currentTarget;
+              setSelected(row);
+              // For the row that is already shown, nothing changes that the effect could follow.
+              detailsRef.current?.focus();
+            }}
+          >
             View
           </Button>
         ),
@@ -271,10 +289,10 @@ export function AuditPage() {
       {selected !== null && (
         <aside className="mt-4 rounded-md border border-fg-muted/30 bg-bg-elevated p-4">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-medium">
+            <h2 ref={detailsRef} tabIndex={-1} className="text-sm font-medium focus:outline-none">
               {selected.eventKind} — {new Date(selected.occurredAt).toLocaleString()}
             </h2>
-            <Button variant="ghost" onClick={() => setSelected(null)}>
+            <Button variant="ghost" onClick={closeDetails}>
               Close
             </Button>
           </div>

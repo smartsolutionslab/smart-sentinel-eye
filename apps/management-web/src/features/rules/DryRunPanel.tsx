@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useDryRunRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { dryRunSampleSchema } from '@smart-sentinel-eye/shared/api/rules.schema';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
@@ -35,6 +35,10 @@ export function DryRunPanel({ ruleName, fabId, triggerSource, triggerKind }: Dry
   // The server tries the condition only; a live event has to have the rule's trigger first.
   const [triggers, setTriggers] = useState(true);
   const [jsonError, setJsonError] = useState<string | null>(null);
+  // The panel opens below the whole table, which can be out of sight of the button that opened it.
+  const headingRef = useRef<ComponentRef<'h3'>>(null);
+  useEffect(() => headingRef.current?.focus(), []);
+
   const [dryRun, { data, error, isLoading, reset }] = useDryRunRuleMutation();
 
   const onRun = async () => {
@@ -53,7 +57,9 @@ export function DryRunPanel({ ruleName, fabId, triggerSource, triggerKind }: Dry
 
   return (
     <section data-testid="dry-run-panel" className="space-y-2 rounded-md border border-fg-muted/30 p-3">
-      <h3 className="text-sm font-medium">Dry run</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="text-sm font-medium focus:outline-none">
+        Dry run
+      </h3>
       <p className="text-xs text-fg-muted">
         Evaluates this rule against the sample below. Nothing is saved and no action is taken.
       </p>
