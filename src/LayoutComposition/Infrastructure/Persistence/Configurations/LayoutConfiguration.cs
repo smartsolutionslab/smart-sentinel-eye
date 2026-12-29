@@ -214,8 +214,11 @@ public sealed class LayoutConfiguration : IEntityTypeConfiguration<Layout>
         // origin. Additive columns, default 1 — every row written
         // before this feature means exactly what row_span = col_span = 1
         // says (plan §3.5).
-        tiles.Property<int>("rowSpan").HasColumnName("row_span").HasDefaultValue(1).IsRequired();
-        tiles.Property<int>("colSpan").HasColumnName("col_span").HasDefaultValue(1).IsRequired();
+        //
+        // Never generated: replacing the tile at an occupied position is refused by EF 11 otherwise, which
+        // resets the columns the database could fill to null.
+        tiles.Property<int>("rowSpan").HasColumnName("row_span").HasDefaultValue(1).ValueGeneratedNever().IsRequired();
+        tiles.Property<int>("colSpan").HasColumnName("col_span").HasDefaultValue(1).ValueGeneratedNever().IsRequired();
         tiles.Ignore(tile => tile.Span);
 
         MapTileReferences(tiles);
