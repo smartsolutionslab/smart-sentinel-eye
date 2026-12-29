@@ -14,6 +14,7 @@ import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useClearOnClose, useOpening, useResetOnOpen, useSubmitGuard } from '@smart-sentinel-eye/shared/hooks';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 export interface RenameCameraDialogProps {
@@ -68,6 +69,10 @@ export function RenameCameraDialog({
     defaultValues: { name: currentName },
   });
 
+  // The camera is read again behind the open dialog after a refused save. Once that brings in another name, the
+  // version that goes with it must not be sent: the save would replace a name the operator has not seen.
+  const [shown, setShown] = useState({ name: currentName, version });
+
   useClearOnClose(open, resetMutationState);
 
   // Reopening, or a new currentName while open, restarts from what is stored now. Why the reset is an effect event
@@ -78,6 +83,7 @@ export function RenameCameraDialog({
       // A refused save re-reads the camera, which can bring in the name someone else gave it.
       if (error !== undefined) return;
       reset({ name: currentName });
+      setShown({ name: currentName, version });
       resetMutationState();
     },
     currentName,
@@ -90,7 +96,8 @@ export function RenameCameraDialog({
     // ever. `Line-4-Inlet` and `line-4-inlet` normalise identically, so
     // normalising here would turn a real correction into a silent no-op, which
     // is the trap spec 033 found in three separate server-side layers.
-    const rename = { cameraIdentifier, name: input.name, version };
+    const shownVersion = shown.name === currentName ? version : shown.version;
+    const rename = { cameraIdentifier, name: input.name, version: shownVersion };
     const isCurrent = opening();
     const result = await renameCamera(fabId === undefined ? rename : { ...rename, fabId });
 
