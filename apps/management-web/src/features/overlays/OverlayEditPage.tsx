@@ -74,6 +74,8 @@ export function OverlayEditPage() {
   // request, not two (plan.md).
   const {
     currentData: chain,
+    isFetching: chainFetching,
+    requestId,
     isError: chainFailed,
     error: chainError,
     refetch: refetchChain,
@@ -83,8 +85,8 @@ export function OverlayEditPage() {
 
   const revision = chain?.revisions.find((candidate) => candidate.revisionNumber === revisionNumber);
 
-  // plan.md step 4, "Seed once": captured from the first `currentData` that
-  // resolves to a Draft revision, and never overwritten again while this
+  // plan.md step 4, "Seed once": captured from this page's first own read
+  // that resolves to a Draft revision, and never overwritten again while this
   // key is current — a later read (Retry, a conflict's own refetch)
   // never touches this seed, which is what keeps an in-progress edit from
   // being wiped by a background refetch. The version a save sends, and the
@@ -99,13 +101,23 @@ export function OverlayEditPage() {
   // content) exists to catch. Calling `setState` mid-render instead bails
   // out and re-renders immediately, before anything commits.
   const seedKey = `${overlayIdentifier}/${revisionNumber}`;
+  const settled = chain !== undefined && !chainFetching && !chainFailed;
+  const [opened, setOpened] = useState<{ key: string; keptRead: string | undefined } | null>(null);
+  let currentOpened = opened;
+  if (currentOpened?.key !== seedKey) {
+    // A reopen renders the read kept from last time once, settled, before the forced re-read starts.
+    currentOpened = { key: seedKey, keptRead: settled ? requestId : undefined };
+    setOpened(currentOpened);
+  }
+  const ownRead = settled && (currentOpened.keptRead === undefined || currentOpened.keptRead !== requestId);
+
   const [seed, setSeed] = useState<{ key: string; editTarget: OverlayEditTarget } | null>(null);
   let currentSeed = seed;
   if (currentSeed !== null && currentSeed.key !== seedKey) {
     currentSeed = null;
     setSeed(null);
   }
-  if (currentSeed === null && revisionNumber !== undefined && chain !== undefined && revision?.state === 'Draft') {
+  if (currentSeed === null && revisionNumber !== undefined && ownRead && revision?.state === 'Draft') {
     currentSeed = {
       key: seedKey,
       editTarget: { overlayIdentifier, revisionNumber, name: chain.name, elements: revision.elements },
