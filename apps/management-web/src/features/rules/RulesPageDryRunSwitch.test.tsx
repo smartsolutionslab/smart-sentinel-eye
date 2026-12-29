@@ -111,6 +111,21 @@ describe('RulesPage - switching the dry run between rules', () => {
   });
 
   // The server finds a rule by name and skips archived ones, so the answer would be about another rule or none.
+  it('Moves to the dry run below the table when it opens and when the rule changes', async () => {
+    const user = userEvent.setup();
+    rules.current = [rule('one'), rule('two')];
+    render(
+      <Provider store={store}>
+        <RulesPage />
+      </Provider>,
+    );
+
+    for (const row of [1, 2]) {
+      await user.click(within(screen.getAllByRole('row')[row]!).getByRole('button', { name: 'Dry run' }));
+      expect(screen.getByRole('heading', { name: 'Dry run' })).toHaveFocus();
+    }
+  });
+
   it('Offers no dry run on an archived rule', () => {
     rules.current = [rule('first-rule', 'munich', 'Archived'), rule('second-rule')];
     render(
