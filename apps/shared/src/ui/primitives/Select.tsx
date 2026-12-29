@@ -85,7 +85,10 @@ export function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-popover rounded-md border border-border-subtle bg-bg-raised text-fg-primary shadow-popover"
+          className={clsx(
+            'z-popover rounded-md border border-border-subtle bg-bg-raised text-fg-primary shadow-popover',
+            'max-h-[var(--radix-select-content-available-height)]',
+          )}
         >
           <RadixSelect.Viewport>
             {options.map((option) => (
