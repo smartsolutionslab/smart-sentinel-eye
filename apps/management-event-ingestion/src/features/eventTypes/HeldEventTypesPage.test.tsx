@@ -104,6 +104,26 @@ describe('HeldEventTypesPage (issue #2780, US1)', () => {
     expect(screen.getByText('Could not load held event types.')).toBeInTheDocument();
   });
 
+  it('Keeps the held event types on screen when reading them again fails', () => {
+    listHeldEventTypesMock.mockReturnValue({
+      data: [row({ kind: 'TemperatureAlarm' })],
+      isLoading: false,
+      error: { status: 502 },
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    expect(screen.getByText('Could not load held event types.')).toBeInTheDocument();
+    expect(screen.getByText('TemperatureAlarm')).toBeInTheDocument();
+  });
+
+  it('Reads the held event types again on every visit', () => {
+    listHeldEventTypesMock.mockReturnValue({ data: [], isLoading: false, error: undefined, refetch: vi.fn() });
+    renderPage();
+
+    expect(listHeldEventTypesMock).toHaveBeenCalledWith(undefined, { refetchOnMountOrArgChange: true });
+  });
+
   it('Shows an empty-state message when there are no held event types', () => {
     listHeldEventTypesMock.mockReturnValue({ data: [], isLoading: false, error: undefined, refetch: vi.fn() });
 
