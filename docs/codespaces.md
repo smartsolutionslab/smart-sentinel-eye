@@ -2,7 +2,7 @@
 
 The repository ships a dev container (`.devcontainer/`) so a contributor with
 nothing installed locally can build, test and lint in a browser or VS Code.
-It installs .NET 10, Node 22, pnpm (via corepack), Docker-in-Docker, `gh`,
+It installs .NET 11, Node 22, pnpm (via corepack), Docker-in-Docker, `gh`,
 PowerShell and the claude-code feature, then runs `dotnet restore` and
 `pnpm install --frozen-lockfile`, installs Playwright chromium and the Aspire
 CLI, and trusts the ASP.NET dev certificate (the last two are best-effort and

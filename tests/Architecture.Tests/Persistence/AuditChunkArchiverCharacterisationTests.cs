@@ -50,7 +50,7 @@ public class AuditChunkArchiverCharacterisationTests
         + "a.fab_id, a.fab_attribution, a.handler_entered_at, a.received_at, a.resource_identifier, a.resource_kind, "
         + "a.schema_version, a.transport_received_at, a.written_at, a.payload, a.payload_size_bytes\n"
         + "FROM audit_events AS a\n"
-        + "WHERE a.occurred_at::timestamptz >= @chunk_OccurredFrom AND a.occurred_at::timestamptz < @chunk_OccurredUntil";
+        + "WHERE a.occurred_at >= @chunk_OccurredFrom AND a.occurred_at < @chunk_OccurredUntil";
 
     // "<Q>" stands for the six characters backslash-u-0-0-2-2: the JSON encoder escapes a quote inside the payload string
     // that way, and a unicode escape written out in a raw string literal is turned into a quote by the compiler.

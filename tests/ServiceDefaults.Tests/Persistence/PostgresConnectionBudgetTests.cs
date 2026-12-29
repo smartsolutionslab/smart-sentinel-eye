@@ -99,7 +99,7 @@ public class PostgresConnectionBudgetTests
         var bounded = PostgresConnectionBudget.Bounded(
             "Host=db.internal;Port=6432;Database=audit-db;Username=sse;Password=secret;SSL Mode=Require");
 
-        NpgsqlConnectionStringBuilder parsed = new(bounded);
+        NpgsqlConnectionStringBuilder parsed = [with(bounded)];
         parsed.Host.ShouldBe("db.internal");
         parsed.Port.ShouldBe(6432);
         parsed.Database.ShouldBe("audit-db");

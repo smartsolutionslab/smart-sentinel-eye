@@ -136,7 +136,7 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
 
         var assertion = repositoryA.IsUnchangedSinceLoadAsync(loadedByA, CancellationToken.None);
 
-        await Task.WhenAny(assertion, Task.Delay(HasNotCompletedWithin));
+        await Task.WhenAny(assertion, Task.Delay(HasNotCompletedWithin, TestContext.Current.CancellationToken));
 
         assertion.IsCompleted.ShouldBeFalse(
             "the check answered while the retire's UPDATE was uncommitted — it did not wait on the row lock");

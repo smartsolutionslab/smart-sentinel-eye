@@ -94,7 +94,7 @@ public class AuditPayloadDetailChangedAdversarialTests
         foreach (var (url, origin) in Corpus)
         {
             var stored = await StoredPayload(previous, url);
-            var root = JsonDocument.Parse(stored).RootElement;
+            var root = JsonElement.Parse(stored);
             var expected = ExpectedDetailChanged(previous, previousOrigin, url, origin);
             var actual = root.GetProperty("DetailChanged").ValueKind;
 
@@ -116,7 +116,7 @@ public class AuditPayloadDetailChangedAdversarialTests
 
         foreach (var (url, _) in Corpus)
         {
-            var root = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement;
+            var root = JsonElement.Parse(await StoredPayload(previous, url));
 
             if (root.GetProperty("DetailChanged").ValueKind != JsonValueKind.True)
             {
@@ -148,7 +148,7 @@ public class AuditPayloadDetailChangedAdversarialTests
         foreach (var (url, _) in Corpus)
         {
             var stored = await StoredPayload(previous, url);
-            var members = JsonDocument.Parse(stored).RootElement.EnumerateObject()
+            var members = JsonElement.Parse(stored).EnumerateObject()
                 .Count(member => string.Equals(member.Name, "DetailChanged", StringComparison.Ordinal));
 
             if (members != 1 || stored.Contains(MarkerTail, StringComparison.OrdinalIgnoreCase))
@@ -169,10 +169,10 @@ public class AuditPayloadDetailChangedAdversarialTests
 
         foreach (var (url, _) in Corpus)
         {
-            var root = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement;
+            var root = JsonElement.Parse(await StoredPayload(previous, url));
             var first = root.GetProperty("DetailChanged").ValueKind;
             var copy = Change(root.GetProperty("PreviousUrl").GetString(), root.GetProperty("Url").GetString());
-            var again = JsonDocument.Parse(AuditPayloadRedaction.Serialize(copy)).RootElement.GetProperty("DetailChanged").ValueKind;
+            var again = JsonElement.Parse(AuditPayloadRedaction.Serialize(copy)).GetProperty("DetailChanged").ValueKind;
 
             if (again == JsonValueKind.True || (first == JsonValueKind.Null && again != JsonValueKind.Null))
             {
@@ -195,15 +195,15 @@ public class AuditPayloadDetailChangedAdversarialTests
             InMemoryAuditEventRepository repo = new();
             await Build(repo).Handle(Change(previous, url), default);
             var stored = repo.Committed[0].Payload.Content.Value;
-            var kind = JsonDocument.Parse(stored).RootElement.GetProperty("DetailChanged").ValueKind;
+            var kind = JsonElement.Parse(stored).GetProperty("DetailChanged").ValueKind;
 
             var mapped = repo.Committed[0].ToAuditRowDto().Payload;
             var reserialised = JsonSerializer.Serialize(JsonNode.Parse(stored));
             var archivedLine = JsonSerializer.Serialize(new { Payload = stored });
-            var archived = JsonDocument.Parse(archivedLine).RootElement.GetProperty("Payload").GetString();
+            var archived = JsonElement.Parse(archivedLine).GetProperty("Payload").GetString();
 
             if (!string.Equals(mapped, stored, StringComparison.Ordinal)
-                || JsonDocument.Parse(reserialised).RootElement.GetProperty("DetailChanged").ValueKind != kind
+                || JsonElement.Parse(reserialised).GetProperty("DetailChanged").ValueKind != kind
                 || !string.Equals(archived, stored, StringComparison.Ordinal))
             {
                 violations.Add($"{Shown(previous)} -> {Shown(url)}");
@@ -232,8 +232,8 @@ public class AuditPayloadDetailChangedAdversarialTests
     [Fact]
     public async Task The_placeholder_text_written_as_an_address_is_unknown_against_a_read_origin_in_both_orders()
     {
-        var forward = JsonDocument.Parse(await StoredPayload(Placeholder, "rtsp://cam-line4/s")).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload("rtsp://cam-line4/s", Placeholder)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(Placeholder, "rtsp://cam-line4/s"));
+        var backward = JsonElement.Parse(await StoredPayload("rtsp://cam-line4/s", Placeholder));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -246,7 +246,7 @@ public class AuditPayloadDetailChangedAdversarialTests
     {
         var appended = AuditPayloadRedaction.AppendMember(typeof(CameraAddressChangedV1), "{\"A\":1}", "\"DetailChanged\":null");
 
-        var root = JsonDocument.Parse(appended).RootElement;
+        var root = JsonElement.Parse(appended);
         root.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         root.EnumerateObject().Count().ShouldBe(2);
     }

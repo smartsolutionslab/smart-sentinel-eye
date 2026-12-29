@@ -860,3 +860,59 @@ test('the_disruptive_tests_run_every_night_and_never_on_a_pull_request', () => {
   assert.match(nightly, /--filter "Category=Disruptive"/);
   assert.doesNotMatch(nightly, /pull_request|push:/);
 });
+
+// ---- the selector in shadow ----
+
+const shadowChecks = {
+  theClassifierStillDecides(text) {
+    const bucket = /^ {6}bucket: (.*)$/m.exec(jobBlock(text, 'changes'))?.[1];
+    return bucket === '${{ steps.classify.outputs.bucket }}' ? [] : [`the bucket must come from the classifier, got ${bucket}`];
+  },
+
+  theShadowSelectionCannotFailTheRun(text) {
+    const step = stepsOf(text, 'changes').find((candidate) => candidate.run.includes('node scripts/ci-select.mjs'));
+    if (!step) return ['the changes job must run node scripts/ci-select.mjs'];
+    const problems = [];
+    if (!/--mode shadow/.test(step.run)) problems.push('the selector must run with --mode shadow');
+    if (!/^ {8}continue-on-error: true *$/m.test(step.text)) problems.push('the shadow step must be continue-on-error: true');
+    if (!/^ {8}timeout-minutes: 1 *$/m.test(step.text)) problems.push('a hanging selector must not use up the job\'s own limit');
+    if (!/^ {10}HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}$/m.test(step.text)) problems.push('the selector must see the head of the pull request, not its merge commit');
+    return problems;
+  },
+
+  // toJSON(needs) carries every output in one environment variable, and Linux ends a variable at 128 KiB.
+  theSelectionItselfIsNotAnOutputOfTheChangesJob(text) {
+    return /outputs\.selection\b/.test(jobBlock(text, 'changes')) ? ['the selection is too large to be a job output'] : [];
+  },
+
+  aFullRunComparesTheProjectGraphWithMsbuild(text) {
+    const step = stepsOf(text, 'backend').find((candidate) => candidate.run.includes('node scripts/ci-select.mjs graph --verify-msbuild'));
+    const condition = /^ {8}if: (.*)$/m.exec(step?.text ?? '')?.[1];
+    return condition === "(success() || failure()) && needs.changes.outputs.mode == 'full'" ? [] : [`backend must run the graph check when the mode is full, got if: ${condition}`];
+  },
+
+  theVerdictReceivesTheShadowSelection(text) {
+    const decide = stepsOf(text, 'verdict').find((step) => step.run.includes('node scripts/ci-verdict.mjs'));
+    return /^ {10}SHADOW_JSON: \$\{\{ needs\.changes\.outputs\.shadow \}\}$/m.test(decide?.text ?? '') ? [] : ['the Decide step must receive SHADOW_JSON through env:'];
+  },
+};
+
+const shadowMutations = {
+  theClassifierStillDecides: (text) => text.replace('steps.classify.outputs.bucket', 'steps.select.outputs.mode'),
+  theShadowSelectionCannotFailTheRun: (text) => text.replace('        continue-on-error: true\n        timeout-minutes: 1\n', '        timeout-minutes: 1\n'),
+  theSelectionItselfIsNotAnOutputOfTheChangesJob: (text) => text.replace('      shadow: ', '      selection: ${{ steps.select.outputs.selection }}\n      shadow: '),
+  aFullRunComparesTheProjectGraphWithMsbuild: (text) => text.replace("        if: (success() || failure()) && needs.changes.outputs.mode == 'full'\n", ''),
+  theVerdictReceivesTheShadowSelection: (text) => text.replace(/^ {10}SHADOW_JSON:.*\n/m, ''),
+};
+
+for (const [name, check] of Object.entries(shadowChecks)) {
+  test(`ci_yml_satisfies_${name}`, () => {
+    assert.deepEqual(check(workflow), []);
+  });
+
+  test(`${name}_fails_on_a_mutated_ci_yml`, () => {
+    const mutated = shadowMutations[name](workflow);
+    assert.notEqual(mutated, workflow, `the ${name} mutation must change ci.yml`);
+    assert.notDeepEqual(check(mutated), [], `${name} must fail on its mutation`);
+  });
+}

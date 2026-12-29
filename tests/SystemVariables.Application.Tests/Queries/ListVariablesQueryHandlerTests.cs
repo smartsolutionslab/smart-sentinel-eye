@@ -50,6 +50,18 @@ public class ListVariablesQueryHandlerTests
     }
 
     [Fact]
+    public async Task A_small_number_is_listed_without_an_exponent()
+    {
+        ListVariablesQueryHandler handler = new(new TestVariableQuerySource(
+            [Define("leakRate", VariableType.Number, new VariableValue.NumberValue(0.00005))]));
+
+        var result = await handler.HandleAsync(
+            new ListVariablesQuery([FabIdentifier.From("munich")], State: null), CancellationToken.None);
+
+        result.Value.ShouldHaveSingleItem().Value.ShouldBe("0.00005");
+    }
+
+    [Fact]
     public async Task Filters_by_state_when_a_state_is_provided()
     {
         var archivedBuilder = new VariableBuilder().Named("oldVar").OfType(VariableType.String);

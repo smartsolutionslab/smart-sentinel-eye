@@ -34,6 +34,11 @@ public sealed class RegisterWebhookIntegrationCommandHandler(
         (var integration, var plainToken) =
             WebhookIntegration.Register(name, fab, defaultKind, registeredBy, clock);
 
+        if (existing.HasValue)
+        {
+            integration.ContinueAfter(existing.Value.Version);
+        }
+
         integrations.Add(integration);
         await integrations.SaveAsync(cancellationToken);
 

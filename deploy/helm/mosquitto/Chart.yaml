@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mosquitto
+description: The MQTT broker event-ingestion subscribes to
+type: application
+version: 0.1.0
+appVersion: "2.0.18"

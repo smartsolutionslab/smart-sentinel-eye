@@ -18,6 +18,7 @@ vi.mock('react-oidc-context', () => ({
     signinSilent: vi.fn(() => Promise.resolve(null)),
     events: {
       addSilentRenewError: vi.fn(() => noopUnsubscribe),
+      addUserLoaded: vi.fn(() => noopUnsubscribe),
       addAccessTokenExpired: vi.fn(() => noopUnsubscribe),
     },
   }),

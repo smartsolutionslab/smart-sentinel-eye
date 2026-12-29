@@ -682,9 +682,9 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         if (app is null)
         {
             return new(
-                new(StringComparer.Ordinal),
-                new(StringComparer.Ordinal),
-                new(StringComparer.Ordinal));
+                [with(StringComparer.Ordinal)],
+                [with(StringComparer.Ordinal)],
+                [with(StringComparer.Ordinal)]);
         }
 
         var captured = await CaptureResourceStatesAsync(app.ResourceNotifications, ProbeSnapshotWindow)
@@ -701,9 +701,9 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         ResourceNotificationService notifications,
         TimeSpan window)
     {
-        Dictionary<string, string> states = new(StringComparer.Ordinal);
-        Dictionary<string, int?> capturedExitCodes = new(StringComparer.Ordinal);
-        Dictionary<string, ResourceHealth> capturedHealth = new(StringComparer.Ordinal);
+        Dictionary<string, string> states = [with(StringComparer.Ordinal)];
+        Dictionary<string, int?> capturedExitCodes = [with(StringComparer.Ordinal)];
+        Dictionary<string, ResourceHealth> capturedHealth = [with(StringComparer.Ordinal)];
 
         using CancellationTokenSource snapshot = new(window);
         try
@@ -733,7 +733,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
     // having it is why the one occurrence of #1918 could not be diagnosed
     // after the fact. Captured alongside the state so the next report answers
     // the question instead of raising it.
-    private readonly Dictionary<string, int?> exitCodes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int?> exitCodes = [with(StringComparer.Ordinal)];
 
     // A resource with a bad check can carry dozens of reports; the state list
     // sits in the one message a human reads, so each resource gets a handful.
@@ -873,7 +873,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         CancellationToken cancellationToken)
     {
         // A healthy boot can pass briefly through Finished, so one read proves nothing.
-        Dictionary<string, int> consecutiveReads = new(StringComparer.Ordinal);
+        Dictionary<string, int> consecutiveReads = [with(StringComparer.Ordinal)];
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -1347,7 +1347,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         var loggers =
             app.Services.GetRequiredService<Aspire.Hosting.ApplicationModel.ResourceLoggerService>();
 
-        Dictionary<string, string> logs = new(StringComparer.Ordinal);
+        Dictionary<string, string> logs = [with(StringComparer.Ordinal)];
         foreach (var name in failed)
         {
             logs[name] = await CaptureOneResourceLogAsync(loggers, name).ConfigureAwait(false);

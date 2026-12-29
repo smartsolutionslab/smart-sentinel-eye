@@ -15,6 +15,7 @@ import { Badge, type BadgeTone } from '@smart-sentinel-eye/shared/ui/composites/
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { RuleDialog } from './RuleDialog';
+import { awaitsReread } from '../awaitsReread';
 import { latestRefusal } from '../latestRefusal';
 import { RefusalNotice } from '../RefusalNotice';
 import { RevisionActionConfirmation } from '../RevisionActionConfirmation';
@@ -52,6 +53,7 @@ export function RulesPage() {
   const {
     data: rules,
     isLoading,
+    currentData: rulesOfThisFilter,
     isFetching,
     error,
     refetch,
@@ -65,7 +67,14 @@ export function RulesPage() {
     focusHeading,
     isFetching,
   );
-  const changing = publishState.isLoading || archiving;
+  const stale = awaitsReread(
+    isFetching,
+    [publishState, archiveState],
+    (write: { name: string; version: number; fabId?: string }) =>
+      rules?.some((rule) => rule.name === write.name && rule.fab === write.fabId && rule.version === write.version) ??
+      false,
+  );
+  const changing = publishState.isLoading || archiving || stale;
 
   // SwitchWallScene's wording ("Switch Line 3 rotation to Line 3 fault
   // view") names a wall and a layout the DTO carries only as identifiers —
@@ -87,7 +96,7 @@ export function RulesPage() {
   // By identifier: a name is unique per fab, not across the fabs this list spans.
   const isDryRunning = (rule: Rule) => dryRunFor?.ruleIdentifier === rule.ruleIdentifier;
 
-  const dryRunArchived = rules?.some((rule) => isDryRunning(rule) && rule.state === 'Archived') ?? false;
+  const canDryRun = rules?.some((rule) => isDryRunning(rule) && rule.state !== 'Archived') ?? false;
 
   const columns: DataTableColumn<Rule>[] = [
     {
@@ -208,7 +217,7 @@ export function RulesPage() {
         message="Could not load rules."
         onRetry={() => refetch()}
       />
-      {error === undefined && (
+      {(error === undefined || rulesOfThisFilter !== undefined) && (
         <DataTable
           columns={columns}
           rows={rules ?? []}
@@ -223,8 +232,14 @@ export function RulesPage() {
         />
       )}
 
-      {dryRunFor !== null && !dryRunArchived && (
-        <DryRunPanel key={dryRunFor.ruleIdentifier} ruleName={dryRunFor.name} fabId={dryRunFor.fab} />
+      {dryRunFor !== null && canDryRun && (
+        <DryRunPanel
+          key={dryRunFor.ruleIdentifier}
+          ruleName={dryRunFor.name}
+          fabId={dryRunFor.fab}
+          triggerSource={dryRunFor.triggerSource}
+          triggerKind={dryRunFor.triggerKind}
+        />
       )}
 
       {/* Spec 036 FR-005. Says what an operator loses, not merely that it is

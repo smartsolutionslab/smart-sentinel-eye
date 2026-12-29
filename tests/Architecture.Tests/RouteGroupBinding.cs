@@ -228,7 +228,7 @@ internal static class RouteGroupBinding
             helper.Groups["parameter"].Value,
             reason);
 
-        HashSet<string> passed = new(StringComparer.Ordinal);
+        HashSet<string> passed = [with(StringComparer.Ordinal)];
         var references = Regex.Matches(masked, $@"\b{Regex.Escape(method)}\b", RegexOptions.None, TimeSpan.FromSeconds(5))
             .Where(reference => reference.Index < helper.Index || reference.Index >= bodyEnd);
 

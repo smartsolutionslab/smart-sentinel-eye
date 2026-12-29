@@ -114,8 +114,8 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
         string second,
         bool expected)
     {
-        var forward = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload(second, first)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(first, second));
+        var backward = JsonElement.Parse(await StoredPayload(second, first));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(expected ? JsonValueKind.True : JsonValueKind.False);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(expected ? JsonValueKind.True : JsonValueKind.False);
@@ -142,7 +142,7 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
 
         foreach (var (url, origin, zoned) in Corpus)
         {
-            var root = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement;
+            var root = JsonElement.Parse(await StoredPayload(previous, url));
             var expected = Expected(previous, previousOrigin, previousZoned, url, origin, zoned);
             var actual = root.GetProperty("DetailChanged").ValueKind;
 
@@ -164,7 +164,7 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
 
         foreach (var (url, origin, _) in Corpus)
         {
-            var root = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement;
+            var root = JsonElement.Parse(await StoredPayload(previous, url));
             var storedPrevious = root.GetProperty("PreviousUrl").GetString();
             var storedUrl = root.GetProperty("Url").GetString();
 
@@ -192,7 +192,7 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
                 continue;
             }
 
-            var kind = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement.GetProperty("DetailChanged").ValueKind;
+            var kind = JsonElement.Parse(await StoredPayload(previous, url)).GetProperty("DetailChanged").ValueKind;
 
             if (kind != JsonValueKind.Null)
             {
@@ -217,7 +217,7 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
             var row = repo.Committed.ShouldHaveSingleItem();
             var stored = row.Payload.Content.Value;
             var mapped = row.ToAuditRowDto().Payload;
-            var members = JsonDocument.Parse(stored).RootElement.EnumerateObject()
+            var members = JsonElement.Parse(stored).EnumerateObject()
                 .Count(member => string.Equals(member.Name, "DetailChanged", StringComparison.Ordinal));
             var leaked = Markers.Where(marker =>
                 stored.Contains(marker, StringComparison.OrdinalIgnoreCase)
@@ -243,9 +243,9 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
 
         foreach (var (url, _, _) in Corpus)
         {
-            var root = JsonDocument.Parse(await StoredPayload(previous, url)).RootElement;
+            var root = JsonElement.Parse(await StoredPayload(previous, url));
             var copy = Change(root.GetProperty("PreviousUrl").GetString(), root.GetProperty("Url").GetString());
-            var again = JsonDocument.Parse(AuditPayloadRedaction.Serialize(copy)).RootElement.GetProperty("DetailChanged").ValueKind;
+            var again = JsonElement.Parse(AuditPayloadRedaction.Serialize(copy)).GetProperty("DetailChanged").ValueKind;
 
             if (again == JsonValueKind.True)
             {
@@ -261,7 +261,7 @@ public class AuditPayloadDetailChangedZoneAdversarialTests
     {
         var zone = new string('z', 70000);
 
-        var root = JsonDocument.Parse(await StoredPayload($"rtsp://[fe80::1%25{zone}]/x", "rtsp://[fe80::1]/x")).RootElement;
+        var root = JsonElement.Parse(await StoredPayload($"rtsp://[fe80::1%25{zone}]/x", "rtsp://[fe80::1]/x"));
 
         root.GetProperty("PreviousUrl").GetString().ShouldBe("rtsp://[fe80::1]");
         root.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);

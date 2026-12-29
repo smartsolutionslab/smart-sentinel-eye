@@ -147,7 +147,13 @@ export function useOverlayHubHandlers(tiles: readonly LayoutTile[], wallFab: str
       // two frames travel on separate queues (ADR-0088) and can reorder.
       const lastPublished = lastPublishedRevisionsRef.current.get(message.overlay);
       if (lastPublished !== undefined && message.revisionNumber !== lastPublished) return;
-      setUnavailableOverlays((current) => withAdded(current, message.overlay));
+      // With no publish seen, a newer revision already on show marks the frame as late. The re-read still runs.
+      const shown = dispatch((_, getState) =>
+        overlaysApi.endpoints.getOverlay.select(message.overlay)(getState() as RootState),
+      ).data?.revisions.find((revision) => revision.state === 'Published')?.revisionNumber;
+      if (lastPublished !== undefined || shown === undefined || shown <= message.revisionNumber) {
+        setUnavailableOverlays((current) => withAdded(current, message.overlay));
+      }
       dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
     },
     onResolvedOverlayTextChanged: (message) => {

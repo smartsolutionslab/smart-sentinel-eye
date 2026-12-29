@@ -110,6 +110,24 @@ describe('AuditPage', () => {
     expect(screen.getByText(/"cameraIdentifier": "33333333-3333-3333-3333-333333333333"/)).toBeInTheDocument();
   });
 
+  it('Moves to the details below the table on View, and back to the row on Close', async () => {
+    const user = userEvent.setup();
+    const second = auditRow({ auditIdentifier: '55555555-5555-5555-5555-555555555555', eventKind: 'CameraRetiredV1' });
+    searchMock.mockReturnValue(result([auditRow(), second]));
+    renderPage();
+    const [first, other] = screen.getAllByRole('button', { name: 'View' });
+
+    await user.click(first!);
+    expect(screen.getByRole('heading', { name: /^CameraRegisteredV1/ })).toHaveFocus();
+    await user.click(first!);
+    expect(screen.getByRole('heading', { name: /^CameraRegisteredV1/ })).toHaveFocus();
+    await user.click(other!);
+    expect(screen.getByRole('heading', { name: /^CameraRetiredV1/ })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(other).toHaveFocus();
+  });
+
   it('Shows a retry control when the search query fails', async () => {
     const user = userEvent.setup();
     const refetch = vi.fn();
@@ -235,6 +253,20 @@ describe('AuditPage', () => {
     // Spec 317 (#2751): see the comment on the first `toHaveBeenLastCalledWith` above.
     expect(searchMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ eventKind: 'CameraRegisteredV1', actorUsername: 'admin@munich.test' }),
+      expect.anything(),
+    );
+  });
+
+  it('Finds an actor by the identifier the table shows for it', async () => {
+    const user = userEvent.setup();
+    searchMock.mockReturnValue(result([]));
+
+    renderPage();
+    await user.type(screen.getByLabelText('Actor'), ' 96BA4B5C-85db-427b-8b49-dde6ffe36964 ');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(searchMock).toHaveBeenLastCalledWith(
+      { pageSize: 50, actor: '96BA4B5C-85db-427b-8b49-dde6ffe36964' },
       expect.anything(),
     );
   });

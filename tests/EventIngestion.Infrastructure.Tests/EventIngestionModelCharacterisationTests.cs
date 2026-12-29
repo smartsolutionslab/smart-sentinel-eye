@@ -189,7 +189,7 @@ public class EventIngestionModelCharacterisationTests
         + $"on delete {foreignKey.DeleteBehavior}";
 
     private static string Describe(IIndex index) =>
-        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Select(property => property.GetColumnName()))})"
+        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Cast<IProperty>().Select(property => property.GetColumnName()))})"
         + (index.IsUnique ? " unique" : string.Empty)
         + (index.GetFilter() is { } filter ? $" where {filter}" : string.Empty);
 

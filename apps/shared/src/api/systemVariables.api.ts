@@ -251,6 +251,8 @@ export const systemVariablesApi = createApi({
       // invalidate it on every unrelated variable write for no benefit — a
       // departure from every other read in this file, which does tag.
       providesTags: [],
+      // With no tags, a cached answer outlives the variable it says is missing.
+      keepUnusedDataFor: 0,
     }),
     archiveVariable: build.mutation<string, ArchiveVariableInput>({
       query: ({ name, version, fabId }) => ({

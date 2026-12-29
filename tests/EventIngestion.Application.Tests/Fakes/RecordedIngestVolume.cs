@@ -41,7 +41,7 @@ public sealed class RecordedIngestVolume : IDisposable
 
         listener.SetMeasurementEventCallback<long>((_, measurement, tags, _) =>
         {
-            Dictionary<string, object?> captured = new(StringComparer.Ordinal);
+            Dictionary<string, object?> captured = [with(StringComparer.Ordinal)];
             foreach (var tag in tags)
             {
                 captured[tag.Key] = tag.Value;

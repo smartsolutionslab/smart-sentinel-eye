@@ -110,39 +110,11 @@ public sealed class OutboxBacklogHealthCheck<TDbContext>(
             // A database that does not answer is unreachable for ADR-0154's purpose.
             return Unreachable(nameof(TimeoutException));
         }
-        catch (InvalidOperationException ex) when (ex.InnerException is DbException inner && IsUnreachable(inner))
-        {
-            // ADR-0154. Readiness on this system is a liveness and routing signal,
-            // and this is the path that makes that a decision rather than an
-            // omission. Nothing is being deferred to: the check set is exactly three
-            // members — "self", which returns Healthy unconditionally, this one, and
-            // "dead-letters" (ADR-0189). There is no connection check. The Healthy
-            // below is the refusal to fail readiness on a dependency every replica shares: an
-            // unreachable database is unreachable from all of them, so draining
-            // them all converts a database outage into the loss of the HTTP
-            // surface an operator would use to find out why. The backlog is
-            // unreadable, not bad; the signal for the outage is the log and the
-            // trace, not the probe.
-            //
-            // Caught as InvalidOperationException, not DbException, on purpose:
-            // EF Core's Npgsql execution strategy (NpgsqlExecutionStrategy) wraps
-            // any exception NpgsqlException.IsTransient reports as true — which is
-            // any connection failure carrying an IOException, SocketException or
-            // TimeoutException inner exception, a refused connection exactly as
-            // much as a timed-out one — and rethrows it wrapped in a plain
-            // InvalidOperationException. That is what the raw-SQL query below
-            // actually throws for an unreachable database; a catch guarded only on
-            // DbException never sees it.
-            return Unreachable(inner.GetType().Name);
-        }
         catch (DbException ex) when (IsUnreachable(ex))
         {
-            // Kept alongside the InvalidOperationException catch above, not
-            // instead of it: nothing here guarantees every EF provider or a
-            // future EF Core version wraps this the same way, and a DbException
-            // reaching here directly should resolve to the same ADR-0154 decision
-            // rather than falling through to the "this check is wrong" catch
-            // below.
+            // ADR-0154. An unreachable database is unreachable from every replica, so failing readiness would
+            // drain them all and take away the HTTP surface an operator needs. The outage shows in the log and
+            // the trace, not the probe.
             return Unreachable(ex.GetType().Name);
         }
         catch (DbException ex)
@@ -216,10 +188,7 @@ public sealed class OutboxBacklogHealthCheck<TDbContext>(
     }
 
     /// <summary>
-    /// The one outcome both unreachable-database catches report (ADR-0154).
-    /// Written once so the description string cannot drift from what the
-    /// comments above say it means — which is exactly how it drifted before
-    /// (spec 172).
+    /// What an unreachable or unanswering database reports (ADR-0154).
     /// </summary>
     private static HealthCheckResult Unreachable(string exceptionTypeName) =>
         HealthCheckResult.Healthy(

@@ -825,8 +825,8 @@ public class PreconditionDeclarationTests
         var root = RepositorySource.Root();
         var files = ApiSourceFiles(root);
 
-        Dictionary<string, string> masked = new(StringComparer.Ordinal);
-        Dictionary<string, string> text = new(StringComparer.Ordinal);
+        Dictionary<string, string> masked = [with(StringComparer.Ordinal)];
+        Dictionary<string, string> text = [with(StringComparer.Ordinal)];
         foreach (var file in files)
         {
             var body = File.ReadAllText(Path.Combine(root.FullName, file))

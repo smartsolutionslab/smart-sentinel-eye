@@ -45,7 +45,7 @@ public sealed class RevokedClientSnapshot
     /// </summary>
     public static RevokedClientSnapshot From(IReadOnlyList<RevokedClientEntry> entries)
     {
-        Dictionary<string, DateTimeOffset> latest = new(StringComparer.Ordinal);
+        Dictionary<string, DateTimeOffset> latest = [with(StringComparer.Ordinal)];
         foreach (var entry in entries)
         {
             if (!latest.TryGetValue(entry.ClientId, out var current) || entry.DisabledAt > current)

@@ -1,14 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useDryRunRuleMutation } from '@smart-sentinel-eye/shared/api/rules.api';
 import { dryRunSampleSchema } from '@smart-sentinel-eye/shared/api/rules.schema';
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 
-const DEFAULT_SAMPLE = JSON.stringify(
-  { source: 'plc', kind: 'PlcCycleStart', device: 'press-1', payload: { cycleTime: 20 } },
-  null,
-  2,
-);
+interface DryRunPanelProps {
+  ruleName: string;
+  fabId: string;
+  triggerSource: string;
+  triggerKind: string;
+}
+
+function hasTrigger(sample: string, source: string, kind: string): boolean {
+  const event = JSON.parse(sample) as { source?: unknown; kind?: unknown } | null;
+  return event?.source === source && event.kind === kind;
+}
 
 /**
  * Try a rule against a sample event without publishing it (spec 007 T095).
@@ -18,9 +24,21 @@ const DEFAULT_SAMPLE = JSON.stringify(
  * locally first — a typo should read as "not valid JSON" beside the box, not
  * come back as a 400.
  */
-export function DryRunPanel({ ruleName, fabId }: { ruleName: string; fabId: string }) {
-  const [sample, setSample] = useState(DEFAULT_SAMPLE);
+export function DryRunPanel({ ruleName, fabId, triggerSource, triggerKind }: DryRunPanelProps) {
+  const [sample, setSample] = useState(() =>
+    JSON.stringify(
+      { source: triggerSource, kind: triggerKind, device: 'press-1', payload: { cycleTime: 20 } },
+      null,
+      2,
+    ),
+  );
+  // The server tries the condition only; a live event has to have the rule's trigger first.
+  const [triggers, setTriggers] = useState(true);
   const [jsonError, setJsonError] = useState<string | null>(null);
+  // The panel opens below the whole table, which can be out of sight of the button that opened it.
+  const headingRef = useRef<ComponentRef<'h3'>>(null);
+  useEffect(() => headingRef.current?.focus(), []);
+
   const [dryRun, { data, error, isLoading, reset }] = useDryRunRuleMutation();
 
   const onRun = async () => {
@@ -33,12 +51,15 @@ export function DryRunPanel({ ruleName, fabId }: { ruleName: string; fabId: stri
       return;
     }
     setJsonError(null);
+    setTriggers(hasTrigger(sample, triggerSource, triggerKind));
     await dryRun({ name: ruleName, sampleEvent: sample, fabId });
   };
 
   return (
     <section data-testid="dry-run-panel" className="space-y-2 rounded-md border border-fg-muted/30 p-3">
-      <h3 className="text-sm font-medium">Dry run</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="text-sm font-medium focus:outline-none">
+        Dry run
+      </h3>
       <p className="text-xs text-fg-muted">
         Evaluates this rule against the sample below. Nothing is saved and no action is taken.
       </p>
@@ -82,6 +103,11 @@ export function DryRunPanel({ ruleName, fabId }: { ruleName: string; fabId: stri
           )}
           {data.matched && data.evaluatedValue === null && (
             <p className="mt-1 text-fg-muted">This action has no value to evaluate.</p>
+          )}
+          {!triggers && (
+            <p className="mt-1 text-accent-fault">
+              An event like this would not trigger the rule: it listens for {triggerSource} / {triggerKind}.
+            </p>
           )}
         </div>
       )}

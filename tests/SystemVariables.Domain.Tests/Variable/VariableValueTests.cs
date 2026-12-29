@@ -102,6 +102,26 @@ public class VariableValueTests
             .Render(BooleanLabels.Default).ShouldBe("82.4");
     }
 
+    [Theory]
+    [InlineData("0.00005")]
+    [InlineData("-0.000025")]
+    [InlineData("0.000012345678901234568")]
+    [InlineData("100000000000000000000")]
+    public void Render_Number_writes_no_exponent(string entered)
+    {
+        VariableValue.From(VariableType.Number, entered)
+            .Render(BooleanLabels.Default).ShouldBe(entered);
+    }
+
+    [Theory]
+    [InlineData("5E-300")]
+    [InlineData("1E+300")]
+    public void Render_Number_keeps_the_exponent_where_plain_digits_would_change_the_value(string entered)
+    {
+        VariableValue.From(VariableType.Number, entered)
+            .Render(BooleanLabels.Default).ShouldBe(entered);
+    }
+
     [Fact]
     public void Render_Boolean_uses_the_supplied_labels()
     {

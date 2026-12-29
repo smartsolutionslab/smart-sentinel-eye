@@ -116,11 +116,11 @@ public class OverlayColourCapMigrationIntegrationTests(AspireFixture aspire)
         DateTimeOffset? published = state == "Draft" ? null : now;
         DateTimeOffset? archived = state == "Archived" ? now : null;
 
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO overlays (overlay_id, name, created_at, created_by, version, archived_at)
             VALUES ({overlayId}, {name}, {now}, {by}, 0, {archived})
             """);
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO overlay_revisions (revision_id, overlay_id, revision_number, state, created_at, created_by, published_at, archived_at)
             VALUES ({revisionId}, {overlayId}, 1, {state}, {now}, {by}, {published}, {archived})
             """);
@@ -138,7 +138,7 @@ public class OverlayColourCapMigrationIntegrationTests(AspireFixture aspire)
         var text = kind == "Text" ? "reading" : null;
         int? fontSize = kind == "Text" ? 14 : null;
 
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
+        await context.Database.ExecuteSqlAsync($"""
             INSERT INTO overlay_revision_elements (revision_id, ordinal, kind, color, x, y, width, height, text, font_size_px)
             VALUES ({revisionId}, {ordinal}, {kind}, {color}, 0.1, 0.1, 0.2, 0.2, {text}, {fontSize})
             """);

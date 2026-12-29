@@ -1,4 +1,3 @@
-using System.Globalization;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
 
 namespace SmartSentinelEye.SystemVariables.Application.DTOs;
@@ -23,7 +22,7 @@ internal static class VariableMappings
     private static string? ToDisplayedValue(VariableValue value) => value switch
     {
         VariableValue.Unset => null,
-        VariableValue.NumberValue number => number.Value.ToString(CultureInfo.InvariantCulture),
+        VariableValue.NumberValue number => number.ToDisplayString(),
         _ => value.ToWireString(),
     };
 }

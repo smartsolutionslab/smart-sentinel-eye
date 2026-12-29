@@ -535,7 +535,7 @@ public class WebhookEndpointCharacterisationTests
         stored.Name.Value.ShouldBe("line-7");
         stored.Fab.Value.ShouldBe("dresden");
         stored.DefaultKind.Value.ShouldBe("Alarm");
-        var body = System.Text.Json.JsonDocument.Parse(response.Body).RootElement;
+        var body = System.Text.Json.JsonElement.Parse(response.Body);
         body.EnumerateObject().Select(property => property.Name).ShouldBe(["identifier", "name", "token"]);
         body.GetProperty("identifier").GetGuid().ShouldBe(stored.Id.Value);
         body.GetProperty("name").GetString().ShouldBe("line-7");

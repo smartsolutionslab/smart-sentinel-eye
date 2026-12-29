@@ -79,7 +79,7 @@ public sealed class CommandLatencyTests(AspireFixture aspire) : IAsyncLifetime
     {
         using var client = await aspire.CreateAdminClientAsync("camera-catalog");
 
-        List<double> latencies = new(capacity: SampleCount);
+        List<double> latencies = [with(capacity: SampleCount)];
 
         for (var index = 0; index < SampleCount + WarmupCount; index++)
         {

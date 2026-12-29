@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-mosquitto
+data:
+  mosquitto.conf: |
+{{ .Files.Get "files/mosquitto.conf" | indent 4 }}
+  acl.txt: |
+    user event-ingestion
+    topic read fab/+/+/+
+    # The broker's own drop counter. The "fab/..." grant does not match $SYS topics.
+    topic read $SYS/broker/publish/messages/dropped
+{{- range .Values.devices }}
+{{- if not (regexMatch "^[A-Za-z0-9._-]+$" .username) }}
+{{- fail (printf "devices: %q is not a Keycloak client id" .username) }}
+{{- end }}
+
+    user {{ .username }}
+{{- range .topics }}
+{{- if not (regexMatch "^fab/[^/+#\\s]+/[^/+#\\s]+/[^/+#\\s]+$" .) }}
+{{- fail (printf "devices: %q must be fab/<fab>/<source>/<device>, without wildcards" .) }}
+{{- end }}
+    topic write {{ . }}
+{{- end }}
+{{- end }}

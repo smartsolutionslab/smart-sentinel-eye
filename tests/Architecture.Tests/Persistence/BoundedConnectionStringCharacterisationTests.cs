@@ -42,7 +42,7 @@ public class BoundedConnectionStringCharacterisationTests
         var connectionString = dbContext.Database.GetConnectionString();
         connectionString.ShouldNotBeNull($"{contextName}'s DbContext must carry a connection string.");
 
-        NpgsqlConnectionStringBuilder written = new(connectionString);
+        NpgsqlConnectionStringBuilder written = [with(connectionString)];
 
         written.MaxPoolSize.ShouldBe(
             PostgresConnectionBudget.MaxPoolSize,

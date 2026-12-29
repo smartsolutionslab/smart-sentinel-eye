@@ -78,11 +78,11 @@ public class CameraUrlEmptyPortRefusalTests
     {
         var rows = Corpus.Select(row => (row.Data.Item1, row.Data.Item2)).ToList();
 
-        rows.Count.ShouldBe(15 + 24 + 11);
+        rows.Count.ShouldBe(13 + 24 + 13);
         rows.Select(row => row.Item1).Distinct(StringComparer.Ordinal).Count().ShouldBe(rows.Count);
-        rows.Count(row => row.Item2 == Accepted).ShouldBe(15);
+        rows.Count(row => row.Item2 == Accepted).ShouldBe(13);
         rows.Count(row => row.Item2 == EmptyPort).ShouldBe(24);
-        rows.Count(row => row.Item2 == Older).ShouldBe(11);
+        rows.Count(row => row.Item2 == Older).ShouldBe(13);
     }
 
     private static string Classify(string outcome) => outcome switch

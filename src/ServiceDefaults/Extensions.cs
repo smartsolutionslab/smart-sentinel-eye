@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using Polly;
+using Polly.Telemetry;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Resilience;
 using Wolverine.Runtime;
@@ -60,8 +62,21 @@ public static class Extensions
             http.AddServiceDiscovery();
         });
 
+        DemoteResiliencePipelineSummary(builder.Services);
+
         return builder;
     }
+
+    // Polly writes "pipeline executed" once per call at Information; the attempt records already carry that call.
+    private static void DemoteResiliencePipelineSummary(IServiceCollection services) =>
+        services.Configure<TelemetryOptions>(options =>
+        {
+            var previousProvider = options.SeverityProvider;
+
+            options.SeverityProvider = arguments => arguments.Event.EventName == "PipelineExecuted"
+                ? ResilienceEventSeverity.Debug
+                : previousProvider?.Invoke(arguments) ?? arguments.Event.Severity;
+        });
 
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {

@@ -161,7 +161,7 @@ public static class DevicesEndpoints
                 // caller retry after fixing whatever was wrong.
                 return result.Match(
                     onSuccess: dto => IdempotentOutcome.Created(
-                        dto.RegisteredClientIdentifier, Results.Created($"/devices/{dto.ClientId}", dto)),
+                        dto.RegisteredClientIdentifier, Results.Created($"/devices/{Uri.EscapeDataString(dto.ClientId)}", dto)),
                     onFailure: error => IdempotentOutcome.NothingCreated(error.ToProblem()));
             },
             (client, token) => ReplayDeviceAsync(client, body, services.Replay, token),
@@ -194,7 +194,7 @@ public static class DevicesEndpoints
         // a transparent retry is the same request, so it carries them.
         return replayed.Match<IResult>(
             onSuccess: registered => Results.Created(
-                $"/devices/{registered.ClientId}",
+                $"/devices/{Uri.EscapeDataString(registered.ClientId)}",
                 registered.ToDeviceCredentialsDto(body.DeviceType, body.DeviceIdentifier)),
             onFailure: error => error.ToProblem());
     }

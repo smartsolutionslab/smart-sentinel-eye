@@ -86,7 +86,7 @@ public partial class RealmImportMirrorTests
         using var import = ReadRealmImport();
         var client = ClientsNamed(import, "migration-runner").Single();
         var jwks = client.GetProperty("attributes").GetProperty("jwks.string").GetString()!;
-        var keys = JsonDocument.Parse(jwks).RootElement.GetProperty("keys").EnumerateArray().ToArray();
+        var keys = JsonElement.Parse(jwks).GetProperty("keys").EnumerateArray().ToArray();
 
         keys.Length.ShouldBe(1, $"{FullRealmImportPath()} must register exactly one current public key (Decision 4).");
 

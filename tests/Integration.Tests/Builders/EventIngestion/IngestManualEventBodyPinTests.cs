@@ -64,7 +64,7 @@ public sealed class IngestManualEventBodyPinTests
     [Fact]
     public void The_manual_event_body_with_a_parsed_json_element_payload_as_written_today_writes_the_element_in_place()
     {
-        var payload = JsonDocument.Parse("""{"note":"spec 336 manual-ingest revocation check"}""").RootElement;
+        var payload = JsonElement.Parse("""{"note":"spec 336 manual-ingest revocation check"}""");
 
         // Row A: tests/Integration.Tests/EventIngestion/ManualIngestRefusesRevokedWebhookCallerIntegrationTests.cs:127 at the base (1a49412d).
         var rowA = new
@@ -90,7 +90,7 @@ public sealed class IngestManualEventBodyPinTests
             .Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(NoteRowA);
-        WirePin.AssertEquivalent(JsonDocument.Parse(NoteRowA).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(NoteRowA), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]
@@ -104,13 +104,13 @@ public sealed class IngestManualEventBodyPinTests
             .Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(SeededRowA);
-        WirePin.AssertEquivalent(JsonDocument.Parse(SeededRowA).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(SeededRowA), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]
     public void The_manual_event_builder_with_a_parsed_json_element_payload_writes_the_row_a_bytes()
     {
-        var payload = JsonDocument.Parse("""{"note":"spec 336 manual-ingest revocation check"}""").RootElement;
+        var payload = JsonElement.Parse("""{"note":"spec 336 manual-ingest revocation check"}""");
 
         var rowB = new IngestManualEventBodyBuilder()
             .WithDeviceId("manual-revocation-check")
@@ -120,7 +120,7 @@ public sealed class IngestManualEventBodyPinTests
             .Build();
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(ElementRowA);
-        WirePin.AssertEquivalent(JsonDocument.Parse(ElementRowA).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(ElementRowA), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]

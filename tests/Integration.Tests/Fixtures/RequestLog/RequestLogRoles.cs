@@ -12,16 +12,17 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures.RequestLog;
 /// </summary>
 internal sealed partial class RequestLogRoles
 {
-    private static readonly HashSet<string> SecretNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> SecretNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "password",
         "secret",
         "clientSecret",
         "client_secret",
         "token",
-    };
+    ];
 
-    private readonly Dictionary<string, Dictionary<string, int>> numbers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, int>> numbers = [with(StringComparer.Ordinal)];
 
     [GeneratedRegex(@"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")]
     private static partial Regex JsonWebToken();
@@ -159,7 +160,7 @@ internal sealed partial class RequestLogRoles
     {
         if (!numbers.TryGetValue(kind, out var known))
         {
-            known = new Dictionary<string, int>(StringComparer.Ordinal);
+            known = [with(StringComparer.Ordinal)];
             numbers[kind] = known;
         }
 

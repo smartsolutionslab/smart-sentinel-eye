@@ -437,7 +437,7 @@ public sealed class ClipCueHostedServiceTests
     private sealed class MutableCameraSimHandler : HttpMessageHandler
     {
         private readonly Lock gate = new();
-        private readonly Dictionary<string, Func<HttpResponseMessage>> responders = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Func<HttpResponseMessage>> responders = [with(StringComparer.Ordinal)];
 
         public void SetReady(string path, DateTimeOffset readyTime) =>
             Set(path, () => Json(HttpStatusCode.OK, $$"""

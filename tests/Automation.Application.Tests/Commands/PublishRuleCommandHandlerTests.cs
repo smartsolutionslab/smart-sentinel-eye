@@ -42,6 +42,24 @@ public class PublishRuleCommandHandlerTests
     }
 
     [Fact]
+    public async Task A_published_rule_enters_the_cache_even_when_the_caller_disconnects_during_the_save()
+    {
+        using CancellationTokenSource request = new();
+        InMemoryRuleRepository repo = new() { DisconnectsDuringSave = request };
+        InMemoryRuleCache cache = new();
+        var seeded = Seed(repo);
+
+        PublishRuleCommandHandler handler = new(
+            repo, cache, new FakeClock(Now.AddHours(1)),
+            NullLogger<PublishRuleCommandHandler>.Instance);
+
+        await handler.HandleAsync(
+            new PublishRuleCommand(FabIdentifier.From("munich"), seeded.Name, 0), request.Token);
+
+        cache.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Unknown_rule_returns_RuleNotFound()
     {
         InMemoryRuleRepository repo = new();

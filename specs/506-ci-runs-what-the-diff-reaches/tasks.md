@@ -290,7 +290,7 @@ share `ci.yml`), then T018 to T022.
 
 ## PR 2, US4 (P2): a red `develop` is seen and stops the lane
 
-- [ ] **T023 [US4] (test-writer)** `scripts/ci-develop-status.test.mjs`, using recorded API responses in `scripts/fixtures/`:
+- [x] **T023 [US4] (test-writer)** `scripts/ci-develop-status.test.mjs`, using recorded API responses in `scripts/fixtures/`:
   - **green**;
   - attempt 1 failed with no re-run running gives **rerunning**, and exactly one `gh run rerun <id> --failed` reaches a fake runner;
   - a re-run already in progress gives **rerunning** and no second re-run;
@@ -302,8 +302,8 @@ share `ci.yml`), then T018 to T022.
   - `--branch` defaults to `develop`.
 
   **Expected red:** the module is missing.
-- [ ] **T024 [US4] (infra-engineer)** `scripts/ci-develop-status.mjs`. **Pair R8.**
-- [ ] **T025 [US4] (infra-engineer)** `.claude/commands/next-issue.md` and `deliver-board.md`.
+- [x] **T024 [US4] (infra-engineer)** `scripts/ci-develop-status.mjs`. **Pair R8.**
+- [x] **T025 [US4] (infra-engineer)** `.claude/commands/next-issue.md` and `deliver-board.md`.
   - Before every merge, the lane runs `node scripts/ci-develop-status.mjs --json`, and merges only on `green`.
   - On `rerunning` or `unknown` it holds.
   - On `red` it:
@@ -315,7 +315,7 @@ share `ci.yml`), then T018 to T022.
 
   Also add ADR-0194's red-`develop` paragraph to CLAUDE.md. This is prose with no phase 4a test; `AgentBriefClaimTests` checks it.
   Commit `docs(lane): a red develop stops the lane's merges`.
-- [ ] **T026 [US4] (infra-engineer)** Phase 5, Scenarios 4.1 to 4.4, on `throwaway/506-red-develop`.
+- [x] **T026 [US4] (infra-engineer)** Phase 5, Scenarios 4.1 to 4.4, on `throwaway/506-red-develop`.
   - Dispatch a full run with a unit test that fails only when `GITHUB_RUN_ATTEMPT == 1`. The command reads `rerunning`, then `green`,
     and both attempts are kept (4.2).
   - Then make the test fail always: `rerunning`, then `red`, naming the failing job and the range (4.1).
@@ -331,14 +331,14 @@ share `ci.yml`), then T018 to T022.
 **Order:** T028 to T031 as two `[P]` characterisation pairs; T032 and T033; T034 and T035; then T036 to T041 as three `[P]` pairs;
 T042 to T048 in sequence.
 
-- [ ] **T028 [P] [US2] (test-writer)** Capture before: `node --test scripts/pre-commit.test.mjs`, verbatim and green.
-- [ ] **T029 [P] [US2] (infra-engineer)** Create `scripts/repository-scope.mjs` with `owningProject`, `inFormatScope`,
+- [x] **T028 [P] [US2] (test-writer)** Capture before: `node --test scripts/pre-commit.test.mjs`, verbatim and green.
+- [x] **T029 [P] [US2] (infra-engineer)** Create `scripts/repository-scope.mjs` with `owningProject`, `inFormatScope`,
   `FORMAT_CHECK_SCOPE` and `SOLUTION`, and no third-party imports. `pre-commit.mjs` imports and re-exports them. **Verify:** T028's
   test, unmodified, green. **Characterisation pair C1.** Commit
   `refactor(scripts): the hook's pure scope helpers move into repository-scope.mjs`.
-- [ ] **T030 [P] [US2] (test-writer)** Capture before: the gate section and exit code of a full local
+- [x] **T030 [P] [US2] (test-writer)** Capture before: the gate section and exit code of a full local
   `pwsh scripts/coverage-check.ps1 -Configuration Release`, verbatim.
-- [ ] **T031 [P] [US2] (infra-engineer)**
+- [x] **T031 [P] [US2] (infra-engineer)**
   - Create `scripts/coverage-thresholds.json`, with the 20 entries.
   - Create `scripts/coverage-gate.mjs`, holding the absent, per-assembly and lost-0.0% checks with today's messages.
   - `coverage-check.ps1` reads the JSON and calls the gate.
@@ -346,17 +346,17 @@ T042 to T048 in sequence.
 
   **Verify:** the same command's gate section is byte-identical to T030's. **Characterisation pair C2.** Commit
   `refactor(ci): coverage thresholds and gate evaluation move out of coverage-check.ps1`.
-- [ ] **T032 [US2] (test-writer)** Extends `coverage-gate.test.mjs` with scope (FR-018 to FR-021):
+- [x] **T032 [US2] (test-writer)** Extends `coverage-gate.test.mjs` with scope (FR-018 to FR-021):
   - an in-scope assembly is gated at its threshold;
   - an in-scope assembly that is absent throws (#1142);
   - an out-of-scope assembly, absent or present, reads `not measured on this run (not reached by the diff)` and passes;
   - with no scope, all twenty are gated.
 
   **Expected red:** the gate has no scope. **Depends on** T031.
-- [ ] **T033 [US2] (infra-engineer)** Scope in `coverage-gate.mjs`. `coverage-check.ps1 -Selection <file>` runs only
+- [x] **T033 [US2] (infra-engineer)** Scope in `coverage-gate.mjs`. `coverage-check.ps1 -Selection <file>` runs only
   `dotnet.testProjects`, and passes on `dotnet.coverageScope`. **Verify:** a selection naming two test projects runs exactly those
   (quote the log). **Pair R9.**
-- [ ] **T034 [US2] (test-writer)** `scripts/ci-select.test.mjs`, the core. It builds throwaway git repositories around a miniature
+- [x] **T034 [US2] (test-writer)** `scripts/ci-select.test.mjs`, the core. It builds throwaway git repositories around a miniature
   tree, and covers:
   - **Modes:** `push`, `schedule`, `workflow_dispatch` and a PR into `main` are full. A PR into `develop` is selective. A stacked PR is
     selected against its merge-base with `develop`.
@@ -373,8 +373,8 @@ T042 to T048 in sequence.
   - **CLI:** the local run prints the summary.
 
   **Expected red:** the module is missing.
-- [ ] **T035 [US2] (infra-engineer)** `scripts/ci-select.mjs`, the core. **Pair R10.**
-- [ ] **T036 [P] [US2] (test-writer)** `scripts/ci-select-dotnet.test.mjs`. **Depends on** T002 and T035. It covers:
+- [x] **T035 [US2] (infra-engineer)** `scripts/ci-select.mjs`, the core. **Pair R10.**
+- [x] **T036 [P] [US2] (test-writer)** `scripts/ci-select-dotnet.test.mjs`. **Depends on** T002 and T035. It covers:
   - **R-DOTNET** in both graphs. A deleted project's referrers come from the base graph (Scenario 2.8).
   - **R-READERS** finds exactly today's four on the real tree. A fixture reader is caught by each matcher.
   - **R-COVERAGE:** plan §6.3's `inScope` and `added`, including the C2 example, and "a changed test project adds no other assembly".
@@ -384,8 +384,8 @@ T042 to T048 in sequence.
     absolute path to `SmartSentinelEye.slnx`, and naming only members of the `.slnx` (S2, T002's result).
 
   **Expected red:** the module is missing.
-- [ ] **T037 [P] [US2] (infra-engineer)** `scripts/ci-select-dotnet.mjs`. **Pair R11.**
-- [ ] **T038 [P] [US2] (test-writer)** `scripts/ci-select-integration.test.mjs`. It covers:
+- [x] **T037 [P] [US2] (infra-engineer)** `scripts/ci-select-dotnet.mjs`. **Pair R11.**
+- [x] **T038 [P] [US2] (test-writer)** `scripts/ci-select-integration.test.mjs`. It covers:
   - contexts derived from `src/`;
   - scope `none`, `contexts` or `all`, with three or more contexts giving `all`;
   - folders under `Integration.Tests` that are not contexts give `all`;
@@ -395,8 +395,8 @@ T042 to T048 in sequence.
   - the FR-016 folder guard, and the namespace guard, on the real tree, plus a misplaced-namespace fixture.
 
   **Expected red:** the module is missing.
-- [ ] **T039 [P] [US2] (infra-engineer)** `scripts/ci-select-integration.mjs`. **Pair R12.**
-- [ ] **T040 [P] [US3] (test-writer)** `scripts/ci-select-frontend.test.mjs`. It covers:
+- [x] **T039 [P] [US2] (infra-engineer)** `scripts/ci-select-integration.mjs`. **Pair R12.**
+- [x] **T040 [P] [US3] (test-writer)** `scripts/ci-select-frontend.test.mjs`. It covers:
   - each package's owner and dependents, from `workspace:` dependencies at both revisions;
   - `all` on a full run, on a global frontend input, and when all five packages are selected;
   - `selected` filters;
@@ -407,29 +407,29 @@ T042 to T048 in sequence.
   - `legacy_full`, which equals the old classifier's `full` on each of its ported cases.
 
   **Expected red:** the module is missing.
-- [ ] **T041 [P] [US3] (infra-engineer)** `scripts/ci-select-frontend.mjs`. **Pair R13.**
-- [ ] **T042 [US2] (test-writer)** Extends `ci-select.test.mjs`. It covers:
+- [x] **T041 [P] [US3] (infra-engineer)** `scripts/ci-select-frontend.mjs`. **Pair R13.**
+- [x] **T042 [US2] (test-writer)** Extends `ci-select.test.mjs`. It covers:
   - the composition and the output contract of plan §4.5: every output, in every mode;
   - golden selections for C1, C1′, C2, C3, C4, C5, C6 and C7, on the real tree;
   - the `--paths-from` dry run;
   - the FR-017 summary.
 
   **Expected red:** the rules are not composed. **Depends on** T037, T039 and T041.
-- [ ] **T043 [US2] (infra-engineer)** The composition, in `ci-select.mjs`. **Pair R14.**
-- [ ] **T044 [US2] (test-writer)** Extends `ci-workflow-shape.test.mjs` and `ci-verdict.test.mjs`:
+- [x] **T043 [US2] (infra-engineer)** The composition, in `ci-select.mjs`. **Pair R14.**
+- [x] **T044 [US2] (test-writer)** Extends `ci-workflow-shape.test.mjs` and `ci-verdict.test.mjs`:
   - `changes` runs the classifier, which decides, and `ci-select.mjs --mode shadow`;
   - `backend` has the step `Project graph equals MSBuild's`, conditioned on the selector's `mode == 'full'`;
   - the verdict prints a would-be verdict, and names each failed job class that lies outside the would-be selection as "would have
     missed".
 
   **Expected red:** neither the shadow step nor the would-be verdict exists.
-- [ ] **T045 [US2] (infra-engineer)** The `ci.yml` wiring, and the shadow output of `ci-verdict.mjs`. **Pair R15.**
-- [ ] **T046 [US2] (infra-engineer)** Phase 5.
+- [x] **T045 [US2] (infra-engineer)** The `ci.yml` wiring, and the shadow output of `ci-verdict.mjs`. **Pair R15.**
+- [x] **T046 [US2] (infra-engineer)** Phase 5.
   - PR 3's own run shows the shadow selection and a green cross-check, and the classifier still decides.
   - Replay the 200-PR sample (F2) with `--paths-from`: median and mean jobs, the e2e rate, and the integration rates.
   - Write the results into `verification.md`, labelled as estimates.
-- [ ] **T047 [US2] (infra-reviewer, then orchestrator)** Phase 6, then Phase 7 for PR 3.
-- [ ] **T048 [US2] (infra-engineer)** **The shadow window, at least 20 PR runs after PR 3 merges.**
+- [x] **T047 [US2] (infra-reviewer, then orchestrator)** Phase 6, then Phase 7 for PR 3.
+- [x] **T048 [US2] (infra-engineer)** **The shadow window, at least 20 PR runs after PR 3 merges.**
   - For each run, tabulate: the PR, its would-be selection, the job classes that failed, and whether each failure lies inside the
     selection. The gate is **zero exceptions**. Any exception becomes an issue, and is fixed before T049.
   - Also take SC-008's baseline: `ci-run-metrics.mjs` over the last 20 PR runs, giving median jobs and median wall-clock.

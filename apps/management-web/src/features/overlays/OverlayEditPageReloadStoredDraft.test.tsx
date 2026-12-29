@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -112,6 +112,7 @@ async function openEditor() {
   );
   await waitFor(() => expect(labelText()).toHaveValue(ORIGINAL));
   await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+  return router;
 }
 
 async function retype(user: ReturnType<typeof userEvent.setup>, text: string) {
@@ -232,5 +233,28 @@ describe("OverlayEditPage - Reload shows the other writer's draft", () => {
     expect(labelText()).toHaveValue(MINE);
     await user.click(save());
     expect(server.saves).toEqual(['If-Match 0']);
+  });
+});
+
+describe('OverlayEditPage - reopened while the last read is still kept', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the draft as it is stored now, and saves on top of it', async () => {
+    const user = userEvent.setup();
+    const server = overlayServer();
+    const router = await openEditor();
+    await act(() => router.navigate('/overlays'));
+    Object.assign(server.stored, { version: 1, text: THEIRS });
+
+    await act(() => router.navigate(`/overlays/${OVERLAY}/revisions/1/edit`));
+
+    await waitFor(() => expect(labelText()).toHaveValue(THEIRS));
+    await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+    await retype(user, MINE);
+    await user.click(save());
+    await waitFor(() => expect(server.stored).toEqual({ version: 2, text: MINE }));
+    expect(server.saves).toEqual(['If-Match 1']);
   });
 });

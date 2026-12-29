@@ -167,6 +167,7 @@ export function WallDetailPage() {
         onRetry={() => refetch()}
       />
 
+      <p className="text-sm text-fg-muted">Fab: {wall.fab}</p>
       <p data-testid="wall-showing" className="mb-4 text-sm text-fg-muted">
         Showing: {nameFor(wall.showing)}
       </p>

@@ -43,6 +43,18 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task A_kind_with_an_umlaut_is_registered_and_answered()
+    {
+        var kind = $"TürOffen{Guid.NewGuid():N}";
+        using var dresden = await ClientFor(DresdenOperator);
+
+        var created = await RegisterAsync(dresden, kind);
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
+        created.Headers.Location?.OriginalString.ShouldBe($"/event-types/{Uri.EscapeDataString(kind)}");
+    }
+
+    [Fact]
     public async Task The_same_kind_twice_in_one_fab_is_refused_with_409()
     {
         var kind = UniqueKind();

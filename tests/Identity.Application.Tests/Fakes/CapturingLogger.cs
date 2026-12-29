@@ -52,7 +52,7 @@ public sealed class CapturingLogger<T> : ILogger<T>
             ? pairs
                 .Where(pair => pair.Key != "{OriginalFormat}")
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
-            : new Dictionary<string, object?>(StringComparer.Ordinal);
+            : [with(StringComparer.Ordinal)];
 }
 
 /// <summary>One entry, as the sink would have received it.</summary>

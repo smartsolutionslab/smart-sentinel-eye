@@ -4,7 +4,12 @@ import { useDebouncedValue, useRereadOnOpen } from '@smart-sentinel-eye/shared/h
 import { describeCameraFilter } from './describeCameraFilter';
 import { useKnownCameras } from './useKnownCameras';
 
-export function useCameraPicker(open: boolean) {
+/** The server refuses a tile whose camera is in another fab than the layout's. */
+export function isOfAnotherFab(camera: { fab?: string } | undefined, fabId: string | undefined): boolean {
+  return fabId !== undefined && camera?.fab !== undefined && camera.fab !== fabId;
+}
+
+export function useCameraPicker(open: boolean, fabId?: string) {
   // Every camera the operator may choose, not the first page of them. The
   // picker used to ask for fifty and render them as the whole set, so past the
   // fiftieth a camera was absent with nothing said — and an absent option is
@@ -24,7 +29,7 @@ export function useCameraPicker(open: boolean) {
   // The input keeps reading the raw state; only the query and the status read
   // the settled one, or the field would drop characters.
   const settledFilter = useDebouncedValue(cameraFilter.trim());
-  const camerasQuery = useListAllCameraChoicesQuery({ name: settledFilter || undefined });
+  const camerasQuery = useListAllCameraChoicesQuery({ name: settledFilter || undefined, fabId });
   const {
     data: cameras,
     isLoading: camerasLoading,
@@ -54,7 +59,8 @@ export function useCameraPicker(open: boolean) {
     }
   }
 
-  const cameraItems = cameras?.items ?? [];
+  // Filtered here too: the list held for the previous fab stays up while the next one loads.
+  const cameraItems = (cameras?.items ?? []).filter((camera) => !isOfAnotherFab(camera, fabId));
   // Only ever true when the source says more cameras exist than were gathered.
   // The copy states the two numbers and stops there, deliberately: the gap can
   // also come from a camera retired between requests, and telling an operator

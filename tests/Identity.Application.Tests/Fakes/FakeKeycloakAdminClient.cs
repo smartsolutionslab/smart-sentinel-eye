@@ -15,7 +15,7 @@ namespace SmartSentinelEye.Identity.Application.Tests.Fakes;
 public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 {
     private readonly Dictionary<string, KeycloakClientRepresentation> clients =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
 
     public List<string> Disabled { get; } = [];
 
@@ -33,7 +33,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// when the count is the claim.
     /// </para>
     /// </summary>
-    public HashSet<string> Stripped { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Stripped { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Every <see cref="StripInheritedRealmRolesAsync"/> call, in order,
@@ -47,8 +47,8 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     public List<string> StripCalls { get; } = [];
 
     /// <summary>Client ids for which the strip should fail, however it is reached.</summary>
-    public HashSet<string> StripFailsFor { get; } = new(StringComparer.Ordinal);
-    public Dictionary<string, string> CurrentSecrets { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> StripFailsFor { get; } = [with(StringComparer.Ordinal)];
+    public Dictionary<string, string> CurrentSecrets { get; } = [with(StringComparer.Ordinal)];
 
     public string? FailNextCall { get; set; }
     public int CallCount { get; private set; }
@@ -77,7 +77,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// <c>OrphanedClientSweepTests</c>' U7, "no service account".
     /// </summary>
     public Dictionary<string, DateTimeOffset> ServiceAccountCreatedAt { get; } =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// What <see cref="GetServiceAccountCreatedAtAsync"/> should throw instead
@@ -87,7 +87,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// than being swallowed into <c>Unreachable</c>).
     /// </summary>
     public Dictionary<string, Exception> ServiceAccountCreatedAtThrows { get; } =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// What <see cref="DisableClientAsync"/> should throw instead of
@@ -97,7 +97,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// call from <b>any</b> client and already serves #2628's race-path
     /// tests: this is per-client and order-independent.
     /// </summary>
-    public Dictionary<string, Exception> DisableFailsFor { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, Exception> DisableFailsFor { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Every call this fake made that the sweep's tests care about the order
@@ -161,7 +161,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         return Task.FromResult(new KeycloakClientCredentials(secret));
     }
 
-    public HashSet<string> Enabled { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Enabled { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Runs while a secret roll is in flight. Keycloak writes the whole client back when it
@@ -294,7 +294,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// Sub-groups this fake will report, keyed by parent path. Spec 019 reads
     /// <c>/fabs</c> through this seam; Identity's own handlers never call it.
     /// </summary>
-    public Dictionary<string, IReadOnlyList<string>> SubGroups { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, IReadOnlyList<string>> SubGroups { get; } = [with(StringComparer.Ordinal)];
 
     public Task<IReadOnlyList<string>> GetEnrolledKioskClientIdsAsync(
         CancellationToken cancellationToken)

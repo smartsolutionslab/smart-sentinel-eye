@@ -17,11 +17,12 @@ public class AuditPayloadBracketFoldCharacterisationTests
     private const string Partner = "rtsp://[fe80::1]/s";
 
     // Measured on the six seeds plus the explicit rows at d24ee84e (T111): reached=980, userinfoBracket=208,
-    // addressOnly=608, refusedWithoutUserinfoBracket=164. Each floor is about 90% of the measurement.
-    private const int ReachedFloor = 880;
-    private const int UserinfoBracketFloor = 185;
+    // addressOnly=608, refusedWithoutUserinfoBracket=164. On .NET 11 the parser refuses a prefix length inside the
+    // brackets, which was the only way to reach the last arm: reached=773, userinfoBracket=165, addressOnly=608,
+    // refusedWithoutUserinfoBracket=0. Each floor is about 90% of the measurement.
+    private const int ReachedFloor = 695;
+    private const int UserinfoBracketFloor = 148;
     private const int AddressOnlyFloor = 545;
-    private const int RefusedFloor = 145;
 
     private static readonly string[] ExplicitRows =
     [
@@ -102,7 +103,7 @@ public class AuditPayloadBracketFoldCharacterisationTests
         reached.ShouldBeGreaterThanOrEqualTo(ReachedFloor, measured);
         userinfoBracket.ShouldBeGreaterThanOrEqualTo(UserinfoBracketFloor, measured);
         addressOnly.ShouldBeGreaterThanOrEqualTo(AddressOnlyFloor, measured);
-        refusedWithoutUserinfoBracket.ShouldBeGreaterThanOrEqualTo(RefusedFloor, measured);
+        refusedWithoutUserinfoBracket.ShouldBe(0, measured);
     }
 
     private static List<string> Inputs() =>

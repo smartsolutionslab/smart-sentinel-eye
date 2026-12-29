@@ -199,7 +199,7 @@ public class MediaMtxSourceRepairOverRealGatewayTests
     /// </summary>
     private sealed class MediaMtxConfigDouble : HttpMessageHandler
     {
-        private readonly Dictionary<string, string> sources = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> sources = [with(StringComparer.Ordinal)];
 
         public int Patches { get; private set; }
 
@@ -224,7 +224,7 @@ public class MediaMtxSourceRepairOverRealGatewayTests
                 Patches++;
                 var name = uri.AbsolutePath["/v3/config/paths/patch/".Length..];
                 var body = await request.Content!.ReadAsStringAsync(cancellationToken);
-                var source = JsonDocument.Parse(body).RootElement.GetProperty("source").GetString()!;
+                var source = JsonElement.Parse(body).GetProperty("source").GetString()!;
                 if (PatchRefusal is { } refusal)
                 {
                     return new HttpResponseMessage(PatchRefusalStatus)

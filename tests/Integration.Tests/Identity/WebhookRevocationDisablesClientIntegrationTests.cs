@@ -1,7 +1,9 @@
 using System.Text.Json;
+using SmartSentinelEye.Integration.Tests.AuditObservability;
 using SmartSentinelEye.Integration.Tests.Builders.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Builders.Identity;
 using SmartSentinelEye.Integration.Tests.Fixtures;
+using SmartSentinelEye.Integration.Tests.Messaging;
 
 namespace SmartSentinelEye.Integration.Tests.Identity;
 
@@ -84,6 +86,21 @@ public class WebhookRevocationDisablesClientIntegrationTests(AspireFixture aspir
         (await ClientCredentialsGrantSucceedsAsync(clientId, clientSecret)).ShouldBeFalse(
             $"a client_credentials grant for '{clientId}' with the same secret must be refused once the "
             + "client is disabled");
+        await NoRevocationIsDeadLetteredAsync(name);
+    }
+
+    // The client is disabled before the message is settled, so a failure to settle it shows only here.
+    private async Task NoRevocationIsDeadLetteredAsync(string integrationName)
+    {
+        using var broker = await AuditQueueProbe.ClientAsync(aspire, CancellationToken.None);
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            var deadLetters = await DeadLetterQueueProbe.ReadAsync(broker, CancellationToken.None);
+            deadLetters.ShouldNotContain(
+                letter => letter.Payload.Contains(integrationName, StringComparison.Ordinal),
+                "a revocation that was carried out must not end on the dead-letter queue");
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
     }
 
     /// <summary>

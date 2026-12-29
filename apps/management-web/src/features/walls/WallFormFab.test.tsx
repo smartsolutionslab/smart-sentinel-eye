@@ -212,4 +212,16 @@ describe('WallForm for an operator holding two fabs', () => {
 
     expect(createWallMock).toHaveBeenCalledWith({ name: 'Line 3 rotation', scenes: ['a', 'b'] });
   });
+
+  it('Tells two layouts of the same name in two fabs apart, in the choice and in the scene order', async () => {
+    const user = userEvent.setup();
+    const published = [publishedLayout('a', 'Line 3', 'dresden'), publishedLayout('b', 'Line 3', 'munich')];
+    listLayoutsMock.mockReturnValue({ data: { chains: [], published }, isLoading: false });
+    renderForm();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Line 3 (munich)' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Line 3 (dresden)' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Move Line 3 (munich) up' })).toBeInTheDocument();
+  });
 });

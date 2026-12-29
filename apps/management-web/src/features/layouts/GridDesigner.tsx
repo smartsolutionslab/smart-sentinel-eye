@@ -1,6 +1,6 @@
 import type { CameraSummary } from '@smart-sentinel-eye/shared/api/cameras.api';
 import type { PublishedOverlay } from '@smart-sentinel-eye/shared/api/overlays.api';
-import { ambiguousNamesOf, cameraLabel } from '@smart-sentinel-eye/shared/format/cameraLabel';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { useId, useRef } from 'react';
@@ -9,6 +9,7 @@ import {
   buildCells,
   coveredBy,
   GRID_PRESETS,
+  resetCameraDependents,
   SELECT_CLASS,
   spanOptions,
   type DesignerCell,
@@ -49,6 +50,11 @@ export interface GridDesignerProps {
   cameraNoticeId?: string;
   /** When given, each populated tile offers to open its tile view; the host shows it. */
   onOpenTileView?: (cellIndex: number) => void;
+}
+
+function emptyOverlayLabel(hasCamera: boolean, loading: boolean): string {
+  if (!hasCamera) return 'Choose a camera first';
+  return loading ? 'Loading overlays…' : '(none)';
 }
 
 /**
@@ -96,6 +102,7 @@ export function GridDesigner({
     register,
     setValue,
     getValues,
+    trigger,
     watch,
     formState: { errors },
     control,
@@ -129,7 +136,7 @@ export function GridDesigner({
    * any other</b>. Computing ambiguity over the matches alone missed them: an
    * operator holding two fabs, each with a <c>Line-1-Entrance</c>, with one on
    * each of two tiles, then typing a fragment matching neither, saw two
-   * identical unqualified options — the exact confusion <c>cameraLabel</c>
+   * identical unqualified options — the exact confusion <c>fabLabel</c>
    * exists to remove, let back in through the retention path.
    * </p>
    *
@@ -314,11 +321,9 @@ export function GridDesigner({
                   value={camera}
                   onChange={(event) => {
                     cameraField.onChange(event);
-                    // Spec 262 US3: a cell with no camera has nothing to span.
-                    if (event.target.value === '') {
-                      setValue(`cells.${index}.rowSpan`, 1);
-                      setValue(`cells.${index}.colSpan`, 1);
-                    }
+                    if (event.target.value === '') resetCameraDependents(setValue, index);
+                    // The missing-tile error belongs to the grid, which a change to one tile does not check again.
+                    if (gridError !== undefined) void trigger('grid');
                   }}
                 >
                   <option value="">
@@ -329,7 +334,7 @@ export function GridDesigner({
                   )}
                   {optionsFor(camera).map((cameraOption) => (
                     <option key={cameraOption.cameraIdentifier} value={cameraOption.cameraIdentifier}>
-                      {cameraLabel(cameraOption, ambiguousCameraNames)}
+                      {fabLabel(cameraOption, ambiguousCameraNames)}
                     </option>
                   ))}
                 </select>
@@ -341,8 +346,9 @@ export function GridDesigner({
                   {...register(`cells.${index}.overlayIdentifier`)}
                   // Controlled for the camera select's reason: the options arrive after mount.
                   value={overlay}
+                  disabled={!populated}
                 >
-                  <option value="">{overlaysLoading ? 'Loading overlays…' : '(none)'}</option>
+                  <option value="">{emptyOverlayLabel(populated, overlaysLoading)}</option>
                   {!overlaysLoading && !overlayListed && (
                     <option value={overlay}>Assigned overlay (not in the published list)</option>
                   )}

@@ -31,17 +31,14 @@ public class StreamSourceUrlZoneCharsetCharacterisationTests
         "rtsp://[fe80::1%2512]/s",
         "rtsp://[fe80::1%eth0]/s",
         "rtsp://[fe80::1%09]/s",
-        "rtsp://[fe80::1%25eth0:1]/s",
         "rtsp://[fe80::1%25eth0.100]/s",
         "rtsp://[fe80::1%25br-lan_1~x]/s",
-        "rtsp://[fe80::1%25eth0!$&'()*+,;=]/s",
         "rtsp://[fe80::1%25eth0%3A1]/s",
         "rtsp://[::1%25%40x]/s",
         "rtsp://[::1%25x%3Fy]/s",
         "rtsp://[fe80::1%25eth0%2525]/s",
         "rtsp://[fe80::1%25eth0%zz]/s",
         "rtsp://[fe80::1%25]/s",
-        "rtsp://[fe80::1/64%25eth0]/s",
         "rtsp://cam./x",
         "rtsp://cam_1/x",
         "rtsp://a-b/x",
@@ -97,7 +94,7 @@ public class StreamSourceUrlZoneCharsetCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        Accepted.Count.ShouldBe(21);
+        Accepted.Count.ShouldBe(18);
         AcceptedPendingTheOwnersQuestions.Count.ShouldBe(2);
         RefusedOnAnOlderRule.Count.ShouldBe(9);
     }

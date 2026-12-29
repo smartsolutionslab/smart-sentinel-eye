@@ -39,7 +39,7 @@ const wall = (name: string) => ({
 
 describe('PickerPage — the walls it offers', () => {
   let answerWalls: () => Response;
-  let answerLayouts: () => Response;
+  let answerLayouts: () => Response | Promise<Response>;
   const advance = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
 
   beforeEach(() => {
@@ -99,6 +99,29 @@ describe('PickerPage — the walls it offers', () => {
     expect(screen.getByText('Hall 4')).toBeInTheDocument();
   });
 
+  it('Offers a layout published while the read for the one before it is still running', async () => {
+    const published = (...names: string[]) =>
+      Response.json({
+        chains: [],
+        published: names.map((name) => ({ ...layouts.published[0], layoutIdentifier: name, name })),
+      });
+    answerWalls = () => Response.json([]);
+    await openPicker();
+    let answerFirstRead: (response: Response) => void = () => undefined;
+    answerLayouts = () => new Promise((resolve) => (answerFirstRead = resolve));
+    const publish = (layout: string) =>
+      act(() => hub?.onPublished?.({ layout } as Parameters<NonNullable<LayoutHubCallbacks['onPublished']>>[0]));
+    publish('Line 2');
+    await advance(50);
+    publish('Line 3');
+    answerLayouts = () => published('Line 1', 'Line 2', 'Line 3');
+
+    answerFirstRead(published('Line 1', 'Line 2'));
+    await advance(50);
+
+    expect(screen.getByText('Line 3')).toBeInTheDocument();
+  });
+
   it('Offers the walls while no layout is published', async () => {
     answerWalls = () => Response.json([wall('Hall 3')]);
     answerLayouts = () => Response.json({ ...layouts, published: [] });
@@ -122,5 +145,26 @@ describe('PickerPage — the walls it offers', () => {
 
     expect(screen.getByText('Line 1')).toBeInTheDocument();
     expect(screen.queryByText('Could not load layouts.')).not.toBeInTheDocument();
+  });
+
+  it('Tells layouts and walls of the same name in two fabs apart', async () => {
+    const layout = (layoutIdentifier: string, fab: string) => ({
+      ...layouts.published[0],
+      layoutIdentifier,
+      name: 'Line 3',
+      fab,
+    });
+    answerLayouts = () => Response.json({ chains: [], published: [layout('1', 'munich'), layout('2', 'dresden')] });
+    answerWalls = () =>
+      Response.json([
+        { ...wall('Hall 3'), wallIdentifier: '1' },
+        { ...wall('Hall 3'), wallIdentifier: '2', fab: 'dresden' },
+      ]);
+    renderPicker();
+    await advance(50);
+
+    for (const name of ['Line 3 (munich)', 'Line 3 (dresden)', 'Hall 3 (munich)', 'Hall 3 (dresden)']) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    }
   });
 });

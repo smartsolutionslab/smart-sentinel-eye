@@ -9,6 +9,9 @@ public static class UrlAuthority
 {
     internal const string AuthorityTerminators = "/?#\\";
 
+    // The terminators without '\', which an rtsp path may follow or hold.
+    internal const string PathStarts = "/?#";
+
     private const string BracketDelimiters = "@?#";
 
     // The parser takes an @ as the userinfo delimiter only while it precedes the first / ? # or \;
@@ -170,9 +173,7 @@ public static class UrlAuthority
         return false;
     }
 
-    // The parser throws IndexOutOfRangeException from Host for a ':' left before a '/' prefix length inside the
-    // brackets ([1:2:3:4:5:6:7:8:/64]) and from UserInfo for other malformed brackets; the two reads fail on
-    // different inputs, so they are separate members.
+    // Both read the parser through the guard below, so no caller reads Uri.Host or Uri.UserInfo directly.
     public static bool TryReadHost(string url, [NotNullWhen(true)] out string? host)
     {
         Ensure.That(url).IsNotNull();
@@ -187,8 +188,42 @@ public static class UrlAuthority
         return TryReadParsed(url, uri => uri.UserInfo, out userInfo);
     }
 
-    // Trust-boundary guard around a BCL parser fed untrusted text: Uri throws IndexOutOfRangeException from
-    // TryCreate (a file: authority holding U+200E and the like), from Host and from UserInfo for some inputs, and an
+    // The parser reads 'user:password@.' as a host with no userinfo, and refuses a bracketed host carrying a prefix
+    // length, unusual zone characters or trailing text, which the rules of its own report. So the userinfo is read with
+    // the bracketed host reduced to its address when need be; an address unreadable even then counts as carrying one.
+    public static bool CarriesUserInfo(string url)
+    {
+        Ensure.That(url).IsNotNull();
+
+        var readable = TryReadHost(url, out _) ? url : BracketedHostStandIn.For(url);
+
+        return !TryReadUserInfo(readable, out var userInfo)
+            || userInfo.Length > 0
+            || (TryReadHost(readable, out var host) && host.Contains('@', StringComparison.Ordinal));
+    }
+
+    // The parser refuses a ':' left before a '/' prefix length inside the brackets ([1:2:3:4:5:6:7:8:/64]).
+    public static bool ColonLeftBeforeThePrefixLength(string url)
+    {
+        Ensure.That(url).IsNotNull();
+
+        foreach (var host in BracketedHostReadings(url))
+        {
+            var close = host.IndexOf(']', StringComparison.Ordinal);
+            var content = host.AsSpan(1, Math.Max(close - 1, 0));
+            var suffix = content.IndexOfAny('%', '/');
+
+            if (content.Contains('/') && suffix > 0 && EndsInALoneColon(content[..suffix]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Trust-boundary guard around a BCL parser fed untrusted text: before .NET 11 Uri threw IndexOutOfRangeException
+    // from TryCreate, Host and UserInfo for some inputs, and an
     // exception here would fail a write with a 500 or retry-loop an audit message.
     internal static bool TryReadParsed<T>(string url, Func<Uri, T> read, [NotNullWhen(true)] out T? value)
         where T : class
@@ -302,6 +337,8 @@ public static class UrlAuthority
 
         return false;
     }
+
+    internal static bool EndsInALoneColon(ReadOnlySpan<char> address) => address.EndsWith(":") && !address.EndsWith("::");
 
     private static bool SlashFollowsNoAddress(ReadOnlySpan<char> content)
     {

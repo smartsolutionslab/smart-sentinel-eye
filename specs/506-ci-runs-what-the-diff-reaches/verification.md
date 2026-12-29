@@ -174,6 +174,19 @@ The missing review also blocks this PR, so `BLOCKED` alone is overdetermined. Th
 
 **Earlier the same day,** with the owner's go-ahead, the repository's default workflow token was changed from `write` to `read` (security review SR-2). It was read back as `read`, and `can_approve_pull_request_reviews` stayed `false`.
 
+## PR 2: `develop`'s verdict and its one re-run (T026, 2026-12-29)
+
+`ci-develop-status.mjs` ran against real runs on GitHub:
+
+| Run | Answer |
+|---|---|
+| `develop` itself | `green` |
+| 49152651602, failed only on the report-only render-leg gate | `green` |
+| 52412886212, a throwaway branch whose first attempt fails | `rerunning` (the command started attempt 2), then `green` |
+| 52415605783, the same branch failing on every attempt | `rerunning`, then `red` |
+
+Not proven: no lane run has met a red `develop` yet.
+
 ## Findings (did not behave as the spec says, or needs a decision)
 
 1. **`ci/selective-pipeline` lacks `develop`'s `Microsoft.Bcl.Cryptography` pin (5a8ce77e).** A `workflow_dispatch` or push run of the
@@ -196,6 +209,70 @@ The missing review also blocks this PR, so `BLOCKED` alone is overdetermined. Th
   `ci-verdict.mjs`, not by a live run in PR 1, because PR 1 has no selection.
 - The `verdict` step summary text was not read from GitHub; the notice annotation was.
 - Branch protection is unchanged (T022 is the user's).
+
+## PR 3: the selector, before it decides anything (T046)
+
+**The selector agrees with MSBuild.** `node scripts/ci-select.mjs graph --verify-msbuild` compared 75 projects, 0 differ (24 s on 4 cores).
+A selection takes 0.2 s.
+
+**The coverage gate prints what it printed.** `coverage-gate.mjs` on the `Cobertura.xml` of a full run gives the 23 lines the old
+`coverage-check.ps1` gave on that run, byte for byte. A run with `-Selection` for a CameraCatalog Domain change ran 9 test projects and
+gave the same two figures as the full run: Application 99.8%, Domain 96.8% (SC-011, locally; not yet on PR C2).
+
+**Replay (estimates, from `--paths-from` against today's tree):**
+
+| Sample | Full | E2E runs | Integration: none / contexts / all | Jobs, median | Jobs, mean |
+|---|---|---|---|---|---|
+| PRs merged as #2943 to #3284 (202) | 11.4% | 69.8% | 34.7% / 21.8% / 43.6% | 10 | 9.9 |
+| The 200 PRs merged last (2026-12-29) | 7.5% | 79.0% | 35.5% / 24.0% / 40.5% | 10 | 10.5 |
+
+**What the phase 6 review found, all fixed in PR 3:** frontend tests that read C# files, or the sources of every app, were not selected;
+tests of single contexts in `ServiceDefaults/` were left out of a context run; the graph came from the PR head instead of the merge CI
+builds; the shadow report counted a failure in a partly selected job as found.
+
+**For the owner to know, not changed:** risk R2 says contexts affect each other only through `Shared.Contracts`. The integration tests are
+wider: the Automation folder drives LayoutComposition and SystemVariables, and `EventReachesItsEffectsTests` is not selected by a
+SystemVariables Application change, which also skips e2e. A break there shows on `develop`, not on the PR.
+
+**One change to the plan's data flow.** `verdict` puts `toJSON(needs)` into one environment variable, and Linux ends a variable at
+128 KiB. `selection` is therefore not an output of `changes`; only `mode` and the small `shadow` are. PR 4 has to hand the selection
+to `backend` another way, or compute it there again.
+
+### The shadow window (T048, 2026-12-29)
+
+The first 21 PR runs after PR 3 merged. "Would select" is what `verdict` received as the shadow selection; "(part)" means that
+only some of that job's suites would run.
+
+| PR | Run | Mode | Would select | Jobs that failed | Outside the selection |
+|---|---|---|---|---|---|
+| #3741 | 52434360049 | full | backend, frontend, integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage | none | none |
+| #3747 | 52438454326 | selective | backend (part), integration-shards (part), integration-shard-coverage | none | none |
+| #3748 | 52440277698 | selective | backend (part), integration-shards (part) | none | none |
+| #3749 | 52440284435 | selective | backend (part), integration-shards (part) | none | none |
+| #3750 | 52440734175 | selective | backend (part), frontend (part), e2e-shards, e2e-shard-coverage | none | none |
+| #3751 | 52441502854 | selective | backend (part), integration-shards (part) | none | none |
+| #3752 | 52442188997 | selective | backend (part), frontend (part), e2e-shards, e2e-shard-coverage | none | none |
+| #3753 | 52443733538 | selective | backend (part), integration-shards (part), integration-shard-coverage, e2e-shards, e2e-shard-coverage | none | none |
+| #3754 | 52443874803 | selective | backend (part), frontend (part), e2e-shards, e2e-shard-coverage | none | none |
+| #3755 | 52446524987 | selective | backend (part), frontend, e2e-shards, e2e-shard-coverage | none | none |
+| #3756 | 52448563301 | selective | backend (part), integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage | none | none |
+| #3757 | 52449736456 | selective | backend (part), frontend, e2e-shards, e2e-shard-coverage | none | none |
+| #3741 | 52450714997 | full | backend, frontend, integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage | none | none |
+| #3757 | 52452036357 | selective | backend (part), frontend, e2e-shards, e2e-shard-coverage | none | none |
+| #3758 | 52453877017 | selective | backend (part), frontend, e2e-shards, e2e-shard-coverage | none | none |
+| #3759 | 52454291997 | selective | backend (part), integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage | none | none |
+| #3760 | 52455152675 | selective | backend (part), frontend (part), e2e-shards, e2e-shard-coverage | none | none |
+| #3761 | 52456204334 | selective | backend (part), frontend (part), e2e-shards, e2e-shard-coverage | none | none |
+| #3741 | 52456217722 | full | backend, frontend, integration-shards, integration-shard-coverage, e2e-shards, e2e-shard-coverage | none | none |
+| #3762 | 52457255272 | selective | backend (part), frontend (part), e2e-shards, e2e-shard-coverage | none | none |
+| #3763 | 52458151383 | selective | backend (part), integration-shards, integration-shard-coverage | none | none |
+
+**Exceptions: none. No job failed in any of the 21 runs**, so the gate is met, but the window never tested it: it cannot show that a
+failure would have been caught. That proof has to come from T051's seeded faults (C2). One e2e test needed a retry in run 52449736456;
+its job is inside that run's selection.
+
+**SC-008's baseline**, from `ci-run-metrics.mjs` over the same 21 runs: median 15 jobs, median wall-clock 21.3 min (13.1 to 33.3), median
+99.4 runner-minutes.
 
 ## (e) Spike evidence (T001 to T003)
 

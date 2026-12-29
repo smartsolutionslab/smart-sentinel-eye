@@ -1,9 +1,16 @@
 import { useListLayoutsQuery } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 
-/** Names a published layout, or gives back the identifier for one that no longer resolves. */
+/** Names a layout in any state, or gives back the identifier for one the list does not hold. */
 export function useLayoutName(): (layoutIdentifier: string) => string {
-  const { data } = useListLayoutsQuery('Published');
+  // Unfiltered: walls and rules keep naming a layout that has since been reverted or archived.
+  const { data } = useListLayoutsQuery(undefined);
+  const layouts = [...(data?.chains ?? []), ...(data?.published ?? [])];
 
-  return (layoutIdentifier) =>
-    data?.published.find((layout) => layout.layoutIdentifier === layoutIdentifier)?.name ?? layoutIdentifier;
+  const ambiguousNames = ambiguousNamesOf(layouts);
+
+  return (layoutIdentifier) => {
+    const layout = layouts.find((candidate) => candidate.layoutIdentifier === layoutIdentifier);
+    return layout === undefined ? layoutIdentifier : fabLabel(layout, ambiguousNames);
+  };
 }

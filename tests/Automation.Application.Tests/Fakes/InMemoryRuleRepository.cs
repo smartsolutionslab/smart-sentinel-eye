@@ -1,5 +1,6 @@
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 
 namespace SmartSentinelEye.Automation.Application.Tests.Fakes;
@@ -36,6 +37,17 @@ public sealed class InMemoryRuleRepository : IRuleRepository
             : Option<RuleAggregate>.Some(found));
     }
 
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, RuleName name, CancellationToken cancellationToken)
+    {
+        var last = rules
+            .Where(rule => rule.Fab == fab && rule.Name == name && rule.State == RuleState.Archived)
+            .MaxBy(rule => rule.Version.Value);
+        return Task.FromResult(last is null
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(last.Version));
+    }
+
     public void Add(RuleAggregate rule)
     {
         Ensure.That(rule).IsNotNull();
@@ -44,6 +56,9 @@ public sealed class InMemoryRuleRepository : IRuleRepository
 
     public int SaveCallCount { get; private set; }
 
+    /// <summary>The request to abort once a save has been stored, as a caller who disconnects then does.</summary>
+    public CancellationTokenSource? DisconnectsDuringSave { get; set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCallCount++;
@@ -51,6 +66,9 @@ public sealed class InMemoryRuleRepository : IRuleRepository
         {
             rule.ClearPendingEvents();
         }
+        DisconnectsDuringSave?.Cancel();
+        cancellationToken.ThrowIfCancellationRequested();
+
         return Task.CompletedTask;
     }
 }

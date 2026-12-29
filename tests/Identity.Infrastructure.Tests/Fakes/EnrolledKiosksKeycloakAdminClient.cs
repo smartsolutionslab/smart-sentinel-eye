@@ -38,7 +38,7 @@ public sealed class EnrolledKiosksKeycloakAdminClient(params string[] kiosks) : 
     /// the same as it did before spec 132.
     /// </para>
     /// </summary>
-    public HashSet<string> AlreadyStripped { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> AlreadyStripped { get; } = [with(StringComparer.Ordinal)];
 
     public Task<IReadOnlyList<string>> GetEnrolledKioskClientIdsAsync(CancellationToken cancellationToken)
     {

@@ -1,0 +1,122 @@
+[
+  {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-27T20:49:55Z",
+    "databaseId": 52169523367,
+    "event": "push",
+    "headSha": "837a08c4f5f77a29f9c3290d8b216f35b73384da",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52169523367"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "failure",
+    "createdAt": "2026-12-27T19:49:39Z",
+    "databaseId": 52162318992,
+    "event": "push",
+    "headSha": "da1d41ab261c494517cc1cbe896a55e3694c20a9",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52162318992"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-27T17:15:03Z",
+    "databaseId": 52143467630,
+    "event": "push",
+    "headSha": "8660edb2106f4658b6ba4a34b2bea05e290cc94a",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52143467630"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-27T15:41:13Z",
+    "databaseId": 52131847980,
+    "event": "push",
+    "headSha": "069679174ba9816b31b6b61e98d81d1a159c5846",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52131847980"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-27T14:30:25Z",
+    "databaseId": 52123078437,
+    "event": "push",
+    "headSha": "4edb7a9e80cd8a0fe615c737b6b3fd8ab0cc60fe",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52123078437"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-27T14:30:13Z",
+    "databaseId": 52123050829,
+    "event": "push",
+    "headSha": "a2207fe6949b0d4d71de278725206fc52f0d2871",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52123050829"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-27T13:52:36Z",
+    "databaseId": 52118496079,
+    "event": "push",
+    "headSha": "71421f3b06a84f09678abc499db7f9901b5567f3",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52118496079"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-27T13:47:10Z",
+    "databaseId": 52117861625,
+    "event": "push",
+    "headSha": "14d9e00b7c0122efb82a76aa6ede7d58645afb46",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52117861625"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-27T12:59:01Z",
+    "databaseId": 52112093199,
+    "event": "push",
+    "headSha": "2fd34419153748d966656c6f78ff442ec691f4d3",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52112093199"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-27T12:55:36Z",
+    "databaseId": 52111710661,
+    "event": "push",
+    "headSha": "31ded4db94f8a8ff3a7bcdc8cce6b1e7e4efe2ac",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52111710661"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-27T10:29:11Z",
+    "databaseId": 52095044525,
+    "event": "push",
+    "headSha": "0321655cbe4a528eddbe7bc6d365ba0b58def628",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52095044525"
+  },
+  {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-27T08:53:59Z",
+    "databaseId": 52084268903,
+    "event": "schedule",
+    "headSha": "6c9b5ef79b3a78e91e6fe49058ab902408a142b9",
+    "status": "completed",
+    "url": "https://github.com/smartsolutionslab/smart-sentinel-eye/actions/runs/52084268903"
+  }
+]

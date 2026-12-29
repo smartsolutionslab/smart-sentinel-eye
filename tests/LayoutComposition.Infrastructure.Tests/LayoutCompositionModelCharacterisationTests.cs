@@ -77,11 +77,11 @@ public class LayoutCompositionModelCharacterisationTests
         "Tile -> table layout_revision_tiles (schema default), owned=True, key (revision_id, row, col)",
         "  camera_id [Camera]: uuid; CameraIdentifier; not null; converted to Guid",
         "  col [col]: integer; Int32; not null",
-        "  col_span [colSpan]: integer; Int32; not null; default 1; generated OnAdd",
+        "  col_span [colSpan]: integer; Int32; not null; default 1",
         "  overlay_id [OverlayValue]: uuid; OverlayIdentifier?; null; converted to Guid?",
         "  revision_id [revision_id]: uuid; LayoutRevisionIdentifier; not null; converted to Guid; shadow",
         "  row [row]: integer; Int32; not null",
-        "  row_span [rowSpan]: integer; Int32; not null; default 1; generated OnAdd",
+        "  row_span [rowSpan]: integer; Int32; not null; default 1",
         "  fk (revision_id) -> layout_revisions (revision_id), required, ownership, on delete Cascade",
         "  index ix_layout_revision_tiles_overlay_id (overlay_id)",
         "  check ck_layout_revision_tiles_span_at_least_one: row_span >= 1 AND col_span >= 1",
@@ -188,7 +188,7 @@ public class LayoutCompositionModelCharacterisationTests
         + $"on delete {foreignKey.DeleteBehavior}";
 
     private static string Describe(IIndex index) =>
-        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Select(property => property.GetColumnName()))})"
+        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Cast<IProperty>().Select(property => property.GetColumnName()))})"
         + (index.IsUnique ? " unique" : string.Empty)
         + (index.GetFilter() is { } filter ? $" where {filter}" : string.Empty);
 

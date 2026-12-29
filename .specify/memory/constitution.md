@@ -422,7 +422,7 @@ the authorization interfaces exist; the camera adapter seam still does not.
 
 ### Backend
 
-- **.NET 10**, ASP.NET Core, **.NET Aspire** (ADR-024).
+- **.NET 11**, ASP.NET Core, **.NET Aspire** (ADR-024).
 - **PostgreSQL** as default persistence (ADR-009). **TimescaleDB**
   (PostgreSQL extension) is permitted in time-series-shaped contexts;
   current use is AuditObservability per ADR-0101. **Azure Blob Storage**
@@ -687,9 +687,11 @@ contradicting tribal knowledge.
 
 ---
 
-**Version:** 1.15.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-26
+**Version:** 1.16.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-29
 
 **Amendment history.**
+1.16.0 — **the backend runs on .NET 11** (ADR-0209; 2026-12-29). The technology
+stack said .NET 10. No principle changes.
 1.15.0 — **the rule engine seam exists** (ADR-0178, issue 1970; 2026-12-26).
 §IX's *Rule engine* row stops recording `IRuleEngine` as absent: the live
 event path and the rule dry run both decide through it. ADR-020's engine tag on

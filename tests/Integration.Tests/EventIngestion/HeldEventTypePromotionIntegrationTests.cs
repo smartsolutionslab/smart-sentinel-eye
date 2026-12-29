@@ -330,7 +330,7 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
     private async Task SeedHeldRowAsync(string fab, string kind)
     {
         await using var database = await aspire.CreateEventIngestionDbContextAsync();
-        await database.Database.ExecuteSqlInterpolatedAsync($"""
+        await database.Database.ExecuteSqlAsync($"""
             INSERT INTO dead_letters (dead_letter_id, topic, fab, raw_payload, error, reason, kind, state, rejected_at, version)
             VALUES ({Guid.CreateVersion7()}, {$"event/{fab}/manual/promotion-race-probe"}, {fab}, {"{}"},
                     {"EVENT_TYPE_HELD: race probe"}, {"UnknownEventType"}, {kind}, {"Held"}, {DateTimeOffset.UtcNow}, 0)

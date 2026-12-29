@@ -38,7 +38,7 @@ public class AuditPayloadZoneDelimiterAdversarialTests
         var stored = AuditPayloadRedaction.Serialize(
             new CameraRegisteredV1(Guid.Empty, "n", address, At, Guid.Empty, Metadata()));
 
-        JsonDocument.Parse(stored).RootElement.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
+        JsonElement.Parse(stored).GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         stored.ShouldNotContain(secret, Case.Insensitive);
     }
 
@@ -52,7 +52,7 @@ public class AuditPayloadZoneDelimiterAdversarialTests
                 new CameraAddressChangedV1(Guid.Empty, "fab", previous, url, At, Guid.Empty, Metadata()));
 
             stored.ShouldNotContain(secret, Case.Insensitive);
-            JsonDocument.Parse(stored).RootElement.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
+            JsonElement.Parse(stored).GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         }
     }
 

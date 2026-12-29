@@ -146,6 +146,31 @@ public class WebhookIntegrationCommandHandlerTests
         repo.Integrations[0].IsRevoked.ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task Revoking_the_old_integration_does_not_revoke_the_one_registered_after_it()
+    {
+        InMemoryWebhookIntegrationRepository repo = new();
+        FakeClock clock = new(Now);
+        RegisterWebhookIntegrationCommandHandler register = new(
+            repo, clock, NullLogger<RegisterWebhookIntegrationCommandHandler>.Instance);
+        RevokeWebhookIntegrationCommandHandler revoke = new(
+            repo, clock, NullLogger<RevokeWebhookIntegrationCommandHandler>.Instance);
+        var name = WebhookIntegrationName.From("qa");
+        RegisterWebhookIntegrationCommand registerCommand = new(
+            name, Munich, Kind.From("QaResult"), new OperatorIdentifier(Guid.CreateVersion7()));
+        await register.HandleAsync(registerCommand, CancellationToken.None);
+        int seen = repo.Integrations[^1].Version;
+        RevokeWebhookIntegrationCommand revokeCommand = new([Munich], name, seen);
+        (await revoke.HandleAsync(revokeCommand, CancellationToken.None)).IsSuccess.ShouldBeTrue();
+        await register.HandleAsync(registerCommand, CancellationToken.None);
+
+        var result = await revoke.HandleAsync(revokeCommand, CancellationToken.None);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("WEBHOOK_INTEGRATION_STALE");
+        repo.Integrations[^1].IsRevoked.ShouldBeFalse();
+    }
+
     /// <summary>
     /// #1545 — and reported as not-found rather than forbidden, so the answer
     /// cannot be used to discover another plant's integration names.

@@ -33,7 +33,10 @@ function groupRowKey(group: HeldEventTypeGroup): string {
  */
 export function HeldEventTypesPage() {
   const headingRef = useRef<ComponentRef<'h1'>>(null);
-  const { data, isLoading, isFetching, error, refetch } = useListHeldEventTypesQuery(undefined);
+  const { data, isLoading, isFetching, error, refetch } = useListHeldEventTypesQuery(undefined, {
+    // Devices add to this list, so an answer kept from the last visit is not good enough.
+    refetchOnMountOrArgChange: true,
+  });
   const { user } = useAuth();
   const [promoteEventType, { error: promoteError }] = usePromoteEventTypeMutation();
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
@@ -158,7 +161,7 @@ export function HeldEventTypesPage() {
         message="Could not load held event types."
         onRetry={() => refetch()}
       />
-      {error === undefined && (
+      {(error === undefined || data !== undefined) && (
         <>
           {promoteFault !== null && <FaultNotice>{promoteFault}</FaultNotice>}
           {promoteConflict && (

@@ -145,10 +145,8 @@ public sealed class TimescaleAuditChunkInventory(
         }
     }
 
-    // EF wraps an error it considers transient, and a lock timeout is one.
     private static bool IsLockTimeout(Exception exception) =>
-        (exception as PostgresException ?? exception.InnerException as PostgresException)
-            ?.SqlState == PostgresErrorCodes.LockNotAvailable;
+        exception is PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable };
 
     /// <summary>
     /// Stable Guid derived from the Timescale chunk name so the

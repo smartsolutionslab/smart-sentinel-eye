@@ -82,7 +82,7 @@ public sealed class CreateRuleBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(SetVariableRowA);
         JsonSerializer.Serialize(new CreateRuleBodyBuilder().Build(), JsonSerializerOptions.Web).ShouldBe(SetVariableRowA);
-        WirePin.AssertEquivalent(JsonDocument.Parse(SetVariableRowA).RootElement, rowB, WireRulesReader.Read(WireFile));
+        WirePin.AssertEquivalent(JsonElement.Parse(SetVariableRowA), rowB, WireRulesReader.Read(WireFile));
     }
 
     [Fact]

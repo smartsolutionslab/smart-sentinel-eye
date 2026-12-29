@@ -50,7 +50,7 @@ public class RuleEvaluatorTests
     }
 
     private static EvaluationContext Context(string json) =>
-        new(JsonDocument.Parse(json).RootElement);
+        new(JsonElement.Parse(json));
 
     [Fact]
     public void Single_matching_rule_yields_one_SetVariableValue_effect()

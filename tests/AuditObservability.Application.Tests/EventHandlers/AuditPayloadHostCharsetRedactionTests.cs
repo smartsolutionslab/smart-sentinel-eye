@@ -44,7 +44,7 @@ public class AuditPayloadHostCharsetRedactionTests
         await Build(repo).Handle(message, default);
 
         var raw = repo.Committed[0].Payload.Content.Value;
-        JsonDocument.Parse(raw).RootElement.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
+        JsonElement.Parse(raw).GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         raw.ShouldNotContain(Marker, Case.Insensitive);
         repo.Committed[0].ToAuditRowDto().Payload.ShouldNotContain(Marker, Case.Insensitive);
     }
@@ -65,7 +65,7 @@ public class AuditPayloadHostCharsetRedactionTests
         await Build(repo).Handle(message, default);
 
         var raw = repo.Committed[0].Payload.Content.Value;
-        var json = JsonDocument.Parse(raw).RootElement;
+        var json = JsonElement.Parse(raw);
         json.GetProperty("PreviousUrl").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         raw.ShouldNotContain(Marker, Case.Insensitive);
@@ -88,7 +88,7 @@ public class AuditPayloadHostCharsetRedactionTests
         await Build(repo).Handle(message, default);
 
         var raw = repo.Committed[0].Payload.Content.Value;
-        var json = JsonDocument.Parse(raw).RootElement;
+        var json = JsonElement.Parse(raw);
         json.GetProperty("PreviousUrl").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
         json.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);

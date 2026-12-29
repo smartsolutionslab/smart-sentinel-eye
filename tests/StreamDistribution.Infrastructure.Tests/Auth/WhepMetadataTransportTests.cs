@@ -59,7 +59,7 @@ public sealed class WhepMetadataTransportTests
         using var provider = WhepOptionsProvider(environmentName, authority: "http://keycloak.invalid");
 
         var exception = Should.Throw<Exception>(
-            () => provider.GetRequiredService<IStartupValidator>().Validate());
+            () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
 
         exception.Message.ShouldContain(
             "https",
@@ -77,7 +77,7 @@ public sealed class WhepMetadataTransportTests
         using var provider = WhepOptionsProvider(environmentName, authority: "not a uri at all");
 
         Should.Throw<Exception>(
-            () => provider.GetRequiredService<IStartupValidator>().Validate(),
+            () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken),
             $"a malformed authority is not an https authority either, and outside Development "
             + $"('{environmentName}' here) startup must refuse rather than defer the discovery to "
             + "whatever garbled address results (spec 340 R7/FR-005).");
@@ -107,7 +107,7 @@ public sealed class WhepMetadataTransportTests
             Environments.Development, authority: "http://keycloak.invalid");
 
         Should.NotThrow(
-            () => provider.GetRequiredService<IStartupValidator>().Validate(),
+            () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken),
             "Development stays permissive — this must pass both before the fix (vacuously, no "
             + "validator registered yet) and after it, unmodified (spec 340 FR-007, G3).");
     }

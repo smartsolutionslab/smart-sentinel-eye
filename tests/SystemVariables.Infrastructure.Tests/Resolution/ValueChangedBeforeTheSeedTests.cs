@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using SmartSentinelEye.SystemVariables.Application.EventHandlers;
 using SmartSentinelEye.SystemVariables.Application.Resolution;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
@@ -205,6 +206,10 @@ public class ValueChangedBeforeTheSeedTests
 
         public Task<bool> ExistsIncludingArchivedAsync(
             FabIdentifier fab, VariableName name, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+            FabIdentifier fab, VariableName name, CancellationToken cancellationToken) =>
+            Task.FromResult(Option<AggregateVersion>.None);
 
         public void Add(Variable variable)
         {

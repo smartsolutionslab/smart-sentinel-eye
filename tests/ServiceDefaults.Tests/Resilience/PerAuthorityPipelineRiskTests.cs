@@ -194,7 +194,7 @@ public class PerAuthorityPipelineRiskTests
         {
             // A failed assertion leaves the call pending; disposing the provider before it settles never returns.
             await abandon.CancelAsync();
-            await Task.WhenAny(call, Task.Delay(HangGuard));
+            await Task.WhenAny(call, Task.Delay(HangGuard, TestContext.Current.CancellationToken));
         }
     }
 

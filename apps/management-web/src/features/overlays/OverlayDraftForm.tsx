@@ -10,6 +10,7 @@ import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
 import { ChainRecoveryNotice } from '@smart-sentinel-eye/shared/ui/composites/ChainRecoveryNotice';
 import { FormField } from '@smart-sentinel-eye/shared/ui/composites/FormField';
 import { OverlayEditor, type OverlayEditorValue } from '@smart-sentinel-eye/shared/ui/composites/OverlayEditor';
+import { useBackdropCapture } from '@smart-sentinel-eye/shared/ui/composites/useBackdropCapture';
 import { useAuth } from 'react-oidc-context';
 import { OverlayLayerList } from '@smart-sentinel-eye/shared/ui/composites/OverlayLayerList';
 import { layerName } from '@smart-sentinel-eye/shared/ui/composites/overlayLayers';
@@ -138,7 +139,7 @@ export function OverlayDraftForm({
     selectedIndex,
     selectedId,
     editorKey,
-    setChosenId,
+    chooseElement,
     selectFirstInvalidElement,
     addElement,
     moveElement,
@@ -147,7 +148,7 @@ export function OverlayDraftForm({
   const { refused, fieldRefused, onRefusedChange, showRefusedField } = useRefusedElements(
     fields,
     selectedId,
-    setChosenId,
+    chooseElement,
   );
   const selectedElement = elements[selectedIndex];
   const selectedIsText = selectedElement?.kind === 'Text';
@@ -155,6 +156,8 @@ export function OverlayDraftForm({
   const { resolvedPreview, isResolving, resolveFailed } = useResolvedPreview(selectedElement);
 
   const cameras = useCameraChoices();
+  // Above the keyed editor, which is remounted for each selected layer.
+  const backdropCapture = useBackdropCapture(backdropCameraIdentifier ?? '');
 
   const opening = useOpening(true);
   const onSubmit = handleSubmit(async (input) => {
@@ -244,6 +247,7 @@ export function OverlayDraftForm({
                 canvasHeightPx={canvasHeightPx}
                 getToken={getToken}
                 initialCamera={backdropCameraIdentifier}
+                backdropCapture={backdropCapture}
                 resolvedPreview={resolvedPreview}
                 isResolving={isResolving}
                 resolveFailed={resolveFailed}
@@ -266,7 +270,7 @@ export function OverlayDraftForm({
           elements={elements}
           rowIds={fields.map((field) => field.id)}
           selectedId={selectedId}
-          onSelect={setChosenId}
+          onSelect={chooseElement}
           onMove={moveElement}
           onRemove={removeElement}
           onAdd={addElement}

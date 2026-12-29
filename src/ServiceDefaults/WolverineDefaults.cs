@@ -101,6 +101,12 @@ public static class WolverineDefaults
 
             opts.UseEntityFrameworkCoreTransactions();
             opts.Policies.AutoApplyTransactions();
+            if (durableInboxMessageTypes is not null)
+            {
+                opts.Policies.AddMiddleware(
+                    typeof(DurableInboxConnection<TDbContext>),
+                    chain => durableInboxMessageTypes.Contains(chain.MessageType));
+            }
 
             // A context may handle an event it also publishes. Left alone, Wolverine
             // routes such a type to the in-process queue only, so no other context

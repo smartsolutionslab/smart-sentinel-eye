@@ -157,6 +157,22 @@ public sealed class RuleLifecycleIntegrationTests(AspireFixture aspire) : IAsync
         (await ReadAsync(rules, name)).GetProperty("state").GetString().ShouldBe("Active");
     }
 
+    [Fact]
+    public async Task Publishing_with_the_version_of_an_archived_rule_leaves_the_one_created_after_it_a_draft()
+    {
+        using var rules = await aspire.CreateAdminClientAsync("automation");
+        var name = UniqueName();
+        (await CreateAsync(rules, name)).EnsureSuccessStatusCode();
+        var seen = await RuleRequests.VersionAsync(rules, name);
+        (await rules.SendAsync(RuleRequests.Conditional(name, "archive", seen))).EnsureSuccessStatusCode();
+        (await CreateAsync(rules, name)).EnsureSuccessStatusCode();
+
+        var refused = await rules.SendAsync(RuleRequests.Conditional(name, "publish", seen));
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await DiagnoseAsync(refused));
+        (await ReadAsync(rules, name)).GetProperty("state").GetString().ShouldBe("Draft");
+    }
+
     // #2200: PublishRuleCommandHandler's now-deleted catch around rule.Publish's
     // domain exception could never be reached — GetByNameAsync already excludes
     // Archived rows, so the lookup answers not-found first (FR-002; the name is

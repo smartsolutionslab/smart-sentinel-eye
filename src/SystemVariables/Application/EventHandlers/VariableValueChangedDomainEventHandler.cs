@@ -115,7 +115,7 @@ public sealed class VariableValueChangedDomainEventHandler(
         VariableValueChangedDomainEvent changed,
         CancellationToken cancellationToken)
     {
-        Dictionary<string, VariableSnapshotEntry> snapshot = new(StringComparer.Ordinal);
+        Dictionary<string, VariableSnapshotEntry> snapshot = [with(StringComparer.Ordinal)];
 
         foreach (var name in labelTexts.SelectMany(PlaceholderParser.ExtractNames).Distinct(StringComparer.Ordinal))
         {

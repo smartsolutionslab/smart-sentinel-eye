@@ -31,9 +31,6 @@ public class UrlRedactionEmptyPortCharacterisationTests
         { "rtsp://[fe80::1%25eth0]:/s", "rtsp://[fe80::1]" },
         { "rtsp://@[::1]:/x", "rtsp://[::1]" },
         { "rtsp://[::ffff:10.0.0.1]:/s", "rtsp://[::ffff:10.0.0.1]" },
-        { "rtsp://[fe80::1/64]:/x", "rtsp://[fe80::1]" },
-        { "rtsp://[fe80::1/64%25eth0]:/x", "rtsp://[fe80::1]" },
-        { "rtsp://[1:2:3:4:5:6:7::/64]:/s", "rtsp://[1:2:3:4:5:6:7:0]" },
     };
 
     [Theory]
@@ -41,6 +38,16 @@ public class UrlRedactionEmptyPortCharacterisationTests
     public void An_address_with_a_colon_and_no_port_still_renders_its_origin_without_a_port(string url, string expected)
     {
         UrlRedaction.ToOrigin(url).ShouldBe(expected);
+    }
+
+    // .NET 11's parser refuses these, so no origin is read from them: withheld rather than guessed.
+    [Theory]
+    [InlineData("rtsp://[fe80::1/64]:/x")]
+    [InlineData("rtsp://[fe80::1/64%25eth0]:/x")]
+    [InlineData("rtsp://[1:2:3:4:5:6:7::/64]:/s")]
+    public void An_address_the_runtime_parser_no_longer_reads_is_withheld(string url)
+    {
+        UrlRedaction.ToOrigin(url).ShouldBe(UrlRedaction.Unparseable);
     }
 
     [Fact]
@@ -54,6 +61,6 @@ public class UrlRedactionEmptyPortCharacterisationTests
     [Fact]
     public void The_set_holds_exactly_the_rows_the_spec_lists()
     {
-        AsciiRows.Count.ShouldBe(23);
+        AsciiRows.Count.ShouldBe(20);
     }
 }

@@ -7,19 +7,21 @@ import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const PREFIX = 'Commits since the last green full run: ';
-const FULL_EVENTS = ['push', 'schedule', 'workflow_dispatch'];
+export const FULL_EVENTS = ['push', 'schedule', 'workflow_dispatch'];
 const short = (sha) => String(sha).slice(0, 7);
 
-export function commitRangeLine({ runs, headSha }) {
+export function commitRange({ runs, headSha }) {
   try {
     const baseline = (Array.isArray(runs) ? runs : [])
       .filter((run) => run?.conclusion === 'success' && FULL_EVENTS.includes(run.event) && run.headSha && run.headSha !== headSha)
       .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))[0];
-    return baseline && headSha ? `${PREFIX}${short(baseline.headSha)}..${short(headSha)}` : `${PREFIX}unknown`;
+    return baseline && headSha ? `${short(baseline.headSha)}..${short(headSha)}` : 'unknown';
   } catch {
-    return `${PREFIX}unknown`;
+    return 'unknown';
   }
 }
+
+export const commitRangeLine = (input) => `${PREFIX}${commitRange(input)}`;
 
 function lookupRuns() {
   const branch = process.env.GITHUB_REF_NAME;

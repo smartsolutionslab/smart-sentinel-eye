@@ -78,7 +78,7 @@ public sealed class AggregateVersionInterceptor : SaveChangesInterceptor
 
     private static bool RequiresBump(DbContext context, EntityEntry root)
     {
-        // Added roots start at version 0 and have no prior row to guard.
+        // Added roots have no prior row to guard.
         // Deleted roots are removed outright; EF still applies the token to
         // the DELETE using the original value.
         if (root.State is EntityState.Added or EntityState.Deleted or EntityState.Detached)

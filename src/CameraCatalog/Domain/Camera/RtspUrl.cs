@@ -67,7 +67,7 @@ public sealed record RtspUrl : StringValueObject
         EnsureStoredInvariants(value)
             .Satisfies(HasNoUserInfo, "must not contain a user:password@ segment")
             .Satisfies(url => !UrlAuthority.AtSignFollowsTheAuthority(url), AtSignAfterAuthorityMessage)
-            .Satisfies(url => UrlAuthority.TryReadHost(url, out _), UnreadableHostMessage)
+            .Satisfies(url => !UrlAuthority.ColonLeftBeforeThePrefixLength(url), UnreadableHostMessage)
             .Satisfies(HasHost, EmptyHostMessage)
             .Satisfies(url => !UrlAuthority.TextFollowsTheClosingBracket(url), TextAfterBracketMessage)
             .Satisfies(url => !UrlAuthority.SlashInsideTheBracketsFollowsNoAddress(url), SlashInBracketsMessage)
@@ -76,7 +76,9 @@ public sealed record RtspUrl : StringValueObject
             .Satisfies(url => !UrlAuthority.NonPrintableCharacterInsideTheZone(url), NonPrintableZoneMessage)
             .Satisfies(HostIsNotPunctuationOnly, PunctuationOnlyHostMessage)
             .Satisfies(url => !UrlAuthority.WrittenPortIsEmpty(url), EmptyPortMessage)
-            .Satisfies(url => !UrlAuthority.NonAsciiCharacterInsideThePlainHost(url), NonAsciiHostMessage);
+            .Satisfies(url => !UrlAuthority.NonAsciiCharacterInsideThePlainHost(url), NonAsciiHostMessage)
+            // Last: an address the parser refuses keeps the message of the text rule it breaks.
+            .Satisfies(url => UrlAuthority.TryReadHost(url, out _), UnreadableHostMessage);
         return new RtspUrl(value);
     }
 
@@ -96,11 +98,10 @@ public sealed record RtspUrl : StringValueObject
             .StartsWith(RequiredScheme, StringComparison.OrdinalIgnoreCase);
 
     private static bool HasHost(string url) =>
-        UrlAuthority.TryReadHost(url, out var host) && !UrlAuthority.IsBlankHost(host);
+        !UrlAuthority.TryReadHost(url, out var host) || !UrlAuthority.IsBlankHost(host);
 
     private static bool HostIsNotPunctuationOnly(string url) =>
-        UrlAuthority.TryReadHost(url, out var host) && !UrlAuthority.IsPunctuationOnlyHost(host);
+        !UrlAuthority.TryReadHost(url, out var host) || !UrlAuthority.IsPunctuationOnlyHost(host);
 
-    private static bool HasNoUserInfo(string url) =>
-        UrlAuthority.TryReadUserInfo(url, out var userInfo) && userInfo.Length == 0;
+    private static bool HasNoUserInfo(string url) => !UrlAuthority.CarriesUserInfo(url);
 }

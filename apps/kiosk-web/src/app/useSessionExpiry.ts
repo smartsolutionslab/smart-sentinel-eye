@@ -174,10 +174,12 @@ const createSessionRunner = (initial: AuthContextProps, publish: (state: Session
       listening = true;
       const removeRenewError = events.addSilentRenewError((cause: unknown) => send({ type: 'renew-error', cause }));
       const removeExpired = events.addAccessTokenExpired(() => send({ type: 'token-expired' }));
+      const removeUserLoaded = events.addUserLoaded(() => send({ type: 'grant-loaded' }));
       send({ type: 'started' });
       return () => {
         removeRenewError();
         removeExpired();
+        removeUserLoaded();
         listening = false;
         window.clearTimeout(ladderTimer);
       };

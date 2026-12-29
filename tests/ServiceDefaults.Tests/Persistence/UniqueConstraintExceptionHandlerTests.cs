@@ -70,7 +70,7 @@ public class UniqueConstraintExceptionHandlerTests
         handled.ShouldBeTrue();
         context.Response.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
 
-        var problem = JsonDocument.Parse(await BodyOfAsync(context)).RootElement;
+        var problem = JsonElement.Parse(await BodyOfAsync(context));
         problem.GetProperty("title").GetString().ShouldBe("RESOURCE_ALREADY_EXISTS");
         problem.GetProperty("status").GetInt32().ShouldBe(409);
     }
@@ -183,8 +183,7 @@ public class UniqueConstraintExceptionHandlerTests
         await new UniqueConstraintExceptionHandler()
             .TryHandleAsync(context, WrappedUniqueViolation(), CancellationToken.None);
 
-        var detail = JsonDocument.Parse(await BodyOfAsync(context))
-            .RootElement.GetProperty("detail").GetString()!;
+        var detail = JsonElement.Parse(await BodyOfAsync(context)).GetProperty("detail").GetString()!;
 
         detail.ShouldContain("already exists", Case.Insensitive);
         detail.ShouldContain("different", Case.Insensitive);

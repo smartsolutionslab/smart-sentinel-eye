@@ -299,6 +299,33 @@ describe('OverlayDraftForm layers - edit', () => {
   });
 });
 
+describe('OverlayDraftForm layers - choosing the element already shown', () => {
+  it('Keeps the undo history and the focus when a refused save names it', async () => {
+    const user = userEvent.setup();
+    renderForm(target([text('A')]));
+    const field = screen.getByTestId('overlay-editor-text');
+    await user.clear(field);
+
+    await user.type(field, '{Enter}');
+
+    expect(await screen.findByText(/text is required/i)).toBeInTheDocument();
+    expect(field).toBeInTheDocument();
+    expect(field).toHaveFocus();
+    await user.click(screen.getByTestId('overlay-editor-undo'));
+    expect(screen.getByTestId('overlay-editor-text')).toHaveValue('A');
+  });
+
+  it('Keeps the undo history when its own layer button is pressed', async () => {
+    const user = userEvent.setup();
+    renderForm(target([text('A'), text('B', { y: 0.5 })]));
+    await user.type(screen.getByTestId('overlay-editor-text'), 'x');
+
+    await user.click(layerChip('Ax'));
+
+    expect(screen.getByTestId('overlay-editor-undo')).toHaveAttribute('aria-disabled', 'false');
+  });
+});
+
 describe('OverlayDraftForm layers - overlap warning', () => {
   it('Warns once, naming both labels, for two overlapping Text elements, and never blocks Save', () => {
     renderForm(target([text('A', { x: 0.1, y: 0.1, width: 0.3, height: 0.1 }), text('B', { x: 0.2, y: 0.15 })]));

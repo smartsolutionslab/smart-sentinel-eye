@@ -18,6 +18,7 @@ public class ClientRegisteredDomainEventHandlerTests
     public async Task Device_registration_publishes_DeviceRegisteredV1_with_split_devicetype_deviceid()
     {
         FakeEventBus bus = new();
+        var registeredBy = OperatorIdentifier.From(Guid.CreateVersion7());
         ClientRegisteredDomainEventHandler handler = new(
             bus, NullLogger<ClientRegisteredDomainEventHandler>.Instance);
 
@@ -28,7 +29,7 @@ public class ClientRegisteredDomainEventHandlerTests
                 ClientKind.Device,
                 FabIdentifier.From("munich"),
                 Now,
-                OperatorIdentifier.From(Guid.CreateVersion7())),
+                registeredBy),
             CancellationToken.None);
 
         var v1 = bus.Published
@@ -36,12 +37,14 @@ public class ClientRegisteredDomainEventHandlerTests
         v1.DeviceType.ShouldBe("plc");
         v1.DeviceIdentifier.ShouldBe("station-4");
         v1.Fab.ShouldBe("munich");
+        v1.Metadata.Actor.ShouldBe(registeredBy.Value);
     }
 
     [Fact]
     public async Task Kiosk_registration_publishes_KioskEnrolledV1()
     {
         FakeEventBus bus = new();
+        var registeredBy = OperatorIdentifier.From(Guid.CreateVersion7());
         ClientRegisteredDomainEventHandler handler = new(
             bus, NullLogger<ClientRegisteredDomainEventHandler>.Instance);
 
@@ -52,13 +55,14 @@ public class ClientRegisteredDomainEventHandlerTests
                 ClientKind.Kiosk,
                 FabIdentifier.From("munich"),
                 Now,
-                OperatorIdentifier.From(Guid.CreateVersion7())),
+                registeredBy),
             CancellationToken.None);
 
         var v1 = bus.Published
             .OfType<KioskEnrolledV1>().ShouldHaveSingleItem();
         v1.ClientId.ShouldBe("kiosk-3");
         v1.Fab.ShouldBe("munich");
+        v1.Metadata.Actor.ShouldBe(registeredBy.Value);
     }
 
     [Fact]

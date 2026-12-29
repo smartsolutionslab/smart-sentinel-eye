@@ -1,4 +1,4 @@
-import { type ComponentRef, useMemo, useState, type FormEvent, useRef } from 'react';
+import { type ComponentRef, useMemo, useState, type FormEvent, useRef, useEffect } from 'react';
 import {
   auditApi,
   useSearchAuditQuery,
@@ -20,7 +20,7 @@ interface FilterDraft {
   fabId: string;
   eventKind: string;
   resourceKind: string;
-  actorUsername: string;
+  actor: string;
   since: string;
   until: string;
 }
@@ -29,12 +29,12 @@ const EMPTY_DRAFT: FilterDraft = {
   fabId: '',
   eventKind: '',
   resourceKind: '',
-  actorUsername: '',
+  actor: '',
   since: '',
   until: '',
 };
 
-const TEXT_FIELDS = ['fabId', 'eventKind', 'resourceKind', 'actorUsername'] as const;
+const TEXT_FIELDS = ['fabId', 'eventKind', 'resourceKind'] as const;
 
 /**
  * A `datetime-local` input reports a bare wall clock (`2026-09-17T08:00`) with
@@ -52,8 +52,16 @@ function toInstant(wallClock: string): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
+const IDENTIFIER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The Actor column shows an identifier where the row has no username, so both must be searchable. */
+function toActorFilter(text: string): Pick<SearchAuditInput, 'actor' | 'actorUsername'> {
+  if (text === '') return {};
+  return IDENTIFIER.test(text) ? { actor: text } : { actorUsername: text };
+}
+
 function toQuery(draft: FilterDraft): SearchAuditInput {
-  const query: SearchAuditInput = { pageSize: PAGE_SIZE };
+  const query: SearchAuditInput = { pageSize: PAGE_SIZE, ...toActorFilter(draft.actor.trim()) };
   for (const field of TEXT_FIELDS) {
     const text = draft[field].trim();
     if (text !== '') query[field] = text;
@@ -83,6 +91,16 @@ export function AuditPage() {
   const [draft, setDraft] = useState<FilterDraft>(EMPTY_DRAFT);
   const [applied, setApplied] = useState<SearchAuditInput>({ pageSize: PAGE_SIZE });
   const [selected, setSelected] = useState<AuditRow | null>(null);
+  const detailsRef = useRef<ComponentRef<'h2'>>(null);
+  const openerRef = useRef<HTMLElement>(null);
+
+  // The details open below the whole table, which can be out of sight of the button that opened them.
+  useEffect(() => detailsRef.current?.focus(), [selected]);
+
+  const closeDetails = () => {
+    setSelected(null);
+    (openerRef.current?.isConnected === true ? openerRef : headingRef).current?.focus();
+  };
 
   // Spec 317 (#2751): strikes need a refresh, and a passive tab otherwise
   // never refetches on its own.
@@ -161,7 +179,15 @@ export function AuditPage() {
         id: 'details',
         header: '',
         cell: (row) => (
-          <Button variant="ghost" onClick={() => setSelected(row)}>
+          <Button
+            variant="ghost"
+            onClick={(event) => {
+              openerRef.current = event.currentTarget;
+              setSelected(row);
+              // For the row that is already shown, nothing changes that the effect could follow.
+              detailsRef.current?.focus();
+            }}
+          >
             View
           </Button>
         ),
@@ -199,12 +225,7 @@ export function AuditPage() {
           />
         </FormField>
         <FormField label="Actor" htmlFor="audit-actor">
-          <Input
-            id="audit-actor"
-            placeholder="username"
-            value={draft.actorUsername}
-            onChange={setField('actorUsername')}
-          />
+          <Input id="audit-actor" placeholder="user id or username" value={draft.actor} onChange={setField('actor')} />
         </FormField>
         <FormField label="Since (your local time)" htmlFor="audit-since">
           <Input id="audit-since" type="datetime-local" value={draft.since} onChange={setField('since')} />
@@ -268,10 +289,10 @@ export function AuditPage() {
       {selected !== null && (
         <aside className="mt-4 rounded-md border border-fg-muted/30 bg-bg-elevated p-4">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-medium">
+            <h2 ref={detailsRef} tabIndex={-1} className="text-sm font-medium focus:outline-none">
               {selected.eventKind} — {new Date(selected.occurredAt).toLocaleString()}
             </h2>
-            <Button variant="ghost" onClick={() => setSelected(null)}>
+            <Button variant="ghost" onClick={closeDetails}>
               Close
             </Button>
           </div>

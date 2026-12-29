@@ -328,7 +328,7 @@ public class DockerfileUpstreamPinTests
     [Fact]
     public void A_hard_coded_version_in_a_download_url_is_rejected()
     {
-        HashSet<string> declared = new(StringComparer.Ordinal) { "MOSQUITTO_VERSION" };
+        HashSet<string> declared = [with(StringComparer.Ordinal), "MOSQUITTO_VERSION"];
 
         UrlNamesVersionOnlyThroughBuildArg(
             ThisRepositoryReleases + "vendor-mosquitto-2.0.18/mosquitto-${MOSQUITTO_VERSION}.tar.gz",
@@ -583,7 +583,7 @@ public class DockerfileUpstreamPinTests
 
         foreach (var file in DockerfileFiles())
         {
-            HashSet<string> declaredStages = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> declaredStages = [with(StringComparer.OrdinalIgnoreCase)];
 
             foreach (var instruction in LogicalInstructions(file))
             {

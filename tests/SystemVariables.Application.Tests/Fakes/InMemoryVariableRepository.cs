@@ -1,4 +1,5 @@
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
 
 namespace SmartSentinelEye.SystemVariables.Application.Tests.Fakes;
@@ -34,6 +35,17 @@ public sealed class InMemoryVariableRepository : IVariableRepository
         Ensure.That(name).IsNotNull();
         var exists = variables.Any(variable => variable.Fab == fab && variable.Name == name);
         return Task.FromResult(exists);
+    }
+
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, VariableName name, CancellationToken cancellationToken)
+    {
+        var last = variables
+            .Where(variable => variable.Fab == fab && variable.Name == name && variable.State == VariableState.Archived)
+            .MaxBy(variable => variable.Version.Value);
+        return Task.FromResult(last is null
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(last.Version));
     }
 
     public void Add(Variable variable)

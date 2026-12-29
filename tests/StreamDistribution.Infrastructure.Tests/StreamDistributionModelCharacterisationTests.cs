@@ -156,7 +156,7 @@ public class StreamDistributionModelCharacterisationTests
         + $"on delete {foreignKey.DeleteBehavior}";
 
     private static string Describe(IIndex index) =>
-        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Select(property => property.GetColumnName()))})"
+        $"  index {index.GetDatabaseName()} ({Join(index.Properties.Cast<IProperty>().Select(property => property.GetColumnName()))})"
         + (index.IsUnique ? " unique" : string.Empty)
         + (index.GetFilter() is { } filter ? $" where {filter}" : string.Empty);
 
@@ -229,7 +229,7 @@ public class StreamDistributionModelCharacterisationTests
             .Where(entityType => entityType.GetTableName() == "streams")
             .SelectMany(entityType => entityType.GetDeclaredIndexes())
             .Select(index =>
-                $"{index.GetDatabaseName()} ({Join(index.Properties.Select(property => property.GetColumnName()))})"
+                $"{index.GetDatabaseName()} ({Join(index.Properties.Cast<IProperty>().Select(property => property.GetColumnName()))})"
                 + (index.IsUnique ? " unique" : string.Empty)
                 + (index.GetFilter() is { } filter ? $" where {filter}" : string.Empty))
             .OrderBy(line => line, StringComparer.Ordinal)];

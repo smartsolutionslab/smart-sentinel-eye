@@ -85,7 +85,7 @@ public class MediaMtxSourceRepairIntervalValidationTests
 
         await sweep.StartAsync(CancellationToken.None);
         lifetime.FireApplicationStarted();
-        await Task.WhenAny(sweep.ExecuteTask!, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        await Task.WhenAny(sweep.ExecuteTask!, Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken));
         var faulted = sweep.ExecuteTask!.IsFaulted;
         await sweep.StopAsync(CancellationToken.None);
 

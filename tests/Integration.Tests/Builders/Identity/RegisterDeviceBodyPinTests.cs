@@ -38,7 +38,7 @@ public sealed class RegisterDeviceBodyPinTests
 
         JsonSerializer.Serialize(rowB, JsonSerializerOptions.Web).ShouldBe(RowA);
         WirePin.AssertEquivalent(
-            JsonDocument.Parse(RowA).RootElement,
+            JsonElement.Parse(RowA),
             rowB,
             WireRulesReader.Read("Identity/RegisterDeviceBody.wire.json"));
     }

@@ -1,4 +1,5 @@
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
+import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
@@ -23,6 +24,7 @@ export function WallsPage() {
   const nameFor = useLayoutName();
 
   const walls = data ?? [];
+  const ambiguousNames = ambiguousNamesOf(walls);
 
   return (
     <section className="p-6">
@@ -52,7 +54,7 @@ export function WallsPage() {
               className="flex w-full flex-col items-start gap-1 text-left"
               onClick={() => navigate(`/walls/${wall.wallIdentifier}`)}
             >
-              <h2 className="text-lg font-medium">{wall.name}</h2>
+              <h2 className="text-lg font-medium">{fabLabel(wall, ambiguousNames)}</h2>
               <p className="text-xs text-fg-muted">Showing: {nameFor(wall.showing)}</p>
             </button>
           </li>

@@ -198,6 +198,6 @@ public class WallDisplayAccountTests
 
         // The file carries a byte-order mark, which the JSON reader rejects.
         var text = File.ReadAllText(path).TrimStart('﻿');
-        return JsonDocument.Parse(text).RootElement;
+        return JsonElement.Parse(text);
     }
 }

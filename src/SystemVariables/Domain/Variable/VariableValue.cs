@@ -97,7 +97,7 @@ public abstract record VariableValue : IValueObject
     public string Render(BooleanLabels booleanLabels) => this switch
     {
         StringValue stringValue => stringValue.Value,
-        NumberValue numberValue => numberValue.Value.ToString(CultureInfo.InvariantCulture),
+        NumberValue numberValue => numberValue.ToDisplayString(),
         BooleanValue booleanValue => booleanValue.Value ? booleanLabels.TruthyLabel : booleanLabels.FalsyLabel,
         Unset => throw new InvalidOperationException(
             "Unset cannot be rendered; resolver must check state first."),
@@ -112,7 +112,25 @@ public abstract record VariableValue : IValueObject
 
     public sealed record StringValue(string Value) : VariableValue;
 
-    public sealed record NumberValue(double Value) : VariableValue;
+    public sealed record NumberValue(double Value) : VariableValue
+    {
+        /// <summary>The number as it was entered, for people to read: 0.00005, not 5E-05.</summary>
+        public string ToDisplayString()
+        {
+            var shortest = Value.ToString(CultureInfo.InvariantCulture);
+            if (!shortest.Contains('E', StringComparison.Ordinal)
+                || !decimal.TryParse(shortest, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
+            {
+                return shortest;
+            }
+
+            // A decimal holds 28 digits, so an extreme number would change its value here.
+            var plain = exact.ToString(CultureInfo.InvariantCulture);
+            var readBack = double.Parse(plain, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+
+            return readBack == shortest ? plain : shortest;
+        }
+    }
 
     public sealed record BooleanValue(bool Value) : VariableValue;
 }

@@ -229,7 +229,7 @@ public class RuntimeClientSubjectIntegrationTests(AspireFixture aspire)
     {
         var payload = token.Split('.')[1].Replace('-', '+').Replace('_', '/');
         payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
-        return JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload))).RootElement.Clone();
+        return JsonElement.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
     }
 
     private static string Tamper(string token)

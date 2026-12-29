@@ -79,7 +79,7 @@ public class AuditPayloadRedactionPostFixAdversarialTests
         InMemoryAuditEventRepository repo = new();
         var url = "rtsp://cam/" + new string('x', 70000) + "?token=SECRET";
         await Build(repo).Handle(new CameraRegisteredV1(Guid.CreateVersion7(), "n", url, At, Guid.CreateVersion7(), Metadata()), default);
-        JsonDocument.Parse(repo.Committed[0].Payload.Content.Value).RootElement.GetProperty("Url").GetString().ShouldBe("rtsp://cam");
+        JsonElement.Parse(repo.Committed[0].Payload.Content.Value).GetProperty("Url").GetString().ShouldBe("rtsp://cam");
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class AuditPayloadRedactionPostFixAdversarialTests
     {
         InMemoryAuditEventRepository repo = new();
         await Build(repo).Handle(new CameraAddressChangedV1(Guid.CreateVersion7(), "munich", null!, null!, At, Guid.CreateVersion7(), Metadata()), default);
-        var json = JsonDocument.Parse(repo.Committed[0].Payload.Content.Value).RootElement;
+        var json = JsonElement.Parse(repo.Committed[0].Payload.Content.Value);
         json.GetProperty("PreviousUrl").ValueKind.ShouldBe(JsonValueKind.Null);
         json.GetProperty("DetailChanged").GetBoolean().ShouldBeFalse();
     }
@@ -102,7 +102,7 @@ public class AuditPayloadRedactionPostFixAdversarialTests
         InMemoryAuditEventRepository repo = new();
         await Build(repo).Handle(new CameraAddressChangedV1(Guid.CreateVersion7(), "munich", previous, url, At, Guid.CreateVersion7(), Metadata()), default);
         var raw = repo.Committed[0].Payload.Content.Value;
-        JsonDocument.Parse(raw).RootElement.GetProperty("DetailChanged").GetBoolean().ShouldBe(expected);
+        JsonElement.Parse(raw).GetProperty("DetailChanged").GetBoolean().ShouldBe(expected);
         raw.ShouldNotContain(MarkerTail, Case.Insensitive);
     }
 
@@ -112,7 +112,7 @@ public class AuditPayloadRedactionPostFixAdversarialTests
         InMemoryAuditEventRepository repo = new();
         await Build(repo).Handle(new CameraAddressChangedV1(Guid.CreateVersion7(), "munich", "garbage SECRET1", "garbage SECRET2", At, Guid.CreateVersion7(), Metadata()), default);
         var raw = repo.Committed[0].Payload.Content.Value;
-        JsonDocument.Parse(raw).RootElement.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonElement.Parse(raw).GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         raw.ShouldNotContain(MarkerTail, Case.Insensitive);
     }
 
@@ -122,7 +122,7 @@ public class AuditPayloadRedactionPostFixAdversarialTests
         InMemoryAuditEventRepository repo = new();
         await Build(repo).Handle(new CameraAddressChangedV1(Guid.CreateVersion7(), "munich", "rtsp://[fe80::1%25eth0]/x", "rtsp://[fe80::1%25eth1]/x", At, Guid.CreateVersion7(), Metadata()), default);
         var raw = repo.Committed[0].Payload.Content.Value;
-        JsonDocument.Parse(raw).RootElement.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonElement.Parse(raw).GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         raw.ShouldNotContain(MarkerTail, Case.Insensitive);
     }
 
@@ -137,7 +137,7 @@ public class AuditPayloadRedactionPostFixAdversarialTests
             var handle = typeof(IntegrationEventAuditHandler).GetMethod(nameof(IntegrationEventAuditHandler.Handle), [type, typeof(CancellationToken)])!;
             await (Task)handle.Invoke(Build(repo), [message, CancellationToken.None])!;
 
-            var json = JsonDocument.Parse(repo.Committed[0].Payload.Content.Value).RootElement;
+            var json = JsonElement.Parse(repo.Committed[0].Payload.Content.Value);
             foreach (var field in fields)
             {
                 json.GetProperty(field).GetString().ShouldBe("rtsp://cam", $"{type.Name}.{field}");

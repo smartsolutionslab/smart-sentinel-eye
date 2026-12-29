@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Persistence;
@@ -45,6 +46,22 @@ public sealed class VariableRepository(
             .AnyAsync(cancellationToken);
     }
 
+    public async Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, VariableName name, CancellationToken cancellationToken)
+    {
+        Ensure.That(fab).IsNotNull();
+        Ensure.That(name).IsNotNull();
+        var versions = await dbContext.Variables
+            .Where(variable => variable.Fab == fab)
+            .Where(variable => variable.Name == name)
+            .Where(variable => variable.State == VariableState.Archived)
+            .Select(variable => variable.Version)
+            .ToListAsync(cancellationToken);
+        return versions.Count == 0
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(versions.MaxBy(version => version.Value)!);
+    }
+
     public void Add(Variable variable)
     {
         Ensure.That(variable).IsNotNull();
@@ -82,6 +99,28 @@ public sealed class VariableRepository(
             await domainEventDispatcher.DispatchAsync(events, cancellationToken);
         }
 
+        foreach (var variable in tracked.Where(variable => dbContext.Entry(variable).State == EntityState.Unchanged))
+        {
+            await RefuseIfChangedSinceLoadAsync(variable, cancellationToken);
+        }
+
         await commit.CommitAsync(cancellationToken);
+    }
+
+    // EF writes no row for a value that stays the same, so nothing else would stop a stale one from being
+    // announced. The update changes nothing: it holds the row until the commit.
+    private async Task RefuseIfChangedSinceLoadAsync(Variable variable, CancellationToken cancellationToken)
+    {
+        var identifier = variable.Id;
+        var loaded = variable.Version;
+
+        var matched = await dbContext.Variables
+            .Where(candidate => candidate.Id == identifier && candidate.Version == loaded)
+            .ExecuteUpdateAsync(set => set.SetProperty(candidate => candidate.Version, candidate => candidate.Version), cancellationToken);
+
+        if (matched == 0)
+        {
+            throw new DbUpdateConcurrencyException($"Variable {identifier} changed since it was read.");
+        }
     }
 }

@@ -55,6 +55,15 @@ describe('Select', () => {
     expect(within(listbox).getByRole('option', { name: 'Highlight an overlay' })).toBeInTheDocument();
   });
 
+  it('Is no taller than the room it has, so that a long list scrolls instead of leaving the window', async () => {
+    const user = userEvent.setup();
+    renderSelect();
+
+    await user.click(screen.getByRole('combobox'));
+
+    expect(await screen.findByRole('listbox')).toHaveClass('max-h-[var(--radix-select-content-available-height)]');
+  });
+
   it('Choosing an option calls onValueChange with its value', async () => {
     const user = userEvent.setup();
     const { onValueChange } = renderSelect();

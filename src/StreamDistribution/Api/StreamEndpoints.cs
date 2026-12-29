@@ -172,7 +172,7 @@ public static class StreamEndpoints
         // consumes desktop figures today, and inventing a series for a reader
         // who does not exist is the speculative generality the guidelines rule
         // out. When someone wants them, the discriminator is already here.
-        if (!httpContext.User.IsBrowserKiosk())
+        if (!httpContext.User.IsBrowserKiosk() && !httpContext.User.IsWallDisplay())
         {
             return Results.Accepted();
         }
@@ -414,7 +414,7 @@ public static class StreamEndpoints
         }
 
         var parts = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        List<CameraIdentifier> result = new(parts.Length);
+        List<CameraIdentifier> result = [with(parts.Length)];
         foreach (var part in parts)
         {
             if (!Guid.TryParse(part, out var value))

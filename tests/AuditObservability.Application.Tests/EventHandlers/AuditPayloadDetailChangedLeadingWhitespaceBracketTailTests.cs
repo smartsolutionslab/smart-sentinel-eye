@@ -28,8 +28,8 @@ public class AuditPayloadDetailChangedLeadingWhitespaceBracketTailTests
         string first,
         string second)
     {
-        var forward = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
-        var backward = JsonDocument.Parse(await StoredPayload(second, first)).RootElement;
+        var forward = JsonElement.Parse(await StoredPayload(first, second));
+        var backward = JsonElement.Parse(await StoredPayload(second, first));
 
         forward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
         backward.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -38,7 +38,7 @@ public class AuditPayloadDetailChangedLeadingWhitespaceBracketTailTests
     [Fact]
     public async Task The_side_holding_text_after_the_bracket_behind_a_prefix_is_stored_as_the_placeholder()
     {
-        var payload = JsonDocument.Parse(await StoredPayload(" rtsp://[fe80::1]%25eth0/x", " rtsp://[fe80::1]%25eth1/x")).RootElement;
+        var payload = JsonElement.Parse(await StoredPayload(" rtsp://[fe80::1]%25eth0/x", " rtsp://[fe80::1]%25eth1/x"));
 
         payload.GetProperty("PreviousUrl").GetString().ShouldBe(UrlRedaction.Unparseable);
         payload.GetProperty("Url").GetString().ShouldBe(UrlRedaction.Unparseable);
@@ -51,7 +51,7 @@ public class AuditPayloadDetailChangedLeadingWhitespaceBracketTailTests
         string first,
         string second)
     {
-        var payload = JsonDocument.Parse(await StoredPayload(first, second)).RootElement;
+        var payload = JsonElement.Parse(await StoredPayload(first, second));
 
         payload.GetProperty("DetailChanged").ValueKind.ShouldBe(JsonValueKind.True);
     }

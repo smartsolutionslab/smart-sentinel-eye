@@ -7,7 +7,7 @@
        AppHost gates it behind `isRunMode && !isE2ETests`. -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <!-- NRT enabled solution-wide; Option<T> preferred for domain absences and
          repository lookups regardless (ADR-0048, ADR-0141) — mirror the solution. -->
     <ImplicitUsings>enable</ImplicitUsings>

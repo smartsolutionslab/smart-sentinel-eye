@@ -53,6 +53,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       bucket: ${{ steps.classify.outputs.bucket }}
+      mode: ${{ steps.select.outputs.mode }}
+      # The whole selection is too large to travel here: `verdict` puts every output into one variable.
+      shadow: ${{ steps.select.outputs.shadow }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
@@ -68,6 +71,21 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.event.pull_request.base.sha || '' }}
           HEAD_SHA: ${{ github.sha }}
         run: bash scripts/classify-ci-diff.sh "$EVENT_NAME" "$BASE_SHA" "$HEAD_SHA"
+
+      # Decides nothing yet: the verdict compares what this would have run with what failed (ADR-0194).
+      - name: Select in shadow
+        id: select
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MERGED_SHA: ${{ github.sha }}
+        run: |
+          node scripts/ci-select.mjs --mode shadow --event "$EVENT_NAME" --base-ref "$BASE_REF" \
+            --base origin/develop --head "$HEAD_SHA" --merged "$MERGED_SHA" \
+            --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   backend:
     name: backend — build + unit tests + coverage gate
@@ -96,10 +114,10 @@ jobs:
         timeout-minutes: 4
         run: pnpm install --frozen-lockfile
 
-      - name: Set up .NET (10.0.401, the global.json pin)
+      - name: Set up .NET (11.0.101, the global.json pin)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.401
+          dotnet-version: 11.0.101
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -187,6 +205,12 @@ jobs:
         timeout-minutes: 11
         shell: pwsh
         run: pwsh scripts/coverage-check.ps1 -Configuration Release -NoBuild
+
+      # The selector reads project files as text; MSBuild has to see the same references.
+      - name: Project graph equals MSBuild's
+        if: (success() || failure()) && needs.changes.outputs.mode == 'full'
+        timeout-minutes: 3
+        run: node scripts/ci-select.mjs graph --verify-msbuild
 
       # The node guards run in every bucket, and a red .NET step above must
       # not hide them.
@@ -317,10 +341,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up .NET (10.0.401, the global.json pin)
+      - name: Set up .NET (11.0.101, the global.json pin)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.401
+          dotnet-version: 11.0.101
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -539,10 +563,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up .NET (10.0.401, the global.json pin)
+      - name: Set up .NET (11.0.101, the global.json pin)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.401
+          dotnet-version: 11.0.101
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -569,14 +593,14 @@ jobs:
           # site -- not behind a shell variable -- so IntegrationTestSelectionTests
           # (Architecture.Tests) can still derive it by text-parsing this
           # workflow (see "Run integration tests"'s comment above for why).
-          dotnet test --project "$proj" -c Release --no-build --no-ansi --list-tests \
+          dotnet test --project "$proj" -c Release --no-build --no-ansi --list-tests text \
             --filter "Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
             | grep "^  [^ ]" | sed 's/^  //' | sort > /tmp/full.txt
 
           : > /tmp/union.txt
           for n in 1 2 3 4; do
             shard_classes="$(cat "tests/Integration.Tests/ci-shards/shard-$n.filter")"
-            dotnet test --project "$proj" -c Release --no-build --no-ansi --list-tests \
+            dotnet test --project "$proj" -c Release --no-build --no-ansi --list-tests text \
               --filter "($shard_classes)&Category!=Measurement&Category!=Disruptive&Category!=Maintenance" \
               | grep "^  [^ ]" | sed 's/^  //' >> /tmp/union.txt
           done
@@ -655,10 +679,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up .NET (10.0.401, the global.json pin)
+      - name: Set up .NET (11.0.101, the global.json pin)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.401
+          dotnet-version: 11.0.101
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -1047,6 +1071,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           BUCKET: ${{ needs.changes.outputs.bucket }}
           FAILED_JOBS: ${{ steps.failed.outputs.jobs }}
+          SHADOW_JSON: ${{ needs.changes.outputs.shadow }}
         run: node scripts/ci-verdict.mjs
 
   # Spec 225 §9.4/§9.5, #2770 — the composite-and-render leg's cross-shard
