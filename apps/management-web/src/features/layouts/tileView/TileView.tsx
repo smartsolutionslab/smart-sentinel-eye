@@ -67,12 +67,18 @@ function TileViewBody({
   const shape = DISPLAY_SHAPES.find((candidate) => candidate.key === shapeKey) ?? DEFAULT_DISPLAY_SHAPE;
 
   const { overlayIdentifier } = cell;
+  const [editing, setEditing] = useState(false);
+  const [making, setMaking] = useState(false);
   const {
     data: overlay,
     isFetching: readingOverlay,
     isError: overlayUnread,
     refetch: readOverlayAgain,
-  } = useGetOverlayQuery(overlayIdentifier === '' ? skipToken : overlayIdentifier);
+  } = useGetOverlayQuery(overlayIdentifier === '' ? skipToken : overlayIdentifier, {
+    // The view links to the overlay editor in another tab, and cache tags do not cross tabs.
+    refetchOnFocus: !(editing || making),
+    refetchOnMountOrArgChange: true,
+  });
   const { data: published } = useListOverlaysQuery('Published');
   const { revision, notice: overlayNotice } = revisionToShow(overlayIdentifier === '' ? undefined : overlay);
 
@@ -81,8 +87,6 @@ function TileViewBody({
   const backdropFailed = queue.failed.has(cell.cameraIdentifier);
 
   const [branchDraft] = useBranchDraftOverlayRevisionMutation();
-  const [editing, setEditing] = useState(false);
-  const [making, setMaking] = useState(false);
   const [editTarget, setEditTarget] = useState<OverlayEditTarget>();
   const [liveElements, setLiveElements] = useState<OverlayElement[] | null>(null);
   const [draftError, setDraftError] = useState<unknown>(undefined);
