@@ -144,7 +144,6 @@ public sealed class FabEventIngestedV1Handler(
                 PublishHighlightAsync(highlightOverlay, causation, cancellationToken),
             RuleActionEffect.SwitchWallScene switchWallScene =>
                 PublishSceneSwitchAsync(switchWallScene, causation, cancellationToken),
-            _ => Task.CompletedTask,
         };
 
     private Task PublishVariableAsync(

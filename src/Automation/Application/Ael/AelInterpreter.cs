@@ -30,7 +30,6 @@ public static class AelInterpreter
             AelExpression.Unary unary => EvalUnary(unary, context),
             AelExpression.Logical logical => EvalLogical(logical, context),
             AelExpression.Binary binary => EvalBinary(binary, context),
-            _ => throw new InvalidOperationException($"Unhandled AelExpression case: {expression.GetType().Name}"),
         };
 
     private static AelValue ResolveField(AelExpression.FieldAccess fieldAccess, EvaluationContext context)

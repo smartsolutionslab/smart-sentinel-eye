@@ -180,7 +180,6 @@ internal static class RuleActionColumnConverter
             RuleAction.HighlightOverlay highlightOverlay =>
                 $"{HighlightOverlayTag}|{highlightOverlay.Overlay.Value:D}|{highlightOverlay.Duration.Value.ToString(CultureInfo.InvariantCulture)}",
             RuleAction.SwitchWallScene switchWallScene => ToColumn(switchWallScene),
-            _ => throw new InvalidOperationException($"Unhandled RuleAction case: {action.GetType().Name}"),
         };
 
     private static string ToColumn(RuleAction.SwitchWallScene action) =>
@@ -190,7 +189,6 @@ internal static class RuleActionColumnConverter
                 $"{SwitchWallSceneTag}|{action.Wall.Value:D}|{SceneTarget.NextLiteral}",
             SceneTarget.Layout layout =>
                 $"{SwitchWallSceneTag}|{action.Wall.Value:D}|{SceneTarget.LayoutLiteral}|{layout.Value.Value:D}",
-            _ => throw new InvalidOperationException($"Unhandled SceneTarget case: {action.Target.GetType().Name}"),
         };
 
     public static RuleAction FromColumn(string packed)

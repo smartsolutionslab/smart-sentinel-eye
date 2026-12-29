@@ -19,7 +19,7 @@ namespace SmartSentinelEye.Automation.Domain.Rule;
 /// grammar when the rule is authored, and the second is source text this context compiles.
 /// </para>
 /// </summary>
-public abstract record RuleAction : IValueObject
+public closed record RuleAction : IValueObject
 {
     /// <summary>
     /// Sets a system variable's value to the result of evaluating

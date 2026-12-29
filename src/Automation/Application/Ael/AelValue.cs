@@ -6,7 +6,7 @@ namespace SmartSentinelEye.Automation.Application.Ael;
 /// CLR type; arithmetic follows the int → decimal promotion rules
 /// described in <see cref="AelInterpreter"/>.
 /// </summary>
-public abstract record AelValue
+public closed record AelValue
 {
     public sealed record IntValue(long Value) : AelValue;
 
@@ -50,7 +50,6 @@ public abstract record AelValue
         StringValue stringValue => stringValue.Value,
         BoolValue boolValue => boolValue.Value ? "true" : "false",
         NullValue => string.Empty,
-        _ => throw new InvalidOperationException($"Unhandled AelValue case: {GetType().Name}"),
     };
 #pragma warning restore S3060
 }

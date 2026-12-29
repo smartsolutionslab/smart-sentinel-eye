@@ -25,9 +25,6 @@ internal static partial class Log
     public static partial void SkippedEventWithUnparseableFab(
         this ILogger logger, Exception exception, Guid @event, string fab);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Unhandled RuleAction case {Case} on rule {Rule}.")]
-    public static partial void UnhandledRuleActionCase(this ILogger logger, string @case, RuleIdentifier rule);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Predicate evaluation failed on rule {Rule}; skipping rule.")]
     public static partial void PredicateEvaluationFailed(this ILogger logger, Exception exception, RuleIdentifier rule);
 
