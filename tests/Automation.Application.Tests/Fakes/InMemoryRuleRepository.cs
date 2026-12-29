@@ -44,6 +44,9 @@ public sealed class InMemoryRuleRepository : IRuleRepository
 
     public int SaveCallCount { get; private set; }
 
+    /// <summary>The request to abort once a save has been stored, as a caller who disconnects then does.</summary>
+    public CancellationTokenSource? DisconnectsDuringSave { get; set; }
+
     public Task SaveAsync(CancellationToken cancellationToken)
     {
         SaveCallCount++;
@@ -51,6 +54,9 @@ public sealed class InMemoryRuleRepository : IRuleRepository
         {
             rule.ClearPendingEvents();
         }
+        DisconnectsDuringSave?.Cancel();
+        cancellationToken.ThrowIfCancellationRequested();
+
         return Task.CompletedTask;
     }
 }

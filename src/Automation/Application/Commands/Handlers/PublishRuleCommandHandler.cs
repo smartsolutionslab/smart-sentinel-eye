@@ -50,7 +50,8 @@ public sealed class PublishRuleCommandHandler(
 
         rule.Publish(clock);
 
-        await rules.SaveAsync(cancellationToken);
+        // A caller who disconnects now must not stop the cache from following what the database stores.
+        await rules.SaveAsync(CancellationToken.None);
 
         // Live cache add so the rule is evaluated against the next
         // incoming event without waiting for a process restart.
