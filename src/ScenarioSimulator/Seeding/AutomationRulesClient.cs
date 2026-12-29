@@ -68,7 +68,6 @@ public sealed class AutomationRulesClient(
                 name, triggerSource, triggerKind, predicate, "HighlightOverlay", null!, null!, highlight.Overlay, highlight.DurationMs),
             RuleSeedAction.SetVariableValue setVariable => new CreateRuleBody(
                 name, triggerSource, triggerKind, predicate, "SetVariableValue", setVariable.VariableName, setVariable.ValueExpression, null, null),
-            _ => throw new NotSupportedException($"Unsupported rule seed action '{action.GetType().Name}'."),
         };
     }
 
@@ -232,7 +231,7 @@ public sealed class AutomationRulesClient(
 }
 
 /// <summary>Whether a <see cref="RuleSeed"/> was seeded or refused.</summary>
-internal abstract record RuleSeedResult
+internal closed record RuleSeedResult
 {
     /// <summary>Created (201), reused (409 + Draft/Active/Archived), or published.</summary>
     internal sealed record Seeded : RuleSeedResult;

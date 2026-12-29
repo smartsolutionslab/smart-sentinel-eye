@@ -10,7 +10,7 @@ namespace SmartSentinelEye.ScenarioSimulator.Seeding;
 internal sealed record RuleSeed(string Name, string TriggerSource, string TriggerKind, string Predicate, RuleSeedAction Action);
 
 /// <summary>The rule's action, on the wire as <c>ActionType</c> plus its own fields.</summary>
-internal abstract record RuleSeedAction
+internal closed record RuleSeedAction
 {
     /// <summary>Flashes <paramref name="Overlay"/> for <paramref name="DurationMs"/>.</summary>
     internal sealed record HighlightOverlay(Guid Overlay, int DurationMs) : RuleSeedAction;

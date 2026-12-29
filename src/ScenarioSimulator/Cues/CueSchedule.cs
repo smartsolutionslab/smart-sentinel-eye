@@ -9,7 +9,7 @@ public readonly record struct CueCursor(DateTimeOffset Anchor, int Loop, int Ind
 /// What <see cref="CueSchedule.Next"/> decided for the candidate cue it found
 /// (spec 289 plan.md §5.1).
 /// </summary>
-public abstract record CueDecision
+public closed record CueDecision
 {
     /// <summary>The candidate is due now, or up to <see cref="CueSchedule.LateTolerance"/> in the past.</summary>
     public sealed record Emit(CueDefinition Cue, int Loop, int Index, DateTimeOffset DueAt, CueCursor NextCursor) : CueDecision;

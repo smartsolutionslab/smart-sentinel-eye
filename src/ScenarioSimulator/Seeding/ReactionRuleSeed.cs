@@ -157,7 +157,7 @@ internal static class ReactionRuleSeed
 }
 
 /// <summary>Whether a declared reaction produced a seedable <see cref="RuleSeed"/>.</summary>
-internal abstract record ReactionSeedResult
+internal closed record ReactionSeedResult
 {
     internal sealed record Valid(RuleSeed Seed) : ReactionSeedResult;
 

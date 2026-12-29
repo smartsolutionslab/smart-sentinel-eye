@@ -59,7 +59,7 @@ internal static class HighlightRuleSeed
 }
 
 /// <summary>Whether the legacy <c>Highlight</c> field produced a seedable <see cref="RuleSeed"/>.</summary>
-internal abstract record HighlightSeedResult
+internal closed record HighlightSeedResult
 {
     internal sealed record Valid(RuleSeed Seed) : HighlightSeedResult;
 
