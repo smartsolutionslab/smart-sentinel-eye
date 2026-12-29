@@ -60,9 +60,11 @@ and a closed PR's base cannot be changed — so it cannot be reopened.
 The branch and its commits survive, but the PR number, its review
 thread and its CI history do not. PR #1378 was lost exactly this way.
 
-Stacked PRs do get the full check set — `ci.yml`'s `pull_request`
+Stacked PRs get a CI run on every push — `ci.yml`'s `pull_request`
 trigger is deliberately unfiltered, because a stacked PR's base is
-itself unreviewed code. Do not narrow it back to `[develop, main]`.
+itself unreviewed code. Do not narrow it back to `[develop, main]`. The
+run is selective (ADR-0194), and its selection is computed against
+`develop`, so it covers the unmerged parent's changes too.
 
 Each commit must build **on its own**, not merely at the tip of the
 stack: rebase-merge lands them individually on `develop`, so a commit
@@ -165,8 +167,10 @@ retry with the CI log, then `agent:blocked`. An issue labelled
 merges (ADR-0195 §7).
 
 The green gate itself is unchanged. **Nothing merges that CI has not
-passed**; the loop simply stops standing still for the twenty-plus
-minutes the Docker integration and full-stack e2e jobs take.
+passed** — on a PR that means the run's verdict check is green on the
+head SHA, and the run covers what the diff reaches (ADR-0194).
+Everything else is covered by the full run on `develop` after the merge,
+and a red `develop` is fixed forward.
 
 Two constraints make it safe rather than merely fast:
 
