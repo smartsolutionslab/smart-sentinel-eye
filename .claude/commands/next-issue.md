@@ -301,7 +301,24 @@ post its summary on the PR, and act on its exit code:
   the slice run. Each run downloads into a fresh directory under
   `<dir>`, so `<dir>` may be reused. A second **2** blocks.
 
-- **Green** → merge **immediately**, even mid-phase on another issue:
+**A red `develop` stops the line** (ADR-0194 §10). Before every merge, run
+
+```sh
+node scripts/ci-develop-status.mjs --json
+```
+
+and merge only when `state` is `green`:
+- **`rerunning`** or **`unknown`**: hold the PR parked and ask again on
+  your next pass. The command itself starts the one re-run a first
+  failure gets; never start another.
+- **`red`**: merge nothing, a fix included, until `state` is `green`
+  again. Open an issue titled `ci: develop is red`, or comment on it if
+  it is already open, with the command's output (the run, the failing
+  jobs and the commit range). With three PRs parked, take no new issue.
+  Never put `agent:ready` on a fix yourself: a human assigns it. If a
+  human enrols one, deliver it as far as a parked PR; a human merges it.
+
+- **Green** → merge **immediately** when `develop` is green, even mid-phase on another issue:
   `gh pr merge <PR> --rebase --admin --delete-branch`, then confirm the
   issue actually closed, then move the board card to **Done**
   (`98236657`), then **take the eligibility label back off**:

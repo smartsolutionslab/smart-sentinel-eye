@@ -179,6 +179,15 @@ Two constraints make it safe rather than merely fast:
   parked branch still carries the **old copies** of whatever just
   landed, and they replay as conflicts against themselves.
 
+**A red `develop` stops the line** (ADR-0194 §10). After a full run on
+`develop` fails and its one re-run does not clear it, the lane merges
+nothing — a fix included — until a full run on `develop` is green. It
+opens or updates the one `ci: develop is red` issue, and a human assigns
+the fix. The verdict is the required check on `develop` and `main`, but
+`--admin` bypasses it, so the lane merges only on a green verdict for the
+head SHA, and never changes branch protection. Ask with
+`node scripts/ci-develop-status.mjs`.
+
 A run that ends with PRs still parked has ended normally. Report their
 numbers; never report a parked PR as delivered.
 

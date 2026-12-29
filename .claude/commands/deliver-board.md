@@ -45,6 +45,12 @@ comparison first (`/next-issue` §7, ADR-0195 §7). Red →
 **finish the issue in hand first**, then retry once with the CI log, then
 block. Never abandon a phase mid-flight to chase a red build.
 
+**Not while `develop` is red.** Every merge first needs
+`node scripts/ci-develop-status.mjs --json` to say `green`; otherwise the
+PR stays parked (`/next-issue` §7). While it says `red`, merge nothing, a
+fix included, and at three parked PRs take no new issue. If it is still
+red when nothing else is left to do, stop and report that.
+
 **After every merge, rebase every branch still parked**, in its own
 worktree:
 
