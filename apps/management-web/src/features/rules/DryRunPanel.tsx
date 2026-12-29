@@ -4,11 +4,17 @@ import { dryRunSampleSchema } from '@smart-sentinel-eye/shared/api/rules.schema'
 import { problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 
-const DEFAULT_SAMPLE = JSON.stringify(
-  { source: 'plc', kind: 'PlcCycleStart', device: 'press-1', payload: { cycleTime: 20 } },
-  null,
-  2,
-);
+interface DryRunPanelProps {
+  ruleName: string;
+  fabId: string;
+  triggerSource: string;
+  triggerKind: string;
+}
+
+function hasTrigger(sample: string, source: string, kind: string): boolean {
+  const event = JSON.parse(sample) as { source?: unknown; kind?: unknown } | null;
+  return event?.source === source && event.kind === kind;
+}
 
 /**
  * Try a rule against a sample event without publishing it (spec 007 T095).
@@ -18,8 +24,16 @@ const DEFAULT_SAMPLE = JSON.stringify(
  * locally first — a typo should read as "not valid JSON" beside the box, not
  * come back as a 400.
  */
-export function DryRunPanel({ ruleName, fabId }: { ruleName: string; fabId: string }) {
-  const [sample, setSample] = useState(DEFAULT_SAMPLE);
+export function DryRunPanel({ ruleName, fabId, triggerSource, triggerKind }: DryRunPanelProps) {
+  const [sample, setSample] = useState(() =>
+    JSON.stringify(
+      { source: triggerSource, kind: triggerKind, device: 'press-1', payload: { cycleTime: 20 } },
+      null,
+      2,
+    ),
+  );
+  // The server tries the condition only; a live event has to have the rule's trigger first.
+  const [triggers, setTriggers] = useState(true);
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [dryRun, { data, error, isLoading, reset }] = useDryRunRuleMutation();
 
@@ -33,6 +47,7 @@ export function DryRunPanel({ ruleName, fabId }: { ruleName: string; fabId: stri
       return;
     }
     setJsonError(null);
+    setTriggers(hasTrigger(sample, triggerSource, triggerKind));
     await dryRun({ name: ruleName, sampleEvent: sample, fabId });
   };
 
@@ -82,6 +97,11 @@ export function DryRunPanel({ ruleName, fabId }: { ruleName: string; fabId: stri
           )}
           {data.matched && data.evaluatedValue === null && (
             <p className="mt-1 text-fg-muted">This action has no value to evaluate.</p>
+          )}
+          {!triggers && (
+            <p className="mt-1 text-accent-fault">
+              An event like this would not trigger the rule: it listens for {triggerSource} / {triggerKind}.
+            </p>
           )}
         </div>
       )}
