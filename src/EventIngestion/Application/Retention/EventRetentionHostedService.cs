@@ -56,6 +56,21 @@ public sealed class EventRetentionHostedService(
     /// <summary>One run over every fab and month. False when something was left for a run soon after.</summary>
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
     {
+        using var scope = scopeFactory.CreateScope();
+        var retentionLock = scope.ServiceProvider.GetRequiredService<IEventRetentionLock>();
+        var taken = await retentionLock.TryTakeAsync(cancellationToken);
+        if (!taken.HasValue)
+        {
+            logger.EventRetentionRunsElsewhere();
+            return false;
+        }
+
+        await using var held = taken.Value;
+        return await ProcessMonthsAsync(cancellationToken);
+    }
+
+    private async Task<bool> ProcessMonthsAsync(CancellationToken cancellationToken)
+    {
         // Ingest accepts events dated a little ahead; one of those must be too old as well once its month is gone.
         var expiry = timeProvider.GetUtcNow() - options.Value.Period - Event.MaximumFutureSkew;
 
@@ -84,7 +99,9 @@ public sealed class EventRetentionHostedService(
     private bool HasArchive()
     {
         using var scope = scopeFactory.CreateScope();
-        return scope.ServiceProvider.GetService<IEventDayArchive>() is not null;
+
+        // Asked without building it: a wrong store setting must not reach the host from here.
+        return scope.ServiceProvider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IEventDayArchive));
     }
 
     // An escaping exception would stop the host.

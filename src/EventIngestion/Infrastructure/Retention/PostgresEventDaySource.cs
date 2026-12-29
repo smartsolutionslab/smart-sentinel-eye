@@ -37,30 +37,25 @@ public sealed class PostgresEventDaySource(EventIngestionDbContext context) : IE
         context.Database.SetCommandTimeout(QueryTimeout);
         var afterInstant = day.Start;
         var afterIdentifier = Guid.Empty;
-        List<ArchivedEvent> page;
+        int read;
         do
         {
-            page = await ReadPageAsync(day, afterInstant, afterIdentifier, cancellationToken);
-            foreach (var archivedEvent in page)
+            read = 0;
+            await foreach (var archivedEvent in ReadPage(day, afterInstant, afterIdentifier)
+                .WithCancellation(cancellationToken))
             {
+                read++;
+                afterInstant = archivedEvent.IngestedAt;
+                afterIdentifier = archivedEvent.EventIdentifier;
                 yield return archivedEvent;
             }
-
-            if (page.Count > 0)
-            {
-                afterInstant = page[^1].IngestedAt;
-                afterIdentifier = page[^1].EventIdentifier;
-            }
         }
-        while (page.Count == PageSize);
+        while (read == PageSize);
     }
 
-    private async Task<List<ArchivedEvent>> ReadPageAsync(
-        EventDay day,
-        DateTimeOffset afterInstant,
-        Guid afterIdentifier,
-        CancellationToken cancellationToken) =>
-        await context.Database
+    // Row by row and never as a list: with payloads of up to 64 KB a page can be hundreds of megabytes.
+    private IAsyncEnumerable<ArchivedEvent> ReadPage(EventDay day, DateTimeOffset afterInstant, Guid afterIdentifier) =>
+        context.Database
             .SqlQuery<ArchivedEvent>($"""
                 SELECT event_id AS "EventIdentifier", fab_id AS "Fab", source AS "Source", device_id AS "Device",
                        kind AS "Kind", occurred_at AS "OccurredAt", ingested_at AS "IngestedAt",
@@ -71,5 +66,5 @@ public sealed class PostgresEventDaySource(EventIngestionDbContext context) : IE
                 ORDER BY ingested_at, event_id
                 LIMIT {PageSize}
                 """)
-            .ToListAsync(cancellationToken);
+            .AsAsyncEnumerable();
 }

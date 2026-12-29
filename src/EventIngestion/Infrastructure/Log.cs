@@ -165,4 +165,8 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Information, Message = "EventIngestion migrations applied.")]
     public static partial void MigrationsApplied(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Partition {Partition} is not one fab's calendar month in UTC, so its events are neither archived nor removed.")]
+    public static partial void EventPartitionSkipped(this ILogger logger, string partition);
 }
