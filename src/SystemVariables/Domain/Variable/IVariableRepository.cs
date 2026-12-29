@@ -1,4 +1,5 @@
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 
 namespace SmartSentinelEye.SystemVariables.Domain.Variable;
 
@@ -42,6 +43,11 @@ public interface IVariableRepository
     /// no reason to be called.
     /// </summary>
     Task<bool> ExistsIncludingArchivedAsync(FabIdentifier fab, VariableName name, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The highest version any archived variable of this name in this fab reached, for the one that takes the name next.
+    /// </summary>
+    Task<Option<AggregateVersion>> FindReleasedVersionAsync(FabIdentifier fab, VariableName name, CancellationToken cancellationToken);
 
     void Add(Variable variable);
 

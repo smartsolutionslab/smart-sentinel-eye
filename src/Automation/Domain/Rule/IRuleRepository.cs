@@ -1,4 +1,5 @@
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 
 namespace SmartSentinelEye.Automation.Domain.Rule;
 
@@ -26,6 +27,11 @@ public interface IRuleRepository
     /// them — treats an archived name as not-found rather than as a conflict.
     /// </summary>
     Task<Option<Rule>> GetByNameAsync(FabIdentifier fab, RuleName name, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The highest version any archived rule of this name in this fab reached, for the one that takes the name next.
+    /// </summary>
+    Task<Option<AggregateVersion>> FindReleasedVersionAsync(FabIdentifier fab, RuleName name, CancellationToken cancellationToken);
 
     void Add(Rule rule);
 

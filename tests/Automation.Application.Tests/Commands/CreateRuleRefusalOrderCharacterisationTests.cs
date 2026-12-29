@@ -6,6 +6,7 @@ using SmartSentinelEye.Automation.Application.Commands.Handlers;
 using SmartSentinelEye.Automation.Application.Tests.Fakes;
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 
 namespace SmartSentinelEye.Automation.Application.Tests.Commands;
@@ -185,6 +186,12 @@ public class CreateRuleRefusalOrderCharacterisationTests
             Calls.Add("GetByName");
             return inner.GetByNameAsync(fab, name, cancellationToken);
         }
+
+        public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+            FabIdentifier fab,
+            RuleName name,
+            CancellationToken cancellationToken) =>
+            inner.FindReleasedVersionAsync(fab, name, cancellationToken);
 
         public void Add(RuleAggregate rule)
         {

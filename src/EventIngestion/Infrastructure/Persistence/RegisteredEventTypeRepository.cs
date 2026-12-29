@@ -3,6 +3,7 @@ using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 
@@ -23,6 +24,22 @@ public sealed class RegisteredEventTypeRepository(
             .FirstOrDefaultAsync(cancellationToken);
 
         return found is null ? Option<RegisteredEventType>.None : Option<RegisteredEventType>.Some(found);
+    }
+
+    public async Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, Kind kind, CancellationToken cancellationToken)
+    {
+        Ensure.That(fab).IsNotNull();
+        Ensure.That(kind).IsNotNull();
+        var versions = await dbContext.RegisteredEventTypes
+            .Where(eventType => eventType.Fab == fab)
+            .Where(eventType => eventType.Kind == kind)
+            .Where(eventType => eventType.State == RegistrationState.Retired)
+            .Select(eventType => eventType.Version)
+            .ToListAsync(cancellationToken);
+        return versions.Count == 0
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(versions.MaxBy(version => version.Value)!);
     }
 
     public void Add(RegisteredEventType eventType)
