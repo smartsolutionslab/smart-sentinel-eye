@@ -102,6 +102,7 @@ export function GridDesigner({
     register,
     setValue,
     getValues,
+    trigger,
     watch,
     formState: { errors },
     control,
@@ -321,6 +322,8 @@ export function GridDesigner({
                   onChange={(event) => {
                     cameraField.onChange(event);
                     if (event.target.value === '') resetCameraDependents(setValue, index);
+                    // The missing-tile error belongs to the grid, which a change to one tile does not check again.
+                    if (gridError !== undefined) void trigger('grid');
                   }}
                 >
                   <option value="">
