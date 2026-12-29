@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +29,7 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
 
     private readonly string fab = $"t3732{Guid.NewGuid():N}"[..14];
     private readonly string outboxSchema = $"wolverine_t3732_{Guid.NewGuid():N}"[..24];
+    private readonly ConcurrentQueue<string> warnings = [];
     private IHost host = null!;
 
     private string HyphenatedFab => $"{fab}-north";
@@ -77,6 +79,33 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
         months.Where(month => month.Fab.Value.StartsWith(fab, StringComparison.Ordinal))
             .OrderBy(month => month.Fab.Value, StringComparer.Ordinal).ThenBy(month => month.FirstDay)
             .ShouldBe([Month(fab, May), Month(fab, June), Month(HyphenatedFab, May), Month(HyphenatedFab, June)]);
+    }
+
+    [Fact]
+    public async Task A_partition_that_is_no_calendar_month_is_named_in_the_log()
+    {
+        await ExecuteAsync(
+            $"CREATE TABLE \"events_{fab}_shifted\" PARTITION OF \"events_{fab}\" "
+            + "FOR VALUES FROM ('2000-04-30 22:00:00+00') TO ('2000-05-31 22:00:00+00')");
+
+        using var scope = host.Services.CreateScope();
+        await Inventory(scope).ListAsync(CancellationToken.None);
+
+        warnings.ShouldContain(line => line.Contains($"events_{fab}_shifted", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Only_one_process_holds_the_retention_lock_at_a_time()
+    {
+        await using var first = await aspire.CreateEventIngestionDbContextAsync();
+        await using var second = await aspire.CreateEventIngestionDbContextAsync();
+
+        // The services of the shared stack take the same lock for a moment.
+        var held = await TakeLockAsync(first);
+        (await new PostgresEventRetentionLock(second).TryTakeAsync(CancellationToken.None)).HasValue.ShouldBeFalse();
+        await held.DisposeAsync();
+
+        await (await TakeLockAsync(second)).DisposeAsync();
     }
 
     [Fact]
@@ -202,6 +231,23 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
         (await AnnouncedAsync()).ShouldBe(1);
     }
 
+    private static async Task<IAsyncDisposable> TakeLockAsync(EventIngestionDbContext context)
+    {
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var taken = await new PostgresEventRetentionLock(context).TryTakeAsync(CancellationToken.None);
+            if (taken.HasValue)
+            {
+                return taken.Value;
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException("the retention lock did not become free within 30 seconds");
+    }
+
     private static EventMonth Month(string fabName, DateOnly firstDay) => new(FabIdentifier.From(fabName), firstDay);
 
     private static PostgresEventMonthInventory Inventory(IServiceScope scope) =>
@@ -236,7 +282,7 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
             ["ConnectionStrings:event-ingestion-db"] = database,
             ["ConnectionStrings:rabbitmq"] = await aspire.App.GetConnectionStringAsync("rabbitmq"),
         });
-        builder.Services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
+        builder.Services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning).AddProvider(new Lines(warnings)));
         builder.Services.AddDbContext<EventIngestionDbContext>(options => options.UseNpgsql(database));
         builder.AddWolverineForContext<EventIngestionDbContext>(
             moduleQueuePrefix: outboxSchema,
@@ -296,5 +342,27 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
 #pragma warning disable EF1002
         await context.Database.ExecuteSqlRawAsync(sql);
 #pragma warning restore EF1002
+    }
+
+    private sealed class Lines(ConcurrentQueue<string> lines) : ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => lines.Enqueue(formatter(state, exception));
+
+        public void Dispose()
+        {
+            // nothing to release
+        }
     }
 }

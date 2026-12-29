@@ -16,6 +16,8 @@ public sealed class InMemoryEventMonths : IEventMonthInventory, IEventDaySource
 
     public HashSet<EventMonth> Blocked { get; } = [];
 
+    public Action OnRemove { get; set; } = () => { };
+
     public int Listings { get; private set; }
 
     public void Hold(EventMonth month, params (int Day, int Events)[] days) =>
@@ -37,6 +39,7 @@ public sealed class InMemoryEventMonths : IEventMonthInventory, IEventDaySource
             return Task.FromResult(EventMonthRemoval.Blocked);
         }
 
+        OnRemove();
         months.Remove(month).ShouldBeTrue();
         if (announcement.HasValue)
         {

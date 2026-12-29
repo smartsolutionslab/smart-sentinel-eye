@@ -1,3 +1,4 @@
+using SmartSentinelEye.AuditObservability.Infrastructure;
 using SmartSentinelEye.Identity.Application.EventHandlers;
 using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
@@ -69,6 +70,16 @@ public sealed class DurableOutboxListTests
 
         composition.IsDurable(messageType).ShouldBeTrue(
             $"{messageType.Name} is published by {contextName} for audit-before-disclosure or an admin change (ADR-0185 decision 3)");
+    }
+
+    [Fact]
+    public async Task A_removed_month_reaches_the_audit_queue_even_before_the_audit_service_has_started_once()
+    {
+        await using var composition = await DurableOutboxComposition.StartAsync("event-ingestion");
+
+        composition.QueuesBoundTo(typeof(EventMonthArchivedV1)).ShouldBe(
+            [$"{AuditObservabilityInfrastructureModule.ContextName}.{typeof(EventMonthArchivedV1).FullName}"],
+            "an exchange without a queue drops what is sent to it, and the month is gone by then");
     }
 
     [Theory]

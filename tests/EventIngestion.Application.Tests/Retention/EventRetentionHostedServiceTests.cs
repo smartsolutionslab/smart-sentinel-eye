@@ -17,6 +17,7 @@ public sealed class EventRetentionHostedServiceTests
 
     private readonly InMemoryEventMonths store = new();
     private readonly InMemoryEventDayArchive archive = new();
+    private readonly SingleHolderLock retentionLock = new();
     private readonly CapturingLogger<EventRetentionHostedService> logger = new();
     private readonly RecordingJourneyOrigin journeys = new();
 
@@ -225,6 +226,47 @@ public sealed class EventRetentionHostedServiceTests
         logger.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
     }
 
+    [Fact]
+    public async Task While_another_process_archives_nothing_is_touched_and_a_run_follows_soon()
+    {
+        store.Hold(MunichMay, (3, 1));
+        retentionLock.TakenElsewhere = true;
+
+        (await RunAsync(MayIsPast)).ShouldBeFalse();
+
+        store.Stored.ShouldBe([MunichMay]);
+        archive.Written.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_lock_is_held_while_a_month_is_removed_and_free_after_the_run()
+    {
+        store.Hold(MunichMay, (3, 1));
+        store.OnRemove = () => retentionLock.Held.ShouldBeTrue();
+
+        (await RunAsync(MayIsPast)).ShouldBeTrue();
+
+        retentionLock.Held.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task An_archive_store_that_cannot_be_built_is_logged_and_does_not_stop_the_service()
+    {
+        store.Hold(MunichMay, (3, 1));
+        ElapsingTimeProvider time = new(MayIsPast);
+        await using var provider = Services(
+            services => services.AddScoped<IEventDayArchive>(_ => throw new FormatException("not a connection string")));
+        using var service = Service(provider, time, new EventRetentionOptions());
+
+        await service.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => time.Waits.Count >= 2 || service.ExecuteTask!.IsCompleted);
+
+        service.ExecuteTask!.IsFaulted.ShouldBeFalse(service.ExecuteTask.Exception?.Message);
+        store.Stored.ShouldBe([MunichMay]);
+        ErrorsNaming("munich", "2026-05").ShouldBeGreaterThan(0);
+        await service.StopAsync(CancellationToken.None);
+    }
+
     private static EventDay Day(EventMonth month, int day) => new(month.Fab, month.FirstDay.AddDays(day - 1));
 
     private int ErrorsNaming(string fab, string date) =>
@@ -235,38 +277,45 @@ public sealed class EventRetentionHostedServiceTests
 
     private async Task<bool> RunAsync(DateTimeOffset now, EventRetentionOptions? options = null)
     {
-        await using var provider = Services(withArchive: true);
+        await using var provider = Services(services => services.AddSingleton<IEventDayArchive>(archive));
         using var service = Service(provider, new ElapsingTimeProvider(now), options ?? new EventRetentionOptions());
         return await service.RunOnceAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task RunServiceUntilAsync(ElapsingTimeProvider time, Func<bool> reached, bool withArchive = true)
     {
-        await using var provider = Services(withArchive);
+        await using var provider = Services(services =>
+        {
+            if (withArchive)
+            {
+                services.AddSingleton<IEventDayArchive>(archive);
+            }
+        });
         using var service = Service(provider, time, new EventRetentionOptions());
         await service.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(reached);
+        await service.StopAsync(CancellationToken.None);
+    }
 
+    private static async Task WaitUntilAsync(Func<bool> reached)
+    {
         var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(10);
         while (!reached() && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
-        await service.StopAsync(CancellationToken.None);
         reached().ShouldBeTrue("the service did not get there within 10 seconds");
     }
 
-    private ServiceProvider Services(bool withArchive)
+    private ServiceProvider Services(Action<IServiceCollection> addArchive)
     {
         ServiceCollection services = new();
         services
             .AddSingleton<IEventMonthInventory>(store)
-            .AddSingleton<IEventDaySource>(store);
-        if (withArchive)
-        {
-            services.AddSingleton<IEventDayArchive>(archive);
-        }
-
+            .AddSingleton<IEventDaySource>(store)
+            .AddSingleton<IEventRetentionLock>(retentionLock);
+        addArchive(services);
         return services.BuildServiceProvider();
     }
 

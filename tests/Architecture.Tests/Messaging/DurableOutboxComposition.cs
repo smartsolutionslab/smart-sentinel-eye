@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.Architecture.Tests.Persistence;
 using Wolverine;
+using Wolverine.RabbitMQ.Internal;
 using Wolverine.Runtime;
 using Wolverine.Runtime.Routing;
 
@@ -56,6 +57,14 @@ internal sealed class DurableOutboxComposition : IAsyncDisposable
         routes.Count.ShouldBe(1, $"{messageType.Name} should have exactly one RabbitMQ route");
         return routes[0].Sender.IsDurable;
     }
+
+    /// <summary>The queues the module itself binds to the exchange of <paramref name="messageType"/>.</summary>
+    public IReadOnlyList<string> QueuesBoundTo(Type messageType) =>
+        [
+            .. provider.GetRequiredService<IWolverineRuntime>().Options.Transports.OfType<RabbitMqTransport>().Single()
+                .Queues.Where(queue => queue.Bindings().Any(binding => binding.ExchangeName == messageType.FullName))
+                .Select(queue => queue.QueueName),
+        ];
 
     public async ValueTask DisposeAsync()
     {

@@ -2,7 +2,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Azure.Core;
+using Azure.Core.Pipeline;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Specialized;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
@@ -134,6 +137,34 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         (await RecordedCountAsync()).ShouldBeNull();
     }
 
+    [Fact]
+    public async Task A_day_another_process_starts_to_rewrite_is_not_recorded_as_complete()
+    {
+        await InsertMinimalAsync(Day.Start.AddHours(1));
+        var connection = await aspire.App.GetConnectionStringAsync("blobs");
+        BlobClientOptions options = new();
+        options.AddPolicy(
+            new BeforeFirst(
+                RequestMethod.Head,
+                async () =>
+                {
+                    // Opened and never written to: the other process stopped here.
+                    var blob = new BlobServiceClient(connection)
+                        .GetBlobContainerClient("event-archive")
+                        .GetBlockBlobClient($"fab={fab}/year=2024/month=05/day=17.ndjson.gz");
+                    await blob.OpenWriteAsync(overwrite: true);
+                }),
+            HttpPipelinePosition.PerCall);
+        await using var context = await aspire.CreateEventIngestionDbContextAsync();
+        BlobEventDayArchive archive = new(new BlobServiceClient(connection, options));
+
+        var thrown = await Record.ExceptionAsync(
+            () => archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None));
+
+        (await RecordedCountAsync()).ShouldBeNull();
+        thrown.ShouldBeOfType<IOException>();
+    }
+
     private async IAsyncEnumerable<ArchivedEvent> BreakingOffAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -221,5 +252,24 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
 #pragma warning disable EF1002
         await context.Database.ExecuteSqlRawAsync(sql);
 #pragma warning restore EF1002
+    }
+
+    private sealed class BeforeFirst(RequestMethod method, Func<Task> action) : HttpPipelinePolicy
+    {
+        private bool done;
+
+        public override void Process(HttpMessage message, ReadOnlyMemory<HttpPipelinePolicy> pipeline) =>
+            ProcessNext(message, pipeline);
+
+        public override async ValueTask ProcessAsync(HttpMessage message, ReadOnlyMemory<HttpPipelinePolicy> pipeline)
+        {
+            if (!done && message.Request.Method == method)
+            {
+                done = true;
+                await action();
+            }
+
+            await ProcessNextAsync(message, pipeline);
+        }
     }
 }
