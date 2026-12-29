@@ -108,6 +108,40 @@ public class RuleEvaluatorEffectOrderCharacterisationTests
     }
 
     [Fact]
+    public void All_three_actions_yield_their_effects_in_creation_order_and_a_failing_value_is_logged()
+    {
+        InMemoryRuleCache cache = new();
+        var highlight = ActiveRule(0, RuleAction.HighlightOverlay.From(Overlay, 5_000));
+        var setVariable = ActiveRule(1, RuleAction.SetVariableValue.From("oeeLine1", "100 - $.payload.cycleTime * 2"));
+        var throwingValue = ActiveRule(2, RuleAction.SetVariableValue.From("oeeLine2", "1 / 0"));
+        var switchNext = ActiveRule(4, RuleAction.SwitchWallScene.From(FirstWall, "Next", null));
+        var switchLayout = ActiveRule(5, RuleAction.SwitchWallScene.From(SecondWall, "Layout", TargetLayout));
+        var setDevice = ActiveRule(6, RuleAction.SetVariableValue.From("station", "$.device"));
+        foreach (var rule in new[] { setDevice, switchLayout, highlight, throwingValue, setVariable, switchNext })
+        {
+            cache.Upsert(rule);
+        }
+
+        CapturingLogger<RuleEvaluator> logger = new();
+
+        var effects = Evaluate(cache, logger);
+
+        effects.ShouldBe(
+        [
+            new RuleActionEffect.HighlightOverlay(Overlay, 5_000),
+            new RuleActionEffect.SetVariableValue("oeeLine1", "46", setVariable.Id.Value),
+            new RuleActionEffect.SwitchWallScene(FirstWall, "Next", null, switchNext.Id.Value),
+            new RuleActionEffect.SwitchWallScene(SecondWall, "Layout", TargetLayout, switchLayout.Id.Value),
+            new RuleActionEffect.SetVariableValue("station", "station-4", setDevice.Id.Value),
+        ]);
+        logger.Entries.Count.ShouldBe(1);
+        logger.Entries[0].Level.ShouldBe(LogLevel.Warning);
+        logger.Entries[0].Message.ShouldBe(
+            $"Value-expression evaluation failed on rule {throwingValue.Id}; skipping action.");
+        logger.Entries[0].Exception.ShouldBeOfType<InvalidOperationException>().Message.ShouldBe("division by zero");
+    }
+
+    [Fact]
     public void A_rule_whose_predicate_throws_is_logged_and_skipped_and_the_next_rule_still_runs()
     {
         InMemoryRuleCache cache = new();
