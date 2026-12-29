@@ -2,6 +2,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  fireWindowFocus,
+  installFocusListeners,
+  settleRunningQueries,
+} from '@smart-sentinel-eye/shared/test/focusRefetch';
 import { jsonResponse } from '@smart-sentinel-eye/shared/test/responses';
 import { createApiStore } from '@smart-sentinel-eye/shared/store';
 
@@ -393,5 +398,52 @@ describe("TileView - the operator's unsaved overlay edits", () => {
     renderView();
 
     expect(await screen.findByText(/could not read this overlay/i)).toBeInTheDocument();
+  });
+
+  it('Reads nothing again on focus while the draft is being made, and reads again once editing is cancelled', async () => {
+    const user = userEvent.setup();
+    publishedOverlayServer();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let reads = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(fetch).mockImplementation(async (request) => {
+      const { method, url } = request as Request;
+      if (method === 'GET' && url.includes(OVERLAY)) reads += 1;
+      if (method === 'POST') await held;
+      return answer(request);
+    });
+    const store = renderView();
+    installFocusListeners(store);
+    await user.click(await screen.findByRole('button', { name: /edit this overlay/i }));
+    const whileBranching = reads;
+
+    fireWindowFocus();
+    await settleRunningQueries(store, overlaysApi);
+
+    expect(reads).toBe(whileBranching);
+    release();
+    await waitFor(() => expect(save()).toHaveAttribute('aria-disabled', 'false'));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    const afterCancel = reads;
+
+    fireWindowFocus();
+    await settleRunningQueries(store, overlaysApi);
+
+    expect(reads).toBe(afterCancel + 1);
+  });
+
+  it('Offers no second edit button while the new draft has not been read', async () => {
+    const user = userEvent.setup();
+    const { fail } = publishedOverlayServer();
+    renderView();
+    const edit = await screen.findByRole('button', { name: /edit this overlay/i });
+    fail(true);
+
+    await user.click(edit);
+
+    await screen.findByText(/could not read this overlay/i);
+    expect(screen.queryByRole('button', { name: /edit this overlay/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-editor-text')).not.toBeInTheDocument();
   });
 });

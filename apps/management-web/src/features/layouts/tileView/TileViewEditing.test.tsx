@@ -338,4 +338,50 @@ describe('TileView — editing the overlay on its tile', () => {
     expect(link).toHaveAttribute('href', `/overlays/${OVERLAY_X}/revisions/2/edit`);
     expect(link).toHaveAttribute('target', '_blank');
   });
+
+  it('takes the newest draft when the overlay has two and nothing published', async () => {
+    current = overlay(['Draft', 'Draft']);
+    const user = userEvent.setup();
+    renderView();
+    expect(screen.getByRole('link', { name: /open in the overlay editor/i })).toHaveAttribute(
+      'href',
+      `/overlays/${OVERLAY_X}/revisions/2/edit`,
+    );
+
+    await user.click(screen.getByRole('button', { name: /edit this overlay/i }));
+
+    expect(await screen.findByTestId('draft-form')).toHaveAttribute('data-revision', '2');
+    expect(branchCalls).toEqual([]);
+  });
+
+  it('keeps the button, unavailable, while the draft is being made, then takes it away', async () => {
+    let release: () => void = () => {};
+    branchGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const user = userEvent.setup();
+    renderView();
+
+    await user.click(screen.getByRole('button', { name: /edit this overlay/i }));
+
+    expect(screen.getByRole('button', { name: /edit this overlay/i })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByTestId('draft-form')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByTestId('draft-form')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit this overlay/i })).not.toBeInTheDocument();
+  });
+
+  it('takes the refusal away when the draft is asked for again', async () => {
+    branchOutcome = 'stale';
+    const user = userEvent.setup();
+    renderView();
+    await user.click(screen.getByRole('button', { name: /edit this overlay/i }));
+    await screen.findByRole('alert');
+    branchOutcome = 'created';
+
+    await user.click(screen.getByRole('button', { name: /edit this overlay/i }));
+
+    expect(await screen.findByTestId('draft-form')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
