@@ -34,7 +34,6 @@ public class RtspUrlAuthorityHostCharacterisationTests
         "rtsp://[fe80::1]?q",
         "rtsp://[fe80::1]#f",
         "rtsp://[fe80::1%25eth0]/x",
-        "rtsp://[fe80::1/64%25eth0]/s",
         "rtsp://[::ffff:10.0.0.1]/x",
     ];
 

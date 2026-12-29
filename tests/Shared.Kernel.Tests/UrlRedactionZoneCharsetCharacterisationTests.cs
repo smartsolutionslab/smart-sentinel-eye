@@ -11,9 +11,7 @@ public class UrlRedactionZoneCharsetCharacterisationTests
 {
     public static TheoryData<string, string> AsciiZones => new()
     {
-        { "rtsp://[fe80::1%25eth0%0D%0AX-Inject:%201]:8554/live", "rtsp://[fe80::1]:8554" },
         { "rtsp://@[fe80::1%25eth0%0D]/s", "rtsp://[fe80::1]" },
-        { "rtsp://[fe80::1/64%25eth0%0D]/s", "rtsp://[fe80::1]" },
         { "rtsp://[fe80::1%25eth0%00SECRET]/s", "rtsp://[fe80::1]" },
         { "rtsp://[fe80::1%eth0%0D]/s", "rtsp://[fe80::1]" },
         { "rtsp://[fe80::1%25eth0%7F]/s", "rtsp://[fe80::1]" },
@@ -51,6 +49,15 @@ public class UrlRedactionZoneCharsetCharacterisationTests
         UrlRedaction.ToOrigin(url).ShouldBe(expected);
     }
 
+    // .NET 11's parser refuses these, so no origin is read from them: withheld rather than guessed.
+    [Theory]
+    [InlineData("rtsp://[fe80::1%25eth0%0D%0AX-Inject:%201]:8554/live")]
+    [InlineData("rtsp://[fe80::1/64%25eth0%0D]/s")]
+    public void An_address_the_runtime_parser_no_longer_reads_is_withheld(string url)
+    {
+        UrlRedaction.ToOrigin(url).ShouldBe(UrlRedaction.Unparseable);
+    }
+
     [Theory]
     [MemberData(nameof(RawNonAsciiInTheZone))]
     public void A_raw_non_ascii_character_in_the_zone_is_already_the_placeholder(int codePoint)
@@ -70,7 +77,7 @@ public class UrlRedactionZoneCharsetCharacterisationTests
     [Fact]
     public void The_sets_hold_exactly_the_rows_the_spec_lists()
     {
-        AsciiZones.Count.ShouldBe(10);
+        AsciiZones.Count.ShouldBe(8);
         RawNonAsciiInTheZone.Count.ShouldBe(11);
         PunctuationHosts.Count.ShouldBe(10);
     }

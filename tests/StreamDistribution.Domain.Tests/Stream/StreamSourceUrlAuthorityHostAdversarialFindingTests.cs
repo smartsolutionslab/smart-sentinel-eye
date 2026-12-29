@@ -16,7 +16,7 @@ namespace SmartSentinelEye.StreamDistribution.Domain.Tests.Stream;
 /// <c>cam</c> with a password.
 /// </para>
 /// <para>
-/// A '/' inside the brackets that does not introduce a prefix length: the parser reads <c>[fe80/::1]</c> as
+/// A '/' inside the brackets that does not introduce a prefix length: a lenient parser reads <c>[fe80/::1]</c> as
 /// <c>[fe80::]</c>, an address that was never written.
 /// </para>
 /// <para>
@@ -41,12 +41,12 @@ public class StreamSourceUrlAuthorityHostAdversarialFindingTests
         { "rtsp://[fe80::1]@", "n/a" },
     };
 
-    public static TheoryData<string, string> SlashInsideTheBracketsThatIsNoPrefixLength => new()
-    {
-        { "rtsp://[fe80/::1]/s", "[fe80::]" },
-        { "rtsp://[fe80/::1]:554/s", "[fe80::]" },
-        { "rtsp://[0/::1]:8554/a", "[::]" },
-    };
+    public static TheoryData<string> SlashInsideTheBracketsThatIsNoPrefixLength =>
+    [
+        "rtsp://[fe80/::1]/s",
+        "rtsp://[fe80/::1]:554/s",
+        "rtsp://[0/::1]:8554/a",
+    ];
 
     public static TheoryData<string> BlankOrInvisibleHosts =>
     [
@@ -74,13 +74,11 @@ public class StreamSourceUrlAuthorityHostAdversarialFindingTests
 
     [Theory]
     [MemberData(nameof(SlashInsideTheBracketsThatIsNoPrefixLength))]
-    public void A_slash_inside_the_brackets_that_makes_the_parser_read_an_address_never_written_is_refused(
-        string address,
-        string hostTheParserReads)
+    public void A_slash_inside_the_brackets_that_follows_no_address_is_refused_on_that_rule(string address)
     {
-        new Uri(address).Host.ShouldBe(hostTheParserReads);
+        var refused = Should.Throw<ArgumentException>(() => StreamSourceUrl.From(address));
 
-        Should.Throw<ArgumentException>(() => StreamSourceUrl.From(address));
+        refused.Message.ShouldContain("must not have a '/' inside the brackets");
     }
 
     [Theory]

@@ -34,8 +34,8 @@ public static class RtspPath
         return true;
     }
 
-    // The .NET Uri parser throws IndexOutOfRangeException from TryCreate, Host or AbsolutePath for some shapes
-    // (a ':' left before a '/' prefix length, e.g. [1:2:3:4:5:6:7:8:/64]); an address it cannot read is dropped.
+    // Before .NET 11 the Uri parser threw IndexOutOfRangeException from TryCreate, Host or AbsolutePath for some
+    // shapes; an address it cannot read is dropped.
     private static bool TryReadCandidate(string rtspUrl, out string candidate)
     {
         candidate = string.Empty;

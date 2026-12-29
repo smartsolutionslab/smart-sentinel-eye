@@ -151,12 +151,12 @@ public class CameraUrlAuthorityHostRefusalTests
 
         counts["empty-host"].ShouldBe(9);
         counts["bracket-tail"].ShouldBe(10);
-        counts["older-rules"].ShouldBe(9);
-        counts["accepted"].ShouldBe(14);
+        counts["older-rules"].ShouldBe(10);
+        counts["accepted"].ShouldBe(13);
     }
 
     // Rows refused by rules other than spec 392's two (a raw '@' in the authority, an unparsable port, a
-    // backslash, a missing host, and spec 414's empty port), so they carry neither of the two new messages (spec 392
+    // backslash, a missing host, spec 414's empty port, and a prefix length the .NET 11 parser no longer reads), so they carry neither of the two new messages (spec 392
     // section 5).
     private static readonly HashSet<string> OlderRuleRows =
     [
@@ -169,6 +169,7 @@ public class CameraUrlAuthorityHostRefusalTests
         "rtsp://[fe80::1]evil@cam/x",
         "rtsp:\\\\[fe80::1]garbage/x",
         "rtsp://[fe80::1]:/s",
+        "rtsp://[fe80::1/64%25eth0]/s",
     ];
 
     private static string ExpectedClass(string address)

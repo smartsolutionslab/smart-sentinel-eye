@@ -79,14 +79,15 @@ public class CameraUrlZoneDelimiterFuzzAdversarialTests
         List<string> corpus = [.. Corpora.SelectMany(row => Generate(row.Data.Item1, row.Data.Item2))];
 
         // Measured on the six seeds at 50,000 inputs each: 529 accepted (458 once spec 414 refuses an empty port),
-        // 77 refused for a delimiter inside the brackets, 168 whose Uri.Host throws, 23 refused as unreadable. The
-        // floors leave room for a parser change.
+        // 77 refused for a delimiter inside the brackets, 168 whose Uri.Host throws, 23 refused as unreadable. .NET 11
+        // refuses more bracketed shapes (331 accepted) and no longer throws from Uri.Host, so the shape that threw is
+        // counted by the rule that now claims it.
         List<string> refusals = [.. corpus.Select(Refusal)];
 
-        refusals.Count(refusal => refusal.Length == 0).ShouldBeGreaterThanOrEqualTo(400);
+        refusals.Count(refusal => refusal.Length == 0).ShouldBeGreaterThanOrEqualTo(300);
         refusals.Count(refusal => refusal.Contains("must not have '@', '?' or '#' inside the brackets", StringComparison.Ordinal))
             .ShouldBeGreaterThanOrEqualTo(60);
-        corpus.Count(HostReadThrows).ShouldBeGreaterThanOrEqualTo(150);
+        corpus.Count(UrlAuthority.ColonLeftBeforeThePrefixLength).ShouldBeGreaterThanOrEqualTo(150);
         refusals.Count(refusal => refusal.Contains("must name a host the parser can read", StringComparison.Ordinal))
             .ShouldBeGreaterThanOrEqualTo(20);
     }
@@ -184,18 +185,6 @@ public class CameraUrlZoneDelimiterFuzzAdversarialTests
         catch (ArgumentException refused)
         {
             return refused.Message;
-        }
-    }
-
-    private static bool HostReadThrows(string url)
-    {
-        try
-        {
-            return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host is null;
-        }
-        catch (IndexOutOfRangeException)
-        {
-            return true;
         }
     }
 

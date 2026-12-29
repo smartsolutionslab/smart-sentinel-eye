@@ -35,8 +35,8 @@ public class CameraUrlZoneDelimiterRefusalTests
     public static TheoryData<string, string> Corpus => new()
     {
         { "rtsp://[fe80::1%25eth0]/x", Accepted },
-        { "rtsp://[fe80::1/64%25eth0]/s", Accepted },
-        { "rtsp://[fe80::1%25eth0/64]/s", Accepted },
+        { "rtsp://[fe80::1/64%25eth0]/s", Unreadable },
+        { "rtsp://[fe80::1%25eth0/64]/s", Unreadable },
         { "rtsp://[fe80::1]/x", Accepted },
         { "rtsp://@[fe80::1]/x", Accepted },
         { "rtsp://@cam/s", Accepted },
@@ -115,9 +115,9 @@ public class CameraUrlZoneDelimiterRefusalTests
 
         rows.Count.ShouldBe(34);
         rows.Select(row => row.Item1).Distinct(StringComparer.Ordinal).Count().ShouldBe(34);
-        rows.Count(row => row.Item2 == Accepted).ShouldBe(11);
+        rows.Count(row => row.Item2 == Accepted).ShouldBe(9);
         rows.Count(row => row.Item2 == Delimiter).ShouldBe(10);
-        rows.Count(row => row.Item2 == Unreadable).ShouldBe(5);
+        rows.Count(row => row.Item2 == Unreadable).ShouldBe(7);
         rows.Count(row => row.Item2 == UserInfo).ShouldBe(5);
         rows.Count(row => row.Item2 == Older).ShouldBe(3);
 

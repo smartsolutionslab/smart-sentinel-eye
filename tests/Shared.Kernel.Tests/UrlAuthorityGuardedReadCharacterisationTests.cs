@@ -1,108 +1,51 @@
 namespace SmartSentinelEye.Shared.Kernel.Tests;
 
 /// <summary>
-/// Characterisation (spec 414 / issue #3031 item 7, ADR-0144), captured green before the three guarded
-/// <see cref="Uri"/> reads (<see cref="UrlAuthority.TryReadHost"/>, <see cref="UrlAuthority.TryReadUserInfo"/> and
-/// the parse inside <see cref="UrlRedaction.ToOrigin"/>) fold into one helper. Each row states its precondition on
-/// <see cref="Uri"/> first, so a runtime that stops throwing fails the row rather than letting it pass vacuously.
-/// None of these rows may be edited by the fold.
+/// The three guarded <see cref="Uri"/> reads (<see cref="UrlAuthority.TryReadHost"/>,
+/// <see cref="UrlAuthority.TryReadUserInfo"/> and the parse inside <see cref="UrlRedaction.ToOrigin"/>) on the text
+/// that made <see cref="Uri"/> throw <see cref="IndexOutOfRangeException"/> before .NET 11. Each row states what
+/// the runtime does with it now.
 /// </summary>
 public class UrlAuthorityGuardedReadCharacterisationTests
 {
-    private const string OnlyHostThrows = "rtsp://[1:2:3:4:5:6:7:8:/64]";
+    private const string ColonBeforeAPrefixLength = "rtsp://[1:2:3:4:5:6:7:8:/64]";
 
-    private const string HostAndUserInfoThrow = "rtsp://[]@[1:2:3:4:5:6:7:8:/64%25eth0]/s";
+    private const string ColonBeforeAPrefixLengthAndAZone = "rtsp://[]@[1:2:3:4:5:6:7:8:/64%25eth0]/s";
 
-    public static TheoryData<string> CreateThrows =>
+    public static TheoryData<string> InvisibleFileAuthorities =>
     [
         "FILE://" + (char)0x200E + "/x",
         "file:/\\" + (char)0x200E,
     ];
 
     [Theory]
-    [MemberData(nameof(CreateThrows))]
-    public void Uri_TryCreate_throws_for_the_create_rows(string url)
+    [MemberData(nameof(InvisibleFileAuthorities))]
+    public void An_invisible_file_authority_is_read_as_an_empty_host_without_throwing(string url)
     {
-        Should.Throw<IndexOutOfRangeException>(() => Uri.TryCreate(url, UriKind.Absolute, out _));
+        UrlAuthority.TryReadHost(url, out var host).ShouldBeTrue();
+        host.ShouldBe(string.Empty);
+        UrlAuthority.TryReadUserInfo(url, out var userInfo).ShouldBeTrue();
+        userInfo.ShouldBe(string.Empty);
     }
 
     [Theory]
-    [MemberData(nameof(CreateThrows))]
-    public void TryReadHost_answers_false_when_the_parser_throws_on_create(string url)
-    {
-        UrlAuthority.TryReadHost(url, out var host).ShouldBeFalse();
-        host.ShouldBeNull();
-    }
-
-    [Theory]
-    [MemberData(nameof(CreateThrows))]
-    public void TryReadUserInfo_answers_false_when_the_parser_throws_on_create(string url)
-    {
-        UrlAuthority.TryReadUserInfo(url, out var userInfo).ShouldBeFalse();
-        userInfo.ShouldBeNull();
-    }
-
-    [Theory]
-    [MemberData(nameof(CreateThrows))]
-    public void ToOrigin_answers_the_placeholder_when_the_parser_throws_on_create(string url)
+    [MemberData(nameof(InvisibleFileAuthorities))]
+    public void ToOrigin_answers_the_placeholder_for_an_invisible_file_authority(string url)
     {
         UrlRedaction.ToOrigin(url).ShouldBe(UrlRedaction.Unparseable);
     }
 
-    [Fact]
-    public void Uri_Host_throws_but_UserInfo_does_not_for_the_host_only_row()
+    [Theory]
+    [InlineData(ColonBeforeAPrefixLength)]
+    [InlineData(ColonBeforeAPrefixLengthAndAZone)]
+    public void A_colon_before_a_prefix_length_is_refused_by_the_parser_and_every_read(string url)
     {
-        Uri.TryCreate(OnlyHostThrows, UriKind.Absolute, out var uri).ShouldBeTrue();
-        Should.Throw<IndexOutOfRangeException>(() => uri.Host);
-        uri.UserInfo.ShouldBe(string.Empty);
-    }
-
-    [Fact]
-    public void TryReadHost_answers_false_when_only_the_host_read_throws()
-    {
-        UrlAuthority.TryReadHost(OnlyHostThrows, out var host).ShouldBeFalse();
+        Uri.TryCreate(url, UriKind.Absolute, out _).ShouldBeFalse();
+        UrlAuthority.TryReadHost(url, out var host).ShouldBeFalse();
         host.ShouldBeNull();
-    }
-
-    [Fact]
-    public void TryReadUserInfo_answers_empty_when_only_the_host_read_throws()
-    {
-        UrlAuthority.TryReadUserInfo(OnlyHostThrows, out var userInfo).ShouldBeTrue();
-        userInfo.ShouldBe(string.Empty);
-    }
-
-    [Fact]
-    public void ToOrigin_does_not_throw_when_only_the_host_read_throws()
-    {
-        UrlRedaction.ToOrigin(OnlyHostThrows).ShouldBe(UrlRedaction.Unparseable);
-    }
-
-    [Fact]
-    public void Uri_Host_and_UserInfo_both_throw_for_the_both_row()
-    {
-        Uri.TryCreate(HostAndUserInfoThrow, UriKind.Absolute, out var uri).ShouldBeTrue();
-        Should.Throw<IndexOutOfRangeException>(() => uri.Host);
-        Should.Throw<IndexOutOfRangeException>(() => uri.UserInfo);
-    }
-
-    [Fact]
-    public void TryReadHost_answers_false_when_both_reads_throw()
-    {
-        UrlAuthority.TryReadHost(HostAndUserInfoThrow, out var host).ShouldBeFalse();
-        host.ShouldBeNull();
-    }
-
-    [Fact]
-    public void TryReadUserInfo_answers_false_when_both_reads_throw()
-    {
-        UrlAuthority.TryReadUserInfo(HostAndUserInfoThrow, out var userInfo).ShouldBeFalse();
+        UrlAuthority.TryReadUserInfo(url, out var userInfo).ShouldBeFalse();
         userInfo.ShouldBeNull();
-    }
-
-    [Fact]
-    public void ToOrigin_does_not_throw_when_both_reads_throw()
-    {
-        UrlRedaction.ToOrigin(HostAndUserInfoThrow).ShouldBe(UrlRedaction.Unparseable);
+        UrlRedaction.ToOrigin(url).ShouldBe(UrlRedaction.Unparseable);
     }
 
     [Fact]
