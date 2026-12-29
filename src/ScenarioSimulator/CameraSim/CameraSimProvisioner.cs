@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -72,6 +73,20 @@ public sealed class CameraSimProvisioner(HttpClient http, ILogger<CameraSimProvi
     {
         Added,
         Replaced
+    }
+
+    public async Task<bool> IsProvisionedAsync(string path, CancellationToken cancellationToken)
+    {
+        Ensure.That(path).IsNotNull().IsNotNullOrWhiteSpace();
+
+        using var response = await http.GetAsync($"/v3/config/paths/get/{path}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 
     public async Task ProvisionLoopPathAsync(string path, string clip, CancellationToken cancellationToken)

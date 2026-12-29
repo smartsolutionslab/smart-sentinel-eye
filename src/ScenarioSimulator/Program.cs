@@ -72,6 +72,7 @@ builder.Services.AddHostedService<ScenarioSeeder>();
 // cameras that already exist, so without this a camera-sim restart leaves the
 // main MediaMTX with nothing to pull.
 builder.Services.AddHostedService<CameraSimReconciler>();
+builder.Services.AddHostedService<CameraSimSweep>();
 
 // Wolverine consumer of CameraRegisteredV1 (ADR-0088 per-module queue
 // isolation). No Postgres outbox: a dev-only simulator does not need durable

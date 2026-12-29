@@ -72,6 +72,12 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not reconcile camera-sim loop path '{Path}': {Error}.")]
     public static partial void CameraSimReconcileFailed(this ILogger logger, string path, string error);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not check camera-sim for lost paths: {Error}. The next pass tries again.")]
+    public static partial void CameraSimSweepFailed(this ILogger logger, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not restore the camera-sim path of camera {Camera}: {Error}.")]
+    public static partial void SimulatedCameraNotRestored(this ILogger logger, Guid camera, string error);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Camera {Camera} at {Origin} has no path component; not a simulated camera, skipping.")]
     public static partial void SkippedNonSimulatedCamera(this ILogger logger, Guid camera, string origin);
 
