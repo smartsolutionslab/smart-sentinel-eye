@@ -161,7 +161,7 @@ public sealed class ScenarioSeederRunCharacterisationTests
 
         await rig.RunAsync(options);
 
-        rig.RegisteredCameras.ShouldBe(["station-4", "station-7"]);
+        rig.RegisteredCameras.ShouldBe(["station-4", "station-7", "station-4"]);
         rig.Log.Entries.ShouldContain(entry => entry.Message == "Scenario 'Rolling Mill' seeded.");
         rig.Log.Entries.ShouldContain(entry =>
             entry.Message.StartsWith("Asset 'rolling-mill'/'station-4' could not be seeded: ", StringComparison.Ordinal));

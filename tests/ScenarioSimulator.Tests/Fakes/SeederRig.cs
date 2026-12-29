@@ -65,7 +65,9 @@ internal sealed class RigHandler(
 internal sealed class SeederRig(
     Func<RigRequest, HttpResponseMessage?>? cameras = null,
     Func<RigRequest, HttpResponseMessage?>? rules = null,
-    IOptions<ScenarioOptions>? wallOptions = null)
+    IOptions<ScenarioOptions>? wallOptions = null,
+    Func<RigRequest, HttpResponseMessage?>? overlays = null,
+    Func<RigRequest, HttpResponseMessage?>? layouts = null)
 {
     public static readonly Guid Overlay = Guid.Parse("00000000-0000-0000-0000-0000000000aa");
 
@@ -73,8 +75,11 @@ internal sealed class SeederRig(
 
     public RigHandler Cameras { get; } = new(cameras, DefaultCameraAnswer);
 
+    public RigHandler Layouts { get; } =
+        new(layouts, _ => throw new HttpRequestException("layouts unreachable"));
+
     public RigHandler Overlays { get; } = new(
-        null,
+        overlays,
         request => request.Path == "/overlays"
             ? Json(HttpStatusCode.OK, $"\"{Overlay}\"")
             : new HttpResponseMessage(HttpStatusCode.OK));
@@ -101,6 +106,10 @@ internal sealed class SeederRig(
     /// <summary>The identifier the default camera server hands out for <paramref name="cameraName"/>.</summary>
     public static Guid CameraIdentifier(string cameraName) =>
         CameraIdentifiers.GetOrAdd(cameraName, _ => Guid.CreateVersion7());
+
+    /// <summary>A catalog that registers every camera, for tests that wire the seeder themselves.</summary>
+    public static HttpClient AnsweringCameras() =>
+        new(new RigHandler(null, DefaultCameraAnswer)) { BaseAddress = new Uri("https://cameras.test") };
 
     public IReadOnlyList<string> RegisteredCameras =>
         [.. Cameras.Requests
@@ -136,7 +145,7 @@ internal sealed class SeederRig(
             wrapped,
             new WallSeeder(
                 new LayoutCompositionClient(
-                    new HttpClient(new RigHandler(null, _ => throw new HttpRequestException("layouts unreachable")))
+                    new HttpClient(Layouts)
                     {
                         BaseAddress = new Uri("https://layouts.test"),
                     },

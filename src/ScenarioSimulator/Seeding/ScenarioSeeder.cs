@@ -29,6 +29,7 @@ public sealed class ScenarioSeeder(
     {
         var scenarios = scenarioOptions.Value;
         var failed = 0;
+        List<UnseededAsset> unseeded = [];
 
         // Every active scenario gets its cameras, overlays and rules. One missing
         // key skips only itself, so a typo in the list costs one plant and not
@@ -41,8 +42,10 @@ public sealed class ScenarioSeeder(
                 continue;
             }
 
-            failed += await SeedScenarioAsync(key, scenario, scenarios.ClipsDirectory, stoppingToken);
+            failed += await SeedScenarioAsync(key, scenario, scenarios.ClipsDirectory, unseeded, stoppingToken);
         }
+
+        failed += await SeedAgainAsync(unseeded, stoppingToken);
 
         failed += await SeedWallsAsync(stoppingToken);
 
@@ -60,10 +63,9 @@ public sealed class ScenarioSeeder(
         string key,
         ScenarioDefinition scenario,
         string clipsDirectory,
+        List<UnseededAsset> unseeded,
         CancellationToken cancellationToken)
     {
-        var failed = 0;
-
         logger.SeedingScenario(scenario.Name, scenario.Assets.Count);
 
         // Loaded once per scenario and shared with every asset below:
@@ -96,9 +98,9 @@ public sealed class ScenarioSeeder(
             // transient 30 s HTTP timeout, and the timeouts recur on every
             // boot; only whether the retries fit the budget varies.
             //
-            // So one asset's failure costs that asset. It is logged as a
-            // warning naming the scenario, the asset and the cause, and the
-            // run is reported as incomplete at the end — nothing here is
+            // So one asset's failure costs that asset: it is tried once more
+            // after the others, and a second failure is logged as a warning
+            // and reported as incomplete at the end — nothing here is
             // silent, which is the distinction the constitution draws.
             // `CameraSimReconciler` already treats a camera-sim outage this
             // way, and the guards inside `CameraCatalogClient` and
@@ -110,14 +112,43 @@ public sealed class ScenarioSeeder(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                unseeded.Add(new UnseededAsset(key, asset, manifestsByClip));
+                logger.AssetSeedPostponed(key, asset.Key, ex.Message);
+            }
+        }
+
+        logger.ScenarioSeeded(scenario.Name);
+        return 0;
+    }
+
+    // On a cold stack the first call to a service can outlast its time limit, and a POST gets one attempt
+    // (ADR-0143). By now the other assets have warmed the services up, and an asset can be seeded twice safely.
+    private async Task<int> SeedAgainAsync(
+        IReadOnlyList<UnseededAsset> unseeded,
+        CancellationToken cancellationToken)
+    {
+        var failed = 0;
+
+        foreach (var (key, asset, manifestsByClip) in unseeded)
+        {
+            try
+            {
+                await SeedAssetAsync(key, asset, manifestsByClip, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
                 failed++;
                 logger.AssetSeedFailed(key, asset.Key, ex.Message);
             }
         }
 
-        logger.ScenarioSeeded(scenario.Name);
         return failed;
     }
+
+    private sealed record UnseededAsset(
+        string Scenario,
+        AssetDefinition Asset,
+        IReadOnlyDictionary<string, ClipManifestLoadResult> ManifestsByClip);
 
     private async Task SeedAssetAsync(
         string key,

@@ -335,7 +335,7 @@ public sealed class LegacyHighlightRuleBodyTests
         AssetCorrelationTable correlation = new();
 
         return new ScenarioSeeder(
-            new CameraCatalogClient(Failing(), Tokens(), simulator, NullLogger<CameraCatalogClient>.Instance),
+            new CameraCatalogClient(SeederRig.AnsweringCameras(), Tokens(), simulator, NullLogger<CameraCatalogClient>.Instance),
             new OverlayDesignerClient(SucceedingOverlayHandler(overlay), Tokens(), NullLogger<OverlayDesignerClient>.Instance),
             new AutomationRulesClient(new HttpClient(automation) { BaseAddress = new Uri("https://automation.test") },
                 Tokens(), NullLogger<AutomationRulesClient>.Instance),

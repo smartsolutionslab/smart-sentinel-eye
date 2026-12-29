@@ -266,7 +266,7 @@ public sealed class ScenarioSeederStoryCheckTests
         AssetCorrelationTable correlation = new();
 
         ScenarioSeeder seeder = new(
-            new CameraCatalogClient(Failing(), Tokens(), Simulator(), NullLogger<CameraCatalogClient>.Instance),
+            new CameraCatalogClient(SeederRig.AnsweringCameras(), Tokens(), Simulator(), NullLogger<CameraCatalogClient>.Instance),
             new OverlayDesignerClient(SucceedingOverlayHandler(), Tokens(), NullLogger<OverlayDesignerClient>.Instance),
             new AutomationRulesClient(
                 new HttpClient(automation) { BaseAddress = new Uri("https://automation.test") },
