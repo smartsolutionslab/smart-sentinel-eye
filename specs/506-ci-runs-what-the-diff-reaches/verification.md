@@ -403,3 +403,23 @@ A pull request that changes `apps/shared` and two documents. Run at head `184596
 | `verdict` | green |
 
 From the push to the verdict it took 22 minutes. The run on `develop` that started beside it shared its runners.
+
+## The first pull requests after PR 5 (2026-12-30)
+
+Start of the run to its end, first attempts, all green. Full runs just before: 41 min 56 s (#3777) and 27 min 5 s (#3779).
+
+| Pull request | Reaches | Not run | Wall clock |
+|---|---|---|---|
+| #3780 | `apps/shared`, one hook | integration | 15 min 3 s |
+| #3781 | three frontend packages | integration | 15 min 38 s |
+| #3782 | frontend tests only | integration | 12 min 44 s |
+| #3783 | four backend modules and two agent briefs | frontend | 13 min 35 s |
+| #3784 | `ServiceDefaults`, so every context | frontend | 18 min 57 s |
+| #3785 | one integration test and its fixture | frontend, e2e | 14 min 49 s |
+
+- **SC-005** (15 jobs or fewer, 22 min or less) holds for #3783 and #3784, the two backend changes that reach e2e.
+- **The slowest shard now sets the time**, not the backend job: 10 to 15 min for e2e, 11 to 14 min for integration shard 1.
+- **`develop` stayed green.** Its full run at `e1bda531c` covers everything up to #3784. The full runs in between were cancelled by
+  the next merge.
+
+Six pull requests in one night are not SC-008's sample of 20, and no fault was seeded: T051, T053 and T056 stay open.
