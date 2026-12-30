@@ -252,6 +252,32 @@ public class IdempotencyFencingIntegrationTests(AspireFixture aspire)
             + "no-op #2290's guard already gives it.");
     }
 
+    /// <summary>
+    /// Publishing a durable message opens a transaction, and a save that fails or is cancelled leaves it open.
+    /// </summary>
+    [Fact]
+    public async Task An_attempt_that_fails_inside_an_open_transaction_still_releases_its_reservation()
+    {
+        var scope = NewScope();
+        await using (var db = await aspire.CreateCameraCatalogDbContextAsync())
+        {
+            IdempotencyStore<CameraCatalogDbContext> store = new(db);
+
+            await Should.ThrowAsync<OperationCanceledException>(() => IdempotentRequest.ExecuteAsync(
+                new IdempotentExecution(Option<IdempotencyScope>.Some(scope), store, TimeProvider.System),
+                async ct =>
+                {
+                    await db.Database.BeginTransactionAsync(ct);
+
+                    throw new OperationCanceledException("The caller gave up during the save.");
+                },
+                NoReplayExpected,
+                CancellationToken.None));
+        }
+
+        (await RowExistsAsync(scope)).ShouldBeFalse("a retry with this key must run at once, not wait for the reclaim.");
+    }
+
     private static Task<IResult> NoReplayExpected(Guid identifier, CancellationToken cancellationToken) =>
         throw new InvalidOperationException(
             $"a replay must never run in this suite — every scenario is a first arrival ({identifier}).");
