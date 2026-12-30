@@ -671,3 +671,6 @@ Every item was accepted as written.
   ADR-0032 mention it, and they are not edited here. The rule is recorded here until a runbook exists: **a PR into `main` merges only
   on a `verdict` from a full run.** Retargeting a PR does not re-run CI, so retargeting is not a re-check. The self-cancel is off
   when `github.base_ref == 'main'`, so a full run there is the whole check.
+  `main-gate.yml` enforces the rule: its check `main gate` runs on every PR into `main`, retargeted ones
+  included, and passes only when the newest full run on the head commit is green. It blocks a merge once `main gate` is a required
+  check on `main`; a human adds it there. After retargeting, run CI by hand on the branch, then re-run the check.
