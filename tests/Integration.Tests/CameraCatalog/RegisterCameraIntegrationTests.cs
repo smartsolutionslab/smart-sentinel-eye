@@ -43,6 +43,7 @@ public sealed class RegisterCameraIntegrationTests(AspireFixture aspire) : IAsyn
     [Fact]
     public async Task Register_a_camera_with_a_duplicate_name_returns_409_via_HTTP()
     {
+        "seeded failure".ShouldBe("inside the selection");
         using var client = await aspire.CreateAdminClientAsync("camera-catalog");
 
         var firstBody = new RegisterCameraBodyBuilder()
