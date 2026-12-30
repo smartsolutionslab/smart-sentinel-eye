@@ -1,6 +1,6 @@
 # Spec 540: The event archive speaks S3
 
-**Status**: Phase 1, waiting for the owner's approval. One decision is open (D1).
+**Status**: Phase 1 approved by the owner on 2026-12-30, with D1 decided as A.
 **Issue**: [#3799](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3799), first of two steps
 **Lane**: supervised. **Phase 4a colour**: red (new behaviour).
 **Governing decisions**: constitution §I, §Data Retention; ADR-0213, 0207, 0210, 0211, 0154; spec 537.
@@ -117,22 +117,23 @@ Scenario: The store address or its keys are missing from the setting
   attributes, a backup that keeps them, the bucket, the limited account, and how to clear parts a crash left behind.
   It also describes how to read an archived day.
 
-## Decision needed
+## Decision
 
-**D1: what happens to a day whose content no longer has the recorded ETag?**
+**D1: what happens to a day whose content no longer has the recorded ETag?** The owner chose **A** on 2026-12-30.
 
 ADR-0213 says that such a day is written again. That is right when the content was replaced. But an ETag can also
 change without the content changing: when the archive is restored from a backup without its extended attributes, or
 moved to another store. If the database was restored from an older backup as well, it may hold fewer events than the
 archive. Writing the day again would then replace the only complete copy.
 
-- **A (recommended): check the MD5 before writing again.** If the ETag differs, the service reads the content once and
+- **A (chosen): check the MD5 before writing again.** If the ETag differs, the service reads the content once and
   compares its MD5 with the recorded one. If they match, the day is complete. Only a real difference leads to a new
-  write. It costs one read per affected day, and only then. ADR-0213 decision 5 gets one more sentence.
+  write. It costs one read per affected day, and only then. ADR-0213 decision 5 is
+  amended.
 - **B: as ADR-0213 says today.** Less code. The runbook warns that extended attributes must survive a restore, and that
   a move to another store needs care.
 
-With A, the scenario *Another process replaces the content* stays as it is, and one is added:
+The scenario *Another process replaces the content* stays as it is, and one is added:
 
 ```gherkin
 Scenario: The archive was moved and its ETags changed
