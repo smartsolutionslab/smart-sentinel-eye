@@ -1,6 +1,6 @@
 # ADR-0213: The production archive speaks S3, and VersityGW is the store we test against
 
-**Status:** Proposed (issue 3799)
+**Status:** **Accepted** by the owner on 2026-12-30 (issue 3799). Not built yet.
 **Date:** 2026-12-30
 **Supersedes:** ADR-0155 (the Azure Blob protocol and the Azurite emulator)
 **Superseded by:** —
@@ -125,10 +125,11 @@ and a bucket policy that allows `GetObject`, `PutObject` and `AbortMultipartUplo
 - `ArchiveObjectKey` in `AuditChunkArchivedV1` keeps its meaning.
 - An S3 upload has at most 10,000 parts, so the part size limits the size of one archive. 8 MiB allows about 78 GiB.
 - Edited on purpose: the `Publish` composition snapshot and those of the lanes that start the store.
-- With acceptance: the status lines of ADR-0155, 0207, 0210 and 0211, the object-store passage of the constitution, the
-  stack tables in `CLAUDE.md` and `README.md`, and the infra-engineer brief.
+- Changed with acceptance: the status lines of ADR-0155, 0207, 0210 and 0211, the constitution (1.17.0), the stack
+  tables in `CLAUDE.md` and `README.md`, and the infra-engineer brief. They say that Azure Blob Storage is still what
+  runs. The step that removes it corrects them, the two runbooks and the quickstart in `README.md`.
 
 ## Checklist
 
-- [ ] Does this change a locked decision? Yes, the object store. `.claude/agents/infra-engineer.md` changes with
-      acceptance (ADR-0201).
+- [x] Does this change a locked decision? Yes, the object store. `.claude/agents/infra-engineer.md` changes in the same
+      change (ADR-0201).

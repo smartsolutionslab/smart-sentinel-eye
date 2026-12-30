@@ -4,6 +4,7 @@
 **Date:** 2026-12-29
 **Supersedes:** —
 **Superseded by:** —
+**Amended by:** ADR-0213 (accepted 2026-12-30): the store speaks S3, so an account with a bucket policy replaces the signature, for both services
 **Amends:** ADR-0207 decision 1 (one connection string for the store) and ADR-0210 decision 1 (how EventIngestion
 reaches it)
 **Relates to:** ADR-0155, ADR-0154
