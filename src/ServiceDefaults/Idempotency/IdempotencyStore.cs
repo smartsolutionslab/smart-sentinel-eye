@@ -261,6 +261,12 @@ public sealed class IdempotencyStore<TDbContext>(TDbContext dbContext) : IIdempo
               AND resource_identifier IS NULL AND reserved_at = {3};
             """;
 
+        // The outbox leaves its transaction open when a save fails, and a release inside it is rolled back with it.
+        if (dbContext.Database.CurrentTransaction is not null)
+        {
+            await dbContext.Database.RollbackTransactionAsync(cancellationToken);
+        }
+
         await dbContext.Database.ExecuteSqlRawAsync(
             sql, [scope.Key.Value, scope.Endpoint, scope.Caller, claim.ReservedAt], cancellationToken);
     }
