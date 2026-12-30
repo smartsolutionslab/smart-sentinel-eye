@@ -34,3 +34,4 @@ them here.
 ## Checklist
 
 - [ ] Does this change a locked decision? Then update the agent briefs (`.claude/agents/*.md`) in the same change (ADR-0201).
+
