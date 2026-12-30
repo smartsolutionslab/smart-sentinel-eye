@@ -107,3 +107,5 @@ Full SC-003 (72 h unattended with induced restarts) is a pilot-rig
 soak, not a dev-loop check. The dev-loop proxy is: run steps 1–3 in one
 session without ever reloading manually — the kiosk must end fully
 live, current, and authenticated.
+
+Throwaway: Operator1234
