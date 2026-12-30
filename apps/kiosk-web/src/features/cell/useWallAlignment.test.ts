@@ -306,6 +306,52 @@ describe('useWallAlignment', () => {
     expect(result.current.targetFor('a')).toBe(first);
   });
 
+  // A tile is handed its depth while the grid renders, so the depth is read here as of the last render.
+  describe('The depth a tile was last handed', () => {
+    function aConvergedWall() {
+      const view = renderHook(() => {
+        const wall = useWallAlignment(2);
+        renders += 1;
+        return { reportLag: wall.reportLag, handed: wall.targetFor('a') };
+      });
+      const settle = (lag: number, buffer: number) => {
+        act(() => {
+          view.result.current.reportLag('a', 'cam-a', lag, buffer);
+          view.result.current.reportLag('b', 'cam-b', 100, 60);
+        });
+        cycle();
+      };
+      settle(100, 60);
+      // React renders once more after a change before it skips equal state.
+      settle(100, 60);
+      return { settle, handed: () => view.result.current.handed };
+    }
+
+    let renders = 0;
+    beforeEach(() => {
+      renders = 0;
+    });
+
+    it('Follows a tile that takes less time to decode while the target of the wall stays', () => {
+      const { settle, handed } = aConvergedWall();
+      expect(handed()).toBe(60); // 100 − 40 processing
+
+      settle(75, 60);
+
+      expect(handed()).toBe(85); // 100 − 15 processing
+    });
+
+    it('Stays, and renders nothing, while the decoding time only jitters', () => {
+      const { settle, handed } = aConvergedWall();
+      const before = renders;
+
+      for (const jitter of [3, -3, 2, -1]) settle(100 + jitter, 60);
+
+      expect(handed()).toBe(60);
+      expect(renders).toBe(before);
+    });
+  });
+
   /**
    * **Code review finding.** Shrinking below two tiles tore down the interval
    * but kept `target` and `released`, so the surviving tile was pinned to a

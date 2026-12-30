@@ -4,6 +4,7 @@ import {
   nextSetpoint,
   settleAlignment,
   skewAcross,
+  WALL_SKEW_BOUND_MS,
   type AlignmentState,
   type Setpoint,
   type TileLag,
@@ -44,6 +45,10 @@ const SETTLE_INTERVAL_MS = 2_000;
 // counters reset. Holding a stale figure would let a departed tile set the
 // target for every tile still present.
 const LAG_STALE_AFTER_MS = 15_000;
+
+// Two tiles off by this much in opposite directions stay within half the skew bound, the most at which
+// `nextSetpoint` still lets the wall come down.
+const PROCESSING_TOLERANCE_MS = WALL_SKEW_BOUND_MS / 4;
 
 export interface WallAlignment {
   /** Records a tile's measured lag. Passed to every `CameraViewer` on the wall. */
@@ -111,7 +116,7 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
   }
 
   const [target, setTarget] = useState<number | null>(null);
-  const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const [heldProcessing, setHeldProcessing] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [released, setReleased] = useState<ReadonlySet<string>>(() => new Set());
 
   const reportLag = useCallback(
@@ -199,9 +204,8 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
       // collapsing the buffer of the one tile the wall had just decided it
       // could not carry, on every cycle, for as long as it hovered.
       const heldNow = next?.held ?? [];
-      setHeld((current) => (sameMembers(current, heldNow) ? current : new Set(heldNow)));
-
       const heldLags = lags.filter((lag) => heldNow.includes(lag.camera));
+      setHeldProcessing((current) => withMovedProcessing(current, heldLags));
       const skew = skewAcross(heldLags);
       setpointRef.current =
         next === null ? null : nextSetpoint(setpointRef.current, next.targetMilliseconds, skew ?? 0);
@@ -241,15 +245,12 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
       // Held, not merely un-badged. A tile the wall could not carry this cycle
       // gets nothing, even before it has earned its badge.
       // A wall too small to align claims nothing, derived rather than cleared.
-      if (!aligning || !held.has(tileKey) || target === null) return null;
+      const processing = heldProcessing.get(tileKey);
+      if (!aligning || processing === undefined || target === null) return null;
 
-      const sample = lagsRef.current.get(tileKey);
-      if (sample === undefined) return null;
-
-      const processing = Math.max(0, sample.lagMilliseconds - sample.bufferMilliseconds);
       return Math.max(0, target - processing);
     },
-    [aligning, held, target],
+    [aligning, heldProcessing, target],
   );
 
   // The tile's own measured lateness, straight from the sample the controller
@@ -271,6 +272,23 @@ export function useWallAlignment(tileCount: number, getToken?: () => Promise<str
 
 /** Stable empty set, so a too-small wall does not hand out a fresh one each render. */
 const NO_TILES: ReadonlySet<string> = new Set();
+
+/** The held tiles' processing times, unchanged while the same tiles are held and none moved past the tolerance. */
+function withMovedProcessing(
+  current: ReadonlyMap<string, number>,
+  heldLags: readonly TileLag[],
+): ReadonlyMap<string, number> {
+  const measured = new Map(
+    heldLags.map((lag) => [lag.camera, Math.max(0, lag.lagMilliseconds - lag.bufferMilliseconds)]),
+  );
+  const isUnchanged =
+    current.size === measured.size &&
+    [...measured].every(([tileKey, processing]) => {
+      const known = current.get(tileKey);
+      return known !== undefined && Math.abs(processing - known) <= PROCESSING_TOLERANCE_MS;
+    });
+  return isUnchanged ? current : measured;
+}
 
 /** Avoids re-rendering every tile when the released set is unchanged. */
 function sameMembers(current: ReadonlySet<string>, next: readonly string[]): boolean {
