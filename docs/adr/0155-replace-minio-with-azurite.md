@@ -1,11 +1,11 @@
 # ADR-0155: Replace MinIO with Azure Blob Storage (Azurite) for the audit cold archive
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0213
 **Date:** 2026-09-25
 **Supersedes:** The storage-vendor choice in ADR-0101 and ADR-0130 (both
 keep their TimescaleDB / founding-decisions content; only the object-store
 vendor named for AuditObservability's cold archive changes)
-**Superseded by:** (none); amended by ADR-0207 for published deployments
+**Superseded by:** ADR-0213 (accepted 2026-12-30): the archive speaks S3. Until that is built, the code still follows this ADR. Amended before that by ADR-0207 for published deployments
 **Amended by:** ADR-0210 (accepted 2026-12-29): EventIngestion writes its own archive to the same store
 
 ## Context

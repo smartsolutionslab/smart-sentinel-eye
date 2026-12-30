@@ -295,9 +295,9 @@ live in `docs/adr/`.
 
 ### VI. .NET Aspire Is the Composition Root (ADR-024)
 
-All runtime resources — services, Postgres, RabbitMQ, Keycloak, MinIO,
-Mosquitto, MediaMTX, the React apps — are declared in the `AppHost` project
-using `Aspire.Hosting.*` integrations.
+All runtime resources — services, Postgres, RabbitMQ, Keycloak, the
+object store, Mosquitto, MediaMTX, the React apps — are declared in the
+`AppHost` project using `Aspire.Hosting.*` integrations.
 
 **Prometheus was listed here and is not declared** (ADR-0130). ADR-0118
 abandoned the Grafana/Prometheus stack and chose the Aspire dashboard as
@@ -425,12 +425,11 @@ the authorization interfaces exist; the camera adapter seam still does not.
 - **.NET 11**, ASP.NET Core, **.NET Aspire** (ADR-024).
 - **PostgreSQL** as default persistence (ADR-009). **TimescaleDB**
   (PostgreSQL extension) is permitted in time-series-shaped contexts;
-  current use is AuditObservability per ADR-0101. **Azure Blob Storage**
-  (Azurite emulator in dev/CI) for object storage — **in use today**:
-  audit chunks are archived to it by `AzureBlobAuditChunkArchiver`
-  (ADR-0101, ADR-0155). ADR-0155 replaced the original MinIO choice
-  (ADR-0101, ADR-0130) after MinIO's registry access broke repo-wide
-  (#2265, #2266, #2267). Snapshots and recording remain future uses.
+  current use is AuditObservability per ADR-0101. **S3** for object
+  storage, with VersityGW as the store that is tested against (ADR-0213);
+  the operator of a deployment supplies the store (ADR-0207). **Decided,
+  not built**: the audit and event archives are still written to Azure
+  Blob Storage (Azurite emulator in dev/CI, ADR-0155, ADR-0210). Snapshots and recording remain future uses.
   **Marten** remains permitted for event-sourced contexts and **is not
   used anywhere** — no context has yet justified it (ADR-0130).
   **Metrics go to the sink ADR-0118 chose**, not to Prometheus.
@@ -467,7 +466,7 @@ the authorization interfaces exist; the camera adapter seam still does not.
 - Production target: 250 concurrent cameras **per deployment**, shared by
   the fabs it serves (ADR-0159; originally *per fab*).
 - Recording / replay: **out of scope for v1**, but architecture must
-  not preclude it (MinIO is pre-provisioned; presentation timestamps
+  not preclude it (an object store is provisioned; presentation timestamps
   are persisted).
 
 ### Availability
@@ -591,7 +590,7 @@ the authorization interfaces exist; the camera adapter seam still does not.
 
 ### Data Retention (default; customer-overridable)
 
-- Audit log: **365 days** hot in Postgres, then archived to MinIO.
+- Audit log: **365 days** hot in Postgres, then archived to the object store.
 - Event log (ingested): **90 days** hot in Postgres, then archived.
 - Metrics: retention is **whatever the chosen sink provides** (ADR-0118);
   in dev and CI that is the Aspire dashboard's in-memory window, which is
@@ -687,9 +686,13 @@ contradicting tribal knowledge.
 
 ---
 
-**Version:** 1.16.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-29
+**Version:** 1.17.0 | **Ratified:** 2026-05-25 | **Last Amended:** 2026-12-30
 
 **Amendment history.**
+1.17.0 — **the archive speaks S3** (ADR-0213, issue 3799; 2026-12-30). The
+technology stack named Azure Blob Storage, and it stays in use until the change is
+built. Three places that still named MinIO now say *object store*. No principle
+changes.
 1.16.0 — **the backend runs on .NET 11** (ADR-0209; 2026-12-29). The technology
 stack said .NET 10. No principle changes.
 1.15.0 — **the rule engine seam exists** (ADR-0178, issue 1970; 2026-12-26).
