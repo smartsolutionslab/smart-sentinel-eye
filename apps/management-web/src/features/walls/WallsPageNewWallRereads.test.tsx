@@ -29,8 +29,13 @@ function openWallsPage(...names: string[]) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
-      if (new URL(request.url).pathname.endsWith('/layouts')) {
-        return jsonResponse({ chains: [], published: server.published.map(layout) });
+      const { pathname, searchParams } = new URL(request.url);
+      if (pathname.endsWith('/layouts')) {
+        const layouts = server.published.map(layout);
+        // Only a list filtered by state fills `published`; the whole list comes as chains.
+        return jsonResponse(
+          searchParams.has('state') ? { chains: [], published: layouts } : { chains: layouts, published: [] },
+        );
       }
       if (request.method !== 'POST') return jsonResponse([]);
       const { scenes } = (await request.json()) as { scenes: string[] };
@@ -62,6 +67,18 @@ describe('WallsPage - the layouts offered for a new wall', () => {
     await user.click(screen.getByRole('button', { name: 'New wall' }));
 
     expect(await screen.findByRole('checkbox', { name: 'C' })).toBeInTheDocument();
+  });
+
+  it('Names a layout published while the page was already open in the scene order', async () => {
+    const user = userEvent.setup();
+    const server = openWallsPage('A', 'B');
+    await screen.findByText('No walls to show.');
+    server.published = ['A', 'B', 'C'];
+
+    await user.click(screen.getByRole('button', { name: 'New wall' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'C' }));
+
+    expect(await screen.findByRole('button', { name: 'Move C up' })).toBeInTheDocument();
   });
 
   it('Marks the scene a refusal was about, so it can be taken back and the wall saved', async () => {
