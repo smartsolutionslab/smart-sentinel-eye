@@ -38,4 +38,4 @@ changes.
 
 - [x] T001 `SecondInstance` in the Aspire fixture folder
 - [x] T002 `TwoLayoutCompositionInstancesIntegrationTests`, assigned to a CI shard
-- [ ] T003 Watched green in CI, twice
+- [x] T003 Watched green in CI, twice: 379 of 379 tests in its shard, both times
