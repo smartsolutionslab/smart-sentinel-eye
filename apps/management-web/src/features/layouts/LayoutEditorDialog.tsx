@@ -184,6 +184,8 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
         />
         <fieldset disabled={awaitingSeed} aria-busy={(awaitingSeed && !notDraft) || undefined} className="min-w-0">
           <GridDesigner
+            // A new fab must not bring tiles back from the sizes tried out before it.
+            key={newLayoutFab.fabId}
             form={form}
             cameras={cameraItems}
             knownCameras={knownCameras}

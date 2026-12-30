@@ -111,6 +111,19 @@ describe('LayoutEditorDialog cameras of the layout fab', () => {
     expect(cameraSelect()).toHaveValue('');
   });
 
+  it('A camera of another fab does not come back with a larger grid once the fab is chosen', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(screen.getByRole('radio', { name: '1×2' }));
+    await user.selectOptions(screen.getAllByRole('combobox', { name: /camera/i })[1]!, MUNICH_CAMERA);
+    await user.click(screen.getByRole('radio', { name: '1×1' }));
+
+    await user.selectOptions(screen.getByLabelText(/^fab$/i), 'dresden');
+    await user.click(screen.getByRole('radio', { name: '1×2' }));
+
+    expect(screen.getAllByRole('combobox', { name: /camera/i })[1]).toHaveValue('');
+  });
+
   it('A camera of the chosen fab stays on its tile', async () => {
     const user = userEvent.setup();
     renderDialog();
