@@ -268,6 +268,21 @@ describe('LayoutEditorDialog — create', () => {
     await waitFor(() => expect(screen.queryByText(/at least one tile/i)).not.toBeInTheDocument());
   });
 
+  it('Takes the missing-tile error back once a larger grid brings a tile with a camera back', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByLabelText(/name/i), 'Empty');
+    await user.click(screen.getByRole('radio', { name: '1×2' }));
+    await user.selectOptions(screen.getAllByRole('combobox', { name: /camera/i })[1]!, CAMERA_A);
+    await user.click(screen.getByRole('radio', { name: '1×1' }));
+    await user.click(screen.getByRole('button', { name: /save as draft/i }));
+    await screen.findByText(/at least one tile/i);
+
+    await user.click(screen.getByRole('radio', { name: '1×2' }));
+
+    await waitFor(() => expect(screen.queryByText(/at least one tile/i)).not.toBeInTheDocument());
+  });
+
   it('Surfaces a validation error when the name is blank', async () => {
     const user = userEvent.setup();
     renderDialog();

@@ -196,6 +196,12 @@ export function GridDesigner({
   // as nothing else has changed the cells, each size is built from the ones before the first resize.
   const resized = useRef<{ from: DesignerCell[]; to: string } | null>(null);
 
+  // The missing-tile error belongs to the grid, which a change to the tiles does not check again.
+  const gridError = errors.grid?.message;
+  const recheckGrid = () => {
+    if (gridError !== undefined) void trigger('grid');
+  };
+
   const selectPreset = (rows: number, cols: number) => {
     const current = getValues('cells');
     const from = resized.current?.to === JSON.stringify(current) ? resized.current.from : current;
@@ -203,9 +209,8 @@ export function GridDesigner({
     resized.current = { from, to: JSON.stringify(next) };
     setValue('grid', { rows, cols }, { shouldValidate: false });
     replace(next);
+    recheckGrid();
   };
-
-  const gridError = errors.grid?.message;
 
   return (
     <div className="flex flex-col gap-4">
@@ -322,8 +327,7 @@ export function GridDesigner({
                   onChange={(event) => {
                     cameraField.onChange(event);
                     if (event.target.value === '') resetCameraDependents(setValue, index);
-                    // The missing-tile error belongs to the grid, which a change to one tile does not check again.
-                    if (gridError !== undefined) void trigger('grid');
+                    recheckGrid();
                   }}
                 >
                   <option value="">
