@@ -423,3 +423,47 @@ Start of the run to its end, first attempts, all green. Full runs just before: 4
   the next merge.
 
 Six pull requests in one night are not SC-008's sample of 20, and no fault was seeded: T051, T053 and T056 stay open.
+
+## Seeded faults on GitHub (T051 and T056, 2026-12-30)
+
+Twelve throwaway branches from `develop` at `5c6332ba8`, one of them stacked on another. Each had a draft pull
+request (#3787 to #3798) that was closed after its run was read. Figures come from `ci-run-metrics.mjs`; on a cancelled run its job
+count includes the cancel jobs.
+
+| Pull request | Change | Run | Jobs | Critical path | Runner-min | Verdict |
+|---|---|---|---|---|---|---|
+| #3787 (C2) | a fault in `CameraName`, seen only by another context and by e2e | 52700838957 | 4 | 9.6 min | 16.7 | green |
+| same commit, `workflow_dispatch` | full run | 52700864248 | 15 | 36.3 min | 129.5 | **red** |
+| #3788 | failing unit test in `CameraCatalog.Domain.Tests` | 52700845805 | 4 | 7.2 min | 7.2 | **red** |
+| #3789 (C1) | one document, one agent brief | 52700853076 | 3 | 7.8 min | 7.8 | green |
+| #3790 (C1′) | quickstart with a retired seeded password | 52700859829 | 4 | 4.3 min | 4.4 | **red** |
+| #3791 (C6) | unknown root file; run cancelled through the API | 52700866862 | full | cancelled | 7.9 | **red** |
+| #3792 | failing integration test in `CameraCatalog` | 52706274419 | 7 | 7.8 min | 17.3 | **red** |
+| #3793 | failing `management-web` test | 52706283764 | 13 | 4.9 min | 27.5 | **red** |
+| #3794 (3.3) | failing e2e test | 52706292339 | 11 | 12.4 min | 52.9 | **red** |
+| #3795 (C4, 3.1) | `management-web` alone | 52706296962 | 10 | 13.8 min | 60.1 | green |
+| #3796 (C7) | one document, stacked on #3787 | 52708577087 | 4 | 9.3 min | 17.9 | green |
+| #3797 (3.5) | `LayoutLifecycleHub.cs` | 52708583992 | 10 | 12.3 min | 64.8 | green |
+| #3798 (C5) | `Directory.Packages.props`; run cancelled through the API | 52708590837 | full | cancelled | 1.7 | **red** |
+
+- **SC-009 holds.** The log of each run with a failing test names the seeded test.
+- **SC-010 holds for integration and e2e (3.4).** The full run failed in `ProvisionStreamIntegrationTests` (1 of 379) and in six tests
+  of `camera-detail.spec.ts`, three attempts each. Nothing else failed. Those retries are why shard 3 took 36 min.
+- **SC-001, SC-002 and SC-003 hold**: 4 jobs in 9.6 min, 10 jobs in 13.8 min, 3 jobs in 7.8 min. SC-003 replaces the provisional
+  bound of 12.4 min, and is 0.2 min inside its limit of 8.
+- **SC-005** holds again for #3797.
+- **SC-011 holds.** Selective and full run agree: `CameraCatalog.Application` 99.8%, `CameraCatalog.Domain` 96.9%.
+- **SC-012, "not selected":** the green verdicts above name the frontend, the integration shards or the e2e shards as not selected.
+- **C7:** #3796 adds one document and ran the same jobs as #3787, with the same two coverage figures.
+- **3.2:** #3780 above is the `apps/shared` change.
+- **3.6:** both cancelled runs had their e2e shards cancelled and a red verdict; the render-leg job still ran.
+
+What this does not show:
+
+- **The outside fault is in production code, not in a failing test.** A changed test file selects its own project, so the failing
+  `Automation` tests the spec asks for would have been selected. A unit test that fails outside the selection was therefore not seen.
+- **Two texts were read locally, not on GitHub**, because the API does not return step summaries: the reason for a full run
+  ("Directory.Packages.props is read by every job", "unknown-root-file.txt has no known owner") and the render leg's "unmeasured:
+  e2e-shards cancelled, no figure was taken". The runs themselves show `mode=full` and `E2E_RESULT: cancelled`.
+
+T053 stays open: SC-008 needs 20 pull requests and SC-013 needs 14 days.

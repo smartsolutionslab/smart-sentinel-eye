@@ -471,7 +471,7 @@ T042 to T048 in sequence.
   The `.slnf` files go under `$RUNNER_TEMP`, never the working tree (T002's result).
 
   **Depends on** T002 and T048. **Verify:** `IntegrationTestSelectionTests` and `pre-commit.test.mjs` are green. **Pair R16.**
-- [ ] **T051 [US2] (infra-engineer)** Phase 5, through throwaway PRs, each closed afterwards:
+- [x] **T051 [US2] (infra-engineer)** Phase 5, through throwaway PRs, each closed afterwards:
   - **C2**, with the spec's seeded faults: inside the selection, red; outside it, green. Then a full `workflow_dispatch` on C2's head,
     which must be red (SC-001, SC-009, SC-010).
   - **SC-011:** C2's selective figures equal the dispatch's, to within 0.1 pp per in-scope assembly.
@@ -510,7 +510,7 @@ T042 to T048 in sequence.
   **Expected red:** `ci.yml` is still gated on `legacy_full`.
 - [x] **T055 [US3] (infra-engineer)** `ci.yml`: the `frontend` steps for `all` and for `selected`, the e2e gating, and `render-leg-gate`.
   `legacy_full` is removed from `ci-select-frontend.mjs`. **Pair R17.**
-- [ ] **T056 [US3] (infra-engineer)** Phase 5, through throwaway PRs:
+- [x] **T056 [US3] (infra-engineer)** Phase 5, through throwaway PRs:
   - **C3** (SC-005);
   - **C4**: `management-web` alone, one package at a time (SC-002, Scenario 3.1);
   - an **`apps/shared` change** (3.2), and an **e2e spec change** (3.3);
