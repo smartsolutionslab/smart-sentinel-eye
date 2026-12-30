@@ -49,8 +49,11 @@ public sealed record CameraName : StringValueObject, IComparable<CameraName>
             .HasMaxLength(MaximumLength)
             .HasNoNullCharacter();
         var trimmed = value.Trim();
-        return new CameraName(trimmed, trimmed.ToUpperInvariant());
+        return new CameraName(trimmed, Normalize(trimmed));
     }
+
+    // Postgres `upper` makes a dotless i an I; .NET leaves it as it is.
+    public static string Normalize(string value) => value.ToUpperInvariant().Replace('ı', 'I');
 
     public bool Equals(CameraName? other) =>
         other is not null && string.Equals(NormalizedValue, other.NormalizedValue, StringComparison.Ordinal);
