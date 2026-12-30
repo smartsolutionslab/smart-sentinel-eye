@@ -1,6 +1,6 @@
 # Plan 540: The event archive speaks S3
 
-**Spec**: [spec.md](spec.md) · **Issue**: #3799 · **ADR**: 0213 · **Phase**: 2 · **Status**: waiting for the owner's approval
+**Spec**: [spec.md](spec.md) · **Issue**: #3799 · **ADR**: 0213 · **Phase**: 2 · **Status**: approved by the owner on 2026-12-30
 
 ## 1. Approach
 
