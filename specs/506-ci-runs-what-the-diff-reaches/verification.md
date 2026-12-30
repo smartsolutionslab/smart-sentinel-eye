@@ -389,3 +389,17 @@ exit=1
 - `fixture_logic` is no output of `changes` any more; only `backend` uses it.
 
 The first selective run on GitHub is the first pull request after this one. T051 follows then.
+
+## The first selective run on GitHub (2026-12-30, #3778)
+
+A pull request that changes `apps/shared` and two documents. Run at head `184596e21`:
+
+| Job | What it did |
+|---|---|
+| `changes` | `mode=selective` |
+| `backend` | 5 min 48 s; six test projects (3494 architecture tests among them), 20 coverage entries "not measured on this run (not reached by the diff)" |
+| `integration-shards` and its coverage guard | skipped |
+| `frontend`, `e2e-shards` | as on a full run; their selection comes with PR 5 |
+| `verdict` | green |
+
+From the push to the verdict it took 22 minutes. The run on `develop` that started beside it shared its runners.
