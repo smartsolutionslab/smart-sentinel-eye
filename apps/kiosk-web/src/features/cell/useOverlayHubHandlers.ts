@@ -113,7 +113,11 @@ export function useOverlayHubHandlers(
       // An archive is genuine only if it names the last published revision; the
       // two frames travel on separate queues (ADR-0088) and can reorder.
       const lastPublished = lastPublishedRevisionsRef.current.get(message.overlay);
-      if (lastPublished !== undefined && message.revisionNumber !== lastPublished) return;
+      if (lastPublished !== undefined && message.revisionNumber !== lastPublished) {
+        // Or a revision this fab was never told about, so the re-read decides.
+        dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
+        return;
+      }
       // With no publish seen, a newer revision already on show marks the frame as late. The re-read still runs.
       const shown = dispatch((_, getState) =>
         overlaysApi.endpoints.getOverlay.select(message.overlay)(getState() as RootState),

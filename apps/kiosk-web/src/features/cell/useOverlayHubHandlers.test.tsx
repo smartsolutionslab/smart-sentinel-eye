@@ -223,6 +223,32 @@ describe('What a hub frame does to the wall', () => {
     });
   });
 
+  // The hub told this fab nothing about revision 3, because no published layout carried the overlay then.
+  it('Takes down a revision that was published without a frame about it', async () => {
+    const tile = renderTile();
+    await advance(SETTLE_MS);
+    revision = 2;
+    act(() =>
+      tile.shown().handlers.onOverlayPublished({
+        overlay: OVERLAY,
+        revisionNumber: 2,
+        name: 'OEE',
+        elements: [],
+        publishedAt: '',
+      }),
+    );
+    await tile.show(unbound);
+    revision = 3;
+    await tile.show(bound);
+    expect(tile.shown().unavailable).toBe(false);
+
+    state = 'Archived';
+    act(() => tile.shown().handlers.onOverlayArchived({ overlay: OVERLAY, revisionNumber: 3, archivedAt: '' }));
+    await advance(SETTLE_MS);
+
+    expect(tile.shown().unavailable).toBe(true);
+  });
+
   // A wall that has just loaded has seen no publish frame to judge an archive frame by.
   describe('For an archive frame with no publish frame behind it', () => {
     const archive = async (shownRevision: number, archivedRevision: number) => {
