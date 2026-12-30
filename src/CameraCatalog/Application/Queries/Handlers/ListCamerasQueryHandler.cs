@@ -45,16 +45,12 @@ public sealed class ListCamerasQueryHandler(ICameraQuerySource cameras)
         // knows exists. Case-insensitivity falls out of that, and so does
         // accents *not* folding — `upper` maps `ü` to `Ü`, not to `U`.
         //
-        // `ToUpperInvariant` rather than `ToUpper`, and it matters: the culture
-        // forms disagree on the Turkish dotless i, which would make a match
-        // depend on the server's locale.
-        //
         // The predicate comes from the seam because EF and the in-memory fake
         // reach the normalised name differently — see ICameraQuerySource.
         var fragment = query.TrimmedFragment;
         if (fragment is not null)
         {
-            visible = visible.Where(cameras.NameContains(fragment.ToUpperInvariant()));
+            visible = visible.Where(cameras.NameContains(CameraName.Normalize(fragment)));
         }
 
         var source = SortBy(visible, sort, descending);

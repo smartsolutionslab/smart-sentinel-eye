@@ -50,6 +50,18 @@ public class CameraNameFilterTests
             "the total must describe the matches; five would tell a caller it is missing three that do not exist");
     }
 
+    [Fact]
+    public async Task A_fragment_with_a_dotless_i_matches_the_name_that_carries_it()
+    {
+        var handler = NewHandler(CameraNamed("Kapı 1"), CameraNamed("Coiler"));
+
+        var result = await handler.HandleAsync(
+            DefaultQuery() with { NameFragment = "kapı" },
+            CancellationToken.None);
+
+        result.Value.Items.ShouldHaveSingleItem().Name.ShouldBe("Kapı 1");
+    }
+
     /// <summary>
     /// **The whole feature.** The browser's own type-ahead already finds
     /// "Furnace 3" by its start; what it cannot do is find "Line 2 Furnace", and

@@ -73,6 +73,12 @@ public class CameraNameTests
     }
 
     [Fact]
+    public void A_dotless_i_is_normalized_to_the_letter_the_database_makes_of_it()
+    {
+        CameraName.From("Kapı").NormalizedValue.ShouldBe("KAPI");
+    }
+
+    [Fact]
     public void Names_with_different_letters_are_not_equal()
     {
         var first = CameraName.From("Cam-A");
