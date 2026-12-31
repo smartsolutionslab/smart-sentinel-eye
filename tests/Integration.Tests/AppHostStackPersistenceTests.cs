@@ -387,13 +387,15 @@ public class AppHostStackPersistenceTests
             $"the publish lane composed Azure resources [{string.Join(", ", azure)}]; "
             + "a deployment must not provision a cloud storage account (constitution §I).");
 
-        foreach (var name in new[] { "blobs", "event-archive-blobs" })
+        foreach (var name in new[] { "blobs", "event-archive" })
         {
             var access = resources.SingleOrDefault(resource => resource.Name == name);
 
             access.ShouldNotBeNull($"the operator has no way to supply '{name}' at publish time.");
             access.ShouldBeAssignableTo<ParameterResource>().Secret.ShouldBeTrue();
         }
+
+        resources.ShouldNotContain(resource => resource.Name == "object-store", "the operator supplies the store (ADR-0207).");
     }
 
     private static void AssertExactlyPersistent(IReadOnlyList<IResource> resources, string[] expected)

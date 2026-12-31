@@ -250,20 +250,22 @@ public sealed class EventRetentionHostedServiceTests
     }
 
     [Fact]
-    public async Task An_archive_store_that_cannot_be_built_is_logged_and_does_not_stop_the_service()
+    public async Task A_wrong_store_setting_is_logged_once_at_the_start_and_does_not_stop_the_service()
     {
-        store.Hold(MunichMay, (3, 1));
         ElapsingTimeProvider time = new(MayIsPast);
         await using var provider = Services(
-            services => services.AddScoped<IEventDayArchive>(_ => throw new FormatException("not a connection string")));
+            services => services.AddScoped<IEventDayArchive>(_ => throw new InvalidOperationException("no SecretKey")));
         using var service = Service(provider, time, new EventRetentionOptions());
 
         await service.StartAsync(CancellationToken.None);
         await WaitUntilAsync(() => time.Waits.Count >= 2 || service.ExecuteTask!.IsCompleted);
 
         service.ExecuteTask!.IsFaulted.ShouldBeFalse(service.ExecuteTask.Exception?.Message);
-        store.Stored.ShouldBe([MunichMay]);
-        ErrorsNaming("munich", "2026-05").ShouldBeGreaterThan(0);
+        var logged = logger.Entries.ShouldHaveSingleItem();
+        logged.Level.ShouldBe(LogLevel.Error);
+        logged.Exception.ShouldNotBeNull().Message.ShouldBe("no SecretKey");
+        time.Waits.ShouldBeEmpty();
+        store.Listings.ShouldBe(0);
         await service.StopAsync(CancellationToken.None);
     }
 
