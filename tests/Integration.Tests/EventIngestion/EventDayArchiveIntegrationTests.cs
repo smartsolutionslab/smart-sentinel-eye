@@ -172,6 +172,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
         await ArchiveAsync();
+        (await RecordedCountAsync()).ShouldBe(1);
 
         await store.Client.DeleteObjectAsync(Bucket, RecordKey);
 
@@ -183,6 +184,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
         await ArchiveAsync();
+        (await RecordedCountAsync()).ShouldBe(1);
 
         await store.Client.DeleteObjectAsync(Bucket, ContentKey);
 
