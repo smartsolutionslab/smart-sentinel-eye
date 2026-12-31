@@ -60,6 +60,7 @@ public class AppHostParameterOverrideTests
         ["RevocationListReaderClientSecret"] = "dev-only-revocation-list-reader-secret",
         ["MediaMtxApiSecret"] = "dev-only-mediamtx-api-secret",
         ["AuditUrlRedactionApply"] = "false",
+        ["ObjectStoreSecretKey"] = "dev-only-object-store-secret",
     };
 
     /// <summary>

@@ -8,6 +8,9 @@ namespace SmartSentinelEye.AppHost;
 // flag, so a call site reads the same in every lane.
 internal static class DeveloperLanePersistence
 {
+    // The gateway does not create its directory, and this one exists in the image, also without a volume.
+    internal const string ObjectStoreDataDirectory = "/mnt";
+
     // Persistent means this container, once created, keeps running the args it was
     // created with — Docker does not re-read WithArgs (e.g. the max_connections set
     // in AppHost.cs) on a mere restart. Changing them needs `docker rm` of the
@@ -99,6 +102,18 @@ internal static class DeveloperLanePersistence
             azurite
                 .WithLifetime(ContainerLifetime.Persistent)
                 .WithDataVolume();
+        }
+    }
+
+    internal static void WithObjectStoreDeveloperLanePersistence(
+        this IResourceBuilder<ContainerResource> objectStore,
+        bool isPersistentDevStack)
+    {
+        if (isPersistentDevStack)
+        {
+            objectStore
+                .WithLifetime(ContainerLifetime.Persistent)
+                .WithVolume("object-store-data", ObjectStoreDataDirectory);
         }
     }
 }

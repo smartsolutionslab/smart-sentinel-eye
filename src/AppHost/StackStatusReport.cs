@@ -54,9 +54,7 @@ public static class StackStatusReport
     /// report's resource set entirely (there is no reason to poll a resource
     /// that can never be <c>Running</c>); it is the fixed 3-field line shape
     /// above, not this filter, that keeps a parameter's *value* out even if a
-    /// filter like this one were ever wrong again. This AppHost has no
-    /// <c>AddConnectionString</c> resource, so <see cref="ParameterResource"/>
-    /// is the only lifetime-less type this composition ever produces.</item>
+    /// filter like this one were ever wrong again.</item>
     /// <item>Resources carrying <see cref="ExplicitStartupAnnotation"/> —
     /// Aspire's own marker for "does not start unless told to", which
     /// <see cref="ResourceNotificationService"/> itself reads for exactly

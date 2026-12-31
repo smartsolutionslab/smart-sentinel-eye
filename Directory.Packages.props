@@ -92,6 +92,9 @@
     <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
     <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
 
+    <!-- S3 client for the archive store (ADR-0213). -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.3" />
+
     <!-- ASP.NET Core / Hosting / Resilience / Service Discovery -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />

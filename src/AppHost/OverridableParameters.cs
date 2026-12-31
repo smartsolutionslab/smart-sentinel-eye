@@ -41,7 +41,8 @@ namespace SmartSentinelEye.AppHost;
 // The other eight parameters (`PostgresUser`, `AuditUrlRedactionApply`, `MediaMtxApiSecret` and the five
 // `*ClientSecret` values — written as a sum because this count
 // already drifted silently once) are injected into services only and have no
-// such trap.
+// such trap. `ObjectStoreSecretKey` reaches a container, but the store keeps no
+// copy of it: a recreated container takes the new value with its old volume.
 internal static class OverridableParameters
 {
     internal static IResourceBuilder<ParameterResource> AddOverridableParameter(
