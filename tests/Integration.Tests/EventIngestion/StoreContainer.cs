@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -71,6 +72,16 @@ internal sealed class StoreContainer : IAsyncDisposable
         var file = $"{DataDirectory}/{bucket}/{key}";
         return DockerAsync("exec", name, "sh", "-c", $"cat '{file}' > /tmp/copy && rm '{file}' && cat /tmp/copy > '{file}'");
     }
+
+    /// <summary>What a damaged filesystem leaves: a shorter file that keeps its extended attributes.</summary>
+    public Task CutOffAsync(string bucket, string key, int bytes) =>
+        DockerAsync(
+            "exec",
+            name,
+            "truncate",
+            "-s",
+            bytes.ToString(CultureInfo.InvariantCulture),
+            $"{DataDirectory}/{bucket}/{key}");
 
     public async ValueTask DisposeAsync() => await DockerAsync("rm", "--force", "--volumes", name);
 

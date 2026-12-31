@@ -61,6 +61,21 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_day_whose_file_was_cut_off_in_the_store_does_not_count()
+    {
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
+        await archive.WriteAsync(Day(1), Events(Day(1), 10), CancellationToken.None);
+        var before = await store.Client.GetObjectMetadataAsync(Bucket, KeyOf(Day(1)));
+
+        await container.CutOffAsync(Bucket, KeyOf(Day(1)), bytes: 20);
+
+        var after = await store.Client.GetObjectMetadataAsync(Bucket, KeyOf(Day(1)));
+        after.ETag.ShouldBe(before.ETag);
+        after.ContentLength.ShouldBe(20);
+        (await RecordedCountAsync(archive, Day(1))).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Access_limited_to_the_archives_bucket_is_enough_and_reaches_nothing_else()
     {
         await store.Client.PutBucketAsync(Bucket);
