@@ -4,6 +4,7 @@ import type { LayoutTile } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { overlaysApi } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { systemVariablesApi } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { logResilienceEvent } from '@smart-sentinel-eye/shared/observability/resilienceLog';
+import type { OverlayRevisionPublishedMessage } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import type { AppDispatch, RootState } from '../../app/store';
 import type { UseLayoutLifecycleOptions } from '../revocation/useLayoutLifecycle';
 import { useOverlayHighlights, type OverlayHighlights } from './useOverlayHighlights';
@@ -66,9 +67,9 @@ export function useOverlayHubHandlers(
   // Monotonic per-overlay version guard for resolved-text pushes — drops
   // out-of-order frames (mirrors the pre-feature single-cell ref).
   const overlayTextVersionsRef = useRef<Map<string, number>>(new Map());
-  // Revision of the last Published frame per overlay, by arrival; never pruned,
+  // The last Published frame per overlay, by arrival; never pruned,
   // so it outlives the overlay leaving the layout.
-  const lastPublishedRevisionsRef = useRef<Map<string, number>>(new Map());
+  const lastPublishedRef = useRef<Map<string, PublishedRevision>>(new Map());
   // How many fab-less frames each route has dropped this session (#2084).
   // Counted per route, never shared: a server that carries `fab` on one frame
   // type and not the other is exactly the skew this reports, and one counter
@@ -99,7 +100,8 @@ export function useOverlayHubHandlers(
     onOverlayPublished: (message) => {
       // Before the bound guard: this hook runs above the layout's loading
       // return, so a publish landing during a layout fetch must still be marked.
-      lastPublishedRevisionsRef.current.set(message.overlay, message.revisionNumber);
+      const { overlay, revisionNumber, publication } = message;
+      lastPublishedRef.current.set(overlay, { revisionNumber, publication });
       setUnavailableOverlays((current) => withRemoved(current, message.overlay));
       // Bound or not: an unused answer stays cached for a minute, and a tile bound again would be shown it.
       dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
@@ -110,10 +112,10 @@ export function useOverlayHubHandlers(
         dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
         return;
       }
-      // An archive is genuine only if it names the last published revision; the
+      // An archive is genuine only if it ends what was published last; the
       // two frames travel on separate queues (ADR-0088) and can reorder.
-      const lastPublished = lastPublishedRevisionsRef.current.get(message.overlay);
-      if (lastPublished !== undefined && message.revisionNumber !== lastPublished) {
+      const lastPublished = lastPublishedRef.current.get(message.overlay);
+      if (lastPublished !== undefined && !endsPublicationOf(lastPublished, message)) {
         // Or a revision this fab was never told about, so the re-read decides.
         dispatch(overlaysApi.util.invalidateTags([{ type: 'Overlay', id: message.overlay }]));
         return;
@@ -240,7 +242,7 @@ export function useOverlayHubHandlers(
   // Frames may have been missed while the hub was down: a stale publish mark would fail open, and a
   // stale archive flag would hide an overlay that is live again. The re-read answers instead.
   const forgetPushedOverlayState = () => {
-    lastPublishedRevisionsRef.current.clear();
+    lastPublishedRef.current.clear();
     setUnavailableOverlays((current) => (current.size === 0 ? current : new Set()));
   };
 
@@ -278,6 +280,15 @@ function countReportableSkew(
   let decade = 1;
   while (decade < count) decade *= 10;
   return decade === count ? count : null;
+}
+
+type PublishedRevision = Pick<OverlayRevisionPublishedMessage, 'revisionNumber' | 'publication'>;
+
+// A reverted revision is published again under its number, so the number only decides when a frame names no publication.
+function endsPublicationOf(published: PublishedRevision, archived: PublishedRevision): boolean {
+  return published.publication != null && archived.publication != null
+    ? archived.publication === published.publication
+    : archived.revisionNumber === published.revisionNumber;
 }
 
 function tilesToBoundOverlays(tiles: readonly LayoutTile[]): ReadonlySet<string> {

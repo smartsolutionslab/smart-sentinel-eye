@@ -223,6 +223,55 @@ describe('What a hub frame does to the wall', () => {
     });
   });
 
+  // A reverted revision is published again under its number, and the archive frame can arrive after the publish frame.
+  describe('For a revision published again under its number', () => {
+    const republishThenArchive = async (published: number | null, archived: number | null, stateAfter: string) => {
+      const tile = renderTile();
+      await advance(SETTLE_MS);
+      label = 'Line 4';
+      act(() =>
+        tile.shown().handlers.onOverlayPublished({
+          overlay: OVERLAY,
+          revisionNumber: 1,
+          name: 'OEE',
+          elements: [],
+          publishedAt: '',
+          publication: published,
+        }),
+      );
+      await advance(SETTLE_MS);
+      state = stateAfter;
+      act(() =>
+        tile.shown().handlers.onOverlayArchived({
+          overlay: OVERLAY,
+          revisionNumber: 1,
+          archivedAt: '',
+          publication: archived,
+        }),
+      );
+      return tile;
+    };
+
+    it('Keeps the tile when the frame ends the publication before', async () => {
+      const tile = await republishThenArchive(2, 1, 'Published');
+
+      expect(tile.shown().unavailable).toBe(false);
+      await advance(SETTLE_MS);
+      expect(tile.shown().unavailable).toBe(false);
+      expect(tile.shown().text).toBe('Line 4');
+    });
+
+    it.each([
+      ['the publication on show', 2, 2],
+      ['no publication, as an older server sends it', null, null],
+      ['no publication after a publish frame that did', 2, null],
+    ])('Takes the tile down at once when the frame names %s', async (_, published, archived) => {
+      const tile = await republishThenArchive(published, archived, 'Archived');
+
+      expect(tile.shown().unavailable).toBe(true);
+    });
+  });
+
   // The hub told this fab nothing about revision 3, because no published layout carried the overlay then.
   it('Takes down a revision that was published without a frame about it', async () => {
     const tile = renderTile();

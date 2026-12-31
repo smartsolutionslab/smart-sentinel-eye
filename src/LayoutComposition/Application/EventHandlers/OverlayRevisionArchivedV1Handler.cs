@@ -22,7 +22,7 @@ public sealed class OverlayRevisionArchivedV1Handler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (overlay, revisionNumber, archivedAt, _, _, _) = message;
+        var (overlay, revisionNumber, archivedAt, _, _, publication) = message;
 
         // Same resolution as the published frame. Note the asymmetry this
         // creates and that FR-013 accepts: a fab whose only use of the overlay
@@ -35,7 +35,8 @@ public sealed class OverlayRevisionArchivedV1Handler(
                 Fabs: fabs,
                 Overlay: overlay,
                 RevisionNumber: revisionNumber,
-                ArchivedAt: archivedAt),
+                ArchivedAt: archivedAt,
+                Publication: publication),
             cancellationToken);
 
         logger.BroadcastOverlayArchived(overlay, revisionNumber);

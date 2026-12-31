@@ -60,12 +60,16 @@ export interface OverlayRevisionPublishedMessage {
   name: string;
   elements: OverlayRevisionPublishedMessageElement[];
   publishedAt: string;
+  /** Counts the overlay's publications and never repeats; a reverted revision is published again under its number. */
+  publication?: number | null;
 }
 
 export interface OverlayRevisionArchivedMessage {
   overlay: string;
   revisionNumber: number;
   archivedAt: string;
+  /** The publication that ended. */
+  publication?: number | null;
 }
 
 /**
