@@ -81,7 +81,7 @@ credentials and the archive holds the event payloads of every fab.
 
 ## Checks before the PR is ready
 
-- [ ] **T011** Release build and format; the EventIngestion, Architecture and Integration tests. Four deliberate faults,
+- [x] **T011** Release build and format; the EventIngestion, Architecture and Integration tests. Four deliberate faults,
   each turning a named test red, then reverted: skip the MD5 check, let an upload complete after a refused
   part, ignore the ETag, leave out the abort. (Planned instead of the second: write the record before *complete*. No test
   can see that fault, because such a record names an MD5 that the visible content does not have, so the day does not
@@ -89,7 +89,7 @@ credentials and the archive holds the event payloads of every fab.
 - [ ] **T012 (phase 5)** On a booted stack: a month past its retention is archived, removed and shown in the audit trail.
   A day of about 200 MB compressed, with the peak memory. The store stopped during a run, and ingest going on. Write
   `verification.md`, with open points named.
-- [ ] **T013 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
+- [x] **T013 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
 - [ ] **T014 (phase 7)** Mark the PR ready and ask the owner before merging. It quotes the red output of T003, T005 and
   T007 and the kill test against Azurite, and names the tests edited on purpose.
 
