@@ -61,11 +61,12 @@ and a bucket policy that allows `GetObject`, `PutObject` and `AbortMultipartUplo
    up. Without `--fsync` it is not suitable for this archive.
 4. **Run mode starts the same server** in place of Azurite, pinned to a version, for developers, integration and
    end-to-end tests.
-5. **An archive counts as complete only through a completion record**: a small object beside the content, written after
-   it. It names the number of rows, the MD5 of the content and the ETag that the store returned for it. If the content
-   has another ETag now, or none, its MD5 decides: the archive is complete if it still matches, and is written again if
-   not. An ETag can change without the content, for example when a backup is restored without extended attributes, and
-   the archive may then be the only complete copy. This replaces the number in the
+5. **An archive counts as complete only through a completion record**: a small object beside the content, written
+   after it. It names the number of rows, the length and the MD5 of the content, and the ETag that the store returned
+   for it. Content of another length does not count: a file cut off on the store's disk keeps its ETag. If the length
+   is right but the content has another ETag now, or none, its MD5 decides: the archive is complete if it still
+   matches, and is written again if not. An ETag can change without the content, for example when a backup is restored
+   without extended attributes, and the archive may then be the only complete copy. This replaces the number in the
    metadata (ADR-0210) and the stored content hash (ADR-0155), because S3 cannot change metadata in place and does not
    keep the MD5 of an object written in parts.
 6. **Content goes up in parts, each with its MD5.** A failed source aborts the upload, so incomplete content never

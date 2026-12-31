@@ -69,6 +69,11 @@ Scenario: Another process replaces the content
   When its content is replaced and the completion record is not
   Then the day does not count as complete
 
+Scenario: The file of a day is cut off on the store's disk
+  Given a complete day
+  When its file loses its end and keeps its ETag
+  Then the day does not count as complete
+
 Scenario: The service has an account limited to its bucket
   Given an account that may read and write objects in the event bucket, and nothing else
   When the retention run happens
@@ -98,7 +103,8 @@ Scenario: The store address or its keys are missing from the setting
 - **FR-001** EventIngestion writes and reads its archive through S3. It no longer uses the Azure Blob protocol.
 - **FR-002** Path, file format and file content stay as spec 537 defined them.
 - **FR-003** A day counts as archived only through a completion record beside the content, written after it. The record
-  holds the number of events, the MD5 of the content and the ETag the store returned for it (ADR-0213).
+  holds the number of events, the length and the MD5 of the content, and the ETag the store returned for it (ADR-0213).
+  Content of another length does not count.
 - **FR-004** Content becomes visible only once it is whole. A write that fails is aborted, so that it leaves no parts
   behind as long as the process lives.
 - **FR-005** Every part is sent with its MD5, and a part the store refuses fails the day.

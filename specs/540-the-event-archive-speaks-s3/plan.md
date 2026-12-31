@@ -10,7 +10,7 @@ completion record:
 
 ```
 fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.ndjson.gz
-fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.complete.json   {"events":5000,"md5":"<base64>","etag":"\"…-3\""}
+fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.complete.json   {"events":5000,"md5":"<base64>","bytes":31744,"etag":"\"…-3\""}
 ```
 
 **Writing a day**: start an upload, send parts of 8 MiB with their MD5, complete it, then write the record with the ETag
@@ -22,12 +22,17 @@ from the answer to *complete*. Any failure before that aborts the upload.
 |---|---|---|
 | missing | any | no |
 | there | missing | no |
-| there | has the recorded ETag | yes, its number |
-| there | other ETag, or none | read the content; if its MD5 is the recorded one yes, otherwise no |
+| there | other length | no, without reading it |
+| there | recorded length and ETag | yes, its number |
+| there | recorded length, other ETag, or none | read the content; if its MD5 is the recorded one yes, otherwise no |
 
 If the MD5 matches and the content has a new ETag, the record is renewed with it, so the content is read only once. The
 renewal is conditional (`If-Match` on the record), so it never replaces a newer record. Content without any ETag is read
 each time, until its month is removed.
+
+The length was added after the review, on the owner's decision of 2026-12-31. VersityGW keeps the ETag of a file that was
+cut off on its disk, and such a day counted as complete before. Damage that changes neither length nor ETag is not
+noticed; the filesystem below the store has to find it.
 
 ## 2. What was measured
 
