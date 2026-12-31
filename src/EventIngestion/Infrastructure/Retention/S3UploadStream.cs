@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Net.Http;
 using System.Security.Cryptography;
-using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
@@ -21,6 +19,7 @@ internal sealed class S3UploadStream : Stream
     private readonly string bucket;
     private readonly string key;
     private readonly string uploadId;
+    private readonly ILogger logger;
     private readonly byte[] part;
 #pragma warning disable CA5351, S4790 // The store checks parts by MD5; it protects against damage, not against people.
     private readonly IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
@@ -31,12 +30,19 @@ internal sealed class S3UploadStream : Stream
     private bool completed;
     private bool disposed;
 
-    private S3UploadStream(IAmazonS3 store, string bucket, string key, string uploadId, int partBytes)
+    private S3UploadStream(
+        IAmazonS3 store,
+        string bucket,
+        string key,
+        string uploadId,
+        ILogger logger,
+        int partBytes)
     {
         this.store = store;
         this.bucket = bucket;
         this.key = key;
         this.uploadId = uploadId;
+        this.logger = logger;
         part = new byte[partBytes];
     }
 
@@ -62,15 +68,16 @@ internal sealed class S3UploadStream : Stream
         CancellationToken cancellationToken,
         int partBytes = PartBytes)
     {
-        _ = logger;
         InitiateMultipartUploadRequest request = new()
         {
             BucketName = bucket,
             Key = key,
             ContentType = "application/x-ndjson",
         };
-        var started = await store.InitiateMultipartUploadAsync(request, cancellationToken);
-        return new S3UploadStream(store, bucket, key, started.UploadId, partBytes);
+        var started = await ArchiveStoreRequest.SendAsync(
+            () => store.InitiateMultipartUploadAsync(request, cancellationToken),
+            cancellationToken);
+        return new S3UploadStream(store, bucket, key, started.UploadId, logger, partBytes);
     }
 
     public async Task<UploadedContent> CompleteAsync(CancellationToken cancellationToken)
@@ -93,7 +100,9 @@ internal sealed class S3UploadStream : Stream
             UploadId = uploadId,
             PartETags = sent,
         };
-        var confirmed = await store.CompleteMultipartUploadAsync(request, cancellationToken);
+        var confirmed = await ArchiveStoreRequest.SendAsync(
+            () => store.CompleteMultipartUploadAsync(request, cancellationToken),
+            cancellationToken);
         completed = true;
         return new UploadedContent(confirmed.ETag, hash.GetHashAndReset());
     }
@@ -181,7 +190,9 @@ internal sealed class S3UploadStream : Stream
             MD5Digest = Convert.ToBase64String(MD5.HashData(part.AsSpan(0, buffered))),
 #pragma warning restore CA5351, S4790
         };
-        var answer = await store.UploadPartAsync(request, cancellationToken);
+        var answer = await ArchiveStoreRequest.SendAsync(
+            () => store.UploadPartAsync(request, cancellationToken),
+            cancellationToken);
         sent.Add(new PartETag(number, answer.ETag));
         buffered = 0;
         failed = false;
@@ -195,13 +206,10 @@ internal sealed class S3UploadStream : Stream
         {
             await store.AbortMultipartUploadAsync(request, timeout.Token);
         }
-        catch (Exception exception) when (exception
-            is AmazonServiceException
-            or HttpRequestException
-            or TimeoutException
-            or OperationCanceledException)
+        catch (Exception exception)
         {
-            // The failure that led here matters more. What stays behind takes space and is never visible.
+            // Never thrown: it would hide the failure that led here.
+            logger.ArchiveUploadNotAborted(exception, key);
         }
     }
 }

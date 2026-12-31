@@ -31,12 +31,25 @@ internal sealed class StoreContainer : IAsyncDisposable
         // A fixed port: one that Docker picks would change when the container starts again.
         var port = FreePort();
         StoreContainer container = new($"sse-test-store-{Guid.NewGuid():N}", $"http://127.0.0.1:{port}");
+        try
+        {
+            await container.RunAsync(port);
+            return container;
+        }
+        catch
+        {
+            await container.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task RunAsync(int port)
+    {
         await DockerAsync(
-            "run", "--detach", "--name", container.name, "--publish", $"127.0.0.1:{port}:7070",
+            "run", "--detach", "--name", name, "--publish", $"127.0.0.1:{port}:7070",
             "--env", $"ROOT_ACCESS_KEY_ID={AccessKey}", "--env", $"ROOT_SECRET_ACCESS_KEY={SecretKey}",
             await ImageAsync(), "--iam-dir", "/tmp", "--health", "/health", "posix", "--fsync", DataDirectory);
-        await container.WaitUntilHealthyAsync();
-        return container;
+        await WaitUntilHealthyAsync();
     }
 
     public async Task KillAndStartAgainAsync()

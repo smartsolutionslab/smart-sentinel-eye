@@ -35,6 +35,7 @@ internal static class EventArchiveAccess
             {
                 ServiceURL = address.ToString(),
                 IgnoreConfiguredEndpointUrls = true,
+                DefaultConfigurationMode = DefaultConfigurationMode.Standard,
                 ForcePathStyle = true,
                 AuthenticationRegion = "us-east-1",
                 Timeout = TimeSpan.FromMinutes(2), // The SDK's own is longer than three weeks.
