@@ -80,13 +80,13 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
             uploaded = await upload.CompleteAsync(cancellationToken);
         }
 
-        var visible = await ArchiveStoreRequest.SendAsync(() => FindETagAsync(day, cancellationToken), cancellationToken);
-        if (visible != uploaded.ETag)
+        var visible = await ArchiveStoreRequest.SendAsync(() => FindContentAsync(day, cancellationToken), cancellationToken);
+        if (visible.ETag != uploaded.ETag)
         {
             throw new IOException($"Another process replaced {key} while it was written.");
         }
 
-        CompletionRecord record = new(written, Convert.ToBase64String(uploaded.Md5), uploaded.ETag);
+        CompletionRecord record = new(written, Convert.ToBase64String(uploaded.Md5), uploaded.Bytes, uploaded.ETag);
         await ArchiveStoreRequest.SendAsync(
             () => store.PutObjectAsync(RequestFor(day, record), cancellationToken),
             cancellationToken);
@@ -124,7 +124,15 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
     private async Task<Option<long>> FindCountAsync(EventDay day, CancellationToken cancellationToken)
     {
         var (record, recordETag) = await ReadRecordAsync(day, cancellationToken);
-        if (record.Names(await FindETagAsync(day, cancellationToken)))
+        var content = await FindContentAsync(day, cancellationToken);
+
+        // Content cut off on the store's disk keeps its ETag.
+        if (content.Bytes != record.Bytes)
+        {
+            return Option<long>.None;
+        }
+
+        if (record.Names(content.ETag))
         {
             return Option<long>.Some(record.Events);
         }
@@ -160,10 +168,11 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
         return (record ?? throw new JsonException($"{request.Key} is empty."), found.ETag);
     }
 
-    private async Task<string?> FindETagAsync(EventDay day, CancellationToken cancellationToken)
+    private async Task<StoredContent> FindContentAsync(EventDay day, CancellationToken cancellationToken)
     {
         GetObjectMetadataRequest request = new() { BucketName = BucketName, Key = ContentKey(day) };
-        return (await store.GetObjectMetadataAsync(request, cancellationToken)).ETag;
+        var found = await store.GetObjectMetadataAsync(request, cancellationToken);
+        return new StoredContent(found.ETag, found.ContentLength);
     }
 
     private async Task<(string Md5, string? ETag)> ReadBackAsync(EventDay day, CancellationToken cancellationToken)
