@@ -305,6 +305,26 @@ var auditArchiveBlobs = isRunMode
         .AddBlobs("blobs")
     : builder.AddConnectionString("blobs");
 
+// The S3 store for the archives (ADR-0213). Publish starts none: the operator supplies it (ADR-0207).
+if (isRunMode)
+{
+    var objectStoreSecretKey = builder.AddOverridableParameter("ObjectStoreSecretKey", "dev-only-object-store-secret", secret: true);
+    var objectStore = builder
+        .AddContainer("object-store", "versity/versitygw", "v1.12.0")
+        // --fsync: a confirmed write must survive a power cut, and the gateway leaves that off by default.
+        .WithArgs("--health", "/health", "posix", "--fsync", DeveloperLanePersistence.ObjectStoreDataDirectory)
+        .WithEnvironment("ROOT_ACCESS_KEY_ID", "object-store")
+        .WithEnvironment("ROOT_SECRET_ACCESS_KEY", objectStoreSecretKey)
+        .WithHttpEndpoint(targetPort: 7070, name: "http")
+        .WithHttpHealthCheck(path: "/health", statusCode: 200, endpointName: "http");
+
+    objectStore.WithObjectStoreDeveloperLanePersistence(isPersistentDevStack);
+
+    builder.AddConnectionString(
+        "event-archive",
+        ReferenceExpression.Create($"Endpoint={objectStore.GetEndpoint("http")};AccessKey=object-store;SecretKey={objectStoreSecretKey}"));
+}
+
 // In a deployment event-ingestion gets access of its own, limited to its container (ADR-0211).
 var eventArchiveBlobs = isRunMode ? auditArchiveBlobs : builder.AddConnectionString("event-archive-blobs");
 

@@ -62,12 +62,12 @@ public class AppHostStackPersistenceTests
     /// </summary>
     private static readonly string[] PersistentDevLaneResources =
     [
-        "postgres", "rabbitmq", "keycloak", "mosquitto", "storage", "mediamtx", "camera-sim",
+        "postgres", "rabbitmq", "keycloak", "mosquitto", "storage", "object-store", "mediamtx", "camera-sim",
     ];
 
     private static readonly string[] VolumeMountedDevLaneResources =
     [
-        "postgres", "rabbitmq", "keycloak", "mosquitto", "storage",
+        "postgres", "rabbitmq", "keycloak", "mosquitto", "storage", "object-store",
     ];
 
     /// <summary>
