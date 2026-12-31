@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Microsoft.Extensions.Logging;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 
@@ -57,9 +58,11 @@ internal sealed class S3UploadStream : Stream
         IAmazonS3 store,
         string bucket,
         string key,
+        ILogger logger,
         CancellationToken cancellationToken,
         int partBytes = PartBytes)
     {
+        _ = logger;
         InitiateMultipartUploadRequest request = new()
         {
             BucketName = bucket,

@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
@@ -142,14 +143,25 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task A_write_that_breaks_off_leaves_no_complete_day()
     {
-        await InsertMinimalAsync(Day.Start.AddHours(1));
-        await ArchiveAsync();
-
-        S3EventDayArchive archive = new(store.Client);
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
         await Should.ThrowAsync<IOException>(
             () => archive.WriteAsync(Day, BreakingOffAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
 
         (await RecordedCountAsync()).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_rewrite_that_breaks_off_leaves_the_day_archived_before()
+    {
+        await InsertMinimalAsync(Day.Start.AddHours(1));
+        await ArchiveAsync();
+
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
+        await Should.ThrowAsync<IOException>(
+            () => archive.WriteAsync(Day, BreakingOffAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+
+        (await RecordedCountAsync()).ShouldBe(1);
+        (await ReadArchiveAsync()).Count.ShouldBe(1);
     }
 
     [Fact]
@@ -158,7 +170,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         await InsertMinimalAsync(Day.Start.AddHours(1));
         using var interrupted = store.ClientThat(beforeMetadata: () => PutContentAsync("another process"u8.ToArray()));
         await using var context = await aspire.CreateEventIngestionDbContextAsync();
-        S3EventDayArchive archive = new(interrupted);
+        S3EventDayArchive archive = new(interrupted, NullLogger<S3EventDayArchive>.Instance);
 
         var thrown = await Record.ExceptionAsync(
             () => archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None));
@@ -200,7 +212,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         await PutContentAsync(await ReadBytesAsync());
         (await ETagAsync()).ShouldNotBe(before);
         using var counting = store.ClientThat();
-        S3EventDayArchive archive = new(counting);
+        S3EventDayArchive archive = new(counting, NullLogger<S3EventDayArchive>.Instance);
 
         (await archive.RecordedCountAsync(Day, CancellationToken.None)).GetOrDefault(0).ShouldBe(1);
         counting.ContentReads.ShouldBe(1);
@@ -218,7 +230,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         await InsertMinimalAsync(Day.Start.AddHours(2));
         using var overtaken = store.ClientThat(beforePut: () => ArchiveAsync());
 
-        await new S3EventDayArchive(overtaken).RecordedCountAsync(Day, CancellationToken.None);
+        await new S3EventDayArchive(overtaken, NullLogger<S3EventDayArchive>.Instance).RecordedCountAsync(Day, CancellationToken.None);
 
         (await RecordedCountAsync()).ShouldBe(2);
         (await ReadArchiveAsync()).Count.ShouldBe(2);
@@ -244,7 +256,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     private async Task<long> ArchiveAsync()
     {
         await using var context = await aspire.CreateEventIngestionDbContextAsync();
-        S3EventDayArchive archive = new(store.Client);
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
         return await archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None);
     }
 
@@ -256,7 +268,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
 
     private async Task<long?> RecordedCountAsync()
     {
-        S3EventDayArchive archive = new(store.Client);
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
         var recorded = await archive.RecordedCountAsync(Day, CancellationToken.None);
         return recorded.HasValue ? recorded.Value : null;
     }

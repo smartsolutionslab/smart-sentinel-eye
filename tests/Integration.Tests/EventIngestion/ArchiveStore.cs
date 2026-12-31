@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.IO;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -29,8 +30,14 @@ internal sealed class ArchiveStore(string address, string accessKey, string secr
     }
 
     /// <summary>A client that counts reads of content and lets something happen first, once.</summary>
-    public WatchedClient ClientThat(Func<Task>? beforeMetadata = null, Func<Task>? beforePut = null) =>
-        new(new BasicAWSCredentials(accessKey, secretKey), ConfigFor(address), beforeMetadata, beforePut);
+    public WatchedClient ClientThat(
+        Func<Task>? beforeMetadata = null,
+        Func<Task>? beforePut = null,
+        bool damagesParts = false) =>
+        new(new BasicAWSCredentials(accessKey, secretKey), ConfigFor(address), beforeMetadata, beforePut)
+        {
+            DamagesParts = damagesParts,
+        };
 
     public void Dispose() => Client.Dispose();
 
@@ -52,6 +59,20 @@ internal sealed class ArchiveStore(string address, string accessKey, string secr
         private Func<Task>? beforePut = beforePut;
 
         public int ContentReads { get; private set; }
+
+        public bool DamagesParts { get; init; }
+
+        public override Task<UploadPartResponse> UploadPartAsync(
+            UploadPartRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            if (DamagesParts)
+            {
+                request.InputStream = new MemoryStream(new byte[request.PartSize ?? 0]);
+            }
+
+            return base.UploadPartAsync(request, cancellationToken);
+        }
 
         public override async Task<GetObjectMetadataResponse> GetObjectMetadataAsync(
             GetObjectMetadataRequest request,

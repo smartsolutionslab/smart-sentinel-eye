@@ -28,6 +28,8 @@ internal sealed class RecordingS3() : AmazonS3Client(
 
     public bool RefusesAbort { get; init; }
 
+    public bool ConnectionBreaksOnAbort { get; init; }
+
     public override Task<InitiateMultipartUploadResponse> InitiateMultipartUploadAsync(
         InitiateMultipartUploadRequest request,
         CancellationToken cancellationToken = default)
@@ -66,6 +68,11 @@ internal sealed class RecordingS3() : AmazonS3Client(
         CancellationToken cancellationToken = default)
     {
         Aborted++;
+        if (ConnectionBreaksOnAbort)
+        {
+            throw new IOException("connection reset");
+        }
+
         return RefusesAbort
             ? throw new AmazonS3Exception("SlowDown") { StatusCode = HttpStatusCode.ServiceUnavailable }
             : Task.FromResult(new AbortMultipartUploadResponse());
