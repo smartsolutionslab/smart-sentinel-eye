@@ -122,6 +122,10 @@ internal static partial class Log
         Message = "No event archive is configured, so events past their retention stay in the database.")]
     public static partial void EventRetentionWithoutArchive(this ILogger logger);
 
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "The access to the event archive is set wrongly, so events past their retention stay in the database until it is corrected and the service restarted.")]
+    public static partial void EventArchiveSetWrongly(this ILogger logger, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Another process is archiving events. This one tries again within minutes.")]
     public static partial void EventRetentionRunsElsewhere(this ILogger logger);
