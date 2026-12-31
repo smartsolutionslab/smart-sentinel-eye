@@ -25,16 +25,22 @@ The archive needs an S3 store on premises. [VersityGW](https://github.com/versit
 run against (ADR-0213). It writes ordinary files below a directory:
 
 ```bash
-export ROOT_ACCESS_KEY_ID=<full access> ROOT_SECRET_ACCESS_KEY=<its secret>
-versitygw --port :7070 --cert <file> --key <file> --iam-dir /etc/versitygw posix --fsync /srv/archive
+versitygw --port :7070 --cert <file> --key <file> --iam-dir /etc/versitygw \
+  posix --fsync --file-perms 0600 --dir-perms 0700 /srv/archive
 ```
 
+- **Give it a user of its own.** The archive holds full payloads, and without the two `perms` options every local user can
+  read them past all accounts. Close `/srv/archive`, `/etc/versitygw` and the backup to others as well (`chmod 700`).
+- It reads the key with full access from `ROOT_ACCESS_KEY_ID` and `ROOT_SECRET_ACCESS_KEY`. Set them from a protected
+  file, for example with `EnvironmentFile=` in systemd. That key can delete the only copy of the archive.
+- **Serve it over `https`.** The service also accepts `http`, and then payloads cross the network readable.
+- Follow the project's security advisories. Earlier versions had serious flaws.
 - **`--fsync` is required.** Without it a confirmed day can be lost in a power cut, after its month has left Postgres.
 - The filesystem must support extended attributes, be redundant and be backed up. VersityGW does not replicate, and after
   the removal it holds the only copy.
 - The backup should keep extended attributes (`rsync -aX`, `tar --xattrs`). A day restored without them still counts, but
   is read back completely before its month can be removed.
-- `--iam-dir` holds the accounts with their secrets. Limit who can read it, and back it up as well.
+- `--iam-dir` holds the accounts with their secrets. Back it up as well.
 - Not tried yet: a real power cut, TLS, and a restore from a backup (ADR-0213).
 
 ## Give the service access to the store
@@ -50,23 +56,33 @@ silent
 show-error
 ```
 
-Once per deployment, with full access: create the bucket and an account that can read and write in it, but not delete.
+Once per deployment, with full access: create the bucket, an account for the service that can read and write but not
+delete, and one for people that can only read. Create the accounts on a machine without other users, because the new
+secrets are visible in the process list for a moment. `ADMIN_ACCESS_KEY_ID` and `ADMIN_SECRET_ACCESS_KEY` hold the key
+with full access. Use letters and digits for a secret, since `;` separates the parts of the connection string.
 
 ```bash
 export STORE=https://<address of the store>
 curl -K admin.curl -X PUT "$STORE/event-archive"
 
-versitygw admin --access <full access> --secret <its secret> --endpoint-url "$STORE" \
-  create-user --access events --secret <new secret> --role user
+export ADMIN_ENDPOINT_URL="$STORE"
+versitygw admin create-user --access events --secret <new secret> --role user
+versitygw admin create-user --access reader --secret <another secret> --role user
 
 curl -K admin.curl -X PUT "$STORE/event-archive?policy=" --data-binary @- <<'EOF'
-{"Version": "2012-10-17", "Statement": [{
-  "Effect": "Allow",
-  "Principal": {"AWS": ["events"]},
-  "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
-  "Resource": ["arn:aws:s3:::event-archive/*"]}]}
+{"Version": "2012-10-17", "Statement": [
+  {"Effect": "Allow",
+   "Principal": {"AWS": ["events"]},
+   "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+   "Resource": ["arn:aws:s3:::event-archive/*"]},
+  {"Effect": "Allow",
+   "Principal": {"AWS": ["reader"]},
+   "Action": ["s3:GetObject"],
+   "Resource": ["arn:aws:s3:::event-archive/*"]}]}
 EOF
 ```
+
+The policy is replaced as a whole. Always send it with all accounts, or the service loses its access.
 
 A deployment takes two connection strings: `blobs` for AuditObservability, which still uses Azure Blob Storage, and
 `event-archive` for EventIngestion, which reaches the service as `ConnectionStrings__event-archive`:
@@ -75,9 +91,17 @@ A deployment takes two connection strings: `blobs` for AuditObservability, which
 Endpoint=<address of the store>;AccessKey=events;SecretKey=<new secret>
 ```
 
-If a part is missing or the address is wrong, the service says so once at the start (`The access to the event archive is
-set wrongly`) and archives and removes nothing. Correct the setting and restart the service. With full access the service
-creates the bucket itself.
+If a part is missing or the address is no `http(s)` address, the service says so once at the start (`The access to the
+event archive is set wrongly`) and archives and removes nothing. Correct the setting and restart the service.
+
+**A wrong host or key shows only when the first day is due**, which can be months later. So try the service's own account
+now, with its key in `events.curl`. The answer must be 404 and not 403:
+
+```bash
+curl -K events.curl -o /dev/null -w '%{http_code}\n' "$STORE/event-archive/none"
+```
+
+With full access the service creates the bucket itself.
 
 ## Where the archive is
 
@@ -98,8 +122,8 @@ fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.complete.json
 
 ## Read an archived day
 
-Use an account that may only read this bucket (`s3:GetObject`), and delete the downloaded file afterwards. Write `=` in
-a name as `%3D`: `curl` otherwise signs another name than the store sees, and the answer is `SignatureDoesNotMatch`.
+Use the account `reader` from above, and delete the downloaded file afterwards. Write `=` in a name as `%3D`: `curl`
+otherwise signs another name than the store sees, and the answer is `SignatureDoesNotMatch`.
 
 ```bash
 curl -K reader.curl -o day.ndjson.gz \
@@ -129,7 +153,8 @@ Find the log line for its fab and month:
 | Log line | What it means | What to do |
 |---|---|---|
 | `The event archive did not answer` | The store is unreachable. Ingest is not affected. | Bring the store back. |
-| `Archiving or removing … failed` | An error with this month only. Others go on. | Read the exception. The month is tried again. Status 403 means that the key is wrong or lacks a permission. |
+| `Archiving or removing … failed` | Something other than a silent store. The other months are still tried. | Read the exception. The month is tried again. Status 403 means that the key is wrong or lacks a permission. |
+| `Archiving or removing … failed` with a `JsonException` | The completion record of a day cannot be read. The service does not write that day again, because its file may be the only copy. | Compare the file with the database, as described below. If the database has all events, delete the record. |
 | `holds <n> of <m> event(s). Writing it again` | The archive had too few events. | Nothing. If it comes back every five minutes, the store loses data. |
 | `Another process is archiving events` | Two processes overlap, for example during a rollout. | Nothing. If it stays, find the session that holds the advisory lock in `pg_locks`. |
 | `is not one fab's calendar month in UTC` | The partition was created with other bounds, for example by a migration in a session outside UTC. | Its events are safe but stay. Archive and drop it by hand. |
@@ -147,7 +172,19 @@ copy of the missing events, so the service overwrites nothing and removes nothin
 
 ```bash
 DAY='fab%3Dmunich/year%3D2026/month%3D05/day%3D17.ndjson.gz'
-curl -K admin.curl -X PUT -H "x-amz-copy-source: event-archive/$DAY" "$STORE/event-archive/kept/munich-2026-05-17.ndjson.gz"
+KEPT='kept/munich-2026-05-17.ndjson.gz'
+curl -K admin.curl -X PUT -H "x-amz-copy-source: event-archive/$DAY" "$STORE/event-archive/$KEPT"
+
+# Both lines must show the same checksum.
+curl -K admin.curl "$STORE/event-archive/$DAY" | sha256sum
+curl -K admin.curl "$STORE/event-archive/$KEPT" | sha256sum
+```
+
+VersityGW refuses to copy an object above 5 GiB this way. Copy such a file on the store's own machine instead.
+
+Only if the copy is there and equal:
+
+```bash
 curl -K admin.curl -X DELETE "$STORE/event-archive/$DAY"
 ```
 
@@ -156,7 +193,8 @@ Keep the copy: it holds the events the database no longer has.
 ## Clear what a crash left behind
 
 A day is sent in parts and becomes visible as a whole. If the service or the store dies in between, the parts stay and
-take up space. They never count as a day. VersityGW has no rule that clears them, so look now and then:
+take up space. They never count as a day. The service logs `could not be aborted` when it could
+not clear them itself. VersityGW has no rule that clears them, so look now and then:
 
 ```bash
 curl -K admin.curl "$STORE/event-archive?uploads="
