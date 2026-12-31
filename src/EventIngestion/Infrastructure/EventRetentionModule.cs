@@ -1,3 +1,4 @@
+using Amazon.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,8 +13,6 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure;
 
 internal static class EventRetentionModule
 {
-    private const string BlobsConnectionName = "blobs";
-
     private static readonly TimeSpan LongestTimerDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
 
     public static void AddEventRetention(this IHostApplicationBuilder builder)
@@ -21,11 +20,13 @@ internal static class EventRetentionModule
         BindOptions(builder);
 
         // Ingest works without a store; the service then says once that nothing is archived (ADR-0210).
-        if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(BlobsConnectionName)))
+        var access = builder.Configuration.GetConnectionString(EventArchiveAccess.ConnectionName);
+        if (!string.IsNullOrWhiteSpace(access))
         {
-            // The client's own health check would name the store on /health (ADR-0154).
-            builder.AddAzureBlobServiceClient(BlobsConnectionName, static settings => settings.DisableHealthChecks = true);
-            builder.Services.AddScoped<IEventDayArchive, BlobEventDayArchive>();
+            // Built on first use, so that a wrong setting reaches the retention service and not the host.
+            builder.Services
+                .AddSingleton<IAmazonS3>(_ => EventArchiveAccess.CreateClient(access))
+                .AddScoped<IEventDayArchive, S3EventDayArchive>();
         }
 
         builder.Services

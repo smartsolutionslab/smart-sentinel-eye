@@ -888,11 +888,10 @@ resource event-ingestion : DotnetProjectResource
       env MOSQUITTO_MQTT={mosquitto.bindings.mqtt.url}
       env services__mosquitto__mqtt__0={mosquitto.bindings.mqtt.url}
   [39] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="Reference" }
-  [40] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="Reference" }
+  [40] ResourceRelationshipAnnotation { Resource=resource:event-archive({event-archive.connectionString}), Type="Reference" }
   [41] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__blobs={blobs.connectionString}
-      env BLOBS_URI={storage.bindings.blob.url}
-      env BLOBS_CONNECTIONSTRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint={storage.bindings.blob.scheme}://{storage.bindings.blob.host}:{storage.bindings.blob.port}/devstoreaccount1;
+      env ConnectionStrings__event-archive={event-archive.connectionString}
+      env ConnectionStrings__event_archive={event-archive.connectionString}
   [42] ResourceRelationshipAnnotation { Resource=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value}), Type="Reference" }
   [43] EnvironmentCallbackAnnotation {  }
       env Mosquitto__ClientSecret=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value})

@@ -120,7 +120,7 @@ resource mosquitto : ContainerResource
   [11] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
 resource blobs : ConnectionStringParameterResource
   [0] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
-resource event-archive-blobs : ConnectionStringParameterResource
+resource event-archive : ConnectionStringParameterResource
   [0] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
 resource migrations : DotnetProjectResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
@@ -570,9 +570,10 @@ resource event-ingestion : DotnetProjectResource
       env MOSQUITTO_MQTT={mosquitto.bindings.mqtt.url}
       env services__mosquitto__mqtt__0={mosquitto.bindings.mqtt.url}
   [32] ResourceRelationshipAnnotation { Resource=resource:mosquitto, Type="Reference" }
-  [33] ResourceRelationshipAnnotation { Resource=resource:event-archive-blobs({event-archive-blobs.connectionString}), Type="Reference" }
+  [33] ResourceRelationshipAnnotation { Resource=resource:event-archive({event-archive.connectionString}), Type="Reference" }
   [34] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__blobs={event-archive-blobs.connectionString}
+      env ConnectionStrings__event-archive={event-archive.connectionString}
+      env ConnectionStrings__event_archive={event-archive.connectionString}
   [35] ResourceRelationshipAnnotation { Resource=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value}), Type="Reference" }
   [36] EnvironmentCallbackAnnotation {  }
       env Mosquitto__ClientSecret=resource:EventIngestionMqttClientSecret({EventIngestionMqttClientSecret.value})
