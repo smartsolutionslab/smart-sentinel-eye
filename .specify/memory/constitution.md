@@ -427,9 +427,10 @@ the authorization interfaces exist; the camera adapter seam still does not.
   (PostgreSQL extension) is permitted in time-series-shaped contexts;
   current use is AuditObservability per ADR-0101. **S3** for object
   storage, with VersityGW as the store that is tested against (ADR-0213);
-  the operator of a deployment supplies the store (ADR-0207). **Decided,
-  not built**: the audit and event archives are still written to Azure
-  Blob Storage (Azurite emulator in dev/CI, ADR-0155, ADR-0210). Snapshots and recording remain future uses.
+  the operator of a deployment supplies the store (ADR-0207). The event
+  archive uses it. **Decided, not built** for the audit archive, which is
+  still written to Azure Blob Storage (Azurite emulator in dev/CI,
+  ADR-0155). Snapshots and recording remain future uses.
   **Marten** remains permitted for event-sourced contexts and **is not
   used anywhere** — no context has yet justified it (ADR-0130).
   **Metrics go to the sink ADR-0118 chose**, not to Prometheus.

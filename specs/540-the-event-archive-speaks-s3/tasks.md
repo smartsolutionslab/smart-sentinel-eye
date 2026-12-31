@@ -32,17 +32,17 @@ credentials and the archive holds the event payloads of every fab.
 
 ## Slice 2: content goes up whole or not at all
 
-- [ ] **T003 (tests, red)** FR-004, FR-005. Unit tests for `S3UploadStream` in `EventIngestion.Infrastructure.Tests`,
+- [x] **T003 (tests, red)** FR-004, FR-005. Unit tests for `S3UploadStream` in `EventIngestion.Infrastructure.Tests`,
   against a recording fake of the client:
   - parts of 8 MiB and a smaller last one, each with its MD5; the MD5 of the whole is right;
   - *complete* is sent only when asked for;
   - a refused part, a failing source and a disposal without *complete* abort the upload;
   - more than 10,000 parts fail with a message that names the limit.
-- [ ] **T004 (fix)** `S3UploadStream`. `AWSSDK.S3` comes into `Directory.Packages.props` with T003.
+- [x] **T004 (fix)** `S3UploadStream`. `AWSSDK.S3` comes into `Directory.Packages.props` with T003.
 
 ## Slice 3: a day is archived and recognised (needs slices 1 and 2)
 
-- [ ] **T005 (tests, red)** FR-001 to FR-004, FR-007, FR-008, FR-012
+- [x] **T005 (tests, red)** FR-001 to FR-004, FR-007, FR-008, FR-012
   - `EventDayArchiveIntegrationTests` reaches the store through S3. Its seven behaviours keep their assertions. The two
     tests about access move to the new class below.
   - New there: an unchanged content with another ETag counts and its record is renewed once; replaced content does not
@@ -55,25 +55,25 @@ credentials and the archive holds the event payloads of every fab.
   - Unit tests for path and unreachable store, moved from Blob to S3: refused, silent, cancelled.
   - The kill test runs once by hand against `BlobEventDayArchive` and Azurite. Its output is kept for the PR.
   - Entry in one CI shard file.
-- [ ] **T006 (fix)** `S3EventDayArchive` and `CompletionRecord`.
+- [x] **T006 (fix)** `S3EventDayArchive` and `CompletionRecord`.
 
 ## Slice 4: the service uses it (needs slice 3)
 
-- [ ] **T007 (tests, red)** FR-006, FR-008, FR-009, FR-011
+- [x] **T007 (tests, red)** FR-006, FR-008, FR-009, FR-011
   - `EventArchiveAccess`: each missing part of the setting is named, and no message contains the secret key. The client
     uses the configured keys and address and has the timeouts of plan §4.
   - `EventRetentionHostedServiceTests`: with a wrong setting one line at startup says so, nothing is read, written or
     removed, and the host keeps running.
   - `AppHostStackPersistenceTests`: publish takes `event-archive` as a secret and starts no store.
-- [ ] **T008 (fix)** `EventArchiveAccess`, and the log line and check in `EventRetentionHostedService`.
-- [ ] **T009 (switch)** `EventRetentionModule` registers the S3 archive, the AppHost passes `event-archive`, and
+- [x] **T008 (fix)** `EventArchiveAccess`, and the log line and check in `EventRetentionHostedService`.
+- [x] **T009 (switch)** `EventRetentionModule` registers the S3 archive, the AppHost passes `event-archive`, and
   `BlobEventDayArchive`, its tests and the Azure package leave EventIngestion. Edited on purpose:
   `EventIngestionRegistrationCharacterisationTests` and all composition snapshots. The publish test of T007 turns green
   here, not in T008.
 
 ## Slice 5: documents
 
-- [ ] **T010** FR-013
+- [x] **T010** FR-013
   - `docs/runbooks/event-ingestion.md`: VersityGW with `--fsync`, filesystem and backup, bucket, limited account, reading
     a day, clearing leftover parts, copying an archive. Every command is run once against a local VersityGW.
   - `README.md`, `CLAUDE.md`, the constitution and the infra-engineer brief: events on S3, audit still on Azure Blob
@@ -82,8 +82,10 @@ credentials and the archive holds the event payloads of every fab.
 ## Checks before the PR is ready
 
 - [ ] **T011** Release build and format; the EventIngestion, Architecture and Integration tests. Four deliberate faults,
-  each turning a named test red, then reverted: skip the MD5 check, write the record before *complete*, ignore the ETag,
-  leave out the abort. `git grep Azure -- src/EventIngestion` finds nothing.
+  each turning a named test red, then reverted: skip the MD5 check, let an upload complete after a refused
+  part, ignore the ETag, leave out the abort. (Planned instead of the second: write the record before *complete*. No test
+  can see that fault, because such a record names an MD5 that the visible content does not have, so the day does not
+  count. The order is a second safeguard.) `git grep Azure -- src/EventIngestion` finds nothing.
 - [ ] **T012 (phase 5)** On a booted stack: a month past its retention is archived, removed and shown in the audit trail.
   A day of about 200 MB compressed, with the peak memory. The store stopped during a run, and ingest going on. Write
   `verification.md`, with open points named.
