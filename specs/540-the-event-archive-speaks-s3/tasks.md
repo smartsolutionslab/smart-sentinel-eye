@@ -86,11 +86,12 @@ credentials and the archive holds the event payloads of every fab.
   part, ignore the ETag, leave out the abort. (Planned instead of the second: write the record before *complete*. No test
   can see that fault, because such a record names an MD5 that the visible content does not have, so the day does not
   count. The order is a second safeguard.) `git grep Azure -- src/EventIngestion` finds nothing.
-- [ ] **T012 (phase 5)** On a booted stack: a month past its retention is archived, removed and shown in the audit trail.
+- [x] **T012 (phase 5)** On a booted stack: a month past its retention is archived, removed and shown in the audit trail.
   A day of about 200 MB compressed, with the peak memory. The store stopped during a run, and ingest going on. Write
-  `verification.md`, with open points named.
+  `verification.md`, with open points named. (Done on a CI machine by a test that stays, `EventRetentionThroughAnOutageTests`.
+  The large day was measured against a store of its own.)
 - [x] **T013 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
-- [ ] **T014 (phase 7)** Mark the PR ready and ask the owner before merging. It quotes the red output of T003, T005 and
+- [x] **T014 (phase 7)** Mark the PR ready and ask the owner before merging. It quotes the red output of T003, T005 and
   T007 and the kill test against Azurite, and names the tests edited on purpose.
 
 ## Coverage

@@ -153,7 +153,7 @@ Find the log line for its fab and month:
 
 | Log line | What it means | What to do |
 |---|---|---|
-| `The event archive did not answer` | The store is unreachable. Ingest is not affected. | Bring the store back. |
+| `The event archive did not answer` | The store is unreachable. If it accepts connections and stays silent, this line comes only after six minutes. Ingest is not affected. | Bring the store back. |
 | `Archiving or removing … failed` | Something other than a silent store. The other months are still tried. | Read the exception. The month is tried again. Status 403 means that the key is wrong or lacks a permission. |
 | `Archiving or removing … failed` with a `JsonException` | The completion record of a day cannot be read. The service does not write that day again, because its file may be the only copy. | Compare the file with the database, as described below. If the database has all events, delete the record. |
 | `holds <n> of <m> event(s). Writing it again` | The archive had too few events. | Nothing. If it comes back every five minutes, the store loses data. |
