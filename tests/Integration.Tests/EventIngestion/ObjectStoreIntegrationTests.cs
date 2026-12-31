@@ -1,7 +1,5 @@
-using System.Data.Common;
 using System.IO;
 using System.Security.Cryptography;
-using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -18,7 +16,8 @@ public sealed class ObjectStoreIntegrationTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync("object-store", cancellationToken);
-        using var store = await ClientAsync(cancellationToken);
+        using var archive = ArchiveStore.From(await aspire.App.GetConnectionStringAsync("event-archive", cancellationToken));
+        var store = archive.Client;
         var bucket = $"stack-{Guid.NewGuid():N}";
         await store.PutBucketAsync(bucket, cancellationToken);
         var content = RandomNumberGenerator.GetBytes(PartBytes + 1000);
@@ -64,20 +63,5 @@ public sealed class ObjectStoreIntegrationTests(AspireFixture aspire)
             PartETags = parts,
         };
         return (await store.CompleteMultipartUploadAsync(completion, cancellationToken)).ETag;
-    }
-
-    private async Task<AmazonS3Client> ClientAsync(CancellationToken cancellationToken)
-    {
-        DbConnectionStringBuilder access = new()
-        {
-            ConnectionString = await aspire.App.GetConnectionStringAsync("event-archive", cancellationToken),
-        };
-        AmazonS3Config config = new()
-        {
-            ServiceURL = (string)access["Endpoint"],
-            ForcePathStyle = true,
-            AuthenticationRegion = "us-east-1",
-        };
-        return new AmazonS3Client(new BasicAWSCredentials((string)access["AccessKey"], (string)access["SecretKey"]), config);
     }
 }
