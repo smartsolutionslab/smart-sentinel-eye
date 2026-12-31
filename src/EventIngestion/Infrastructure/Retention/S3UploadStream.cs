@@ -26,6 +26,7 @@ internal sealed class S3UploadStream : Stream
 #pragma warning restore CA5351, S4790
     private readonly List<PartETag> sent = [];
     private int buffered;
+    private long written;
     private bool failed;
     private bool completed;
     private bool disposed;
@@ -104,7 +105,7 @@ internal sealed class S3UploadStream : Stream
             () => store.CompleteMultipartUploadAsync(request, cancellationToken),
             cancellationToken);
         completed = true;
-        return new UploadedContent(confirmed.ETag, hash.GetHashAndReset());
+        return new UploadedContent(confirmed.ETag, hash.GetHashAndReset(), written);
     }
 
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
@@ -118,6 +119,7 @@ internal sealed class S3UploadStream : Stream
         }
 
         hash.AppendData(buffer.Span);
+        written += buffer.Length;
         while (!buffer.IsEmpty)
         {
             var count = Math.Min(buffer.Length, part.Length - buffered);
@@ -214,4 +216,4 @@ internal sealed class S3UploadStream : Stream
     }
 }
 
-internal sealed record UploadedContent(string ETag, byte[] Md5);
+internal sealed record UploadedContent(string ETag, byte[] Md5, long Bytes);
