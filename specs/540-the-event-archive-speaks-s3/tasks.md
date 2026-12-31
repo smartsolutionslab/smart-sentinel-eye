@@ -1,7 +1,7 @@
 # Tasks 540: The event archive speaks S3
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **ADR**: 0213 · **Issue**: #3799 (feature-level, no
-per-task issues; stays open for the audit archive) · **Status**: waiting for the owner's approval
+per-task issues; stays open for the audit archive) · **Status**: approved by the owner on 2026-12-31
 
 **Lane**: supervised. **Colour**: red (new behaviour). **Security review**: yes, because the service gets new
 credentials and the archive holds the event payloads of every fab.
