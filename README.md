@@ -51,7 +51,7 @@ and see the live WebRTC frame with the bound overlay composited on top.
 | Frontend | React + TypeScript + Vite; four apps over a shared package (ADR-0074, ADR-0107) |
 | Backend | .NET 11 + ASP.NET Core + **.NET Aspire** |
 | Persistence | PostgreSQL. Marten is permitted but unused (ADR-0130) |
-| Object store | Azure Blob Storage (Azurite emulator, ADR-0155); moving to S3 with VersityGW (ADR-0213, not built yet) |
+| Object store | S3 with VersityGW for the event archive (ADR-0213); the audit archive is still on Azure Blob Storage (Azurite emulator, ADR-0155) and moves next |
 | Messaging | RabbitMQ (integration events, ADR-0040) |
 | Real-time push | SignalR (ADR-0152) |
 | Event ingress | Mosquitto MQTT broker (ADR-0095) and webhook integrations |

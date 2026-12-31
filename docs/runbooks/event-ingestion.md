@@ -16,60 +16,100 @@ EventIngestion__Retention__Period=365.00:00:00
 A period below 90 days stops the service at startup: ingest accepts events up to 90 days old, so a removed event sent
 again would be stored a second time.
 
-Without a store (`ConnectionStrings__blobs`) nothing is archived or removed, and the database keeps growing. The log
+Without a store (`ConnectionStrings__event-archive`) nothing is archived or removed, and the database keeps growing. The log
 says so once per start: `No event archive is configured`.
+
+## Set up the store
+
+The archive needs an S3 store on premises. [VersityGW](https://github.com/versity/versitygw) 1.12.0 is the one the tests
+run against (ADR-0213). It writes ordinary files below a directory:
+
+```bash
+export ROOT_ACCESS_KEY_ID=<full access> ROOT_SECRET_ACCESS_KEY=<its secret>
+versitygw --port :7070 --cert <file> --key <file> --iam-dir /etc/versitygw posix --fsync /srv/archive
+```
+
+- **`--fsync` is required.** Without it a confirmed day can be lost in a power cut, after its month has left Postgres.
+- The filesystem must support extended attributes, be redundant and be backed up. VersityGW does not replicate, and after
+  the removal it holds the only copy.
+- The backup should keep extended attributes (`rsync -aX`, `tar --xattrs`). A day restored without them still counts, but
+  is read back completely before its month can be removed.
+- `--iam-dir` holds the accounts with their secrets. Limit who can read it, and back it up as well.
+- Not tried yet: a real power cut, TLS, and a restore from a backup (ADR-0213).
 
 ## Give the service access to the store
 
-A deployment takes two connection strings: `blobs` for AuditObservability and `event-archive-blobs` for EventIngestion,
-which reaches the service as `ConnectionStrings__blobs` (ADR-0211). Both may point at the same store. Limit the second
-one to its container, with *read*, *create* and *write* but without *delete*:
+The commands below use `curl` 8, which signs S3 requests itself. Keep the keys in a file that only you can read
+(`chmod 600`), here `admin.curl`:
+
+```
+user = "<access key>:<secret key>"
+aws-sigv4 = "aws:amz:us-east-1:s3"
+fail-with-body
+silent
+show-error
+```
+
+Once per deployment, with full access: create the bucket and an account that can read and write in it, but not delete.
 
 ```bash
-# With full access to the store, once per deployment.
-az storage container create --name event-archive
-az storage container generate-sas --name event-archive --permissions rcw --expiry <yyyy-mm-dd>T00:00Z --output tsv
+export STORE=https://<address of the store>
+curl -K admin.curl -X PUT "$STORE/event-archive"
+
+versitygw admin --access <full access> --secret <its secret> --endpoint-url "$STORE" \
+  create-user --access events --secret <new secret> --role user
+
+curl -K admin.curl -X PUT "$STORE/event-archive?policy=" --data-binary @- <<'EOF'
+{"Version": "2012-10-17", "Statement": [{
+  "Effect": "Allow",
+  "Principal": {"AWS": ["events"]},
+  "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+  "Resource": ["arn:aws:s3:::event-archive/*"]}]}
+EOF
 ```
 
-The connection string is then:
+A deployment takes two connection strings: `blobs` for AuditObservability, which still uses Azure Blob Storage, and
+`event-archive` for EventIngestion, which reaches the service as `ConnectionStrings__event-archive`:
 
 ```
-BlobEndpoint=<address of the store>;SharedAccessSignature=<the output above>
+Endpoint=<address of the store>;AccessKey=events;SecretKey=<new secret>
 ```
 
-Renew it before it expires. With an expired one every day fails with status 403 and all months stay in Postgres. No
-event is lost, and the next run after the renewal catches up. With full access the service creates the container itself.
+If a part is missing or the address is wrong, the service says so once at the start (`The access to the event archive is
+set wrongly`) and archives and removes nothing. Correct the setting and restart the service. With full access the service
+creates the bucket itself.
 
 ## Where the archive is
 
-Container `event-archive` in the same store as the audit archive:
+Bucket `event-archive`, two objects per day:
 
 ```
 fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.ndjson.gz
+fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.complete.json
 ```
 
 - The day is that of the arrival (`IngestedAt`) in UTC. `OccurredAt` may be earlier.
-- The metadata `events` holds the number of events. While its month is still in Postgres, a file without it is
-  incomplete and is written again. Keep the metadata when files are copied to another store: without it a removed
-  month's file looks incomplete although it is the only copy, and a month still in Postgres is written again.
-- A day without events has no file.
+- The second one is written last. It holds the number of events, and the MD5 and the ETag of the first. A day counts as
+  archived only with both. While its month is still in Postgres, a day without a matching record is written again.
+- To move the archive to another store, copy both objects. The ETag may change, because the MD5 then decides.
+- A day without events has neither.
 - Files hold the full payloads of a fab and never expire. Who may read the store may read them. Back the store up:
   after the removal it holds the only copy.
 
 ## Read an archived day
 
-The tools are described in [audit-observability.md](audit-observability.md#read-an-archived-ndjson-blob). For a
-production store use a read-only access limited to this container, pass it in an environment variable, and delete the
-downloaded file afterwards.
+Use an account that may only read this bucket (`s3:GetObject`), and delete the downloaded file afterwards. Write `=` in
+a name as `%3D`: `curl` otherwise signs another name than the store sees, and the answer is `SignatureDoesNotMatch`.
 
 ```bash
-export AZURE_STORAGE_CONNECTION_STRING="…"
-az storage blob download --container-name event-archive \
-  --name "fab=munich/year=2026/month=05/day=17.ndjson.gz" --file day.ndjson.gz
+curl -K reader.curl -o day.ndjson.gz \
+  "$STORE/event-archive/fab%3Dmunich/year%3D2026/month%3D05/day%3D17.ndjson.gz"
 
 # One event per line.
-zcat day.ndjson.gz | jq 'select(.Device == "station-4")'
+gzip -dc day.ndjson.gz | jq 'select(.Device == "station-4")'
 ```
+
+On the store's own machine the same file lies below `/srv/archive/event-archive/`.
 
 `GET /events` and `GET /events/{id}` do not read the archive: a removed event is no longer found there.
 
@@ -89,7 +129,7 @@ Find the log line for its fab and month:
 | Log line | What it means | What to do |
 |---|---|---|
 | `The event archive did not answer` | The store is unreachable. Ingest is not affected. | Bring the store back. |
-| `Archiving or removing … failed` | An error with this month only. Others go on. | Read the exception. The month is tried again. Status 403 means that the access has expired or lacks a permission. |
+| `Archiving or removing … failed` | An error with this month only. Others go on. | Read the exception. The month is tried again. Status 403 means that the key is wrong or lacks a permission. |
 | `holds <n> of <m> event(s). Writing it again` | The archive had too few events. | Nothing. If it comes back every five minutes, the store loses data. |
 | `Another process is archiving events` | Two processes overlap, for example during a rollout. | Nothing. If it stays, find the session that holds the advisory lock in `pg_locks`. |
 | `is not one fab's calendar month in UTC` | The partition was created with other bounds, for example by a migration in a session outside UTC. | Its events are safe but stay. Archive and drop it by hand. |
@@ -105,4 +145,27 @@ copy of the missing events, so the service overwrites nothing and removes nothin
 2. Copy the file under a name outside `fab=…`, and check the copy.
 3. Only then delete the original. The next run archives the day again from the database and removes the month.
 
+```bash
+DAY='fab%3Dmunich/year%3D2026/month%3D05/day%3D17.ndjson.gz'
+curl -K admin.curl -X PUT -H "x-amz-copy-source: event-archive/$DAY" "$STORE/event-archive/kept/munich-2026-05-17.ndjson.gz"
+curl -K admin.curl -X DELETE "$STORE/event-archive/$DAY"
+```
+
 Keep the copy: it holds the events the database no longer has.
+
+## Clear what a crash left behind
+
+A day is sent in parts and becomes visible as a whole. If the service or the store dies in between, the parts stay and
+take up space. They never count as a day. VersityGW has no rule that clears them, so look now and then:
+
+```bash
+curl -K admin.curl "$STORE/event-archive?uploads="
+```
+
+An upload is left over if its `<Initiated>` is more than a day old. A younger one may still be running, and must stay.
+Remove each one with its `<Key>` and `<UploadId>`:
+
+```bash
+curl -K admin.curl -X DELETE \
+  "$STORE/event-archive/fab%3Dmunich/year%3D2026/month%3D05/day%3D17.ndjson.gz?uploadId=<UploadId>"
+```

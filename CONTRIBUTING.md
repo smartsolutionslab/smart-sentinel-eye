@@ -177,7 +177,7 @@ GitHub Actions runs the following on **every** PR into `develop` and
 | Web lint | ESLint |
 | Web unit tests | `vitest run` |
 | Secrets scan | `gitleaks` |
-| Integration tests | Aspire AppHost via the `AspireFixture` (real Postgres, RabbitMQ, Keycloak, Azurite) |
+| Integration tests | Aspire AppHost via the `AspireFixture` (real Postgres, RabbitMQ, Keycloak, VersityGW, Azurite) |
 | Container smoke | `aspire publish --target k8s` |
 
 **Exemption:** PRs touching only `docs/`, `specs/`, or top-level `*.md`
