@@ -39,7 +39,8 @@ public class OverlayRevisionPublishedV3HandlerTests
             Elements: [new OverlayElementV3("Text", "#FFFFFFD9", 0.2m, 0.3m, 0.4m, 0.5m, "Hello", 32)],
             PublishedAt: Moment,
             PublishedBy: Guid.CreateVersion7(),
-            Metadata: TestMetadata);
+            Metadata: TestMetadata,
+            Publication: 5);
 
         await handler.Handle(message, CancellationToken.None);
 
@@ -57,6 +58,7 @@ public class OverlayRevisionPublishedV3HandlerTests
         element.NormalizedHeight.ShouldBe(0.5m);
         element.FontSizePx.ShouldBe(32);
         notification.PublishedAt.ShouldBe(Moment);
+        notification.Publication.ShouldBe(5);
     }
 
     /// <summary>Spec 150 (#2345): every element of the set is relayed, in order.</summary>

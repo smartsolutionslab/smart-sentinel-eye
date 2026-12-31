@@ -43,7 +43,8 @@ public class OverlayRevisionArchivedV1HandlerTests
             RevisionNumber: 2,
             ArchivedAt: Moment,
             ArchivedBy: Guid.CreateVersion7(),
-            Metadata: TestMetadata);
+            Metadata: TestMetadata,
+            Publication: 4);
 
         await handler.Handle(message, CancellationToken.None);
 
@@ -51,6 +52,7 @@ public class OverlayRevisionArchivedV1HandlerTests
         notification.Overlay.ShouldBe(overlay);
         notification.RevisionNumber.ShouldBe(2);
         notification.ArchivedAt.ShouldBe(Moment);
+        notification.Publication.ShouldBe(4);
         notification.Fabs.Select(fab => fab.Value).ShouldBe(["dresden"]);
     }
 }

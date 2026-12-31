@@ -73,7 +73,8 @@ public sealed record OverlayLifecyclePublishedNotification(
     int RevisionNumber,
     string Name,
     IReadOnlyList<OverlayLifecycleElement> Elements,
-    DateTimeOffset PublishedAt);
+    DateTimeOffset PublishedAt,
+    int? Publication = null);
 
 /// <summary>
 /// A single element on the published revision, in ordinal (paint) order
@@ -101,7 +102,8 @@ public sealed record OverlayLifecycleArchivedNotification(
     IReadOnlyList<FabIdentifier> Fabs,
     Guid Overlay,
     int RevisionNumber,
-    DateTimeOffset ArchivedAt);
+    DateTimeOffset ArchivedAt,
+    int? Publication = null);
 
 /// <summary>
 /// Wire shape for "an overlay's resolved text changed" pushes

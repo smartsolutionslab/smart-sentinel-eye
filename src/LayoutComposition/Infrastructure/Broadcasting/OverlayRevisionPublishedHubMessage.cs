@@ -14,7 +14,8 @@ public sealed record OverlayRevisionPublishedHubMessage(
     int RevisionNumber,
     string Name,
     IReadOnlyList<OverlayElementHubEntry> Elements,
-    DateTimeOffset PublishedAt);
+    DateTimeOffset PublishedAt,
+    int? Publication = null);
 
 /// <summary>
 /// A single element on the published revision, in ordinal (paint) order

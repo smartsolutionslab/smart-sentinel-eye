@@ -65,7 +65,8 @@ public sealed class SignalRLayoutLifecycleBroadcaster(
             Name: notification.Name,
             Elements: [.. notification.Elements.Select(element => new OverlayElementHubEntry(
                 element.Kind, element.Color, element.NormalizedX, element.NormalizedY, element.NormalizedWidth, element.NormalizedHeight, element.Text, element.FontSizePx))],
-            PublishedAt: notification.PublishedAt);
+            PublishedAt: notification.PublishedAt,
+            Publication: notification.Publication);
 
         // One send per fab that references the overlay (FR-010), and none at
         // all when nothing does (FR-011) — the loop simply has nothing to
@@ -86,7 +87,8 @@ public sealed class SignalRLayoutLifecycleBroadcaster(
         OverlayRevisionArchivedHubMessage message = new(
             Overlay: notification.Overlay,
             RevisionNumber: notification.RevisionNumber,
-            ArchivedAt: notification.ArchivedAt);
+            ArchivedAt: notification.ArchivedAt,
+            Publication: notification.Publication);
 
         // Per fab, and nothing for an empty set — as the published frame above.
         foreach (var fab in notification.Fabs)

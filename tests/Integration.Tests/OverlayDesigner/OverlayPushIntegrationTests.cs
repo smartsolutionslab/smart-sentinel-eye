@@ -137,6 +137,7 @@ public sealed class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutpu
             $"publish→push took {sw.Elapsed.TotalMilliseconds:F0} ms");
 
         both[0].Overlay.ShouldBe(siblingIdentifier);
+        both[0].Publication.ShouldBe(1);
         var label = both[0].Elements.ShouldHaveSingleItem();
         label.Kind.ShouldBe("Text");
         label.Text.ShouldBe("Production Line 1");
@@ -208,7 +209,8 @@ public sealed class OverlayPushIntegrationTests(AspireFixture aspire, ITestOutpu
             RevisionNumber: payload.GetProperty("revisionNumber").GetInt32(),
             Name: payload.GetProperty("name").GetString()!,
             Elements: [.. payload.GetProperty("elements").EnumerateArray().Select(ParseElement)],
-            PublishedAt: payload.GetProperty("publishedAt").GetDateTimeOffset());
+            PublishedAt: payload.GetProperty("publishedAt").GetDateTimeOffset(),
+            Publication: payload.GetProperty("publication").GetInt32());
 
     private static OverlayElementHubEntry ParseElement(JsonElement element) =>
         new(
