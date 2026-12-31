@@ -31,9 +31,8 @@ public sealed class EventRetentionHostedService(
         // StartAsync must not wait for the database.
         await Task.Yield();
 
-        if (!HasArchive())
+        if (!HasUsableArchive())
         {
-            logger.EventRetentionWithoutArchive();
             return;
         }
 
@@ -96,12 +95,25 @@ public sealed class EventRetentionHostedService(
         return finished;
     }
 
-    private bool HasArchive()
+    private bool HasUsableArchive()
     {
         using var scope = scopeFactory.CreateScope();
+        try
+        {
+            if (scope.ServiceProvider.GetService<IEventDayArchive>() is not null)
+            {
+                return true;
+            }
 
-        // Asked without building it: a wrong store setting must not reach the host from here.
-        return scope.ServiceProvider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IEventDayArchive));
+            logger.EventRetentionWithoutArchive();
+        }
+        catch (Exception exception)
+        {
+            // Said now, not when the first day is due, which is months after the setting was made.
+            logger.EventArchiveSetWrongly(exception);
+        }
+
+        return false;
     }
 
     // An escaping exception would stop the host.
