@@ -45,7 +45,7 @@ VersityGW v1.12.0 with `--fsync`, local Docker, AWSSDK.S3 4.1.100.3, 2026-12-30,
 | Create a bucket that exists | 409 `BucketAlreadyOwnedByYou` | Another process was faster: go on |
 | Refused connection, unknown host | `HttpRequestException` | Unreachable |
 | Server accepts and stays silent | `TimeoutException`, but **the SDK's default timeout is over 24 days** | A timeout must be set, or the job hangs and holds its lock |
-| Store without a volume, on the container's own filesystem | works on Docker Desktop | To be confirmed on a CI machine first |
+| Store without a volume, on the container's own filesystem | works on Docker Desktop and on a CI machine (T002) | CI needs no volume |
 
 ## 3. Parts
 
