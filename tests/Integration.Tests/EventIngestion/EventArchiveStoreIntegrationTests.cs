@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using Amazon.S3;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
@@ -34,7 +35,7 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task A_confirmed_day_survives_that_the_store_is_killed_right_after()
     {
-        S3EventDayArchive archive = new(store.Client);
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
         for (var number = 1; number <= 5; number++)
         {
             var day = Day(number);
@@ -50,7 +51,7 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task A_day_restored_without_extended_attributes_still_counts()
     {
-        S3EventDayArchive archive = new(store.Client);
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
         (await archive.WriteAsync(Day(1), Events(Day(1), 10), CancellationToken.None)).ShouldBe(10);
 
         await container.DropExtendedAttributesAsync(Bucket, KeyOf(Day(1)));
@@ -71,11 +72,17 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
              "Resource":["arn:aws:s3:::event-archive/*"]}]}
             """);
         using ArchiveStore limited = new(container.Address, "events", "events-only-secret");
-        S3EventDayArchive archive = new(limited.Client);
+        S3EventDayArchive archive = new(limited.Client, NullLogger<S3EventDayArchive>.Instance);
 
         (await RecordedCountAsync(archive, Day(1))).ShouldBeNull();
         (await archive.WriteAsync(Day(1), Events(Day(1), 10), CancellationToken.None)).ShouldBe(10);
         (await RecordedCountAsync(archive, Day(1))).ShouldBe(10);
+
+        await Should.ThrowAsync<IOException>(
+            () => archive.WriteAsync(Day(2), BreaksOffAsync(Day(2)), CancellationToken.None));
+        var leftOver = await store.Client.ListMultipartUploadsAsync(Bucket);
+        (leftOver.MultipartUploads ?? []).ShouldBeEmpty();
+        (await RecordedCountAsync(archive, Day(2))).ShouldBeNull();
 
         await ShouldBeRefusedAsync(() => limited.Client.DeleteObjectAsync(Bucket, KeyOf(Day(1))));
         await ShouldBeRefusedAsync(() => limited.Client.GetObjectAsync("audit-archive", "any"));
@@ -85,12 +92,26 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task The_archives_bucket_is_created_when_it_is_missing()
     {
-        S3EventDayArchive archive = new(store.Client);
+        S3EventDayArchive archive = new(store.Client, NullLogger<S3EventDayArchive>.Instance);
 
         (await RecordedCountAsync(archive, Day(1))).ShouldBeNull();
         (await archive.WriteAsync(Day(1), Events(Day(1), 10), CancellationToken.None)).ShouldBe(10);
 
         (await RecordedCountAsync(archive, Day(1))).ShouldBe(10);
+    }
+
+    [Fact]
+    public async Task A_part_damaged_on_its_way_is_refused_by_the_store()
+    {
+        await store.Client.PutBucketAsync(Bucket);
+        using var damaging = store.ClientThat(damagesParts: true);
+        S3EventDayArchive archive = new(damaging, NullLogger<S3EventDayArchive>.Instance);
+
+        var failure = await Should.ThrowAsync<AmazonS3Exception>(
+            () => archive.WriteAsync(Day(1), Events(Day(1), 10), CancellationToken.None));
+
+        failure.ErrorCode.ShouldBe("BadDigest");
+        (await RecordedCountAsync(archive, Day(1))).ShouldBeNull();
     }
 
     private static EventDay Day(int number) => new(FabIdentifier.From("munich"), new DateOnly(2024, 5, number));
@@ -103,6 +124,16 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
             .Select(number => new ArchivedEvent(
                 Guid.CreateVersion7(), "munich", "plc", "station-4", "Alarm", day.Start, day.Start, $$"""{"n": {{number}}}""", 0))
             .ToAsyncEnumerable();
+
+    private static async IAsyncEnumerable<ArchivedEvent> BreaksOffAsync(EventDay day)
+    {
+        await foreach (var archived in Events(day, 10))
+        {
+            yield return archived;
+        }
+
+        throw new IOException("the source broke off");
+    }
 
     private static async Task<long?> RecordedCountAsync(S3EventDayArchive archive, EventDay day)
     {

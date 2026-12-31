@@ -1,12 +1,16 @@
 using System.Security.Cryptography;
 using Amazon.S3;
+using Microsoft.Extensions.Logging;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+using SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests.Retention;
 
 public class S3UploadStreamTests
 {
     private static readonly CancellationToken CancellationToken = TestContext.Current.CancellationToken;
+
+    private readonly RecordingLogger<S3EventDayArchive> logger = new();
 
     [Fact]
     public async Task Content_goes_up_in_parts_of_eight_mebibytes_and_a_smaller_last_one()
@@ -61,7 +65,7 @@ public class S3UploadStreamTests
     {
         using RecordingS3 store = new();
 
-        await using (var upload = await S3UploadStream.StartAsync(store, "bucket", "key", CancellationToken, partBytes: 10))
+        await using (var upload = await S3UploadStream.StartAsync(store, "bucket", "key", logger, CancellationToken, partBytes: 10))
         {
             await upload.WriteAsync(new byte[25], CancellationToken);
         }
@@ -86,7 +90,7 @@ public class S3UploadStreamTests
     public async Task After_a_refused_part_the_upload_takes_no_more_and_cannot_be_completed()
     {
         using RecordingS3 store = new() { RefusedPart = 1 };
-        await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", CancellationToken, partBytes: 10);
+        await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", logger, CancellationToken, partBytes: 10);
         await Should.ThrowAsync<AmazonS3Exception>(async () => await upload.WriteAsync(new byte[10], CancellationToken));
 
         // A compressing stream still flushes into this one while the failure is on its way out.
@@ -109,6 +113,28 @@ public class S3UploadStreamTests
     }
 
     [Fact]
+    public async Task A_connection_that_breaks_during_the_abort_does_not_hide_the_failure_that_led_to_it()
+    {
+        using RecordingS3 store = new() { RefusedPart = 1, ConnectionBreaksOnAbort = true };
+
+        var failure = await Should.ThrowAsync<AmazonS3Exception>(() => UploadAsync(store, new byte[25], partBytes: 10));
+
+        failure.Message.ShouldBe("BadDigest");
+    }
+
+    [Fact]
+    public async Task A_failed_abort_is_logged_because_its_parts_stay_and_take_up_space()
+    {
+        using RecordingS3 store = new() { RefusedPart = 1, RefusesAbort = true };
+
+        await Should.ThrowAsync<AmazonS3Exception>(() => UploadAsync(store, new byte[25], partBytes: 10));
+
+        var logged = logger.Entries.ShouldHaveSingleItem();
+        logged.Level.ShouldBe(LogLevel.Warning);
+        logged.Message.ShouldContain("key");
+    }
+
+    [Fact]
     public async Task More_parts_than_the_store_takes_fail_with_the_limit()
     {
         using RecordingS3 store = new();
@@ -121,12 +147,12 @@ public class S3UploadStreamTests
         store.Aborted.ShouldBe(1);
     }
 
-    private static async Task<UploadedContent> UploadAsync(
+    private async Task<UploadedContent> UploadAsync(
         RecordingS3 store,
         byte[] content,
         int partBytes = S3UploadStream.PartBytes)
     {
-        await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", CancellationToken, partBytes);
+        await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", logger, CancellationToken, partBytes);
         await upload.WriteAsync(content, CancellationToken);
         return await upload.CompleteAsync(CancellationToken);
     }

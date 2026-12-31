@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
@@ -17,7 +18,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 /// One gzipped NDJSON object per fab and day, and a completion record beside it, written last.
 /// A day counts only while the two belong together (ADR-0213).
 /// </summary>
-public sealed class S3EventDayArchive(IAmazonS3 store) : IEventDayArchive
+public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive> logger) : IEventDayArchive
 {
     public const string BucketName = "event-archive";
 
@@ -105,13 +106,13 @@ public sealed class S3EventDayArchive(IAmazonS3 store) : IEventDayArchive
     {
         try
         {
-            return await S3UploadStream.StartAsync(store, BucketName, key, cancellationToken);
+            return await S3UploadStream.StartAsync(store, BucketName, key, logger, cancellationToken);
         }
         catch (AmazonS3Exception exception) when (exception.ErrorCode == "NoSuchBucket")
         {
             // Only now: limited access may not create a bucket, not even one that exists (ADR-0213).
             await CreateBucketAsync(cancellationToken);
-            return await S3UploadStream.StartAsync(store, BucketName, key, cancellationToken);
+            return await S3UploadStream.StartAsync(store, BucketName, key, logger, cancellationToken);
         }
     }
 
