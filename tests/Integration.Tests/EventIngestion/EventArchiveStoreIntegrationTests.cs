@@ -6,10 +6,12 @@ using Amazon.S3;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 
 /// <summary>What the archive relies on a store for: a confirmed day stays, and access can be limited.</summary>
+[Collection(AspireCollection.Name)]
 public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
 {
     private const string Bucket = "event-archive";

@@ -305,7 +305,9 @@ var auditArchiveBlobs = isRunMode
         .AddBlobs("blobs")
     : builder.AddConnectionString("blobs");
 
-// The S3 store for the archives (ADR-0213). Publish starts none: the operator supplies it (ADR-0207).
+// The S3 store for the event archive (ADR-0213). Publish starts none: the operator supplies it, with access
+// limited to that archive (ADR-0207, ADR-0211).
+IResourceBuilder<IResourceWithConnectionString> eventArchive;
 if (isRunMode)
 {
     var objectStoreSecretKey = builder.AddOverridableParameter("ObjectStoreSecretKey", "dev-only-object-store-secret", secret: true);
@@ -320,13 +322,14 @@ if (isRunMode)
 
     objectStore.WithObjectStoreDeveloperLanePersistence(isPersistentDevStack);
 
-    builder.AddConnectionString(
+    eventArchive = builder.AddConnectionString(
         "event-archive",
         ReferenceExpression.Create($"Endpoint={objectStore.GetEndpoint("http")};AccessKey=object-store;SecretKey={objectStoreSecretKey}"));
 }
-
-// In a deployment event-ingestion gets access of its own, limited to its container (ADR-0211).
-var eventArchiveBlobs = isRunMode ? auditArchiveBlobs : builder.AddConnectionString("event-archive-blobs");
+else
+{
+    eventArchive = builder.AddConnectionString("event-archive");
+}
 
 // MigrationRunner orchestrates all per-context migrations and exits (ADR-0067).
 var migrations = builder
@@ -414,7 +417,7 @@ var eventIngestion = builder
     .WithReference(keycloak)
     .WithReference(mosquitto.GetEndpoint("mqtt"))
     // No WaitFor: events are accepted without the archive store, and archived once it is back (ADR-0210).
-    .WithReference(eventArchiveBlobs, connectionName: "blobs")
+    .WithReference(eventArchive)
     .WithEnvironment("Mosquitto__ClientSecret", eventIngestionMqttClientSecret)
     // Spec 020 FR-005. Five minutes is the shipped default, sized for a plant
     // whose failover takes minutes. Ninety seconds here so the bounded escape
