@@ -1,4 +1,9 @@
+using System.Globalization;
+using System.Net.Http;
+using System.Security.Cryptography;
+using Amazon.Runtime;
 using Amazon.S3;
+using Amazon.S3.Model;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 
@@ -9,18 +14,36 @@ internal sealed class S3UploadStream : Stream
 
     public const int MaximumParts = 10_000;
 
-    private readonly UploadedContent uploaded;
+    private static readonly TimeSpan AbortTimeout = TimeSpan.FromSeconds(10);
 
-    private S3UploadStream(UploadedContent uploaded)
+    private readonly IAmazonS3 store;
+    private readonly string bucket;
+    private readonly string key;
+    private readonly string uploadId;
+    private readonly byte[] part;
+#pragma warning disable CA5351, S4790 // The store checks parts by MD5; it protects against damage, not against people.
+    private readonly IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+#pragma warning restore CA5351, S4790
+    private readonly List<PartETag> sent = [];
+    private int buffered;
+    private bool failed;
+    private bool completed;
+    private bool disposed;
+
+    private S3UploadStream(IAmazonS3 store, string bucket, string key, string uploadId, int partBytes)
     {
-        this.uploaded = uploaded;
+        this.store = store;
+        this.bucket = bucket;
+        this.key = key;
+        this.uploadId = uploadId;
+        part = new byte[partBytes];
     }
 
     public override bool CanRead => false;
 
     public override bool CanSeek => false;
 
-    public override bool CanWrite => true;
+    public override bool CanWrite => !disposed && !completed;
 
     public override long Length => throw new NotSupportedException();
 
@@ -30,18 +53,71 @@ internal sealed class S3UploadStream : Stream
         set => throw new NotSupportedException();
     }
 
-    public static Task<S3UploadStream> StartAsync(
+    public static async Task<S3UploadStream> StartAsync(
         IAmazonS3 store,
         string bucket,
         string key,
         CancellationToken cancellationToken,
-        int partBytes = PartBytes) => Task.FromResult(new S3UploadStream(new UploadedContent(string.Empty, [])));
+        int partBytes = PartBytes)
+    {
+        InitiateMultipartUploadRequest request = new()
+        {
+            BucketName = bucket,
+            Key = key,
+            ContentType = "application/x-ndjson",
+        };
+        var started = await store.InitiateMultipartUploadAsync(request, cancellationToken);
+        return new S3UploadStream(store, bucket, key, started.UploadId, partBytes);
+    }
 
-    public Task<UploadedContent> CompleteAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(uploaded);
+    public async Task<UploadedContent> CompleteAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (failed || completed)
+        {
+            throw new InvalidOperationException($"The upload of {key} has failed or is already complete.");
+        }
 
-    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
+        if (buffered > 0)
+        {
+            await SendPartAsync(cancellationToken);
+        }
+
+        CompleteMultipartUploadRequest request = new()
+        {
+            BucketName = bucket,
+            Key = key,
+            UploadId = uploadId,
+            PartETags = sent,
+        };
+        var confirmed = await store.CompleteMultipartUploadAsync(request, cancellationToken);
+        completed = true;
+        return new UploadedContent(confirmed.ETag, hash.GetHashAndReset());
+    }
+
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+
+        // A compressing stream still flushes into this one while the failure is on its way out.
+        if (failed)
+        {
+            return;
+        }
+
+        hash.AppendData(buffer.Span);
+        while (!buffer.IsEmpty)
+        {
+            var count = Math.Min(buffer.Length, part.Length - buffered);
+            buffer[..count].CopyTo(part.AsMemory(buffered));
+            buffered += count;
+            buffer = buffer[count..];
+            if (buffered == part.Length)
+            {
+                await SendPartAsync(cancellationToken);
+            }
+        }
+    }
 
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
         WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
@@ -59,6 +135,72 @@ internal sealed class S3UploadStream : Stream
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 
     public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override async ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        hash.Dispose();
+        if (!completed)
+        {
+            await AbortAsync();
+        }
+
+        await base.DisposeAsync();
+    }
+
+    private async Task SendPartAsync(CancellationToken cancellationToken)
+    {
+        // Set until the store has the part, so that no way out of here leaves a completable upload.
+        failed = true;
+        if (sent.Count == MaximumParts)
+        {
+            throw new InvalidOperationException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{key} needs more than the {MaximumParts} parts of {part.Length} bytes a store takes."));
+        }
+
+        var number = sent.Count + 1;
+        using MemoryStream content = new(part, 0, buffered, writable: false);
+        UploadPartRequest request = new()
+        {
+            BucketName = bucket,
+            Key = key,
+            UploadId = uploadId,
+            PartNumber = number,
+            PartSize = buffered,
+            InputStream = content,
+#pragma warning disable CA5351, S4790
+            MD5Digest = Convert.ToBase64String(MD5.HashData(part.AsSpan(0, buffered))),
+#pragma warning restore CA5351, S4790
+        };
+        var answer = await store.UploadPartAsync(request, cancellationToken);
+        sent.Add(new PartETag(number, answer.ETag));
+        buffered = 0;
+        failed = false;
+    }
+
+    private async Task AbortAsync()
+    {
+        AbortMultipartUploadRequest request = new() { BucketName = bucket, Key = key, UploadId = uploadId };
+        using CancellationTokenSource timeout = new(AbortTimeout);
+        try
+        {
+            await store.AbortMultipartUploadAsync(request, timeout.Token);
+        }
+        catch (Exception exception) when (exception
+            is AmazonServiceException
+            or HttpRequestException
+            or TimeoutException
+            or OperationCanceledException)
+        {
+            // The failure that led here matters more. What stays behind takes space and is never visible.
+        }
+    }
 }
 
 internal sealed record UploadedContent(string ETag, byte[] Md5);
