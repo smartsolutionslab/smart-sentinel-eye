@@ -2,11 +2,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
-using Azure.Core;
-using Azure.Core.Pipeline;
-using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Specialized;
-using Azure.Storage.Sas;
+using Amazon.S3;
+using Amazon.S3.Model;
 using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
@@ -17,22 +14,32 @@ using SmartSentinelEye.Integration.Tests.Fixtures;
 namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 
 /// <summary>
-/// One day of events on its way from the real Postgres to the real Blob store.
+/// One day of events on its way from the real Postgres to the real archive store.
 /// Every test has a fab of its own and removes its partitions again.
 /// </summary>
 [Collection(AspireCollection.Name)]
 public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
+    private const string Bucket = "event-archive";
+
     private static readonly DateOnly Date = new(2024, 5, 17);
 
     private readonly string fab = $"t3732{Guid.NewGuid():N}"[..14];
     private EventMonthRetentionPause pause = null!;
+    private ArchiveStore store = null!;
 
     private EventDay Day => new(FabIdentifier.From(fab), Date);
+
+    private string ContentKey => $"fab={fab}/year=2024/month=05/day=17.ndjson.gz";
+
+    private string RecordKey => $"fab={fab}/year=2024/month=05/day=17.complete.json";
 
     public async ValueTask InitializeAsync()
     {
         pause = await EventMonthRetentionPause.StartAsync(aspire);
+        await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync("object-store");
+        store = ArchiveStore.From(await aspire.App.GetConnectionStringAsync("event-archive"));
+        await store.EnsureBucketAsync(Bucket);
         await ExecuteAsync(
             $"CREATE TABLE \"events_{fab}\" PARTITION OF events FOR VALUES IN ('{fab}') PARTITION BY RANGE (ingested_at)");
         await ExecuteAsync(
@@ -44,6 +51,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     {
         await ExecuteAsync($"DROP TABLE IF EXISTS \"events_{fab}\" CASCADE");
         await pause.DisposeAsync();
+        store.Dispose();
     }
 
     [Fact]
@@ -113,7 +121,8 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         (await ArchiveAsync()).ShouldBe(0);
 
         (await RecordedCountAsync()).ShouldBeNull();
-        (await (await BlobAsync()).ExistsAsync()).Value.ShouldBeFalse();
+        (await store.Client.ListObjectsV2Async(new ListObjectsV2Request { BucketName = Bucket, Prefix = $"fab={fab}/" }))
+            .KeyCount.ShouldBe(0);
     }
 
     [Fact]
@@ -121,8 +130,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
         await ArchiveAsync();
-        var blob = await BlobAsync();
-        await blob.UploadAsync(BinaryData.FromString("half a day"), overwrite: true);
+        await PutContentAsync("half a day"u8.ToArray());
 
         (await RecordedCountAsync()).ShouldBeNull();
         await ArchiveAsync();
@@ -137,7 +145,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         await InsertMinimalAsync(Day.Start.AddHours(1));
         await ArchiveAsync();
 
-        BlobEventDayArchive archive = new(await BlobServiceAsync());
+        S3EventDayArchive archive = new(store.Client);
         await Should.ThrowAsync<IOException>(
             () => archive.WriteAsync(Day, BreakingOffAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
 
@@ -148,22 +156,9 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     public async Task A_day_another_process_starts_to_rewrite_is_not_recorded_as_complete()
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
-        var connection = await aspire.App.GetConnectionStringAsync("blobs");
-        BlobClientOptions options = new();
-        options.AddPolicy(
-            new BeforeFirst(
-                RequestMethod.Head,
-                async () =>
-                {
-                    // Opened and never written to: the other process stopped here.
-                    var blob = new BlobServiceClient(connection)
-                        .GetBlobContainerClient("event-archive")
-                        .GetBlockBlobClient($"fab={fab}/year=2024/month=05/day=17.ndjson.gz");
-                    await blob.OpenWriteAsync(overwrite: true);
-                }),
-            HttpPipelinePosition.PerCall);
+        using var interrupted = store.ClientThat(beforeMetadata: () => PutContentAsync("another process"u8.ToArray()));
         await using var context = await aspire.CreateEventIngestionDbContextAsync();
-        BlobEventDayArchive archive = new(new BlobServiceClient(connection, options));
+        S3EventDayArchive archive = new(interrupted);
 
         var thrown = await Record.ExceptionAsync(
             () => archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None));
@@ -173,33 +168,58 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     }
 
     [Fact]
-    public async Task A_day_is_archived_with_access_limited_to_the_archives_container()
+    public async Task Content_without_its_completion_record_does_not_count()
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
-        var container = (await BlobServiceAsync()).GetBlobContainerClient("event-archive");
-        await container.CreateIfNotExistsAsync();
-        var access = container.GenerateSasUri(
-            BlobContainerSasPermissions.Read | BlobContainerSasPermissions.Create | BlobContainerSasPermissions.Write,
-            DateTimeOffset.UtcNow.AddHours(1));
-        BlobUriBuilder store = new(access) { BlobContainerName = "" };
-        BlobEventDayArchive archive = new(new BlobServiceClient(store.ToUri()));
-        await using var context = await aspire.CreateEventIngestionDbContextAsync();
+        await ArchiveAsync();
 
-        (await archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None)).ShouldBe(1);
+        await store.Client.DeleteObjectAsync(Bucket, RecordKey);
 
-        (await archive.RecordedCountAsync(Day, CancellationToken.None)).GetOrDefault(0).ShouldBe(1);
-        (await ReadArchiveAsync()).Count.ShouldBe(1);
+        (await RecordedCountAsync()).ShouldBeNull();
     }
 
     [Fact]
-    public async Task The_archives_container_is_created_when_it_is_missing()
+    public async Task A_completion_record_without_its_content_does_not_count()
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
-        await (await BlobServiceAsync()).GetBlobContainerClient("event-archive").DeleteIfExistsAsync();
+        await ArchiveAsync();
 
-        (await ArchiveAsync()).ShouldBe(1);
+        await store.Client.DeleteObjectAsync(Bucket, ContentKey);
 
-        (await RecordedCountAsync()).ShouldBe(1);
+        (await RecordedCountAsync()).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Unchanged_content_with_another_etag_counts_and_is_read_back_only_once()
+    {
+        await InsertMinimalAsync(Day.Start.AddHours(1));
+        await ArchiveAsync();
+        var before = await ETagAsync();
+        await PutContentAsync(await ReadBytesAsync());
+        (await ETagAsync()).ShouldNotBe(before);
+        using var counting = store.ClientThat();
+        S3EventDayArchive archive = new(counting);
+
+        (await archive.RecordedCountAsync(Day, CancellationToken.None)).GetOrDefault(0).ShouldBe(1);
+        counting.ContentReads.ShouldBe(1);
+
+        (await archive.RecordedCountAsync(Day, CancellationToken.None)).GetOrDefault(0).ShouldBe(1);
+        counting.ContentReads.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Renewing_a_record_does_not_replace_a_newer_one()
+    {
+        await InsertMinimalAsync(Day.Start.AddHours(1));
+        await ArchiveAsync();
+        await PutContentAsync(await ReadBytesAsync());
+        await InsertMinimalAsync(Day.Start.AddHours(2));
+        using var overtaken = store.ClientThat(beforePut: () => ArchiveAsync());
+
+        await new S3EventDayArchive(overtaken).RecordedCountAsync(Day, CancellationToken.None);
+
+        (await RecordedCountAsync()).ShouldBe(2);
+        (await ReadArchiveAsync()).Count.ShouldBe(2);
     }
 
     private async IAsyncEnumerable<ArchivedEvent> BreakingOffAsync(
@@ -222,7 +242,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     private async Task<long> ArchiveAsync()
     {
         await using var context = await aspire.CreateEventIngestionDbContextAsync();
-        BlobEventDayArchive archive = new(await BlobServiceAsync());
+        S3EventDayArchive archive = new(store.Client);
         return await archive.WriteAsync(Day, Read(context, CancellationToken.None), CancellationToken.None);
     }
 
@@ -234,15 +254,14 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
 
     private async Task<long?> RecordedCountAsync()
     {
-        BlobEventDayArchive archive = new(await BlobServiceAsync());
+        S3EventDayArchive archive = new(store.Client);
         var recorded = await archive.RecordedCountAsync(Day, CancellationToken.None);
         return recorded.HasValue ? recorded.Value : null;
     }
 
     private async Task<List<JsonNode>> ReadArchiveAsync()
     {
-        var blob = await BlobAsync();
-        var content = (await blob.DownloadContentAsync()).Value.Content.ToStream();
+        using MemoryStream content = new(await ReadBytesAsync());
         await using GZipStream gzip = new(content, CompressionMode.Decompress);
         using StreamReader reader = new(gzip);
 
@@ -255,13 +274,21 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
         return rows;
     }
 
-    private async Task<BlobClient> BlobAsync() =>
-        (await BlobServiceAsync())
-            .GetBlobContainerClient("event-archive")
-            .GetBlobClient($"fab={fab}/year=2024/month=05/day=17.ndjson.gz");
+    private async Task<byte[]> ReadBytesAsync()
+    {
+        using var found = await store.Client.GetObjectAsync(Bucket, ContentKey);
+        using MemoryStream content = new();
+        await found.ResponseStream.CopyToAsync(content);
+        return content.ToArray();
+    }
 
-    private async Task<BlobServiceClient> BlobServiceAsync() =>
-        new(await aspire.App.GetConnectionStringAsync("blobs"));
+    private async Task<string> ETagAsync() =>
+        (await store.Client.GetObjectMetadataAsync(Bucket, ContentKey)).ETag;
+
+    // In one piece, so that its ETag differs from the one an upload in parts gets.
+    private async Task PutContentAsync(byte[] content) =>
+        await store.Client.PutObjectAsync(
+            new PutObjectRequest { BucketName = Bucket, Key = ContentKey, InputStream = new MemoryStream(content) });
 
     private Task InsertMinimalAsync(DateTimeOffset ingestedAt) =>
         InsertAsync(Guid.CreateVersion7(), "plc", "station-4", "Minimal", ingestedAt, ingestedAt, "{}", 0);
@@ -289,24 +316,5 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
 #pragma warning disable EF1002
         await context.Database.ExecuteSqlRawAsync(sql);
 #pragma warning restore EF1002
-    }
-
-    private sealed class BeforeFirst(RequestMethod method, Func<Task> action) : HttpPipelinePolicy
-    {
-        private bool done;
-
-        public override void Process(HttpMessage message, ReadOnlyMemory<HttpPipelinePolicy> pipeline) =>
-            ProcessNext(message, pipeline);
-
-        public override async ValueTask ProcessAsync(HttpMessage message, ReadOnlyMemory<HttpPipelinePolicy> pipeline)
-        {
-            if (!done && message.Request.Method == method)
-            {
-                done = true;
-                await action();
-            }
-
-            await ProcessNextAsync(message, pipeline);
-        }
     }
 }
