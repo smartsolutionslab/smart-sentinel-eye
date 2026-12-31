@@ -18,15 +18,17 @@ credentials and the archive holds the event payloads of every fab.
 
 ## Slice 1: the store runs in the stack
 
-- [ ] **T001** FR-010
+- [x] **T001** FR-010
   - `AppHost.cs`: container `object-store` in run mode, pinned to `v1.12.0`, `posix --fsync`, health check, development
     key as an overridable parameter. A volume in the developer lane only.
   - Edited on purpose: the run-mode composition snapshots, the lists in `AppHostStackPersistenceTests`, and the counts in
     `AppHostContainerImagePinTests`.
   - An integration test writes an object in parts to the store of the stack and reads it back with its ETag. Entry in one
     CI shard file.
-- [ ] **T002 (gate)** The test of T001 passes on a CI machine, in a draft PR. If the store does not work there without a
+- [x] **T002 (gate)** The test of T001 passes on a CI machine, in a draft PR. If the store does not work there without a
   volume, the stack gets one, and the plan is corrected before T003. Boot time is compared with a run before the change.
+  (Passed without a volume in run 53002533222. The eight stack jobs took 5045 s together, against 5466 s in the last run
+  of `develop`: no slower.)
 
 ## Slice 2: content goes up whole or not at all
 
