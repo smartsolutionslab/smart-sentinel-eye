@@ -113,8 +113,9 @@ fab=<fab>/year=<yyyy>/month=<MM>/day=<dd>.complete.json
 ```
 
 - The day is that of the arrival (`IngestedAt`) in UTC. `OccurredAt` may be earlier.
-- The second one is written last. It holds the number of events, and the MD5 and the ETag of the first. A day counts as
-  archived only with both. While its month is still in Postgres, a day without a matching record is written again.
+- The second one is written last. It holds the number of events, and the length, the MD5 and the ETag of the first. A
+  day counts as archived only with both. While its month is still in Postgres, a day without a matching record is
+  written again.
 - To move the archive to another store, copy both objects. The ETag may change, because the MD5 then decides.
 - A day without events has neither.
 - Files hold the full payloads of a fab and never expire. Who may read the store may read them. Back the store up:
