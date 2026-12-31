@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Globalization;
 using System.Net;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Amazon.S3;
@@ -24,7 +23,7 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
 
     private const int ReadBufferBytes = 128 * 1024;
 
-    /// <summary>How long the store may send nothing while content is read back.</summary>
+    /// <summary>How long the store may send nothing in the middle of an answer.</summary>
     public TimeSpan ReadPatience { get; init; } = TimeSpan.FromMinutes(2);
 
     public async Task<Option<long>> RecordedCountAsync(EventDay day, CancellationToken cancellationToken)
@@ -35,15 +34,11 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
         using var suppressed = SuppressInstrumentationScope.Begin();
         try
         {
-            return await FindCountAsync(day, cancellationToken);
+            return await ArchiveStoreRequest.SendAsync(() => FindCountAsync(day, cancellationToken), cancellationToken);
         }
         catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
             return Option<long>.None;
-        }
-        catch (Exception exception) when (exception is IOException || IsUnreachable(exception, cancellationToken))
-        {
-            throw new EventArchiveUnreachableException(exception);
         }
     }
 
@@ -61,14 +56,7 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
             return 0;
         }
 
-        try
-        {
-            return await WriteDayAsync(day, enumerator, cancellationToken);
-        }
-        catch (Exception exception) when (IsUnreachable(exception, cancellationToken))
-        {
-            throw new EventArchiveUnreachableException(exception);
-        }
+        return await WriteDayAsync(day, enumerator, cancellationToken);
     }
 
     public EventArchiveLocation LocationOf(EventMonth month)
@@ -92,13 +80,16 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
             uploaded = await upload.CompleteAsync(cancellationToken);
         }
 
-        if (await FindETagAsync(day, cancellationToken) != uploaded.ETag)
+        var visible = await ArchiveStoreRequest.SendAsync(() => FindETagAsync(day, cancellationToken), cancellationToken);
+        if (visible != uploaded.ETag)
         {
             throw new IOException($"Another process replaced {key} while it was written.");
         }
 
         CompletionRecord record = new(written, Convert.ToBase64String(uploaded.Md5), uploaded.ETag);
-        await store.PutObjectAsync(RequestFor(day, record), cancellationToken);
+        await ArchiveStoreRequest.SendAsync(
+            () => store.PutObjectAsync(RequestFor(day, record), cancellationToken),
+            cancellationToken);
         return written;
     }
 
@@ -120,7 +111,9 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
     {
         try
         {
-            await store.PutBucketAsync(new PutBucketRequest { BucketName = BucketName }, cancellationToken);
+            await ArchiveStoreRequest.SendAsync(
+                () => store.PutBucketAsync(new PutBucketRequest { BucketName = BucketName }, cancellationToken),
+                cancellationToken);
         }
         catch (BucketAlreadyOwnedByYouException)
         {
@@ -157,9 +150,13 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
     {
         GetObjectRequest request = new() { BucketName = BucketName, Key = RecordKey(day) };
         using var found = await store.GetObjectAsync(request, cancellationToken);
+
+        // The client's own timeout ends with the headers of an answer.
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(ReadPatience);
         var record = await JsonSerializer.DeserializeAsync<CompletionRecord>(
             found.ResponseStream,
-            cancellationToken: cancellationToken);
+            cancellationToken: patience.Token);
         return (record ?? throw new JsonException($"{request.Key} is empty."), found.ETag);
     }
 
@@ -211,7 +208,7 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
         }
         catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.PreconditionFailed)
         {
-            // Another process has written a newer record, which must stay.
+            // Another process has written a newer record, which stays.
         }
     }
 
@@ -232,12 +229,4 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
 
     private static string MonthPath(FabIdentifier fab, DateOnly date) =>
         string.Create(CultureInfo.InvariantCulture, $"fab={fab.Value}/year={date:yyyy}/month={date:MM}");
-
-    // A cancellation nobody asked for is a timeout. The source of the events may fail with an IOException of its own.
-    private static bool IsUnreachable(Exception exception, CancellationToken cancellationToken) => exception switch
-    {
-        HttpRequestException or TimeoutException => true,
-        OperationCanceledException => !cancellationToken.IsCancellationRequested,
-        _ => false,
-    };
 }

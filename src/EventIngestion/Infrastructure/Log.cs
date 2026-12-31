@@ -20,6 +20,10 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "Ingest dispatch faulted for {Identifier} in fab {Fab}; the envelope is kept and retried.")]
     public static partial void IngestDispatchFaulted(this ILogger logger, EventIdentifier identifier, FabIdentifier fab, Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The unfinished upload of {Key} could not be aborted. Its parts take up space in the archive store until someone clears them.")]
+    public static partial void ArchiveUploadNotAborted(this ILogger logger, Exception exception, string key);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "MQTT subscriber started; subscribed to topic '{Topic}' at QoS 1.")]
     public static partial void MqttSubscriberStarted(this ILogger logger, string topic);
 
