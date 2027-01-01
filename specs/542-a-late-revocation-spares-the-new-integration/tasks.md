@@ -22,7 +22,7 @@
 
 ## Slice 2: Identity knows whose client it is (needs nothing from slice 1)
 
-- [ ] **T003 (refactor, green before and after)** The status lookup returns one record that holds the status. Covering
+- [x] **T003 (refactor, green before and after)** The status lookup returns one record that holds the status. Covering
   tests: `EventIngestionWebhookIntegrationStatusLookupTests` and all `RotateWebhookClient*Tests`. Only the way they
   read or build the answer changes, no expected value.
 - [ ] **T004 (tests, red)** FR-001: value object `WebhookIntegrationIdentifier`, property `WebhookIntegration` on

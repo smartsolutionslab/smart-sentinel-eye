@@ -43,7 +43,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => Rows(Row("a", revokedAt: null)));
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Active);
     }
@@ -53,7 +53,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => Rows(Row("a", revokedAt: "2026-10-01T00:00:00Z")));
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Revoked);
     }
@@ -64,7 +64,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
         StubHandler stub = new((_, _) => Rows(
             Row("a", revokedAt: null), Row("a", revokedAt: "2026-10-01T00:00:00Z")));
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Active);
     }
@@ -74,7 +74,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => Rows());
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.NotRegistered);
     }
@@ -84,7 +84,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => Rows(Row("a-2", revokedAt: null)));
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.NotRegistered);
     }
@@ -98,7 +98,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => "{\"error\":\"stub refusal\"}", refusal);
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }
@@ -108,7 +108,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => "not json");
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }
@@ -118,7 +118,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => "{}");
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }
@@ -128,7 +128,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
     {
         StubHandler stub = new((_, _) => """[{"name":"a"}]""");
 
-        var status = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+        var status = (await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }
@@ -139,7 +139,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
         ThrowingHandler handler = new(new HttpRequestException("connection refused"));
 
         var status =
-            await Lookup(handler).GetStatusAsync(Munich, "a", CancellationToken.None);
+            (await Lookup(handler).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }
@@ -171,7 +171,7 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
         ThrowingHandler handler = new(new TaskCanceledException("resilience timeout"));
 
         var status =
-            await Lookup(handler).GetStatusAsync(Munich, "a", CancellationToken.None);
+            (await Lookup(handler).GetStatusAsync(Munich, "a", CancellationToken.None)).Status;
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }

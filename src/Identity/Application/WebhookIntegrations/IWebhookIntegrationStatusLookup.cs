@@ -12,6 +12,6 @@ namespace SmartSentinelEye.Identity.Application.WebhookIntegrations;
 /// </summary>
 public interface IWebhookIntegrationStatusLookup
 {
-    Task<WebhookIntegrationStatus> GetStatusAsync(
+    Task<WebhookIntegrationLookupResult> GetStatusAsync(
         FabIdentifier fab, string integrationName, CancellationToken cancellationToken);
 }

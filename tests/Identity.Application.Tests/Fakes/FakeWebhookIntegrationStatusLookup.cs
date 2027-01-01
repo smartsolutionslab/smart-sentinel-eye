@@ -43,7 +43,7 @@ public sealed class FakeWebhookIntegrationStatusLookup : IWebhookIntegrationStat
         }
     }
 
-    public Task<WebhookIntegrationStatus> GetStatusAsync(
+    public Task<WebhookIntegrationLookupResult> GetStatusAsync(
         FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
     {
         Calls.Add((fab, integrationName));
@@ -53,6 +53,6 @@ public sealed class FakeWebhookIntegrationStatusLookup : IWebhookIntegrationStat
             lastDequeued = queued.Dequeue();
         }
 
-        return Task.FromResult(lastDequeued ?? Status);
+        return Task.FromResult(new WebhookIntegrationLookupResult(lastDequeued ?? Status));
     }
 }

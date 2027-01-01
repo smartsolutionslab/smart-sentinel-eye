@@ -213,9 +213,9 @@ public sealed class RotateWebhookClientCommandHandler(
         // Layer-1 refusals in RefuseOnVersionMismatch: a revoked (or unverifiable) integration is refused
         // whichever precondition the caller sent, so the rotate branch's
         // aggregate.Rotate(clock) + SaveAsync can never run for it (plan §4).
-        var status = await integrationStatus
+        var integration = await integrationStatus
             .GetStatusAsync(fab, integrationName, cancellationToken);
-        switch (status)
+        switch (integration.Status)
         {
             case WebhookIntegrationStatus.Revoked:
                 logger.RefusedRotationOfRevokedIntegration(integrationName, fab);
