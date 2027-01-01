@@ -1566,30 +1566,36 @@ resource api-gateway : DotnetProjectResource
   [55] EnvironmentAnnotation {  }
       env RateLimiting__PermitLimit="6000"
   [56] EnvironmentAnnotation {  }
+      env Cors__AllowedOrigins__0="http://localhost:5173"
+  [57] EnvironmentAnnotation {  }
+      env Cors__AllowedOrigins__1="http://localhost:5174"
+  [58] EnvironmentAnnotation {  }
+      env Cors__AllowedOrigins__2="http://localhost:5175"
+  [59] EnvironmentAnnotation {  }
       env Ui__Mode="Proxy"
-  [57] ResourceRelationshipAnnotation { Resource=resource:management-web, Type="Reference" }
-  [58] EnvironmentCallbackAnnotation {  }
+  [60] ResourceRelationshipAnnotation { Resource=resource:management-web, Type="Reference" }
+  [61] EnvironmentCallbackAnnotation {  }
       env Ui__Proxy__Shell={management-web.bindings.http.url}
-  [59] ResourceRelationshipAnnotation { Resource=resource:management-cameras, Type="Reference" }
-  [60] EnvironmentCallbackAnnotation {  }
+  [62] ResourceRelationshipAnnotation { Resource=resource:management-cameras, Type="Reference" }
+  [63] EnvironmentCallbackAnnotation {  }
       env Ui__Proxy__Cameras={management-cameras.bindings.http.url}
-  [61] ResourceRelationshipAnnotation { Resource=resource:management-event-ingestion, Type="Reference" }
-  [62] EnvironmentCallbackAnnotation {  }
+  [64] ResourceRelationshipAnnotation { Resource=resource:management-event-ingestion, Type="Reference" }
+  [65] EnvironmentCallbackAnnotation {  }
       env Ui__Proxy__EventIngestion={management-event-ingestion.bindings.http.url}
-  [63] ResourceRelationshipAnnotation { Resource=resource:kiosk-web, Type="Reference" }
-  [64] EnvironmentCallbackAnnotation {  }
+  [66] ResourceRelationshipAnnotation { Resource=resource:kiosk-web, Type="Reference" }
+  [67] EnvironmentCallbackAnnotation {  }
       env Ui__Proxy__Kiosk={kiosk-web.bindings.http.url}
-  [65] ResourceRelationshipAnnotation { Resource=resource:kiosk-wall, Type="Reference" }
-  [66] EnvironmentCallbackAnnotation {  }
+  [68] ResourceRelationshipAnnotation { Resource=resource:kiosk-wall, Type="Reference" }
+  [69] EnvironmentCallbackAnnotation {  }
       env Ui__Proxy__Wall={kiosk-wall.bindings.http.url}
-  [67] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [68] EnvironmentCallbackAnnotation {  }
+  [70] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
+  [71] EnvironmentCallbackAnnotation {  }
       env Ui__ContentSecurityPolicy__IdentityProvider={keycloak.bindings.http.url}
-  [69] ResourceRelationshipAnnotation { Resource=resource:layout-composition, Type="Reference" }
-  [70] EnvironmentCallbackAnnotation {  }
+  [72] ResourceRelationshipAnnotation { Resource=resource:layout-composition, Type="Reference" }
+  [73] EnvironmentCallbackAnnotation {  }
       env Ui__ContentSecurityPolicy__LayoutHub={layout-composition.bindings.http.url}
-  [71] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="Reference" }
-  [72] EnvironmentCallbackAnnotation {  }
+  [74] ResourceRelationshipAnnotation { Resource=resource:mediamtx, Type="Reference" }
+  [75] EnvironmentCallbackAnnotation {  }
       env Ui__ContentSecurityPolicy__Media={mediamtx.bindings.whep.url}
 resource api-gateway-rebuilder : ProjectRebuilderResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
