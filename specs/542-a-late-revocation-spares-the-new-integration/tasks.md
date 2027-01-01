@@ -73,7 +73,7 @@
 
 ## Slice 6: seen on the real stack (needs slices 1 to 5)
 
-- [ ] **T015 (tests)** SC-002, `Integration.Tests`, assigned to a CI shard: register, rotate, revoke, register and
+- [x] **T015 (tests)** SC-002, `Integration.Tests`, assigned to a CI shard: register, rotate, revoke, register and
   rotate again, then deliver the old revocation once more under a new message id. The new client still gets a token.
   Run once against `develop` to see it fail, and keep that output.
 - [ ] **T016 (docs)** ADR-0215: its residual names spec 542 as the fix.
