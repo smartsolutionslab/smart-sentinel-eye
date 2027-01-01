@@ -1,6 +1,6 @@
 # ADR-0214: The constitution states rules and the current state, not their history
 
-**Status:** Proposed
+**Status:** **Accepted** by the owner on 2027-01-01, on PR #3814
 **Date:** 2027-01-01
 **Amends:** the constitution, version 1.18.0
 **Supersedes:** —
