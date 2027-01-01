@@ -36,9 +36,13 @@ public sealed class DisableWebhookClientCommandHandler(
             return Failure(DisableWebhookClientFailures.ClientOfAnotherRegistration(clientId.Value));
         }
 
+        // By the time Keycloak is asked, the client id can be the next registration's.
+        var ended = found.Value.WebhookIntegration is { } assigned
+            ? Option<WebhookIntegrationIdentifier>.Some(assigned)
+            : registration;
         try
         {
-            await keycloak.DisableClientAsync(clientId.Value, cancellationToken);
+            await keycloak.DisableWebhookClientAsync(clientId, ended, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

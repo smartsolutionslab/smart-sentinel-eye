@@ -244,8 +244,7 @@ internal sealed class WebhookClientRaceCompensation(
                 return true;
             }
 
-            // The client of this registration has ended and the name's next holder has one. Disabling by client id, as
-            // above after a secret roll, would end that one.
+            // The next client of the name took this one's place in Keycloak, so nothing is left to disable.
             if (result.Error is DisableWebhookClientError.ClientOfAnotherRegistration)
             {
                 LogAlreadyDisabled(check);
@@ -273,10 +272,10 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, _, integrationName, _, _, _) = check;
+        var (clientId, _, integrationName, registration, _, _) = check;
         try
         {
-            await keycloak.DisableClientAsync(clientId.Value, cancellationToken);
+            await keycloak.DisableWebhookClientAsync(clientId, registration, cancellationToken);
         }
         catch (Exception ex)
         {

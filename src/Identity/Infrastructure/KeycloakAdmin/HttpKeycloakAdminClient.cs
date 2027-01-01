@@ -187,24 +187,48 @@ public sealed partial class HttpKeycloakAdminClient(
         Ensure.That(clientId).IsNotNull().IsNotNullOrWhiteSpace();
         var realm = options.Value.Realm;
 
-        var clientUuid = await TryGetClientUuidAsync(realm, clientId, cancellationToken);
-        if (clientUuid is null)
+        var client = await TryGetClientRowAsync(realm, clientId, cancellationToken);
+        await DisableAsync(realm, clientId, client, cancellationToken);
+    }
+
+    public async Task DisableWebhookClientAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        Ensure.That(clientId).IsNotNull().IsNotNullOrWhiteSpace();
+        var realm = options.Value.Realm;
+
+        // One answer carries the registration and the UUID, so what is disabled is what was compared.
+        var client = await TryGetClientRowAsync(realm, clientId, cancellationToken);
+        if (client is not null && IsOfAnotherRegistration(client, registration))
+        {
+            logger.DisableSkippedForAnotherRegistration(clientId, registration);
+            return;
+        }
+
+        await DisableAsync(realm, clientId, client, cancellationToken);
+    }
+
+    private static bool IsOfAnotherRegistration(ClientRow client, WebhookIntegrationIdentifier registration) =>
+        client.Attributes is not null
+        && client.Attributes.TryGetValue(RuntimeKeycloakClient.IntegrationIdentifierAttribute, out var stamped)
+        && !string.Equals(stamped, registration.ToString(), StringComparison.OrdinalIgnoreCase);
+
+    private async Task DisableAsync(
+        string realm, string clientId, ClientRow? client, CancellationToken cancellationToken)
+    {
+        if (client is null)
         {
             logger.DisableClientNoOp(clientId);
             return;
         }
 
-        using HttpRequestMessage update = new(HttpMethod.Put, $"admin/realms/{realm}/clients/{clientUuid}")
+        using HttpRequestMessage update = new(HttpMethod.Put, $"admin/realms/{realm}/clients/{client.Id}")
         {
             Content = JsonContent.Create(new { enabled = false }, options: JsonOptions),
         };
         using var response = await httpClient.SendAsync(update, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
-
-    public Task DisableWebhookClientAsync(
-        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
-        DisableClientAsync(clientId, cancellationToken);
 
     private static string? ClientUuidFrom(Uri? location) =>
         location?.OriginalString.Split('/') is [.., "clients", var identifier] && Guid.TryParse(identifier, out _)
