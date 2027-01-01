@@ -46,6 +46,7 @@ public class AuditRetentionHostedServiceTests
         // scoped collaborators from a scope factory, so feed the fakes
         // through a real (scoped) service provider.
         ServiceCollection services = new();
+        services.AddSingleton<IAuditRetentionLock>(new SingleHolderLock());
         services.AddScoped<IAuditChunkInventory>(_ => chunkInventory);
         services.AddScoped<IAuditChunkArchiver>(_ => archiver);
         // A fresh instance per scope, delegating to the shared recorder, so a

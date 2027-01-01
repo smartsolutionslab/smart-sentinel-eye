@@ -103,7 +103,7 @@ public sealed class AuditRetentionHostedService(
     /// once. Public so integration + retention tests can drive
     /// the worker without spinning the timer.
     /// </summary>
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
+    public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
     {
         var opts = options.Value;
         var boundary = clock.UtcNow.Subtract(opts.RetentionWindow);
@@ -123,7 +123,7 @@ public sealed class AuditRetentionHostedService(
         if (chunks.Count == 0)
         {
             logger.RetentionSweepNoChunks(boundary);
-            return;
+            return true;
         }
 
         logger.RetentionSweepChunksToArchive(boundary, chunks.Count);
@@ -149,6 +149,8 @@ public sealed class AuditRetentionHostedService(
 
             await ArchiveAndDropAsync(deps, chunk, cancellationToken);
         }
+
+        return true;
     }
 
     private async Task ArchiveAndDropAsync(

@@ -75,6 +75,8 @@ public sealed class ScriptedRetention(IEnumerable<AuditChunk> seed)
         }
     }
 
+    public SingleHolderLock RetentionLock { get; } = new();
+
     public int ReleasedFor(Guid chunkIdentifier)
     {
         lock (gate)
@@ -86,6 +88,7 @@ public sealed class ScriptedRetention(IEnumerable<AuditChunk> seed)
     public IServiceCollection Register(IServiceCollection services) =>
         services
             .AddScoped(_ => new RetentionScope(this, Interlocked.Increment(ref scopesOpened)))
+            .AddSingleton<IAuditRetentionLock>(RetentionLock)
             .AddScoped<IAuditChunkInventory>(provider => new Inventory(this, provider.GetRequiredService<RetentionScope>()))
             .AddScoped<IAuditChunkArchiver>(provider => new Archiver(this, provider.GetRequiredService<RetentionScope>()))
             .AddScoped(provider => new Outbox(this, provider.GetRequiredService<RetentionScope>()))

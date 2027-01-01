@@ -140,6 +140,7 @@ public class AuditRetentionFailedPassTests
     {
         ServiceCollection services = new();
         services
+            .AddSingleton<IAuditRetentionLock>(new SingleHolderLock())
             .AddScoped<IAuditChunkInventory>(_ => inventory)
             .AddScoped<IAuditChunkArchiver>(_ => archiver)
             .AddScoped<IEventBus>(_ => bus)
