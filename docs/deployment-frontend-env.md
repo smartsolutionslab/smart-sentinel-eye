@@ -61,6 +61,9 @@ The full path map and the gateway configuration are in `specs/491-gateway-single
   `Ui__Static__WallRoot` for the two kiosk builds (five in all). It refuses to start if a root is missing or
   lacks its entry file (`index.html`, `remoteEntry.js`). Static files are served before the rate limiter and carry
   `X-Content-Type-Options: nosniff`. With no `Ui__Mode` the gateway serves no page, as before.
+- **A page on another origin may call the gateway only if the gateway lists that origin**: `Cors:AllowedOrigins`, an array of exact
+  origins (`Cors__AllowedOrigins__0`, ...). Unset admits none, which is right for the pages the gateway serves itself. The AppHost sets
+  the Vite ports 5173-5175 in run mode.
 - **A browser reload of `/system-variables` or `/event-ingestion/...`** shows the shell, not the REST route of the same name: when
   the UI is hosted, the bare REST routes answer only requests that are not page navigations (`Sec-Fetch-Dest` is not `document`).
 

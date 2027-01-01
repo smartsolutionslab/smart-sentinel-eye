@@ -544,6 +544,7 @@ var apiGateway = builder
 // pins one instance for every service, api-gateway included.
 
 apiGateway.WithRunLaneRateBudget(isRunMode, isE2ETests);
+apiGateway.WithRunLaneCorsOrigins(isRunMode);
 
 // React apps per ADR-0074: five Vite dev-server resources (management-web, management-cameras,
 // management-event-ingestion, kiosk-web, kiosk-wall) over four pnpm-workspace

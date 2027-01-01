@@ -93,7 +93,11 @@ public class GatewayApiPrefixTests
     public async Task Gateway_answers_a_cors_preflight_to_the_stream_authorize_hook_with_404_and_no_allowance(string path)
     {
         await using var destination = await StubDestination.StartAsync("rest");
-        await using var gateway = await GatewayTestHost.StartAsync(overrides => GatewayTestHost.PointContextsAt(overrides, destination.Address));
+        await using var gateway = await GatewayTestHost.StartAsync(overrides =>
+        {
+            GatewayTestHost.PointContextsAt(overrides, destination.Address);
+            overrides["Cors:AllowedOrigins:0"] = "http://localhost:5173";
+        });
         using var preflight = new HttpRequestMessage(HttpMethod.Options, path);
         preflight.Headers.Add("Origin", "http://localhost:5173");
         preflight.Headers.Add("Access-Control-Request-Method", "POST");
