@@ -177,7 +177,7 @@ public sealed class TokenHonouringKeycloakAdminClient(IKeycloakAdminClient inner
 public sealed class TokenHonouringWebhookIntegrationStatusLookup(IWebhookIntegrationStatusLookup inner)
     : IWebhookIntegrationStatusLookup
 {
-    public Task<WebhookIntegrationStatus> GetStatusAsync(
+    public Task<WebhookIntegrationLookupResult> GetStatusAsync(
         FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

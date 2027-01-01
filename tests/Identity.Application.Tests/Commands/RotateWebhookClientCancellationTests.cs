@@ -333,7 +333,7 @@ public class RotateWebhookClientCancellationTests
     {
         private int calls;
 
-        public async Task<WebhookIntegrationStatus> GetStatusAsync(
+        public async Task<WebhookIntegrationLookupResult> GetStatusAsync(
             FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -342,7 +342,7 @@ public class RotateWebhookClientCancellationTests
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             }
 
-            return WebhookIntegrationStatus.Active;
+            return new(WebhookIntegrationStatus.Active);
         }
     }
 

@@ -165,7 +165,7 @@ public sealed class RecordingWebhookIntegrationStatusLookup(
     IWebhookIntegrationStatusLookup inner,
     List<string> log) : IWebhookIntegrationStatusLookup
 {
-    public Task<WebhookIntegrationStatus> GetStatusAsync(
+    public Task<WebhookIntegrationLookupResult> GetStatusAsync(
         FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
     {
         log.Add(Calls.Status);

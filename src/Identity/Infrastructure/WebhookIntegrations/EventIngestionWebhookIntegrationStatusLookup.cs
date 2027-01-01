@@ -28,7 +28,7 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
     HttpClient httpClient, ILogger<EventIngestionWebhookIntegrationStatusLookup> logger)
     : IWebhookIntegrationStatusLookup
 {
-    public async Task<WebhookIntegrationStatus> GetStatusAsync(
+    public async Task<WebhookIntegrationLookupResult> GetStatusAsync(
         FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
     {
         Ensure.That(fab).IsNotNull();
@@ -43,11 +43,11 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
             {
                 logger.WebhookIntegrationStatusUnverifiable(
                     integrationName, fab, $"HTTP {(int)response.StatusCode}", exception: null);
-                return WebhookIntegrationStatus.Unverifiable;
+                return new(WebhookIntegrationStatus.Unverifiable);
             }
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            return ParseStatus(body, integrationName);
+            return new(ParseStatus(body, integrationName));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -59,7 +59,7 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
             // TaskCanceledException that is not the caller's own cancellation,
             // and every JSON-shape failure ParseStatus can raise.
             logger.WebhookIntegrationStatusUnverifiable(integrationName, fab, ex.GetType().Name, ex);
-            return WebhookIntegrationStatus.Unverifiable;
+            return new(WebhookIntegrationStatus.Unverifiable);
         }
     }
 

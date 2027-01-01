@@ -149,18 +149,18 @@ public class RotateWebhookClientRaceCompensationCharacterisationTests
     {
         private int calls;
 
-        public Task<WebhookIntegrationStatus> GetStatusAsync(
+        public Task<WebhookIntegrationLookupResult> GetStatusAsync(
             FabIdentifier fab, string integrationName, CancellationToken cancellationToken) =>
             ++calls > 1
-                ? Task.FromException<WebhookIntegrationStatus>(failure)
-                : Task.FromResult(WebhookIntegrationStatus.Active);
+                ? Task.FromException<WebhookIntegrationLookupResult>(failure)
+                : Task.FromResult(new WebhookIntegrationLookupResult(WebhookIntegrationStatus.Active));
     }
 
     private sealed class ActiveThenNeverAnswersStatusLookup : IWebhookIntegrationStatusLookup
     {
         private int calls;
 
-        public async Task<WebhookIntegrationStatus> GetStatusAsync(
+        public async Task<WebhookIntegrationLookupResult> GetStatusAsync(
             FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
         {
             if (++calls > 1)
@@ -168,7 +168,7 @@ public class RotateWebhookClientRaceCompensationCharacterisationTests
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             }
 
-            return WebhookIntegrationStatus.Active;
+            return new(WebhookIntegrationStatus.Active);
         }
     }
 }

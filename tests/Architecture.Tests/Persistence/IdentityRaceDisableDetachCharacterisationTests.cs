@@ -58,8 +58,8 @@ public class IdentityRaceDisableDetachCharacterisationTests
             .ReturnsAsync(new KeycloakClientCredentials("secret"));
         var status = new Mock<IWebhookIntegrationStatusLookup>();
         status.SetupSequence(lookup => lookup.GetStatusAsync(fab, "qa", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(WebhookIntegrationStatus.Active)
-            .ReturnsAsync(WebhookIntegrationStatus.Revoked);
+            .ReturnsAsync(new WebhookIntegrationLookupResult(WebhookIntegrationStatus.Active))
+            .ReturnsAsync(new WebhookIntegrationLookupResult(WebhookIntegrationStatus.Revoked));
         var disable = new Mock<ICommandHandler<DisableWebhookClientCommand, Result<RegisteredClientIdentifier, DisableWebhookClientError>>>();
         disable.Setup(handler => handler.HandleAsync(It.IsAny<DisableWebhookClientCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DbUpdateException("x", innerException: null, [UpdateEntryOf(entry)]));

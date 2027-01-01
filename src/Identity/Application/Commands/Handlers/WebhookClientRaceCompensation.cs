@@ -143,7 +143,7 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookIntegrationStatus status;
         try
         {
-            status = await integrationStatus.GetStatusAsync(fab, integrationName, cancellationToken);
+            status = (await integrationStatus.GetStatusAsync(fab, integrationName, cancellationToken)).Status;
         }
         catch (OperationCanceledException) when (!disablesOnUnverifiable)
         {

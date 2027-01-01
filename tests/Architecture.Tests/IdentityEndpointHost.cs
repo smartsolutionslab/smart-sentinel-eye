@@ -80,7 +80,7 @@ internal sealed class IdentityEndpointHost : IAsyncDisposable
         IntegrationStatus
             .Setup(status => status.GetStatusAsync(
                 It.IsAny<FabIdentifier>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(WebhookIntegrationStatus.Active);
+            .ReturnsAsync(new WebhookIntegrationLookupResult(WebhookIntegrationStatus.Active));
         IdempotencyStore
             .Setup(store => store.BeginAsync(It.IsAny<IdempotencyScope>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IdempotencyScope scope, CancellationToken _) =>
