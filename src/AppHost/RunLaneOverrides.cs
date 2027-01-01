@@ -78,4 +78,19 @@ internal static class RunLaneOverrides
             apiGateway.WithEnvironment("RateLimiting__PermitLimit", "6000");
         }
     }
+
+    // The Vite ports that call the gateway cross-origin (ADR-0192). They are set here and not in the gateway's appsettings.json,
+    // which also ships to production. Literals, because the integration fixture starts no web app to read an endpoint from.
+    internal static void WithRunLaneCorsOrigins(
+        this IResourceBuilder<DotnetProjectResource> apiGateway,
+        bool isRunMode)
+    {
+        if (isRunMode)
+        {
+            apiGateway
+                .WithEnvironment("Cors__AllowedOrigins__0", "http://localhost:5173")
+                .WithEnvironment("Cors__AllowedOrigins__1", "http://localhost:5174")
+                .WithEnvironment("Cors__AllowedOrigins__2", "http://localhost:5175");
+        }
+    }
 }
