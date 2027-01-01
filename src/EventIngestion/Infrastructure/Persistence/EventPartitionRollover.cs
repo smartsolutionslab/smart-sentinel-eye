@@ -95,8 +95,12 @@ public sealed class EventPartitionRollover(
         }
     }
 
+    // Invariant: a server culture with another calendar would write another year.
+    internal static string MonthSuffix(DateTime month)
+        => string.Create(CultureInfo.InvariantCulture, $"_{month:yyyyMM}");
+
     private static (string Table, string From, string To) Bounds(string fabPartition, DateTime month)
-        => ($"{fabPartition}_{month:yyyyMM}",
+        => ($"{fabPartition}{MonthSuffix(month)}",
             month.ToString("yyyy-MM-01 00:00:00+00", CultureInfo.InvariantCulture),
             month.AddMonths(1).ToString("yyyy-MM-01 00:00:00+00", CultureInfo.InvariantCulture));
 

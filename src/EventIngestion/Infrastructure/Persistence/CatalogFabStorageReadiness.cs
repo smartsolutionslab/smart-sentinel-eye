@@ -176,7 +176,7 @@ public sealed class CatalogFabStorageReadiness : IFabStorageReadiness, IDisposab
         // naming contract FabPartitionProvisioner and the rollover both keep.
         var monthSuffix = command.CreateParameter();
         monthSuffix.ParameterName = "monthSuffix";
-        monthSuffix.Value = $"_{now:yyyyMM}";
+        monthSuffix.Value = EventPartitionRollover.MonthSuffix(now.UtcDateTime);
         command.Parameters.Add(monthSuffix);
 
         return command;
