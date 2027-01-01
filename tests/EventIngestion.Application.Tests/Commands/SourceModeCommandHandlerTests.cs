@@ -5,6 +5,7 @@ using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
+using SmartSentinelEye.EventIngestion.Domain.Tests.SourceMode;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Commands;
@@ -53,8 +54,12 @@ public class SourceModeCommandHandlerTests
     public async Task Declaring_a_pair_already_declared_is_refused()
     {
         InMemorySourceModeRepository repo = new();
-        var seeded = SourceMode.Declare(
-            Dresden, Source.Manual, EventTypeMode.Strict, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new SourceModeBuilder()
+            .WithFab(Dresden)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Strict)
+            .At(Now)
+            .Build();
         repo.Add(seeded);
 
         DeclareSourceModeCommandHandler handler = new(
@@ -73,8 +78,12 @@ public class SourceModeCommandHandlerTests
     public async Task Declaring_the_same_source_in_another_fab_is_allowed()
     {
         InMemorySourceModeRepository repo = new();
-        var seeded = SourceMode.Declare(
-            Munich, Source.Manual, EventTypeMode.Strict, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new SourceModeBuilder()
+            .WithFab(Munich)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Strict)
+            .At(Now)
+            .Build();
         repo.Add(seeded);
 
         DeclareSourceModeCommandHandler handler = new(
@@ -94,8 +103,12 @@ public class SourceModeCommandHandlerTests
     public async Task Changing_a_declared_mode_flips_it()
     {
         InMemorySourceModeRepository repo = new();
-        var seeded = SourceMode.Declare(
-            Dresden, Source.Manual, EventTypeMode.Strict, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new SourceModeBuilder()
+            .WithFab(Dresden)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Strict)
+            .At(Now)
+            .Build();
         repo.Seed(seeded);
 
         ChangeSourceModeCommandHandler handler = new(
@@ -137,8 +150,12 @@ public class SourceModeCommandHandlerTests
     public async Task Changing_with_a_stale_expected_version_is_refused()
     {
         InMemorySourceModeRepository repo = new();
-        var seeded = SourceMode.Declare(
-            Dresden, Source.Manual, EventTypeMode.Strict, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new SourceModeBuilder()
+            .WithFab(Dresden)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Strict)
+            .At(Now)
+            .Build();
         repo.Seed(seeded, version: 3);
 
         ChangeSourceModeCommandHandler handler = new(
@@ -188,8 +205,12 @@ public class SourceModeCommandHandlerTests
     public async Task Undeclaring_a_declared_pair_removes_it()
     {
         InMemorySourceModeRepository repo = new();
-        var seeded = SourceMode.Declare(
-            Dresden, Source.Manual, EventTypeMode.Discovery, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new SourceModeBuilder()
+            .WithFab(Dresden)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Discovery)
+            .At(Now)
+            .Build();
         repo.Seed(seeded);
 
         UndeclareSourceModeCommandHandler handler = new(
@@ -224,8 +245,12 @@ public class SourceModeCommandHandlerTests
     public async Task Undeclaring_with_a_stale_expected_version_is_refused()
     {
         InMemorySourceModeRepository repo = new();
-        var seeded = SourceMode.Declare(
-            Dresden, Source.Manual, EventTypeMode.Strict, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new SourceModeBuilder()
+            .WithFab(Dresden)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Strict)
+            .At(Now)
+            .Build();
         repo.Seed(seeded, version: 3);
 
         UndeclareSourceModeCommandHandler handler = new(

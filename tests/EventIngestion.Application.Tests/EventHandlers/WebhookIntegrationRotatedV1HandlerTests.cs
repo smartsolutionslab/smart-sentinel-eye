@@ -2,7 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.EventHandlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
-using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.Identity;
@@ -29,12 +29,12 @@ public class WebhookIntegrationRotatedV1HandlerTests
     public async Task Flips_a_registered_integration_to_JWT_validation()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(integration);
 
         WebhookIntegrationRotatedV1Handler handler = new(
@@ -69,12 +69,12 @@ public class WebhookIntegrationRotatedV1HandlerTests
     public async Task Replay_against_already_rotated_integration_is_idempotent()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         integration.MarkAsRotated(KeycloakClientIdentifier.From("webhook-qa"), new FakeClock(Now.AddMinutes(1)));
         repo.Add(integration);
 
@@ -99,12 +99,12 @@ public class WebhookIntegrationRotatedV1HandlerTests
     public async Task A_rotation_naming_another_fab_does_not_flip_the_integration_to_JWT_validation()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("dresden-line-3"),
-            FabIdentifier.From("dresden"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("dresden-line-3")
+            .WithFab("dresden")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(integration);
 
         WebhookIntegrationRotatedV1Handler handler = new(
@@ -136,12 +136,12 @@ public class WebhookIntegrationRotatedV1HandlerTests
     public async Task A_rotation_with_no_fab_at_all_does_not_flip_the_integration_to_JWT_validation()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("dresden-line-3"),
-            FabIdentifier.From("dresden"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("dresden-line-3")
+            .WithFab("dresden")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(integration);
 
         WebhookIntegrationRotatedV1Handler handler = new(
@@ -164,12 +164,12 @@ public class WebhookIntegrationRotatedV1HandlerTests
     public async Task A_rotation_older_than_the_registration_does_not_flip_the_integration_to_JWT_validation()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(integration);
 
         WebhookIntegrationRotatedV1Handler handler = new(
@@ -211,12 +211,12 @@ public class WebhookIntegrationRotatedV1HandlerTests
         DateTimeOffset rotatedAt)
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(integration);
         WebhookIntegrationRotatedV1Handler handler = new(
             repo, new FakeClock(Now.AddMinutes(1)), NullLogger<WebhookIntegrationRotatedV1Handler>.Instance);

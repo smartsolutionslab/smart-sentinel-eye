@@ -6,6 +6,9 @@ using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
 using SmartSentinelEye.EventIngestion.Domain.Tests.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
+using SmartSentinelEye.EventIngestion.Domain.Tests.SourceMode;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Shared.Kernel.Tests;
@@ -58,8 +61,12 @@ public class EventIngestionDtoMappingCharacterisationTests
     {
         var registeredBy = Guid.Parse("0e0e0e0e-0000-7000-8000-00000000000e");
         var registeredAt = At("2026-04-02T11:00:00Z");
-        var eventType = RegisteredEventType.Register(
-            Hamburg, Kind.From("DefectDetected"), OperatorIdentifier.From(registeredBy), new FakeClock(registeredAt));
+        var eventType = new RegisteredEventTypeBuilder()
+            .WithFab(Hamburg)
+            .WithKind("DefectDetected")
+            .RegisteredBy(OperatorIdentifier.From(registeredBy))
+            .At(registeredAt)
+            .Build();
         ListEventTypesQueryHandler handler = new(new TestRegisteredEventTypeQuerySource([eventType]));
 
         var result = await handler.HandleAsync(new ListEventTypesQuery([Hamburg]), CancellationToken.None);
@@ -79,8 +86,13 @@ public class EventIngestionDtoMappingCharacterisationTests
     {
         var declaredBy = Guid.Parse("0f0f0f0f-0000-7000-8000-00000000000f");
         var declaredAt = At("2026-04-03T12:00:00Z");
-        var sourceMode = SourceMode.Declare(
-            Hamburg, Source.Manual, EventTypeMode.Strict, OperatorIdentifier.From(declaredBy), new FakeClock(declaredAt));
+        var sourceMode = new SourceModeBuilder()
+            .WithFab(Hamburg)
+            .WithSource(Source.Manual)
+            .WithMode(EventTypeMode.Strict)
+            .DeclaredBy(OperatorIdentifier.From(declaredBy))
+            .At(declaredAt)
+            .Build();
         ListSourceModesQueryHandler handler = new(new TestSourceModeQuerySource([sourceMode]));
 
         var result = await handler.HandleAsync(new ListSourceModesQuery([Hamburg]), CancellationToken.None);
@@ -99,12 +111,12 @@ public class EventIngestionDtoMappingCharacterisationTests
     public async Task WebhookIntegrationDto_maps_every_field_for_an_active_integration()
     {
         var registeredAt = At("2026-04-04T13:00:00Z");
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("vision-gateway"),
-            Hamburg,
-            Kind.From("DefectDetected"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(registeredAt));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("vision-gateway")
+            .WithFab(Hamburg)
+            .WithDefaultKind("DefectDetected")
+            .At(registeredAt)
+            .Build();
         ListWebhookIntegrationsQueryHandler handler = new(new TestWebhookIntegrationQuerySource([integration]));
 
         var result = await handler.HandleAsync(
@@ -125,12 +137,12 @@ public class EventIngestionDtoMappingCharacterisationTests
     {
         var registeredAt = At("2026-04-04T13:00:00Z");
         var revokedAt = At("2026-04-05T14:30:00Z");
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("vision-gateway"),
-            Hamburg,
-            Kind.From("DefectDetected"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(registeredAt));
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("vision-gateway")
+            .WithFab(Hamburg)
+            .WithDefaultKind("DefectDetected")
+            .At(registeredAt)
+            .Build();
         integration.Revoke(new FakeClock(revokedAt), new OperatorIdentifier(Guid.CreateVersion7()));
         ListWebhookIntegrationsQueryHandler handler = new(new TestWebhookIntegrationQuerySource([integration]));
 

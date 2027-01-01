@@ -4,7 +4,7 @@ using SmartSentinelEye.EventIngestion.Application.Commands;
 using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
-using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Commands;
@@ -52,8 +52,11 @@ public class RegisterEventTypeCommandHandlerTests
     public async Task An_already_registered_kind_still_promotes_before_returning_409()
     {
         InMemoryRegisteredEventTypeRepository eventTypes = new();
-        var seeded = RegisteredEventType.Register(
-            Berlin, NobodyDeclaredThis, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Berlin)
+            .WithKind(NobodyDeclaredThis)
+            .At(Now)
+            .Build();
         eventTypes.Add(seeded);
         InMemoryDeadLetterRepository deadLetters = new();
         RegisterEventTypeCommandHandler handler = new(

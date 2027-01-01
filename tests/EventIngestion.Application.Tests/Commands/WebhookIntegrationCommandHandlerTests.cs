@@ -4,6 +4,7 @@ using SmartSentinelEye.EventIngestion.Application.Commands;
 using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration.Events;
 using SmartSentinelEye.Shared.Kernel;
@@ -72,12 +73,12 @@ public class WebhookIntegrationCommandHandlerTests
     public async Task Register_with_a_taken_name_returns_WebhookIntegrationNameTaken_and_raises_no_event()
     {
         EventCapturingRepository repo = new();
-        (var seeded, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var seeded = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Seed(seeded);
 
         RegisterWebhookIntegrationCommandHandler handler = new(
@@ -103,8 +104,12 @@ public class WebhookIntegrationCommandHandlerTests
     {
         InMemoryWebhookIntegrationRepository repo = new();
         var name = WebhookIntegrationName.From("qa");
-        (var revoked, _) = WebhookIntegration.Register(
-            name, Munich, Kind.From("QaResult"), new OperatorIdentifier(Guid.CreateVersion7()), new FakeClock(Now));
+        var revoked = new WebhookIntegrationBuilder()
+            .WithName(name)
+            .WithFab(Munich)
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         revoked.Revoke(new FakeClock(Now.AddHours(1)), Revoker);
         repo.Seed(revoked);
         RegisterWebhookIntegrationCommandHandler handler = new(
@@ -125,12 +130,12 @@ public class WebhookIntegrationCommandHandlerTests
     public async Task Revoke_flips_the_integration_state_and_returns_the_identifier()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var seeded, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var seeded = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(seeded);
 
         RevokeWebhookIntegrationCommandHandler handler = new(
@@ -180,12 +185,12 @@ public class WebhookIntegrationCommandHandlerTests
     public async Task Revoke_of_an_integration_in_another_fab_returns_WebhookIntegrationNotFound()
     {
         InMemoryWebhookIntegrationRepository repo = new();
-        (var seeded, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("dresden"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var seeded = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("dresden")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         repo.Add(seeded);
 
         RevokeWebhookIntegrationCommandHandler handler = new(

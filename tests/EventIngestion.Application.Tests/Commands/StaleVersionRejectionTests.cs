@@ -5,6 +5,7 @@ using SmartSentinelEye.EventIngestion.Application.Commands;
 using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -161,12 +162,12 @@ public class StaleVersionRejectionTests
     private static (InMemoryWebhookIntegrationRepository, WebhookIntegration) Seeded(int version = 0)
     {
         InMemoryWebhookIntegrationRepository integrations = new();
-        (var seeded, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("qa"),
-            FabIdentifier.From("munich"),
-            Kind.From("QaResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var seeded = new WebhookIntegrationBuilder()
+            .WithName("qa")
+            .WithFab("munich")
+            .WithDefaultKind("QaResult")
+            .At(Now)
+            .Build();
         integrations.Seed(seeded, version);
 
         return (integrations, seeded);
