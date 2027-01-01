@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { OverlayGeometryField } from './OverlayGeometryFields';
+import type { OverlayEditorValue } from './useOverlayEditHistory';
 
 export type RefusedField = OverlayGeometryField | 'color';
 
@@ -30,4 +31,24 @@ export function useRefusedDrafts({ refused, onRefusedChange }: RefusedDraftsProp
     [onRefusedChange],
   );
   return [refused ?? own, report] as const;
+}
+
+/**
+ * Reports every change of `value` to `onChange`, and gives up a refused text once its field changed by another
+ * route: after a drag, an arrow key or an undo it describes a value the element no longer has.
+ */
+export function useChangeDroppingRefusals<T extends OverlayEditorValue>(
+  value: T,
+  onChange: (next: T) => void,
+  [refused, setRefused]: ReturnType<typeof useRefusedDrafts>,
+) {
+  return useCallback(
+    (next: T) => {
+      for (const field of Object.keys(refused) as RefusedField[]) {
+        if (next[field] !== value[field]) setRefused(field, null);
+      }
+      onChange(next);
+    },
+    [value, onChange, refused, setRefused],
+  );
 }
