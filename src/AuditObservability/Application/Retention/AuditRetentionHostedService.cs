@@ -11,17 +11,8 @@ using SmartSentinelEye.Shared.Kernel;
 namespace SmartSentinelEye.AuditObservability.Application.Retention;
 
 /// <summary>
-/// Daily retention worker (spec 009 FR-013). Lists chunks past
-/// the configured boundary, hands each to
-/// <see cref="IAuditChunkArchiver"/>, publishes
-/// <see cref="AuditChunkArchivedV1"/>, then drops the chunk via
-/// <see cref="IAuditChunkInventory.DropChunkAsync"/>, which keeps
-/// a chunk that gained rows since its archive.
-///
-/// <para>
-/// The hot loop calls <see cref="RunOnceAsync"/> which tests can
-/// also invoke directly to bypass the timer.
-/// </para>
+/// Archives each chunk past its retention, announces it, and then drops it. The drop keeps a chunk
+/// that gained rows since its archive.
 /// </summary>
 public sealed class AuditRetentionHostedService(
     IServiceScopeFactory scopeFactory,
@@ -46,6 +37,11 @@ public sealed class AuditRetentionHostedService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!HasUsableArchive())
+        {
+            return;
+        }
+
         var opts = options.Value;
         logger.RetentionWorkerStarted(opts.RetentionWindow, opts.TickInterval);
 
@@ -74,13 +70,33 @@ public sealed class AuditRetentionHostedService(
         }
     }
 
+    private bool HasUsableArchive()
+    {
+        using var scope = scopeFactory.CreateScope();
+        try
+        {
+            if (scope.ServiceProvider.GetService<IAuditChunkArchiver>() is not null)
+            {
+                return true;
+            }
+
+            logger.AuditRetentionWithoutArchive();
+        }
+        catch (Exception exception)
+        {
+            // Said now, not when the first chunk is due, which is months after the setting was made.
+            logger.AuditArchiveSetWrongly(exception);
+        }
+
+        return false;
+    }
+
     // An escaping exception would stop the host (BackgroundServiceExceptionBehavior.StopHost).
     private async Task<bool> RunOnceSafelyAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await RunOnceAsync(cancellationToken);
-            return true;
+            return await RunOnceAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -98,12 +114,23 @@ public sealed class AuditRetentionHostedService(
         }
     }
 
-    /// <summary>
-    /// Process every chunk past the retention boundary exactly
-    /// once. Public so integration + retention tests can drive
-    /// the worker without spinning the timer.
-    /// </summary>
+    /// <summary>One run over every chunk past its retention. False when another process is at it.</summary>
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var taken = await scope.ServiceProvider.GetRequiredService<IAuditRetentionLock>().TryTakeAsync(cancellationToken);
+        if (!taken.HasValue)
+        {
+            logger.AuditRetentionRunsElsewhere();
+            return false;
+        }
+
+        await using var held = taken.Value;
+        await ProcessChunksAsync(cancellationToken);
+        return true;
+    }
+
+    private async Task ProcessChunksAsync(CancellationToken cancellationToken)
     {
         var opts = options.Value;
         var boundary = clock.UtcNow.Subtract(opts.RetentionWindow);
@@ -123,7 +150,7 @@ public sealed class AuditRetentionHostedService(
         if (chunks.Count == 0)
         {
             logger.RetentionSweepNoChunks(boundary);
-            return true;
+            return;
         }
 
         logger.RetentionSweepChunksToArchive(boundary, chunks.Count);
@@ -149,8 +176,6 @@ public sealed class AuditRetentionHostedService(
 
             await ArchiveAndDropAsync(deps, chunk, cancellationToken);
         }
-
-        return true;
     }
 
     private async Task ArchiveAndDropAsync(
@@ -174,8 +199,13 @@ public sealed class AuditRetentionHostedService(
 
         try
         {
-            var result = (await deps.Archiver.ArchiveChunkAsync(chunk, cancellationToken)).Value;
+            var archived = await deps.Archiver.ArchiveChunkAsync(chunk, cancellationToken);
+            if (!archived.HasValue)
+            {
+                return;
+            }
 
+            var result = archived.Value;
             var alreadyAnnounced = announcedChunks.TryGetValue(chunk.ChunkIdentifier, out var announcedMd5)
                 && announcedMd5 == result.ContentMd5;
             if (!alreadyAnnounced)
@@ -239,7 +269,7 @@ public sealed class AuditRetentionHostedService(
 
     private static bool IsUnreachable(Exception exception) => exception switch
     {
-        SocketException => true,
+        SocketException or AuditArchiveUnreachableException => true,
         AggregateException aggregate => aggregate.InnerExceptions.Any(IsUnreachable),
         { InnerException: { } inner } => IsUnreachable(inner),
         _ => false,

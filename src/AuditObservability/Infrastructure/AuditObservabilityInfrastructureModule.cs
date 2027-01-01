@@ -94,6 +94,7 @@ public static class AuditObservabilityInfrastructureModule
         builder.AddAzureBlobServiceClient("blobs", static settings => settings.DisableHealthChecks = true);
         builder.Services.AddOptions<AuditArchiveOptions>()
             .Bind(builder.Configuration.GetSection(AuditArchiveOptions.SectionName));
+        builder.Services.AddScoped<IAuditRetentionLock, PostgresAuditRetentionLock>();
         builder.Services.AddScoped<IAuditChunkInventory, TimescaleAuditChunkInventory>();
         builder.Services.AddScoped<IAuditChunkArchiver, AzureBlobAuditChunkArchiver>();
         BindRetentionOptions(builder);
