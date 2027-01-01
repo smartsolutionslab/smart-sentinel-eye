@@ -168,7 +168,7 @@ public sealed class EventDayArchiveIntegrationTests(AspireFixture aspire) : IAsy
     public async Task A_day_another_process_starts_to_rewrite_is_not_recorded_as_complete()
     {
         await InsertMinimalAsync(Day.Start.AddHours(1));
-        using var interrupted = store.ClientThat(beforeMetadata: () => PutContentAsync("another process"u8.ToArray()));
+        using var interrupted = store.ClientThat(afterCompletion: () => PutContentAsync("another process"u8.ToArray()));
         await using var context = await aspire.CreateEventIngestionDbContextAsync();
         S3EventDayArchive archive = new(interrupted, NullLogger<S3EventDayArchive>.Instance);
 

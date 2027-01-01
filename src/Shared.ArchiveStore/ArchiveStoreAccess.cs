@@ -33,6 +33,8 @@ public static class ArchiveStoreAccess
             {
                 ServiceURL = address.ToString(),
                 IgnoreConfiguredEndpointUrls = true,
+                UseFIPSEndpoint = false, // With either of these from the environment, every request fails.
+                UseDualstackEndpoint = false,
                 DefaultConfigurationMode = DefaultConfigurationMode.Standard,
                 ForcePathStyle = true,
                 AuthenticationRegion = "us-east-1",

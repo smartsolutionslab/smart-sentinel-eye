@@ -28,6 +28,7 @@ public sealed class S3EventDayArchiveRequestsTests : IDisposable
 
         store.Requests.ShouldBe(
         [
+            $"head event-archive/{Content}",
             $"start event-archive/{Content} application/x-ndjson",
             "part 1",
             "complete",
@@ -61,7 +62,7 @@ public sealed class S3EventDayArchiveRequestsTests : IDisposable
 
         await WriteAsync(1);
 
-        store.Requests.Take(3).ShouldBe(
+        store.Requests.Skip(1).Take(3).ShouldBe(
         [
             $"start event-archive/{Content} application/x-ndjson",
             "create event-archive",
@@ -70,11 +71,11 @@ public sealed class S3EventDayArchiveRequestsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_day_without_events_asks_the_store_for_nothing()
+    public async Task A_day_without_events_writes_nothing()
     {
         (await WriteAsync(0)).ShouldBe(0);
 
-        store.Requests.ShouldBeEmpty();
+        store.Requests.ShouldBe([$"head event-archive/{Content}"]);
     }
 
     [Fact]
@@ -83,7 +84,8 @@ public sealed class S3EventDayArchiveRequestsTests : IDisposable
         await Should.ThrowAsync<IOException>(
             () => Archive.WriteAsync(Day, BreaksOffAsync(), TestContext.Current.CancellationToken));
 
-        store.Requests.ShouldBe([$"start event-archive/{Content} application/x-ndjson", "abort"]);
+        store.Requests.ShouldBe(
+            [$"head event-archive/{Content}", $"start event-archive/{Content} application/x-ndjson", "abort"]);
         (await FindAsync()).ShouldBeNull();
     }
 

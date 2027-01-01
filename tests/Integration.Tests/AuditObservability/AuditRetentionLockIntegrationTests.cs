@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
@@ -45,7 +46,7 @@ public sealed class AuditRetentionLockIntegrationTests(AspireFixture aspire)
         await (await TakeAsync()).DisposeAsync();
     }
 
-    private PostgresAuditRetentionLock Lock() => new(new Contexts(aspire));
+    private PostgresAuditRetentionLock Lock() => new(new Contexts(aspire), NullLogger<PostgresAuditRetentionLock>.Instance);
 
     private async Task<IAsyncDisposable> TakeAsync()
     {

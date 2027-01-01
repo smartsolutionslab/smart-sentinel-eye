@@ -34,6 +34,7 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
         Ensure.That(day).IsNotNull();
         Ensure.That(events).IsNotNull();
 
+        var replaces = await AskAsync(() => Bucket.FindVersionAsync(PathOf(day), cancellationToken));
         await using var enumerator = events.GetAsyncEnumerator(cancellationToken);
         if (!await enumerator.MoveNextAsync())
         {
@@ -42,6 +43,7 @@ public sealed class S3EventDayArchive(IAmazonS3 store, ILogger<S3EventDayArchive
 
         var record = await AskAsync(() => Bucket.WriteAsync(
             PathOf(day),
+            replaces,
             (content, token) => ArchivedEventWriter.WriteAsync(enumerator, content, token),
             cancellationToken));
         return record.Rows;

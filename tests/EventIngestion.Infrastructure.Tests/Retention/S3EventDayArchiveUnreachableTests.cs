@@ -153,6 +153,11 @@ public sealed class S3EventDayArchiveUnreachableTests : IDisposable
         new BasicAWSCredentials("access", "secret"),
         new AmazonS3Config { ServiceURL = "http://127.0.0.1:1" })
     {
+        public override Task<GetObjectMetadataResponse> GetObjectMetadataAsync(
+            GetObjectMetadataRequest request,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GetObjectMetadataResponse { ETag = "\"now\"" });
+
         public override Task<InitiateMultipartUploadResponse> InitiateMultipartUploadAsync(
             InitiateMultipartUploadRequest request,
             CancellationToken cancellationToken = default) =>
