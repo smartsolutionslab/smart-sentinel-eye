@@ -64,7 +64,7 @@
 
 ## Slice 5: a rotation binds only the registration that was rotated (needs slice 2)
 
-- [ ] **T013 (tests, red)** FR-005, FR-008: `Integration` as an optional last field on `WebhookIntegrationRotatedV1`.
+- [x] **T013 (tests, red)** FR-005, FR-008: `Integration` as an optional last field on `WebhookIntegrationRotatedV1`.
   - Identity publishes the identifier of the rotated registration.
   - EventIngestion ignores a rotation of an earlier registration, even when its time is later than the new
     registration.

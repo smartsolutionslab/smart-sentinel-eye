@@ -186,4 +186,44 @@ public class WebhookIntegrationRotatedV1HandlerTests
         integration.KeycloakClientId.ShouldBeNull();
         repo.SaveCallCount.ShouldBe(0);
     }
+
+    [Fact]
+    public async Task A_rotation_of_an_earlier_registration_does_not_bind_the_new_one_whatever_its_time()
+    {
+        var integration = await RotationArrivesAsync(
+            rotated: _ => Guid.CreateVersion7(), rotatedAt: Now.AddMinutes(1));
+
+        integration.ValidationMode.ShouldBe(BearerValidationMode.StaticHash);
+        integration.KeycloakClientId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_rotation_of_this_registration_binds_it_even_when_the_clocks_disagree()
+    {
+        var integration = await RotationArrivesAsync(
+            rotated: registered => registered.Id.Value, rotatedAt: Now.AddSeconds(-1));
+
+        integration.ValidationMode.ShouldBe(BearerValidationMode.Jwt);
+    }
+
+    private static async Task<WebhookIntegration> RotationArrivesAsync(
+        Func<WebhookIntegration, Guid> rotated,
+        DateTimeOffset rotatedAt)
+    {
+        InMemoryWebhookIntegrationRepository repo = new();
+        (var integration, _) = WebhookIntegration.Register(
+            WebhookIntegrationName.From("qa"),
+            FabIdentifier.From("munich"),
+            Kind.From("QaResult"),
+            new OperatorIdentifier(Guid.CreateVersion7()),
+            new FakeClock(Now));
+        repo.Add(integration);
+        WebhookIntegrationRotatedV1Handler handler = new(
+            repo, new FakeClock(Now.AddMinutes(1)), NullLogger<WebhookIntegrationRotatedV1Handler>.Instance);
+
+        await handler.Handle(
+            new WebhookIntegrationRotatedV1("qa", "webhook-qa", rotatedAt, TestMetadata, rotated(integration)),
+            CancellationToken.None);
+        return integration;
+    }
 }
