@@ -98,6 +98,29 @@ public sealed class AuditArchiveStoreIntegrationTests : IAsyncLifetime
         (await CountLinesAsync(chunk)).ShouldBe(10);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5)]
+    public async Task A_slow_upload_does_not_replace_what_another_process_has_archived_meanwhile(int? before)
+    {
+        var chunk = Chunk(1);
+        if (before is { } count)
+        {
+            (await ArchiveAsync(store.Client, new AuditRowsInMemory(count, chunk.OccurredFrom), chunk)).ShouldNotBeNull();
+        }
+
+        AuditRowsInMemory meanwhile = new(11, chunk.OccurredFrom);
+        AuditRowsInMemory slow = new(10, chunk.OccurredFrom)
+        {
+            BeforeRows = async () => (await ArchiveAsync(store.Client, meanwhile, chunk)).ShouldNotBeNull(),
+        };
+
+        await Should.ThrowAsync<IOException>(() => ArchiveAsync(store.Client, slow, chunk));
+
+        (await CountLinesAsync(chunk)).ShouldBe(11);
+        (await ArchiveAsync(store.Client, meanwhile, chunk)).ShouldNotBeNull().AlreadyArchived.ShouldBeTrue();
+    }
+
     [Fact]
     public async Task Access_limited_to_the_archives_bucket_is_enough_and_reaches_nothing_else()
     {
@@ -107,7 +130,7 @@ public sealed class AuditArchiveStoreIntegrationTests : IAsyncLifetime
         await store.Client.PutBucketPolicyAsync(Bucket, """
             {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["audit"]},
              "Action":["s3:GetObject","s3:PutObject","s3:AbortMultipartUpload"],
-             "Resource":["arn:aws:s3:::audit-archive/*"]}]}
+             "Resource":["arn:aws:s3:::audit-archive/fab=*"]}]}
             """);
         using ArchiveStore limited = new(container.Address, "audit", "audit-only-secret");
         var chunk = Chunk(1);
@@ -117,6 +140,8 @@ public sealed class AuditArchiveStoreIntegrationTests : IAsyncLifetime
         (await ArchiveAsync(limited.Client, rows, chunk)).ShouldNotBeNull().AlreadyArchived.ShouldBeTrue();
 
         await ShouldBeRefusedAsync(() => limited.Client.DeleteObjectAsync(Bucket, KeyOf(chunk)));
+        await ShouldBeRefusedAsync(
+            () => limited.Client.PutObjectAsync(new() { BucketName = Bucket, Key = "kept/any", ContentBody = "x" }));
         await ShouldBeRefusedAsync(() => limited.Client.GetObjectAsync("event-archive", "any"));
         await ShouldBeRefusedAsync(
             () => limited.Client.PutObjectAsync(new() { BucketName = "event-archive", Key = "any", ContentBody = "x" }));

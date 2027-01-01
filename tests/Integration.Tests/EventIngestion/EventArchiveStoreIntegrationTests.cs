@@ -84,7 +84,7 @@ public sealed class EventArchiveStoreIntegrationTests : IAsyncLifetime
         await store.Client.PutBucketPolicyAsync(Bucket, """
             {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["events"]},
              "Action":["s3:GetObject","s3:PutObject","s3:AbortMultipartUpload"],
-             "Resource":["arn:aws:s3:::event-archive/*"]}]}
+             "Resource":["arn:aws:s3:::event-archive/fab=*"]}]}
             """);
         using ArchiveStore limited = new(container.Address, "events", "events-only-secret");
         S3EventDayArchive archive = new(limited.Client, NullLogger<S3EventDayArchive>.Instance);

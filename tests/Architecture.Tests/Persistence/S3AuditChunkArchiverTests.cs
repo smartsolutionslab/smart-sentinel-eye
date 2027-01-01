@@ -278,6 +278,43 @@ public class S3AuditChunkArchiverTests
     }
 
     [Fact]
+    public async Task A_refused_record_propagates_although_the_content_is_there()
+    {
+        using var harness = S3AuditChunkArchiverHarness.Build();
+        AmazonS3Exception refused = new("full") { StatusCode = HttpStatusCode.InsufficientStorage };
+        harness.Store.PutFailsWith = refused;
+
+        (await FailureOf(harness)).ShouldBeSameAs(refused);
+
+        harness.Store.Objects.Keys.ShouldBe([ContentKey]);
+    }
+
+    [Fact]
+    public async Task Content_replaced_right_after_the_upload_gets_no_record()
+    {
+        using var harness = S3AuditChunkArchiverHarness.Build();
+        harness.Store.AfterComplete = () => harness.Store.Objects[ContentKey] = new StoredObject([1], "\"other\"", "any");
+
+        (await FailureOf(harness)).ShouldBeOfType<IOException>().Message.ShouldContain("Another process");
+
+        harness.Store.Objects.Keys.ShouldBe([ContentKey]);
+    }
+
+    [Fact]
+    public async Task A_record_that_names_another_md5_is_written_again_with_its_content()
+    {
+        using var first = S3AuditChunkArchiverHarness.Build();
+        (await ArchiveAsync(first)).ShouldNotBeNull();
+        var md5 = Convert.ToBase64String(AuditChunkTable.Md5Of(first.Store.Content));
+        first.Store.ReplaceRecord(md5, Convert.ToBase64String(new byte[16]));
+        using var second = S3AuditChunkArchiverHarness.Build(over: first.Store);
+
+        (await ArchiveAsync(second)).ShouldNotBeNull().AlreadyArchived.ShouldBeFalse();
+
+        JsonNode.Parse(second.Store.Record)!["md5"]!.GetValue<string>().ShouldBe(md5);
+    }
+
+    [Fact]
     public async Task A_part_the_store_refuses_is_not_followed_by_another()
     {
         using var harness = S3AuditChunkArchiverHarness.Build(() => LargeChunk);

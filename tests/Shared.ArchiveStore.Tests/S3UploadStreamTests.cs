@@ -100,6 +100,19 @@ public class S3UploadStreamTests
     }
 
     [Fact]
+    public async Task A_complete_upload_takes_no_more_content_and_no_second_completion()
+    {
+        using RecordingS3 store = new();
+        await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", logger, CancellationToken, partBytes: 10);
+        await upload.WriteAsync(new byte[5], CancellationToken);
+        await upload.CompleteAsync(CancellationToken);
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => await upload.WriteAsync(new byte[10], CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => upload.CompleteAsync(CancellationToken));
+        store.Completed.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task A_failed_abort_does_not_hide_the_failure_that_led_to_it()
     {
         using RecordingS3 store = new() { RefusedPart = 1, RefusesAbort = true };
