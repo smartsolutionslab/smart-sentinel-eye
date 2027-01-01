@@ -115,6 +115,35 @@ public class BoundaryTests
             + string.Join(", ", result.FailingTypeNames ?? Array.Empty<string>()));
     }
 
+    /// <summary>The access to the archive store knows objects, not what a context keeps in them (ADR-0213).</summary>
+    [Fact]
+    public void The_archive_store_refers_to_no_bounded_context()
+    {
+        var result = Types
+            .InAssembly(Assembly.Load("SmartSentinelEye.Shared.ArchiveStore"))
+            .Should()
+            .NotHaveDependencyOnAny(AllContexts)
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue(
+            $"Shared.ArchiveStore depends on a context: {string.Join(", ", result.FailingTypeNames ?? [])}");
+    }
+
+    /// <summary>Read from the project files, because a reference nobody uses yet does not reach the assembly.</summary>
+    [Fact]
+    public void Only_the_infrastructure_of_the_two_archiving_contexts_refers_to_the_archive_store()
+    {
+        string[] allowed = ["src/AuditObservability/Infrastructure/", "src/EventIngestion/Infrastructure/"];
+        var source = Path.Combine(RepositoryRoot(), "src");
+
+        var others = Directory.EnumerateFiles(source, "*.csproj", SearchOption.AllDirectories)
+            .Where(project => File.ReadAllText(project).Contains("SmartSentinelEye.Shared.ArchiveStore.csproj", StringComparison.Ordinal))
+            .Select(project => Path.GetRelativePath(RepositoryRoot(), project).Replace('\\', '/'))
+            .Where(project => !allowed.Any(folder => project.StartsWith(folder, StringComparison.Ordinal)));
+
+        others.ShouldBeEmpty("every other service would carry the store's SDK (ADR-0213).");
+    }
+
     /// <summary>
     /// ADR-0106 (#1006): the API gateway is a pure edge proxy — it reaches the
     /// context services over HTTP via Aspire service discovery, never by
@@ -434,5 +463,16 @@ public class BoundaryTests
             result.IsSuccessful.ShouldBeTrue(
                 $"{assemblyName} depends on a framework forbidden in the Domain layer: {string.Join(", ", result.FailingTypeNames ?? Array.Empty<string>())}");
         }
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SmartSentinelEye.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory.ShouldNotBeNull("the repository root was not found").FullName;
     }
 }
