@@ -1,9 +1,9 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
+using SmartSentinelEye.AuditObservability.Application.Tests.TestData;
 using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.CQRS;
 
@@ -11,9 +11,6 @@ namespace SmartSentinelEye.AuditObservability.Application.Tests.Retention;
 
 public class AuditRetentionKeptChunkTests
 {
-    private static readonly DateTimeOffset Now =
-        DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
-
     private readonly FakeAuditChunkArchiver archiver = new();
     private readonly FakeBus bus = new();
     private readonly CapturingLogger<AuditRetentionHostedService> logger = new();
@@ -21,7 +18,7 @@ public class AuditRetentionKeptChunkTests
     [Fact]
     public async Task A_chunk_that_grew_after_its_archive_is_archived_and_announced_again_with_the_new_content()
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         FakeAuditChunkInventory inventory = new([stale]) { KeepOnce = stale.ChunkIdentifier };
         var worker = BuildWorker(inventory);
 
@@ -41,7 +38,7 @@ public class AuditRetentionKeptChunkTests
     [Fact]
     public async Task A_chunk_kept_with_unchanged_content_is_announced_once()
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         FakeAuditChunkInventory inventory = new([stale]) { KeepOnce = stale.ChunkIdentifier };
         var worker = BuildWorker(inventory);
 
@@ -55,8 +52,8 @@ public class AuditRetentionKeptChunkTests
     [Fact]
     public async Task A_kept_chunk_is_not_reported_as_done_or_failed_and_the_pass_moves_on()
     {
-        var kept = StaleChunk(120);
-        var next = StaleChunk();
+        var kept = RetentionChunks.Stale(120);
+        var next = RetentionChunks.Stale();
         FakeAuditChunkInventory inventory = new([kept, next]) { KeepOnce = kept.ChunkIdentifier };
         var worker = BuildWorker(inventory);
 
@@ -66,12 +63,6 @@ public class AuditRetentionKeptChunkTests
         logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Error);
         logger.Entries.Count(entry => entry.Message.StartsWith("Archived chunk", StringComparison.Ordinal)).ShouldBe(1);
     }
-
-    private static AuditChunk StaleChunk(int daysOld = 91) =>
-        new(
-            ChunkIdentifier: Guid.CreateVersion7(),
-            OccurredFrom: Now.AddDays(-daysOld - 30),
-            OccurredUntil: Now.AddDays(-daysOld));
 
     private AuditRetentionHostedService BuildWorker(FakeAuditChunkInventory inventory)
     {
@@ -84,7 +75,7 @@ public class AuditRetentionKeptChunkTests
             .AddScoped<ITransactionalCommit>(_ => new NoopCommit());
         return new AuditRetentionHostedService(
             services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-            new FakeClock(Now),
+            new FakeClock(RetentionChunks.Now),
             TimeProvider.System,
             Options.Create(new AuditRetentionOptions()),
             new RecordingJourneyOrigin(),

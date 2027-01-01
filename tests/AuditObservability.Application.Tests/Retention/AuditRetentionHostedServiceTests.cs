@@ -1,9 +1,9 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
+using SmartSentinelEye.AuditObservability.Application.Tests.TestData;
 using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.CQRS;
 
@@ -11,21 +11,6 @@ namespace SmartSentinelEye.AuditObservability.Application.Tests.Retention;
 
 public class AuditRetentionHostedServiceTests
 {
-    private static readonly DateTimeOffset Now =
-        DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
-
-    private static AuditChunk StaleChunk(int daysOld = 91) =>
-        new(
-            ChunkIdentifier: Guid.CreateVersion7(),
-            OccurredFrom: Now.AddDays(-daysOld - 30),
-            OccurredUntil: Now.AddDays(-daysOld));
-
-    private static AuditChunk FreshChunk(int daysOld = 30) =>
-        new(
-            ChunkIdentifier: Guid.CreateVersion7(),
-            OccurredFrom: Now.AddDays(-daysOld - 30),
-            OccurredUntil: Now.AddDays(-daysOld));
-
     /// <summary>
     /// Which scoped bus instance each publish went through. The production
     /// <see cref="IEventBus"/> is scoped and owns the outbox, so two chunks
@@ -62,7 +47,7 @@ public class AuditRetentionHostedServiceTests
 
         return new AuditRetentionHostedService(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            new FakeClock(Now),
+            new FakeClock(RetentionChunks.Now),
             TimeProvider.System,
             Options.Create(new AuditRetentionOptions()),
             journeys ?? new RecordingJourneyOrigin(),
@@ -72,9 +57,9 @@ public class AuditRetentionHostedServiceTests
     [Fact]
     public async Task Archives_then_drops_each_stale_chunk_and_publishes_V1()
     {
-        var stale1 = StaleChunk();
-        var stale2 = StaleChunk(120);
-        var fresh = FreshChunk();
+        var stale1 = RetentionChunks.Stale();
+        var stale2 = RetentionChunks.Stale(120);
+        var fresh = RetentionChunks.Fresh();
         FakeAuditChunkInventory inventory = new([stale1, stale2, fresh]);
         FakeAuditChunkArchiver archiver = new();
         FakeBus bus = new();
@@ -94,7 +79,7 @@ public class AuditRetentionHostedServiceTests
     [Fact]
     public async Task Re_run_after_a_successful_pass_is_a_no_op()
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         FakeAuditChunkInventory inventory = new([stale]);
         FakeAuditChunkArchiver archiver = new();
         FakeBus bus = new();
@@ -115,7 +100,7 @@ public class AuditRetentionHostedServiceTests
     [Fact]
     public async Task Archiver_failure_leaves_the_chunk_in_place_for_next_sweep()
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         FakeAuditChunkInventory inventory = new([stale]);
         FakeAuditChunkArchiver archiver = new()
         {
@@ -158,7 +143,7 @@ public class AuditRetentionHostedServiceTests
         OpenJourneyRecordingBus bus = new(journeys);
 
         var worker = Build(
-            chunks: [StaleChunk()],
+            chunks: [RetentionChunks.Stale()],
             archiver: new FakeAuditChunkArchiver(),
             bus: bus,
             journeys: journeys);
@@ -188,7 +173,7 @@ public class AuditRetentionHostedServiceTests
         FakeBus bus = new();
 
         var worker = Build(
-            chunks: [StaleChunk(), StaleChunk(), StaleChunk()],
+            chunks: [RetentionChunks.Stale(), RetentionChunks.Stale(), RetentionChunks.Stale()],
             archiver: archiver,
             bus: bus,
             journeys: journeys);
@@ -222,7 +207,7 @@ public class AuditRetentionHostedServiceTests
         FakeBus bus = new();
 
         var worker = Build(
-            chunks: [StaleChunk(), StaleChunk(), StaleChunk()],
+            chunks: [RetentionChunks.Stale(), RetentionChunks.Stale(), RetentionChunks.Stale()],
             archiver: archiver,
             bus: bus);
 
@@ -246,7 +231,7 @@ public class AuditRetentionHostedServiceTests
         FakeBus bus = new();
 
         var worker = Build(
-            chunks: [FreshChunk(daysOld: 1)],
+            chunks: [RetentionChunks.Fresh(daysOld: 1)],
             archiver: new FakeAuditChunkArchiver(),
             bus: bus,
             journeys: journeys);
@@ -270,7 +255,7 @@ public class AuditRetentionHostedServiceTests
         FakeAuditChunkArchiver archiver = new() { FailNextCall = refused };
 
         var worker = Build(
-            chunks: [StaleChunk()],
+            chunks: [RetentionChunks.Stale()],
             archiver: archiver,
             bus: new FakeBus(),
             journeys: journeys);
@@ -290,7 +275,7 @@ public class AuditRetentionHostedServiceTests
         RecordingJourneyOrigin journeys = new();
 
         var worker = Build(
-            chunks: [StaleChunk()],
+            chunks: [RetentionChunks.Stale()],
             archiver: new FakeAuditChunkArchiver(),
             bus: new FakeBus(),
             journeys: journeys);
