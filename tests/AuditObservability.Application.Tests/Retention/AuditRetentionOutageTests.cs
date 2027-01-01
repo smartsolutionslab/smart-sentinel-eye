@@ -33,7 +33,7 @@ public class AuditRetentionOutageTests
         using var worker = BuildWorker(retention, Daily);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => time.Waits.Count >= 3);
+        await Wait.UntilAsync(() => time.Waits.Count >= 3);
         await worker.StopAsync(CancellationToken.None);
 
         time.Waits.ShouldBe([Daily, TimeSpan.FromMinutes(5), Daily]);
@@ -54,7 +54,7 @@ public class AuditRetentionOutageTests
         using var worker = BuildWorker(retention, Daily);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => time.Waits.Count >= 3);
+        await Wait.UntilAsync(() => time.Waits.Count >= 3);
         await worker.StopAsync(CancellationToken.None);
 
         time.Waits.ShouldBe([Daily, TimeSpan.FromMinutes(5), Daily]);
@@ -74,7 +74,7 @@ public class AuditRetentionOutageTests
         using var worker = BuildWorker(retention, Daily);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => time.Waits.Count >= 8);
+        await Wait.UntilAsync(() => time.Waits.Count >= 8);
         await worker.StopAsync(CancellationToken.None);
 
         // The second hour shows that each wait begins after its run, however long that took.
@@ -94,7 +94,7 @@ public class AuditRetentionOutageTests
         using var worker = BuildWorker(retention, tick);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => retention.Attempts(RetentionOperation.List) >= 2);
+        await Wait.UntilAsync(() => retention.Attempts(RetentionOperation.List) >= 2);
         await worker.StopAsync(CancellationToken.None);
 
         time.Waits.ShouldAllBe(wait => wait == tick);
@@ -120,7 +120,7 @@ public class AuditRetentionOutageTests
         using var worker = BuildWorker(retention, Daily);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => retention.Dropped.Count >= 3);
+        await Wait.UntilAsync(() => retention.Dropped.Count >= 3);
         await worker.StopAsync(CancellationToken.None);
 
         Errors().ShouldBe([unreachable]);
@@ -146,7 +146,7 @@ public class AuditRetentionOutageTests
         using var worker = BuildWorker(retention, Daily);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => retention.Attempts(RetentionOperation.Archive) >= 1);
+        await Wait.UntilAsync(() => retention.Attempts(RetentionOperation.Archive) >= 1);
         await worker.StopAsync(CancellationToken.None);
 
         worker.ExecuteTask!.IsFaulted.ShouldBeFalse();
@@ -170,15 +170,6 @@ public class AuditRetentionOutageTests
         }
 
         throw failure;
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var limit = DateTime.UtcNow.AddSeconds(5);
-        while (!condition() && DateTime.UtcNow < limit)
-        {
-            await Task.Delay(10);
-        }
     }
 
     private List<Exception?> Errors() =>
