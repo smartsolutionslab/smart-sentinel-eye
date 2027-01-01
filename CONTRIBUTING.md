@@ -338,7 +338,6 @@ from there — no rework.
 /speckit-plan           phase 2
 /speckit-tasks          phase 3
 /speckit-implement      phase 4
-/speckit-checklist      (optional) completeness checklist
 /speckit-analyze        (optional) cross-artifact consistency
 /verify                 phase 5 — run the app / tests, confirm behaviour
 /code-review            phase 6 — review the diff for correctness bugs
