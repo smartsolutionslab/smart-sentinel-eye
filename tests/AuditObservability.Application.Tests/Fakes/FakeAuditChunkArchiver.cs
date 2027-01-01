@@ -1,4 +1,5 @@
 using SmartSentinelEye.AuditObservability.Application.Retention;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
 
@@ -10,7 +11,7 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
     public List<AuditChunk> ArchivedChunks { get; } = [];
     public Exception? FailNextCall { get; set; }
 
-    public Task<ChunkArchiveResult> ArchiveChunkAsync(
+    public Task<Option<ChunkArchiveResult>> ArchiveChunkAsync(
         AuditChunk chunk, CancellationToken cancellationToken)
     {
         if (FailNextCall is not null)
@@ -29,13 +30,13 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
                 ContentMd5 = $"{previous.ContentMd5}+",
             };
             ArchivedChunks.Add(chunk);
-            return Task.FromResult(store[chunk.ChunkIdentifier]);
+            return Task.FromResult(Option<ChunkArchiveResult>.Some(store[chunk.ChunkIdentifier]));
         }
 
         if (store.TryGetValue(chunk.ChunkIdentifier, out var cached))
         {
             ArchivedChunks.Add(chunk);
-            return Task.FromResult(cached with { AlreadyArchived = true });
+            return Task.FromResult(Option<ChunkArchiveResult>.Some(cached with { AlreadyArchived = true }));
         }
 
         ChunkArchiveResult fresh = new(
@@ -45,7 +46,7 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
             AlreadyArchived: false);
         store[chunk.ChunkIdentifier] = fresh;
         ArchivedChunks.Add(chunk);
-        return Task.FromResult(fresh);
+        return Task.FromResult(Option<ChunkArchiveResult>.Some(fresh));
     }
 
     /// <summary>A row lands in an already archived chunk, so its next archive has new content.</summary>
