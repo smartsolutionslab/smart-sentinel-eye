@@ -141,6 +141,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
         "overlay-designer",
         "layout-composition",
         "system-variables",
+        "audit-observability",
     ];
 
     /// <summary>

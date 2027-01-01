@@ -1,7 +1,11 @@
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.Integration.Tests.Builders.CameraCatalog;
+using SmartSentinelEye.Integration.Tests.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.AuditObservability;
@@ -51,9 +55,10 @@ public sealed class AuditRetentionThroughAnOutageTests(AspireFixture aspire, ITe
     {
         try
         {
+            var linesBefore = log.Lines.Count;
             await StopTheStoreDuringARunAsync();
             await WaitForAsync(
-                () => Task.FromResult(log.Lines.Any(
+                () => Task.FromResult(log.Lines.Skip(linesBefore).Any(
                     line => line.Contains("The audit archive did not answer", StringComparison.Ordinal))),
                 "the service did not report the silent store",
                 SilenceUntilReported);
@@ -71,10 +76,30 @@ public sealed class AuditRetentionThroughAnOutageTests(AspireFixture aspire, ITe
         await WaitForAsync(async () => (await AnnouncedKeysAsync()).Count > 0, "the archived chunk was not announced");
         var key = (await AnnouncedKeysAsync()).ShouldHaveSingleItem();
         using var archive = await AuditArchive.OpenAsync(aspire);
-        foreach (var stored in new[] { key, key.Replace(".ndjson.gz", ".complete.json", StringComparison.Ordinal) })
+        (await CountArchivedAsync(archive, key)).ShouldBe(3);
+        (await RecordedRowsAsync(archive, key)).ShouldBe(3);
+    }
+
+    private static async Task<int> CountArchivedAsync(ArchiveStore archive, string key)
+    {
+        using var found = await archive.Client.GetObjectAsync(AuditArchive.Bucket, key);
+        await using GZipStream gzip = new(found.ResponseStream, CompressionMode.Decompress);
+        using StreamReader reader = new(gzip);
+        var rows = 0;
+        while (await reader.ReadLineAsync() is { } line)
         {
-            (await archive.Client.GetObjectMetadataAsync(AuditArchive.Bucket, stored)).ContentLength.ShouldBeGreaterThan(0);
+            line.ShouldContain(SeededKind);
+            rows++;
         }
+
+        return rows;
+    }
+
+    private static async Task<int> RecordedRowsAsync(ArchiveStore archive, string key)
+    {
+        var record = key.Replace(".ndjson.gz", ".complete.json", StringComparison.Ordinal);
+        using var found = await archive.Client.GetObjectAsync(AuditArchive.Bucket, record);
+        return (await JsonSerializer.DeserializeAsync<JsonElement>(found.ResponseStream)).GetProperty("events").GetInt32();
     }
 
     // The locked chunk holds the run up, so that the store is certain to stop in the middle of it.
@@ -169,8 +194,9 @@ public sealed class AuditRetentionThroughAnOutageTests(AspireFixture aspire, ITe
         await using var context = await aspire.CreateAuditObservabilityDbContextAsync();
         return await context.Database
             .SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM pg_locks
-                WHERE relation = {chunk}::regclass AND NOT granted
+                SELECT count(*)::int AS "Value"
+                FROM pg_locks JOIN pg_stat_activity USING (pid)
+                WHERE relation = {chunk}::regclass AND NOT granted AND query LIKE 'SELECT a.audit_id%'
                 """)
             .SingleAsync() > 0;
     }
