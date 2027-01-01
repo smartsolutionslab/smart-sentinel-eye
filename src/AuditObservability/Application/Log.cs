@@ -13,6 +13,15 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Audit retention worker started with window {Window} and tick interval {Interval}.")]
     public static partial void RetentionWorkerStarted(this ILogger logger, TimeSpan window, TimeSpan interval);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No audit archive is configured, so audit rows past their retention stay in the database.")]
+    public static partial void AuditRetentionWithoutArchive(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The access to the audit archive is set wrongly, so audit rows past their retention stay in the database until it is corrected and the service restarted.")]
+    public static partial void AuditArchiveSetWrongly(this ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Another process is archiving audit rows. This one tries again within minutes.")]
+    public static partial void AuditRetentionRunsElsewhere(this ILogger logger);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "Retention sweep at {Boundary}: no chunks past the boundary.")]
     public static partial void RetentionSweepNoChunks(this ILogger logger, DateTimeOffset boundary);
 
