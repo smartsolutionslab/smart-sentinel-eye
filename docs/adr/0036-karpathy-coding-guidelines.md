@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-05-25
+**Amended:** 2027-01-01 — the rules below reach Claude Code through `CLAUDE.md`, not through the plugin skill. The
+repository never named the plugin's source, so the skill did not load on a fresh checkout. The rules are unchanged.
 
 ## Context
 
