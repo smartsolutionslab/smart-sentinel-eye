@@ -59,6 +59,7 @@ namespace SmartSentinelEye.Architecture.Tests.Persistence;
 /// platform actually has: <c>postgres</c>, <c>npgsql</c>, <c>dbcontext</c>,
 /// <c>database</c>, <c>sql</c>, <c>rabbit</c>, <c>amqp</c>, <c>keycloak</c>,
 /// <c>mqtt</c>, <c>mosquitto</c>, <c>mediamtx</c>, <c>blob</c>, <c>azurite</c>,
+/// <c>s3</c>, <c>archive</c>, <c>object-store</c>,
 /// <c>redis</c>. A dependency named outside this list, or a check whose type
 /// comes from neither rule's assemblies, is a gap rule (b) is meant to close
 /// for library checks whatever their name — but a bespoke check with an
@@ -86,7 +87,7 @@ public class DependencyHealthCheckGuardTests
     [
         "postgres", "npgsql", "dbcontext", "database", "sql",
         "rabbit", "amqp", "keycloak", "mqtt", "mosquitto",
-        "mediamtx", "blob", "azurite", "redis",
+        "mediamtx", "blob", "azurite", "s3", "archive", "object-store", "redis",
     ];
 
     private static readonly string[] DependencyProbingAssemblyPrefixes =

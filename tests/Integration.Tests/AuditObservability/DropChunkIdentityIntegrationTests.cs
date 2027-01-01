@@ -1,13 +1,11 @@
 using System.IO;
 using System.IO.Compression;
-using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Specialized;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
+using SmartSentinelEye.Integration.Tests.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.AuditObservability;
@@ -44,7 +42,6 @@ namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
 {
     private const string SeedEventKind = "DropIdentitySeedV1";
-    private const string ArchiveContainerName = "audit-archive-late-rows";
 
     /// <summary>
     /// Exactly one 30-day chunk interval apart, so the two rows land in
@@ -125,10 +122,10 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
 
         var inventory = await InventoryAsync();
         var chunk = await ListedChunkContainingAsync(inventory, NewerOccurredAt);
-        var container = await ArchiveContainerAsync();
-        var archiver = await ArchiverAsync(container);
+        using var store = await AuditArchive.OpenAsync(aspire);
+        var archiver = await ArchiverAsync(store);
 
-        var first = await archiver.ArchiveChunkAsync(chunk, default);
+        var first = (await archiver.ArchiveChunkAsync(chunk, default)).Value;
         var lateRow = await SeedBackdatedRowAsync(NewerOccurredAt.AddMinutes(1));
 
         (await inventory.DropChunkAsync(chunk, first.RowCount, default)).ShouldBeFalse(
@@ -136,12 +133,12 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
         (await CountRowsWithAuditIdAsync(archivedRow)).ShouldBe(1);
         (await CountRowsWithAuditIdAsync(lateRow)).ShouldBe(1);
 
-        var second = await archiver.ArchiveChunkAsync(chunk, default);
+        var second = (await archiver.ArchiveChunkAsync(chunk, default)).Value;
 
         second.AlreadyArchived.ShouldBeFalse("the content changed, so the first archive must not count as this one");
         second.RowCount.ShouldBe(first.RowCount + 1);
         second.ArchiveObjectKey.ShouldBe(first.ArchiveObjectKey);
-        var archive = await DownloadArchiveAsync(container, second.ArchiveObjectKey);
+        var archive = await DownloadArchiveAsync(store, second.ArchiveObjectKey);
         archive.ShouldContain(archivedRow.ToString());
         archive.ShouldContain(lateRow.ToString());
 
@@ -225,23 +222,16 @@ public class DropChunkIdentityIntegrationTests(AspireFixture aspire)
         return chunks.Single(chunk => instant >= chunk.OccurredFrom && instant < chunk.OccurredUntil);
     }
 
-    private async Task<AzureBlobAuditChunkArchiver> ArchiverAsync(BlobContainerClient container) =>
+    private async Task<S3AuditChunkArchiver> ArchiverAsync(ArchiveStore store) =>
         new(
-            container.GetParentBlobServiceClient(),
+            store.Client,
             new ConnectionStringDbContextFactory(await ConnectionStringAsync()),
-            Options.Create(new AuditArchiveOptions { ContainerName = container.Name }),
-            NullLogger<AzureBlobAuditChunkArchiver>.Instance);
+            NullLogger<S3AuditChunkArchiver>.Instance);
 
-    private async Task<BlobContainerClient> ArchiveContainerAsync()
+    private static async Task<string> DownloadArchiveAsync(ArchiveStore store, string objectKey)
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("blobs");
-        return new BlobServiceClient(connectionString).GetBlobContainerClient(ArchiveContainerName);
-    }
-
-    private static async Task<string> DownloadArchiveAsync(BlobContainerClient container, string objectKey)
-    {
-        await using var source = await container.GetBlobClient(objectKey).OpenReadAsync();
-        await using GZipStream gzip = new(source, CompressionMode.Decompress);
+        using var found = await store.Client.GetObjectAsync(AuditArchive.Bucket, objectKey);
+        await using GZipStream gzip = new(found.ResponseStream, CompressionMode.Decompress);
         using StreamReader reader = new(gzip);
         return await reader.ReadToEndAsync();
     }

@@ -228,7 +228,7 @@ public static class PostgresComposition
 
         if (contextName == "audit-observability")
         {
-            configuration["ConnectionStrings:blobs"] = "UseDevelopmentStorage=true";
+            configuration["ConnectionStrings:audit-archive"] = "Endpoint=http://127.0.0.1:1;AccessKey=audit;SecretKey=secret";
         }
 
         return configuration;

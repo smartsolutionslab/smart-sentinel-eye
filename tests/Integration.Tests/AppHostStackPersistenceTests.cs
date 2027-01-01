@@ -62,12 +62,12 @@ public class AppHostStackPersistenceTests
     /// </summary>
     private static readonly string[] PersistentDevLaneResources =
     [
-        "postgres", "rabbitmq", "keycloak", "mosquitto", "storage", "object-store", "mediamtx", "camera-sim",
+        "postgres", "rabbitmq", "keycloak", "mosquitto", "object-store", "mediamtx", "camera-sim",
     ];
 
     private static readonly string[] VolumeMountedDevLaneResources =
     [
-        "postgres", "rabbitmq", "keycloak", "mosquitto", "storage", "object-store",
+        "postgres", "rabbitmq", "keycloak", "mosquitto", "object-store",
     ];
 
     /// <summary>
@@ -387,7 +387,7 @@ public class AppHostStackPersistenceTests
             $"the publish lane composed Azure resources [{string.Join(", ", azure)}]; "
             + "a deployment must not provision a cloud storage account (constitution §I).");
 
-        foreach (var name in new[] { "blobs", "event-archive" })
+        foreach (var name in new[] { "audit-archive", "event-archive" })
         {
             var access = resources.SingleOrDefault(resource => resource.Name == name);
 
@@ -396,6 +396,25 @@ public class AppHostStackPersistenceTests
         }
 
         resources.ShouldNotContain(resource => resource.Name == "object-store", "the operator supplies the store (ADR-0207).");
+    }
+
+    [Fact]
+    public async Task The_audit_service_gets_its_access_from_the_one_store_and_waits_for_none()
+    {
+        var resources = await ComposedResourcesAsync(DevArguments);
+        resources.ShouldNotContain(resource => resource.Name == "storage" || resource.Name == "blobs");
+
+        var audit = resources.Single(resource => resource.Name == "audit-observability");
+
+        audit.Annotations.OfType<ResourceRelationshipAnnotation>()
+            .Where(relation => relation.Type == "Reference")
+            .Select(relation => relation.Resource.Name)
+            .ShouldContain("audit-archive");
+        string[] stores = ["object-store", "audit-archive"];
+        audit.Annotations.OfType<WaitAnnotation>()
+            .Select(wait => wait.Resource.Name)
+            .Intersect(stores)
+            .ShouldBeEmpty("audit rows are recorded without a store as well (ADR-0213)");
     }
 
     private static void AssertExactlyPersistent(IReadOnlyList<IResource> resources, string[] expected)

@@ -6,7 +6,7 @@ namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 
 /// <summary>
 /// Spec 009 US3 (T067): a chunk aged past the 90-day boundary is archived to
-/// Azure Blob Storage, dropped from the hypertable, and announced with
+/// the archive store, dropped from the hypertable, and announced with
 /// <c>AuditChunkArchivedV1</c>. In the integration suite the retention worker
 /// sweeps every few seconds (AppHost E2E override), so seeding a back-dated
 /// row drives the round-trip.
@@ -14,10 +14,10 @@ namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 /// <para>
 /// Assertions read the store directly rather than the HTTP API: the worker
 /// holds a brief <c>drop_chunks</c> lock during archival, and racing it from
-/// the read API was flaky. The blob upload is verified transitively — the
+/// the read API was flaky. The upload is verified transitively — the
 /// archiver only publishes <c>AuditChunkArchivedV1</c> after a successful
 /// upload + content-hash round-trip, and the audit subscriber records that
-/// very V1, so the recorded payload's object key + row count prove the blob
+/// very V1, so the recorded payload's object key + row count prove the object
 /// landed.
 /// </para>
 ///
@@ -48,6 +48,7 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task Every_chunk_past_the_retention_boundary_is_archived_dropped_and_announced()
     {
+        await AuditArchive.WaitUntilUpAsync(aspire);
         DateTimeOffset[] seeded =
             [.. SeededAgesInDays.Select(age => DateTimeOffset.UtcNow.AddDays(-age))];
 
@@ -63,7 +64,7 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
         var archived = await PollForArchivesAsync(seeded);
 
         // AuditChunkArchivedV1 payload (PascalCase — serialised with default
-        // options) proves the blob upload + the archived row count.
+        // options) proves the upload + the archived row count.
         foreach (var announcement in archived)
         {
             announcement.GetProperty("RowCount").GetInt32().ShouldBeGreaterThanOrEqualTo(1);
@@ -77,6 +78,7 @@ public class RetentionRoundtripIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task The_announcement_of_an_archived_chunk_is_stored_in_the_outbox_before_it_is_sent()
     {
+        await AuditArchive.WaitUntilUpAsync(aspire);
         await using var insertProbe = await OutboxInsertProbe.InstallAsync(
             await aspire.CreateAuditObservabilityDbContextAsync(), OutboxSchema);
         var occurredAt = DateTimeOffset.UtcNow.AddDays(-OutboxSeedAgeInDays);

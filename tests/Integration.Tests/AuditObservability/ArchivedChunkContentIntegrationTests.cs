@@ -4,29 +4,29 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
+using SmartSentinelEye.Integration.Tests.EventIngestion;
 using SmartSentinelEye.Integration.Tests.Fixtures;
 
 namespace SmartSentinelEye.Integration.Tests.AuditObservability;
 
 /// <summary>
-/// The blob the retention sweep writes holds exactly what the announcement says it does: its stored
-/// <c>ContentHash</c> is the MD5 of the bytes on the real storage service, that hash is the announced
-/// <c>ContentMd5</c>, and the gunzipped lines carry the seeded rows. Row order is deliberately not asserted.
+/// The object the retention sweep writes holds exactly what the announcement says it does: the recorded MD5 is
+/// that of the bytes in the real store, it is the announced <c>ContentMd5</c>, and the gunzipped lines carry the
+/// seeded rows. Row order is deliberately not asserted.
 /// </summary>
 [Collection(AspireCollection.Name)]
-public class ArchivedChunkBlobIntegrationTests(AspireFixture aspire)
+public class ArchivedChunkContentIntegrationTests(AspireFixture aspire)
 {
-    private const string ArchiveContainerName = "audit-archive";
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(60);
 
     // A month no sibling retention test seeds (-400, -200 and -120 days), so this chunk is its own.
     private const int SeededAgeInDays = 300;
 
     [Fact]
-    public async Task An_archived_chunk_blob_carries_the_announced_hash_the_content_type_and_the_seeded_rows()
+    public async Task An_archived_chunk_carries_the_announced_hash_the_content_type_and_the_seeded_rows()
     {
+        using var archive = await AuditArchive.OpenAsync(aspire);
         var baseMoment = DateTimeOffset.UtcNow.AddDays(-SeededAgeInDays);
         Dictionary<Guid, DateTimeOffset> seeded = [];
         for (var index = 0; index < 3; index++)
@@ -41,27 +41,29 @@ public class ArchivedChunkBlobIntegrationTests(AspireFixture aspire)
 
         var announcements = await WaitForAnnouncementsCoveringAsync([.. seeded.Values]);
 
-        var container = await ArchiveContainerAsync();
         foreach (var (auditIdentifier, occurredAt) in seeded)
         {
             var announcement = announcements.First(candidate => Covers(candidate, occurredAt));
             var objectKey = announcement.GetProperty("ArchiveObjectKey").GetString()!;
-            var blob = container.GetBlobClient(objectKey);
+            using var content = await archive.Client.GetObjectAsync(AuditArchive.Bucket, objectKey);
+            using MemoryStream read = new();
+            await content.ResponseStream.CopyToAsync(read);
+            var bytes = read.ToArray();
+            var recordedMd5 = Convert.FromBase64String(
+                (await ReadRecordAsync(archive, objectKey)).GetProperty("md5").GetString()!);
 
-            var properties = (await blob.GetPropertiesAsync()).Value;
-            var bytes = (await blob.DownloadContentAsync()).Value.Content.ToArray();
-
-            properties.ContentType.ShouldBe("application/x-ndjson");
-            properties.ContentHash.ShouldBe(Md5Of(bytes));
-            Convert.ToHexStringLower(properties.ContentHash).ShouldBe(announcement.GetProperty("ContentMd5").GetString());
+            content.Headers.ContentType.ShouldBe("application/x-ndjson");
+            recordedMd5.ShouldBe(Md5Of(bytes));
+            Convert.ToHexStringLower(recordedMd5).ShouldBe(announcement.GetProperty("ContentMd5").GetString());
             Gunzip(bytes).ShouldContain(auditIdentifier.ToString());
         }
     }
 
-    private async Task<BlobContainerClient> ArchiveContainerAsync()
+    private static async Task<JsonElement> ReadRecordAsync(ArchiveStore archive, string objectKey)
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("blobs");
-        return new BlobServiceClient(connectionString).GetBlobContainerClient(ArchiveContainerName);
+        var key = objectKey.Replace(".ndjson.gz", ".complete.json", StringComparison.Ordinal);
+        using var found = await archive.Client.GetObjectAsync(AuditArchive.Bucket, key);
+        return await JsonSerializer.DeserializeAsync<JsonElement>(found.ResponseStream);
     }
 
     private static byte[] Md5Of(byte[] bytes)
