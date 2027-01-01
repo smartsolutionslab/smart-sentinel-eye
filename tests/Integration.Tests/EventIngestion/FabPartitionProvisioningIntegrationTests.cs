@@ -64,7 +64,8 @@ public class FabPartitionProvisioningIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_provisioned_fab_has_storage_two_months_ahead()
     {
-        var twoMonthsAhead = DateTime.UtcNow.AddMonths(2).ToString("yyyyMM", CultureInfo.InvariantCulture);
+        // The months are created once a day, so the last one may still be counted from yesterday.
+        var twoMonthsAhead = DateTime.UtcNow.AddDays(-1).AddMonths(2).ToString("yyyyMM", CultureInfo.InvariantCulture);
 
         var monthly = await MonthlyPartitionsAsync("events_berlin");
 
