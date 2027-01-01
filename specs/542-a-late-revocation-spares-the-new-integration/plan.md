@@ -61,12 +61,13 @@ The HTTP contracts, the realm, the AppHost and the retry ladders do not change.
 - **Not a comparison of times** (FR-008), and **not a client id per registration**. The second would change the id that
   senders have configured.
 
-*Added after the code review:*
+*Added after the reviews:*
 
 - **The Keycloak client carries the registration too**, as the attribute `sse.integrationIdentifier`. The row is compared
   before Keycloak is asked, and by then the client id can already belong to the next client. The attribute and
   Keycloak's own identifier come in one answer, so the client that is disabled is the one that was compared. A client
-  without the attribute is disabled, as before. *Rejected:* a row lock held during the call to Keycloak.
+  without the attribute is disabled, as before. Rolling a secret compares it in the same way. *Rejected:* a row lock
+  held during the call to Keycloak.
 - **A new client continues the versions of the one before** (FR-009), as EventIngestion, Automation and SystemVariables
   do for a released name.
 
@@ -100,6 +101,9 @@ loop, as for ADR-0215. Latency: N/A, control plane.
   accepted in the spec.
 - **The rotation is interrupted after ending the leftover and before creating the new client.** Then there is no client.
   The next rotation with `If-None-Match: *` creates one.
+- **The revocation of a later registration no longer ends an earlier one's client.** It matters only if the earlier
+  revocation ended on the dead-letter queue, which has its own metric, and the later registration was never rotated.
+  EventIngestion still refuses the deliveries of a revoked integration.
 - **Existing clients whose name was registered more than once** keep today's fault. They are never recorded.
 
 ## 7. Constitution and ADR check
