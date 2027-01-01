@@ -40,6 +40,7 @@ public class IdentityModelCharacterisationTests
         "  last_rotated_at [LastRotatedAt]: timestamp with time zone; LastRotatedAt; null; converted to DateTimeOffset",
         "  registered_client_id [Id]: uuid; RegisteredClientIdentifier; not null; converted to Guid",
         "  version [Version]: integer; AggregateVersion; not null; converted to Int32; concurrency token",
+        "  webhook_integration_id [WebhookIntegration]: uuid; WebhookIntegrationIdentifier?; null; converted to Guid",
         "  index ix_registered_clients_kind_fab_disabled (kind, fab, disabled_at)",
         "  index ux_registered_clients_clientid_active (client_id) unique where disabled_at IS NULL",
         "  navigation Registration -> Registration (reference), required dependent",

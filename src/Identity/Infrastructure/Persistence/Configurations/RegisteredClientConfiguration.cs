@@ -25,6 +25,7 @@ public sealed class RegisteredClientConfiguration : IEntityTypeConfiguration<Reg
         ConfigureIndexes(builder);
 
         builder.Ignore(client => client.PendingEvents);
+        builder.Ignore(client => client.WebhookIntegration);
     }
 
     private static void ConfigureColumns(EntityTypeBuilder<RegisteredClientAggregate> builder)

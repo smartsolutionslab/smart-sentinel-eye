@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Identity.Infrastructure.WebhookIntegrations;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Infrastructure.Tests.WebhookIntegrations;
 
@@ -175,6 +176,48 @@ public class EventIngestionWebhookIntegrationStatusLookupTests
 
         status.ShouldBe(WebhookIntegrationStatus.Unverifiable);
     }
+
+    private const string LiveRegistration = "01990000-0000-7000-8000-000000000002";
+
+    [Fact]
+    public async Task The_answer_names_the_live_registration_and_says_that_the_name_was_released_before()
+    {
+        StubHandler stub = new((_, _) => Rows(
+            IdentifiedRow("01990000-0000-7000-8000-000000000001", revokedAt: "2026-10-01T00:00:00Z"),
+            IdentifiedRow(LiveRegistration, revokedAt: null)));
+
+        var answer = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+
+        answer.Live.ShouldBe(Option<WebhookIntegrationIdentifier>.Some(
+            WebhookIntegrationIdentifier.From(Guid.Parse(LiveRegistration))));
+        answer.NameWasReleased.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_name_registered_once_was_not_released_before()
+    {
+        StubHandler stub = new((_, _) => Rows(
+            IdentifiedRow(LiveRegistration, revokedAt: null),
+            Row("a-2", revokedAt: "2026-10-01T00:00:00Z")));
+
+        var answer = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+
+        answer.Live.HasValue.ShouldBeTrue();
+        answer.NameWasReleased.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_revoked_name_has_no_live_registration()
+    {
+        StubHandler stub = new((_, _) => Rows(IdentifiedRow(LiveRegistration, revokedAt: "2026-10-01T00:00:00Z")));
+
+        var answer = await Lookup(stub).GetStatusAsync(Munich, "a", CancellationToken.None);
+
+        answer.Live.HasValue.ShouldBeFalse();
+    }
+
+    private static string IdentifiedRow(string identifier, string? revokedAt) =>
+        Row("a", revokedAt).Insert(1, $"\"identifier\":\"{identifier}\",");
 
     // Concrete, not IWebhookIntegrationStatusLookup: every caller here only
     // calls GetStatusAsync, which the sealed class exposes publicly too, and

@@ -41,6 +41,7 @@ No method re-enables a disabled client; the error text says to re-register inste
 |---|---|---|---|
 | `RegisteredClientIdentifier` | `Guid` | Non-empty; `New()` mints a v7 Guid | `src/Identity/Domain/RegisteredClient/RegisteredClientIdentifier.cs:20` |
 | `ClientId` | `string` | Not blank, at most 255 chars, starts with a letter or digit, then letters, digits, `.`, `_`, `-` | `src/Identity/Domain/RegisteredClient/ClientId.cs:29` |
+| `WebhookIntegrationIdentifier` | `Guid` | Non-empty; minted by EventIngestion, never here | `src/Identity/Domain/RegisteredClient/WebhookIntegrationIdentifier.cs:14` |
 | `ClientKind` | `string` | Only `Device`, `Kiosk`, `WebhookIntegration`; anything else throws | `src/Identity/Domain/RegisteredClient/ClientKind.cs:20` |
 | `ClientSecret` | plaintext string, held as SHA-256 base64 hash | Plaintext not blank; `Reveal()` works exactly once; `ToString()` is redacted; equality is by hash | `src/Identity/Domain/RegisteredClient/ClientSecret.cs:40`, `src/Identity/Domain/RegisteredClient/ClientSecret.cs:53`, `src/Identity/Domain/RegisteredClient/ClientSecret.cs:72` |
 | `FabIdentifier` | `string` | 2 to 32 chars, lowercase letters, digits or `-`, starts with a letter | `src/Identity/Domain/RegisteredClient/FabIdentifier.cs:67` |
