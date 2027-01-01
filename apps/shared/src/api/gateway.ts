@@ -1,4 +1,4 @@
-import { fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { fetchBaseQuery, type FetchArgs } from '@reduxjs/toolkit/query/react';
 import { logResilienceEvent } from '../observability/resilienceLog';
 
 // ADR-0106 (#1005): the browser apps reach every context REST API through the
@@ -110,6 +110,16 @@ const gatewayQueryFor = (route: string, bearer: AccessTokenGetter): ReturnType<t
     },
   });
 
+// As long as a service's own database command may take. `fetch` has no limit of its own, and RTK Query
+// neither retries nor re-reads a query that is still pending.
+const READ_TIMEOUT_MS = 30_000;
+
+// Reads only: a write that was cut off may have been applied.
+const withReadTimeout = (args: string | FetchArgs): string | FetchArgs => {
+  const request = typeof args === 'string' ? { url: args } : args;
+  return (request.method ?? 'GET').toUpperCase() === 'GET' ? { timeout: READ_TIMEOUT_MS, ...request } : args;
+};
+
 export const gatewayBaseQuery = (route: string): ReturnType<typeof fetchBaseQuery> => {
   // `() => accessTokenProvider()`, not `accessTokenProvider` — every RTK
   // client below calls this at MODULE scope, at import time, long before
@@ -121,7 +131,8 @@ export const gatewayBaseQuery = (route: string): ReturnType<typeof fetchBaseQuer
   // reintroducing it).
   const baseQuery = gatewayQueryFor(route, () => accessTokenProvider());
 
-  return async (args, queryApi, extraOptions) => {
+  return async (requested, queryApi, extraOptions) => {
+    const args = withReadTimeout(requested);
     let result = await baseQuery(args, queryApi, extraOptions);
     if (result.error === undefined || result.error.status !== 401) {
       return result;

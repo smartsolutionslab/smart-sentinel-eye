@@ -139,7 +139,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     });
   };
 
-  const { tileViewIndex, setTileViewIndex, watchedGrid, watchedCells, assignOverlay } = useTileView(form);
+  const { tileViewIndex, setTileViewIndex, watchedGrid, watchedCells, assignOverlay } = useTileView(form, open);
   const canEditOverlays = useCanEditOverlays();
   // `auth?.`: tests mount the dialog with no `<AuthProvider>`, where `useAuth()` returns undefined.
   const auth = useAuth();
