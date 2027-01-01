@@ -215,8 +215,8 @@ public class BoundaryTests
 
     /// <summary>
     /// Spec 009 T069 — AuditObservability.Domain must remain free of
-    /// every infrastructure framework. The TimescaleDB hypertable +
-    /// Azure Blob archiver live in Infrastructure; Domain stays pure.
+    /// every infrastructure framework. The TimescaleDB hypertable and
+    /// the archiver live in Infrastructure; Domain stays pure.
     /// </summary>
     [Fact]
     public void AuditObservability_Domain_has_no_infrastructure_framework_dependencies()
@@ -231,7 +231,7 @@ public class BoundaryTests
                 "Wolverine",
                 "Npgsql",
                 "MQTTnet",
-                "Azure.Storage.Blobs")
+                "Amazon")
             .GetResult();
 
         result.IsSuccessful.ShouldBeTrue(
