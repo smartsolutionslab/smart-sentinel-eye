@@ -1,4 +1,5 @@
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
+using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Application.Tests.Fakes;
@@ -223,8 +224,34 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
         return Task.FromResult(new KeycloakClientCredentials(CurrentSecrets[clientId]));
     }
 
-    public Task DisableClientAsync(string clientId, CancellationToken cancellationToken)
+    /// <summary>Runs after a disable was asked for and before it takes effect.</summary>
+    public Func<Task>? BeforeDisable { get; set; }
+
+    public async Task DisableWebhookClientAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
     {
+        await RunBeforeDisableAsync();
+        var isAnotherOnes = clients.TryGetValue(clientId, out var client)
+            && client.Attributes.TryGetValue("sse.integrationIdentifier", out var stamped)
+            && stamped != registration.ToString();
+        if (!isAnotherOnes)
+        {
+            await DisableClientAsync(clientId, cancellationToken);
+        }
+    }
+
+    private async Task RunBeforeDisableAsync()
+    {
+        if (BeforeDisable is { } before)
+        {
+            BeforeDisable = null;
+            await before();
+        }
+    }
+
+    public async Task DisableClientAsync(string clientId, CancellationToken cancellationToken)
+    {
+        await RunBeforeDisableAsync();
         CallCount++;
         CallLog.Add(nameof(DisableClientAsync));
         if (DisableFailsFor.TryGetValue(clientId, out var perClientFailure))
@@ -244,7 +271,6 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
         Disabled.Add(clientId);
         Enabled.Remove(clientId);
-        return Task.CompletedTask;
     }
 
     /// <summary>

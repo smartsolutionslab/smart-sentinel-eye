@@ -136,6 +136,13 @@ public sealed class RecordingKeycloakAdminClient(
         return inner.DisableClientAsync(clientId, cancellationToken);
     }
 
+    public Task DisableWebhookClientAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        log.Add(Calls.DisableClient);
+        return inner.DisableWebhookClientAsync(clientId, registration, cancellationToken);
+    }
+
     public Task<Option<IReadOnlyList<string>>> GetSubGroupNamesAsync(
         string parentPath, CancellationToken cancellationToken) =>
         inner.GetSubGroupNamesAsync(parentPath, cancellationToken);

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
+using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Identity.Infrastructure.KeycloakAdmin;
 using SmartSentinelEye.MigrationRunner.Tests.Fakes;
 using SmartSentinelEye.ServiceDefaults;
@@ -253,6 +254,10 @@ public sealed class RealmDefaultPrivilegeMigratorTests
             throw new NotSupportedException();
 
         public Task DisableClientAsync(string clientId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task DisableWebhookClientAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<StampedClient>> GetStampedClientsAsync(CancellationToken cancellationToken) =>

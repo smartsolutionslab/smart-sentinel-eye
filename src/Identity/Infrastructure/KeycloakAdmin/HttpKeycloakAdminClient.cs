@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
+using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Infrastructure.KeycloakAdmin;
@@ -200,6 +201,10 @@ public sealed partial class HttpKeycloakAdminClient(
         using var response = await httpClient.SendAsync(update, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
+
+    public Task DisableWebhookClientAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+        DisableClientAsync(clientId, cancellationToken);
 
     private static string? ClientUuidFrom(Uri? location) =>
         location?.OriginalString.Split('/') is [.., "clients", var identifier] && Guid.TryParse(identifier, out _)

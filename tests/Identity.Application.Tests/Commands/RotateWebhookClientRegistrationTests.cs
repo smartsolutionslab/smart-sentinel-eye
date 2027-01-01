@@ -5,6 +5,7 @@ using SmartSentinelEye.Identity.Application.Commands;
 using SmartSentinelEye.Identity.Application.Commands.Handlers;
 using SmartSentinelEye.Identity.Application.DTOs;
 using SmartSentinelEye.Identity.Application.EventHandlers;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
@@ -214,6 +215,49 @@ public class RotateWebhookClientRegistrationTests
 
         ActiveClient().WebhookIntegration.ShouldBe(Second);
         keycloak.Disabled.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_revocation_overtaken_on_its_way_to_Keycloak_leaves_the_next_client_enabled()
+    {
+        var leftover = await GivenTheClientOfAsync(First);
+        keycloak.BeforeDisable = async () =>
+        {
+            NameIsHeldBy(Second, released: true);
+            (await CreateAsync()).IsSuccess.ShouldBeTrue();
+        };
+
+        await Disabling().HandleAsync(
+            new DisableWebhookClientCommand(leftover.ClientId, Munich, Option<WebhookIntegrationIdentifier>.Some(First)),
+            CancellationToken.None);
+
+        ActiveClient().WebhookIntegration.ShouldBe(Second);
+        keycloak.Enabled.ShouldContain("webhook-qa");
+    }
+
+    [Fact]
+    public async Task A_rotation_that_is_overtaken_leaves_the_next_client_enabled_before_its_row_exists()
+    {
+        var overtaken = await GivenTheClientOfAsync(First);
+        status.Calls.Clear();
+        status.BeforeAnswer = call =>
+        {
+            if (call == 2)
+            {
+                overtaken.Disable(Clock);
+                keycloak.Enabled.Clear();
+                NameIsHeldBy(Second, released: true);
+                keycloak.CreateClientAsync(
+                    RuntimeKeycloakClient.ForWebhook(
+                        overtaken.ClientId, "qa", Munich, Option<WebhookIntegrationIdentifier>.Some(Second)),
+                    "/fabs/munich",
+                    CancellationToken.None);
+            }
+        };
+
+        (await RotateAsync(overtaken)).IsSuccess.ShouldBeTrue();
+
+        keycloak.Enabled.ShouldContain("webhook-qa");
     }
 
     private static RegisteredClientAggregate ClientOf(WebhookIntegrationIdentifier registration)
