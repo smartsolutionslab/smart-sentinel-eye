@@ -47,7 +47,7 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
             }
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            return new(ParseStatus(body, integrationName));
+            return Parse(body, integrationName);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -57,13 +57,13 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
         {
             // Covers HttpRequestException (unreachable), a resilience-policy
             // TaskCanceledException that is not the caller's own cancellation,
-            // and every JSON-shape failure ParseStatus can raise.
+            // and every JSON-shape failure Parse can raise.
             logger.WebhookIntegrationStatusUnverifiable(integrationName, fab, ex.GetType().Name, ex);
             return new(WebhookIntegrationStatus.Unverifiable);
         }
     }
 
-    private static WebhookIntegrationStatus ParseStatus(string body, string integrationName)
+    private static WebhookIntegrationLookupResult Parse(string body, string integrationName)
     {
         using var document = JsonDocument.Parse(body);
         if (document.RootElement.ValueKind != JsonValueKind.Array)
@@ -71,8 +71,9 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
             throw new JsonException("EventIngestion's webhook-integrations response was not a JSON array.");
         }
 
-        var matched = false;
-        var live = false;
+        var active = false;
+        var released = false;
+        var live = Option<WebhookIntegrationIdentifier>.None;
         foreach (var row in document.RootElement.EnumerateArray())
         {
             var name = row.GetProperty("name").GetString()
@@ -84,16 +85,31 @@ public sealed class EventIngestionWebhookIntegrationStatusLookup(
                 continue;
             }
 
-            matched = true;
-            live |= revokedAt.ValueKind == JsonValueKind.Null;
+            // A revocation gives the name back, so revoked rows can stand beside the live one.
+            if (revokedAt.ValueKind != JsonValueKind.Null)
+            {
+                released = true;
+                continue;
+            }
+
+            active = true;
+            live = ReadIdentifier(row);
         }
 
-        if (!matched)
-        {
-            return WebhookIntegrationStatus.NotRegistered;
-        }
-
-        // A revocation gives the name back, so revoked rows can stand beside the live one.
-        return live ? WebhookIntegrationStatus.Active : WebhookIntegrationStatus.Revoked;
+        return new WebhookIntegrationLookupResult(StatusOf(active, released)) { Live = live, NameWasReleased = released };
     }
+
+    private static WebhookIntegrationStatus StatusOf(bool active, bool released) =>
+        (active, released) switch
+        {
+            (true, _) => WebhookIntegrationStatus.Active,
+            (false, true) => WebhookIntegrationStatus.Revoked,
+            (false, false) => WebhookIntegrationStatus.NotRegistered,
+        };
+
+    // Without it the client is not assigned to a registration, and a revocation of its name disables it.
+    private static Option<WebhookIntegrationIdentifier> ReadIdentifier(JsonElement row) =>
+        row.TryGetProperty("identifier", out var identifier)
+            ? Option<WebhookIntegrationIdentifier>.Some(WebhookIntegrationIdentifier.From(identifier.GetGuid()))
+            : Option<WebhookIntegrationIdentifier>.None;
 }

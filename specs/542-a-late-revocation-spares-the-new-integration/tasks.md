@@ -32,7 +32,7 @@
   - An existing client without a record is recorded on rotation when its name was registered once, and **not** when it
     was registered before.
   - A recorded identifier cannot be replaced by another one.
-- [ ] **T005 (fix)** Aggregate, adapter, `RotateWebhookClientCommandHandler`, `RegisteredClientConfiguration` and the
+- [x] **T005 (fix)** Aggregate, adapter, `RotateWebhookClientCommandHandler`, `RegisteredClientConfiguration` and the
   migration `AddRegisteredClientWebhookIntegration` (one nullable column).
 
 ## Slice 3: a rotation does not hand on an old client (needs slice 2)

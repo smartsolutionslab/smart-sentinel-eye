@@ -58,9 +58,9 @@ public sealed class RotateWebhookClientCommandHandler(
             return Failure(prepared.Error);
         }
 
-        var (clientId, existing) = prepared.Value;
+        var (clientId, _, _) = prepared.Value;
 
-        var rotation = await RotateOrRegisterAsync(command, clientId, existing, cancellationToken);
+        var rotation = await RotateOrRegisterAsync(command, prepared.Value, cancellationToken);
         if (rotation.IsFailure)
         {
             return Failure(rotation.Error);
@@ -68,7 +68,7 @@ public sealed class RotateWebhookClientCommandHandler(
 
         var disabledDuringRace = await RaceCompensation().DisableIfRevokedSinceCommitAsync(
             rotation.Value.Aggregate,
-            RaceCheckFor(clientId, fab, integrationName, existing.HasValue));
+            RaceCheckFor(command, prepared.Value));
 
         // A client this same call just disabled must not also be announced as
         // rotated — pairing a "rotated" event with a client already turned
@@ -131,17 +131,16 @@ public sealed class RotateWebhookClientCommandHandler(
             timeProvider,
             logger);
 
-    private WebhookClientRaceCheck RaceCheckFor(
-        ClientId clientId,
-        FabIdentifier fab,
-        string integrationName,
-        bool isExistingClient) =>
-        new(
+    private WebhookClientRaceCheck RaceCheckFor(RotateWebhookClientCommand command, PreparedRotation prepared)
+    {
+        var (clientId, _, existing) = prepared;
+        return new(
             clientId,
-            fab,
-            integrationName,
-            !isExistingClient,
-            RaceLoggingFor(isExistingClient));
+            command.Fab,
+            command.IntegrationName,
+            !existing.HasValue,
+            RaceLoggingFor(existing.HasValue));
+    }
 
     private WebhookClientRaceLogging RaceLoggingFor(bool isExistingClient) =>
         isExistingClient
@@ -171,10 +170,10 @@ public sealed class RotateWebhookClientCommandHandler(
 
         var clientId = clientIdResult.Value;
 
-        var revoked = await RefuseIfRevokedAsync(fab, integrationName, cancellationToken);
-        if (revoked.HasValue)
+        var integration = await RefuseIfRevokedAsync(fab, integrationName, cancellationToken);
+        if (integration.IsFailure)
         {
-            return Failure(revoked.Value);
+            return Failure(integration.Error);
         }
 
         // Scoped to fab: an unscoped lookup lets a caller who names their own
@@ -189,7 +188,7 @@ public sealed class RotateWebhookClientCommandHandler(
             return Failure(mismatch.Value);
         }
 
-        return Success(new PreparedRotation(clientId, existing));
+        return Success(new PreparedRotation(clientId, integration.Value, existing));
     }
 
     private static Result<ClientId, RotateWebhookClientError> ToClientId(string integrationName)
@@ -204,7 +203,7 @@ public sealed class RotateWebhookClientCommandHandler(
         }
     }
 
-    private async Task<Option<RotateWebhookClientError>> RefuseIfRevokedAsync(
+    private async Task<Result<WebhookIntegrationLookupResult, RotateWebhookClientError>> RefuseIfRevokedAsync(
         FabIdentifier fab,
         string integrationName,
         CancellationToken cancellationToken)
@@ -219,15 +218,13 @@ public sealed class RotateWebhookClientCommandHandler(
         {
             case WebhookIntegrationStatus.Revoked:
                 logger.RefusedRotationOfRevokedIntegration(integrationName, fab);
-                return Option<RotateWebhookClientError>.Some(
-                    RotateWebhookClientFailures.WebhookIntegrationRevoked(integrationName));
+                return Failure(RotateWebhookClientFailures.WebhookIntegrationRevoked(integrationName));
             case WebhookIntegrationStatus.Unverifiable:
                 logger.RefusedRotationStatusUnavailable(integrationName, fab);
-                return Option<RotateWebhookClientError>.Some(
-                    RotateWebhookClientFailures.WebhookIntegrationStatusUnavailable());
+                return Failure(RotateWebhookClientFailures.WebhookIntegrationStatusUnavailable());
         }
 
-        return Option<RotateWebhookClientError>.None;
+        return Success(integration);
     }
 
     private static Option<RotateWebhookClientError> RefuseOnVersionMismatch(
@@ -260,12 +257,14 @@ public sealed class RotateWebhookClientCommandHandler(
 
     private async Task<Result<RotationOutcome, RotateWebhookClientError>> RotateOrRegisterAsync(
         RotateWebhookClientCommand command,
-        ClientId clientId,
-        Option<RegisteredClientAggregate> existing,
-        CancellationToken cancellationToken) =>
-        existing.HasValue
-            ? await RollSecretAsync(existing.Value, clientId, cancellationToken)
-            : await RegisterAsync(command, clientId, cancellationToken);
+        PreparedRotation prepared,
+        CancellationToken cancellationToken)
+    {
+        var (clientId, integration, existing) = prepared;
+        return existing.HasValue
+            ? await RollSecretAsync(existing.Value, clientId, integration, cancellationToken)
+            : await RegisterAsync(command, clientId, integration, cancellationToken);
+    }
 
     // Only the Keycloak call is guarded: a SaveAsync failure is a persistence
     // fault, not a Keycloak outage, and must propagate instead of becoming 502.
@@ -301,6 +300,7 @@ public sealed class RotateWebhookClientCommandHandler(
     private async Task<Result<RotationOutcome, RotateWebhookClientError>> RollSecretAsync(
         RegisteredClientAggregate aggregate,
         ClientId clientId,
+        WebhookIntegrationLookupResult integration,
         CancellationToken cancellationToken)
     {
         // Claim the write before rolling the secret. The version check in
@@ -318,6 +318,7 @@ public sealed class RotateWebhookClientCommandHandler(
         // save commits and Keycloak then fails, LastRotatedAt is early
         // and the old secret still works, so the integration keeps
         // running and the caller retries.
+        AssignIfCertain(aggregate, integration);
         aggregate.Rotate(clock);
         await clients.SaveAsync(cancellationToken);
 
@@ -332,6 +333,7 @@ public sealed class RotateWebhookClientCommandHandler(
     private async Task<Result<RotationOutcome, RotateWebhookClientError>> RegisterAsync(
         RotateWebhookClientCommand command,
         ClientId clientId,
+        WebhookIntegrationLookupResult integration,
         CancellationToken cancellationToken)
     {
         (var integrationName, var fab, var rotatedBy, _) = command;
@@ -349,6 +351,11 @@ public sealed class RotateWebhookClientCommandHandler(
         var aggregate = RegisteredClientAggregate.Register(
             clientId, ClientKind.WebhookIntegration,
             fab, rotatedBy, clock);
+        if (integration.Live.HasValue)
+        {
+            aggregate.AssignTo(integration.Live.Value);
+        }
+
         clients.Add(aggregate);
 
         // The register branch keeps the opposite order on purpose. If
@@ -360,7 +367,22 @@ public sealed class RotateWebhookClientCommandHandler(
         return Success(new RotationOutcome(aggregate, secret.Value));
     }
 
-    private readonly record struct PreparedRotation(ClientId ClientId, Option<RegisteredClientAggregate> Existing);
+    // A name that was released before may have left this client behind. Assigned to the live registration, it would
+    // survive the late revocation that still has to end it.
+    private static void AssignIfCertain(
+        RegisteredClientAggregate aggregate,
+        WebhookIntegrationLookupResult integration)
+    {
+        if (aggregate.WebhookIntegration is null && integration.Live.HasValue && !integration.NameWasReleased)
+        {
+            aggregate.AssignTo(integration.Live.Value);
+        }
+    }
+
+    private readonly record struct PreparedRotation(
+        ClientId ClientId,
+        WebhookIntegrationLookupResult Integration,
+        Option<RegisteredClientAggregate> Existing);
 
     private readonly record struct RotationOutcome(RegisteredClientAggregate Aggregate, string ClientSecret)
     {

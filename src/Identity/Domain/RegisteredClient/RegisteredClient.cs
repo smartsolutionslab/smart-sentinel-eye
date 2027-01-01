@@ -92,8 +92,23 @@ public sealed class RegisteredClient : AggregateRoot<RegisteredClientIdentifier>
     /// <see cref="ClientKind.WebhookIntegration"/>. Raises
     /// <see cref="ClientRotatedDomainEvent"/>.
     /// </summary>
-    public void AssignTo(WebhookIntegrationIdentifier webhookIntegration) =>
+    public void AssignTo(WebhookIntegrationIdentifier webhookIntegration)
+    {
+        if (Kind != ClientKind.WebhookIntegration)
+        {
+            throw new InvalidOperationException(
+                $"Only a WebhookIntegration client belongs to a registration; got {Kind}.");
+        }
+
+        // A client handed on would keep the tokens of the registration before valid.
+        if (WebhookIntegration is { } assigned && assigned != webhookIntegration)
+        {
+            throw new InvalidOperationException(
+                $"Client {Id} belongs to registration {assigned} and cannot be handed to {webhookIntegration}.");
+        }
+
         WebhookIntegration = webhookIntegration;
+    }
 
     public void Rotate(IClock clock)
     {
