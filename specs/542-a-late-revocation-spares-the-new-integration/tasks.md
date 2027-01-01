@@ -25,7 +25,7 @@
 - [x] **T003 (refactor, green before and after)** The status lookup returns one record that holds the status. Covering
   tests: `EventIngestionWebhookIntegrationStatusLookupTests` and all `RotateWebhookClient*Tests`. Only the way they
   read or build the answer changes, no expected value.
-- [ ] **T004 (tests, red)** FR-001: value object `WebhookIntegrationIdentifier`, property `WebhookIntegration` on
+- [x] **T004 (tests, red)** FR-001: value object `WebhookIntegrationIdentifier`, property `WebhookIntegration` on
   `RegisteredClient`, and two more fields on the lookup's record.
   - The adapter returns the identifier of the live registration, and whether a revoked one stands beside it.
   - A created client is recorded.

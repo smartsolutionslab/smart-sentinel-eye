@@ -30,6 +30,12 @@ public sealed class RegisteredClient : AggregateRoot<RegisteredClientIdentifier>
 
     public LastRotatedAt? LastRotatedAt { get; private set; }
 
+    /// <summary>
+    /// The registration this webhook client belongs to. Empty on other kinds, and on a client whose registration is not
+    /// known for certain.
+    /// </summary>
+    public WebhookIntegrationIdentifier? WebhookIntegration { get; private set; }
+
     private RegisteredClient() { }
 
     /// <summary>
@@ -86,6 +92,9 @@ public sealed class RegisteredClient : AggregateRoot<RegisteredClientIdentifier>
     /// <see cref="ClientKind.WebhookIntegration"/>. Raises
     /// <see cref="ClientRotatedDomainEvent"/>.
     /// </summary>
+    public void AssignTo(WebhookIntegrationIdentifier webhookIntegration) =>
+        WebhookIntegration = webhookIntegration;
+
     public void Rotate(IClock clock)
     {
         Ensure.That(clock).IsNotNull();

@@ -109,4 +109,36 @@ public class RegisteredClientTests
         Action act = () => client.Rotate(new FakeClock(Created.AddHours(2)));
         act.ShouldThrow<InvalidOperationException>();
     }
+
+    [Fact]
+    public void A_webhook_client_is_assigned_to_one_registration_for_good()
+    {
+        var client = new RegisteredClientBuilder()
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithClock(Created)
+            .Build();
+        var first = WebhookIntegrationIdentifier.From(Guid.CreateVersion7());
+        client.AssignTo(first);
+        client.AssignTo(first);
+
+        Action act = () => client.AssignTo(WebhookIntegrationIdentifier.From(Guid.CreateVersion7()));
+
+        act.ShouldThrow<InvalidOperationException>();
+        client.WebhookIntegration.ShouldBe(first);
+    }
+
+    [Theory]
+    [InlineData("Device")]
+    [InlineData("Kiosk")]
+    public void Only_a_webhook_client_is_assigned_to_a_registration(string kindValue)
+    {
+        var client = new RegisteredClientBuilder()
+            .WithKind(ClientKind.From(kindValue))
+            .WithClock(Created)
+            .Build();
+
+        Action act = () => client.AssignTo(WebhookIntegrationIdentifier.From(Guid.CreateVersion7()));
+
+        act.ShouldThrow<InvalidOperationException>();
+    }
 }

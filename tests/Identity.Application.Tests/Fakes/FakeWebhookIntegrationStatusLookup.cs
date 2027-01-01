@@ -1,5 +1,6 @@
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Application.Tests.Fakes;
 
@@ -28,6 +29,13 @@ public sealed class FakeWebhookIntegrationStatusLookup : IWebhookIntegrationStat
 
     public WebhookIntegrationStatus Status { get; set; } = WebhookIntegrationStatus.Active;
 
+    public Option<WebhookIntegrationIdentifier> Live { get; set; }
+
+    public bool NameWasReleased { get; set; }
+
+    /// <summary>Runs before every answer, with the number of the call, so a test can move the name on between two.</summary>
+    public Action<int>? BeforeAnswer { get; set; }
+
     public List<(FabIdentifier Fab, string IntegrationName)> Calls { get; } = [];
 
     /// <summary>
@@ -47,12 +55,17 @@ public sealed class FakeWebhookIntegrationStatusLookup : IWebhookIntegrationStat
         FabIdentifier fab, string integrationName, CancellationToken cancellationToken)
     {
         Calls.Add((fab, integrationName));
+        BeforeAnswer?.Invoke(Calls.Count);
 
         if (queued.Count > 0)
         {
             lastDequeued = queued.Dequeue();
         }
 
-        return Task.FromResult(new WebhookIntegrationLookupResult(lastDequeued ?? Status));
+        return Task.FromResult(new WebhookIntegrationLookupResult(lastDequeued ?? Status)
+        {
+            Live = Live,
+            NameWasReleased = NameWasReleased,
+        });
     }
 }
