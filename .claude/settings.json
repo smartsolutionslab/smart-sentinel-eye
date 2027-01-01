@@ -5,5 +5,13 @@
   "enabledPlugins": {
     "dotnet@dotnet-agent-skills": true,
     "frontend-design@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "dotnet-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "dotnet/skills"
+      }
+    }
   }
 }
