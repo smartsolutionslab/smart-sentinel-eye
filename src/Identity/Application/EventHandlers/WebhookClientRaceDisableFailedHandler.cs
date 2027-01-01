@@ -14,7 +14,7 @@ public sealed class WebhookClientRaceDisableFailedHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, fabName) = message;
+        var (integrationName, fabName, _) = message;
 
         var fab = ParseFab(fabName, integrationName);
         if (!fab.HasValue)

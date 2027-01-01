@@ -51,13 +51,13 @@
 
 ## Slice 4: a disable acts only on its own registration (needs slices 1 and 3)
 
-- [ ] **T010 (tests, red)** FR-002, FR-003, FR-007, sequence C: `Integration` as an optional field on
+- [x] **T010 (tests, red)** FR-002, FR-003, FR-007, sequence C: `Integration` as an optional field on
   `WebhookClientRaceDisableFailed`.
   - A revocation of an earlier registration leaves the client enabled, in Keycloak and in the row.
   - The same for the retry message of a rotation.
   - The skip is logged with name and fab, and no error is thrown.
   - The retry message that a rotation publishes carries the identifier.
-- [ ] **T011 (tests, green)** FR-006: no identifier in the message, none on the client, or none on either: the client is
+- [x] **T011 (tests, green)** FR-006: no identifier in the message, none on the client, or none on either: the client is
   disabled, for both messages. These pass before and after T012, and must fail when an unknown case is skipped.
 - [ ] **T012 (fix)** `DisableWebhookClientCommand` and its handler, `WebhookClientDisabling`, both event handlers,
   `WebhookClientRaceCompensation`, `Log.cs`.
