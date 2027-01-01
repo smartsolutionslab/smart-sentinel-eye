@@ -93,16 +93,16 @@
 
 ## Checks before the PR
 
-- [ ] **T017** Release build, format, `Architecture.Tests`, `Shared.Contracts.Tests`, and the unit tests of Identity,
+- [x] **T017** Release build, format, `Architecture.Tests`, `Shared.Contracts.Tests`, and the unit tests of Identity,
   EventIngestion, AuditObservability and MigrationRunner. SC-003: the diff of the existing race tests shows no changed
   expected value.
-- [ ] **T018 (phase 5)** On a running stack, written down in `verification.md`:
+- [x] **T018 (phase 5)** On a running stack, written down in `verification.md`:
   - Sequence A with Keycloak paused during the revocation: the new client gets a token, and no message is on the
     dead-letter queue.
   - US2, a token of the old sender: it is refused after the new integration was rotated.
   - `RotateRevokeRaceIntegrationTests` in a loop: no dead letter and no client left enabled.
   - The migration on a database that already holds clients.
-- [ ] **T019 (phase 6)** `/code-review` and `/security-review`. The security review looks at every path that skips a
+- [x] **T019 (phase 6)** `/code-review` and `/security-review`. The security review looks at every path that skips a
   disable. Every finding is fixed or refused in writing.
 - [ ] **T020 (phase 7)** PR to `develop` with the output of the test tasks.
 

@@ -10,27 +10,28 @@ Identity owns the `RegisteredClient` aggregate: the record of a device, kiosk or
 
 ### `RegisteredClient`
 
-- Identifier: `RegisteredClientIdentifier` (Guid v7, minted in `Register`) — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:54`, `src/Identity/Domain/RegisteredClient/RegisteredClientIdentifier.cs:16`.
+- Identifier: `RegisteredClientIdentifier` (Guid v7, minted in `Register`) — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:60`, `src/Identity/Domain/RegisteredClient/RegisteredClientIdentifier.cs:16`.
 - Base type: `AggregateRoot<RegisteredClientIdentifier>` — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:19`.
-- Other state: `ClientId`, `Kind` (`ClientKind`), `Fab`, `Registration`, optional `DisabledAt`, optional `LastRotatedAt` — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:21`.
+- Other state: `ClientId`, `Kind` (`ClientKind`), `Fab`, `Registration`, optional `DisabledAt`, optional `LastRotatedAt`, optional `WebhookIntegration` (the registration a webhook client belongs to; empty when it is not known for certain) — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:21`.
 
 **Lifecycle.** There is no state enum; the aggregate is Registered (`DisabledAt` null) or Disabled (`DisabledAt` set). Two states, so no diagram.
 
 | Transition | Rule | Citation |
 |---|---|---|
-| Register → Registered | `Register` creates the client and raises `ClientRegisteredDomainEvent`. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:60` |
-| Registered → Disabled | `Disable` stamps `DisabledAt` and raises `ClientDisabledDomainEvent`. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:79`, `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:80` |
-| Disabled → Disabled | `Disable` on a disabled client returns without effect or event. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:74` |
-| Registered → Registered (rotated) | `Rotate` stamps `LastRotatedAt` and raises `ClientRotatedDomainEvent`; can repeat. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:102` |
+| Register → Registered | `Register` creates the client and raises `ClientRegisteredDomainEvent`. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:66` |
+| Registered → Disabled | `Disable` stamps `DisabledAt` and raises `ClientDisabledDomainEvent`. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:85`, `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:86` |
+| Disabled → Disabled | `Disable` on a disabled client returns without effect or event. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:80` |
+| Registered → Registered (rotated) | `Rotate` stamps `LastRotatedAt` and raises `ClientRotatedDomainEvent`; can repeat. | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:130` |
 
-No method re-enables a disabled client; the error text says to re-register instead (`src/Identity/Domain/RegisteredClient/RegisteredClient.cs:95`).
+No method re-enables a disabled client; the error text says to re-register instead (`src/Identity/Domain/RegisteredClient/RegisteredClient.cs:123`).
 
 **Invariants**
 
-- `Register` requires non-null client id, kind, fab and clock — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:46`.
-- A disabled client cannot be rotated — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:92`.
-- Only `WebhookIntegration` clients can be rotated — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:97`.
-- `Disable` is idempotent — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:74`.
+- `Register` requires non-null client id, kind, fab and clock — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:52`.
+- A disabled client cannot be rotated — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:120`.
+- Only `WebhookIntegration` clients can be rotated — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:125`.
+- Only `WebhookIntegration` clients belong to a registration, and a client is never handed on to another one — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:101`, `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:108`.
+- `Disable` is idempotent — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:80`.
 - The client's fab is fixed at registration (private setter, no method changes it) — `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:25`.
 
 **Domain events raised:** `ClientRegisteredDomainEvent`, `ClientDisabledDomainEvent`, `ClientRotatedDomainEvent`.
@@ -54,9 +55,9 @@ In-process only (ADR-0040).
 
 | Event | Raised by | When | Citation |
 |---|---|---|---|
-| `ClientRegisteredDomainEvent` | `RegisteredClient.Register` | A client is registered | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:60` |
-| `ClientDisabledDomainEvent` | `RegisteredClient.Disable` | First disable of a client | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:80` |
-| `ClientRotatedDomainEvent` | `RegisteredClient.Rotate` | A webhook-integration client is rotated | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:103` |
+| `ClientRegisteredDomainEvent` | `RegisteredClient.Register` | A client is registered | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:66` |
+| `ClientDisabledDomainEvent` | `RegisteredClient.Disable` | First disable of a client | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:86` |
+| `ClientRotatedDomainEvent` | `RegisteredClient.Rotate` | A webhook-integration client is rotated | `src/Identity/Domain/RegisteredClient/RegisteredClient.cs:131` |
 
 Only `ClientRegisteredDomainEvent` has an in-process handler in Identity's Application layer (`src/Identity/Application/EventHandlers/ClientRegisteredDomainEventHandler.cs:32`); a grep found no handler for the other two.
 
@@ -80,7 +81,7 @@ For orientation (consumers of Identity's events, outside Identity): `src/AuditOb
 
 ## Repositories and services
 
-- `IRegisteredClientRepository` — lookups returning `Option<RegisteredClient>` by identifier, by `ClientId`, and by fab plus `ClientId`; the aggregate version for an identifier; `Add`; `SaveAsync`; and the set of active client ids — `src/Identity/Domain/RegisteredClient/IRegisteredClientRepository.cs:14`, `:17`, `:27`, `:31`, `:34`, `:36`, `:43`.
+- `IRegisteredClientRepository` — lookups returning `Option<RegisteredClient>` by identifier, by `ClientId`, and by fab plus `ClientId`; the aggregate version for an identifier; the highest version a disabled client of a `ClientId` reached; `Add`; `SaveAsync`; and the set of active client ids — `src/Identity/Domain/RegisteredClient/IRegisteredClientRepository.cs:14`, `:17`, `:27`, `:31`, `:35`, `:38`, `:40`, `:47`.
 
 No domain services exist in the Domain layer.
 
