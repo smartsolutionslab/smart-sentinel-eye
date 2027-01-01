@@ -6,6 +6,7 @@ export const registerCameraSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200, 'Name must be 200 characters or fewer'),
   rtspUrl: z
     .string()
+    .trim()
     .min(1, 'RTSP URL is required')
     .max(2048, 'RTSP URL must be 2048 characters or fewer')
     .regex(/^rtsp:\/\//i, 'Must start with rtsp://')
