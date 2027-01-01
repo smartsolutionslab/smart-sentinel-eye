@@ -1529,6 +1529,12 @@ resource api-gateway : DotnetProjectResource
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
   [54] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [55] EnvironmentAnnotation {  }
+      env Cors__AllowedOrigins__0="http://localhost:5173"
+  [56] EnvironmentAnnotation {  }
+      env Cors__AllowedOrigins__1="http://localhost:5174"
+  [57] EnvironmentAnnotation {  }
+      env Cors__AllowedOrigins__2="http://localhost:5175"
 resource api-gateway-rebuilder : ProjectRebuilderResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
   [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/ApiGateway", WorkingDirectoryExplicitlySet=False }
