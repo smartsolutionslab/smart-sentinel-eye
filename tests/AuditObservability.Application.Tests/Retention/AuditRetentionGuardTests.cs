@@ -48,14 +48,14 @@ public class AuditRetentionGuardTests
         using var worker = BuildWorker(retention);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => time.Waits.Count >= 2);
+        await Wait.UntilAsync(() => time.Waits.Count >= 2);
 
         retention.Attempts(RetentionOperation.List).ShouldBe(0);
         time.Waits.Take(2).ShouldBe([Daily, TimeSpan.FromMinutes(5)]);
         logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Warning);
 
         retention.RetentionLock.TakenElsewhere = false;
-        await WaitUntilAsync(() => retention.Dropped.Count >= 1);
+        await Wait.UntilAsync(() => retention.Dropped.Count >= 1);
         await worker.StopAsync(CancellationToken.None);
 
         retention.Dropped.Count.ShouldBe(1);
@@ -129,7 +129,7 @@ public class AuditRetentionGuardTests
         using var worker = BuildWorker(services);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => worker.ExecuteTask!.IsCompleted);
+        await Wait.UntilAsync(() => worker.ExecuteTask!.IsCompleted);
 
         worker.ExecuteTask!.IsCompletedSuccessfully.ShouldBeTrue("there is nothing to come back for");
         inventory.ListingAttempts.ShouldBe(0);
@@ -150,7 +150,7 @@ public class AuditRetentionGuardTests
         using var worker = BuildWorker(services);
 
         await worker.StartAsync(CancellationToken.None);
-        await WaitUntilAsync(() => worker.ExecuteTask!.IsCompleted);
+        await Wait.UntilAsync(() => worker.ExecuteTask!.IsCompleted);
 
         worker.ExecuteTask!.IsCompletedSuccessfully.ShouldBeTrue("there is nothing to come back for");
         inventory.ListingAttempts.ShouldBe(0);
@@ -175,15 +175,6 @@ public class AuditRetentionGuardTests
             .AddScoped(_ => bus)
             .AddScoped<ITransactionalCommit>(_ => new NoopCommit());
         return services;
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var limit = DateTime.UtcNow.AddSeconds(5);
-        while (!condition() && DateTime.UtcNow < limit)
-        {
-            await Task.Delay(10);
-        }
     }
 
     private AuditRetentionHostedService BuildWorker(ScriptedRetention retention)

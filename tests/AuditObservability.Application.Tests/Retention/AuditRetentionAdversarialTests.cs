@@ -14,8 +14,6 @@ public class AuditRetentionAdversarialTests
     private static readonly DateTimeOffset Now =
         DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
 
-    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(5);
-
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(20);
 
     private readonly RecordingJourneyOrigin journeys = new();
@@ -42,7 +40,7 @@ public class AuditRetentionAdversarialTests
         var stopping = Stopping(host);
 
         await host.StartAsync();
-        await WaitUntilAsync(() => retention.Attempts(RetentionOperation.List) >= 3 || stopping.IsCancellationRequested);
+        await Wait.UntilAsync(() => retention.Attempts(RetentionOperation.List) >= 3 || stopping.IsCancellationRequested);
 
         stopping.IsCancellationRequested.ShouldBeFalse("the tick pass needs the same guard as the startup pass");
         retention.Attempts(RetentionOperation.List).ShouldBeGreaterThanOrEqualTo(3);
@@ -72,7 +70,7 @@ public class AuditRetentionAdversarialTests
         var stopping = Stopping(host);
 
         await host.StartAsync();
-        await WaitUntilAsync(() => retention.Dropped.Count >= 1 || stopping.IsCancellationRequested);
+        await Wait.UntilAsync(() => retention.Dropped.Count >= 1 || stopping.IsCancellationRequested);
         var stoppedOnItsOwn = stopping.IsCancellationRequested;
         await host.StopAsync();
 
@@ -99,7 +97,7 @@ public class AuditRetentionAdversarialTests
         var worker = Worker(host);
 
         await host.StartAsync();
-        await WaitUntilAsync(() =>
+        await Wait.UntilAsync(() =>
             retention.Dropped.Count >= 1 || worker.ExecuteTask!.IsCompleted || stopping.IsCancellationRequested);
 
         worker.ExecuteTask!.IsCompleted.ShouldBeFalse("only our own token being cancelled is shutdown, whatever token the exception carries");
@@ -146,7 +144,7 @@ public class AuditRetentionAdversarialTests
         var worker = Worker(host);
 
         await host.StartAsync();
-        await WaitUntilAsync(() => retention.Attempts(RetentionOperation.Archive) >= 1);
+        await Wait.UntilAsync(() => retention.Attempts(RetentionOperation.Archive) >= 1);
         var thrown = await Record.ExceptionAsync(() => host.StopAsync());
 
         thrown.ShouldBeNull();
@@ -171,7 +169,7 @@ public class AuditRetentionAdversarialTests
         var worker = Worker(host);
 
         await host.StartAsync();
-        await WaitUntilAsync(() => retention.Attempts(RetentionOperation.List) >= 1);
+        await Wait.UntilAsync(() => retention.Attempts(RetentionOperation.List) >= 1);
         var thrown = await Record.ExceptionAsync(() => host.StopAsync());
 
         thrown.ShouldBeNull();
@@ -233,7 +231,7 @@ public class AuditRetentionAdversarialTests
         var stopping = Stopping(host);
 
         await host.StartAsync();
-        await WaitUntilAsync(() => retention.Dropped.Count >= 2 || stopping.IsCancellationRequested);
+        await Wait.UntilAsync(() => retention.Dropped.Count >= 2 || stopping.IsCancellationRequested);
 
         stopping.IsCancellationRequested.ShouldBeFalse("resolving a chunk's collaborators sits outside the per-chunk catch");
         retention.Dropped.ShouldBe([older.ChunkIdentifier, newer.ChunkIdentifier]);
@@ -289,15 +287,6 @@ public class AuditRetentionAdversarialTests
         FailureKind.CancellationWithoutToken => new OperationCanceledException(),
         _ => TimeoutWithItsOwnToken(),
     };
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var limit = DateTime.UtcNow + Deadline;
-        while (!condition() && DateTime.UtcNow < limit)
-        {
-            await Task.Delay(10);
-        }
-    }
 
     private static CancellationToken Stopping(IHost host) =>
         host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;

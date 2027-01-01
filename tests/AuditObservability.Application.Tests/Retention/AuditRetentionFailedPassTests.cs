@@ -16,8 +16,6 @@ public class AuditRetentionFailedPassTests
     private static readonly DateTimeOffset Now =
         DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
 
-    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(5);
-
     private readonly FakeAuditChunkArchiver archiver = new();
     private readonly FakeBus bus = new();
     private readonly RecordingJourneyOrigin journeys = new();
@@ -39,7 +37,7 @@ public class AuditRetentionFailedPassTests
         var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
 
         await host.StartAsync();
-        await WaitUntilAsync(() => inventory.Dropped.Count >= 1 || stopping.IsCancellationRequested);
+        await Wait.UntilAsync(() => inventory.Dropped.Count >= 1 || stopping.IsCancellationRequested);
 
         stopping.IsCancellationRequested.ShouldBeFalse();
         inventory.ListingAttempts.ShouldBeGreaterThanOrEqualTo(2);
@@ -66,7 +64,7 @@ public class AuditRetentionFailedPassTests
         var worker = host.Services.GetServices<IHostedService>().OfType<AuditRetentionHostedService>().Single();
 
         await host.StartAsync();
-        await WaitUntilAsync(() => inventory.Dropped.Count >= 1 || worker.ExecuteTask!.IsCompleted);
+        await Wait.UntilAsync(() => inventory.Dropped.Count >= 1 || worker.ExecuteTask!.IsCompleted);
 
         worker.ExecuteTask!.IsCompleted.ShouldBeFalse();
         inventory.ListingAttempts.ShouldBeGreaterThanOrEqualTo(2);
@@ -102,7 +100,7 @@ public class AuditRetentionFailedPassTests
         var worker = host.Services.GetServices<IHostedService>().OfType<AuditRetentionHostedService>().Single();
 
         await host.StartAsync();
-        await WaitUntilAsync(() => inventory.ListingAttempts >= 1);
+        await Wait.UntilAsync(() => inventory.ListingAttempts >= 1);
 
         var thrown = await Record.ExceptionAsync(() => host.StopAsync());
 
@@ -125,15 +123,6 @@ public class AuditRetentionFailedPassTests
 
         journeys.Failure.ShouldBeSameAs(cancelled);
         inventory.Dropped.ShouldBeEmpty();
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var limit = DateTime.UtcNow + Deadline;
-        while (!condition() && DateTime.UtcNow < limit)
-        {
-            await Task.Delay(10);
-        }
     }
 
     private ServiceCollection Collaborators(FakeAuditChunkInventory inventory)
