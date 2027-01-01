@@ -104,7 +104,7 @@ public sealed class WebhookIntegration : AggregateRoot<WebhookIntegrationIdentif
         }
 
         RevokedAt = RevokedAt.From(clock.UtcNow);
-        Raise(new WebhookIntegrationRevokedDomainEvent(Name, Fab, RevokedAt.Value, revokedBy));
+        Raise(new WebhookIntegrationRevokedDomainEvent(Id, Name, Fab, RevokedAt.Value, revokedBy));
     }
 
     /// <summary>

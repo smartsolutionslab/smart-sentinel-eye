@@ -1,7 +1,7 @@
 # Tasks 542: A late revocation ends the integration it was meant for, and no other
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Issue**: #3816 (feature-level, no per-task issues) ·
-**Status**: draft
+**Status**: approved by the owner on 2027-01-01
 
 **Rules for every task**
 - The test task comes first, and its output is kept verbatim: failing for new behaviour, passing for a refactor
@@ -13,7 +13,7 @@
 
 ## Slice 1: the revocation names the registration it ends (US1, US2)
 
-- [ ] **T001 (tests, red)** FR-002: `Integration` as an optional last field on `WebhookIntegrationRevokedV1`.
+- [x] **T001 (tests, red)** FR-002: `Integration` as an optional last field on `WebhookIntegrationRevokedV1`.
   `EventIngestion.Application.Tests`: revoking publishes the identifier of the revoked registration.
   `Shared.Contracts.Tests`: a message without the field is still read, and the field is then empty (green at once; it
   guards the update).
