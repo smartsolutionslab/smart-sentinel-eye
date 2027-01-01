@@ -5,8 +5,8 @@ using SmartSentinelEye.Identity.Application.Commands.Handlers;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
-using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
 namespace SmartSentinelEye.Identity.Application.Tests.Commands;
 
@@ -68,12 +68,13 @@ public class ClientRegistrationOrderCharacterisationTests
 
         public void SeedClient(string clientId, ClientKind kind, string fab) =>
             Repository.Seed(
-                RegisteredClientAggregate.Register(
-                    ClientId.From(clientId),
-                    kind,
-                    FabIdentifier.From(fab),
-                    Operator,
-                    new FakeClock(Now)));
+                new RegisteredClientBuilder()
+                    .WithClientId(clientId)
+                    .WithKind(kind)
+                    .WithFab(fab)
+                    .WithRegisteredBy(Operator)
+                    .WithClock(Now)
+                    .Build());
     }
 
     private static EnrollKioskCommand Enrol(string name) => new(name, Munich, Operator);

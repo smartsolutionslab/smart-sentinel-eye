@@ -7,6 +7,7 @@ using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -207,12 +208,12 @@ public class RotateWebhookClientCancellationTests
     public async Task A_bound_that_expires_during_the_rotate_recheck_leaves_the_live_client_enabled()
     {
         InMemoryRegisteredClientRepository repository = new();
-        var client = RegisteredClient.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("munich")
+            .WithClock(Now)
+            .Build();
         repository.Seed(client, version: 3);
         FakeKeycloakAdminClient keycloak = new();
         await keycloak.CreateClientAsync(
@@ -258,12 +259,12 @@ public class RotateWebhookClientCancellationTests
 
     private static async Task SeedExistingClientAsync(Harness harness)
     {
-        var client = RegisteredClient.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("munich")
+            .WithClock(Now)
+            .Build();
         harness.Inner.Seed(client, version: 3);
         await harness.InnerKeycloak.CreateClientAsync(
             new KeycloakClientRepresentation(

@@ -9,10 +9,10 @@ using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
-using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
 namespace SmartSentinelEye.Identity.Application.Tests.Commands;
 
@@ -108,12 +108,13 @@ public class RotateWebhookClientOrderCharacterisationTests
 
         public async Task SeedRotatableClientAsync(int version)
         {
-            var client = RegisteredClientAggregate.Register(
-                ClientId.From("webhook-qa"),
-                ClientKind.WebhookIntegration,
-                Munich,
-                Operator,
-                new FakeClock(Now));
+            var client = new RegisteredClientBuilder()
+                .WithClientId("webhook-qa")
+                .WithKind(ClientKind.WebhookIntegration)
+                .WithFab(Munich)
+                .WithRegisteredBy(Operator)
+                .WithClock(Now)
+                .Build();
             Repository.Seed(client, version);
             await InnerKeycloak.CreateClientAsync(
                 new KeycloakClientRepresentation(
