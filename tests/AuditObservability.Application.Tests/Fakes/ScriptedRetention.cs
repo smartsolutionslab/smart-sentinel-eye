@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.CQRS;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
 
@@ -164,7 +165,9 @@ public sealed class ScriptedRetention(IEnumerable<AuditChunk> seed)
 
     private sealed class Archiver(ScriptedRetention owner, RetentionScope scope) : IAuditChunkArchiver
     {
-        public async Task<ChunkArchiveResult> ArchiveChunkAsync(AuditChunk chunk, CancellationToken cancellationToken)
+        public async Task<Option<ChunkArchiveResult>> ArchiveChunkAsync(
+            AuditChunk chunk,
+            CancellationToken cancellationToken)
         {
             await owner.EnterAsync(RetentionOperation.Archive, chunk.ChunkIdentifier, scope, cancellationToken);
 
@@ -175,7 +178,8 @@ public sealed class ScriptedRetention(IEnumerable<AuditChunk> seed)
             }
 
             owner.Complete(RetentionOperation.Archive, chunk.ChunkIdentifier, scope);
-            return new ChunkArchiveResult($"chunk-{chunk.ChunkIdentifier:N}", "md5", 42, alreadyArchived);
+            return Option<ChunkArchiveResult>.Some(
+                new ChunkArchiveResult($"chunk-{chunk.ChunkIdentifier:N}", "md5", 42, alreadyArchived));
         }
     }
 

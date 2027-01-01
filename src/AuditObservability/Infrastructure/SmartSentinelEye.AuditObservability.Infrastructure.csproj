@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Application\SmartSentinelEye.AuditObservability.Application.csproj" />
     <ProjectReference Include="..\Domain\SmartSentinelEye.AuditObservability.Domain.csproj" />
     <ProjectReference Include="..\..\ServiceDefaults\SmartSentinelEye.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\Shared.ArchiveStore\SmartSentinelEye.Shared.ArchiveStore.csproj" />
     <ProjectReference Include="..\..\Shared.Kernel\SmartSentinelEye.Shared.Kernel.csproj" />
     <ProjectReference Include="..\..\Shared.CQRS\SmartSentinelEye.Shared.CQRS.csproj" />
     <ProjectReference Include="..\..\Shared.Contracts\SmartSentinelEye.Shared.Contracts.csproj" />

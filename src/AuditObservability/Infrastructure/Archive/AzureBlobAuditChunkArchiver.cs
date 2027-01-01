@@ -80,6 +80,11 @@ public sealed class AzureBlobAuditChunkArchiver(
             AlreadyArchived: false);
     }
 
+    async Task<Option<ChunkArchiveResult>> IAuditChunkArchiver.ArchiveChunkAsync(
+        AuditChunk chunk,
+        CancellationToken cancellationToken) =>
+        Option<ChunkArchiveResult>.Some(await ArchiveChunkAsync(chunk, cancellationToken));
+
     private async Task<(byte[] Md5, int RowCount)> WriteChunkAsync(
         AuditChunk chunk,
         HashingBlockSink sink,

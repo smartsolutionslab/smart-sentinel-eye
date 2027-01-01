@@ -172,7 +172,7 @@ public sealed class AuditRetentionHostedService(
 
         try
         {
-            var result = await deps.Archiver.ArchiveChunkAsync(chunk, cancellationToken);
+            var result = (await deps.Archiver.ArchiveChunkAsync(chunk, cancellationToken)).Value;
 
             var alreadyAnnounced = announcedChunks.TryGetValue(chunk.ChunkIdentifier, out var announcedMd5)
                 && announcedMd5 == result.ContentMd5;
