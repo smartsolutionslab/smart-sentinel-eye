@@ -11,7 +11,7 @@ paths:
   bearer and routes through the gateway (ADR-0106). SignalR and WebRTC stay direct.
 - **The access-token getter is registered during render**, never in a `useEffect`, which races
   the first query into a 401 (ADR-0080).
-- **OIDC clients request `openid` alone.** The `sse.*` scopes are default client scopes, and
+- **OIDC clients request `openid` alone**; only `kiosk-wall` adds `offline_access` (ADR-0181). The `sse.*` scopes are default client scopes, and
   asking for one the client does not hold fails the whole sign-in.
 - **A composite in `apps/shared` does not assume a Redux store** (ADR-0169).
 - **UI**: Radix primitives, Tailwind with design tokens, React Hook Form + Zod (ADR-0077,
