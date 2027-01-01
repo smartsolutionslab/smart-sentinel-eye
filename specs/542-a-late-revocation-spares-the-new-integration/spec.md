@@ -1,6 +1,6 @@
 # Spec 542: A late revocation ends the integration it was meant for, and no other
 
-**Status**: draft
+**Status**: approved by the owner on 2027-01-01
 **Issue**: #3816
 **Lane**: supervised. **Phase 4a colour**: red (new behaviour).
 **Governing decisions**: constitution §II (value objects); ADR-0160 (a revoked client's tokens are refused), ADR-0113
@@ -95,11 +95,8 @@ Scenario: nobody recorded whose client it is
   failed during a rotation.
 - **FR-004** A rotation that finds an active client of an earlier registration ends that client and creates a new one.
   It never hands the earlier client on.
-  [NEEDS CLARIFICATION: end the old client within the rotation (recommended), or refuse the rotation until the
-  revocation has been carried out?]
 - **FR-005** A rotation whose integration was revoked meanwhile disables its client, even if the name is live again.
 - **FR-006** A client or a message without a recorded registration is treated as the revoked one and disabled.
-  [NEEDS CLARIFICATION: confirm this (recommended), or leave such a client enabled?]
 - **FR-007** A revocation that is skipped because of FR-002 is logged with the name and the fab.
 - **FR-008** Times are not used to decide which registration a client belongs to. A rotation that started before a
   revocation can save after it.
@@ -110,6 +107,13 @@ Scenario: nobody recorded whose client it is
 - **SC-002** One test on the real stack, with a real Keycloak, revokes, registers again, rotates and delivers the old
   revocation again. The new client still gets a token.
 - **SC-003** The existing tests for a revocation racing a rotation pass without a changed assertion.
+
+## Clarifications
+
+- 2027-01-01, owner: a rotation ends a client left over from an earlier registration itself. It is not refused until
+  the revocation has been carried out, because a lost revocation would then block the name for good.
+- 2027-01-01, owner: a client without a recorded registration is still disabled by a revocation of its name. Leaving it
+  enabled could keep a revoked client alive.
 
 ## Assumptions
 
