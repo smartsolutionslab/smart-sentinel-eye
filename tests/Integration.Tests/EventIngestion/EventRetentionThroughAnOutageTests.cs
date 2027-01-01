@@ -12,19 +12,13 @@ public sealed class EventRetentionThroughAnOutageTests(AspireFixture aspire, ITe
     private const string Service = "event-ingestion";
     private const string Store = "object-store";
 
-    // "Terminated" has no KnownResourceStates constant.
-    private static readonly string[] StoppedStates =
-    [
-        KnownResourceStates.Finished,
-        KnownResourceStates.Exited,
-        "Terminated",
-    ];
-
     // Something in front of a stopped store may still accept connections. The client then waits its
     // two minutes, three times.
     private static readonly TimeSpan SilenceUntilReported = TimeSpan.FromMinutes(8);
 
     private readonly string fab = $"t3799{Guid.NewGuid():N}"[..14];
+
+    private readonly ResourceSwitch resources = new(aspire, output);
 
     private LogCapture log = null!;
 
@@ -75,7 +69,7 @@ public sealed class EventRetentionThroughAnOutageTests(AspireFixture aspire, ITe
         }
         finally
         {
-            await StartAsync(Store);
+            await resources.StartAsync(Store);
         }
 
         await RestartServiceAsync();
@@ -105,7 +99,7 @@ public sealed class EventRetentionThroughAnOutageTests(AspireFixture aspire, ITe
 
         await RestartServiceAsync();
         await WaitForAsync(IsRunWaitingAsync, "no retention run reached the month");
-        await StopAsync(Store);
+        await resources.StopAsync(Store);
         output.WriteLine("the store stopped while a run was waiting for the month");
         await held.RollbackAsync();
     }
@@ -201,40 +195,11 @@ public sealed class EventRetentionThroughAnOutageTests(AspireFixture aspire, ITe
     {
         try
         {
-            await StopAsync(Service);
+            await resources.StopAsync(Service);
         }
         finally
         {
-            await StartAsync(Service);
+            await resources.StartAsync(Service);
         }
-    }
-
-    private async Task StopAsync(string resource)
-    {
-        await CommandAsync(resource, KnownResourceCommands.StopCommand);
-        await aspire.App.ResourceNotifications
-            .WaitForResourceAsync(
-                resource,
-                found => found.Snapshot.State?.Text is { } state
-                    && StoppedStates.Contains(state, StringComparer.OrdinalIgnoreCase),
-                CancellationToken.None)
-            .WaitAsync(TimeSpan.FromMinutes(1));
-    }
-
-    private async Task StartAsync(string resource)
-    {
-        await CommandAsync(resource, KnownResourceCommands.StartCommand);
-
-        // On its way up a resource passes through an unavailable state, at which the default gives up.
-        await aspire.App.ResourceNotifications
-            .WaitForResourceHealthyAsync(resource, WaitBehavior.WaitOnResourceUnavailable, CancellationToken.None)
-            .WaitAsync(TimeSpan.FromMinutes(2));
-    }
-
-    private async Task CommandAsync(string resource, string command)
-    {
-        var commands = aspire.App.Services.GetRequiredService<ResourceCommandService>();
-        var result = await commands.ExecuteCommandAsync(resource, command, CancellationToken.None);
-        output.WriteLine($"{DateTimeOffset.UtcNow:O} {command} {resource}: success={result.Success} {result.Message}");
     }
 }
