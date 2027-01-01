@@ -1,5 +1,6 @@
 using JasperFx;
 using JasperFx.CodeGeneration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Identity.Application.EventHandlers;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
@@ -80,6 +81,13 @@ public sealed class WebhookIntegrationRevokedFailurePolicy : IHandlerPolicy
 
         foreach (var chain in selected)
         {
+            // ADR-0215
+            chain.OnException<DbUpdateConcurrencyException>()
+                .RetryWithCooldown(
+                    TimeSpan.FromMilliseconds(100),
+                    TimeSpan.FromMilliseconds(500),
+                    TimeSpan.FromSeconds(2));
+
             chain.OnException<WebhookClientDisableFailedException>()
                 .ScheduleRetry(ladder)
                 .Then.MoveToErrorQueue()
