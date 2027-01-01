@@ -56,6 +56,29 @@ public class EventPartitionRolloverDdlTests
         ddl[0].ShouldEndWith("FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00');");
     }
 
+    /// <summary>Thailand counts years from 543 BC; the Umm al-Qura calendar of Saudi Arabia also has other months.</summary>
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("ar-SA")]
+    public void The_name_of_a_month_does_not_depend_on_the_servers_culture(string culture)
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+
+            var ddl = EventPartitionRollover.BuildMonthlyPartitionDdl(
+                "events_munich", new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
+
+            ddl[0].ShouldContain("\"events_munich_202612\"");
+            ddl[1].ShouldContain("\"events_munich_202701\"");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
+
     [Fact]
     public void Quotes_a_kebab_style_fab_partition()
     {

@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
-
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.Shared.Kernel;
@@ -55,6 +56,30 @@ public class CatalogFabStorageReadinessTests
 
         (await readiness.IsReadyAsync(Berlin, CancellationToken.None)).ShouldBeTrue();
         reads.Count.ShouldBeGreaterThan(afterFirstMiss);
+    }
+
+    [Theory]
+    [InlineData("th-TH")]
+    [InlineData("ar-SA")]
+    public void Asks_for_the_same_month_under_every_server_culture(string culture)
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            using EventIngestionDbContext context = new(new DbContextOptionsBuilder<EventIngestionDbContext>()
+                .UseNpgsql("Host=not-connected;Database=none;Username=none;Password=none")
+                .Options);
+
+            using var command = CatalogFabStorageReadiness.CreateProvisionedFabsCommand(
+                context, new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
+
+            command.Parameters["monthSuffix"].Value.ShouldBe("_202612");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     /// <summary>

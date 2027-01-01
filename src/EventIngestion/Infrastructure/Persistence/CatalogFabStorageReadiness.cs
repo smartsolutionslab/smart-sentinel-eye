@@ -147,7 +147,7 @@ public sealed class CatalogFabStorageReadiness : IFabStorageReadiness, IDisposab
         }
     }
 
-    private static DbCommand CreateProvisionedFabsCommand(EventIngestionDbContext context, DateTimeOffset now)
+    internal static DbCommand CreateProvisionedFabsCommand(EventIngestionDbContext context, DateTimeOffset now)
     {
         // Grandchildren, not children. A fab partition with no monthly range
         // child beneath it accepts nothing — the insert still raises 23514 — so
