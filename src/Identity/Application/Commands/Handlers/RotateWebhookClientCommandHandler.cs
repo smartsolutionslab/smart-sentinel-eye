@@ -389,6 +389,7 @@ public sealed class RotateWebhookClientCommandHandler(
     {
         (var integrationName, var fab, var rotatedBy, _) = command;
 
+        var released = await clients.FindReleasedVersionAsync(fab, clientId, cancellationToken);
         var secret = await CallKeycloakAsync(clientId, async () =>
             (await keycloak.CreateClientAsync(
                 RuntimeKeycloakClient.ForWebhook(clientId, integrationName, fab, integration.Live),
@@ -402,6 +403,11 @@ public sealed class RotateWebhookClientCommandHandler(
         var aggregate = RegisteredClientAggregate.Register(
             clientId, ClientKind.WebhookIntegration,
             fab, rotatedBy, clock);
+        if (released.HasValue)
+        {
+            aggregate.ContinueAfter(released.Value);
+        }
+
         if (integration.Live.HasValue)
         {
             aggregate.AssignTo(integration.Live.Value);

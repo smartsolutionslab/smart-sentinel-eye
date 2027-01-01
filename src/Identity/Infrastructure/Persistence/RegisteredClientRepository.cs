@@ -72,6 +72,22 @@ public sealed class RegisteredClientRepository(
             : Option<RegisteredClientAggregate>.Some(found);
     }
 
+    public async Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken)
+    {
+        Ensure.That(fab).IsNotNull();
+        Ensure.That(clientId).IsNotNull();
+        var versions = await dbContext.RegisteredClients
+            .Where(client => client.ClientId == clientId)
+            .Where(client => client.Fab == fab)
+            .Where(client => client.DisabledAt != null)
+            .Select(client => client.Version)
+            .ToListAsync(cancellationToken);
+        return versions.Count == 0
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(versions.MaxBy(version => version.Value)!);
+    }
+
     public void Add(RegisteredClientAggregate client)
     {
         Ensure.That(client).IsNotNull();
