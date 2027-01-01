@@ -133,11 +133,12 @@ public sealed class RotateWebhookClientCommandHandler(
 
     private WebhookClientRaceCheck RaceCheckFor(RotateWebhookClientCommand command, PreparedRotation prepared)
     {
-        var (clientId, _, existing) = prepared;
+        var (clientId, integration, existing) = prepared;
         return new(
             clientId,
             command.Fab,
             command.IntegrationName,
+            integration.Live,
             !existing.HasValue,
             RaceLoggingFor(existing.HasValue));
     }
