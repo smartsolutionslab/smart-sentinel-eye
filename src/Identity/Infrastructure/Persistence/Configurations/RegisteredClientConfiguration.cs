@@ -25,7 +25,6 @@ public sealed class RegisteredClientConfiguration : IEntityTypeConfiguration<Reg
         ConfigureIndexes(builder);
 
         builder.Ignore(client => client.PendingEvents);
-        builder.Ignore(client => client.WebhookIntegration);
     }
 
     private static void ConfigureColumns(EntityTypeBuilder<RegisteredClientAggregate> builder)
@@ -55,6 +54,10 @@ public sealed class RegisteredClientConfiguration : IEntityTypeConfiguration<Reg
             .HasMaxLength(FabIdentifier.MaximumLength)
             .HasConversion(fab => fab.Value, value => FabIdentifier.From(value))
             .IsRequired();
+
+        builder.Property(client => client.WebhookIntegration)
+            .HasColumnName("webhook_integration_id")
+            .HasConversion(integration => integration!.Value.Value, value => WebhookIntegrationIdentifier.From(value));
     }
 
     private static void ConfigureRegistration(EntityTypeBuilder<RegisteredClientAggregate> builder)
