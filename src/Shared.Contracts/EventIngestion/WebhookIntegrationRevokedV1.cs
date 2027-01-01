@@ -7,7 +7,12 @@ namespace SmartSentinelEye.Shared.Contracts.EventIngestion;
 /// a kiosk or a device, so the revoked integration can mint no further
 /// token on any path that trusts one.
 /// </summary>
+/// <param name="Integration">
+/// Which registration of the name was revoked. A revoked name can be registered again, so the name alone does not say.
+/// Empty on a message published before the field existed.
+/// </param>
 public sealed record WebhookIntegrationRevokedV1(
     string IntegrationName,
     DateTimeOffset RevokedAt,
-    EventMetadata Metadata) : IIntegrationEvent;
+    EventMetadata Metadata,
+    Guid? Integration = null) : IIntegrationEvent;

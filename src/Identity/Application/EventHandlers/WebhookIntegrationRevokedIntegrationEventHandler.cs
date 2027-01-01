@@ -27,7 +27,7 @@ public sealed class WebhookIntegrationRevokedIntegrationEventHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, _, metadata) = message;
+        var (integrationName, _, metadata, _) = message;
 
         var fab = ParseFab(metadata, integrationName);
         if (!fab.HasValue)

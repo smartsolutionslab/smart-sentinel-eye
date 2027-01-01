@@ -40,4 +40,26 @@ public class WebhookIntegrationRevokedV1Tests
         var json = JsonSerializer.Serialize(original);
         JsonSerializer.Deserialize<WebhookIntegrationRevokedV1>(json).ShouldBe(original);
     }
+
+    [Fact]
+    public void JSON_round_trip_preserves_the_registration()
+    {
+        WebhookIntegrationRevokedV1 original = new(
+            "w", Moment, Metadata: TestMetadata, Integration: Guid.Parse("00000000-0000-0000-0000-0000000000bb"));
+        var json = JsonSerializer.Serialize(original);
+        JsonSerializer.Deserialize<WebhookIntegrationRevokedV1>(json).ShouldBe(original);
+    }
+
+    [Fact]
+    public void A_message_from_before_the_registration_was_named_is_still_read()
+    {
+        const string json = """
+            {"IntegrationName":"w","RevokedAt":"2026-05-29T08:14:33+00:00","Metadata":{"EventIdentifier":"00000000-0000-0000-0000-0000000000aa","OccurredAt":"2026-05-29T08:00:00+00:00","Fab":"munich","Actor":null}}
+            """;
+
+        var message = JsonSerializer.Deserialize<WebhookIntegrationRevokedV1>(json).ShouldNotBeNull();
+
+        message.IntegrationName.ShouldBe("w");
+        message.Integration.ShouldBeNull();
+    }
 }
