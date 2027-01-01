@@ -41,6 +41,28 @@ public class AuditRetentionOutageTests
     }
 
     [Fact]
+    public async Task A_chunk_that_failed_is_tried_again_within_minutes_and_the_others_go_on()
+    {
+        var failing = StaleChunk(150);
+        var failures = 0;
+        ScriptedRetention retention = new([failing, StaleChunk()])
+        {
+            Script = (call, _) => call.Operation == RetentionOperation.Archive && failures++ == 0
+                ? throw new InvalidOperationException("access denied")
+                : Task.CompletedTask,
+        };
+        using var worker = BuildWorker(retention, Daily);
+
+        await worker.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => time.Waits.Count >= 3);
+        await worker.StopAsync(CancellationToken.None);
+
+        time.Waits.ShouldBe([Daily, TimeSpan.FromMinutes(5), Daily]);
+        retention.Dropped[^1].ShouldBe(failing.ChunkIdentifier);
+        retention.Dropped.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_failed_pass_never_waits_longer_than_the_configured_tick()
     {
         var tick = TimeSpan.FromSeconds(3);
