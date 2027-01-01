@@ -390,6 +390,26 @@ describe('OverlayGeometryFields (FR-001–FR-012, FR-017)', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it('Shows the live position, not a refused one, while the label is dragged along that axis', () => {
+    const value = buildLabel({ normalizedX: 0.1, normalizedY: 0.1 });
+    const size = { width: value.normalizedWidth, height: value.normalizedHeight };
+    const fields = (preview: { x: number; y: number } | null) => (
+      <OverlayGeometryFields
+        value={value}
+        preview={preview === null ? null : { ...preview, ...size }}
+        onCommit={vi.fn()}
+        refused={{ normalizedX: '150' }}
+        onRefusedChange={vi.fn()}
+      />
+    );
+    const { rerender } = render(fields({ x: 0.25, y: 0.1 }));
+    expect(screen.getByLabelText('Left')).toHaveValue('25');
+    expect(screen.getByTestId('overlay-geometry-error-normalizedX')).toBeEmptyDOMElement();
+
+    rerender(fields({ x: 0.1, y: 0.4 }));
+    expect(screen.getByLabelText('Left')).toHaveValue('150');
+  });
+
   it('Escape discards a refused draft, restores the last committed value, and clears the message (FR-004, FR-011)', () => {
     const onCommit = vi.fn();
     render(<OverlayGeometryFields value={buildLabel({ normalizedX: 0.25 })} preview={null} onCommit={onCommit} />);

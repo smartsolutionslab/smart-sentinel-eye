@@ -152,6 +152,12 @@ export function OverlayGeometryFields({ value, preview, onCommit, ...refusal }: 
   const [drafts, setDrafts] = useState<Partial<Record<OverlayGeometryField, string>>>({});
   const [refused, setRefused] = useRefusedDrafts(refusal);
 
+  /** The refused text, unless a gesture is giving the field another value right now. */
+  function standingRefusal(spec: FieldSpec): string | undefined {
+    const moving = preview !== null && preview[spec.previewKey] !== value[spec.field];
+    return moving ? undefined : refused[spec.field];
+  }
+
   // plan.md §2/§3c: `draft ?? preview ?? value` (FR-004/FR-013). An in-flight
   // draft — what the operator is mid-typing — outranks a live drag/resize;
   // in practice the two never overlap (a mouse gesture and a keystroke
@@ -161,7 +167,7 @@ export function OverlayGeometryFields({ value, preview, onCommit, ...refusal }: 
   // `commit`, below), so a real controlled parent's next render — a fresh
   // `value` — becomes visible again instead of being shadowed forever.
   function displayValue(spec: FieldSpec): string {
-    const draft = drafts[spec.field] ?? refused[spec.field];
+    const draft = drafts[spec.field] ?? standingRefusal(spec);
     if (draft !== undefined) return draft;
     if (preview !== null) return toPercentText(preview[spec.previewKey]);
     return toPercentText(value[spec.field]);
@@ -232,7 +238,7 @@ export function OverlayGeometryFields({ value, preview, onCommit, ...refusal }: 
           {FIELD_SPECS.map((spec) => {
             const inputId = `${instanceId}-${spec.field}`;
             const errorId = `${instanceId}-${spec.field}-error`;
-            const refusedText = drafts[spec.field] === undefined ? refused[spec.field] : undefined;
+            const refusedText = drafts[spec.field] === undefined ? standingRefusal(spec) : undefined;
             const refusal = refusedText === undefined ? null : refusalOf(spec, refusedText);
             const error = refusal ?? committedValueError(spec) ?? undefined;
             return (

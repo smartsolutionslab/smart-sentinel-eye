@@ -167,4 +167,31 @@ describe('OverlayDraftForm refused fields', () => {
 
     expect(editDraftMock).toHaveBeenCalledTimes(1);
   });
+
+  it('Lets a label that was moved after a refused position be saved where it is', async () => {
+    const user = userEvent.setup();
+    renderForm([text()]);
+
+    await type(user, 'Left', '150');
+    await user.click(screen.getByRole('application', { name: 'T1' }));
+    await user.keyboard('{ArrowRight}');
+
+    expect(field('Left').value).not.toBe('150');
+    expect(field('Left')).not.toHaveAttribute('aria-invalid');
+    await user.click(save());
+    expect(editDraftMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('Keeps a refused position while the label moves along the other axis only', async () => {
+    const user = userEvent.setup();
+    renderForm([text()]);
+
+    await type(user, 'Left', '150');
+    await user.click(screen.getByRole('application', { name: 'T1' }));
+    await user.keyboard('{ArrowDown}');
+    await user.click(save());
+
+    expect(field('Left').value).toBe('150');
+    expect(editDraftMock).not.toHaveBeenCalled();
+  });
 });

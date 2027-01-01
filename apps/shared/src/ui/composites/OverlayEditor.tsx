@@ -11,6 +11,7 @@ import { PlaceholderPreviewPanel } from './PlaceholderPreviewPanel';
 import { OverlayColorFields } from './OverlayColorFields';
 import { OverlayGeometryFields } from './OverlayGeometryFields';
 import type { OverlayGeometryField } from './OverlayGeometryFields';
+import { useChangeDroppingRefusals, useRefusedDrafts } from './useRefusedDrafts';
 import type { RefusedDrafts, RefusedDraftsProps } from './useRefusedDrafts';
 import { canvasBackgroundStyle, FOCUS_RING_STYLE } from './overlayEditor/canvasStyle';
 import { LabelFields } from './overlayEditor/LabelFields';
@@ -160,7 +161,10 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
   // required prop (Decision 4). `commit` replaces every direct `onChange`
   // call in this editor and its units; the payload each site builds is unchanged, byte for byte
   // (FR-015) — only the bookkeeping around the emission is new.
-  const { commit, endRun, undo, redo, canUndo, canRedo } = useOverlayEditHistory(value, onChange);
+  const refusals = useRefusedDrafts({ refused, onRefusedChange });
+  const [refusedDrafts, setRefused] = refusals;
+  const change = useChangeDroppingRefusals(value, onChange, refusals);
+  const { commit, endRun, undo, redo, canUndo, canRedo } = useOverlayEditHistory(value, change);
 
   const emitNormalized = useEmitNormalized(value, commit);
 
@@ -359,16 +363,16 @@ export function OverlayEditor<T extends OverlayEditorValue = OverlayEditorValue>
         value={value}
         preview={preview}
         onCommit={handleGeometryCommit}
-        refused={refused}
-        onRefusedChange={onRefusedChange}
+        refused={refusedDrafts}
+        onRefusedChange={setRefused}
       />
       <OverlayColorFields
         value={value}
         onCommit={handleColorCommit}
         onOpacityChange={(color) => commit({ ...value, color }, { run: 'opacity' })}
         onOpacityEnd={() => endRun('opacity')}
-        refused={refused}
-        onRefusedChange={onRefusedChange}
+        refused={refusedDrafts}
+        onRefusedChange={setRefused}
         readOnly={readOnly}
       />
       {label !== undefined && (
