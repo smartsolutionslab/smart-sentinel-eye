@@ -2,11 +2,16 @@
 
 Spec 009 introduces the **AuditObservability** bounded context:
 a bus-fed audit trail of every `*V1` integration event with hot
-search in a TimescaleDB hypertable and a daily Azure Blob
-Storage cold archive past the 90-day retention boundary (ADR-0155
-replaced the original MinIO archiver after its registry access
-broke — #2265, #2266, #2267). This runbook is the operational
-reference for the on-call rotation.
+search in a TimescaleDB hypertable and a daily cold archive in an
+S3 store past the 90-day retention boundary (ADR-0213). This
+runbook is the operational reference for the on-call rotation.
+
+The same store holds the archive of events. Setting it up, the
+accounts and the connection string `audit-archive` are described in
+[the runbook for events](event-ingestion.md#set-up-the-store).
+Without that setting nothing is archived or dropped, and the
+database keeps growing. The log says so once per start: `No audit
+archive is configured`. Audit rows are recorded either way.
 
 ## Where data lives
 
@@ -17,10 +22,16 @@ reference for the on-call rotation.
   `occurred_at` with a 1-month chunk interval. Native
   TimescaleDB column compression kicks in for chunks older
   than 30 days.
-- **Cold tier (older than 90 days)**: Azure Blob Storage container
-  `audit-archive` (Aspire resource name `storage`; Azurite emulator
-  in dev/CI). One gzipped-NDJSON blob per Timescale chunk at
-  `fab=<fabId-or-_unscoped>/year=YYYY/month=MM/chunk-<chunkId>.ndjson.gz`.
+- **Cold tier (older than 90 days)**: bucket `audit-archive` in the
+  S3 store (Aspire resource name `object-store`). Two objects per
+  Timescale chunk, both below `fab=_unscoped/year=YYYY/month=MM/`:
+  - `chunk-<chunkId>.ndjson.gz`, the rows as gzipped NDJSON;
+  - `chunk-<chunkId>.complete.json`, written last. It holds the number
+    of rows (under the name `events`), and the length, the MD5 and the
+    ETag of the first. A chunk counts as archived only with both.
+  - One chunk holds the rows of all fabs, so an account that can read
+    the bucket reads the audit trail of every fab.
+  - After the drop the store holds the only copy. Back it up.
 - **Retention note on camera URLs (ADR-0184)**: chunks archived before the
   first applied run of the URL redaction step (the dry run rewrites nothing), and dead-lettered
   `CameraRegisteredV1` / `CameraAddressChangedV1` / `CameraRetiredV1` bodies,
@@ -179,53 +190,102 @@ For a unit-style trigger from code (debugging only), the
 `AuditRetentionHostedService.RunOnceAsync(CancellationToken)`
 method is `public` and safe to call from a hook.
 
-## Read an archived NDJSON blob
+## Read an archived chunk
 
-The Azure CLI isn't bundled with the stack. Install it, or run it via
-Docker from `mcr.microsoft.com/azure-cli`.
+Use the account `reader` and the file `reader.curl` from
+[the runbook for events](event-ingestion.md#give-the-service-access-to-the-store),
+and delete the downloaded file afterwards. Write `=` in a name as
+`%3D`: `curl` otherwise signs another name than the store sees, and
+the answer is `SignatureDoesNotMatch`.
 
-Azurite serves a fixed, publicly-documented well-known development
-account (`devstoreaccount1`) — the same for every Azurite instance
-everywhere, not a secret — so no password lookup is needed. Only the
-published port (from the Aspire dashboard's `storage` resource) varies.
+The name of each archived chunk is in the audit trail itself:
+
+```sql
+SELECT payload ->> 'ArchiveObjectKey' AS key, payload ->> 'OccurredFrom' AS since,
+       payload ->> 'RowCount' AS row_count, payload ->> 'ContentMd5' AS md5
+FROM audit_events
+WHERE event_kind = 'AuditChunkArchivedV1'
+ORDER BY occurred_at DESC;
+```
 
 ```bash
-# Run az via Docker.
-alias az='docker run --rm mcr.microsoft.com/azure-cli:latest az'
+CHUNK='fab%3D_unscoped/year%3D2026/month%3D02/chunk-<id>.ndjson.gz'
+curl -K reader.curl -o chunk.ndjson.gz "$STORE/audit-archive/$CHUNK"
 
-# Azurite's well-known connection string (port from the Aspire dashboard;
-# host.docker.internal works on Docker Desktop, on Linux Docker add
-# --add-host=host.docker.internal:host-gateway to the alias above).
-CONN="DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://host.docker.internal:<port>/devstoreaccount1;"
-
-# List archived blobs.
-az storage blob list --container-name audit-archive --connection-string "$CONN" --output table
-
-# Pull one chunk down.
-az storage blob download --container-name audit-archive \
-  --name "fab=munich/year=2026/month=02/chunk-<id>.ndjson.gz" \
-  --file chunk-<id>.ndjson.gz --connection-string "$CONN"
-
-# Each line is one verbatim V1 payload + the indexed metadata.
-zcat chunk-<id>.ndjson.gz | jq .
+# One row per line: the payload and the indexed metadata.
+gzip -dc chunk.ndjson.gz | jq .
 ```
+
+On the store's own machine the same file lies below
+`/srv/archive/audit-archive/`.
 
 ## Common failure modes
 
 ### Retention sweep fails on a single chunk
 
 The worker logs `Failed to archive chunk <id>; leaving it in
-place for the next sweep.` and continues with the next chunk
-(NFR-004 accepts ≤ 5 min of audit lag during outages). Drill
-in via the logs to see whether Azure Blob Storage is unreachable, the
-`drop_chunks` call rolled back, or a staged block's MD5 was
-rejected (a failed archive leaves uncommitted blocks behind; Azure
-discards them at the next commit to that blob, or after seven
-days). Once the underlying issue is resolved, the next nightly
-sweep retries the same chunk. The archiver is idempotent in the
-usual case: an existing-blob content-hash match short-circuits.
-The match usually holds; if the scan returned rows in another
-order, the chunk is uploaded once more, which is harmless.
+place for the next sweep.` and tries again within minutes. Read the
+exception:
+
+- **The store did not answer** (`The audit archive did not answer`):
+  the sweep ends there, because the other chunks would wait for the
+  same store. If the store accepts connections and stays silent, this
+  takes about six minutes. Bring the store back. Recording goes on.
+- **Status 403**: the key is wrong or lacks a permission.
+- **A `JsonException`**: the completion record cannot be read. The
+  chunk is not written again, because its file may be the only copy.
+  Compare the file with the database. If the database has all rows,
+  delete the record.
+- **Anything else** concerns this chunk only. The sweep goes on with
+  the next one.
+
+An upload that fails is aborted. What a crash leaves behind is cleared
+[as for events](event-ingestion.md#clear-what-a-crash-left-behind),
+in the bucket `audit-archive`.
+
+If a chunk is already archived, the worker reads its rows once more
+and compares the MD5. If it is equal, nothing is uploaded. If not, the
+chunk is uploaded again, unless the archive holds more rows (see
+below).
+
+`Another process is archiving audit rows` needs no action: two
+processes overlap, for example during a rollout. If it stays, find the
+session that holds the advisory lock in `pg_locks`.
+
+### The archive holds more rows than the database
+
+`The archive of audit chunk <id> at <key> holds <n> rows, the database
+<m>` usually means that the database was restored from a backup that is
+older than the archive. The archive may then be the only copy of the
+missing rows, so the worker neither overwrites it nor drops the chunk.
+
+1. Download the archive as described above and compare it with the
+   database, for example by `EventIdentifier`.
+2. Copy the object under a name outside `fab=…`, and check the copy.
+3. Only then delete the original. The next sweep archives the chunk
+   again from the database and drops it.
+
+```bash
+CHUNK='fab%3D_unscoped/year%3D2026/month%3D02/chunk-<id>.ndjson.gz'
+KEPT='kept/chunk-<id>.ndjson.gz'
+curl -K admin.curl -X PUT -H "x-amz-copy-source: audit-archive/$CHUNK" "$STORE/audit-archive/$KEPT"
+
+# Both lines must show the same checksum.
+curl -K admin.curl "$STORE/audit-archive/$CHUNK" | sha256sum
+curl -K admin.curl "$STORE/audit-archive/$KEPT" | sha256sum
+```
+
+VersityGW refuses to copy an object above 5 GiB this way. Copy such a
+file on the store's own machine instead. Only if the copy is there and
+equal:
+
+```bash
+curl -K admin.curl -X DELETE "$STORE/audit-archive/$CHUNK"
+```
+
+Keep the copy: it holds the rows the database no longer has.
+
+### After a failed archive of an older version
 
 Before #2425 was fixed, this retry was not actually possible:
 `DropChunkAsync` called `drop_chunks` with only an upper bound
@@ -251,7 +311,7 @@ only when they match, and logs a warning when it keeps it:
 - `Audit chunk <id> holds <n> rows but <m> were archived`: a late row
   arrived after the archive read. The next sweep archives the chunk
   again under the same key, with the late row in it, and announces the
-  new MD5. The later announcement is the one that matches the blob.
+  new MD5. The later announcement is the one that matches the archive.
 - `Audit chunk <id> is in use and could not be locked in time`: an
   insert, a compression job or a long read held the chunk for more than
   two seconds. The next sweep tries again.
@@ -274,17 +334,16 @@ Diagnose in `pg_stat_activity`: the archiver's
 Remedy: `SELECT pg_cancel_backend(<pid>);`. Nothing commits, and
 the next sweep retries the chunk.
 
-Two things lengthen the hold. When a stored hash differs from the
-chunk's, the chunk is read twice (a hash-only pass, then the upload),
+Two things lengthen the hold. When an archive exists and its MD5
+differs from the chunk's, the chunk is read twice (once for the MD5,
+then for the upload),
 which roughly doubles the time the snapshot and lock are held. The
 archive also holds one pooled connection (of `MaxPoolSize` 20) for
 the whole read and upload.
 
-Whole-blob integrity rests on the storage service validating each
-block's transactional MD5. The stored blob MD5 is computed by the
-archiver over exactly the staged bytes, in block-list order. The
-service stores `x-ms-blob-content-md5` on Put Block List; it does not
-validate it.
+The store checks the MD5 of every part. The worker computes the MD5 of
+the whole from the bytes it sends and writes it to the completion
+record.
 
 ### `DropChunkAsync` drops more than one chunk
 
@@ -299,7 +358,7 @@ Check `timescaledb_information.chunks` for `audit_events` and
 compare against `information_schema` / `timescaledb_information.dimensions`
 for an unexpected `add_dimension`. The named extra chunks were
 dropped without being archived first — treat their data as gone
-from both the hypertable and the blob archive, and restore from a
+from both the hypertable and the archive, and restore from a
 database backup if it's needed.
 
 ### `migrations` fails in AuditObservability after the migrations applied
