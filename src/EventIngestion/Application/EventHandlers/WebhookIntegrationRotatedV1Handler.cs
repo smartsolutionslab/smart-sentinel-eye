@@ -20,7 +20,7 @@ public sealed class WebhookIntegrationRotatedV1Handler(IWebhookIntegrationReposi
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, clientId, rotatedAt, metadata, _) = message;
+        var (integrationName, clientId, rotatedAt, metadata, rotated) = message;
 
         WebhookIntegrationName name;
         try
@@ -52,7 +52,11 @@ public sealed class WebhookIntegrationRotatedV1Handler(IWebhookIntegrationReposi
         var integration = found.Value;
 
         // A name can be revoked and registered again while the message waits for the broker.
-        if (rotatedAt < integration.RegisteredAt)
+        // Without the registration, its time is the only sign of that.
+        var isOfAnEarlierRegistration = rotated is { } registration
+            ? registration != integration.Id.Value
+            : rotatedAt < integration.RegisteredAt;
+        if (isOfAnEarlierRegistration)
         {
             logger.RotationOlderThanRegistration(integrationName, fab.Value.Value);
             return;

@@ -69,7 +69,7 @@
   - EventIngestion ignores a rotation of an earlier registration, even when its time is later than the new
     registration.
   - Without an identifier the existing check by time stays.
-- [ ] **T014 (fix)** `RotateWebhookClientCommandHandler`, `WebhookIntegrationRotatedV1Handler`.
+- [x] **T014 (fix)** `RotateWebhookClientCommandHandler`, `WebhookIntegrationRotatedV1Handler`.
 
 ## Slice 6: seen on the real stack (needs slices 1 to 5)
 
