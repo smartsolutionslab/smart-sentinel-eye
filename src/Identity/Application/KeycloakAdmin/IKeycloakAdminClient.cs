@@ -1,3 +1,4 @@
+using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Application.KeycloakAdmin;
@@ -78,6 +79,13 @@ public interface IKeycloakAdminClient
     /// on an already-disabled client is a no-op.
     /// </summary>
     Task DisableClientAsync(string clientId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="DisableClientAsync"/>, but leaves a client alone that was created for another registration of
+    /// the name. The client id passes from one registration to the next, so it does not tell them apart.
+    /// </summary>
+    Task DisableWebhookClientAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken);
 
     /// <summary>
     /// The names of the sub-groups directly under <paramref name="parentPath"/>

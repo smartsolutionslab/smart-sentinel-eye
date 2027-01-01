@@ -26,7 +26,11 @@ public static class RuntimeKeycloakClient
             ("sse.deviceType", deviceType),
             ("sse.deviceIdentifier", deviceIdentifier));
 
-    public static KeycloakClientRepresentation ForWebhook(ClientId clientId, string integrationName, FabIdentifier fab) =>
+    public static KeycloakClientRepresentation ForWebhook(
+        ClientId clientId,
+        string integrationName,
+        FabIdentifier fab,
+        Option<WebhookIntegrationIdentifier> registration = default) =>
         ServiceAccount(
             clientId,
             $"Webhook {integrationName}",

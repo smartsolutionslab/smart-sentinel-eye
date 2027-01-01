@@ -135,6 +135,18 @@ public sealed class TokenHonouringKeycloakAdminClient(IKeycloakAdminClient inner
         await inner.DisableClientAsync(clientId, cancellationToken);
     }
 
+    public async Task DisableWebhookClientAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (DisableNeverAnswers)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+
+        await inner.DisableWebhookClientAsync(clientId, registration, cancellationToken);
+    }
+
     public Task<Option<IReadOnlyList<string>>> GetSubGroupNamesAsync(
         string parentPath, CancellationToken cancellationToken)
     {

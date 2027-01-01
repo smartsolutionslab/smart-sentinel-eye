@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
+using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Identity.Infrastructure.KeycloakAdmin;
 using SmartSentinelEye.Identity.Infrastructure.Tests.Fakes;
 using SmartSentinelEye.Shared.Kernel;
@@ -235,6 +236,10 @@ public class OrphanedClientSweepHostedServiceTests
             string clientId, CancellationToken cancellationToken) => throw NotPartOfThisTest();
 
         public Task DisableClientAsync(string clientId, CancellationToken cancellationToken) =>
+            throw NotPartOfThisTest();
+
+        public Task DisableWebhookClientAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
             throw NotPartOfThisTest();
 
         public Task<Option<IReadOnlyList<string>>> GetSubGroupNamesAsync(

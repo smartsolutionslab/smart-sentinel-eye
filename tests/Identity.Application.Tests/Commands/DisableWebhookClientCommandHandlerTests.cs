@@ -222,6 +222,10 @@ public class DisableWebhookClientCommandHandlerTests
         public Task DisableClientAsync(string clientId, CancellationToken cancellationToken) =>
             throw new OperationCanceledException();
 
+        public Task DisableWebhookClientAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+            throw new OperationCanceledException();
+
         public Task<Option<IReadOnlyList<string>>> GetSubGroupNamesAsync(
             string parentPath, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
