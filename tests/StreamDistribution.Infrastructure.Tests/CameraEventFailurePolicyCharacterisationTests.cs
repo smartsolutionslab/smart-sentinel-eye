@@ -26,7 +26,7 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests;
 /// on every attempt, with no retry (the plan's "three attempts" is not what the default does), with the
 /// <see cref="RetireStreamFailurePolicy"/> of ADR-0182, the <see cref="RepointStreamFailurePolicy"/> of ADR-0196 and the
 /// <see cref="ProvisionStreamFailurePolicy"/> of ADR-0208 applied. (2) No StreamDistribution source other than those
-/// three policy files and their registration calls, and not
+/// three policy files and their registration calls, and, apart from the shared transaction policy, not
 /// the shared <c>AddWolverineForContext</c>, mentions a
 /// handler policy, an exception rule or an attempt count.
 /// </para>
@@ -94,12 +94,22 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             .Where(file => !Policies.Any(policy => IsPolicy(root, file, policy)))
             .Where(file => ForbiddenRegistration().IsMatch(
                 Policies.Aggregate(
-                    File.ReadAllText(file),
+                    File.ReadAllText(file).Replace(TransactionRegistration, string.Empty),
                     (source, policy) => source.Replace(Registration(policy), string.Empty))))
             .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
             .ToList();
 
         offenders.ShouldBeEmpty("a failure rule would replace the default for the two camera event handlers too");
+    }
+
+    [Fact]
+    public void The_shared_transaction_policy_holds_no_failure_rule()
+    {
+        var policy = Path.Combine(RepositoryRoot(), "src", "ServiceDefaults", "AutoTransactionsExceptFor.cs");
+
+        var source = File.ReadAllText(policy).Replace("messageTypes) : IHandlerPolicy", string.Empty);
+
+        ForbiddenRegistration().IsMatch(source).ShouldBeFalse("the scan lets its registration through, so a rule here would escape it");
     }
 
     [Theory]
@@ -165,6 +175,9 @@ public partial class CameraEventFailurePolicyCharacterisationTests
 
     private const string RaceOrLostInsert =
         "OnException<DbUpdateConcurrencyException>() .Or<DbUpdateException>(LostStreamInsert.Matches)";
+
+    private const string TransactionRegistration =
+        "opts.Policies.Add(new AutoTransactionsExceptFor(nonTransactionalMessageTypes))";
 
     private const string ProvisionPolicy = nameof(ProvisionStreamFailurePolicy);
     private const string RetirePolicy = nameof(RetireStreamFailurePolicy);

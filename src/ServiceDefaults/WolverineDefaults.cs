@@ -54,6 +54,7 @@ public static class WolverineDefaults
         bool useNativeAcks = false,
         IReadOnlyCollection<Type>? durableInboxMessageTypes = null,
         IReadOnlyCollection<Type>? durableOutboxMessageTypes = null,
+        IReadOnlyCollection<Type>? nonTransactionalMessageTypes = null,
         Action<WolverineOptions>? configureMore = null)
         where TDbContext : DbContext
     {
@@ -100,7 +101,15 @@ public static class WolverineDefaults
             opts.PersistMessagesWithPostgresql(postgresConnection, outboxSchema);
 
             opts.UseEntityFrameworkCoreTransactions();
-            opts.Policies.AutoApplyTransactions();
+            if (nonTransactionalMessageTypes is null)
+            {
+                opts.Policies.AutoApplyTransactions();
+            }
+            else
+            {
+                opts.Policies.Add(new AutoTransactionsExceptFor(nonTransactionalMessageTypes));
+            }
+
             if (durableInboxMessageTypes is not null)
             {
                 opts.Policies.AddMiddleware(

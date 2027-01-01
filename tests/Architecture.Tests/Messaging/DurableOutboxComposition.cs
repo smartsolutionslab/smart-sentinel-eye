@@ -4,6 +4,7 @@ using SmartSentinelEye.Architecture.Tests.Persistence;
 using Wolverine;
 using Wolverine.RabbitMQ.Internal;
 using Wolverine.Runtime;
+using Wolverine.Runtime.Handlers;
 using Wolverine.Runtime.Routing;
 
 namespace SmartSentinelEye.Architecture.Tests.Messaging;
@@ -57,6 +58,10 @@ internal sealed class DurableOutboxComposition : IAsyncDisposable
         routes.Count.ShouldBe(1, $"{messageType.Name} should have exactly one RabbitMQ route");
         return routes[0].Sender.IsDurable;
     }
+
+    /// <summary>Whether handling a <typeparamref name="TMessage"/> runs in a transaction that records the message.</summary>
+    public bool IsTransactional<TMessage>() =>
+        provider.GetRequiredService<HandlerGraph>().ChainFor<TMessage>().ShouldNotBeNull().IsTransactional;
 
     /// <summary>The queues the module itself binds to the exchange of <paramref name="messageType"/>.</summary>
     public IReadOnlyList<string> QueuesBoundTo(Type messageType) =>

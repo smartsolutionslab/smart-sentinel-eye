@@ -13,6 +13,7 @@ using SmartSentinelEye.Automation.Infrastructure.Persistence;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Idempotency;
 using SmartSentinelEye.ServiceDefaults.Persistence;
+using SmartSentinelEye.Shared.Contracts.EventIngestion;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -48,6 +49,8 @@ public static class AutomationInfrastructureModule
             moduleQueuePrefix: ContextName,
             outboxSchema: OutboxSchema,
             postgresConnectionName: AutomationPersistenceModule.DatabaseConnectionName,
+            // Evaluating rules writes nothing. ADR-0088 says what a redelivered event repeats.
+            nonTransactionalMessageTypes: [typeof(FabEventIngestedV1)],
             // Otherwise a failed send is repeated in the background, after the next rule's effect.
             configureMore: opts => opts.Durability.UseSyncRetryBlock = true);
 
