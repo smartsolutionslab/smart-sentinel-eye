@@ -27,6 +27,10 @@ goes in the PR body.
 
 ## 0. Pick and claim
 
+**First check that this machine can run the lane:** it needs `gh project` and
+`gh pr`, which use GraphQL. A Claude Code cloud session has the REST API only
+and answers both with an error. Say so and stop, before claiming anything.
+
 Eligible: on Project #13, status **Todo**, labelled **`agent:ready`**,
 not labelled **`agent:blocked`**. Oldest issue number first.
 
