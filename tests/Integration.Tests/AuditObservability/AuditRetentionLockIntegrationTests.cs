@@ -35,7 +35,7 @@ public sealed class AuditRetentionLockIntegrationTests(AspireFixture aspire)
         await using var context = await new Contexts(aspire).CreateDbContextAsync();
         (await context.Database
             .SqlQuery<int>($"""
-                SELECT count(pg_terminate_backend(pid))::int AS "Value" FROM pg_locks
+                SELECT count(pg_terminate_backend(pid, 10000))::int AS "Value" FROM pg_locks
                 WHERE locktype = 'advisory' AND granted
                   AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('audit-observability retention', 0)
                 """)

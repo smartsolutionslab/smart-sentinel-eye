@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -13,12 +13,13 @@ public sealed class EventRetentionLockIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task Giving_back_a_lock_whose_session_is_gone_does_not_hide_how_the_run_ended()
     {
+        Warnings warnings = new();
         await using var holder = await aspire.CreateEventIngestionDbContextAsync();
-        var held = await TakeAsync(holder);
+        var held = await TakeAsync(holder, warnings);
         await using var other = await aspire.CreateEventIngestionDbContextAsync();
         (await other.Database
             .SqlQuery<int>($"""
-                SELECT count(pg_terminate_backend(pid))::int AS "Value" FROM pg_locks
+                SELECT count(pg_terminate_backend(pid, 10000))::int AS "Value" FROM pg_locks
                 WHERE locktype = 'advisory' AND granted
                   AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('event-ingestion retention', 0)
                 """)
@@ -26,14 +27,15 @@ public sealed class EventRetentionLockIntegrationTests(AspireFixture aspire)
 
         await Should.NotThrowAsync(async () => await held.DisposeAsync());
 
-        await (await TakeAsync(other)).DisposeAsync();
+        warnings.Messages.ShouldHaveSingleItem().ShouldContain("could not be given back");
+        await (await TakeAsync(other, warnings)).DisposeAsync();
     }
 
-    private static async Task<IAsyncDisposable> TakeAsync(EventIngestionDbContext context)
+    private static async Task<IAsyncDisposable> TakeAsync(EventIngestionDbContext context, Warnings warnings)
     {
         for (var attempt = 0; attempt < 300; attempt++)
         {
-            var taken = await new PostgresEventRetentionLock(context, NullLogger<PostgresEventRetentionLock>.Instance).TryTakeAsync(CancellationToken.None);
+            var taken = await new PostgresEventRetentionLock(context, warnings).TryTakeAsync(CancellationToken.None);
             if (taken.HasValue)
             {
                 return taken.Value;
@@ -43,5 +45,22 @@ public sealed class EventRetentionLockIntegrationTests(AspireFixture aspire)
         }
 
         throw new Xunit.Sdk.XunitException("the retention lock did not become free within 30s");
+    }
+
+    private sealed class Warnings : ILogger<PostgresEventRetentionLock>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 }
