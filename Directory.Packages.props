@@ -84,14 +84,6 @@
          (spec 079). MqttConnectionLoop and MqttPublisher each hold a copy. -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
 
-    <!-- Azure Blob Storage (spec 009 ADR-0101, ADR-0155). Aspire's own
-         hosting + client integrations. RunAsEmulator() runs Azurite
-         locally/in CI, so no real Azure subscription is needed. Replaces
-         CommunityToolkit.Aspire.Hosting.Minio / .Minio.Client (ADR-0155)
-         after MinIO's registry access broke (#2265, #2266, #2267). -->
-    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
-    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
-
     <!-- S3 client for the archive store (ADR-0213). -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.100.3" />
 

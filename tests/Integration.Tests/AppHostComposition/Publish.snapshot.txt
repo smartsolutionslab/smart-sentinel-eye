@@ -118,9 +118,9 @@ resource mosquitto : ContainerResource
       env SSE_JWT_JWKS_URI={keycloak.bindings.http.url}/realms/smart-sentinel-eye/protocol/openid-connect/certs
   [10] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
   [11] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-resource blobs : ConnectionStringParameterResource
-  [0] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
 resource event-archive : ConnectionStringParameterResource
+  [0] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
+resource audit-archive : ConnectionStringParameterResource
   [0] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
 resource migrations : DotnetProjectResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
@@ -936,31 +936,28 @@ resource audit-observability : DotnetProjectResource
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
   [29] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [30] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="Reference" }
+  [30] ResourceRelationshipAnnotation { Resource=resource:audit-archive({audit-archive.connectionString}), Type="Reference" }
   [31] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__blobs={blobs.connectionString}
-  [32] EnvironmentAnnotation {  }
-      env AuditArchive__ContainerName="audit-archive"
-  [33] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [34] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [35] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [36] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [37] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="WaitFor" }
-  [38] WaitAnnotation { ExitCode=0, Resource=resource:blobs({blobs.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [39] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [40] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__audit-archive={audit-archive.connectionString}
+      env ConnectionStrings__audit_archive={audit-archive.connectionString}
+  [32] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [33] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [34] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [35] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [36] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [37] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
-  [41] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [42] EnvironmentAnnotation {  }
+  [38] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [39] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [43] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [44] EnvironmentCallbackAnnotation {  }
+  [40] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [41] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [45] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [46] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+  [42] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [43] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
 resource api-gateway : DotnetProjectResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
   [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/ApiGateway", WorkingDirectoryExplicitlySet=False }

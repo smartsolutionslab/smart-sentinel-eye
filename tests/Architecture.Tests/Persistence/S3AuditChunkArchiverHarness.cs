@@ -33,7 +33,7 @@ internal sealed record S3AuditChunkArchiverHarness(
             store.Objects[key] = stored;
         }
 
-        RowsInterceptor rows = new(calls, table ?? AuditChunkArchiverHarness.TwoRows);
+        RowsInterceptor rows = new(calls, table ?? AuditChunkTable.TwoRows);
         var options = new DbContextOptionsBuilder<AuditObservabilityDbContext>()
             .UseNpgsql("Host=unused;Database=unused;Username=unused;Password=unused")
             .AddInterceptors(new SuppressOpenInterceptor(), rows, new MaterializationInterceptor(calls, failOnRow))

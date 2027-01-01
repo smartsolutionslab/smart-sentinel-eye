@@ -3,7 +3,14 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Amazon.S3;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using SmartSentinelEye.AuditObservability.Application.EventHandlers;
 using SmartSentinelEye.AuditObservability.Application.Retention;
+using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
+using SmartSentinelEye.Shared.Contracts;
+using SmartSentinelEye.Shared.Contracts.CameraCatalog;
+using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Architecture.Tests.Persistence;
 
@@ -58,11 +65,11 @@ public class S3AuditChunkArchiverTests
         ]);
         var stored = harness.Store.Objects[ContentKey];
         stored.ContentType.ShouldBe("application/x-ndjson");
-        AuditChunkArchiverHarness.Gunzip(stored.Content)
+        AuditChunkTable.Gunzip(stored.Content)
             .ShouldBe(ExpectedNdjson.Replace("<Q>", "\\u0022", StringComparison.Ordinal));
         result.ShouldBe(new ChunkArchiveResult(
             ContentKey,
-            Convert.ToHexStringLower(AuditChunkArchiverHarness.Md5Of(stored.Content)),
+            Convert.ToHexStringLower(AuditChunkTable.Md5Of(stored.Content)),
             2,
             AlreadyArchived: false));
         harness.Calls.Entries.Count(entry => entry == "SELECT").ShouldBe(1);
@@ -80,7 +87,7 @@ public class S3AuditChunkArchiverTests
             new JsonObject
             {
                 ["events"] = 2,
-                ["md5"] = Convert.ToBase64String(AuditChunkArchiverHarness.Md5Of(harness.Store.Content)),
+                ["md5"] = Convert.ToBase64String(AuditChunkTable.Md5Of(harness.Store.Content)),
                 ["bytes"] = harness.Store.Content.Length,
                 ["etag"] = "\"etag-1\"",
             }).ShouldBeTrue(harness.Store.Record);
@@ -135,7 +142,7 @@ public class S3AuditChunkArchiverTests
 
         result.ShouldNotBeNull().AlreadyArchived.ShouldBeFalse();
         second.StoreCalls()[2..^1].ShouldBe(Upload);
-        AuditChunkArchiverHarness.Gunzip(second.Store.Content).ShouldNotContain("cam-7<Q>");
+        AuditChunkTable.Gunzip(second.Store.Content).ShouldNotContain("cam-7<Q>");
         second.Store.Content.ShouldNotBe(first.Store.Content);
     }
 
@@ -160,7 +167,7 @@ public class S3AuditChunkArchiverTests
         using var first = S3AuditChunkArchiverHarness.Build();
         (await ArchiveAsync(first)).ShouldNotBeNull();
         using var second = S3AuditChunkArchiverHarness.Build(
-            left == 1 ? OneRow : AuditChunkArchiverHarness.EmptyTable,
+            left == 1 ? OneRow : AuditChunkTable.EmptyTable,
             over: first.Store);
 
         var result = await ArchiveAsync(second);
@@ -209,12 +216,12 @@ public class S3AuditChunkArchiverTests
     public async Task A_chunk_without_rows_is_a_complete_gzip_member_that_standard_tools_accept()
     {
         byte[] finalBlockAndZeroTrailer = [0x03, 0x00, 0, 0, 0, 0, 0, 0, 0, 0];
-        using var harness = S3AuditChunkArchiverHarness.Build(AuditChunkArchiverHarness.EmptyTable);
+        using var harness = S3AuditChunkArchiverHarness.Build(AuditChunkTable.EmptyTable);
 
         var result = await ArchiveAsync(harness);
 
         result.ShouldNotBeNull().RowCount.ShouldBe(0);
-        AuditChunkArchiverHarness.Gunzip(harness.Store.Content).ShouldBe(string.Empty);
+        AuditChunkTable.Gunzip(harness.Store.Content).ShouldBe(string.Empty);
         harness.Store.Content.TakeLast(finalBlockAndZeroTrailer.Length).ShouldBe(finalBlockAndZeroTrailer);
     }
 
@@ -224,7 +231,7 @@ public class S3AuditChunkArchiverTests
         using var harness = S3AuditChunkArchiverHarness.Build(() => LargeChunk);
         using CancellationTokenSource source = new();
 
-        await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, source.Token);
+        await harness.Archiver.ArchiveChunkAsync(AuditChunkTable.Chunk, source.Token);
 
         harness.Store.Parts.Count.ShouldBeGreaterThanOrEqualTo(2);
         harness.Store.Parts.ShouldAllBe(part => part.Bytes <= EightMebibytes && part.Md5Matches);
@@ -308,10 +315,43 @@ public class S3AuditChunkArchiverTests
         harness.Store.Objects.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task An_archived_chunk_carries_the_payload_as_redacted_when_written()
+    {
+        CapturingAuditEventRepository repository = new();
+        IntegrationEventAuditHandler handler = new(new AuditingMessageHandler(
+            repository,
+            V1ResourceMap.Default,
+            new SystemClock(),
+            Options.Create(new AuditMeasurementOptions()),
+            NullLogger<AuditingMessageHandler>.Instance));
+        var occurredAt = DateTimeOffset.Parse("2026-03-02T08:00:00Z", CultureInfo.InvariantCulture);
+        CameraRegisteredV1 registered = new(
+            Guid.CreateVersion7(),
+            "north-gate",
+            "rtsp://cam/stream?token=SECRET",
+            occurredAt,
+            Guid.CreateVersion7(),
+            new EventMetadata(Guid.CreateVersion7(), occurredAt, Fab: "munich", Actor: null));
+        await handler.Handle(registered, default);
+        var table = AuditChunkTable.TwoRows();
+        table.Rows[0]["payload"] = repository.Staged.Single().Payload.Content.Value;
+        using var harness = S3AuditChunkArchiverHarness.Build(() => table);
+
+        await ArchiveAsync(harness);
+
+        var archived = AuditChunkTable.Gunzip(harness.Store.Content);
+        archived.ShouldNotContain("SECRET");
+        var firstLine = archived.Split('\n')[0];
+        using var line = System.Text.Json.JsonDocument.Parse(firstLine);
+        using var payload = System.Text.Json.JsonDocument.Parse(line.RootElement.GetProperty("Payload").GetString()!);
+        payload.RootElement.GetProperty("Url").GetString().ShouldBe("rtsp://cam");
+    }
+
     private static async Task<ChunkArchiveResult?> ArchiveAsync(S3AuditChunkArchiverHarness harness)
     {
         var result = await harness.Archiver.ArchiveChunkAsync(
-            AuditChunkArchiverHarness.Chunk,
+            AuditChunkTable.Chunk,
             TestContext.Current.CancellationToken);
         return result.HasValue ? result.Value : null;
     }
@@ -320,18 +360,18 @@ public class S3AuditChunkArchiverTests
         S3AuditChunkArchiverHarness harness,
         CancellationToken cancellationToken = default) =>
         await Record.ExceptionAsync(
-            () => harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, cancellationToken));
+            () => harness.Archiver.ArchiveChunkAsync(AuditChunkTable.Chunk, cancellationToken));
 
     private static DataTable OneRow()
     {
-        var table = AuditChunkArchiverHarness.TwoRows();
+        var table = AuditChunkTable.TwoRows();
         table.Rows.RemoveAt(1);
         return table;
     }
 
     private static DataTable TwoRowsWith(string payload)
     {
-        var table = AuditChunkArchiverHarness.TwoRows();
+        var table = AuditChunkTable.TwoRows();
         table.Rows[0]["payload"] = payload;
         return table;
     }
@@ -340,7 +380,7 @@ public class S3AuditChunkArchiverTests
     {
         Random random = new(20261210);
         var payload = $$"""{"data":"{{string.Concat(Enumerable.Range(0, 48 * 1024).Select(_ => "0123456789abcdef"[random.Next(16)]))}}"}""";
-        var table = AuditChunkArchiverHarness.TwoRows();
+        var table = AuditChunkTable.TwoRows();
         var template = table.Rows[1].ItemArray;
         table.Rows.Clear();
         var start = DateTimeOffset.Parse("2026-03-02T00:00:00Z", CultureInfo.InvariantCulture);
@@ -353,5 +393,14 @@ public class S3AuditChunkArchiverTests
         }
 
         return table;
+    }
+
+    private sealed class CapturingAuditEventRepository : IAuditEventRepository
+    {
+        public List<AuditEvent> Staged { get; } = [];
+
+        public void Add(AuditEvent audit) => Staged.Add(audit);
+
+        public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

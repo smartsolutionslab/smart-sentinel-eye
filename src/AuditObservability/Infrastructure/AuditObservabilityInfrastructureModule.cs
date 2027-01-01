@@ -4,9 +4,7 @@ using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.AuditObservability.Application.EventHandlers;
 using SmartSentinelEye.AuditObservability.Application.Queries;
 using SmartSentinelEye.AuditObservability.Application.Queries.Handlers;
-using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
-using SmartSentinelEye.AuditObservability.Infrastructure.Archive;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Persistence;
@@ -25,9 +23,6 @@ public static class AuditObservabilityInfrastructureModule
 {
     public const string ContextName = "audit-observability";
     public const string OutboxSchema = "wolverine_audit";
-
-    private static readonly TimeSpan ShortestTimerPeriod = TimeSpan.FromMilliseconds(1);
-    private static readonly TimeSpan LongestTimerPeriod = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
 
     /// <summary>
     /// Parallel listeners per audit queue (ADR-0124, spec 009 NFR-001).
@@ -87,18 +82,7 @@ public static class AuditObservabilityInfrastructureModule
         builder.Services.AddScoped<GetResourceTimelineQueryHandler>();
         builder.Services.AddScoped<GetAuditEventQueryHandler>();
 
-        // Retention: TimescaleDB inventory + Azure Blob archiver + hosted worker.
-        // DisableHealthChecks=true: the auto-registered AzureBlobStorageHealthCheck would
-        // otherwise be exposed on /health (Extensions.cs maps it with no predicate), naming
-        // an external dependency there in violation of ADR-0154 clause 2 (issue #2680).
-        builder.AddAzureBlobServiceClient("blobs", static settings => settings.DisableHealthChecks = true);
-        builder.Services.AddOptions<AuditArchiveOptions>()
-            .Bind(builder.Configuration.GetSection(AuditArchiveOptions.SectionName));
-        builder.Services.AddScoped<IAuditRetentionLock, PostgresAuditRetentionLock>();
-        builder.Services.AddScoped<IAuditChunkInventory, TimescaleAuditChunkInventory>();
-        builder.Services.AddScoped<IAuditChunkArchiver, AzureBlobAuditChunkArchiver>();
-        BindRetentionOptions(builder);
-        builder.Services.AddHostedService<AuditRetentionHostedService>();
+        builder.AddAuditRetention();
 
         builder.AddWolverineForContext<AuditObservabilityDbContext>(
             moduleQueuePrefix: ContextName,
@@ -116,20 +100,5 @@ public static class AuditObservabilityInfrastructureModule
             });
 
         return builder;
-    }
-
-    internal static void BindRetentionOptions(IHostApplicationBuilder builder)
-    {
-        builder.Services.AddOptions<AuditRetentionOptions>()
-            .Bind(builder.Configuration.GetSection(AuditRetentionOptions.SectionName))
-            .Validate(
-                options => options.TickInterval >= ShortestTimerPeriod && options.TickInterval <= LongestTimerPeriod,
-                $"{AuditRetentionOptions.SectionName}:{nameof(AuditRetentionOptions.TickInterval)} must be between "
-                + $"{ShortestTimerPeriod} and {LongestTimerPeriod}, the range a periodic timer accepts.")
-            .Validate(
-                options => options.RetentionWindow > TimeSpan.Zero,
-                $"{AuditRetentionOptions.SectionName}:{nameof(AuditRetentionOptions.RetentionWindow)} must be greater than zero: "
-                + "anything else archives and drops the chunk still being written.")
-            .ValidateOnStart();
     }
 }

@@ -12,8 +12,8 @@ public class AuditChunkArchiverProviderCacheTests
     {
         for (var built = 0; built < MoreThanTheProviderLimit; built++)
         {
-            var harness = AuditChunkArchiverHarness.Build();
-            await harness.Archiver.ArchiveChunkAsync(AuditChunkArchiverHarness.Chunk, CancellationToken.None);
+            using var harness = S3AuditChunkArchiverHarness.Build();
+            await harness.Archiver.ArchiveChunkAsync(AuditChunkTable.Chunk, CancellationToken.None);
         }
 
         // Detailed errors give these options a cache key no other test uses, so the lookup cannot be a hit.

@@ -295,19 +295,10 @@ var mosquitto = builder
 
 mosquitto.WithMosquittoDeveloperLanePersistence(isPersistentDevStack);
 
-// The audit cold archive's object store (ADR-0155). Run mode starts the Azurite
-// emulator; publish takes a Blob-compatible store's connection string from the
-// operator, because AddAzureStorage would provision a cloud account there (ADR-0207).
-var auditArchiveBlobs = isRunMode
-    ? builder
-        .AddAzureStorage("storage")
-        .RunAsEmulator(azurite => azurite.WithAzuriteDeveloperLanePersistence(isPersistentDevStack))
-        .AddBlobs("blobs")
-    : builder.AddConnectionString("blobs");
-
-// The S3 store for the event archive (ADR-0213). Publish starts none: the operator supplies it, with access
-// limited to that archive (ADR-0207, ADR-0211).
+// The S3 store for both archives (ADR-0213). Publish starts none: the operator supplies it, with access for
+// each service that is limited to its own archive (ADR-0207, ADR-0211).
 IResourceBuilder<IResourceWithConnectionString> eventArchive;
+IResourceBuilder<IResourceWithConnectionString> auditArchive;
 if (isRunMode)
 {
     var objectStoreSecretKey = builder.AddOverridableParameter("ObjectStoreSecretKey", "dev-only-object-store-secret", secret: true);
@@ -322,13 +313,15 @@ if (isRunMode)
 
     objectStore.WithObjectStoreDeveloperLanePersistence(isPersistentDevStack);
 
-    eventArchive = builder.AddConnectionString(
-        "event-archive",
-        ReferenceExpression.Create($"Endpoint={objectStore.GetEndpoint("http")};AccessKey=object-store;SecretKey={objectStoreSecretKey}"));
+    var fullAccess = ReferenceExpression.Create(
+        $"Endpoint={objectStore.GetEndpoint("http")};AccessKey=object-store;SecretKey={objectStoreSecretKey}");
+    eventArchive = builder.AddConnectionString("event-archive", fullAccess);
+    auditArchive = builder.AddConnectionString("audit-archive", fullAccess);
 }
 else
 {
     eventArchive = builder.AddConnectionString("event-archive");
+    auditArchive = builder.AddConnectionString("audit-archive");
 }
 
 // MigrationRunner orchestrates all per-context migrations and exits (ADR-0067).
@@ -478,11 +471,9 @@ var auditObservability = builder
     .WithReference(auditDb)
     .WithReference(rabbitmq)
     .WithReference(keycloak)
-    .WithReference(auditArchiveBlobs)
-    .WithEnvironment("AuditArchive__ContainerName", "audit-archive")
+    .WithReference(auditArchive)
     .WaitFor(rabbitmq)
-    .WaitFor(keycloak)
-    .WaitFor(auditArchiveBlobs);
+    .WaitFor(keycloak);
 
 ServiceDependencies.WireRevocationListReaders(
     new[]
@@ -520,7 +511,7 @@ identity.WithIntegrationLaneKioskEnrolment(isE2ETests);
 // is never marked unhealthy, so there is nothing to recover; the very next
 // request, once the backend is listening, just succeeds. Every one of the
 // nine already waits on its own dependencies — RabbitMQ and Keycloak, plus
-// MediaMTX, Mosquitto, Azure Blob Storage or overlay-designer where one applies; not its
+// MediaMTX, Mosquitto or overlay-designer where one applies; not its
 // database, which only the migration runner waits on — so chaining
 // api-gateway behind all nine as well would inherit the union of those nine
 // chains and make it one of the last resources in the stack to reach Running, for

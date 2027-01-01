@@ -38,7 +38,7 @@ public class AuditRetentionOptionsValidationTests
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
         builder.Configuration[$"{AuditRetentionOptions.SectionName}:{key}"] = value;
-        AuditObservabilityInfrastructureModule.BindRetentionOptions(builder);
+        AuditRetentionModule.BindOptions(builder);
 
         return builder.Build();
     }
