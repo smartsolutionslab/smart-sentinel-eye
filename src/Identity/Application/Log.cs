@@ -72,6 +72,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "No webhook client to disable for revoked integration '{Name}' in fab {Fab}.")]
     public static partial void NoWebhookClientToDisable(this ILogger logger, string name, FabIdentifier fab);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Revocation of integration '{Name}' in fab {Fab} left the webhook client enabled: it belongs to another registration of the name.")]
+    public static partial void RevocationOfAnotherRegistration(this ILogger logger, string name, FabIdentifier fab);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook client disable failed for integration '{Name}': {Code} {Message}.")]
     public static partial void WebhookClientDisableFailed(this ILogger logger, string name, string code, string message);
 
@@ -86,6 +89,9 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WebhookClientRaceDisableFailed retry found no webhook client to disable for integration '{Name}' in fab {Fab}; it is already disabled.")]
     public static partial void RaceDisableNothingToDisable(this ILogger logger, string name, FabIdentifier fab);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "WebhookClientRaceDisableFailed retry for integration '{Name}' in fab {Fab} left the webhook client enabled: it belongs to another registration of the name.")]
+    public static partial void RaceDisableOfAnotherRegistration(this ILogger logger, string name, FabIdentifier fab);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "WebhookClientRaceDisableFailed retry could not disable the webhook client for integration '{Name}' in fab {Fab}: {Code} {Message}.")]
     public static partial void RaceDisableFailed(this ILogger logger, string name, FabIdentifier fab, string code, string message);

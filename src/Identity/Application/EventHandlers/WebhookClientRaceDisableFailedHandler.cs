@@ -14,7 +14,7 @@ public sealed class WebhookClientRaceDisableFailedHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, fabName, _) = message;
+        var (integrationName, fabName, integration) = message;
 
         var fab = ParseFab(fabName, integrationName);
         if (!fab.HasValue)
@@ -27,9 +27,11 @@ public sealed class WebhookClientRaceDisableFailedHandler(
             new WebhookClientDisablingLogging(
                 logger.RaceDisableInvalidIntegrationName,
                 logger.RaceDisableNothingToDisable,
+                logger.RaceDisableOfAnotherRegistration,
                 logger.RaceDisableFailed),
             integrationName,
             fab.Value,
+            integration,
             cancellationToken);
     }
 

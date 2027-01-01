@@ -22,13 +22,18 @@ public sealed class DisableWebhookClientCommandHandler(
         DisableWebhookClientCommand command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
-        (var clientId, var fab) = command;
+        (var clientId, var fab, var registration) = command;
 
         var found = await clients
             .GetWithinFabAsync(fab, clientId, cancellationToken);
         if (!found.HasValue || found.Value.Kind != ClientKind.WebhookIntegration)
         {
             return Failure(DisableWebhookClientFailures.WebhookClientNotFound(clientId.Value));
+        }
+
+        if (found.Value.BelongsToAnotherRegistrationThan(registration))
+        {
+            return Failure(DisableWebhookClientFailures.ClientOfAnotherRegistration(clientId.Value));
         }
 
         try

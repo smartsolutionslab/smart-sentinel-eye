@@ -12,6 +12,7 @@ internal static class WebhookClientDisabling
         WebhookClientDisablingLogging logging,
         string integrationName,
         FabIdentifier fab,
+        Guid? integration,
         CancellationToken cancellationToken)
     {
         ClientId clientId;
@@ -26,13 +27,19 @@ internal static class WebhookClientDisabling
         }
 
         var result = await handler.HandleAsync(
-            new DisableWebhookClientCommand(clientId, fab), cancellationToken);
+            new DisableWebhookClientCommand(clientId, fab, ToRegistration(integration)), cancellationToken);
 
         if (result.IsFailure)
         {
             if (result.Error is DisableWebhookClientError.WebhookClientNotFound)
             {
                 logging.NothingToDisable(integrationName, fab);
+                return;
+            }
+
+            if (result.Error is DisableWebhookClientError.ClientOfAnotherRegistration)
+            {
+                logging.ClientOfAnotherRegistration(integrationName, fab);
                 return;
             }
 
@@ -44,4 +51,10 @@ internal static class WebhookClientDisabling
             throw new WebhookClientDisableFailedException(integrationName, result.Error.Code);
         }
     }
+
+    // An unusable identifier counts as unknown, so the client is disabled: throwing would leave it enabled.
+    private static Option<WebhookIntegrationIdentifier> ToRegistration(Guid? integration) =>
+        integration is { } value && value != Guid.Empty
+            ? Option<WebhookIntegrationIdentifier>.Some(WebhookIntegrationIdentifier.From(value))
+            : Option<WebhookIntegrationIdentifier>.None;
 }

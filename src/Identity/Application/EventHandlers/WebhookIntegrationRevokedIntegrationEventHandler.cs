@@ -27,7 +27,7 @@ public sealed class WebhookIntegrationRevokedIntegrationEventHandler(
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, _, metadata, _) = message;
+        var (integrationName, _, metadata, integration) = message;
 
         var fab = ParseFab(metadata, integrationName);
         if (!fab.HasValue)
@@ -40,9 +40,11 @@ public sealed class WebhookIntegrationRevokedIntegrationEventHandler(
             new WebhookClientDisablingLogging(
                 (exception, name, _) => logger.InvalidRevocationName(exception, name),
                 (name, clientFab) => logger.NoWebhookClientToDisable(name, clientFab),
+                logger.RevocationOfAnotherRegistration,
                 (name, _, code, message) => logger.WebhookClientDisableFailed(name, code, message)),
             integrationName,
             fab.Value,
+            integration,
             cancellationToken);
     }
 

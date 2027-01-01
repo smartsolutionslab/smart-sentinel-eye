@@ -184,7 +184,7 @@ public sealed class RotateWebhookClientCommandHandler(
             .GetWithinFabAsync(fab, clientId, cancellationToken);
 
         // For the caller it does not exist: the version of another registration's client authorises nothing here.
-        var isLeftover = found.HasValue && BelongsToAnotherRegistration(found.Value, integration.Value);
+        var isLeftover = found.HasValue && found.Value.BelongsToAnotherRegistrationThan(integration.Value.Live);
         var existing = isLeftover ? Option<RegisteredClientAggregate>.None : found;
 
         var mismatch = RefuseOnVersionMismatch(existing, expectedVersion, clientId);
@@ -195,7 +195,7 @@ public sealed class RotateWebhookClientCommandHandler(
 
         if (isLeftover)
         {
-            var refusal = await EndLeftoverAsync(command, clientId, integration.Value, cancellationToken);
+            var refusal = await EndLeftoverAsync(command, found.Value, integration.Value, cancellationToken);
             if (refusal.HasValue)
             {
                 return Failure(refusal.Value);
@@ -205,18 +205,11 @@ public sealed class RotateWebhookClientCommandHandler(
         return Success(new PreparedRotation(clientId, integration.Value, existing));
     }
 
-    private static bool BelongsToAnotherRegistration(
-        RegisteredClientAggregate client,
-        WebhookIntegrationLookupResult integration) =>
-        client.WebhookIntegration is { } assigned
-        && integration.Live.HasValue
-        && assigned != integration.Live.Value;
-
     // The revocation of the earlier registration is still on its way. Rolling the secret would pass its client on, and
     // the tokens its sender holds would stay valid.
     private async Task<Option<RotateWebhookClientError>> EndLeftoverAsync(
         RotateWebhookClientCommand command,
-        ClientId clientId,
+        RegisteredClientAggregate leftover,
         WebhookIntegrationLookupResult integration,
         CancellationToken cancellationToken)
     {
@@ -236,8 +229,11 @@ public sealed class RotateWebhookClientCommandHandler(
                 RotateWebhookClientFailures.WebhookIntegrationRevoked(integrationName));
         }
 
+        var leftoverRegistration = leftover.WebhookIntegration is { } assigned
+            ? Option<WebhookIntegrationIdentifier>.Some(assigned)
+            : Option<WebhookIntegrationIdentifier>.None;
         var ended = await disableWebhookClient.HandleAsync(
-            new DisableWebhookClientCommand(clientId, fab), cancellationToken);
+            new DisableWebhookClientCommand(leftover.ClientId, fab, leftoverRegistration), cancellationToken);
 
         // Not found: the revocation ended it in the meantime.
         return ended.IsFailure && ended.Error is DisableWebhookClientError.KeycloakUnavailable unavailable
