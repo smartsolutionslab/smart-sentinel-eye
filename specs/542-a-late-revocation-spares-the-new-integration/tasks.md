@@ -47,7 +47,7 @@
 - [x] **T007 (fix)** `RotateWebhookClientCommandHandler`.
 - [x] **T008 (tests, red)** FR-005: the integration is revoked and its name registered again while a rotation runs. The
   client is disabled and no rotation is announced. One test for a new client, one for an existing one.
-- [ ] **T009 (fix)** `WebhookClientRaceCheck`, `WebhookClientRaceCompensation`.
+- [x] **T009 (fix)** `WebhookClientRaceCheck`, `WebhookClientRaceCompensation`.
 
 ## Slice 4: a disable acts only on its own registration (needs slices 1 and 3)
 

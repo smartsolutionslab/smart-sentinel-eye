@@ -79,7 +79,7 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, fab, _, _, _) = check;
+        var (clientId, fab, _, _, _, _) = check;
         Result<RegisteredClientIdentifier, DisableWebhookClientError> result;
         var disabling = false;
         try
@@ -139,11 +139,11 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, fab, integrationName, disablesOnUnverifiable, _) = check;
-        WebhookIntegrationStatus status;
+        var (clientId, fab, integrationName, registration, disablesOnUnverifiable, _) = check;
+        WebhookIntegrationLookupResult integration;
         try
         {
-            status = (await integrationStatus.GetStatusAsync(fab, integrationName, cancellationToken)).Status;
+            integration = await integrationStatus.GetStatusAsync(fab, integrationName, cancellationToken);
         }
         catch (OperationCanceledException) when (!disablesOnUnverifiable)
         {
@@ -151,13 +151,16 @@ internal sealed class WebhookClientRaceCompensation(
             return false;
         }
 
-        if (!disablesOnUnverifiable && status is WebhookIntegrationStatus.Unverifiable)
+        if (!disablesOnUnverifiable && integration.Status is WebhookIntegrationStatus.Unverifiable)
         {
             logger.RotationRecheckStatusUnverifiable(integrationName, clientId);
             return false;
         }
 
-        return status is WebhookIntegrationStatus.Revoked or WebhookIntegrationStatus.Unverifiable;
+        // The name can be live again under another registration, which does not make this one live.
+        var nameMovedOn = registration.HasValue && integration.Live.HasValue && integration.Live != registration;
+        return nameMovedOn
+            || integration.Status is WebhookIntegrationStatus.Revoked or WebhookIntegrationStatus.Unverifiable;
     }
 
     /// <summary>
@@ -174,7 +177,7 @@ internal sealed class WebhookClientRaceCompensation(
         RegisteredClientAggregate aggregate,
         WebhookClientRaceCheck check)
     {
-        var (_, fab, integrationName, _, _) = check;
+        var (_, fab, integrationName, _, _, _) = check;
 
         if (aggregate.DisabledAt is null)
         {
@@ -218,7 +221,7 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, fab, integrationName, _, logging) = check;
+        var (clientId, fab, integrationName, _, _, logging) = check;
 
         if (result.IsFailure)
         {
@@ -262,7 +265,7 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, _, integrationName, _, _) = check;
+        var (clientId, _, integrationName, _, _, _) = check;
         try
         {
             await keycloak.DisableClientAsync(clientId.Value, cancellationToken);
@@ -275,7 +278,7 @@ internal sealed class WebhookClientRaceCompensation(
 
     private static void LogAlreadyDisabled(WebhookClientRaceCheck check)
     {
-        var (clientId, _, integrationName, _, logging) = check;
+        var (clientId, _, integrationName, _, _, logging) = check;
         logging.AlreadyDisabled(integrationName, clientId);
     }
 
@@ -283,7 +286,7 @@ internal sealed class WebhookClientRaceCompensation(
         Exception exception,
         WebhookClientRaceCheck check)
     {
-        var (clientId, _, integrationName, _, logging) = check;
+        var (clientId, _, integrationName, _, _, logging) = check;
         logging.CouldNotDisable(exception, integrationName, clientId);
     }
 }
