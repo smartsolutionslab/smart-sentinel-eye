@@ -10,6 +10,7 @@ internal static class IntegrationRequestBodyAllowListIdentity
         ("Identity/LockoutSessionSurvivalIntegrationTests.cs", 4, "third-party: Keycloak admin"),
         ("Identity/LockoutThroughputMeasurementTests.cs", 2, "third-party: Keycloak admin"),
         ("Identity/MasterRealmBruteForceIntegrationTests.cs", 2, "third-party: Keycloak admin"),
+        ("Identity/LateWebhookRevocationIntegrationTests.cs", 1, "third-party: RabbitMQ management"),
         ("Identity/MigrationRunnerConfinementIntegrationTests.cs", 4, "third-party: Keycloak admin"),
         ("Identity/MqttAudienceIntegrationTests.cs", 1, "third-party: Keycloak admin"),
         ("Identity/MqttPublishScopeIntegrationTests.cs", 1, "third-party: Keycloak admin"),
