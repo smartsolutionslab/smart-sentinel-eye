@@ -4,6 +4,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries;
 using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
@@ -172,12 +173,13 @@ public class GetCameraAddressQueryHandlerTests
     }
 
     private static Camera RegisterIn(string fab) =>
-        Camera.Register(
-            FabIdentifier.From(fab),
-            CameraName.From("Dock-2"),
-            RtspUrl.From(StoredAddress),
-            AnOperator,
-            new FixedClock(FixedMoment));
+        new CameraBuilder()
+            .WithFab(fab)
+            .WithName("Dock-2")
+            .WithUrl(StoredAddress)
+            .RegisteredBy(AnOperator)
+            .At(FixedMoment)
+            .Build();
 
     private sealed class StepLog
     {

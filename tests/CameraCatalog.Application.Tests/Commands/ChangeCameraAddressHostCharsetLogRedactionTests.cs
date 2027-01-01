@@ -3,6 +3,7 @@ using SmartSentinelEye.CameraCatalog.Application.Commands;
 using SmartSentinelEye.CameraCatalog.Application.Commands.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Commands;
@@ -54,12 +55,13 @@ public class ChangeCameraAddressHostCharsetLogRedactionTests
 
     private static async Task<Camera> SeedAsync(InMemoryCameraRepository cameras)
     {
-        var camera = Camera.Register(
-            FabIdentifier.From("munich"),
-            CameraName.From("line-3-inlet"),
-            RtspUrl.From("rtsp://10.0.5.12/h264"),
-            AnAdmin,
-            new FixedClock(FixedMoment));
+        var camera = new CameraBuilder()
+            .WithFab("munich")
+            .WithName("line-3-inlet")
+            .WithUrl("rtsp://10.0.5.12/h264")
+            .RegisteredBy(AnAdmin)
+            .At(FixedMoment)
+            .Build();
 
         cameras.Add(camera);
         await cameras.SaveAsync(CancellationToken.None);

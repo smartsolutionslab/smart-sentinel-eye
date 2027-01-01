@@ -3,6 +3,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries;
 using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Queries;
@@ -170,7 +171,13 @@ public class CameraUrlServedAsOriginAdversarialTests
     }
 
     private static Camera Register(RtspUrl url, string name, DateTimeOffset at) =>
-        Camera.Register(Munich, CameraName.From(name), url, AnOperator, new FixedClock(at));
+        new CameraBuilder()
+            .WithFab(Munich)
+            .WithName(name)
+            .WithUrl(url)
+            .RegisteredBy(AnOperator)
+            .At(at)
+            .Build();
 
     private static ListCamerasQuery ListQuery(int offset, int limit) =>
         new(

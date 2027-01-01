@@ -3,6 +3,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries;
 using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Queries;
@@ -113,12 +114,13 @@ public class CameraUrlServedAsOriginTests
     }
 
     private static Camera Register(RtspUrl url, string name = "Line-7") =>
-        Camera.Register(
-            FabIdentifier.From("munich"),
-            CameraName.From(name),
-            url,
-            AnOperator,
-            new FixedClock(FixedMoment));
+        new CameraBuilder()
+            .WithFab("munich")
+            .WithName(name)
+            .WithUrl(url)
+            .RegisteredBy(AnOperator)
+            .At(FixedMoment)
+            .Build();
 
     private static GetCameraQuery QueryFor(Camera camera) =>
         new([FabIdentifier.From("munich")], camera.Id);

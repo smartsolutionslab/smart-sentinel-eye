@@ -7,6 +7,7 @@ using SmartSentinelEye.CameraCatalog.Application.EventHandlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
 using SmartSentinelEye.CameraCatalog.Domain.Camera.Events;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Shared.Kernel.Primitives;
@@ -170,12 +171,13 @@ public class ChangeCameraAddressVersionAdversarialTests
 
     private static async Task<Camera> SeedAsync(CommittingCameraRepository cameras)
     {
-        var camera = Camera.Register(
-            Munich,
-            CameraName.From("line-3-inlet"),
-            RtspUrl.From(OriginalUrl),
-            AnAdmin,
-            new FixedClock(Moment));
+        var camera = new CameraBuilder()
+            .WithFab(Munich)
+            .WithName("line-3-inlet")
+            .WithUrl(OriginalUrl)
+            .RegisteredBy(AnAdmin)
+            .At(Moment)
+            .Build();
         camera.ClearPendingEvents();
 
         cameras.Add(camera);
