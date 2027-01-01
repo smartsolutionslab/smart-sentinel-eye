@@ -28,7 +28,9 @@ record what you observe here.
 ## What works
 
 Observed in a local dev container on Docker Desktop (not a Codespace), as
-recorded in the phase-4 verification report for this change:
+recorded in the phase-4 verification report for this change. That was in
+October 2026 **with .NET 10**; nobody has recorded a container build since the
+move to .NET 11 (ADR-0209):
 
 - `docker info` succeeds inside the container (Docker-in-Docker).
 - `pnpm lint` and `pnpm typecheck` ran in the container.
@@ -39,6 +41,8 @@ The container is Linux, so it behaves like CI, not like a Windows dev machine.
 
 ## Not yet verified
 
+- **The container with .NET 11.** The Feature version was raised to 11.0
+  without a recorded container build, and CI does not build the container.
 - **`pnpm test`.** Linux CI runs `pnpm test` on every frontend change and it
   passed (`ci.yml:246-247`; run 40181953188 at 677b8054). In the Docker
   Desktop dev container it ran every test green but exited 1 on vitest
@@ -66,8 +70,9 @@ The container is Linux, so it behaves like CI, not like a Windows dev machine.
 
 ## Ports and secrets
 
-Forwarded ports (Aspire dashboard 15276 / 17069, web apps 5173-5177) are
-labelled in `devcontainer.json`. The dev container schema has no
+Forwarded ports (Aspire dashboard 15276 / 17069, web apps 5173-5177, API
+gateway 5180) are labelled in `devcontainer.json`. Port 5180 is the one origin
+for the console, the kiosk, the wall and the API. The dev container schema has no
 port-visibility key, so nothing is declared there: Codespaces forwards ports
 **privately** by default. Do not change a port to public. The Aspire dashboard
 is protected only by a dev login token printed to the console; the web apps
