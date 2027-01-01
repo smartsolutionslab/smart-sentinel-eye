@@ -487,7 +487,7 @@ T042 to T048 in sequence.
   - The §11 rows hold.
 
   Then Phase 7 for PR 4.
-- [ ] **T053 [US2] (infra-engineer)** After the merge:
+- [ ] **T053 [US2] (infra-engineer)** *(SC-008 measured 2027-01-01: 13.5 jobs, target missed. SC-013 open until 2027-01-12)* After the merge:
   - **SC-008**, over the first 20 PR runs: a median of 10 jobs or fewer, and the wall-clock median beside T048's baseline.
   - **SC-013**, over 14 days: from the `verdict` notices, every `develop` push run and nightly run is in full mode, with nothing left
     unselected.
