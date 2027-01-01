@@ -12,6 +12,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Archived audit chunk {ChunkIdentifier} ({RowCount} rows) to {ObjectKey}.")]
     public static partial void ArchivedAuditChunk(this ILogger logger, Guid chunkIdentifier, int rowCount, string objectKey);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The archive of audit chunk {ChunkIdentifier} at {ObjectKey} holds {ArchivedRowCount} rows, the database {RowCount}. Both stay as they are until a person decides.")]
+    public static partial void ArchiveHoldsMore(this ILogger logger, Guid chunkIdentifier, string objectKey, long archivedRowCount, long rowCount);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Dropped audit chunk {ChunkIdentifier} ({ChunkName}) from TimescaleDB.")]
     public static partial void DroppedChunk(this ILogger logger, Guid chunkIdentifier, string chunkName);
 
