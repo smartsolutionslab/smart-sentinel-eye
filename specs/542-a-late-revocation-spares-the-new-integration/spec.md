@@ -89,7 +89,7 @@ Scenario: nobody recorded whose client it is
 ## Requirements
 
 - **FR-001** Identity knows for each webhook client which registration of the integration it belongs to, from the next
-  rotation on.
+  rotation on, unless the name alone cannot tell (see Assumptions).
 - **FR-002** A revocation disables only a client that belongs to the revoked registration.
 - **FR-003** FR-002 holds for both messages that disable a client: the revocation, and the retry of a disable that
   failed during a rotation.
@@ -121,7 +121,8 @@ Scenario: nobody recorded whose client it is
   needed.
 - The rule of ADR-0160 stays: a client id that is used again is refused for up to five minutes after the old client
   was disabled. With FR-004 that time starts at the rotation. Today it starts at the revocation.
-- An old client without a recorded registration keeps today's fault until its next rotation.
+- An old client without a recorded registration keeps today's fault until its next rotation. If its name was already
+  registered more than once, a rotation cannot tell whose client it is. It then stays unrecorded and keeps the fault.
 
 ## Out of scope
 
