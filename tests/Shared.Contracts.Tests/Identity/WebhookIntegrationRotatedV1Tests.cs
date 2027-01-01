@@ -40,4 +40,13 @@ public class WebhookIntegrationRotatedV1Tests
         var json = JsonSerializer.Serialize(original);
         JsonSerializer.Deserialize<WebhookIntegrationRotatedV1>(json).ShouldBe(original);
     }
+
+    [Fact]
+    public void JSON_round_trip_preserves_the_registration()
+    {
+        WebhookIntegrationRotatedV1 original = new(
+            "qa", "webhook-qa", Moment, TestMetadata, Guid.Parse("00000000-0000-0000-0000-0000000000bb"));
+        var json = JsonSerializer.Serialize(original);
+        JsonSerializer.Deserialize<WebhookIntegrationRotatedV1>(json).ShouldBe(original);
+    }
 }

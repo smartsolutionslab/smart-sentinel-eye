@@ -42,6 +42,16 @@ public class RotateWebhookClientRegistrationTests
     }
 
     [Fact]
+    public async Task The_announcement_names_the_registration_that_was_rotated()
+    {
+        NameIsHeldBy(First);
+
+        (await CreateAsync()).IsSuccess.ShouldBeTrue();
+
+        bus.Published.OfType<WebhookIntegrationRotatedV1>().ShouldHaveSingleItem().Integration.ShouldBe(First.Value);
+    }
+
+    [Fact]
     public async Task An_unassigned_client_is_assigned_when_its_name_was_registered_only_once()
     {
         var client = await GivenAnUnassignedClientAsync();

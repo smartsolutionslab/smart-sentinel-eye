@@ -20,7 +20,7 @@ public sealed class WebhookIntegrationRotatedV1Handler(IWebhookIntegrationReposi
     {
         Ensure.That(message).IsNotNull();
 
-        var (integrationName, clientId, rotatedAt, metadata) = message;
+        var (integrationName, clientId, rotatedAt, metadata, _) = message;
 
         WebhookIntegrationName name;
         try
