@@ -74,9 +74,9 @@ public class AppHostContainerImagePinTests
         var images = await PulledImagesAsync(FixtureArguments);
 
         images.Length.ShouldBeGreaterThanOrEqualTo(
-            7,
-            $"expected at least the seven pulled containers the integration fixture composes today "
-            + $"(postgres, rabbitmq, keycloak, mediamtx, fixture-video, storage, object-store) and found "
+            6,
+            $"expected at least the six pulled containers the integration fixture composes today "
+            + $"(postgres, rabbitmq, keycloak, mediamtx, fixture-video, object-store) and found "
             + $"{images.Length}: {string.Join(", ", images.Select(image => image.ResourceName))}. Either "
             + "a container was removed (update this number and say why) or the scan no longer finds "
             + "what it should — the scan is broken, not the code.");
@@ -103,9 +103,9 @@ public class AppHostContainerImagePinTests
         names.ShouldContain("camera-sim");
 
         images.Length.ShouldBeGreaterThanOrEqualTo(
-            9,
-            $"expected at least the nine pulled containers a run-mode stack composes today "
-            + $"(mediamtx, fixture-video, camera-sim, postgres, pgadmin, rabbitmq, keycloak, storage, object-store) and found "
+            8,
+            $"expected at least the eight pulled containers a run-mode stack composes today "
+            + $"(mediamtx, fixture-video, camera-sim, postgres, pgadmin, rabbitmq, keycloak, object-store) and found "
             + $"{images.Length}: {string.Join(", ", names)}. Either a container was removed (update "
             + "this number and say why) or the scan no longer finds what it should — the scan is "
             + "broken, not the code.");

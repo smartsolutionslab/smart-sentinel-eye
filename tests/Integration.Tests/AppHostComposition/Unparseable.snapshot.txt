@@ -167,46 +167,6 @@ resource mosquitto : ContainerResource
   [12] PersistenceAnnotation { Mode=Persistent, ParentProcessId=null, ParentProcessTimestamp=null, SourceResource=null }
   [13] ContainerLifetimeAnnotation { Lifetime=Persistent }
   [14] ContainerMountAnnotation { IsReadOnly=False, Source="mosquitto-data", Target="/mosquitto/data", Type=Volume }
-resource azure-environment : AzureEnvironmentResource
-  [0] PipelineStepAnnotation {  }
-  [1] ManifestPublishingCallbackAnnotation {  }
-  [2] ResourceIconAnnotation { IconName="CloudCube", IconVariant=Filled }
-  [3] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
-  [4] ResourceCommandAnnotation { Arguments=[], ConfirmationMessage="This only clears the cached Azure tenant, subscription, resource group, location, and deployment state stored for this AppHost. Live Azure resources are not deleted and may be left orphaned. Do you want to continue?", DisplayDescription="Clears the cached Azure context and deployment state for this AppHost. This does not delete live Azure resources and may leave them orphaned.", DisplayName="Reset provisioning state", IconName="ArrowSync", IconVariant=Regular, IsHighlighted=True, Name="reset-provisioning-state", Parameter=null, Progress=null, Visibility=UI, Api }
-  [5] ResourceCommandAnnotation { Arguments=[InteractionInput, InteractionInput, InteractionInput, InteractionInput], ConfirmationMessage="This updates the Azure context for this AppHost and reprovisions all Azure resources using the values you enter next.", DisplayDescription="Updates the Azure tenant, subscription, resource group, or location for this AppHost and reprovisions all Azure resources.", DisplayName="Change Azure context", IconName="Edit", IconVariant=Regular, IsHighlighted=True, Name="change-azure-context", Parameter=null, Progress=null, Visibility=UI, Api }
-  [6] ResourceCommandAnnotation { Arguments=[], ConfirmationMessage="This clears the cached Azure deployment state for this AppHost and reprovisions all Azure resources again using the current Azure tenant, subscription, resource group, and location.", DisplayDescription="Clears the cached Azure deployment state for this AppHost and provisions all Azure resources again using the current Azure context.", DisplayName="Reprovision all", IconName="ArrowSync", IconVariant=Regular, IsHighlighted=False, Name="reprovision-all", Parameter=null, Progress=null, Visibility=UI, Api }
-  [7] ResourceCommandAnnotation { Arguments=[], ConfirmationMessage="This deletes the current Azure resource group and every Azure resource inside it for this AppHost, then clears the cached deployment state. Do you want to continue?", DisplayDescription="Deletes the current Azure resource group for this AppHost, clears cached deployment state, and leaves the Azure context intact for reprovisioning.", DisplayName="Delete Azure resources", IconName="Delete", IconVariant=Regular, IsHighlighted=False, Name="delete-azure-resources", Parameter=null, Progress=null, Visibility=UI, Api }
-  [8] ManifestPublishingCallbackAnnotation {  }
-resource storage : AzureStorageResource
-  [0] ManifestPublishingCallbackAnnotation {  }
-  [1] PipelineStepAnnotation {  }
-  [2] PipelineConfigurationAnnotation {  }
-  [3] ResourceIconAnnotation { IconName="HardDrive", IconVariant=Filled }
-  [4] DefaultRoleAssignmentsAnnotation { Roles=[RoleDefinition, RoleDefinition, RoleDefinition] }
-  [5] EmulatorResourceAnnotation {  }
-  [6] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="blob", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=10000, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [7] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="queue", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=10001, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [8] EndpointAnnotation { AllAllocatedEndpoints=[NetworkEndpointSnapshot], AllocatedEndpoint=null, AllocatedEndpointSnapshot=ValueSnapshot`1, DefaultNetworkID=NetworkIdentifier, ExcludeReferenceEndpoint=False, IsExplicitlyProxied=null, IsExternal=False, IsProxied=True, Name="table", Port=null, Protocol=Tcp, TargetHost="localhost", TargetPort=10002, TlsEnabled=False, Transport="http", UriScheme="http" }
-  [9] ContainerImageAnnotation { Image="azure-storage/azurite", Registry="mcr.microsoft.com", SHA256=null, Tag="3.37.0" }
-  [10] HealthCheckAnnotation { Key="storage_check" }
-  [11] CommandLineArgsCallbackAnnotation {  }
-      arg[0] "azurite"
-      arg[1] "-l"
-      arg[2] "/data"
-      arg[3] "--blobHost"
-      arg[4] "0.0.0.0"
-      arg[5] "--queueHost"
-      arg[6] "0.0.0.0"
-      arg[7] "--tableHost"
-      arg[8] "0.0.0.0"
-      arg[9] "--disableProductStyleUrl"
-      arg[10] "--skipApiVersionCheck"
-  [12] PersistenceAnnotation { Mode=Persistent, ParentProcessId=null, ParentProcessTimestamp=null, SourceResource=null }
-  [13] ContainerLifetimeAnnotation { Lifetime=Persistent }
-  [14] ContainerMountAnnotation { IsReadOnly=False, Source="smartsentineleye.apphost-<hash>-storage-data", Target="/data", Type=Volume }
-resource blobs : AzureBlobStorageResource
-  [0] ResourceIconAnnotation { IconName="DocumentMultiple", IconVariant=Filled }
-  [1] HealthCheckAnnotation { Key="blobs_check" }
 resource ObjectStoreSecretKey : ParameterResource
   [0] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
 resource object-store : ContainerResource
@@ -228,6 +188,14 @@ resource object-store : ContainerResource
   [8] ContainerLifetimeAnnotation { Lifetime=Persistent }
   [9] ContainerMountAnnotation { IsReadOnly=False, Source="object-store-data", Target="/mnt", Type=Volume }
 resource event-archive : ConnectionStringResource
+  [0] ResourceRelationshipAnnotation { Resource=resource:object-store, Type="WaitFor" }
+  [1] WaitAnnotation { ExitCode=0, Resource=resource:object-store, WaitBehavior=null, WaitType=WaitUntilStarted }
+  [2] ResourceRelationshipAnnotation { Resource=resource:ObjectStoreSecretKey({ObjectStoreSecretKey.value}), Type="WaitFor" }
+  [3] WaitAnnotation { ExitCode=0, Resource=resource:ObjectStoreSecretKey({ObjectStoreSecretKey.value}), WaitBehavior=null, WaitType=WaitUntilStarted }
+  [4] ResourceRelationshipAnnotation { Resource=resource:object-store, Type="Reference" }
+  [5] ResourceRelationshipAnnotation { Resource=resource:ObjectStoreSecretKey({ObjectStoreSecretKey.value}), Type="Reference" }
+  [6] ResourceSnapshotAnnotation { InitialSnapshot=CustomResourceSnapshot }
+resource audit-archive : ConnectionStringResource
   [0] ResourceRelationshipAnnotation { Resource=resource:object-store, Type="WaitFor" }
   [1] WaitAnnotation { ExitCode=0, Resource=resource:object-store, WaitBehavior=null, WaitType=WaitUntilStarted }
   [2] ResourceRelationshipAnnotation { Resource=resource:ObjectStoreSecretKey({ObjectStoreSecretKey.value}), Type="WaitFor" }
@@ -1449,34 +1417,28 @@ resource audit-observability : DotnetProjectResource
       env KEYCLOAK_HTTP={keycloak.bindings.http.url}
       env services__keycloak__http__0={keycloak.bindings.http.url}
   [36] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="Reference" }
-  [37] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="Reference" }
+  [37] ResourceRelationshipAnnotation { Resource=resource:audit-archive({audit-archive.connectionString}), Type="Reference" }
   [38] EnvironmentCallbackAnnotation {  }
-      env ConnectionStrings__blobs={blobs.connectionString}
-      env BLOBS_URI={storage.bindings.blob.url}
-      env BLOBS_CONNECTIONSTRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint={storage.bindings.blob.scheme}://{storage.bindings.blob.host}:{storage.bindings.blob.port}/devstoreaccount1;
-  [39] EnvironmentAnnotation {  }
-      env AuditArchive__ContainerName="audit-archive"
-  [40] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
-  [41] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [42] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
-  [43] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [44] WaitAnnotation { ExitCode=0, Resource=resource:storage, WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [45] ResourceRelationshipAnnotation { Resource=resource:blobs({blobs.connectionString}), Type="WaitFor" }
-  [46] WaitAnnotation { ExitCode=0, Resource=resource:blobs({blobs.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
-  [47] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
-  [48] EnvironmentCallbackAnnotation {  }
+      env ConnectionStrings__audit-archive={audit-archive.connectionString}
+      env ConnectionStrings__audit_archive={audit-archive.connectionString}
+  [39] ResourceRelationshipAnnotation { Resource=resource:rabbitmq({rabbitmq.connectionString}), Type="WaitFor" }
+  [40] WaitAnnotation { ExitCode=0, Resource=resource:rabbitmq({rabbitmq.connectionString}), WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [41] ResourceRelationshipAnnotation { Resource=resource:keycloak, Type="WaitFor" }
+  [42] WaitAnnotation { ExitCode=0, Resource=resource:keycloak, WaitBehavior=null, WaitType=WaitUntilHealthy }
+  [43] EndpointReferenceAnnotation { ContextNetworkId=NetworkIdentifier, EndpointNames=[], Resource=resource:identity, UseAllEndpoints=True }
+  [44] EnvironmentCallbackAnnotation {  }
       env IDENTITY_HTTPS={identity.bindings.https.url}
       env services__identity__https__0={identity.bindings.https.url}
       env IDENTITY_HTTP={identity.bindings.http.url}
       env services__identity__http__0={identity.bindings.http.url}
-  [49] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
-  [50] EnvironmentAnnotation {  }
+  [45] ResourceRelationshipAnnotation { Resource=resource:identity, Type="Reference" }
+  [46] EnvironmentAnnotation {  }
       env RevocationList__ClientId="revocation-list-reader"
-  [51] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
-  [52] EnvironmentCallbackAnnotation {  }
+  [47] ResourceRelationshipAnnotation { Resource=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value}), Type="Reference" }
+  [48] EnvironmentCallbackAnnotation {  }
       env RevocationList__ClientSecret=resource:RevocationListReaderClientSecret({RevocationListReaderClientSecret.value})
-  [53] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
-  [54] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
+  [49] ResourceRelationshipAnnotation { Resource=resource:migrations, Type="WaitFor" }
+  [50] WaitAnnotation { ExitCode=0, Resource=resource:migrations, WaitBehavior=null, WaitType=WaitForCompletion }
 resource audit-observability-rebuilder : ProjectRebuilderResource
   [0] ExecutableLaunchRecipeAnnotation { Recipe=DirectExecutableLaunchRecipe }
   [1] ExecutableAnnotation { Command="dotnet", WorkingDirectory="<repo>/src/AuditObservability/Api", WorkingDirectoryExplicitlySet=False }

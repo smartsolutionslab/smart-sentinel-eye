@@ -49,9 +49,6 @@ public class AuditArchiveRegistrationTests
         {
             ["ConnectionStrings:rabbitmq"] = "amqp://guest:guest@127.0.0.1:5672",
             ["ConnectionStrings:audit-db"] = "Host=127.0.0.1;Database=unused;Username=unused;Password=unused",
-
-            // What a service without an archive had to have until now.
-            ["ConnectionStrings:blobs"] = "UseDevelopmentStorage=true",
             ["ConnectionStrings:audit-archive"] = setting,
         });
 

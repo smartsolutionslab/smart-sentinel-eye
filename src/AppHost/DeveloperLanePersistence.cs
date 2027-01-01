@@ -1,5 +1,3 @@
-using Aspire.Hosting.Azure;
-
 namespace SmartSentinelEye.AppHost;
 
 // Developer lane only: PersistentStack=false (the e2e CI job) and the integration
@@ -90,18 +88,6 @@ internal static class DeveloperLanePersistence
             mosquitto
                 .WithLifetime(ContainerLifetime.Persistent)
                 .WithVolume("mosquitto-data", "/mosquitto/data");
-        }
-    }
-
-    internal static void WithAzuriteDeveloperLanePersistence(
-        this IResourceBuilder<AzureStorageEmulatorResource> azurite,
-        bool isPersistentDevStack)
-    {
-        if (isPersistentDevStack)
-        {
-            azurite
-                .WithLifetime(ContainerLifetime.Persistent)
-                .WithDataVolume();
         }
     }
 
