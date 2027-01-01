@@ -350,8 +350,8 @@ branch off `develop` and a docs-only PR.
 
 ## Coding behavior — Karpathy guidelines (ADR-0036)
 
-The `andrej-karpathy-skills:karpathy-guidelines` skill is the
-**baseline coding behaviour** for this repository. Whether the author
+These guidelines are the **baseline coding behaviour** for this
+repository. `CLAUDE.md` carries them for Claude Code. Whether the author
 is human or an LLM agent, the same operational rules apply:
 
 - **Smallest possible change.** Fix the bug, nothing else. Refactor
