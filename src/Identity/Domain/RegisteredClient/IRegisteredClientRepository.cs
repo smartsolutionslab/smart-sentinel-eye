@@ -31,6 +31,10 @@ public interface IRegisteredClientRepository
     Task<Option<AggregateVersion>> GetVersionAsync(
         RegisteredClientIdentifier identifier, CancellationToken cancellationToken);
 
+    /// <summary>The highest version any disabled client of this id reached, for the one that takes the id next.</summary>
+    Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken);
+
     void Add(RegisteredClient client);
 
     Task SaveAsync(CancellationToken cancellationToken);

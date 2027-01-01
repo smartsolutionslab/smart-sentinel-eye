@@ -86,7 +86,7 @@
 - [x] **T022 (fix)** `RuntimeKeycloakClient` stamps the registration on the Keycloak client,
   `IKeycloakAdminClient.DisableWebhookClientAsync` compares it, and both callers use it.
 - [x] **T023 (tests, red)** FR-004: the version of an ended client does not match the next client of the name.
-- [ ] **T024 (fix)** The new client continues the versions of the one before (`ContinueAfter`).
+- [x] **T024 (fix)** The new client continues the versions of the one before (`ContinueAfter`).
 
 ## Checks before the PR
 

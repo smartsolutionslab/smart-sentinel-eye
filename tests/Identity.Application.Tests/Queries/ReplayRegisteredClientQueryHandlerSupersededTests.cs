@@ -194,6 +194,10 @@ public class ReplayRegisteredClientQueryHandlerSupersededTests
             FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+            FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public void Add(RegisteredClientAggregate client) => throw new NotSupportedException();
 
         public Task SaveAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

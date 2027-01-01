@@ -145,6 +145,17 @@ public sealed class InMemoryRegisteredClientRepository : IRegisteredClientReposi
             : Option<AggregateVersion>.Some(found.Version));
     }
 
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken)
+    {
+        var released = clients
+            .Where(c => c.ClientId == clientId && c.Fab == fab && c.DisabledAt is not null)
+            .MaxBy(c => c.Version.Value);
+        return Task.FromResult(released is null
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(released.Version));
+    }
+
     public void Add(RegisteredClientAggregate client)
     {
         Ensure.That(client).IsNotNull();

@@ -54,6 +54,10 @@ public sealed class RecordingRegisteredClientRepository(
         return inner.GetWithinFabAsync(fab, clientId, cancellationToken);
     }
 
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken) =>
+        inner.FindReleasedVersionAsync(fab, clientId, cancellationToken);
+
     public void Add(RegisteredClientAggregate client)
     {
         log.Add(Calls.Add);

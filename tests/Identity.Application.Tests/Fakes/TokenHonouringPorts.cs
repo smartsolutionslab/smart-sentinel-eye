@@ -52,6 +52,13 @@ public sealed class TokenHonouringRegisteredClientRepository(
         return inner.GetWithinFabAsync(fab, clientId, cancellationToken);
     }
 
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, ClientId clientId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return inner.FindReleasedVersionAsync(fab, clientId, cancellationToken);
+    }
+
     public void Add(RegisteredClientAggregate client)
     {
         inner.Add(client);

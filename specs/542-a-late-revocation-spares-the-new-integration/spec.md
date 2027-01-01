@@ -100,6 +100,7 @@ Scenario: nobody recorded whose client it is
 - **FR-007** A revocation that is skipped because of FR-002 is logged with the name and the fab.
 - **FR-008** Times are not used to decide which registration a client belongs to. A rotation that started before a
   revocation can save after it.
+- **FR-009** The version of an ended client does not authorise a rotation of the next client of the name.
 
 ## Success Criteria
 
