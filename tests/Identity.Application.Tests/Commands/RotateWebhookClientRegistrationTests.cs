@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.Commands;
 using SmartSentinelEye.Identity.Application.Commands.Handlers;
@@ -57,6 +58,103 @@ public class RotateWebhookClientRegistrationTests
         (await RotateAsync(client)).IsSuccess.ShouldBeTrue();
 
         ActiveClient().WebhookIntegration.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_client_left_over_from_an_earlier_registration_is_ended_and_a_new_one_is_created()
+    {
+        var leftover = await GivenTheClientOfAsync(First);
+        NameIsHeldBy(Second, released: true);
+
+        var result = await CreateAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        leftover.DisabledAt.ShouldNotBeNull();
+        keycloak.Disabled.ShouldBe(["webhook-qa"]);
+        keycloak.Created.Count.ShouldBe(2);
+        ActiveClient().Id.ShouldNotBe(leftover.Id);
+        ActiveClient().WebhookIntegration.ShouldBe(Second);
+        keycloak.Enabled.ShouldContain("webhook-qa");
+    }
+
+    [Fact]
+    public async Task A_client_left_over_from_an_earlier_registration_is_not_rotated_with_its_version()
+    {
+        var leftover = await GivenTheClientOfAsync(First);
+        NameIsHeldBy(Second, released: true);
+
+        var result = await RotateAsync(leftover);
+
+        result.Error.ShouldBe(RotateWebhookClientFailures.WebhookClientNotFound("webhook-qa", leftover.Version.Value));
+        leftover.LastRotatedAt.ShouldBeNull();
+        keycloak.Disabled.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Nothing_is_created_while_Keycloak_cannot_end_the_client_left_over()
+    {
+        var leftover = await GivenTheClientOfAsync(First);
+        NameIsHeldBy(Second, released: true);
+        keycloak.FailNextDisableWith = new HttpRequestException("connection refused");
+
+        var result = await CreateAsync();
+
+        result.Error.Code.ShouldBe("KEYCLOAK_UNAVAILABLE");
+        leftover.DisabledAt.ShouldBeNull();
+        keycloak.Created.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_late_revocation_that_ends_the_client_left_over_first_is_a_conflict()
+    {
+        await GivenTheClientOfAsync(First);
+        NameIsHeldBy(Second, released: true);
+        clients.FailNextSaveWith = new DbUpdateConcurrencyException("the revocation saved first");
+
+        await Should.ThrowAsync<DbUpdateConcurrencyException>(CreateAsync);
+
+        keycloak.Created.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task An_unassigned_client_is_not_taken_for_one_left_over()
+    {
+        var client = await GivenAnUnassignedClientAsync();
+        NameIsHeldBy(Second, released: true);
+
+        var result = await CreateAsync();
+
+        result.Error.ShouldBe(
+            RotateWebhookClientFailures.WebhookClientAlreadyExists("webhook-qa", client.Version.Value));
+        keycloak.Disabled.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_client_of_a_later_registration_is_not_taken_for_one_left_over()
+    {
+        var later = await GivenTheClientOfAsync(Second);
+        status.Calls.Clear();
+        NameIsHeldBy(First);
+        status.BeforeAnswer = call =>
+        {
+            if (call > 1)
+            {
+                NameIsHeldBy(Second, released: true);
+            }
+        };
+
+        var result = await CreateAsync();
+
+        result.Error.ShouldBe(RotateWebhookClientFailures.WebhookIntegrationRevoked("qa"));
+        later.DisabledAt.ShouldBeNull();
+        keycloak.Disabled.ShouldBeEmpty();
+    }
+
+    private async Task<RegisteredClientAggregate> GivenTheClientOfAsync(WebhookIntegrationIdentifier registration)
+    {
+        NameIsHeldBy(registration);
+        (await CreateAsync()).IsSuccess.ShouldBeTrue();
+        return ActiveClient();
     }
 
     private void NameIsHeldBy(WebhookIntegrationIdentifier registration, bool released = false)
