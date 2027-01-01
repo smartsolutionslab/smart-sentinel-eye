@@ -1,6 +1,6 @@
 # ADR-0215: Disabling a webhook client may retry a lost race
 
-**Status:** **Proposed**
+**Status:** **Accepted** by the owner on 2027-01-01, on PR #3815.
 **Date:** 2027-01-01
 **Amends:** ADR-0182 (Decision 3, one more named write), ADR-0113 (through ADR-0182)
 **Relates to:** ADR-0088, ADR-0160, ADR-0189, ADR-0196, specs 264, 318 and 328, issue 3567

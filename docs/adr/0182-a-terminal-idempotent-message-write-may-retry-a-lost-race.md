@@ -5,7 +5,7 @@
 **Amends:** ADR-0113 (Corrections to ADR-0043, item 2: "Automatic retry is forbidden in both the backend and the SPAs")
 **Amended by:** ADR-0196 — a write whose aggregate refuses an older change may stand in for "terminal"; names `CameraAddressChangedV1` → `RepointStreamCommand`
 **Amended by:** ADR-0208 — the retire chain also retries an insert lost on the unique index of `streams`
-**Amended by:** ADR-0215 (proposed 2027-01-01) — names a further write, `DisableWebhookClientCommand`
+**Amended by:** ADR-0215 (accepted 2027-01-01) — names a further write, `DisableWebhookClientCommand`
 **Relates to:** ADR-0088, ADR-0144, spec 296, spec 318, spec 328, issues 2743, 2783
 
 ## Context
