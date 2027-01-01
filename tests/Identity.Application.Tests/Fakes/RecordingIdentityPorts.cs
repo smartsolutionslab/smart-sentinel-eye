@@ -127,6 +127,19 @@ public sealed class RecordingKeycloakAdminClient(
         return inner.RotateClientSecretAsync(clientId, cancellationToken);
     }
 
+    public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        log.Add(Calls.RotateSecret);
+        RotateRequests.Add(clientId);
+        if (RotateThrows is not null)
+        {
+            throw RotateThrows;
+        }
+
+        return inner.RotateWebhookClientSecretAsync(clientId, registration, cancellationToken);
+    }
+
     public Task<KeycloakClientCredentials> ReadClientSecretAsync(
         string clientId, CancellationToken cancellationToken)
     {

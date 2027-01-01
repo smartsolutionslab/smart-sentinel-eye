@@ -64,6 +64,10 @@ public sealed class EnrolledKiosksKeycloakAdminClient(params string[] kiosks) : 
     public Task<KeycloakClientCredentials> RotateClientSecretAsync(
         string clientId, CancellationToken cancellationToken) => throw NotPartOfASweep();
 
+    public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+        throw NotPartOfASweep();
+
     public Task<KeycloakClientCredentials> ReadClientSecretAsync(
         string clientId, CancellationToken cancellationToken) => throw NotPartOfASweep();
 

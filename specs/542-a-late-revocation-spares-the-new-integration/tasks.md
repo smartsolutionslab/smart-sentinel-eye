@@ -78,7 +78,7 @@
   Run once against `develop` to see it fail, and keep that output.
 - [x] **T016 (docs)** ADR-0215: its residual names spec 542 as the fix.
 
-## Slice 6 — found in the code review
+## Slice 6 — found in the reviews
 
 - [x] **T021 (tests, red)** FR-002: the client id passes from one registration to the next, so a disable that is
   overtaken on its way to Keycloak must not hit the next client. Two cases: a revocation, and the repeated disable after
@@ -87,6 +87,9 @@
   `IKeycloakAdminClient.DisableWebhookClientAsync` compares it, and both callers use it.
 - [x] **T023 (tests, red)** FR-004: the version of an ended client does not match the next client of the name.
 - [x] **T024 (fix)** The new client continues the versions of the one before (`ContinueAfter`).
+- [x] **T025 (tests, red)** FR-004: a rotation that is overtaken on its way to Keycloak does not roll the secret of the
+  next client (found in the security review).
+- [ ] **T026 (fix)** `IKeycloakAdminClient.RotateWebhookClientSecretAsync` compares the stamped registration.
 
 ## Checks before the PR
 

@@ -283,6 +283,24 @@ public class RotateWebhookClientRegistrationTests
         ActiveClient().LastRotatedAt.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task A_rotation_overtaken_on_its_way_to_Keycloak_leaves_the_next_secret_alone()
+    {
+        var overtaken = await GivenTheClientOfAsync(First);
+        var nextSecret = string.Empty;
+        keycloak.BeforeSecretRoll = async () =>
+        {
+            NameIsHeldBy(Second, released: true);
+            nextSecret = (await CreateAsync()).Value.ClientSecret;
+        };
+
+        var result = await RotateAsync(overtaken);
+
+        result.IsFailure.ShouldBeTrue();
+        nextSecret.ShouldNotBeEmpty();
+        keycloak.CurrentSecrets["webhook-qa"].ShouldBe(nextSecret);
+    }
+
     private static RegisteredClientAggregate ClientOf(WebhookIntegrationIdentifier registration)
     {
         var client = RegisteredClientAggregate.Register(

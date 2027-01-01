@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Identity.Infrastructure.KeycloakAdmin;
 using SmartSentinelEye.Identity.Infrastructure.Tests.Fakes;
@@ -36,15 +37,27 @@ public class WebhookClientOfAnotherRegistrationTests
         keycloak.Only("PUT", $"/clients/{Uuid}").Body.ShouldBe("""{"enabled":false}""");
     }
 
+    [Fact]
+    public async Task The_secret_of_another_registrations_client_is_not_rolled()
+    {
+        var keycloak = KeycloakWithAClient("""{"sse.integrationIdentifier":"00000000-0000-0000-0000-0000000000bb"}""");
+
+        await Should.ThrowAsync<KeycloakClientNotFoundException>(
+            () => ClientOver(keycloak).RotateWebhookClientSecretAsync("webhook-qa", Revoked, CancellationToken.None));
+
+        keycloak.Requests.ShouldHaveSingleItem().Method.ShouldBe("GET");
+    }
+
     private static StubKeycloakHandler KeycloakWithAClient(string attributes) =>
         new((_, request) => request.Method == "GET"
             ? $$"""[{"id":"{{Uuid}}","clientId":"webhook-qa","enabled":true,"attributes":{{attributes}}}]"""
             : null);
 
     private static Task DisableAsync(StubKeycloakHandler keycloak) =>
-        new HttpKeycloakAdminClient(
-            new HttpClient(keycloak) { BaseAddress = new Uri("http://keycloak.test/") },
+        ClientOver(keycloak).DisableWebhookClientAsync("webhook-qa", Revoked, CancellationToken.None);
+
+    private static HttpKeycloakAdminClient ClientOver(StubKeycloakHandler keycloak) =>
+        new(new HttpClient(keycloak) { BaseAddress = new Uri("http://keycloak.test/") },
             Options.Create(new KeycloakAdminOptions { Realm = "smart-sentinel-eye" }),
-            NullLogger<HttpKeycloakAdminClient>.Instance)
-            .DisableWebhookClientAsync("webhook-qa", Revoked, CancellationToken.None);
+            NullLogger<HttpKeycloakAdminClient>.Instance);
 }

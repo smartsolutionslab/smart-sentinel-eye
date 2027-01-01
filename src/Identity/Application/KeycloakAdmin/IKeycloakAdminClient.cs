@@ -48,6 +48,13 @@ public interface IKeycloakAdminClient
         string clientId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Like <see cref="RotateClientSecretAsync"/>, but a client that was created for another registration of the name
+    /// counts as not found.
+    /// </summary>
+    Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Reads the client's existing secret without changing it — what an
     /// idempotent replay needs (ADR-0142).
     ///

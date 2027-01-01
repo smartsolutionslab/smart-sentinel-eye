@@ -175,6 +175,7 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     public async Task<KeycloakClientCredentials> RotateClientSecretAsync(
         string clientId, CancellationToken cancellationToken)
     {
+        await RunBeforeSecretRollAsync();
         CallCount++;
         if (FailNextCall is not null)
         {
@@ -227,14 +228,37 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
     /// <summary>Runs after a disable was asked for and before it takes effect.</summary>
     public Func<Task>? BeforeDisable { get; set; }
 
+    /// <summary>Runs after a secret roll was asked for and before the client is looked up.</summary>
+    public Func<Task>? BeforeSecretRoll { get; set; }
+
+    public async Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        await RunBeforeSecretRollAsync();
+        return IsOfAnotherRegistration(clientId, registration)
+            ? throw new KeycloakClientNotFoundException(clientId)
+            : await RotateClientSecretAsync(clientId, cancellationToken);
+    }
+
+    private async Task RunBeforeSecretRollAsync()
+    {
+        if (BeforeSecretRoll is { } before)
+        {
+            BeforeSecretRoll = null;
+            await before();
+        }
+    }
+
+    private bool IsOfAnotherRegistration(string clientId, WebhookIntegrationIdentifier registration) =>
+        clients.TryGetValue(clientId, out var client)
+        && client.Attributes.TryGetValue("sse.integrationIdentifier", out var stamped)
+        && stamped != registration.ToString();
+
     public async Task DisableWebhookClientAsync(
         string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
     {
         await RunBeforeDisableAsync();
-        var isAnotherOnes = clients.TryGetValue(clientId, out var client)
-            && client.Attributes.TryGetValue("sse.integrationIdentifier", out var stamped)
-            && stamped != registration.ToString();
-        if (!isAnotherOnes)
+        if (!IsOfAnotherRegistration(clientId, registration))
         {
             await DisableClientAsync(clientId, cancellationToken);
         }

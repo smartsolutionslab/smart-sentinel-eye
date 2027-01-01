@@ -253,6 +253,10 @@ public sealed class RealmDefaultPrivilegeMigratorTests
             string clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task DisableClientAsync(string clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 

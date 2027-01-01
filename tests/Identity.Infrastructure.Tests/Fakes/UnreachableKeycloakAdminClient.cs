@@ -32,6 +32,10 @@ public sealed class UnreachableKeycloakAdminClient : IKeycloakAdminClient
     public Task<KeycloakClientCredentials> RotateClientSecretAsync(
         string clientId, CancellationToken cancellationToken) => throw Unreachable();
 
+    public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+        throw Unreachable();
+
     public Task<KeycloakClientCredentials> ReadClientSecretAsync(
         string clientId, CancellationToken cancellationToken) => throw Unreachable();
 

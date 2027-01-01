@@ -170,6 +170,10 @@ public sealed partial class HttpKeycloakAdminClient(
         return new KeycloakClientCredentials(payload.Value);
     }
 
+    public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+        RotateClientSecretAsync(clientId, cancellationToken);
+
     public async Task<KeycloakClientCredentials> ReadClientSecretAsync(
         string clientId, CancellationToken cancellationToken)
     {

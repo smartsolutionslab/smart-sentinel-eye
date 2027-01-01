@@ -215,6 +215,10 @@ public class DisableWebhookClientCommandHandlerTests
             string clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<KeycloakClientCredentials> ReadClientSecretAsync(
             string clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
