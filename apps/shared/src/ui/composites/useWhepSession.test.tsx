@@ -370,6 +370,33 @@ describe('useWhepSession reconnect ladder', () => {
 });
 
 describe('useWhepSession silent stream', () => {
+  it('Retries_when_the_answer_never_leads_to_a_connection', async () => {
+    const hook = start();
+    await flush();
+
+    await advance(29_000);
+    expect(hook.state).toEqual(['connecting', null]);
+    await advance(1_000);
+
+    expect(hook.state).toEqual(['reconnecting', 'No connection to the stream server. Reconnecting…']);
+    await advance(1_200);
+    expect(sessions()).toHaveLength(2);
+  });
+
+  it('Does_not_give_up_on_a_connection_that_was_made_in_time', async () => {
+    const hook = start();
+    await flush();
+    await advance(20_000);
+    await transport('connected');
+    producedFrames += 1;
+    await advance(250);
+
+    await advance(60_000);
+
+    expect(hook.state).toEqual(['live', null]);
+    expect(sessions()).toHaveLength(1);
+  });
+
   it('Retries_a_connected_session_that_receives_nothing_for_three_seconds', async () => {
     const hook = start();
     await flush();
