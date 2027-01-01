@@ -1,6 +1,6 @@
 # Plan 541: The audit archive speaks S3
 
-**Spec**: [spec.md](spec.md) · **Issue**: #3799 · **ADR**: 0213 (amended here) · **Phase**: 2 · **Status**: draft
+**Spec**: [spec.md](spec.md) · **Issue**: #3799 · **ADR**: 0213 (amended here) · **Phase**: 2 · **Status**: approved by the owner on 2027-01-01
 
 ## 1. Approach
 
