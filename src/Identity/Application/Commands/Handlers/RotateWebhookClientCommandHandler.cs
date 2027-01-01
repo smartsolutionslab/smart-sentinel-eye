@@ -58,7 +58,7 @@ public sealed class RotateWebhookClientCommandHandler(
             return Failure(prepared.Error);
         }
 
-        var (clientId, _, _) = prepared.Value;
+        var (clientId, integration, _) = prepared.Value;
 
         var rotation = await RotateOrRegisterAsync(command, prepared.Value, cancellationToken);
         if (rotation.IsFailure)
@@ -92,7 +92,8 @@ public sealed class RotateWebhookClientCommandHandler(
             await events.PublishAsync(
                 new WebhookIntegrationRotatedV1(
                     integrationName, clientId.Value, clock.UtcNow,
-                    Metadata: new EventMetadata(Guid.CreateVersion7(), clock.UtcNow, fab.Value, rotatedBy.Value)),
+                    Metadata: new EventMetadata(Guid.CreateVersion7(), clock.UtcNow, fab.Value, rotatedBy.Value),
+                    Integration: integration.Live.HasValue ? integration.Live.Value.Value : null),
                 CancellationToken.None);
 
             // Spec 021. The publish happens after the save, so the message
