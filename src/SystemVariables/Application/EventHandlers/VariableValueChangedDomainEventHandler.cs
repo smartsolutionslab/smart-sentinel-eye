@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.SystemVariables;
@@ -34,7 +33,7 @@ public sealed class VariableValueChangedDomainEventHandler(
     {
         Ensure.That(domainEvent).IsNotNull();
 
-        var (_, fab, name, _, _, changedAt, changedBy, _, rootIngestedAt) = domainEvent;
+        var (_, fab, name, _, value, changedAt, changedBy, booleanLabels, rootIngestedAt) = domainEvent;
 
         var valueChangedMetadata = new EventMetadata(Guid.CreateVersion7(), changedAt, fab.Value, changedBy.Value);
         await events.PublishAsync(ToValueChangedV1(domainEvent, valueChangedMetadata), cancellationToken);
@@ -59,6 +58,7 @@ public sealed class VariableValueChangedDomainEventHandler(
         var versionsByOverlay =
             await overlayTextVersions.AdvanceAsync(affectedOverlays, cancellationToken);
 
+        FanOutSnapshots snapshots = new(variables, fab, name, FanOutSnapshots.EntryOf(value, booleanLabels));
         var pushed = 0;
 
         foreach (var overlayId in affectedOverlays)
@@ -74,8 +74,7 @@ public sealed class VariableValueChangedDomainEventHandler(
             // cost on the `event → overlay state` leg must stay constant in
             // label-set width, the same constraint #2426 already applies to
             // the version advance above.
-            var snapshot =
-                await BuildSnapshotAsync(labelTexts, domainEvent, cancellationToken);
+            var snapshot = await snapshots.ForLabelsAsync(labelTexts, cancellationToken);
 
             var texts = ResolvedTextPairs.BuildContract(labelTexts, resolver, snapshot);
             var metadata = new EventMetadata(Guid.CreateVersion7(), changedAt, fab.Value, changedBy.Value, accepted);
@@ -100,74 +99,5 @@ public sealed class VariableValueChangedDomainEventHandler(
             ChangedAt: changed.ChangedAt,
             ChangedBy: changed.ChangedBy.Value,
             Metadata: metadata);
-    }
-
-    /// <summary>
-    /// Builds a snapshot of every variable referenced by any label in the
-    /// set — the union of their placeholders (spec 150), not one snapshot
-    /// per label. The just-changed variable is taken from the domain
-    /// event; every other referenced variable is fetched from the
-    /// repository. Unset / archived / missing variables are absent from
-    /// the snapshot — the resolver leaves their placeholders literal.
-    /// </summary>
-    private async Task<IReadOnlyDictionary<string, VariableSnapshotEntry>> BuildSnapshotAsync(
-        IReadOnlyList<string> labelTexts,
-        VariableValueChangedDomainEvent changed,
-        CancellationToken cancellationToken)
-    {
-        Dictionary<string, VariableSnapshotEntry> snapshot = [with(StringComparer.Ordinal)];
-
-        foreach (var name in labelTexts.SelectMany(PlaceholderParser.ExtractNames).Distinct(StringComparer.Ordinal))
-        {
-            if (string.Equals(name, changed.Name.Value, StringComparison.Ordinal))
-            {
-                if (changed.Value is not VariableValue.Unset)
-                {
-                    snapshot[name] = new VariableSnapshotEntry(changed.Value, changed.BooleanLabels);
-                }
-                continue;
-            }
-
-            if (!TryParseVariableName(name, out var parsed))
-            {
-                continue;
-            }
-
-            // Siblings resolve in the fab that changed, not globally: the
-            // overlay is a fab-neutral template and this render belongs to one
-            // plant (ADR-0115).
-            var other = await variables.GetByNameAsync(changed.Fab, parsed, cancellationToken);
-            // None also covers an Archived sibling: GetByNameAsync excludes them (FR-005).
-            if (!other.HasValue)
-            {
-                continue;
-            }
-
-            var variable = other.Value;
-            if (variable.Value is VariableValue.Unset)
-            {
-                continue;
-            }
-
-            snapshot[name] = new VariableSnapshotEntry(variable.Value, variable.BooleanLabels);
-        }
-
-        return snapshot;
-    }
-
-    private static bool TryParseVariableName(
-        string name,
-        [NotNullWhen(true)] out VariableName? parsed)
-    {
-        try
-        {
-            parsed = VariableName.From(name);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            parsed = null;
-            return false;
-        }
     }
 }

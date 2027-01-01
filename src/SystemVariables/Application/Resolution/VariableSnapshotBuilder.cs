@@ -10,10 +10,8 @@ namespace SmartSentinelEye.SystemVariables.Application.Resolution;
 /// query-side callers, <c>GetOverlaySnapshotQueryHandler</c> and
 /// <c>ResolveOverlayTextQueryHandler</c> — the fab search order, the three
 /// skip rules and the per-placeholder ordinal tiebreak all live here for
-/// both. It is not the only place this policy lives: the push-side domain
-/// event handlers (<c>VariableValueChangedDomainEventHandler</c>,
-/// <c>VariableArchivedDomainEventHandler</c>) each carry their own copy,
-/// single-fab rather than multi-fab (spec 148 plan.md "Follow-ups").
+/// both. The push side resolves within the one fab that changed, in
+/// <see cref="FanOutSnapshots"/>.
 /// </summary>
 public sealed class VariableSnapshotBuilder(IVariableRepository variables) : IVariableSnapshotBuilder
 {
