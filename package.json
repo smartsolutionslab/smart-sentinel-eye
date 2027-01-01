@@ -25,11 +25,11 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
-    "@typescript-eslint/eslint-plugin": "8.77.0",
-    "@typescript-eslint/parser": "8.77.0",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript-eslint/eslint-plugin": "8.79.0",
+    "@typescript-eslint/parser": "8.79.0",
+    "@typescript/native": "npm:typescript@7.1.2",
     "eslint": "10.17.0",
-    "eslint-config-prettier": "10.2.0",
+    "eslint-config-prettier": "10.3.0",
     "fflate": "0.8.4",
     "husky": "9.1.7",
     "prettier": "3.10.3",
@@ -37,7 +37,13 @@
   },
   "pnpm": {
     "overrides": {
-      "brace-expansion@<1.1.18": "^1.1.18"
+      "brace-expansion@<1.1.18": "^1.1.18",
+      "@isaacs/nonrecursive-glob-match@<1.1.11": "^1.1.11",
+      "minimatch@>=11.0.0 <11.0.25": "^11.0.25",
+      "semver@>=6.0.0 <6.3.2": "^6.3.2",
+      "ws@>=7.0.0 <7.5.16": "^7.5.16",
+      "ws@>=8.0.0 <8.23.4": "^8.23.4",
+      "zod@>=4.0.0 <4.6.6": "^4.6.6"
     }
   }
 }
