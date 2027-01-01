@@ -24,13 +24,14 @@ public sealed class WebhookIntegrationRevokedDomainEventHandler(
     {
         Ensure.That(domainEvent).IsNotNull();
 
-        var (_, name, fab, revokedAt, revokedBy) = domainEvent;
+        var (integration, name, fab, revokedAt, revokedBy) = domainEvent;
 
         await events.PublishAsync(
             new WebhookIntegrationRevokedV1(
                 name.Value,
                 revokedAt,
-                new EventMetadata(Guid.CreateVersion7(), revokedAt, fab.Value, revokedBy.Value)),
+                new EventMetadata(Guid.CreateVersion7(), revokedAt, fab.Value, revokedBy.Value),
+                integration.Value),
             cancellationToken);
 
         logger.PublishedWebhookIntegrationRevokedV1(name, fab);

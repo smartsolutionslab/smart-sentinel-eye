@@ -17,7 +17,7 @@
   `EventIngestion.Application.Tests`: revoking publishes the identifier of the revoked registration.
   `Shared.Contracts.Tests`: a message without the field is still read, and the field is then empty (green at once; it
   guards the update).
-- [ ] **T002 (fix)** `WebhookIntegrationRevokedDomainEvent`, `WebhookIntegration.Revoke`,
+- [x] **T002 (fix)** `WebhookIntegrationRevokedDomainEvent`, `WebhookIntegration.Revoke`,
   `WebhookIntegrationRevokedDomainEventHandler`.
 
 ## Slice 2: Identity knows whose client it is (needs nothing from slice 1)
