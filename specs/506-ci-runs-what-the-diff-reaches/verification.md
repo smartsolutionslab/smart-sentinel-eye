@@ -467,3 +467,28 @@ What this does not show:
   e2e-shards cancelled, no figure was taken". The runs themselves show `mode=full` and `E2E_RESULT: cancelled`.
 
 T053 stays open: SC-008 needs 20 pull requests and SC-013 needs 14 days.
+
+### The typical pull request (SC-008, T053, 2027-01-01)
+
+`ci-run-metrics.mjs` over the first 20 PR runs that ran to an end after PR 4 had merged. Cancelled runs and the throwaway pull
+requests of T051 and T056 are left out.
+
+| Median | Before (T048) | Now | Target |
+|---|---|---|---|
+| Jobs | 15 | 13.5 | at most 10, **missed** |
+| Wall-clock | 21.3 min | 14.4 min | none |
+| Runner-minutes | 99.4 | 93.0 | none |
+
+| Jobs | Runs |
+|---|---|
+| 3 | 52670406041, 52760028661, 52767533476 |
+| 8 | 52663906059 |
+| 10 | 52641556586, 52652782566, 52655024982, 52657307041 |
+| 12 to 14 | 52991487690, 52659084763, 52661162211 |
+| 15 | 52648710038, 52809724962, 52856514647, 53002533222, 53008243178, 53015185447, 53047201104, 53052727308, 53070291724 |
+
+Nine runs had all 15 jobs. Six of them belong to two pull requests (#3806, #3807) that changed `Directory.Packages.props` or the
+solution, which every job reads. So the sample says as much about those two as about the typical pull request. The target is missed
+all the same. Waiting for a runner is not in the critical path but is in the wall-clock: one run took 44.9 min for a path of 14.2 min.
+
+SC-013 stays open until 2027-01-12. The ten nightly runs since 2026-12-22 are all green.
