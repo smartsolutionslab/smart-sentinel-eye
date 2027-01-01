@@ -1,16 +1,14 @@
 using System.Security.Cryptography;
 using Amazon.S3;
 using Microsoft.Extensions.Logging;
-using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
-using SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore.Tests;
 
 public class S3UploadStreamTests
 {
     private static readonly CancellationToken CancellationToken = TestContext.Current.CancellationToken;
 
-    private readonly RecordingLogger<S3EventDayArchive> logger = new();
+    private readonly RecordingLogger logger = new();
 
     [Fact]
     public async Task Content_goes_up_in_parts_of_eight_mebibytes_and_a_smaller_last_one()

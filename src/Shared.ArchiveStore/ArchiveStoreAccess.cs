@@ -2,30 +2,28 @@ using System.Data.Common;
 using Amazon.Runtime;
 using Amazon.S3;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore;
 
-/// <summary>Turns the operator's connection string into a client of the archive store.</summary>
-internal static class EventArchiveAccess
+/// <summary>Turns an operator's connection string into a client of the archive store.</summary>
+public static class ArchiveStoreAccess
 {
-    public const string ConnectionName = "event-archive";
-
     private const string Endpoint = "Endpoint";
     private const string AccessKey = "AccessKey";
     private const string SecretKey = "SecretKey";
 
-    public static AmazonS3Client CreateClient(string connectionString)
+    public static AmazonS3Client CreateClient(string connectionName, string connectionString)
     {
-        var parts = Parse(connectionString);
+        var parts = Parse(connectionName, connectionString);
         List<string> missing = [.. new[] { Endpoint, AccessKey, SecretKey }.Where(part => ValueOf(parts, part).Length == 0)];
         if (missing.Count > 0)
         {
-            throw Wrong($"lacks {string.Join(" and ", missing)}");
+            throw Wrong(connectionName, $"lacks {string.Join(" and ", missing)}");
         }
 
         if (!Uri.TryCreate(ValueOf(parts, Endpoint), UriKind.Absolute, out var address)
             || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
         {
-            throw Wrong($"has an {Endpoint} that is no http or https address");
+            throw Wrong(connectionName, $"has an {Endpoint} that is no http or https address");
         }
 
         // Given keys and a given address keep the SDK from looking for either elsewhere, such as in a cloud.
@@ -43,7 +41,7 @@ internal static class EventArchiveAccess
             });
     }
 
-    private static DbConnectionStringBuilder Parse(string connectionString)
+    private static DbConnectionStringBuilder Parse(string connectionName, string connectionString)
     {
         try
         {
@@ -51,7 +49,7 @@ internal static class EventArchiveAccess
         }
         catch (ArgumentException)
         {
-            throw Wrong("is not of the form 'Endpoint=…;AccessKey=…;SecretKey=…'");
+            throw Wrong(connectionName, "is not of the form 'Endpoint=…;AccessKey=…;SecretKey=…'");
         }
     }
 
@@ -59,6 +57,6 @@ internal static class EventArchiveAccess
         parts.TryGetValue(name, out var value) ? value.ToString()!.Trim() : string.Empty;
 
     // Never with a value: it may hold the secret key.
-    private static InvalidOperationException Wrong(string what) =>
-        new($"The connection string '{ConnectionName}' {what}.");
+    private static InvalidOperationException Wrong(string connectionName, string what) =>
+        new($"The connection string '{connectionName}' {what}.");
 }

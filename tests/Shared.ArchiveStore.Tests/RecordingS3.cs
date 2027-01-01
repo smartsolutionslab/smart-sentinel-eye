@@ -3,7 +3,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore.Tests;
 
 /// <summary>Keeps what an upload sends instead of sending it.</summary>
 internal sealed class RecordingS3() : AmazonS3Client(

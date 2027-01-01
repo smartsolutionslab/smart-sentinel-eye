@@ -106,6 +106,9 @@
   <Folder Name="/src/ServiceDefaults/">
     <Project Path="src/ServiceDefaults/SmartSentinelEye.ServiceDefaults.csproj" />
   </Folder>
+  <Folder Name="/src/Shared.ArchiveStore/">
+    <Project Path="src/Shared.ArchiveStore/SmartSentinelEye.Shared.ArchiveStore.csproj" />
+  </Folder>
   <Folder Name="/src/Shared.Contracts/">
     <Project Path="src/Shared.Contracts/SmartSentinelEye.Shared.Contracts.csproj" />
   </Folder>
@@ -153,6 +156,9 @@
   </Folder>
   <Folder Name="/tests/Integration.Tests/">
     <Project Path="tests/Integration.Tests/SmartSentinelEye.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Shared.ArchiveStore.Tests/">
+    <Project Path="tests/Shared.ArchiveStore.Tests/SmartSentinelEye.Shared.ArchiveStore.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Shared.Contracts.Tests/">
     <Project Path="tests/Shared.Contracts.Tests/SmartSentinelEye.Shared.Contracts.Tests.csproj" />
