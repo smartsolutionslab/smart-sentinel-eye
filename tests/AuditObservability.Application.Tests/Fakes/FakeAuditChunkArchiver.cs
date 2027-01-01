@@ -10,6 +10,7 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
 
     public List<AuditChunk> ArchivedChunks { get; } = [];
     public Exception? FailNextCall { get; set; }
+    public HashSet<Guid> HoldsMore { get; } = [];
 
     public Task<Option<ChunkArchiveResult>> ArchiveChunkAsync(
         AuditChunk chunk, CancellationToken cancellationToken)
@@ -19,6 +20,11 @@ public sealed class FakeAuditChunkArchiver : IAuditChunkArchiver
             var toThrow = FailNextCall;
             FailNextCall = null;
             throw toThrow;
+        }
+
+        if (HoldsMore.Contains(chunk.ChunkIdentifier))
+        {
+            return Task.FromResult(Option<ChunkArchiveResult>.None);
         }
 
         if (grown.Remove(chunk.ChunkIdentifier))
