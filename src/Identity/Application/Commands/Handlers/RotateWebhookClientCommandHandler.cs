@@ -179,8 +179,12 @@ public sealed class RotateWebhookClientCommandHandler(
         // Scoped to fab: an unscoped lookup lets a caller who names their own
         // fab (not the client's) resolve and rotate a client registered in a
         // fab they hold no access to — AS-4, spec 182.
-        var existing = await clients
+        var found = await clients
             .GetWithinFabAsync(fab, clientId, cancellationToken);
+
+        // For the caller it does not exist: the version of another registration's client authorises nothing here.
+        var isLeftover = found.HasValue && BelongsToAnotherRegistration(found.Value, integration.Value);
+        var existing = isLeftover ? Option<RegisteredClientAggregate>.None : found;
 
         var mismatch = RefuseOnVersionMismatch(existing, expectedVersion, clientId);
         if (mismatch.HasValue)
@@ -188,7 +192,56 @@ public sealed class RotateWebhookClientCommandHandler(
             return Failure(mismatch.Value);
         }
 
+        if (isLeftover)
+        {
+            var refusal = await EndLeftoverAsync(command, clientId, integration.Value, cancellationToken);
+            if (refusal.HasValue)
+            {
+                return Failure(refusal.Value);
+            }
+        }
+
         return Success(new PreparedRotation(clientId, integration.Value, existing));
+    }
+
+    private static bool BelongsToAnotherRegistration(
+        RegisteredClientAggregate client,
+        WebhookIntegrationLookupResult integration) =>
+        client.WebhookIntegration is { } assigned
+        && integration.Live.HasValue
+        && assigned != integration.Live.Value;
+
+    // The revocation of the earlier registration is still on its way. Rolling the secret would pass its client on, and
+    // the tokens its sender holds would stay valid.
+    private async Task<Option<RotateWebhookClientError>> EndLeftoverAsync(
+        RotateWebhookClientCommand command,
+        ClientId clientId,
+        WebhookIntegrationLookupResult integration,
+        CancellationToken cancellationToken)
+    {
+        (var integrationName, var fab, _, _) = command;
+
+        // Still live after the client was read, so the client is from before. Otherwise the name moved on in between
+        // and the client is the new holder's.
+        var confirmed = await RefuseIfRevokedAsync(fab, integrationName, cancellationToken);
+        if (confirmed.IsFailure)
+        {
+            return Option<RotateWebhookClientError>.Some(confirmed.Error);
+        }
+
+        if (confirmed.Value.Live != integration.Live)
+        {
+            return Option<RotateWebhookClientError>.Some(
+                RotateWebhookClientFailures.WebhookIntegrationRevoked(integrationName));
+        }
+
+        var ended = await disableWebhookClient.HandleAsync(
+            new DisableWebhookClientCommand(clientId, fab), cancellationToken);
+
+        // Not found: the revocation ended it in the meantime.
+        return ended.IsFailure && ended.Error is DisableWebhookClientError.KeycloakUnavailable unavailable
+            ? Option<RotateWebhookClientError>.Some(RotateWebhookClientFailures.KeycloakUnavailable(unavailable.Reason))
+            : Option<RotateWebhookClientError>.None;
     }
 
     private static Result<ClientId, RotateWebhookClientError> ToClientId(string integrationName)
