@@ -75,6 +75,13 @@ and a bucket policy that allows `GetObject`, `PutObject` and `AbortMultipartUplo
    operator creates the buckets. This now covers AuditObservability too, which ADR-0211 left for later.
 8. **Unchanged:** the paths and the file format, archive before removal, the comparison of counts before a month is
    dropped, and that ingest works without a store.
+9. **What both services need to speak to the store lives in one project, `Shared.ArchiveStore`.** It knows objects and
+   completion records, no events and no audit rows. Only the Infrastructure of the two services refers to it, so no
+   other service carries the SDK. ADR-0044 keeps `Shared.Kernel` to language-level types, so it does not fit there.
+   Two copies would mean that a fault in recognising a complete archive has to be found and fixed twice.
+10. **An archive that holds more than the database is not overwritten**, for audit rows as for events. It happens after
+    an older database backup was restored. Both stay, a warning names the numbers, and a person decides.
+11. **One process at a time archives**, for audit rows as for events, through an advisory lock in the database.
 
 ## Consequences
 
