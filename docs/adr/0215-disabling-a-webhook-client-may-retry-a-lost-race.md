@@ -64,7 +64,7 @@ Latency budget: **N/A.** A revocation is control-plane work off every §IV leg.
   failures, still goes to the error queue at once.
 - **Residual:** a revocation finds its client by name. If the name is registered again before a late revocation is
   handled, the new client is disabled. That fault exists today, mainly through the long ladder. This retry adds at most
-  2.6 s to the window and does not fix it.
+  2.6 s to the window and does not fix it. `specs/542-a-late-revocation-spares-the-new-integration` does.
 
 ## Alternatives considered
 
