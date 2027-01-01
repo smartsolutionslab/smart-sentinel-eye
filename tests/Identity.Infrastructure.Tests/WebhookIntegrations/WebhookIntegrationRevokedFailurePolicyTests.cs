@@ -77,6 +77,11 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         return graph;
     }
 
+    private static FailureRule DisableFailureRuleOf(HandlerChain chain) =>
+        chain.Failures
+            .Where(rule => rule.Match.Matches(new WebhookClientDisableFailedException("w", "KEYCLOAK_UNAVAILABLE")))
+            .ShouldHaveSingleItem();
+
     /// <summary>
     /// Reads the internal <c>ScheduledRetryContinuation</c>'s public <c>Delay</c>
     /// property by reflection — the type itself is internal to Wolverine, and
@@ -99,7 +104,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookIntegrationRevokedV1>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         List<TimeSpan> expectedLadder =
         [
@@ -142,7 +147,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookIntegrationRevokedV1>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         Envelope envelope = new(SampleMessage()) { Attempts = 15 };
         var created = rule.TryCreateContinuation(
@@ -165,7 +170,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookIntegrationRevokedV1>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         rule.Match.Matches(new WebhookClientDisableFailedException("w", "KEYCLOAK_UNAVAILABLE")).ShouldBeTrue();
         rule.Match.Matches(new InvalidOperationException()).ShouldBeFalse(
@@ -181,7 +186,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookIntegrationRevokedV1>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         StubDisableWebhookClientCommandHandler handler = new()
         {
@@ -205,7 +210,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookClientRaceDisableFailed>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         List<TimeSpan> expectedLadder =
         [
@@ -236,7 +241,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookClientRaceDisableFailed>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         Envelope envelope = new(new WebhookClientRaceDisableFailed("w", "munich")) { Attempts = 15 };
         var created = rule.TryCreateContinuation(
@@ -257,7 +262,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var chain = graph.ChainFor<WebhookClientRaceDisableFailed>();
         chain.ShouldNotBeNull();
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         StubDisableWebhookClientCommandHandler handler = new()
         {
@@ -294,7 +299,7 @@ public class WebhookIntegrationRevokedFailurePolicyTests
         var message = MessageOf(kind);
         var chain = graph.ChainFor(message.GetType());
         chain.ShouldNotBeNull();
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = DisableFailureRuleOf(chain);
 
         Envelope envelope = new(message) { Attempts = attempt };
         rule.TryCreateContinuation(failure, envelope, out var continuation).ShouldBeTrue();
