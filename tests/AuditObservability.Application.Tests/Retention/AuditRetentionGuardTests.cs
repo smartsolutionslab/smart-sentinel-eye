@@ -1,9 +1,9 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
+using SmartSentinelEye.AuditObservability.Application.Tests.TestData;
 using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.CQRS;
 
@@ -12,9 +12,6 @@ namespace SmartSentinelEye.AuditObservability.Application.Tests.Retention;
 /// <summary>When the retention job must leave a chunk, or all of them, where they are.</summary>
 public class AuditRetentionGuardTests
 {
-    private static readonly DateTimeOffset Now =
-        DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
-
     private static readonly TimeSpan Daily = TimeSpan.FromHours(24);
 
     private readonly QuickTimeProvider time = new();
@@ -23,8 +20,8 @@ public class AuditRetentionGuardTests
     [Fact]
     public async Task A_chunk_whose_archive_holds_more_is_kept_and_not_announced_and_the_others_go_on()
     {
-        var fuller = StaleChunk(150);
-        var next = StaleChunk(91);
+        var fuller = RetentionChunks.Stale(150);
+        var next = RetentionChunks.Stale(91);
         FakeAuditChunkArchiver archiver = new();
         archiver.HoldsMore.Add(fuller.ChunkIdentifier);
         FakeAuditChunkInventory inventory = new([fuller, next]);
@@ -43,7 +40,7 @@ public class AuditRetentionGuardTests
     [Fact]
     public async Task While_another_process_archives_this_one_touches_nothing_and_comes_back_within_minutes()
     {
-        ScriptedRetention retention = new([StaleChunk(91)]);
+        ScriptedRetention retention = new([RetentionChunks.Stale(91)]);
         retention.RetentionLock.TakenElsewhere = true;
         using var worker = BuildWorker(retention);
 
@@ -66,7 +63,7 @@ public class AuditRetentionGuardTests
     {
         List<bool> heldDuring = [];
         ScriptedRetention retention = null!;
-        retention = new ScriptedRetention([StaleChunk(91)])
+        retention = new ScriptedRetention([RetentionChunks.Stale(91)])
         {
             Script = (_, _) =>
             {
@@ -88,7 +85,7 @@ public class AuditRetentionGuardTests
     public async Task The_lock_is_given_back_after_a_run_that_failed()
     {
         InvalidOperationException failure = new("no listing");
-        ScriptedRetention retention = new([StaleChunk(91)])
+        ScriptedRetention retention = new([RetentionChunks.Stale(91)])
         {
             Script = (call, _) => call.Operation == RetentionOperation.List ? throw failure : Task.CompletedTask,
         };
@@ -105,7 +102,7 @@ public class AuditRetentionGuardTests
     public async Task A_silent_store_ends_the_run_at_the_first_chunk_and_is_reported_once()
     {
         AuditArchiveUnreachableException silent = new(new TimeoutException("no answer"));
-        ScriptedRetention retention = new([StaleChunk(150), StaleChunk(120), StaleChunk(91)])
+        ScriptedRetention retention = new([RetentionChunks.Stale(150), RetentionChunks.Stale(120), RetentionChunks.Stale(91)])
         {
             Script = (call, _) => call.Operation == RetentionOperation.Archive ? throw silent : Task.CompletedTask,
         };
@@ -121,7 +118,7 @@ public class AuditRetentionGuardTests
     [Fact]
     public async Task Without_an_archive_the_service_says_so_once_and_leaves_the_chunks()
     {
-        FakeAuditChunkInventory inventory = new([StaleChunk(91)]);
+        FakeAuditChunkInventory inventory = new([RetentionChunks.Stale(91)]);
         ServiceCollection services = new();
         services
             .AddSingleton<IAuditRetentionLock>(new SingleHolderLock())
@@ -141,7 +138,7 @@ public class AuditRetentionGuardTests
     public async Task A_wrong_setting_is_reported_once_at_the_start_and_leaves_the_chunks()
     {
         InvalidOperationException wrong = new("Endpoint is missing");
-        FakeAuditChunkInventory inventory = new([StaleChunk(91)]);
+        FakeAuditChunkInventory inventory = new([RetentionChunks.Stale(91)]);
         ServiceCollection services = new();
         services
             .AddSingleton<IAuditRetentionLock>(new SingleHolderLock())
@@ -158,9 +155,6 @@ public class AuditRetentionGuardTests
         said.Level.ShouldBe(LogLevel.Error);
         said.Exception.ShouldBeSameAs(wrong);
     }
-
-    private static AuditChunk StaleChunk(int daysOld) =>
-        new(Guid.CreateVersion7(), Now.AddDays(-daysOld - 30), Now.AddDays(-daysOld));
 
     private static ServiceCollection Services(
         IAuditChunkInventory inventory,
@@ -187,7 +181,7 @@ public class AuditRetentionGuardTests
     private AuditRetentionHostedService BuildWorker(ServiceCollection services) =>
         new(
             services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-            new FakeClock(Now),
+            new FakeClock(RetentionChunks.Now),
             time,
             Options.Create(new AuditRetentionOptions { TickInterval = Daily }),
             new RecordingJourneyOrigin(),

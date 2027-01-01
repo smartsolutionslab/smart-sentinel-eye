@@ -1,19 +1,16 @@
 using System.Data.Common;
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
+using SmartSentinelEye.AuditObservability.Application.Tests.TestData;
 
 namespace SmartSentinelEye.AuditObservability.Application.Tests.Retention;
 
 public class AuditRetentionAdversarialTests
 {
-    private static readonly DateTimeOffset Now =
-        DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
-
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(20);
 
     private readonly RecordingJourneyOrigin journeys = new();
@@ -30,7 +27,7 @@ public class AuditRetentionAdversarialTests
     public async Task A_database_error_on_a_tick_pass_after_a_clean_startup_pass_does_not_stop_the_host()
     {
         var failure = new TransientDatabaseException();
-        ScriptedRetention retention = new([StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale()])
         {
             Script = (call, _) => call is { Operation: RetentionOperation.List, Attempt: 2 }
                 ? FailAsync(failure)
@@ -52,7 +49,7 @@ public class AuditRetentionAdversarialTests
     [Fact]
     public async Task A_database_outage_across_several_passes_logs_one_error_per_failed_pass_and_the_first_good_pass_archives()
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         List<Exception> failures =
         [
             new TransientDatabaseException(),
@@ -84,7 +81,7 @@ public class AuditRetentionAdversarialTests
     [Fact]
     public async Task A_timeout_from_the_listing_that_carries_its_own_cancelled_token_is_a_failed_pass_not_a_shutdown()
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         var timedOut = TimeoutWithItsOwnToken();
         ScriptedRetention retention = new([stale])
         {
@@ -111,8 +108,8 @@ public class AuditRetentionAdversarialTests
     [Fact]
     public async Task A_timeout_from_one_chunk_archive_that_carries_its_own_cancelled_token_leaves_that_chunk_and_the_sweep_moves_on()
     {
-        var first = StaleChunk(120);
-        var second = StaleChunk();
+        var first = RetentionChunks.Stale(120);
+        var second = RetentionChunks.Stale();
         var timedOut = TimeoutWithItsOwnToken();
         ScriptedRetention retention = new([first, second])
         {
@@ -134,7 +131,7 @@ public class AuditRetentionAdversarialTests
     [Fact]
     public async Task Stopping_the_host_while_a_chunk_archive_waits_on_a_linked_token_logs_no_failure_and_drops_nothing()
     {
-        ScriptedRetention retention = new([StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale()])
         {
             Script = (call, cancellationToken) => call.Operation == RetentionOperation.Archive
                 ? WaitOnALinkedTokenAsync(cancellationToken)
@@ -195,7 +192,7 @@ public class AuditRetentionAdversarialTests
         RetentionOperation step,
         FailureKind kind)
     {
-        var stale = StaleChunk();
+        var stale = RetentionChunks.Stale();
         var failure = Failure(kind);
         ScriptedRetention retention = new([stale])
         {
@@ -220,8 +217,8 @@ public class AuditRetentionAdversarialTests
     [Fact]
     public async Task A_failure_resolving_collaborators_for_the_second_chunk_costs_one_pass_not_the_host()
     {
-        var older = StaleChunk(120);
-        var newer = StaleChunk();
+        var older = RetentionChunks.Stale(120);
+        var newer = RetentionChunks.Stale();
         var unresolvable = new InvalidOperationException("the outbox for this scope could not be created");
         ScriptedRetention retention = new([older, newer])
         {
@@ -241,12 +238,6 @@ public class AuditRetentionAdversarialTests
 
         await host.StopAsync();
     }
-
-    private static AuditChunk StaleChunk(int daysOld = 91) =>
-        new(
-            ChunkIdentifier: Guid.CreateVersion7(),
-            OccurredFrom: Now.AddDays(-daysOld - 30),
-            OccurredUntil: Now.AddDays(-daysOld));
 
     private static async Task FailAsync(Exception failure)
     {
@@ -300,7 +291,7 @@ public class AuditRetentionAdversarialTests
     private AuditRetentionHostedService NewWorker(IServiceProvider provider) =>
         new(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            new FakeClock(Now),
+            new FakeClock(RetentionChunks.Now),
             TimeProvider.System,
             Options.Create(new AuditRetentionOptions { TickInterval = Tick }),
             journeys,

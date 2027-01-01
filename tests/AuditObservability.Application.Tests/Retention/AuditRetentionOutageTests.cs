@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Globalization;
 using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -7,14 +6,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.AuditObservability.Application.Tests.Fakes;
+using SmartSentinelEye.AuditObservability.Application.Tests.TestData;
 
 namespace SmartSentinelEye.AuditObservability.Application.Tests.Retention;
 
 public class AuditRetentionOutageTests
 {
-    private static readonly DateTimeOffset Now =
-        DateTimeOffset.Parse("2026-05-29T02:00:00Z", CultureInfo.InvariantCulture);
-
     private static readonly TimeSpan Daily = TimeSpan.FromHours(24);
 
     private readonly QuickTimeProvider time = new();
@@ -24,7 +21,7 @@ public class AuditRetentionOutageTests
     [Fact]
     public async Task A_failed_pass_is_retried_within_minutes_and_a_good_one_returns_to_the_daily_tick()
     {
-        ScriptedRetention retention = new([StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale()])
         {
             Script = (call, _) => call is { Operation: RetentionOperation.List, Attempt: 1 }
                 ? throw new BrokenDatabaseException()
@@ -43,9 +40,9 @@ public class AuditRetentionOutageTests
     [Fact]
     public async Task A_chunk_that_failed_is_tried_again_within_minutes_and_the_others_go_on()
     {
-        var failing = StaleChunk(150);
+        var failing = RetentionChunks.Stale(150);
         var failures = 0;
-        ScriptedRetention retention = new([failing, StaleChunk()])
+        ScriptedRetention retention = new([failing, RetentionChunks.Stale()])
         {
             Script = (call, _) => call.Operation == RetentionOperation.Archive && failures++ == 0
                 ? throw new InvalidOperationException("access denied")
@@ -65,7 +62,7 @@ public class AuditRetentionOutageTests
     [Fact]
     public async Task Repeated_failures_are_tried_less_and_less_often_but_at_least_hourly()
     {
-        ScriptedRetention retention = new([StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale()])
         {
             Script = (call, _) => call is { Operation: RetentionOperation.Archive, Attempt: <= 6 }
                 ? throw new InvalidOperationException("access denied")
@@ -85,7 +82,7 @@ public class AuditRetentionOutageTests
     public async Task A_failed_pass_never_waits_longer_than_the_configured_tick()
     {
         var tick = TimeSpan.FromSeconds(3);
-        ScriptedRetention retention = new([StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale()])
         {
             Script = (call, _) => call is { Operation: RetentionOperation.List, Attempt: 1 }
                 ? throw new BrokenDatabaseException()
@@ -107,7 +104,7 @@ public class AuditRetentionOutageTests
             "Retry failed after 4 tries.",
             new AggregateException(new IOException("wrapped", new SocketException((int)SocketError.ConnectionRefused))));
         var passes = 0;
-        ScriptedRetention retention = new([StaleChunk(150), StaleChunk(120), StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale(150), RetentionChunks.Stale(120), RetentionChunks.Stale()])
         {
             Script = (call, _) =>
             {
@@ -133,7 +130,7 @@ public class AuditRetentionOutageTests
     public async Task A_chunk_failure_during_shutdown_is_not_logged_as_an_error()
     {
         var torn = new BrokenDatabaseException();
-        ScriptedRetention retention = new([StaleChunk()])
+        ScriptedRetention retention = new([RetentionChunks.Stale()])
         {
             Script = async (call, cancellationToken) =>
             {
@@ -155,12 +152,6 @@ public class AuditRetentionOutageTests
         journeys.Failure.ShouldBeSameAs(torn);
     }
 
-    private static AuditChunk StaleChunk(int daysOld = 91) =>
-        new(
-            ChunkIdentifier: Guid.CreateVersion7(),
-            OccurredFrom: Now.AddDays(-daysOld - 30),
-            OccurredUntil: Now.AddDays(-daysOld));
-
     private static async Task FailOnceCancelledAsync(Exception failure, CancellationToken cancellationToken)
     {
         TaskCompletionSource cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -181,7 +172,7 @@ public class AuditRetentionOutageTests
         retention.Register(services);
         return new AuditRetentionHostedService(
             services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-            new FakeClock(Now),
+            new FakeClock(RetentionChunks.Now),
             time,
             Options.Create(new AuditRetentionOptions { TickInterval = tick }),
             journeys,
