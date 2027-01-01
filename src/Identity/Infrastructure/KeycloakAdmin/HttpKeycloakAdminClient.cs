@@ -71,7 +71,9 @@ public sealed partial class HttpKeycloakAdminClient(
         }
         createResponse.EnsureSuccessStatusCode();
 
-        var clientUuid = await TryGetClientUuidAsync(realm, representation.ClientId, cancellationToken)
+        // From the answer itself: a lookup that failed here would leave the new client enabled, with no UUID to delete it by.
+        var clientUuid = ClientUuidFrom(createResponse.Headers.Location)
+            ?? await TryGetClientUuidAsync(realm, representation.ClientId, cancellationToken)
             ?? throw new InvalidOperationException(
                 $"Keycloak accepted POST /clients but no client with clientId='{representation.ClientId}' is visible.");
 
@@ -198,6 +200,11 @@ public sealed partial class HttpKeycloakAdminClient(
         using var response = await httpClient.SendAsync(update, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
+
+    private static string? ClientUuidFrom(Uri? location) =>
+        location?.OriginalString.Split('/') is [.., "clients", var identifier] && Guid.TryParse(identifier, out _)
+            ? identifier
+            : null;
 
     private async Task<string?> TryGetClientUuidAsync(
         string realm, string clientId, CancellationToken cancellationToken) =>
