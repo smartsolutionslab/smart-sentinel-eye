@@ -1,6 +1,6 @@
 # Plan 542: A late revocation ends the integration it was meant for, and no other
 
-**Spec**: [spec.md](spec.md) · **Issue**: #3816 · **ADR**: 0073, 0113, 0160, 0212, 0215 · **Phase**: 2 · **Status**: draft
+**Spec**: [spec.md](spec.md) · **Issue**: #3816 · **ADR**: 0073, 0113, 0160, 0212, 0215 · **Phase**: 2 · **Status**: approved by the owner on 2027-01-01
 
 ## 1. Approach
 
