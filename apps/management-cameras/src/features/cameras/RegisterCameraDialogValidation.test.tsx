@@ -83,4 +83,11 @@ describe('RegisterCameraDialog validation', () => {
     await vi.waitFor(() => expect(registerMock).toHaveBeenCalled());
     expect(registerMock.mock.calls[0]?.[0]).toMatchObject({ name: VALID_NAME });
   });
+
+  it('Sends a pasted address without its surrounding spaces', async () => {
+    submit(VALID_NAME, `  ${VALID_URL}  `);
+
+    await vi.waitFor(() => expect(registerMock).toHaveBeenCalled());
+    expect(registerMock.mock.calls[0]?.[0]).toMatchObject({ rtspUrl: VALID_URL });
+  });
 });

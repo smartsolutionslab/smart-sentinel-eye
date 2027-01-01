@@ -95,6 +95,18 @@ describe('EditCameraAddressDialog', () => {
     });
   });
 
+  it('Sends a pasted address without its surrounding spaces', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const field = await screen.findByLabelText(/rtsp url/i);
+    await user.clear(field);
+    await user.type(field, ' rtsp://10.0.5.44/h264 ');
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+    expect(changeAddress).toHaveBeenCalledWith(expect.objectContaining({ rtspUrl: 'rtsp://10.0.5.44/h264' }));
+  });
+
   /**
    * T029 — the words, not the fact of an error.
    *
