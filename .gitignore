@@ -61,6 +61,8 @@ aspire-dashboard-storage/
 # Per-agent git worktrees created by the isolation:worktree workflow (ADR-0109);
 # local runtime state, never committed.
 .claude/worktrees/
+# Spec-Kit records the feature in progress here; committed, it points every checkout at an old spec.
+.specify/feature.json
 
 # Misc
 *.tmp
