@@ -1,6 +1,6 @@
 # ADR-0213: The production archive speaks S3, and VersityGW is the store we test against
 
-**Status:** **Accepted** by the owner on 2026-12-30 (issue 3799). Not built yet.
+**Status:** **Accepted** by the owner on 2026-12-30 (issue 3799). Built: events in spec 540, the audit archive in spec 541.
 **Date:** 2026-12-30
 **Supersedes:** ADR-0155 (the Azure Blob protocol and the Azurite emulator)
 **Superseded by:** —

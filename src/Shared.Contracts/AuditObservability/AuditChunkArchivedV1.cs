@@ -3,7 +3,7 @@ namespace SmartSentinelEye.Shared.Contracts.AuditObservability;
 /// <summary>
 /// Integration event raised by AuditObservability (spec 009)
 /// after a hypertable chunk that has crossed the 90-day retention
-/// boundary is successfully exported to Azure Blob Storage and
+/// boundary is successfully exported to the archive store and
 /// dropped from PostgreSQL. Carries the archive object key +
 /// content checksum so downstream subscribers (observability
 /// dashboards, runbook alerting) can audit + locate the archive

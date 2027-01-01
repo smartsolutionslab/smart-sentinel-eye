@@ -51,7 +51,7 @@ and see the live WebRTC frame with the bound overlay composited on top.
 | Frontend | React + TypeScript + Vite; four apps over a shared package (ADR-0074, ADR-0107) |
 | Backend | .NET 11 + ASP.NET Core + **.NET Aspire** |
 | Persistence | PostgreSQL. Marten is permitted but unused (ADR-0130) |
-| Object store | S3 with VersityGW for the event archive (ADR-0213); the audit archive is still on Azure Blob Storage (Azurite emulator, ADR-0155) and moves next |
+| Object store | S3 with VersityGW, for the archives of events and of the audit trail (ADR-0213) |
 | Messaging | RabbitMQ (integration events, ADR-0040) |
 | Real-time push | SignalR (ADR-0152) |
 | Event ingress | Mosquitto MQTT broker (ADR-0095) and webhook integrations |
@@ -323,8 +323,8 @@ the existing `/hubs/layouts` SignalR hub).
 
 Spec 009 lights up **AuditObservability** — a bus-fed audit
 trail of every `*V1` integration event with hot search +
-per-resource timelines + a daily cold-archive sweep into Azure
-Blob Storage (ADR-0155). v1 ships the read API; the
+per-resource timelines + a daily cold-archive sweep into an
+S3 store (ADR-0213). v1 ships the read API; the
 management-web Audit page lands alongside the cold-archive read
 endpoint in a follow-on spec.
 
@@ -363,13 +363,13 @@ endpoint in a follow-on spec.
 6. **Retention round-trip** (P3). Hot data lives in the
    TimescaleDB hypertable for 90 days; the
    `AuditRetentionHostedService` runs nightly, exports each
-   aged chunk to the `audit-archive` blob container at
-   `fab=*/year=YYYY/month=MM/chunk.ndjson.gz`
-   with a `Content-MD5`-checked upload, then drops the chunk.
+   aged chunk to the bucket `audit-archive` at
+   `fab=_unscoped/year=YYYY/month=MM/chunk-<id>.ndjson.gz`
+   with an upload checked by MD5, then drops the chunk.
    Each archive emits `AuditChunkArchivedV1` on the bus.
    Cold-read API lands in a follow-on spec; for v1 retrieve
-   archived chunks directly from Azure Blob Storage (Azurite in
-   dev/CI).
+   archived chunks directly from the store
+   (`docs/runbooks/audit-observability.md`).
 
 ## Quickstart — bind a kiosk, register a device, author a scoped rule
 
