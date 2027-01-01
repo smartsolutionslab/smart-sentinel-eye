@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+using SmartSentinelEye.Shared.ArchiveStore;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
 using Wolverine;
 using Wolverine.RabbitMQ;
@@ -13,6 +14,8 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure;
 
 internal static class EventRetentionModule
 {
+    private const string ArchiveConnectionName = "event-archive";
+
     private static readonly TimeSpan LongestTimerDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
 
     public static void AddEventRetention(this IHostApplicationBuilder builder)
@@ -20,12 +23,12 @@ internal static class EventRetentionModule
         BindOptions(builder);
 
         // Ingest works without a store; the service then says once that nothing is archived (ADR-0210).
-        var access = builder.Configuration.GetConnectionString(EventArchiveAccess.ConnectionName);
+        var access = builder.Configuration.GetConnectionString(ArchiveConnectionName);
         if (!string.IsNullOrWhiteSpace(access))
         {
             // Built on first use, so that a wrong setting reaches the retention service and not the host.
             builder.Services
-                .AddSingleton<IAmazonS3>(_ => EventArchiveAccess.CreateClient(access))
+                .AddSingleton<IAmazonS3>(_ => ArchiveStoreAccess.CreateClient(ArchiveConnectionName, access))
                 .AddScoped<IEventDayArchive, S3EventDayArchive>();
         }
 

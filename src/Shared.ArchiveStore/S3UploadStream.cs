@@ -4,7 +4,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore;
 
 /// <summary>Sends what is written to it in parts. The object appears only through <see cref="CompleteAsync"/>.</summary>
 internal sealed class S3UploadStream : Stream

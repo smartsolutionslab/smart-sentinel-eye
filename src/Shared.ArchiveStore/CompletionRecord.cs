@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore;
 
-/// <summary>Stands beside a day's content once that is whole (ADR-0213).</summary>
-internal sealed record CompletionRecord(
-    [property: JsonPropertyName("events")] long Events,
+/// <summary>Stands beside archived content once that is whole (ADR-0213).</summary>
+public sealed record CompletionRecord(
+    [property: JsonPropertyName("events")] long Rows,
     [property: JsonPropertyName("md5")] string Md5,
     [property: JsonPropertyName("bytes")] long Bytes,
     [property: JsonPropertyName("etag")] string? ETag)

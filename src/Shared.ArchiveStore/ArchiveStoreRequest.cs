@@ -1,10 +1,9 @@
 using System.Net.Http;
-using SmartSentinelEye.EventIngestion.Application.Retention;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore;
 
 /// <summary>
-/// Wraps each request and not a whole write, because the source of the events fails with the same types.
+/// Wraps each request and not a whole write, because the source of the rows fails with the same types.
 /// </summary>
 internal static class ArchiveStoreRequest
 {
@@ -16,7 +15,7 @@ internal static class ArchiveStoreRequest
         }
         catch (Exception exception) when (IsUnreachable(exception, cancellationToken))
         {
-            throw new EventArchiveUnreachableException(exception);
+            throw new ArchiveStoreUnreachableException(exception);
         }
     }
 

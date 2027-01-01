@@ -3,12 +3,12 @@ using System.Net.Sockets;
 using System.Text;
 using Amazon.S3;
 using Amazon.S3.Model;
-using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests.Retention;
+namespace SmartSentinelEye.Shared.ArchiveStore.Tests;
 
-public class EventArchiveAccessTests
+public class ArchiveStoreAccessTests
 {
+    private const string Name = "event-archive";
     private const string Secret = "do-not-show-this";
 
     [Theory]
@@ -20,7 +20,7 @@ public class EventArchiveAccessTests
     [InlineData("Endpoint=ftp://store.fab;AccessKey=events;SecretKey=do-not-show-this", "Endpoint")]
     public void A_missing_or_wrong_part_is_named_without_the_secret(string connectionString, string part)
     {
-        var failure = Should.Throw<InvalidOperationException>(() => EventArchiveAccess.CreateClient(connectionString));
+        var failure = Should.Throw<InvalidOperationException>(() => ArchiveStoreAccess.CreateClient(Name, connectionString));
 
         failure.Message.ShouldContain("event-archive");
         failure.Message.ShouldContain(part);
@@ -31,7 +31,7 @@ public class EventArchiveAccessTests
     public void Several_missing_parts_are_named_at_once()
     {
         var failure = Should.Throw<InvalidOperationException>(
-            () => EventArchiveAccess.CreateClient("Endpoint=https://store.fab"));
+            () => ArchiveStoreAccess.CreateClient(Name, "Endpoint=https://store.fab"));
 
         failure.Message.ShouldContain("AccessKey");
         failure.Message.ShouldContain("SecretKey");
@@ -41,7 +41,7 @@ public class EventArchiveAccessTests
     [Fact]
     public void Text_that_is_no_connection_string_is_refused_without_being_shown()
     {
-        var failure = Should.Throw<InvalidOperationException>(() => EventArchiveAccess.CreateClient(Secret));
+        var failure = Should.Throw<InvalidOperationException>(() => ArchiveStoreAccess.CreateClient(Name, Secret));
 
         failure.Message.ShouldContain("event-archive");
         failure.ToString().ShouldNotContain(Secret);
@@ -50,7 +50,7 @@ public class EventArchiveAccessTests
     [Fact]
     public void A_silent_store_is_given_up_after_two_minutes_and_two_more_tries()
     {
-        using var client = EventArchiveAccess.CreateClient("Endpoint=https://store.fab;AccessKey=events;SecretKey=secret");
+        using var client = ArchiveStoreAccess.CreateClient(Name, "Endpoint=https://store.fab;AccessKey=events;SecretKey=secret");
 
         client.Config.Timeout.ShouldBe(TimeSpan.FromMinutes(2));
         client.Config.MaxErrorRetry.ShouldBe(2);
@@ -61,7 +61,7 @@ public class EventArchiveAccessTests
     {
         using TcpListener listener = new(IPAddress.Loopback, 0);
         listener.Start();
-        using var client = EventArchiveAccess.CreateClient(
+        using var client = ArchiveStoreAccess.CreateClient(Name,
             $"Endpoint=http://{listener.LocalEndpoint};AccessKey=events;SecretKey=secret");
 
         var asked = client.GetObjectMetadataAsync(
