@@ -190,6 +190,7 @@ Find the log line for its fab and month:
 | `Archiving or removing … failed` with a `JsonException` | The completion record of a day cannot be read. The service does not write that day again, because its file may be the only copy. | Compare the file with the database, as described below. If the database has all events, delete the record. |
 | `holds <n> of <m> event(s). Writing it again` | The archive had too few events. | Nothing. If it comes back every five minutes, the store loses data. |
 | `Another process is archiving events` | Two processes overlap, for example during a rollout. | Nothing. If it stays, find the session that holds the advisory lock in `pg_locks`. |
+| `The lock for archiving events could not be given back` | The connection to the database broke during the run. | Nothing. |
 | `is not one fab's calendar month in UTC` | The partition was created with other bounds, for example by a migration in a session outside UTC. | Its events are safe but stay. Archive and drop it by hand. |
 | `: Blocked` | A query was using the month. The removal waits 100 ms at most, so that ingest is not held up. | Nothing. If it stays, find the query in `pg_stat_activity`. |
 | `holds <n> event(s), the database only <m>` | See below. | Needs a decision. |

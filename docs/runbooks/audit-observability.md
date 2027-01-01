@@ -176,6 +176,8 @@ LIMIT 20;
 
 The `AuditRetentionHostedService` runs once on startup + then
 on a 24 h timer (`AuditObservability:Retention:TickInterval`).
+After a failure it comes back after five minutes, then after
+twice as long each time, at most after an hour.
 To force a sweep without restarting the process:
 
 1. Open the Aspire dashboard → `audit-observability` resource
@@ -233,7 +235,8 @@ On the store's own machine the same file lies below
 ### Retention sweep fails on a single chunk
 
 The worker logs `Failed to archive chunk <id>; leaving it in
-place for the next sweep.` It tries again after five minutes. Read the
+place for the next sweep.` It tries again after five minutes, later
+once an hour. Each time it goes through all expired chunks. Read the
 exception:
 
 - **The store did not answer** (`The audit archive did not answer`):
@@ -262,7 +265,8 @@ below).
 
 `Another process is archiving audit rows` needs no action: two
 processes overlap, for example during a rollout. If it stays, find the
-session that holds the advisory lock in `pg_locks`.
+session that holds the advisory lock in `pg_locks`. Nor does `The lock
+for archiving audit rows could not be given back`.
 
 ### The archive holds more rows than the database
 
@@ -347,7 +351,8 @@ Diagnose in `pg_stat_activity`: the archiver's
 `wait_event = ClientWrite` and an old `xact_start`.
 
 Remedy: `SELECT pg_cancel_backend(<pid>);`. Nothing commits, and
-the next sweep retries the chunk.
+the worker tries the chunk again after five minutes. If a migration
+needs longer, stop the service until it is done.
 
 Two things lengthen the hold. When an archive exists and its MD5
 differs from the chunk's, the chunk is read twice (once for the MD5,

@@ -28,8 +28,10 @@ public sealed class AuditRetentionHostedService(
     /// </summary>
     private const string OriginName = "archive audit chunk";
 
-    // The audit lag accepted during an outage; a full tick would keep expired chunks for another day.
-    private static readonly TimeSpan FailedPassRetryDelay = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan FirstRetryDelay = TimeSpan.FromMinutes(5);
+
+    // Each retry may read a month of rows again.
+    private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromHours(1);
 
     // Content hash per announced chunk that is not dropped yet, so a failed drop does not announce the chunk again.
     // Lost on a restart, which costs a second announcement rather than none.
@@ -45,6 +47,7 @@ public sealed class AuditRetentionHostedService(
         var opts = options.Value;
         logger.RetentionWorkerStarted(opts.RetentionWindow, opts.TickInterval);
 
+        var retryDelay = FirstRetryDelay;
         using PeriodicTimer timer = new(opts.TickInterval, timeProvider);
         try
         {
@@ -52,12 +55,11 @@ public sealed class AuditRetentionHostedService(
             do
             {
                 var succeeded = await RunOnceSafelyAsync(stoppingToken);
-                var nextWait = succeeded || opts.TickInterval < FailedPassRetryDelay
-                    ? opts.TickInterval
-                    : FailedPassRetryDelay;
+                var nextWait = succeeded || opts.TickInterval < retryDelay ? opts.TickInterval : retryDelay;
+                retryDelay = succeeded ? FirstRetryDelay : Shorter(retryDelay * 2, LongestRetryDelay);
 
-                // Setting the period restarts the wait, so an unchanged one is left alone.
-                if (timer.Period != nextWait)
+                // Setting the period restarts the wait. Without that, a retry would follow a long failed run at once.
+                if (!succeeded || timer.Period != nextWait)
                 {
                     timer.Period = nextWait;
                 }
@@ -69,6 +71,8 @@ public sealed class AuditRetentionHostedService(
             // expected on shutdown
         }
     }
+
+    private static TimeSpan Shorter(TimeSpan one, TimeSpan other) => one < other ? one : other;
 
     private bool HasUsableArchive()
     {
@@ -182,7 +186,7 @@ public sealed class AuditRetentionHostedService(
         return finished;
     }
 
-    // False only after a failure: a chunk that is kept waits for a person or for the next daily run.
+    // False only after a failure. A chunk that is kept needs a person or later rows, and no retry.
     private async Task<bool> ArchiveAndDropAsync(
         RetentionDependencies deps, AuditChunk chunk, CancellationToken cancellationToken)
     {

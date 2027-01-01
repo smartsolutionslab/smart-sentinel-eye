@@ -42,6 +42,6 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Audit URL redaction applied: examined {Examined} stored camera rows; {CountBefore} were unredacted, {Rewritten} rewritten, {CountAfter} remain. Rewritten events: {RewrittenEventIdentifiers}.")]
     public static partial void UrlRedactionApplied(this ILogger logger, int examined, int countBefore, int rewritten, int countAfter, string rewrittenEventIdentifiers);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The database session that held the lock for archiving audit rows was lost during the run.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The lock for archiving audit rows could not be given back. Its database session was probably lost, and the lock with it.")]
     public static partial void RetentionLockSessionLost(this ILogger logger, Exception exception);
 }
