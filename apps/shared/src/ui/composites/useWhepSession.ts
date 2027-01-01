@@ -71,6 +71,9 @@ const REFUSED_MESSAGE = 'The stream server refused this viewer. This tile will n
 const READ_REFUSED_MESSAGE =
   'The streaming service no longer serves this camera to this viewer. The tile reconnects if that changes.';
 const UNAUTHORIZED_MESSAGE = 'The stream server did not admit this viewer. Reconnecting…';
+// Chromium reports nothing at all for an answer without a usable ICE candidate: the connection stays `new`.
+// Longer than the browser needs to report `failed` by itself when the candidates cannot be reached.
+const CONNECT_GIVE_UP_MS = 30_000;
 // Spec 002 FR-013 budgets click → first decoded frame at 3 s p95: a session
 // `connected` this long with no frame has already breached it on its own.
 const MEDIA_WATCHDOG_MS = 3_000;
@@ -301,6 +304,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     let refusalReported = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    let connectTimer: ReturnType<typeof setTimeout> | null = null;
     let mediaTimer: ReturnType<typeof setTimeout> | null = null;
     let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
     // Per session, and only ever set to true: a local of this effect's closure,
@@ -317,12 +321,18 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       watchdogTimer = null;
     };
 
+    const clearConnectTimer = () => {
+      if (connectTimer !== null) clearTimeout(connectTimer);
+      connectTimer = null;
+    };
+
     const scheduleRetry = (message: string | null) => {
       if (disposed || retryTimer !== null) return;
       // FR-010: nothing promotes to Live once a retry is scheduled. A receiver's
       // tracks can still tick a frame between `failed` and teardown, and a poll
       // left running would confirm media for a session already being replaced —
       // going `live` behind the retry and resetting the ladder as it went.
+      clearConnectTimer();
       clearMediaTimers();
       transitionTo('reconnecting', message);
       const delay = jitteredRetryDelay(attemptRef.current);
@@ -388,6 +398,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     const onConnectionStateChange = (state: RTCPeerConnectionState) => {
       if (disposed) return;
       if (state === 'connected') {
+        clearConnectTimer();
         if (graceTimer !== null) {
           clearTimeout(graceTimer);
           graceTimer = null;
@@ -434,6 +445,10 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     });
     clientRef.current = client;
     transitionTo('connecting');
+    connectTimer = setTimeout(
+      () => scheduleRetry('No connection to the stream server. Reconnecting…'),
+      CONNECT_GIVE_UP_MS,
+    );
     client.connect(videoEl, controller.signal).catch((cause: unknown) => {
       if (disposed || controller.signal.aborted) return;
       if (cause instanceof WhepError && cause.kind === 'unauthorized') {
@@ -452,6 +467,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
         // Terminal, not a retry — only an outside change (camera swap, whepUrl
         // change, Offline→non-Offline, Degraded→Healthy, remount) leaves this
         // state. No timer is armed here.
+        clearConnectTimer();
         logResilienceEvent('stream', 'whep-refused', { cameraIdentifier, kind: cause.kind });
         transitionTo('error', REFUSED_MESSAGE);
         refusalReported = true;
@@ -466,6 +482,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
       if (refusalReported) onRefusalLiftedRef.current?.();
       if (retryTimer !== null) clearTimeout(retryTimer);
       if (graceTimer !== null) clearTimeout(graceTimer);
+      clearConnectTimer();
       clearMediaTimers();
       controller.abort();
       client.close();
