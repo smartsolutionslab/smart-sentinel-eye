@@ -10,6 +10,8 @@ public sealed class InMemoryVariableRepository : IVariableRepository
 
     public IReadOnlyList<Variable> Variables => variables;
 
+    public List<VariableName> NameLookups { get; } = [];
+
     public Task<Option<Variable>> GetByIdentifierAsync(VariableIdentifier variable, CancellationToken cancellationToken)
     {
         var found = variables.SingleOrDefault(v => v.Id == variable);
@@ -20,6 +22,7 @@ public sealed class InMemoryVariableRepository : IVariableRepository
     {
         Ensure.That(fab).IsNotNull();
         Ensure.That(name).IsNotNull();
+        NameLookups.Add(name);
         // Archived names are released for re-use; only return non-Archived rows.
         // Fab is part of the match, not a filter applied afterwards: keyed on
         // the name alone this SingleOrDefault would throw the moment two fabs
