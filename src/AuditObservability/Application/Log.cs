@@ -19,7 +19,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "The access to the audit archive is set wrongly, so audit rows past their retention stay in the database until it is corrected and the service restarted.")]
     public static partial void AuditArchiveSetWrongly(this ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Another process is archiving audit rows. This one tries again within minutes.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Another process is archiving audit rows. This one tries again within the hour.")]
     public static partial void AuditRetentionRunsElsewhere(this ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Retention sweep at {Boundary}: no chunks past the boundary.")]
@@ -34,7 +34,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to archive chunk {ChunkIdentifier}; leaving it in place for the next sweep.")]
     public static partial void ArchiveChunkFailed(this ILogger logger, Exception exception, Guid chunkIdentifier);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Retention sweep failed; the worker keeps running and retries within minutes.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Retention sweep failed; the worker keeps running and retries within the hour.")]
     public static partial void RetentionSweepFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Retention sweep interrupted by shutdown; the next start continues it.")]
