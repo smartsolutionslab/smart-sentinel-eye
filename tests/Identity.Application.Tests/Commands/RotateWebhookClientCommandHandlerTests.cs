@@ -9,6 +9,7 @@ using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
@@ -178,12 +179,12 @@ public class RotateWebhookClientCommandHandlerTests
     public async Task A_rotation_that_loses_the_database_race_lets_the_concurrency_exception_reach_the_middleware()
     {
         InMemoryRegisteredClientRepository repo = new();
-        var client = RegisteredClient.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("munich")
+            .WithClock(Now)
+            .Build();
         repo.Seed(client, version: 3);
         repo.FailNextSaveWith = new DbUpdateConcurrencyException(
             "Layer-2 loser: the row was updated by another rotation first.");
@@ -219,12 +220,12 @@ public class RotateWebhookClientCommandHandlerTests
     public async Task A_munich_operator_naming_its_own_fab_cannot_rotate_a_dresden_registered_webhook_client()
     {
         InMemoryRegisteredClientRepository repo = new();
-        var dresdenClient = RegisteredClient.Register(
-            ClientId.From("webhook-dresden-line-3"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("dresden"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var dresdenClient = new RegisteredClientBuilder()
+            .WithClientId("webhook-dresden-line-3")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("dresden")
+            .WithClock(Now)
+            .Build();
         repo.Seed(dresdenClient, version: 7);
 
         // Dresden's Keycloak client is planted directly, the same way
@@ -345,12 +346,12 @@ public class RotateWebhookClientCommandHandlerTests
     public async Task A_munich_create_colliding_with_dresdens_active_webhook_gets_a_generic_conflict_that_does_not_name_the_client()
     {
         InMemoryRegisteredClientRepository repo = new();
-        var dresdenClient = RegisteredClient.Register(
-            ClientId.From("webhook-shared"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("dresden"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var dresdenClient = new RegisteredClientBuilder()
+            .WithClientId("webhook-shared")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("dresden")
+            .WithClock(Now)
+            .Build();
         repo.Seed(dresdenClient, version: 1);
 
         // Dresden's Keycloak client is planted directly, the same way
@@ -460,12 +461,12 @@ public class RotateWebhookClientCommandHandlerTests
     public async Task A_revoked_integration_is_refused_on_a_rotate_intent_and_the_existing_row_is_untouched()
     {
         InMemoryRegisteredClientRepository repo = new();
-        var client = RegisteredClient.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("munich")
+            .WithClock(Now)
+            .Build();
         repo.Seed(client, version: 3);
 
         FakeKeycloakAdminClient keycloak = new();
@@ -499,12 +500,12 @@ public class RotateWebhookClientCommandHandlerTests
     public async Task A_revoked_integration_with_a_stale_version_answers_revoked_not_stale()
     {
         InMemoryRegisteredClientRepository repo = new();
-        var client = RegisteredClient.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("munich")
+            .WithClock(Now)
+            .Build();
         repo.Seed(client, version: 5);
 
         FakeWebhookIntegrationStatusLookup status = new() { Status = WebhookIntegrationStatus.Revoked };
@@ -535,12 +536,12 @@ public class RotateWebhookClientCommandHandlerTests
     public async Task A_revoked_integration_with_a_create_intent_against_an_existing_row_answers_revoked_not_already_exists()
     {
         InMemoryRegisteredClientRepository repo = new();
-        var client = RegisteredClient.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FakeClock(Now));
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab("munich")
+            .WithClock(Now)
+            .Build();
         repo.Seed(client, version: 1);
 
         FakeWebhookIntegrationStatusLookup status = new() { Status = WebhookIntegrationStatus.Revoked };

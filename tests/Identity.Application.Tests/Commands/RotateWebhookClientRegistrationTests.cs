@@ -9,6 +9,7 @@ using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.Kernel;
 using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
@@ -303,12 +304,12 @@ public class RotateWebhookClientRegistrationTests
 
     private static RegisteredClientAggregate ClientOf(WebhookIntegrationIdentifier registration)
     {
-        var client = RegisteredClientAggregate.Register(
-            ClientId.From("webhook-qa"),
-            ClientKind.WebhookIntegration,
-            Munich,
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            Clock);
+        var client = new RegisteredClientBuilder()
+            .WithClientId("webhook-qa")
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab(Munich)
+            .WithClock(Clock.UtcNow)
+            .Build();
         client.AssignTo(registration);
         return client;
     }

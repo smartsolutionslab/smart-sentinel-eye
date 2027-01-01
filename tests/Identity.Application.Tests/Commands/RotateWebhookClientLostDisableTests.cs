@@ -6,6 +6,7 @@ using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -101,8 +102,12 @@ public class RotateWebhookClientLostDisableTests
     {
         var clientId = ClientId.From(WebhookClient);
         repository.Seed(
-            RegisteredClient.Register(
-                clientId, ClientKind.WebhookIntegration, Munich, OperatorIdentifier.From(Guid.CreateVersion7()), Clock),
+            new RegisteredClientBuilder()
+                .WithClientId(clientId)
+                .WithKind(ClientKind.WebhookIntegration)
+                .WithFab(Munich)
+                .WithClock(Clock.UtcNow)
+                .Build(),
             version: 3);
         await keycloak.CreateClientAsync(
             RuntimeKeycloakClient.ForWebhook(clientId, "qa", Munich), "/fabs/munich", CancellationToken.None);

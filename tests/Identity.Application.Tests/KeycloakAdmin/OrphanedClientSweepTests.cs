@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
 using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
@@ -37,13 +38,13 @@ public class OrphanedClientSweepTests
             clock ?? new FakeClock(Now),
             logger ?? NullLogger<OrphanedClientSweep>.Instance);
 
-    private static RegisteredClientAggregate ActiveRow(string clientId, ClientKind kind, IClock clock) =>
-        RegisteredClientAggregate.Register(
-            ClientId.From(clientId),
-            kind,
-            FabIdentifier.From("munich"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            clock);
+    private static RegisteredClientAggregate ActiveRow(string clientId, ClientKind kind, DateTimeOffset registeredAt) =>
+        new RegisteredClientBuilder()
+            .WithClientId(clientId)
+            .WithKind(kind)
+            .WithFab("munich")
+            .WithClock(registeredAt)
+            .Build();
 
     [Fact]
     public async Task An_enabled_device_and_an_enabled_kiosk_orphan_both_past_grace_refuses_the_pass()
@@ -92,8 +93,8 @@ public class OrphanedClientSweepTests
 
         FakeClock clock = new(Now);
         InMemoryRegisteredClientRepository clients = new();
-        clients.Add(ActiveRow("plc-active-1", ClientKind.Device, clock));
-        var replacedRow = ActiveRow("plc-replaced-1", ClientKind.Device, clock);
+        clients.Add(ActiveRow("plc-active-1", ClientKind.Device, clock.UtcNow));
+        var replacedRow = ActiveRow("plc-replaced-1", ClientKind.Device, clock.UtcNow);
         replacedRow.Disable(clock);
         clients.Add(replacedRow);
 
@@ -151,7 +152,7 @@ public class OrphanedClientSweepTests
         keycloak.ServiceAccountCreatedAt["webhook-active-1"] = Now - PastGrace;
         InMemoryRegisteredClientRepository clients = new();
         FakeClock clock = new(Now);
-        clients.Add(ActiveRow("webhook-active-1", ClientKind.WebhookIntegration, clock));
+        clients.Add(ActiveRow("webhook-active-1", ClientKind.WebhookIntegration, clock.UtcNow));
 
         var outcome =
             await SweepOver(keycloak, clients, clock).SweepAsync(CancellationToken.None);
@@ -240,7 +241,7 @@ public class OrphanedClientSweepTests
         foreach (var registered in new[] { "plc-registered-a", "plc-registered-b" })
         {
             keycloak.StampedClients.Add(new StampedClient(registered, "device", Enabled: true));
-            clients.Add(ActiveRow(registered, ClientKind.Device, clock));
+            clients.Add(ActiveRow(registered, ClientKind.Device, clock.UtcNow));
         }
 
         CapturingLogger<OrphanedClientSweep> logger = new();
@@ -290,7 +291,7 @@ public class OrphanedClientSweepTests
         }
 
         keycloak.StampedClients.Add(new StampedClient("plc-registered", "device", Enabled: true));
-        clients.Add(ActiveRow("plc-registered", ClientKind.Device, clock));
+        clients.Add(ActiveRow("plc-registered", ClientKind.Device, clock.UtcNow));
 
         CapturingLogger<OrphanedClientSweep> logger = new();
 
@@ -343,7 +344,7 @@ public class OrphanedClientSweepTests
         foreach (var registered in new[] { "plc-registered-x", "plc-registered-y" })
         {
             twoOfFour.StampedClients.Add(new StampedClient(registered, "device", Enabled: true));
-            clientsForTwoOfFour.Add(ActiveRow(registered, ClientKind.Device, clock));
+            clientsForTwoOfFour.Add(ActiveRow(registered, ClientKind.Device, clock.UtcNow));
         }
 
         var halfOutcome =

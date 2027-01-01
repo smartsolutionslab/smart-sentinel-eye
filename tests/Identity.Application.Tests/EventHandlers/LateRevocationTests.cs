@@ -6,9 +6,9 @@ using SmartSentinelEye.Identity.Application.EventHandlers;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
-using SmartSentinelEye.Shared.Kernel;
 using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
 namespace SmartSentinelEye.Identity.Application.Tests.EventHandlers;
@@ -90,12 +90,12 @@ public class LateRevocationTests
     private async Task<RegisteredClientAggregate> GivenAClientOfAsync(Guid? registration)
     {
         var clientId = ClientId.From("webhook-qa");
-        var client = RegisteredClientAggregate.Register(
-            clientId,
-            ClientKind.WebhookIntegration,
-            Munich,
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            Clock);
+        var client = new RegisteredClientBuilder()
+            .WithClientId(clientId)
+            .WithKind(ClientKind.WebhookIntegration)
+            .WithFab(Munich)
+            .WithClock(Clock.UtcNow)
+            .Build();
         if (registration is { } assigned)
         {
             client.AssignTo(WebhookIntegrationIdentifier.From(assigned));

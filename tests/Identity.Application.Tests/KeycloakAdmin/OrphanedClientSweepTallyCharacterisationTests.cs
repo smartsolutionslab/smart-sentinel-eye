@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
-using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
 namespace SmartSentinelEye.Identity.Application.Tests.KeycloakAdmin;
 
@@ -63,12 +63,13 @@ public class OrphanedClientSweepTallyCharacterisationTests
 
         public void SeedActiveRow(string clientId) =>
             Repository.Seed(
-                RegisteredClientAggregate.Register(
-                    ClientId.From(clientId),
-                    ClientKind.Device,
-                    FabIdentifier.From("munich"),
-                    Operator,
-                    new FakeClock(Now)));
+                new RegisteredClientBuilder()
+                    .WithClientId(clientId)
+                    .WithKind(ClientKind.Device)
+                    .WithFab("munich")
+                    .WithRegisteredBy(Operator)
+                    .WithClock(Now)
+                    .Build());
     }
 
     [Fact]

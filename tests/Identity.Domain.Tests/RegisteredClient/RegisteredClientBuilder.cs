@@ -19,9 +19,11 @@ public sealed class RegisteredClientBuilder
     private FakeClock clock = new(
         DateTimeOffset.Parse("2026-05-29T08:00:00Z", CultureInfo.InvariantCulture));
 
-    public RegisteredClientBuilder WithClientId(string raw) { clientId = ClientId.From(raw); return this; }
+    public RegisteredClientBuilder WithClientId(string raw) => WithClientId(ClientId.From(raw));
+    public RegisteredClientBuilder WithClientId(ClientId clientId) { this.clientId = clientId; return this; }
     public RegisteredClientBuilder WithKind(ClientKind kind) { this.kind = kind; return this; }
-    public RegisteredClientBuilder WithFab(string fab) { this.fab = FabIdentifier.From(fab); return this; }
+    public RegisteredClientBuilder WithFab(string fab) => WithFab(FabIdentifier.From(fab));
+    public RegisteredClientBuilder WithFab(FabIdentifier fab) { this.fab = fab; return this; }
     public RegisteredClientBuilder WithRegisteredBy(OperatorIdentifier op) { registeredBy = op; return this; }
     public RegisteredClientBuilder WithClock(DateTimeOffset now) { clock = new FakeClock(now); return this; }
 

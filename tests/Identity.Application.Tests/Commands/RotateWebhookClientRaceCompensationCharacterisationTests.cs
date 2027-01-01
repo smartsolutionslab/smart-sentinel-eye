@@ -7,6 +7,7 @@ using SmartSentinelEye.Identity.Application.KeycloakAdmin;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -64,12 +65,12 @@ public class RotateWebhookClientRaceCompensationCharacterisationTests
 
         public async Task SeedExistingClientAsync()
         {
-            var client = RegisteredClient.Register(
-                ClientId.From("webhook-qa"),
-                ClientKind.WebhookIntegration,
-                FabIdentifier.From("munich"),
-                OperatorIdentifier.From(Guid.CreateVersion7()),
-                new FakeClock(Now));
+            var client = new RegisteredClientBuilder()
+                .WithClientId("webhook-qa")
+                .WithKind(ClientKind.WebhookIntegration)
+                .WithFab("munich")
+                .WithClock(Now)
+                .Build();
             Repository.Seed(client, version: 3);
             await Keycloak.CreateClientAsync(
                 new KeycloakClientRepresentation(

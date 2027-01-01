@@ -6,6 +6,7 @@ using SmartSentinelEye.Identity.Application.Queries;
 using SmartSentinelEye.Identity.Application.Queries.Handlers;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Shared.Kernel.Primitives;
 using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
@@ -159,12 +160,13 @@ public class ReplayRegisteredClientQueryHandlerTests
         InMemoryRegisteredClientRepository clients = new();
         FakeKeycloakAdminClient keycloak = new();
 
-        var registered = RegisteredClientAggregate.Register(
-            clientId,
-            ClientKind.Device,
-            FabIdentifier.From(Fab),
-            OperatorIdentifier.From(Guid.Parse("0198f1c0-0000-7000-8000-00000000000a")),
-            new FakeClock(new DateTimeOffset(2026, 9, 3, 8, 0, 0, TimeSpan.Zero)));
+        var registered = new RegisteredClientBuilder()
+            .WithClientId(clientId)
+            .WithKind(ClientKind.Device)
+            .WithFab(Fab)
+            .WithRegisteredBy(OperatorIdentifier.From(Guid.Parse("0198f1c0-0000-7000-8000-00000000000a")))
+            .WithClock(new DateTimeOffset(2026, 9, 3, 8, 0, 0, TimeSpan.Zero))
+            .Build();
 
         clients.Add(registered);
 
