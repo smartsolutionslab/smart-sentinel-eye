@@ -34,12 +34,12 @@ compressed bytes of the same rows. The chunk is then written once more, which is
 
 | Part | Where | What |
 |---|---|---|
-| `Shared.ArchiveStore` | new project, `src/` | References `AWSSDK.S3` and `Shared.Kernel` only |
-| `ArchiveStore` | there | One bucket. Finds the record of a complete object, writes an object with its record. From `S3EventDayArchive` |
+| `Shared.ArchiveStore` | new project, `src/` | References the S3 SDK, OpenTelemetry (to keep the question out of the traces) and `Shared.Kernel` |
+| `ArchiveBucket` | there | One bucket. Finds the record of a complete object, writes an object with its record. From `S3EventDayArchive` |
 | `S3UploadStream`, `CompletionRecord`, `ArchiveStoreRequest` | there | Moved |
 | `ArchiveStoreAccess` | there | `EventArchiveAccess`, with the name of the connection string as an argument |
 | `ArchiveStoreUnreachableException` | there | Each service turns it into the exception of its own Application layer, which must not know the SDK |
-| `S3EventDayArchive` | EventIngestion | Keeps paths and rows, and calls `ArchiveStore` |
+| `S3EventDayArchive` | EventIngestion | Keeps paths and rows, and calls `ArchiveBucket` |
 | `S3AuditChunkArchiver` | AuditObservability | Replaces `AzureBlobAuditChunkArchiver` and `HashingBlockSink` |
 | `IAuditChunkArchiver` | its Application | Returns `Option<ChunkArchiveResult>`; none means kept for a person |
 | `IAuditRetentionLock` | its Application | As `IEventRetentionLock`, with a lock name of its own |

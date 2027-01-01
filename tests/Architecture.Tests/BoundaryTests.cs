@@ -127,6 +127,11 @@ public class BoundaryTests
 
         result.IsSuccessful.ShouldBeTrue(
             $"Shared.ArchiveStore depends on a context: {string.Join(", ", result.FailingTypeNames ?? [])}");
+
+        // A reference nobody uses yet does not reach the assembly.
+        var project = File.ReadAllText(Path.Combine(
+            RepositoryRoot(), "src", "Shared.ArchiveStore", "SmartSentinelEye.Shared.ArchiveStore.csproj"));
+        AllContexts.Where(context => project.Contains($"{context}.", StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     /// <summary>Read from the project files, because a reference nobody uses yet does not reach the assembly.</summary>

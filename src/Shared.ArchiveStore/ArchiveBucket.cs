@@ -124,12 +124,14 @@ public sealed class ArchiveBucket(IAmazonS3 store, string bucket, ILogger logger
             return Option<CompletionRecord>.None;
         }
 
-        if (!string.IsNullOrEmpty(etag))
+        if (string.IsNullOrEmpty(etag))
         {
-            await RenewAsync(path, record with { ETag = etag }, recordETag, cancellationToken);
+            return Option<CompletionRecord>.Some(record);
         }
 
-        return Option<CompletionRecord>.Some(record);
+        var renewed = record with { ETag = etag };
+        await RenewAsync(path, renewed, recordETag, cancellationToken);
+        return Option<CompletionRecord>.Some(renewed);
     }
 
     private async Task<(CompletionRecord Record, string ETag)> ReadRecordAsync(
