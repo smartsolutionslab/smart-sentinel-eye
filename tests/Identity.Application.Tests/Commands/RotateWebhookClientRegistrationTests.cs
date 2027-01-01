@@ -260,6 +260,29 @@ public class RotateWebhookClientRegistrationTests
         keycloak.Enabled.ShouldContain("webhook-qa");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_version_of_an_ended_client_does_not_rotate_the_next_one(bool revocationIsLate)
+    {
+        var ended = await GivenTheClientOfAsync(First);
+        var held = ended.Version.Value;
+        if (!revocationIsLate)
+        {
+            await Disabling().HandleAsync(
+                new DisableWebhookClientCommand(ended.ClientId, Munich), CancellationToken.None);
+        }
+
+        NameIsHeldBy(Second, released: true);
+        (await CreateAsync()).IsSuccess.ShouldBeTrue();
+
+        var result = await HandleAsync(Option<int>.Some(held));
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("WEBHOOK_CLIENT_STALE");
+        ActiveClient().LastRotatedAt.ShouldBeNull();
+    }
+
     private static RegisteredClientAggregate ClientOf(WebhookIntegrationIdentifier registration)
     {
         var client = RegisteredClientAggregate.Register(

@@ -32,13 +32,13 @@ public class LateWebhookRevocationIntegrationTests(AspireFixture aspire)
         var name = $"late-{Guid.NewGuid():N}";
 
         var first = await RegisterAsync(events, name);
-        (var clientId, var firstSecret) = await RotateAsync(identity, name);
+        (var clientId, var firstSecret, _) = await RotateAsync(identity, name);
         await RevokeAsync(events, name);
         await EventuallyAsync(
             async () => !await IsEnabledAsync(clientId), "the revocation must disable the client of the first registration");
 
         await RegisterAsync(events, name);
-        (_, var secondSecret) = await RotateAsync(identity, name);
+        (_, var secondSecret, _) = await RotateAsync(identity, name);
         (await GrantSucceedsAsync(clientId, secondSecret)).ShouldBeTrue("the control: the new client works");
 
         await DeliverRevocationAsync(name, first);
@@ -46,6 +46,30 @@ public class LateWebhookRevocationIntegrationTests(AspireFixture aspire)
         (await IsEnabledAsync(clientId)).ShouldBeTrue("the revocation was the first registration's");
         (await GrantSucceedsAsync(clientId, secondSecret)).ShouldBeTrue();
         (await GrantSucceedsAsync(clientId, firstSecret)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_version_of_an_ended_client_does_not_rotate_the_next_one()
+    {
+        using var events = await aspire.CreateAdminClientAsync("event-ingestion");
+        using var identity = await aspire.CreateAdminClientAsync("identity");
+        var name = $"version-{Guid.NewGuid():N}";
+        await RegisterAsync(events, name);
+        (var clientId, _, var held) = await RotateAsync(identity, name);
+        await RevokeAsync(events, name);
+        await EventuallyAsync(async () => !await IsEnabledAsync(clientId), "the revocation must disable the client");
+        await RegisterAsync(events, name);
+        await RotateAsync(identity, name);
+
+        using HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
+        {
+            Content = JsonContent.Create(new RotateWebhookIntegrationBodyBuilder().WithFabId(Fab).Build()),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", $"\"{held}\"");
+        var rotated = await identity.SendAsync(request);
+
+        rotated.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await rotated.Content.ReadAsStringAsync()).ShouldContain("WEBHOOK_CLIENT_STALE");
     }
 
     // Under a message id of its own, or the inbox would drop it as a duplicate.
@@ -99,7 +123,8 @@ public class LateWebhookRevocationIntegrationTests(AspireFixture aspire)
         return (await FindAsync(events, name)).GetProperty("identifier").GetGuid();
     }
 
-    private static async Task<(string ClientId, string ClientSecret)> RotateAsync(HttpClient identity, string name)
+    private static async Task<(string ClientId, string ClientSecret, int Version)> RotateAsync(
+        HttpClient identity, string name)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, $"/webhook-integrations/{name}/rotate")
         {
@@ -110,7 +135,10 @@ public class LateWebhookRevocationIntegrationTests(AspireFixture aspire)
         rotated.StatusCode.ShouldBe(HttpStatusCode.OK, await rotated.Content.ReadAsStringAsync());
 
         var body = await rotated.Content.ReadFromJsonAsync<JsonElement>();
-        return (body.GetProperty("clientId").GetString()!, body.GetProperty("clientSecret").GetString()!);
+        return (
+            body.GetProperty("clientId").GetString()!,
+            body.GetProperty("clientSecret").GetString()!,
+            body.GetProperty("version").GetInt32());
     }
 
     // EventIngestion takes the rotation over in the background, which moves the version this has to name.
