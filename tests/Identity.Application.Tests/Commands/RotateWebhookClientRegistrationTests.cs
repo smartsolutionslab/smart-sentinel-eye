@@ -6,6 +6,7 @@ using SmartSentinelEye.Identity.Application.Commands.Handlers;
 using SmartSentinelEye.Identity.Application.DTOs;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
+using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.Kernel;
 using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
@@ -133,8 +134,45 @@ public class RotateWebhookClientRegistrationTests
     public async Task A_client_of_a_later_registration_is_not_taken_for_one_left_over()
     {
         var later = await GivenTheClientOfAsync(Second);
-        status.Calls.Clear();
         NameIsHeldBy(First);
+        TheNameMovesOnDuringTheRotation();
+
+        var result = await CreateAsync();
+
+        result.Error.ShouldBe(RotateWebhookClientFailures.WebhookIntegrationRevoked("qa"));
+        later.DisabledAt.ShouldBeNull();
+        keycloak.Disabled.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_new_client_is_disabled_when_the_name_is_registered_again_during_the_rotation()
+    {
+        NameIsHeldBy(First);
+        TheNameMovesOnDuringTheRotation();
+
+        (await CreateAsync()).IsSuccess.ShouldBeTrue();
+
+        clients.Clients.ShouldHaveSingleItem().DisabledAt.ShouldNotBeNull();
+        keycloak.Enabled.ShouldBeEmpty();
+        bus.Published.OfType<WebhookIntegrationRotatedV1>().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_existing_client_is_disabled_when_the_name_is_registered_again_during_the_rotation()
+    {
+        var client = await GivenTheClientOfAsync(First);
+        TheNameMovesOnDuringTheRotation();
+
+        (await RotateAsync(client)).IsSuccess.ShouldBeTrue();
+
+        client.DisabledAt.ShouldNotBeNull();
+        keycloak.Enabled.ShouldBeEmpty();
+        bus.Published.OfType<WebhookIntegrationRotatedV1>().Count().ShouldBe(1, "only the client's creation was announced");
+    }
+
+    private void TheNameMovesOnDuringTheRotation()
+    {
+        status.Calls.Clear();
         status.BeforeAnswer = call =>
         {
             if (call > 1)
@@ -142,12 +180,6 @@ public class RotateWebhookClientRegistrationTests
                 NameIsHeldBy(Second, released: true);
             }
         };
-
-        var result = await CreateAsync();
-
-        result.Error.ShouldBe(RotateWebhookClientFailures.WebhookIntegrationRevoked("qa"));
-        later.DisabledAt.ShouldBeNull();
-        keycloak.Disabled.ShouldBeEmpty();
     }
 
     private async Task<RegisteredClientAggregate> GivenTheClientOfAsync(WebhookIntegrationIdentifier registration)

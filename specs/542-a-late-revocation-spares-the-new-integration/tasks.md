@@ -45,7 +45,7 @@
   - A client without a record is not treated as a leftover.
   - A client of a **later** registration is not either: the name moved on while the rotation was starting.
 - [x] **T007 (fix)** `RotateWebhookClientCommandHandler`.
-- [ ] **T008 (tests, red)** FR-005: the integration is revoked and its name registered again while a rotation runs. The
+- [x] **T008 (tests, red)** FR-005: the integration is revoked and its name registered again while a rotation runs. The
   client is disabled and no rotation is announced. One test for a new client, one for an existing one.
 - [ ] **T009 (fix)** `WebhookClientRaceCheck`, `WebhookClientRaceCompensation`.
 
