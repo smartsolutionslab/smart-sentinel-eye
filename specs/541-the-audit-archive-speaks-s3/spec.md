@@ -1,6 +1,7 @@
 # Spec 541: The audit archive speaks S3
 
-**Status**: Phase 1, draft. D1 and D2 need the owner's decision.
+**Status**: Phase 1 approved by the owner on 2027-01-01, with D1 = A and D2 = A. FR-014 and FR-015 were added with the
+plan.
 **Issue**: [#3799](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/3799), second of two steps. Closes it.
 **Lane**: supervised. **Phase 4a colour**: red (new behaviour).
 **Governing decisions**: constitution §I, §Data Retention; ADR-0213, 0101, 0154, 0184, 0207, 0211; specs 009 and 540.
@@ -87,6 +88,11 @@ Scenario: The store is unreachable, or stays silent
   Then nothing is dropped, the failure is logged once for the run, the next run follows after five minutes
   And audit rows are still recorded meanwhile
 
+Scenario: Two processes run at the same time
+  Given one process that is archiving
+  When a second one starts a run
+  Then the second archives and drops nothing, and tries again after five minutes
+
 Scenario: The setting for the store is missing or incomplete
   When the service starts
   Then it starts and records audit rows
@@ -117,12 +123,18 @@ Scenario: The setting for the store is missing or incomplete
 - **FR-012** A missing answer to "is this chunk archived?" is not shown as a failed request in the traces, as today.
 - **FR-013** The runbook for the audit trail describes the account, the bucket, and how to read an archived chunk. What
   it shares with the event archive is described once.
+- **FR-014** One process at a time archives and drops. Otherwise a second one, during a rollout, could write an older
+  reading of a chunk over the archive after the first has dropped the chunk, and a row that arrived in between would be
+  lost.
+- **FR-015** An archive with more rows than its chunk is never overwritten (D2).
 
-## Decisions for the owner
+## Decisions
+
+The owner chose **A** for both on 2027-01-01.
 
 **D1: where does the S3 code live that both services need?** The two contexts may not refer to each other.
 
-- **A (recommended): a small shared project for both**, next to `Shared.Kernel`. The code of spec 540 moves there
+- **A (chosen): a small shared project for both**, next to `Shared.Kernel`. The code of spec 540 moves there
   unchanged in behaviour, with its tests. Each service keeps its own rows, file format and paths. A fix for how a
   complete archive is recognised then counts for both. Price: one more project, and spec 540's code is touched again.
 - **B: a copy in AuditObservability.** The services stay fully independent. Price: about 400 lines twice, and every
@@ -134,11 +146,9 @@ Putting it into `ServiceDefaults` is no option: every service would carry the AW
 the chunk is back, without the rows that arrived after the backup. Today the service sees another content and
 overwrites the fuller archive.
 
-- **A (recommended): keep both and say so**, as the event archive does. The chunk stays in Postgres, each run logs a
+- **A (chosen): keep both and say so**, as the event archive does. The chunk stays in Postgres, each run logs a
   warning with both numbers, and the runbook says how to settle it.
 - **B: overwrite, as today.** Less to do, but rows that exist only in the archive are lost.
-
-If D2 is A, this is added:
 
 ```gherkin
 Scenario: The archive holds more rows than the database
@@ -163,7 +173,7 @@ string.
 
 - Every scenario above passes as a test, new behaviour seen failing first, against real TimescaleDB and VersityGW.
 - The tests that describe behaviour of the archiver today keep their assertions. Only how they reach the store changes.
-- If D1 is A: the tests of spec 540 pass with their assertions unchanged after the move.
+- The tests of spec 540 pass with their assertions unchanged after the move.
 - Outside ADRs, older specs and agent skills, `git grep -i azurite` and `git grep -i "azure.*blob"` find nothing.
 - The running service is observed archiving and dropping a chunk, with the store stopped on the way, as in spec 540.
 
@@ -174,5 +184,4 @@ first production deployment.
 
 ## Assumptions
 
-- One AuditObservability instance archives at a time. Unlike EventIngestion, nothing enforces that today. The
-  completion record keeps a mixed result from counting; the plan checks whether that is enough.
+- The pinned VersityGW image runs wherever spec 540 already runs it.
