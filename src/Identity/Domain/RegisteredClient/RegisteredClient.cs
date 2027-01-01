@@ -92,6 +92,10 @@ public sealed class RegisteredClient : AggregateRoot<RegisteredClientIdentifier>
     /// <see cref="ClientKind.WebhookIntegration"/>. Raises
     /// <see cref="ClientRotatedDomainEvent"/>.
     /// </summary>
+    /// <summary>False as soon as either side is unknown: the client may then be that registration's.</summary>
+    public bool BelongsToAnotherRegistrationThan(Option<WebhookIntegrationIdentifier> registration) =>
+        WebhookIntegration is { } assigned && registration.HasValue && assigned != registration.Value;
+
     public void AssignTo(WebhookIntegrationIdentifier webhookIntegration)
     {
         if (Kind != ClientKind.WebhookIntegration)

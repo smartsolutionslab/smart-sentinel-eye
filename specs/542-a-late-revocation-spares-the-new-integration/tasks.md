@@ -59,7 +59,7 @@
   - The retry message that a rotation publishes carries the identifier.
 - [x] **T011 (tests, green)** FR-006: no identifier in the message, none on the client, or none on either: the client is
   disabled, for both messages. These pass before and after T012, and must fail when an unknown case is skipped.
-- [ ] **T012 (fix)** `DisableWebhookClientCommand` and its handler, `WebhookClientDisabling`, both event handlers,
+- [x] **T012 (fix)** `DisableWebhookClientCommand` and its handler, `WebhookClientDisabling`, both event handlers,
   `WebhookClientRaceCompensation`, `Log.cs`.
 
 ## Slice 5: a rotation binds only the registration that was rotated (needs slice 2)

@@ -79,7 +79,7 @@ internal sealed class WebhookClientRaceCompensation(
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, fab, _, _, _, _) = check;
+        var (clientId, fab, _, registration, _, _) = check;
         Result<RegisteredClientIdentifier, DisableWebhookClientError> result;
         var disabling = false;
         try
@@ -91,7 +91,7 @@ internal sealed class WebhookClientRaceCompensation(
 
             disabling = true;
             result = await disableWebhookClient.HandleAsync(
-                new DisableWebhookClientCommand(clientId, fab), cancellationToken);
+                new DisableWebhookClientCommand(clientId, fab, registration), cancellationToken);
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -177,11 +177,9 @@ internal sealed class WebhookClientRaceCompensation(
         RegisteredClientAggregate aggregate,
         WebhookClientRaceCheck check)
     {
-        var (_, fab, integrationName, _, _, _) = check;
-
         if (aggregate.DisabledAt is null)
         {
-            await PublishRetryAsync(integrationName, fab);
+            await PublishRetryAsync(check);
             return false;
         }
 
@@ -196,7 +194,7 @@ internal sealed class WebhookClientRaceCompensation(
         // so the idempotent retry is published too: it finds a disabled row
         // NotFound and treats the client as already disabled. Report disabled, so
         // no rotation is announced.
-        await PublishRetryAsync(integrationName, fab);
+        await PublishRetryAsync(check);
         await commit.CommitAsync(CancellationToken.None);
         return true;
     }
@@ -209,19 +207,21 @@ internal sealed class WebhookClientRaceCompensation(
         }
     }
 
-    private async Task PublishRetryAsync(
-        string integrationName,
-        FabIdentifier fab) =>
+    private async Task PublishRetryAsync(WebhookClientRaceCheck check)
+    {
+        var (_, fab, integrationName, registration, _, _) = check;
+        Guid? integration = registration.HasValue ? registration.Value.Value : null;
         await events.PublishAsync(
-            new WebhookClientRaceDisableFailed(integrationName, fab.Value),
+            new WebhookClientRaceDisableFailed(integrationName, fab.Value, integration),
             CancellationToken.None);
+    }
 
     private async Task<bool> AcknowledgeRaceDisableAsync(
         Result<RegisteredClientIdentifier, DisableWebhookClientError> result,
         WebhookClientRaceCheck check,
         CancellationToken cancellationToken)
     {
-        var (clientId, fab, integrationName, _, _, logging) = check;
+        var (clientId, _, integrationName, _, _, logging) = check;
 
         if (result.IsFailure)
         {
@@ -244,11 +244,19 @@ internal sealed class WebhookClientRaceCompensation(
                 return true;
             }
 
+            // The client of this registration has ended and the name's next holder has one. Disabling by client id, as
+            // above after a secret roll, would end that one.
+            if (result.Error is DisableWebhookClientError.ClientOfAnotherRegistration)
+            {
+                LogAlreadyDisabled(check);
+                return true;
+            }
+
             LogCouldNotDisable(
                 new InvalidOperationException(
                     $"DisableWebhookClientCommand failed for '{integrationName}': {result.Error.Code}"),
                 check);
-            await PublishRetryAsync(integrationName, fab);
+            await PublishRetryAsync(check);
             return false;
         }
 

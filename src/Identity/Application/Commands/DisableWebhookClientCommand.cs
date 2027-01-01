@@ -6,7 +6,13 @@ using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Application.Commands;
 
-public sealed record DisableWebhookClientCommand(ClientId ClientId, FabIdentifier Fab)
+/// <param name="Registration">
+/// The registration whose client is to end. A client of another one is left alone; without it, any client is disabled.
+/// </param>
+public sealed record DisableWebhookClientCommand(
+    ClientId ClientId,
+    FabIdentifier Fab,
+    Option<WebhookIntegrationIdentifier> Registration = default)
     : ICommand<Result<RegisteredClientIdentifier, DisableWebhookClientError>>;
 
 public abstract record DisableWebhookClientError(string Code, string Message, HttpStatusCode Status)
@@ -25,6 +31,12 @@ public abstract record DisableWebhookClientError(string Code, string Message, Ht
             $"No enrolled webhook client with clientId '{ClientId}' exists.",
             HttpStatusCode.NotFound);
 
+    public sealed record ClientOfAnotherRegistration(string ClientId)
+        : DisableWebhookClientError(
+            "WEBHOOK_CLIENT_OF_ANOTHER_REGISTRATION",
+            $"The webhook client with clientId '{ClientId}' belongs to another registration of the integration's name.",
+            HttpStatusCode.Conflict);
+
     public sealed record KeycloakUnavailable(string Reason)
         : DisableWebhookClientError(
             "KEYCLOAK_UNAVAILABLE",
@@ -42,6 +54,9 @@ public static class DisableWebhookClientFailures
 {
     public static DisableWebhookClientError WebhookClientNotFound(string clientId) =>
         new DisableWebhookClientError.WebhookClientNotFound(clientId);
+
+    public static DisableWebhookClientError ClientOfAnotherRegistration(string clientId) =>
+        new DisableWebhookClientError.ClientOfAnotherRegistration(clientId);
 
     public static DisableWebhookClientError KeycloakUnavailable(string reason) =>
         new DisableWebhookClientError.KeycloakUnavailable(reason);
