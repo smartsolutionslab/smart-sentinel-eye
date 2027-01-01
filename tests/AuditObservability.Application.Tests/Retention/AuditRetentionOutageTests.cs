@@ -63,6 +63,25 @@ public class AuditRetentionOutageTests
     }
 
     [Fact]
+    public async Task Repeated_failures_are_tried_less_and_less_often_but_at_least_hourly()
+    {
+        ScriptedRetention retention = new([StaleChunk()])
+        {
+            Script = (call, _) => call is { Operation: RetentionOperation.Archive, Attempt: <= 6 }
+                ? throw new InvalidOperationException("access denied")
+                : Task.CompletedTask,
+        };
+        using var worker = BuildWorker(retention, Daily);
+
+        await worker.StartAsync(CancellationToken.None);
+        await WaitUntilAsync(() => time.Waits.Count >= 8);
+        await worker.StopAsync(CancellationToken.None);
+
+        // The second hour shows that each wait begins after its run, however long that took.
+        time.Waits.Select(wait => wait.TotalMinutes).ShouldBe([24 * 60, 5, 10, 20, 40, 60, 60, 24 * 60]);
+    }
+
+    [Fact]
     public async Task A_failed_pass_never_waits_longer_than_the_configured_tick()
     {
         var tick = TimeSpan.FromSeconds(3);

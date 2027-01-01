@@ -60,7 +60,7 @@ public class AuditRetentionKeptChunkTests
         FakeAuditChunkInventory inventory = new([kept, next]) { KeepOnce = kept.ChunkIdentifier };
         var worker = BuildWorker(inventory);
 
-        await worker.RunOnceAsync(CancellationToken.None);
+        (await worker.RunOnceAsync(CancellationToken.None)).ShouldBeTrue("the daily run is soon enough");
 
         inventory.Dropped.ShouldBe([next]);
         logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Error);
