@@ -14,7 +14,7 @@ namespace SmartSentinelEye.ServiceDefaults;
 /// <para>
 /// <b>Inside a Wolverine message handler</b>, the ambient
 /// <see cref="IMessageContext"/> is already enrolled in the handler's
-/// transaction by <c>AutoApplyTransactions</c> (ADR-0088) and flushed by
+/// transaction, if its message type has one (ADR-0088), and flushed by
 /// Wolverine when the handler completes. Publishing there is correct and needs
 /// nothing from us. Whether that send is durable is the same per-type decision
 /// as everywhere else (ADR-0185): only a type its context declares in

@@ -3,7 +3,10 @@ using Microsoft.AspNetCore.SignalR.Client;
 using SmartSentinelEye.Integration.Tests.Builders.Automation;
 using SmartSentinelEye.Integration.Tests.Builders.SystemVariables;
 using SmartSentinelEye.Integration.Tests.Fixtures;
+using SmartSentinelEye.Integration.Tests.Messaging;
 using SmartSentinelEye.LayoutComposition.Infrastructure.Broadcasting;
+using SmartSentinelEye.Shared.Contracts;
+using SmartSentinelEye.Shared.Contracts.EventIngestion;
 
 namespace SmartSentinelEye.Integration.Tests.Automation;
 
@@ -252,6 +255,33 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
     }
 
     /// <summary>
+    /// Automation keeps no record of the events it has handled, so the variable's own context has to
+    /// recognise the repeat. A second event closes the case: once its value stands, the repeat has had its turn.
+    /// </summary>
+    [Fact]
+    public async Task An_event_delivered_twice_to_the_rules_sets_the_variable_once_and_leaves_no_row_behind()
+    {
+        var cancellationToken = CancellationToken.None;
+        using var variables = await aspire.CreateAdminClientAsync("system-variables");
+        using var rules = await aspire.CreateAdminClientAsync("automation");
+
+        var variable = $"twice{Guid.NewGuid():N}"[..16];
+        await DefineVariableAsync(variables, variable, "0");
+        await ActivateRuleAsync(rules, variable);
+        var initialVersion = await VariableRequests.VersionAsync(variables, variable);
+
+        var repeated = Guid.CreateVersion7();
+        await RuleEventRedeliveryProbe.DeliverAsync(aspire, repeated, CycleStart(cycleTime: 10), times: 2, cancellationToken);
+        await RuleEventRedeliveryProbe.DeliverAsync(
+            aspire, Guid.CreateVersion7(), CycleStart(cycleTime: 20), times: 1, cancellationToken);
+
+        (await WaitForValueAsync(variables, variable, expected: "60")).ShouldBe("60", "the closing event never arrived");
+        (await VariableRequests.VersionAsync(variables, variable) - initialVersion).ShouldBe(
+            2, "the repeated event must count once, the closing one once");
+        (await RuleEventRedeliveryProbe.InboxRowsAsync(aspire, repeated, cancellationToken)).ShouldBe(0);
+    }
+
+    /// <summary>
     /// Two Active rules write one variable from one event. Both requests share the
     /// fab and the causing event, so a dedup keyed on those alone applies the first
     /// and drops the second, leaving the earlier-declared rule's value standing.
@@ -284,6 +314,23 @@ public class EventReachesItsEffectsTests(AspireFixture aspire, ITestOutputHelper
     }
 
     // ---- arranging -----------------------------------------------------------
+
+    private static FabEventIngestedV1 CycleStart(int cycleTime)
+    {
+        var eventIdentifier = Guid.CreateVersion7();
+        var now = DateTimeOffset.UtcNow;
+
+        return new FabEventIngestedV1(
+            eventIdentifier,
+            Fab,
+            "plc",
+            "station-4",
+            "PlcCycleStart",
+            now,
+            now,
+            $$"""{"cycleTime":{{cycleTime}}}""",
+            new EventMetadata(Guid.CreateVersion7(), now, Fab, null, now));
+    }
 
     private static async Task DefineVariableAsync(HttpClient variables, string name, string initial)
     {
