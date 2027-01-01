@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,6 +85,39 @@ describe('PickerPage — the walls it offers', () => {
     await advance(60_000);
 
     expect(screen.getByText('Hall 3')).toBeInTheDocument();
+  });
+
+  it('Says that the walls could not be read instead of leaving them out', async () => {
+    answerWalls = () => new Response(null, { status: 502 });
+    await openPicker();
+    expect(screen.getByText('Could not load walls.')).toBeInTheDocument();
+
+    answerWalls = () => Response.json([wall('Hall 3')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await advance(50);
+
+    expect(screen.getByText('Hall 3')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load walls.')).not.toBeInTheDocument();
+  });
+
+  it('Does not claim that there is nothing to show while the walls cannot be read', async () => {
+    answerWalls = () => new Response(null, { status: 502 });
+    answerLayouts = () => Response.json({ ...layouts, published: [] });
+    renderPicker();
+    await advance(50);
+
+    expect(screen.queryByText('No layouts published yet.')).not.toBeInTheDocument();
+    expect(screen.getByText('Could not load walls.')).toBeInTheDocument();
+  });
+
+  it('Offers a wall that was created while the picker is open', async () => {
+    answerWalls = () => Response.json([wall('Hall 3')]);
+    await openPicker();
+
+    answerWalls = () => Response.json([wall('Hall 3'), wall('Hall 4')]);
+    await advance(30_000);
+
+    expect(screen.getByText('Hall 4')).toBeInTheDocument();
   });
 
   it('Offers a wall that was created while live updates were down', async () => {

@@ -22,6 +22,11 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
   };
 });
 
+vi.mock('@smart-sentinel-eye/shared/api/walls.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/walls.api')>();
+  return { ...actual, useListWallsQuery: () => ({ data: [], isLoading: false, error: undefined, refetch: vi.fn() }) };
+});
+
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({
     isAuthenticated: true,
