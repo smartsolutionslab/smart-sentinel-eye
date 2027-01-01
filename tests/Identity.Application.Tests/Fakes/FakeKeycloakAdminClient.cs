@@ -134,10 +134,12 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
         Ensure.That(representation).IsNotNull();
         Created.Add(representation);
-        if (clients.ContainsKey(representation.ClientId))
+        // Production deletes a disabled client and creates it anew; only an enabled one conflicts.
+        if (Enabled.Contains(representation.ClientId))
         {
             throw new KeycloakClientAlreadyExistsException(representation.ClientId);
         }
+        clients.Remove(representation.ClientId);
         clients.Add(representation.ClientId, representation);
 
         // **Production strips as part of creating, so this must too** (spec 052).

@@ -37,12 +37,13 @@
 
 ## Slice 3: a rotation does not hand on an old client (needs slice 2)
 
-- [ ] **T006 (tests, red)** FR-004, sequences A and B, `Identity.Application.Tests`:
+- [x] **T006 (tests, red)** FR-004, sequences A and B, `Identity.Application.Tests`:
   - First rotation with a leftover client: it is disabled in Keycloak, its row is saved, then a new client is created.
   - The same with `If-Match`: refused as not found, nothing is changed.
   - Keycloak does not answer while the leftover is ended: refused as unavailable, nothing is created.
   - The late revocation saves first: the conflict reaches the caller, nothing is created.
   - A client without a record is not treated as a leftover.
+  - A client of a **later** registration is not either: the name moved on while the rotation was starting.
 - [ ] **T007 (fix)** `RotateWebhookClientCommandHandler`.
 - [ ] **T008 (tests, red)** FR-005: the integration is revoked and its name registered again while a rotation runs. The
   client is disabled and no rotation is announced. One test for a new client, one for an existing one.
