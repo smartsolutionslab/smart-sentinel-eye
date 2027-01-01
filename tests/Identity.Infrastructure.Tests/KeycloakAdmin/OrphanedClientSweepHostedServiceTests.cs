@@ -232,6 +232,10 @@ public class OrphanedClientSweepHostedServiceTests
         public Task<KeycloakClientCredentials> RotateClientSecretAsync(
             string clientId, CancellationToken cancellationToken) => throw NotPartOfThisTest();
 
+        public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+            throw NotPartOfThisTest();
+
         public Task<KeycloakClientCredentials> ReadClientSecretAsync(
             string clientId, CancellationToken cancellationToken) => throw NotPartOfThisTest();
 

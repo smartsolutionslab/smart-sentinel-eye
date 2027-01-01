@@ -213,6 +213,10 @@ public class KeycloakProvisionedFabSourceTests
             string clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task DisableClientAsync(string clientId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
@@ -256,6 +260,10 @@ public class KeycloakProvisionedFabSourceTests
 
         public Task<KeycloakClientCredentials> RotateClientSecretAsync(
             string clientId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+            string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task DisableClientAsync(string clientId, CancellationToken cancellationToken) =>

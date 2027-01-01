@@ -56,8 +56,19 @@ The HTTP contracts, the realm, the AppHost and the retry ladders do not change.
   caller gets the existing 409 and can try again.
 - **The lookup returns one record with the status in it.** *Rejected:* a second method, because two calls could see two
   different states.
+- **The registration is asked for again before a leftover is ended.** If the name moved on since the first answer, the
+  client found is the next holder's, and the rotation is refused as for a revoked integration.
 - **Not a comparison of times** (FR-008), and **not a client id per registration**. The second would change the id that
   senders have configured.
+
+*Added after the code review:*
+
+- **The Keycloak client carries the registration too**, as the attribute `sse.integrationIdentifier`. The row is compared
+  before Keycloak is asked, and by then the client id can already belong to the next client. The attribute and
+  Keycloak's own identifier come in one answer, so the client that is disabled is the one that was compared. A client
+  without the attribute is disabled, as before. *Rejected:* a row lock held during the call to Keycloak.
+- **A new client continues the versions of the one before** (FR-009), as EventIngestion, Automation and SystemVariables
+  do for a released name.
 
 ## 4. Tests
 

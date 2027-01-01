@@ -125,6 +125,13 @@ public sealed class TokenHonouringKeycloakAdminClient(IKeycloakAdminClient inner
         return inner.RotateClientSecretAsync(clientId, cancellationToken);
     }
 
+    public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return inner.RotateWebhookClientSecretAsync(clientId, registration, cancellationToken);
+    }
+
     public Task<KeycloakClientCredentials> ReadClientSecretAsync(string clientId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
