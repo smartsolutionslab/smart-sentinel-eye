@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartSentinelEye.AuditObservability.Application.Retention;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -9,7 +11,8 @@ namespace SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 /// stays open while the lock is held.
 /// </summary>
 public sealed class PostgresAuditRetentionLock(
-    IDbContextFactory<AuditObservabilityDbContext> dbContextFactory) : IAuditRetentionLock
+    IDbContextFactory<AuditObservabilityDbContext> dbContextFactory,
+    ILogger<PostgresAuditRetentionLock> logger) : IAuditRetentionLock
 {
     public async Task<Option<IAsyncDisposable>> TryTakeAsync(CancellationToken cancellationToken)
     {
@@ -22,7 +25,7 @@ public sealed class PostgresAuditRetentionLock(
                 .SingleAsync(cancellationToken);
             if (taken)
             {
-                return Option<IAsyncDisposable>.Some(new Held(context));
+                return Option<IAsyncDisposable>.Some(new Held(context, logger));
             }
         }
         catch
@@ -35,15 +38,23 @@ public sealed class PostgresAuditRetentionLock(
         return Option<IAsyncDisposable>.None;
     }
 
-    private sealed class Held(AuditObservabilityDbContext context) : IAsyncDisposable
+    private sealed class Held(AuditObservabilityDbContext context, ILogger logger) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
             await using (context)
             {
-                // A connection returned to the pool keeps its session, and with it the lock.
-                await context.Database.ExecuteSqlAsync(
-                    $"SELECT pg_advisory_unlock(hashtextextended('audit-observability retention', 0))");
+                try
+                {
+                    // A connection returned to the pool keeps its session, and with it the lock.
+                    await context.Database.ExecuteSqlAsync(
+                        $"SELECT pg_advisory_unlock(hashtextextended('audit-observability retention', 0))");
+                }
+                catch (DbException exception)
+                {
+                    // A lost session has given the lock up already. Thrown, this would hide how the run ended.
+                    logger.RetentionLockSessionLost(exception);
+                }
             }
         }
     }

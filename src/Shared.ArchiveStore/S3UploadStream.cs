@@ -81,7 +81,8 @@ internal sealed class S3UploadStream : Stream
         return new S3UploadStream(store, bucket, key, started.UploadId, logger, partBytes);
     }
 
-    public async Task<UploadedContent> CompleteAsync(CancellationToken cancellationToken)
+    /// <summary>Makes the content visible, if the store still holds what <paramref name="replaces"/> names.</summary>
+    public async Task<UploadedContent> CompleteAsync(ContentVersion replaces, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failed || completed)
@@ -100,6 +101,8 @@ internal sealed class S3UploadStream : Stream
             Key = key,
             UploadId = uploadId,
             PartETags = sent,
+            IfMatch = replaces.ETag,
+            IfNoneMatch = replaces.Exists ? null : "*",
         };
         var confirmed = await ArchiveStoreRequest.SendAsync(
             () => store.CompleteMultipartUploadAsync(request, cancellationToken),
@@ -111,6 +114,10 @@ internal sealed class S3UploadStream : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (completed)
+        {
+            throw new InvalidOperationException($"The upload of {key} is already complete.");
+        }
 
         // A compressing stream still flushes into this one while the failure is on its way out.
         if (failed)

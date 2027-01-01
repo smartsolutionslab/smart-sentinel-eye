@@ -95,7 +95,7 @@ public class S3UploadStreamTests
         await upload.WriteAsync(new byte[10], CancellationToken);
 
         store.Parts.ShouldBeEmpty();
-        await Should.ThrowAsync<InvalidOperationException>(() => upload.CompleteAsync(CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => upload.CompleteAsync(default, CancellationToken));
         store.Completed.ShouldBe(0);
     }
 
@@ -105,10 +105,10 @@ public class S3UploadStreamTests
         using RecordingS3 store = new();
         await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", logger, CancellationToken, partBytes: 10);
         await upload.WriteAsync(new byte[5], CancellationToken);
-        await upload.CompleteAsync(CancellationToken);
+        await upload.CompleteAsync(default, CancellationToken);
 
         await Should.ThrowAsync<InvalidOperationException>(async () => await upload.WriteAsync(new byte[10], CancellationToken));
-        await Should.ThrowAsync<InvalidOperationException>(() => upload.CompleteAsync(CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => upload.CompleteAsync(default, CancellationToken));
         store.Completed.ShouldBe(1);
     }
 
@@ -165,7 +165,7 @@ public class S3UploadStreamTests
     {
         await using var upload = await S3UploadStream.StartAsync(store, "bucket", "key", logger, CancellationToken, partBytes);
         await upload.WriteAsync(content, CancellationToken);
-        return await upload.CompleteAsync(CancellationToken);
+        return await upload.CompleteAsync(default, CancellationToken);
     }
 
 #pragma warning disable CA5351 // The store checks parts by MD5.

@@ -34,10 +34,11 @@ public sealed class S3AuditChunkArchiver(
 
         try
         {
+            var version = await bucket.FindVersionAsync(PathOf(chunk), cancellationToken);
             var archived = await bucket.FindAsync(PathOf(chunk), cancellationToken);
             return archived.HasValue
-                ? await CompareAsync(chunk, archived.Value, cancellationToken)
-                : await WriteAsync(chunk, cancellationToken);
+                ? await CompareAsync(chunk, archived.Value, version, cancellationToken)
+                : await WriteAsync(chunk, version, cancellationToken);
         }
         catch (ArchiveStoreUnreachableException exception)
         {
@@ -58,6 +59,7 @@ public sealed class S3AuditChunkArchiver(
     private async Task<Option<ChunkArchiveResult>> CompareAsync(
         AuditChunk chunk,
         CompletionRecord archived,
+        ContentVersion version,
         CancellationToken cancellationToken)
     {
         var (md5, rows) = await HashAsync(chunk, cancellationToken);
@@ -78,13 +80,17 @@ public sealed class S3AuditChunkArchiver(
             return Option<ChunkArchiveResult>.None;
         }
 
-        return await WriteAsync(chunk, cancellationToken);
+        return await WriteAsync(chunk, version, cancellationToken);
     }
 
-    private async Task<Option<ChunkArchiveResult>> WriteAsync(AuditChunk chunk, CancellationToken cancellationToken)
+    private async Task<Option<ChunkArchiveResult>> WriteAsync(
+        AuditChunk chunk,
+        ContentVersion replaces,
+        CancellationToken cancellationToken)
     {
         var record = await bucket.WriteAsync(
             PathOf(chunk),
+            replaces,
             (content, token) => WriteRowsAsync(chunk, content, token),
             cancellationToken);
         var result = ResultFor(chunk, record, alreadyArchived: false);

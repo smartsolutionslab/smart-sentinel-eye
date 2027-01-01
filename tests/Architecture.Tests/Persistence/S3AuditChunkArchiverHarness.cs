@@ -160,6 +160,11 @@ internal sealed class FakeStore(Calls calls) : AmazonS3Client(
         CancellationToken cancellationToken = default)
     {
         calls.Entries.Add($"head {request.BucketName}/{request.Key}");
+        if (ProbeFailsWith is not null)
+        {
+            throw ProbeFailsWith;
+        }
+
         var found = Find(request.Key);
         return Task.FromResult(new GetObjectMetadataResponse { ETag = found.ETag, ContentLength = found.Content.Length });
     }

@@ -59,6 +59,7 @@ public class S3AuditChunkArchiverTests
 
         harness.StoreCalls().ShouldBe(
         [
+            "head audit-archive/" + ContentKey,
             "get audit-archive/" + RecordKey,
             .. Upload,
             "log Information: Archived audit chunk c0c0c0c0-0000-4000-8000-0000000000aa (2 rows) to " + ContentKey + ".",
@@ -120,6 +121,7 @@ public class S3AuditChunkArchiverTests
 
         second.StoreCalls().ShouldBe(
         [
+            "head audit-archive/" + ContentKey,
             "get audit-archive/" + RecordKey,
             "head audit-archive/" + ContentKey,
             "log Information: Audit chunk c0c0c0c0-0000-4000-8000-0000000000aa already archived at " + ContentKey
@@ -141,7 +143,7 @@ public class S3AuditChunkArchiverTests
         var result = await ArchiveAsync(second);
 
         result.ShouldNotBeNull().AlreadyArchived.ShouldBeFalse();
-        second.StoreCalls()[2..^1].ShouldBe(Upload);
+        second.StoreCalls()[3..^1].ShouldBe(Upload);
         AuditChunkTable.Gunzip(second.Store.Content).ShouldNotContain("cam-7<Q>");
         second.Store.Content.ShouldNotBe(first.Store.Content);
     }
@@ -176,6 +178,7 @@ public class S3AuditChunkArchiverTests
         second.Store.Objects.ShouldBe(first.Store.Objects);
         second.StoreCalls().ShouldBe(
         [
+            "head audit-archive/" + ContentKey,
             "get audit-archive/" + RecordKey,
             "head audit-archive/" + ContentKey,
             "log Warning: The archive of audit chunk c0c0c0c0-0000-4000-8000-0000000000aa at " + ContentKey
@@ -248,7 +251,7 @@ public class S3AuditChunkArchiverTests
 
         (await FailureOf(harness)).ShouldBeSameAs(refused);
 
-        harness.Calls.Entries.ShouldBe(["get audit-archive/" + RecordKey]);
+        harness.Calls.Entries.ShouldBe(["head audit-archive/" + ContentKey]);
     }
 
     [Fact]
@@ -261,7 +264,7 @@ public class S3AuditChunkArchiverTests
         var failure = (await FailureOf(harness)).ShouldBeOfType<AuditArchiveUnreachableException>();
 
         failure.GetBaseException().ShouldBeSameAs(silent);
-        harness.Calls.Entries.ShouldBe(["get audit-archive/" + RecordKey]);
+        harness.Calls.Entries.ShouldBe(["head audit-archive/" + ContentKey]);
     }
 
     [Fact]
@@ -273,7 +276,7 @@ public class S3AuditChunkArchiverTests
 
         (await FailureOf(harness)).ShouldBeSameAs(refused);
 
-        harness.StoreCalls()[1..].ShouldBe(["start audit-archive/" + ContentKey, "complete", "abort"]);
+        harness.StoreCalls()[2..].ShouldBe(["start audit-archive/" + ContentKey, "complete", "abort"]);
         harness.Store.Objects.ShouldBeEmpty();
     }
 

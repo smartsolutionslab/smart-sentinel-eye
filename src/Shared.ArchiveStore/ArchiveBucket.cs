@@ -42,9 +42,30 @@ public sealed class ArchiveBucket(IAmazonS3 store, string bucket, ILogger logger
         }
     }
 
-    /// <summary>Replaces what is there. <paramref name="writeContent"/> returns the number of rows it has written.</summary>
+    /// <summary>To be asked before anything is compared or read for the archive that <see cref="WriteAsync"/> replaces.</summary>
+    public async Task<ContentVersion> FindVersionAsync(string path, CancellationToken cancellationToken)
+    {
+        Ensure.That(path).IsNotNull();
+
+        using var suppressed = SuppressInstrumentationScope.Begin();
+        try
+        {
+            var content = await ArchiveStoreRequest.SendAsync(() => FindContentAsync(path, cancellationToken), cancellationToken);
+            return new ContentVersion(Exists: true, string.IsNullOrEmpty(content.ETag) ? null : content.ETag);
+        }
+        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the given version and fails if another process has replaced it meanwhile, which may have read more.
+    /// <paramref name="writeContent"/> returns the number of rows it has written.
+    /// </summary>
     public async Task<CompletionRecord> WriteAsync(
         string path,
+        ContentVersion replaces,
         Func<Stream, CancellationToken, Task<long>> writeContent,
         CancellationToken cancellationToken)
     {
@@ -57,13 +78,13 @@ public sealed class ArchiveBucket(IAmazonS3 store, string bucket, ILogger logger
         await using (var upload = await StartUploadAsync(key, cancellationToken))
         {
             written = await writeContent(upload, cancellationToken);
-            uploaded = await upload.CompleteAsync(cancellationToken);
+            uploaded = await CompleteAsync(upload, key, replaces, cancellationToken);
         }
 
         var visible = await ArchiveStoreRequest.SendAsync(() => FindContentAsync(path, cancellationToken), cancellationToken);
         if (visible.ETag != uploaded.ETag)
         {
-            throw new IOException($"Another process replaced {key} while it was written.");
+            throw ReplacedMeanwhile(key);
         }
 
         CompletionRecord record = new(written, Convert.ToBase64String(uploaded.Md5), uploaded.Bytes, uploaded.ETag);
@@ -72,6 +93,25 @@ public sealed class ArchiveBucket(IAmazonS3 store, string bucket, ILogger logger
             cancellationToken);
         return record;
     }
+
+    private static async Task<UploadedContent> CompleteAsync(
+        S3UploadStream upload,
+        string key,
+        ContentVersion replaces,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await upload.CompleteAsync(replaces, cancellationToken);
+        }
+        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.PreconditionFailed)
+        {
+            throw ReplacedMeanwhile(key, exception);
+        }
+    }
+
+    private static IOException ReplacedMeanwhile(string key, Exception? cause = null) =>
+        new($"Another process replaced {key} while it was written.", cause);
 
     private async Task<S3UploadStream> StartUploadAsync(string key, CancellationToken cancellationToken)
     {
