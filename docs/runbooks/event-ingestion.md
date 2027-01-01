@@ -21,8 +21,9 @@ says so once per start: `No event archive is configured`.
 
 ## Set up the store
 
-This store also holds the archive of the audit trail. It must speak S3 and stand on premises. [VersityGW](https://github.com/versity/versitygw) 1.12.0 is the one the tests
-run against (ADR-0213). It writes ordinary files below a directory:
+This store also holds the archive of the audit trail. It must speak S3 and stand on premises.
+[VersityGW](https://github.com/versity/versitygw) 1.12.0 is the one the tests run against (ADR-0213). It writes
+ordinary files below a directory:
 
 ```bash
 versitygw --port :7070 --cert <file> --key <file> --iam-dir /etc/versitygw \
@@ -56,10 +57,11 @@ silent
 show-error
 ```
 
-Once per deployment, with full access: create a bucket for each of the two archives, an account for each service that can
-read and write in its own bucket but not delete, and one for people that can only read. Create the accounts on a machine without other users, because the new
-secrets are visible in the process list for a moment. `ADMIN_ACCESS_KEY_ID` and `ADMIN_SECRET_ACCESS_KEY` hold the key
-with full access. Use letters and digits for a secret, since `;` separates the parts of the connection string.
+Once per deployment, with full access: create a bucket for each of the two archives, an account for each service that
+can read and write in its own bucket but not delete, and one per archive for people that can only read. Create the
+accounts on a machine without other users, because the new secrets are visible in the process list for a moment.
+`ADMIN_ACCESS_KEY_ID` and `ADMIN_SECRET_ACCESS_KEY` hold the key with full access. The commands are for `bash`. Use
+letters and digits for a secret, since `;` separates the parts of the connection string.
 
 ```bash
 export STORE=https://<address of the store>
@@ -67,22 +69,22 @@ curl -K admin.curl -X PUT "$STORE/event-archive"
 curl -K admin.curl -X PUT "$STORE/audit-archive"
 
 export ADMIN_ENDPOINT_URL="$STORE"
-versitygw admin create-user --access events --secret <new secret> --role user
-versitygw admin create-user --access audit --secret <second secret> --role user
-versitygw admin create-user --access reader --secret <third secret> --role user
+for ACCOUNT in events reader audit audit-reader; do
+  read -rsp "New secret for $ACCOUNT: " SECRET; echo
+  versitygw admin create-user --access "$ACCOUNT" --secret "$SECRET" --role user
+done
 
-# Each archive and the account of its service.
-for PAIR in event-archive:events audit-archive:audit; do
-  BUCKET="${PAIR%%:*}"
-  ACCOUNT="${PAIR##*:}"
+# Each archive, the account of its service, and the one for people.
+for LINE in "event-archive events reader" "audit-archive audit audit-reader"; do
+  read -r BUCKET SERVICE READER <<< "$LINE"
   curl -K admin.curl -X PUT "$STORE/$BUCKET?policy=" --data-binary @- <<EOF
 {"Version": "2012-10-17", "Statement": [
   {"Effect": "Allow",
-   "Principal": {"AWS": ["$ACCOUNT"]},
+   "Principal": {"AWS": ["$SERVICE"]},
    "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
-   "Resource": ["arn:aws:s3:::$BUCKET/*"]},
+   "Resource": ["arn:aws:s3:::$BUCKET/fab=*"]},
   {"Effect": "Allow",
-   "Principal": {"AWS": ["reader"]},
+   "Principal": {"AWS": ["$READER"]},
    "Action": ["s3:GetObject"],
    "Resource": ["arn:aws:s3:::$BUCKET/*"]}]}
 EOF
@@ -91,16 +93,15 @@ done
 
 The policy is replaced as a whole. Always send it with all accounts, or the service loses its access.
 
-**Whoever reads `audit-archive` reads the audit trail of all fabs.** If not everyone who may read events may see that,
-create a second reader and name it in that policy instead.
+**Whoever reads `audit-archive` reads the audit trail of all fabs.** That is why it has a reader of its own.
 
 A deployment takes two connection strings: `event-archive` for EventIngestion and `audit-archive` for
 AuditObservability. They reach the services as `ConnectionStrings__event-archive` and
 `ConnectionStrings__audit-archive`:
 
 ```
-Endpoint=<address of the store>;AccessKey=events;SecretKey=<new secret>
-Endpoint=<address of the store>;AccessKey=audit;SecretKey=<second secret>
+Endpoint=<address of the store>;AccessKey=events;SecretKey=<its secret>
+Endpoint=<address of the store>;AccessKey=audit;SecretKey=<its secret>
 ```
 
 If a part is missing or the address is no `http(s)` address, the service says so once at the start (`The access to the
@@ -108,14 +109,30 @@ event archive is set wrongly`, or `audit archive`) and archives and removes noth
 service.
 
 **A wrong host or key shows only when the first day or chunk is due**, which can be months later. So try both accounts
-now, with their keys in `events.curl` and `audit.curl`. Both answers must be 404 and not 403:
+now, with their keys in `events.curl` and `audit.curl`. In its own bucket each must get 404, and in the other one 403:
 
 ```bash
-curl -K events.curl -o /dev/null -w '%{http_code}\n' "$STORE/event-archive/none"
-curl -K audit.curl -o /dev/null -w '%{http_code}\n' "$STORE/audit-archive/none"
+curl -K events.curl -o /dev/null -w '%{http_code}\n' "$STORE/event-archive/fab%3Dnone"
+curl -K audit.curl -o /dev/null -w '%{http_code}\n' "$STORE/audit-archive/fab%3Dnone"
+curl -K events.curl -o /dev/null -w '%{http_code}\n' "$STORE/audit-archive/fab%3Dnone"
+curl -K audit.curl -o /dev/null -w '%{http_code}\n' "$STORE/event-archive/fab%3Dnone"
 ```
 
 With full access the service creates the bucket itself.
+
+## Before you restore an older database
+
+Stop both services from archiving first, and let them archive again only after you have compared the database with the
+archives. Set a longer period for both:
+
+```
+EventIngestion__Retention__Period=3650.00:00:00
+AuditObservability__Retention__RetentionWindow=3650.00:00:00
+```
+
+An older database may lack what the archive already has. The services notice only an archive with **more** entries than
+the database. They do not notice it if newer entries have made up the number, or if the archive is also damaged. Then
+they write it again from the database.
 
 ## Where the archive is
 
@@ -141,6 +158,7 @@ Use the account `reader` from above, and delete the downloaded file afterwards. 
 otherwise signs another name than the store sees, and the answer is `SignatureDoesNotMatch`.
 
 ```bash
+umask 077
 curl -K reader.curl -o day.ndjson.gz \
   "$STORE/event-archive/fab%3Dmunich/year%3D2026/month%3D05/day%3D17.ndjson.gz"
 

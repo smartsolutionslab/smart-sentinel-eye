@@ -192,13 +192,14 @@ method is `public` and safe to call from a hook.
 
 ## Read an archived chunk
 
-Use the account `reader` and the file `reader.curl` from
+Use the account `audit-reader` from
 [the runbook for events](event-ingestion.md#give-the-service-access-to-the-store),
-and delete the downloaded file afterwards. Write `=` in a name as
+with its key in a file `audit-reader.curl`, and delete the downloaded file afterwards. Write `=` in a name as
 `%3D`: `curl` otherwise signs another name than the store sees, and
 the answer is `SignatureDoesNotMatch`.
 
-The name of each archived chunk is in the audit trail itself:
+The names of the chunks archived in the last months are in the audit
+trail itself:
 
 ```sql
 SELECT payload ->> 'ArchiveObjectKey' AS key, payload ->> 'OccurredFrom' AS since,
@@ -208,9 +209,17 @@ WHERE event_kind = 'AuditChunkArchivedV1'
 ORDER BY occurred_at DESC;
 ```
 
+These rows are archived as well, so for older ones ask the store, which
+answers in XML with up to 1,000 names:
+
 ```bash
+curl -K admin.curl "$STORE/audit-archive?list-type=2&prefix=fab%3D_unscoped%2Fyear%3D2026%2F"
+```
+
+```bash
+umask 077
 CHUNK='fab%3D_unscoped/year%3D2026/month%3D02/chunk-<id>.ndjson.gz'
-curl -K reader.curl -o chunk.ndjson.gz "$STORE/audit-archive/$CHUNK"
+curl -K audit-reader.curl -o chunk.ndjson.gz "$STORE/audit-archive/$CHUNK"
 
 # One row per line: the payload and the indexed metadata.
 gzip -dc chunk.ndjson.gz | jq .
@@ -224,18 +233,22 @@ On the store's own machine the same file lies below
 ### Retention sweep fails on a single chunk
 
 The worker logs `Failed to archive chunk <id>; leaving it in
-place for the next sweep.` and tries again within minutes. Read the
-exception:
+place for the next sweep.` The next sweep comes a day later. Restart the
+service to try at once. Read the exception:
 
 - **The store did not answer** (`The audit archive did not answer`):
   the sweep ends there, because the other chunks would wait for the
   same store. If the store accepts connections and stays silent, this
-  takes about six minutes. Bring the store back. Recording goes on.
+  takes about six minutes. Bring the store back. Recording goes on, and
+  this one is tried again after five minutes.
 - **Status 403**: the key is wrong or lacks a permission.
 - **A `JsonException`**: the completion record cannot be read. The
   chunk is not written again, because its file may be the only copy.
   Compare the file with the database. If the database has all rows,
-  delete the record.
+  delete the record. If not, go on as described below for an archive
+  that holds more rows.
+- **`Another process replaced …`**: two processes archived the chunk at
+  the same time. The newer archive stays. Nothing to do.
 - **Anything else** concerns this chunk only. The sweep goes on with
   the next one.
 
@@ -258,6 +271,9 @@ session that holds the advisory lock in `pg_locks`.
 <m>` usually means that the database was restored from a backup that is
 older than the archive. The archive may then be the only copy of the
 missing rows, so the worker neither overwrites it nor drops the chunk.
+It compares only the numbers. So
+[before you restore a database](event-ingestion.md#before-you-restore-an-older-database),
+stop the worker.
 
 1. Download the archive as described above and compare it with the
    database, for example by `EventIdentifier`.
@@ -338,8 +354,8 @@ Two things lengthen the hold. When an archive exists and its MD5
 differs from the chunk's, the chunk is read twice (once for the MD5,
 then for the upload),
 which roughly doubles the time the snapshot and lock are held. The
-archive also holds one pooled connection (of `MaxPoolSize` 20) for
-the whole read and upload.
+archive also holds two pooled connections (of `MaxPoolSize` 20) for
+the whole read and upload, one of them for the lock.
 
 The store checks the MD5 of every part. The worker computes the MD5 of
 the whole from the bytes it sends and writes it to the completion
@@ -379,7 +395,8 @@ event, not two.
 
 ### Hypertable grows past expected size
 
-The retention worker hasn't been running. Confirm via:
+The retention worker hasn't been running, has no archive (see the top
+of this page), or keeps a chunk (see above). Confirm via:
 
 ```sql
 SELECT MAX(occurred_at) FROM audit_events;
@@ -389,7 +406,9 @@ SELECT MIN(occurred_at) FROM audit_events;
 If `MIN(occurred_at)` is significantly older than 90 days,
 the worker has been silent or failing. Pull
 `audit-observability` logs in the Aspire dashboard and look
-for the `Retention sweep at ...` cadence.
+for `No audit archive is configured`, `set wrongly`, `Failed to
+archive chunk` and `Retention sweep failed`. A sweep with nothing to
+do logs only at Debug.
 
 ## Performance targets
 

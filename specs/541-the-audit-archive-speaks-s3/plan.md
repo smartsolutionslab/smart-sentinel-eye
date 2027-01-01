@@ -57,6 +57,12 @@ The field `events` of the record keeps its name for both. Objects written since 
 - **The lock** is held by a connection of its own for the whole run. The drop opens another one, as today, so the
   service needs one more of its 20 connections. If another process holds it, the run counts as unfinished and the next
   one follows after five minutes.
+- **A process that lost the lock** without noticing could finish its upload after another one had archived and dropped
+  the chunk (found in the review, and reproduced). So a writer first asks for the version of the content, and the store
+  replaces only that version (`If-Match`, `If-None-Match`). The same now holds for events. An operator's store that
+  ignores these conditions leaves the small gap open.
+- **Known limit.** "More rows" is a number. After a restore of an older database, newer rows can make up the number, and
+  an archive that is damaged as well counts as none. The runbook says to stop archiving before such a restore.
 - **A wrong or missing setting.** The service starts, logs once what is wrong, and does not archive.
 - **At the start of a stack** the store may not be up yet. A run only asks the store when a chunk is due, and a failed
   run is repeated after five minutes, or after three seconds in the integration stack. The integration tests wait for
