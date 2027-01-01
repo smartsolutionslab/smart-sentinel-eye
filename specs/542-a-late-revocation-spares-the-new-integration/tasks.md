@@ -89,7 +89,7 @@
 - [x] **T024 (fix)** The new client continues the versions of the one before (`ContinueAfter`).
 - [x] **T025 (tests, red)** FR-004: a rotation that is overtaken on its way to Keycloak does not roll the secret of the
   next client (found in the security review).
-- [ ] **T026 (fix)** `IKeycloakAdminClient.RotateWebhookClientSecretAsync` compares the stamped registration.
+- [x] **T026 (fix)** `IKeycloakAdminClient.RotateWebhookClientSecretAsync` compares the stamped registration.
 
 ## Checks before the PR
 

@@ -158,6 +158,12 @@ public sealed partial class HttpKeycloakAdminClient(
         var clientUuid = await TryGetClientUuidAsync(realm, clientId, cancellationToken)
             ?? throw new KeycloakClientNotFoundException(clientId);
 
+        return await RollSecretAsync(realm, clientId, clientUuid, cancellationToken);
+    }
+
+    private async Task<KeycloakClientCredentials> RollSecretAsync(
+        string realm, string clientId, string clientUuid, CancellationToken cancellationToken)
+    {
         using var response = await httpClient
             .PostAsync($"admin/realms/{realm}/clients/{clientUuid}/client-secret",
                 content: null, cancellationToken);
@@ -170,9 +176,17 @@ public sealed partial class HttpKeycloakAdminClient(
         return new KeycloakClientCredentials(payload.Value);
     }
 
-    public Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
-        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken) =>
-        RotateClientSecretAsync(clientId, cancellationToken);
+    public async Task<KeycloakClientCredentials> RotateWebhookClientSecretAsync(
+        string clientId, WebhookIntegrationIdentifier registration, CancellationToken cancellationToken)
+    {
+        Ensure.That(clientId).IsNotNull().IsNotNullOrWhiteSpace();
+        var realm = options.Value.Realm;
+
+        var client = await TryGetClientRowAsync(realm, clientId, cancellationToken);
+        return client is null || IsOfAnotherRegistration(client, registration)
+            ? throw new KeycloakClientNotFoundException(clientId)
+            : await RollSecretAsync(realm, clientId, client.Id, cancellationToken);
+    }
 
     public async Task<KeycloakClientCredentials> ReadClientSecretAsync(
         string clientId, CancellationToken cancellationToken)
