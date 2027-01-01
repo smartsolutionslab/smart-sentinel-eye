@@ -143,6 +143,16 @@ are the record of a business change: fix the broker or the handler and let the
 backlog drain. Nothing ages them out, and nothing here may be used to delete
 them.
 
+**A queue that does not keep up is logged.** Every service measures the queues it
+listens to every 15 seconds, as the metric `sse.queue.depth`. With 1,000 messages
+or more waiting at two measurements in a row it logs `Queue <name> is not keeping
+up`, and repeats that every five minutes until `Queue <name> has caught up`.
+Nothing is lost while messages wait, but their effect is late: on the variable
+service, 1,000 messages are about five seconds. Look for a slow database or a
+sudden rush of events first. `Queue depths are not readable` means that the broker
+did not answer, so a backlog would go unnoticed. A service that stands still with
+fewer than 1,000 messages waiting is not reported.
+
 **One-time check on first production deploy (ADR-0189 Decision 3).** Confirm
 that no archived cold-tier chunk in `audit-archive` predates the first applied
 run of the URL redaction step; a chunk archived earlier still holds full camera

@@ -4,6 +4,7 @@ using JasperFx.CodeGeneration.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.ServiceDefaults.Persistence;
@@ -219,6 +220,9 @@ public static class WolverineDefaults
         // After UseWolverine: hosted services start in registration order, and the server after them,
         // so the service accepts no request before its chains exist.
         builder.Services.AddHostedService<HandlerChainWarmUpHostedService>();
+
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddHostedService<QueueBacklogWatch>();
 
         // Spec 021. Every context that gets Wolverine gets the outbox-backed
         // publisher and commit with it, bound to the DbContext this call already

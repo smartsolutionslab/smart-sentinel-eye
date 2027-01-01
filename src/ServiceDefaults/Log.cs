@@ -51,6 +51,18 @@ internal static partial class Log
         string exceptionType,
         Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Queue {Queue} is not keeping up: {Depth} message(s) waiting.")]
+    public static partial void QueueNotKeepingUp(this ILogger logger, string queue, long depth);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Queue {Queue} has caught up: {Depth} message(s) waiting.")]
+    public static partial void QueueCaughtUp(this ILogger logger, string queue, long depth);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Queue depths are not readable; a backlog would go unnoticed until they are.")]
+    public static partial void QueueDepthsUnreadable(this ILogger logger, Exception exception);
+
     // Names the client, because one message now covers what four per-context
     // ones used to. The category still identifies the caller — the wrapper
     // passes its own ILogger<T> — but a grep for the client id is what an

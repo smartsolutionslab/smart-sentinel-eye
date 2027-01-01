@@ -104,7 +104,8 @@ public static class Extensions
                     // chose to add rather than one a frame spent travelling.
                     .AddMeter(LabelDelay.MeterName)
                     // Spec 435: a failed sampler is an event, not a duration.
-                    .AddMeter(KioskSamplerFailures.MeterName);
+                    .AddMeter(KioskSamplerFailures.MeterName)
+                    .AddMeter(QueueBacklogWatch.MeterName);
             })
             .WithTracing(tracing =>
             {
