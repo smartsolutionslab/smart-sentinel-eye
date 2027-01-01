@@ -84,13 +84,13 @@ per-task issues; the last PR closes it) · **Status**: approved by the owner on 
 
 ## Checks before the PR is ready
 
-- [ ] **T013** Release build and format; the unit, Architecture and container tests. Deliberate faults, each turning a
+- [x] **T013** Release build and format; the unit, Architecture and container tests. Deliberate faults, each turning a
   named test red, then reverted: overwrite the fuller archive, run without the lock, announce a kept chunk, drop without
   a complete archive. Outside ADRs, older specs and agent skills, `git grep -i azurite` and `git grep -i "azure.*blob"`
   find nothing.
-- [ ] **T014 (phase 5)** The test of T012 on the stack of a CI machine, started by hand on the branch, with the
+- [x] **T014 (phase 5)** The test of T012 on the stack of a CI machine, started by hand on the branch, with the
   service's own log. `verification.md`, with open points named.
-- [ ] **T015 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
+- [x] **T015 (phase 6)** Code review and security review of the whole diff. Fix or record every finding.
 - [ ] **T016 (phase 7)** Mark the PR ready and ask the owner before merging. It quotes the output of T001, T005, T007 and
   T009, names the tests edited on purpose, and closes #3799.
 
