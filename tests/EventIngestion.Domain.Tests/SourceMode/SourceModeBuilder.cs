@@ -20,7 +20,8 @@ public sealed class SourceModeBuilder
     private FakeClock clock = new(
         DateTimeOffset.Parse("2026-05-28T08:14:33Z", CultureInfo.InvariantCulture));
 
-    public SourceModeBuilder WithFab(string fab) { this.fab = FabIdentifier.From(fab); return this; }
+    public SourceModeBuilder WithFab(string fab) => WithFab(FabIdentifier.From(fab));
+    public SourceModeBuilder WithFab(FabIdentifier fab) { this.fab = fab; return this; }
     public SourceModeBuilder WithSource(Source source) { this.source = source; return this; }
     public SourceModeBuilder WithMode(Domain.SourceMode.EventTypeMode mode) { this.mode = mode; return this; }
     public SourceModeBuilder DeclaredBy(OperatorIdentifier declaredBy) { this.declaredBy = declaredBy; return this; }

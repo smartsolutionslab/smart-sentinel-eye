@@ -4,7 +4,7 @@ using SmartSentinelEye.EventIngestion.Application.Queries.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
-using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.EventIngestion.Domain.Tests.SourceMode;
 using SmartSentinelEye.Shared.Kernel.Tests;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Queries;
@@ -22,9 +22,12 @@ public class ListSourceModesQueryHandlerTests
     private static readonly FabIdentifier Dresden = FabIdentifier.From("dresden");
 
     private static SourceMode BuildDeclared(Source source, string fab = "dresden") =>
-        SourceMode.Declare(
-            FabIdentifier.From(fab), source, EventTypeMode.Strict,
-            OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        new SourceModeBuilder()
+            .WithFab(fab)
+            .WithSource(source)
+            .WithMode(EventTypeMode.Strict)
+            .At(Now)
+            .Build();
 
     [Fact]
     public async Task Listing_returns_only_the_callers_fabs_ordered_by_fab_then_source()

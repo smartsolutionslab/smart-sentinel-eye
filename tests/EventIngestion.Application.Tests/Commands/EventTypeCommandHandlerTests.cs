@@ -5,6 +5,7 @@ using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Commands;
@@ -54,8 +55,11 @@ public class EventTypeCommandHandlerTests
     public async Task Registering_a_kind_already_registered_in_that_fab_is_refused()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Dresden, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Dresden)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         repo.Add(seeded);
 
         RegisterEventTypeCommandHandler handler = new(
@@ -97,8 +101,11 @@ public class EventTypeCommandHandlerTests
     public async Task Registering_a_kind_another_fab_already_has_is_allowed()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Munich, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Munich)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         repo.Add(seeded);
 
         RegisterEventTypeCommandHandler handler = new(
@@ -118,8 +125,11 @@ public class EventTypeCommandHandlerTests
     public async Task Registering_a_kind_a_fab_has_retired_is_allowed()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Dresden, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Dresden)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         seeded.Retire(OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now.AddHours(1)));
         repo.Add(seeded);
 
@@ -139,8 +149,11 @@ public class EventTypeCommandHandlerTests
     public async Task Retiring_a_registered_type_flips_it_and_leaves_the_row()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Dresden, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Dresden)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         repo.Seed(seeded);
 
         RetireEventTypeCommandHandler handler = new(
@@ -164,8 +177,11 @@ public class EventTypeCommandHandlerTests
     public async Task Retiring_a_type_outside_the_callers_fabs_reports_it_as_not_found()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Munich, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Munich)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         repo.Seed(seeded);
 
         RetireEventTypeCommandHandler handler = new(
@@ -187,8 +203,11 @@ public class EventTypeCommandHandlerTests
     public async Task Retiring_an_already_retired_type_reports_it_as_not_found()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Dresden, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Dresden)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         seeded.Retire(OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now.AddHours(1)));
         repo.Seed(seeded);
 
@@ -207,8 +226,11 @@ public class EventTypeCommandHandlerTests
     public async Task Retiring_with_a_stale_expected_version_is_refused()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Dresden, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Dresden)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         repo.Seed(seeded, version: 3);
 
         RetireEventTypeCommandHandler handler = new(
@@ -238,8 +260,11 @@ public class EventTypeCommandHandlerTests
     public async Task The_version_gate_runs_after_the_lookup()
     {
         InMemoryRegisteredEventTypeRepository repo = new();
-        var seeded = RegisteredEventType.Register(
-            Munich, PersonInRestrictedZone, OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var seeded = new RegisteredEventTypeBuilder()
+            .WithFab(Munich)
+            .WithKind(PersonInRestrictedZone)
+            .At(Now)
+            .Build();
         repo.Seed(seeded, version: 3);
 
         RetireEventTypeCommandHandler handler = new(

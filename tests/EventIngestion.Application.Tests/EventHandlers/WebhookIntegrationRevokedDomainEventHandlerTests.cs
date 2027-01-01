@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.EventHandlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration.Events;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
@@ -51,12 +52,12 @@ public class WebhookIntegrationRevokedDomainEventHandlerTests
         WebhookIntegrationRevokedDomainEventHandler handler = new(
             bus, NullLogger<WebhookIntegrationRevokedDomainEventHandler>.Instance);
         FakeClock clock = new(RevokedAtMoment);
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("w"),
-            FabIdentifier.From("munich"),
-            Kind.From("WebhookAlarm"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            clock);
+        var integration = new WebhookIntegrationBuilder()
+            .WithName("w")
+            .WithFab("munich")
+            .WithDefaultKind("WebhookAlarm")
+            .At(clock.UtcNow)
+            .Build();
         integration.Revoke(clock, OperatorIdentifier.From(Guid.CreateVersion7()));
 
         await handler.Handle(

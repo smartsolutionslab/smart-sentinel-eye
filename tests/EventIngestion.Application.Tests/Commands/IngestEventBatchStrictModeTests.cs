@@ -5,7 +5,7 @@ using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Ingress;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
-using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Commands;
@@ -64,8 +64,11 @@ public class IngestEventBatchStrictModeTests
         InMemoryEventRepository repo = new();
         InMemoryEventTypeAdmissionSource source = new();
         source.DeclareStrict(Dresden, Source.Manual);
-        source.Register(RegisteredEventType.Register(
-            Dresden, Kind.From("PlcCycleStart"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now)));
+        source.Register(new RegisteredEventTypeBuilder()
+            .WithFab(Dresden)
+            .WithKind("PlcCycleStart")
+            .At(Now)
+            .Build());
         var registered = BuildEnvelope(kind: "PlcCycleStart");
         var unregistered = BuildEnvelope(kind: "NobodyDeclaredThis");
 

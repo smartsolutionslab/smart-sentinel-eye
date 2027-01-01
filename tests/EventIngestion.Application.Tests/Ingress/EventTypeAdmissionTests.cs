@@ -2,7 +2,7 @@ using System.Globalization;
 using SmartSentinelEye.EventIngestion.Application.Ingress;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
-using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Ingress;
@@ -77,8 +77,11 @@ public class EventTypeAdmissionTests
         var berlin = FabIdentifier.From("berlin");
         InMemoryEventTypeAdmissionSource source = new();
         source.DeclareDiscovery(berlin, Source.Manual);
-        source.Register(RegisteredEventType.Register(
-            berlin, Kind.From("PlcCycleStart"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now)));
+        source.Register(new RegisteredEventTypeBuilder()
+            .WithFab(berlin)
+            .WithKind("PlcCycleStart")
+            .At(Now)
+            .Build());
         EventTypeAdmission admission = new(source);
         var envelope = BuildEnvelope(fab: "berlin", kind: "PlcCycleStart");
 
@@ -93,8 +96,11 @@ public class EventTypeAdmissionTests
     public async Task A_retired_kind_is_held_under_discovery()
     {
         var berlin = FabIdentifier.From("berlin");
-        var retired = RegisteredEventType.Register(
-            berlin, Kind.From("WasOnceRegistered"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var retired = new RegisteredEventTypeBuilder()
+            .WithFab(berlin)
+            .WithKind("WasOnceRegistered")
+            .At(Now)
+            .Build();
         retired.Retire(OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now.AddHours(1)));
         InMemoryEventTypeAdmissionSource source = new();
         source.DeclareDiscovery(berlin, Source.Manual);
@@ -142,8 +148,11 @@ public class EventTypeAdmissionTests
         var dresden = FabIdentifier.From("dresden");
         InMemoryEventTypeAdmissionSource source = new();
         source.DeclareStrict(dresden, Source.Manual);
-        source.Register(RegisteredEventType.Register(
-            dresden, Kind.From("PlcCycleStart"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now)));
+        source.Register(new RegisteredEventTypeBuilder()
+            .WithFab(dresden)
+            .WithKind("PlcCycleStart")
+            .At(Now)
+            .Build());
         EventTypeAdmission admission = new(source);
         var envelope = BuildEnvelope(fab: "dresden", source: Source.Manual, kind: "PlcCycleStart");
 
@@ -183,8 +192,11 @@ public class EventTypeAdmissionTests
     public async Task A_retired_kind_is_refused_under_strict()
     {
         var dresden = FabIdentifier.From("dresden");
-        var retired = RegisteredEventType.Register(
-            dresden, Kind.From("WasOnceRegistered"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        var retired = new RegisteredEventTypeBuilder()
+            .WithFab(dresden)
+            .WithKind("WasOnceRegistered")
+            .At(Now)
+            .Build();
         retired.Retire(OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now.AddHours(1)));
         InMemoryEventTypeAdmissionSource source = new();
         source.DeclareStrict(dresden, Source.Manual);

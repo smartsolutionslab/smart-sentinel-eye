@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.EventHandlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration.Events;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
@@ -83,12 +84,12 @@ public class WebhookIntegrationRegisteredDomainEventHandlerTests
         FakeEventBus bus = new();
         WebhookIntegrationRegisteredDomainEventHandler handler = new(
             bus, NullLogger<WebhookIntegrationRegisteredDomainEventHandler>.Instance);
-        (var integration, var token) = WebhookIntegration.Register(
-            WebhookIntegrationName.From("line-3"),
-            FabIdentifier.From("munich"),
-            Kind.From("WebhookAlarm"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(RegisteredAtMoment));
+        (var integration, var token) = new WebhookIntegrationBuilder()
+            .WithName("line-3")
+            .WithFab("munich")
+            .WithDefaultKind("WebhookAlarm")
+            .At(RegisteredAtMoment)
+            .BuildWithToken();
         var domainEvent = integration.PendingEvents.OfType<WebhookIntegrationRegisteredDomainEvent>().ShouldHaveSingleItem();
 
         await handler.Handle(domainEvent, CancellationToken.None);

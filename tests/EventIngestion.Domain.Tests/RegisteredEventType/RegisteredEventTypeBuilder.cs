@@ -18,8 +18,10 @@ public sealed class RegisteredEventTypeBuilder
     private FakeClock clock = new(
         DateTimeOffset.Parse("2026-05-28T08:14:33Z", CultureInfo.InvariantCulture));
 
-    public RegisteredEventTypeBuilder WithFab(string fab) { this.fab = FabIdentifier.From(fab); return this; }
-    public RegisteredEventTypeBuilder WithKind(string kind) { this.kind = Kind.From(kind); return this; }
+    public RegisteredEventTypeBuilder WithFab(string fab) => WithFab(FabIdentifier.From(fab));
+    public RegisteredEventTypeBuilder WithFab(FabIdentifier fab) { this.fab = fab; return this; }
+    public RegisteredEventTypeBuilder WithKind(string kind) => WithKind(Kind.From(kind));
+    public RegisteredEventTypeBuilder WithKind(Kind kind) { this.kind = kind; return this; }
     public RegisteredEventTypeBuilder RegisteredBy(OperatorIdentifier operatorIdentifier) { registeredBy = operatorIdentifier; return this; }
     public RegisteredEventTypeBuilder At(DateTimeOffset moment) { clock = new FakeClock(moment); return this; }
 

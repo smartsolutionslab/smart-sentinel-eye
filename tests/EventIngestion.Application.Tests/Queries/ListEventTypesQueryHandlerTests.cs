@@ -4,6 +4,7 @@ using SmartSentinelEye.EventIngestion.Application.Queries.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.RegisteredEventType;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Shared.Kernel.Tests;
 
@@ -22,8 +23,11 @@ public class ListEventTypesQueryHandlerTests
     private static readonly FabIdentifier Dresden = FabIdentifier.From("dresden");
 
     private static RegisteredEventType BuildRegistered(string kind, string fab = "dresden") =>
-        RegisteredEventType.Register(
-            FabIdentifier.From(fab), Kind.From(kind), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
+        new RegisteredEventTypeBuilder()
+            .WithFab(fab)
+            .WithKind(kind)
+            .At(Now)
+            .Build();
 
     [Fact]
     public async Task Listing_returns_the_registered_types_of_the_callers_fabs()

@@ -3,8 +3,8 @@ using SmartSentinelEye.EventIngestion.Application.Queries;
 using SmartSentinelEye.EventIngestion.Application.Queries.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.WebhookIntegration;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
-using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Shared.Kernel.Tests;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Queries;
@@ -16,16 +16,13 @@ public class ListWebhookIntegrationsQueryHandlerTests
 
     private static readonly FabIdentifier Munich = FabIdentifier.From("munich");
 
-    private static WebhookIntegration BuildActive(string name, string fab = "munich")
-    {
-        (var integration, _) = WebhookIntegration.Register(
-            WebhookIntegrationName.From(name),
-            FabIdentifier.From(fab),
-            Kind.From("WebhookResult"),
-            new OperatorIdentifier(Guid.CreateVersion7()),
-            new FakeClock(Now));
-        return integration;
-    }
+    private static WebhookIntegration BuildActive(string name, string fab = "munich") =>
+        new WebhookIntegrationBuilder()
+            .WithName(name)
+            .WithFab(fab)
+            .WithDefaultKind("WebhookResult")
+            .At(Now)
+            .Build();
 
     [Fact]
     public async Task Returns_every_active_integration_when_IncludeRevoked_is_true()

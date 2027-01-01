@@ -6,6 +6,7 @@ using SmartSentinelEye.EventIngestion.Application.Ingress;
 using SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
 using SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 using SmartSentinelEye.EventIngestion.Domain.Event;
+using SmartSentinelEye.EventIngestion.Domain.Tests.RegisteredEventType;
 using SmartSentinelEye.Shared.Kernel;
 using EventAggregate = SmartSentinelEye.EventIngestion.Domain.Event.Event;
 
@@ -149,8 +150,11 @@ public class IngestEventQuarantineTests
         InMemoryEventRepository events = new();
         InMemoryDeadLetterRepository deadLetters = new();
         var source = DiscoverySource();
-        source.Register(Domain.RegisteredEventType.RegisteredEventType.Register(
-            Berlin, Kind.From("PlcCycleStart"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now)));
+        source.Register(new RegisteredEventTypeBuilder()
+            .WithFab(Berlin)
+            .WithKind("PlcCycleStart")
+            .At(Now)
+            .Build());
         var envelope = BuildEnvelope(kind: "PlcCycleStart");
 
         var result = await Handler(events, deadLetters, source)
@@ -168,8 +172,11 @@ public class IngestEventQuarantineTests
         InMemoryEventRepository events = new();
         InMemoryDeadLetterRepository deadLetters = new();
         var source = DiscoverySource();
-        source.Register(Domain.RegisteredEventType.RegisteredEventType.Register(
-            Berlin, Kind.From("PlcCycleStart"), OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now)));
+        source.Register(new RegisteredEventTypeBuilder()
+            .WithFab(Berlin)
+            .WithKind("PlcCycleStart")
+            .At(Now)
+            .Build());
         var registered = BuildEnvelope(kind: "PlcCycleStart");
         var unknown = BuildEnvelope(kind: "NobodyDeclaredThis");
 
