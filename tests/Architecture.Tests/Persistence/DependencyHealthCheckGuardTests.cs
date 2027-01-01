@@ -17,25 +17,6 @@ namespace SmartSentinelEye.Architecture.Tests.Persistence;
 /// both rule (a) and rule (b).
 ///
 /// <para>
-/// <b>A genuine, pre-existing violation found while writing this guard —
-/// unrelated to Postgres, and out of this spec's scope.</b>
-/// <c>audit-observability</c> was <b>not</b> green when this guard was first
-/// written: <c>AddAzureBlobServiceClient("blobs")</c>
-/// (<c>AuditObservabilityInfrastructureModule.cs</c>) registered
-/// <c>HealthChecks.Azure.Storage.Blobs.AzureBlobStorageHealthCheck</c>, named
-/// <c>"Azure_BlobServiceClient"</c>, and <c>Extensions.cs:171</c> maps
-/// <c>/health</c> with no predicate, so every registered check — this one
-/// included — was exposed there. Both rules in this guard fired on it
-/// independently. That was exactly the gap ADR-0154's own Consequences
-/// section names — <i>"Nothing guards a future check that violates clause
-/// 2"</i> — and exactly what issue #2571 was the open follow-up for; it
-/// predated spec 282 and this guard did not create it, only found it. It has
-/// since been fixed by #2680 (merged to <c>develop</c>, disabling the
-/// auto-registered Azure Blob health check), so this guard is now genuinely
-/// 9/9 green rather than 8/9 with a documented exception.
-/// </para>
-///
-/// <para>
 /// <b>Two independent rules</b> (plan §5.3), because a name convention alone
 /// is not durable and a type check alone gives no readable failure message:
 /// </para>
