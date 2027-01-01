@@ -391,7 +391,7 @@ public sealed class RotateWebhookClientCommandHandler(
 
         var secret = await CallKeycloakAsync(clientId, async () =>
             (await keycloak.CreateClientAsync(
-                RuntimeKeycloakClient.ForWebhook(clientId, integrationName, fab),
+                RuntimeKeycloakClient.ForWebhook(clientId, integrationName, fab, integration.Live),
                 fabGroupPath: $"/fabs/{fab.Value}",
                 cancellationToken)).ClientSecret);
         if (secret.IsFailure)

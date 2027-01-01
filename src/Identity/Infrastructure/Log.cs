@@ -11,6 +11,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Debug, Message = "DisableClientAsync('{ClientId}'): no such Keycloak client; treating as no-op.")]
     public static partial void DisableClientNoOp(this ILogger logger, string clientId);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Keycloak client '{ClientId}' was left enabled: it was created for another registration than {Registration}.")]
+    public static partial void DisableSkippedForAnotherRegistration(this ILogger logger, string clientId, WebhookIntegrationIdentifier registration);
+
     // Spec 019. Not an error here — the caller decides what an absent parent
     // means. It means something for '/fabs' (no fab can be provisioned) and
     // nothing for a path nobody has created yet.

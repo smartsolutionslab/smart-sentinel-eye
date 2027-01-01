@@ -9,6 +9,9 @@ namespace SmartSentinelEye.Identity.Application.KeycloakAdmin;
 /// </summary>
 public static class RuntimeKeycloakClient
 {
+    /// <summary>Which registration of its integration's name a webhook client was created for.</summary>
+    public const string IntegrationIdentifierAttribute = "sse.integrationIdentifier";
+
     public static KeycloakClientRepresentation ForKiosk(ClientId clientId, FabIdentifier fab) =>
         ServiceAccount(clientId, $"Kiosk {clientId.Value}", KeycloakScopeBundles.Kiosk, fab, ("sse.kind", "kiosk"));
 
@@ -30,14 +33,22 @@ public static class RuntimeKeycloakClient
         ClientId clientId,
         string integrationName,
         FabIdentifier fab,
-        Option<WebhookIntegrationIdentifier> registration = default) =>
-        ServiceAccount(
+        Option<WebhookIntegrationIdentifier> registration = default)
+    {
+        List<(string Key, string Value)> attributes =
+            [("sse.kind", "webhook"), ("sse.integrationName", integrationName)];
+        if (registration.HasValue)
+        {
+            attributes.Add((IntegrationIdentifierAttribute, registration.Value.ToString()));
+        }
+
+        return ServiceAccount(
             clientId,
             $"Webhook {integrationName}",
             KeycloakScopeBundles.WebhookIntegration,
             fab,
-            ("sse.kind", "webhook"),
-            ("sse.integrationName", integrationName));
+            [.. attributes]);
+    }
 
     private static KeycloakClientRepresentation ServiceAccount(
         ClientId clientId,
