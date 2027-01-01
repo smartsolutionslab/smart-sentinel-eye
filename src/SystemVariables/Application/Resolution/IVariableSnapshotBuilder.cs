@@ -7,11 +7,8 @@ namespace SmartSentinelEye.SystemVariables.Application.Resolution;
 /// <c>ResolveOverlayTextQueryHandler</c> (spec 148 plan.md "The extraction") —
 /// the fab search order, the three skip rules (Unknown / Archived / Unset)
 /// and the per-placeholder ordinal tiebreak all live behind this one method
-/// for those two callers. Two push-side domain event handlers
-/// (<c>VariableValueChangedDomainEventHandler</c>,
-/// <c>VariableArchivedDomainEventHandler</c>) still carry their own,
-/// single-fab copy of the same rules (spec 148 plan.md "Follow-ups") — this
-/// is not yet the only place the policy lives.
+/// for those two callers. The push-side domain event handlers resolve within
+/// the one fab that changed, in <see cref="FanOutSnapshots"/>.
 /// </summary>
 public interface IVariableSnapshotBuilder
 {

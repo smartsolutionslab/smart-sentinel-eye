@@ -51,6 +51,8 @@ public sealed class VariableArchivedDomainEventHandler(
         var versionsByOverlay =
             await overlayTextVersions.AdvanceAsync(affectedOverlays, cancellationToken);
 
+        // No entry for the archived variable: its placeholder reverts to literal, even if the name is in use again.
+        FanOutSnapshots snapshots = new(variables, fab, variableName, Option<VariableSnapshotEntry>.None);
         var pushed = 0;
 
         foreach (var overlayId in affectedOverlays)
@@ -61,7 +63,7 @@ public sealed class VariableArchivedDomainEventHandler(
                 continue;
             }
 
-            var snapshot = await BuildSnapshotAsync(labelTexts, fab, variableName, cancellationToken);
+            var snapshot = await snapshots.ForLabelsAsync(labelTexts, cancellationToken);
 
             var texts = ResolvedTextPairs.BuildContract(labelTexts, resolver, snapshot);
             var metadata = new EventMetadata(Guid.CreateVersion7(), archivedAt, fab.Value, archivedBy.Value);
@@ -84,49 +86,5 @@ public sealed class VariableArchivedDomainEventHandler(
             ArchivedAt: archived.ArchivedAt,
             ArchivedBy: archived.ArchivedBy.Value,
             Metadata: metadata);
-    }
-
-    // Build a snapshot of every OTHER variable referenced by any
-    // label in the set (the archived one is intentionally absent
-    // so it resolves to its literal placeholder) — one snapshot
-    // over the union, not one per label (spec 150).
-    private async Task<IReadOnlyDictionary<string, VariableSnapshotEntry>> BuildSnapshotAsync(
-        IReadOnlyList<string> labelTexts,
-        FabIdentifier fab,
-        VariableName archivedName,
-        CancellationToken cancellationToken)
-    {
-        Dictionary<string, VariableSnapshotEntry> snapshot = [with(StringComparer.Ordinal)];
-        foreach (var name in labelTexts.SelectMany(PlaceholderParser.ExtractNames).Distinct(StringComparer.Ordinal))
-        {
-            if (string.Equals(name, archivedName.Value, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            VariableName parsed;
-            try
-            { parsed = VariableName.From(name); }
-            catch (ArgumentException) { continue; }
-
-            // Siblings resolve in the fab that changed (ADR-0115).
-            var other = await variables.GetByNameAsync(
-                fab, parsed, cancellationToken);
-            // None also covers an Archived sibling: GetByNameAsync excludes them (FR-005).
-            if (!other.HasValue)
-            {
-                continue;
-            }
-
-            var variable = other.Value;
-            if (variable.Value is VariableValue.Unset)
-            {
-                continue;
-            }
-
-            snapshot[name] = new VariableSnapshotEntry(variable.Value, variable.BooleanLabels);
-        }
-
-        return snapshot;
     }
 }
