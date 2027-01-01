@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-05-25
 **Amended by:** ADR-0185 (accepted 2026-10-23) — the outbox is durable only for message types a context declares; every other RabbitMQ publish is sent inline after commit and can be lost.
+**Amended:** 2027-01-01 — rule evaluation runs without a transaction, see the second amendment.
 
 ## Context
 
@@ -108,6 +109,54 @@ so. If it publishes without an accompanying write, there is no
 transaction to join, and the caller must flush the outbox itself. If it
 is a Wolverine message handler, it is covered by the ambient context and
 needs nothing.
+
+## Amendment (2027-01-01) — rule evaluation keeps no record of the events it handled
+
+`AutoApplyTransactions` also writes one `Handled` row per message into the
+context's inbox, whether or not the handler touches the database. A context
+may now name message types that run without that transaction
+(`nonTransactionalMessageTypes` on `AddWolverineForContext`). Everything it
+does not name keeps the default.
+
+**One type is named: `FabEventIngestedV1` in Automation.** Its handler reads
+the rules from memory and writes nothing, so the row was the only database
+work per event, including events no rule matches.
+
+Measured with the real Automation service alone on PostgreSQL and RabbitMQ,
+one 4-core machine on one day, one event in ten firing a rule, two runs each
+(one for the median with the row):
+
+| | With the row | Without |
+|---|---|---|
+| Events per second | 962–997 | 8 977–9 761 |
+| Median, event to effect, at 100/s | 2.0 ms | 1.1–1.2 ms |
+
+A slower day gave 314–330 against 3 571–3 928. Read the ratio, not the figures:
+in the full system all services share the machine.
+
+**What the row protected.** It discarded an event the broker delivered again.
+The consumers now do that alone:
+
+| Effect | On a repeated event |
+|---|---|
+| Variable value | Applied once. SystemVariables dedups on fab, name, rule and causing event, kept 7 days |
+| Wall scene switch | Applied once. LayoutComposition dedups on rule, event and wall |
+| Overlay highlight | Starts again, so it lasts longer |
+| Audit row | Written twice: each run mints new event identifiers |
+
+**What the row cost besides speed.** Each way, the service was killed 18
+times while every event fired a rule. With the row, 9 of 27 000 effects were lost
+and none doubled. Without it, 1 of 120 000 was lost and 21 doubled. The likely cause of
+the 9: the row commits before the effects are sent, so a crash in between marks
+the event as handled. The cause of the 1 is not known.
+
+**When a type may be named.** Its handler writes nothing to its own database,
+and a repeated effect is either recognised by its consumer or accepted here by
+name. A handler that gains a write leaves the list.
+
+Order is unchanged: one listener, one event at a time. After a crash the
+repeated effects can arrive behind newer ones. Evaluating in parallel
+per fab was measured too and gained nothing without the row.
 
 ## Consequences
 
