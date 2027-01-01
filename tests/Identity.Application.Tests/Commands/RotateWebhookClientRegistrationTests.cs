@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.Identity.Application.Commands;
 using SmartSentinelEye.Identity.Application.Commands.Handlers;
 using SmartSentinelEye.Identity.Application.DTOs;
+using SmartSentinelEye.Identity.Application.EventHandlers;
 using SmartSentinelEye.Identity.Application.Tests.Fakes;
+using SmartSentinelEye.Identity.Application.WebhookIntegrations;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.Kernel;
@@ -168,6 +170,52 @@ public class RotateWebhookClientRegistrationTests
         client.DisabledAt.ShouldNotBeNull();
         keycloak.Enabled.ShouldBeEmpty();
         bus.Published.OfType<WebhookIntegrationRotatedV1>().Count().ShouldBe(1, "only the client's creation was announced");
+    }
+
+    [Fact]
+    public async Task The_retry_of_a_failed_disable_names_the_registration()
+    {
+        NameIsHeldBy(First);
+        status.EnqueueStatuses(WebhookIntegrationStatus.Active, WebhookIntegrationStatus.Revoked);
+        keycloak.FailNextDisableWith = new HttpRequestException("connection refused");
+
+        (await CreateAsync()).IsSuccess.ShouldBeTrue();
+
+        bus.Published.OfType<WebhookClientRaceDisableFailed>().ShouldHaveSingleItem()
+            .Integration.ShouldBe(First.Value);
+    }
+
+    [Fact]
+    public async Task A_rotation_that_is_overtaken_leaves_the_client_of_the_next_registration_enabled()
+    {
+        var overtaken = await GivenTheClientOfAsync(First);
+        status.Calls.Clear();
+        status.BeforeAnswer = call =>
+        {
+            if (call == 2)
+            {
+                overtaken.Disable(Clock);
+                clients.Seed(ClientOf(Second));
+                NameIsHeldBy(Second, released: true);
+            }
+        };
+
+        (await RotateAsync(overtaken)).IsSuccess.ShouldBeTrue();
+
+        ActiveClient().WebhookIntegration.ShouldBe(Second);
+        keycloak.Disabled.ShouldBeEmpty();
+    }
+
+    private static RegisteredClientAggregate ClientOf(WebhookIntegrationIdentifier registration)
+    {
+        var client = RegisteredClientAggregate.Register(
+            ClientId.From("webhook-qa"),
+            ClientKind.WebhookIntegration,
+            Munich,
+            OperatorIdentifier.From(Guid.CreateVersion7()),
+            Clock);
+        client.AssignTo(registration);
+        return client;
     }
 
     private void TheNameMovesOnDuringTheRotation()
