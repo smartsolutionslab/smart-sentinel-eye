@@ -11,6 +11,9 @@ import { useRetryUntilLoaded } from '../recovery/useRetryUntilLoaded';
 import { LiveUpdatesBadge } from '../revocation/LiveUpdatesBadge';
 import { useLayoutLifecycle } from '../revocation/useLayoutLifecycle';
 
+/** Creating a wall sends no live update to the kiosks, so the picker asks for the walls while it is open. */
+const WALL_POLL_MS = 30_000;
+
 /**
  * Kiosk picker (spec 003 US2). Lists Published layouts and routes to
  * the cell view on tap. Live updates via the SignalR hub:
@@ -35,7 +38,13 @@ export function PickerPage() {
   // Spec 258 US1: walls are listed alongside layouts. A wall's own scene
   // pointer moves via SignalR once the kiosk is on `/walls/:id` (WallPage);
   // the picker just needs the current list to route to one.
-  const { data: walls, error: wallsError, refetch: refetchWalls } = useListWallsQuery();
+  const {
+    data: walls,
+    error: wallsError,
+    refetch: refetchWalls,
+  } = useListWallsQuery(undefined, {
+    pollingInterval: WALL_POLL_MS,
+  });
   useRetryUntilLoaded({
     query: 'wall-list',
     identifier: 'ALL',
@@ -65,7 +74,9 @@ export function PickerPage() {
         hasError={error !== undefined && data === undefined}
         published={data?.published ?? []}
         walls={walls ?? []}
+        wallsFailed={wallsError !== undefined && walls === undefined}
         onRetry={() => void refetch()}
+        onRetryWalls={() => void refetchWalls()}
         onOpen={(layoutIdentifier) => navigate(`/layouts/${layoutIdentifier}`)}
         onOpenWall={(wallIdentifier) => navigate(`/walls/${wallIdentifier}`)}
       />
@@ -79,24 +90,48 @@ interface PickerBodyProps {
   hasError: boolean;
   published: { layoutIdentifier: string; fab: string; name: string; revisionNumber: number }[];
   walls: Wall[];
+  wallsFailed: boolean;
   onRetry: () => void;
+  onRetryWalls: () => void;
   onOpen: (layoutIdentifier: string) => void;
   onOpenWall: (wallIdentifier: string) => void;
 }
 
-function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, onOpenWall }: PickerBodyProps) {
-  if (isLoading) {
-    return <FullScreen message="Loading layouts…" />;
-  }
-  const retry = (
+function LoadFailure({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex items-center gap-4">
+      <p className="text-lg">{message}</p>
+      <RetryButton onRetry={onRetry} />
+    </div>
+  );
+}
+
+function RetryButton({ onRetry }: { onRetry: () => void }) {
+  return (
     <Button variant="secondary" size="touch" onClick={onRetry}>
       Retry
     </Button>
   );
-  if (hasError && walls.length === 0) {
-    return <FullScreen message="Could not load layouts." action={retry} />;
+}
+
+function PickerBody({
+  isLoading,
+  hasError,
+  published,
+  walls,
+  wallsFailed,
+  onRetry,
+  onRetryWalls,
+  onOpen,
+  onOpenWall,
+}: PickerBodyProps) {
+  if (isLoading) {
+    return <FullScreen message="Loading layouts…" />;
   }
-  if (!hasError && published.length === 0 && walls.length === 0) {
+  if (hasError && walls.length === 0) {
+    return <FullScreen message="Could not load layouts." action={<RetryButton onRetry={onRetry} />} />;
+  }
+  if (!hasError && !wallsFailed && published.length === 0 && walls.length === 0) {
     return (
       <FullScreen
         message="No layouts published yet."
@@ -111,12 +146,7 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
   return (
     <main className="min-h-screen bg-bg-base p-8">
       <h1 className="mb-6 text-3xl font-semibold">Pick a layout</h1>
-      {hasError && (
-        <div className="flex items-center gap-4">
-          <p className="text-lg">Could not load layouts.</p>
-          {retry}
-        </div>
-      )}
+      {hasError && <LoadFailure message="Could not load layouts." onRetry={onRetry} />}
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {published.map((layout) => (
           <li key={layout.layoutIdentifier}>
@@ -132,9 +162,10 @@ function PickerBody({ isLoading, hasError, published, walls, onRetry, onOpen, on
         ))}
       </ul>
 
-      {walls.length > 0 && (
+      {(walls.length > 0 || wallsFailed) && (
         <>
           <h2 className="mb-6 mt-10 text-3xl font-semibold">Walls</h2>
+          {wallsFailed && <LoadFailure message="Could not load walls." onRetry={onRetryWalls} />}
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {walls.map((wall) => (
               <li key={wall.wallIdentifier}>
