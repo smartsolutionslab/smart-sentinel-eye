@@ -169,4 +169,7 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Partition {Partition} is not one fab's calendar month in UTC, so its events are neither archived nor removed.")]
     public static partial void EventPartitionSkipped(this ILogger logger, string partition);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The database session that held the lock for archiving events was lost during the run.")]
+    public static partial void RetentionLockSessionLost(this ILogger logger, Exception exception);
 }

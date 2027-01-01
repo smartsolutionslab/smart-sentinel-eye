@@ -233,14 +233,13 @@ On the store's own machine the same file lies below
 ### Retention sweep fails on a single chunk
 
 The worker logs `Failed to archive chunk <id>; leaving it in
-place for the next sweep.` The next sweep comes a day later. Restart the
-service to try at once. Read the exception:
+place for the next sweep.` It tries again after five minutes. Read the
+exception:
 
 - **The store did not answer** (`The audit archive did not answer`):
   the sweep ends there, because the other chunks would wait for the
   same store. If the store accepts connections and stays silent, this
-  takes about six minutes. Bring the store back. Recording goes on, and
-  this one is tried again after five minutes.
+  takes about six minutes. Bring the store back. Recording goes on.
 - **Status 403**: the key is wrong or lacks a permission.
 - **A `JsonException`**: the completion record cannot be read. The
   chunk is not written again, because its file may be the only copy.

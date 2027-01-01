@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -32,7 +33,7 @@ public sealed class EventRetentionLockIntegrationTests(AspireFixture aspire)
     {
         for (var attempt = 0; attempt < 300; attempt++)
         {
-            var taken = await new PostgresEventRetentionLock(context).TryTakeAsync(CancellationToken.None);
+            var taken = await new PostgresEventRetentionLock(context, NullLogger<PostgresEventRetentionLock>.Instance).TryTakeAsync(CancellationToken.None);
             if (taken.HasValue)
             {
                 return taken.Value;

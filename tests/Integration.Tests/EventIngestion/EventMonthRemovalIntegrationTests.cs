@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Application.Retention;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
@@ -102,7 +103,7 @@ public sealed class EventMonthRemovalIntegrationTests(AspireFixture aspire) : IA
     {
         await using var other = await aspire.CreateEventIngestionDbContextAsync();
 
-        (await new PostgresEventRetentionLock(other).TryTakeAsync(CancellationToken.None)).HasValue.ShouldBeFalse();
+        (await new PostgresEventRetentionLock(other, NullLogger<PostgresEventRetentionLock>.Instance).TryTakeAsync(CancellationToken.None)).HasValue.ShouldBeFalse();
         await pause.DisposeAsync();
 
         // Starts only once the lock is free.
