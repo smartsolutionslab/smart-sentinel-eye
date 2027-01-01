@@ -20,7 +20,16 @@ internal sealed class AuditRowsInMemory : IDbContextFactory<AuditObservabilityDb
             .Options;
     }
 
+    /// <summary>Runs each time the rows are about to be read.</summary>
+    public Func<Task> BeforeRows { get; init; } = () => Task.CompletedTask;
+
     public AuditObservabilityDbContext CreateDbContext() => new(options);
+
+    public async Task<AuditObservabilityDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+    {
+        await BeforeRows();
+        return CreateDbContext();
+    }
 
     private static DataTable Rows(int count, DateTimeOffset from)
     {

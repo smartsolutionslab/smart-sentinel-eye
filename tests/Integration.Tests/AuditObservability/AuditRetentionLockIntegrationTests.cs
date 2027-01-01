@@ -27,6 +27,24 @@ public sealed class AuditRetentionLockIntegrationTests(AspireFixture aspire)
         await (await TakeAsync()).DisposeAsync();
     }
 
+    [Fact]
+    public async Task Giving_back_a_lock_whose_session_is_gone_does_not_hide_how_the_run_ended()
+    {
+        var held = await TakeAsync();
+        await using var context = await new Contexts(aspire).CreateDbContextAsync();
+        (await context.Database
+            .SqlQuery<int>($"""
+                SELECT count(pg_terminate_backend(pid))::int AS "Value" FROM pg_locks
+                WHERE locktype = 'advisory' AND granted
+                  AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('audit-observability retention', 0)
+                """)
+            .SingleAsync()).ShouldBe(1);
+
+        await Should.NotThrowAsync(async () => await held.DisposeAsync());
+
+        await (await TakeAsync()).DisposeAsync();
+    }
+
     private PostgresAuditRetentionLock Lock() => new(new Contexts(aspire));
 
     private async Task<IAsyncDisposable> TakeAsync()

@@ -88,7 +88,11 @@ internal sealed class FakeStore(Calls calls) : AmazonS3Client(
 
     public Exception? CompleteFailsWith { get; set; }
 
+    public Exception? PutFailsWith { get; set; }
+
     public Action? AfterPart { get; set; }
+
+    public Action? AfterComplete { get; set; }
 
     public byte[] Content => Objects[S3AuditChunkArchiverHarness.ContentKey].Content;
 
@@ -139,6 +143,7 @@ internal sealed class FakeStore(Calls calls) : AmazonS3Client(
 
         StoredObject stored = new([.. uploading], $"\"etag-{++written}\"", uploadingType);
         Objects[request.Key] = stored;
+        AfterComplete?.Invoke();
         return Task.FromResult(new CompleteMultipartUploadResponse { ETag = stored.ETag });
     }
 
@@ -178,6 +183,11 @@ internal sealed class FakeStore(Calls calls) : AmazonS3Client(
         CancellationToken cancellationToken = default)
     {
         calls.Entries.Add($"put {request.BucketName}/{request.Key}");
+        if (PutFailsWith is not null)
+        {
+            throw PutFailsWith;
+        }
+
         StoredObject stored = new(Encoding.UTF8.GetBytes(request.ContentBody), $"\"etag-{++written}\"", request.ContentType);
         Objects[request.Key] = stored;
         return Task.FromResult(new PutObjectResponse { ETag = stored.ETag });
