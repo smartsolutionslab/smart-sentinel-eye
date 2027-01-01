@@ -38,6 +38,12 @@ public sealed class StubKeycloakHandler(
     public Func<RecordedRequest, HttpStatusCode?>? Refuse { get; init; }
 
     /// <summary>
+    /// The <c>Location</c> a create is answered with, as Keycloak's own <c>201</c> carries it,
+    /// or <c>null</c> to let <paramref name="respond"/> answer the request.
+    /// </summary>
+    public Func<RecordedRequest, Uri?>? CreatedAt { get; init; }
+
+    /// <summary>
     /// How many requests so far — this one included — have a path containing
     /// <paramref name="fragment"/>. Lets a responder answer the same URL
     /// differently on a second visit, which <c>CreateClientAsync</c>'s
@@ -74,6 +80,14 @@ public sealed class StubKeycloakHandler(
             {
                 Content = new StringContent("""{"error":"stub refusal"}""", Encoding.UTF8, "application/json"),
             };
+        }
+
+        var location = CreatedAt?.Invoke(recorded);
+        if (location is not null)
+        {
+            HttpResponseMessage created = new(HttpStatusCode.Created);
+            created.Headers.Location = location;
+            return created;
         }
 
         var payload = respond(this, recorded);
