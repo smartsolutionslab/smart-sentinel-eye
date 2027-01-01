@@ -144,4 +144,22 @@ describe('LayoutEditorDialog — the tile view', () => {
     expect(screen.getByRole('combobox', { name: /overlay/i })).toHaveValue('');
     expect(createDraftMock).not.toHaveBeenCalled();
   });
+
+  it('does not come back by itself when the dialog was closed over it and is opened again', async () => {
+    const user = userEvent.setup();
+    const dialog = (open: boolean) => (
+      <Provider store={store}>
+        <LayoutEditorDialog open={open} onOpenChange={() => {}} />
+      </Provider>
+    );
+    const { rerender } = render(dialog(true));
+    await user.selectOptions(screen.getByRole('combobox', { name: /camera/i }), CAMERA_A);
+    await user.click(screen.getByRole('button', { name: /open tile view/i }));
+    expect(screen.getByTestId('tile-view-stub')).toBeInTheDocument();
+
+    rerender(dialog(false));
+    rerender(dialog(true));
+
+    expect(screen.queryByTestId('tile-view-stub')).not.toBeInTheDocument();
+  });
 });

@@ -272,3 +272,68 @@ describe('renewSession (spec 439)', () => {
     expect(renewer).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('gatewayBaseQuery read limit', () => {
+  // Answers nothing and ends only when the request itself is aborted, as a half-open connection does.
+  const hang = (request: Request): Promise<Response> =>
+    new Promise((_, reject) => {
+      request.signal.addEventListener('abort', () => reject(request.signal.reason as Error));
+    });
+
+  const settledWithin = async (query: unknown, milliseconds: number): Promise<unknown> => {
+    let settled: unknown = 'pending';
+    void Promise.resolve(query).then((result) => {
+      settled = result;
+    });
+    await vi.advanceTimersByTimeAsync(milliseconds);
+    return settled;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    setAccessTokenProvider(() => undefined);
+    setSessionRenewer(() => Promise.resolve(undefined));
+    setOnSessionExpired(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['a plain path', 'items'],
+    ['a request without a method', { url: 'items' }],
+    ['an explicit GET', { url: 'items', method: 'GET' }],
+  ])('A read that is never answered ends as a timeout: %s', async (_, args) => {
+    fetchMock.mockImplementation(hang);
+
+    const result = await settledWithin(gatewayBaseQuery('cameras')(args, queryApi, {}), 30_000);
+
+    expect(result).toMatchObject({ error: { status: 'TIMEOUT_ERROR' } });
+  });
+
+  it('The retry after a renewal has the same limit', async () => {
+    fetchMock.mockResolvedValueOnce(unauthorized()).mockImplementation(hang);
+    setSessionRenewer(() => Promise.resolve('new-token'));
+
+    const result = await settledWithin(gatewayBaseQuery('cameras')('items', queryApi, {}), 30_000);
+
+    expect(result).toMatchObject({ error: { status: 'TIMEOUT_ERROR' } });
+  });
+
+  it('A write has no limit, because a write that was cut off may have been applied', async () => {
+    fetchMock.mockImplementation(hang);
+
+    const result = await settledWithin(
+      gatewayBaseQuery('cameras')({ url: 'items', method: 'POST' }, queryApi, {}),
+      120_000,
+    );
+
+    expect(result).toBe('pending');
+  });
+});
