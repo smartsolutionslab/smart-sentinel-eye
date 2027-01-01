@@ -4,6 +4,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries;
 using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Queries;
@@ -131,10 +132,11 @@ public class GetCameraQueryHandlerTests
         new(new InMemoryCameraQuerySource(cameras.ToList()));
 
     private static Camera RegisterIn(string fab, string name) =>
-        Camera.Register(
-            FabIdentifier.From(fab),
-            CameraName.From(name),
-            RtspUrl.From("rtsp://10.0.5.12/h264"),
-            AnAdmin,
-            new FixedClock(FixedMoment));
+        new CameraBuilder()
+            .WithFab(fab)
+            .WithName(name)
+            .WithUrl("rtsp://10.0.5.12/h264")
+            .RegisteredBy(AnAdmin)
+            .At(FixedMoment)
+            .Build();
 }

@@ -3,6 +3,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries;
 using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Queries;
@@ -234,10 +235,11 @@ public class CameraNameFilterTests
         new(new InMemoryCameraQuerySource(cameras.ToList()));
 
     private static Camera CameraNamed(string name) =>
-        Camera.Register(
-            FabIdentifier.From("munich"),
-            CameraName.From(name),
-            RtspUrl.From("rtsp://10.0.5.10/h264"),
-            AnAdmin,
-            new FixedClock(DateTimeOffset.Parse("2026-05-20T10:00:00Z", CultureInfo.InvariantCulture)));
+        new CameraBuilder()
+            .WithFab("munich")
+            .WithName(name)
+            .WithUrl("rtsp://10.0.5.10/h264")
+            .RegisteredBy(AnAdmin)
+            .At(DateTimeOffset.Parse("2026-05-20T10:00:00Z", CultureInfo.InvariantCulture))
+            .Build();
 }

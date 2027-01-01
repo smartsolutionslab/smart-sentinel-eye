@@ -16,15 +16,19 @@ public sealed class CameraBuilder
     private OperatorIdentifier registeredBy = OperatorIdentifier.From(Guid.CreateVersion7());
     private IClock clock = new TestClock(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture));
 
-    public CameraBuilder WithName(string name)
+    public CameraBuilder WithName(string name) => WithName(CameraName.From(name));
+
+    public CameraBuilder WithName(CameraName name)
     {
-        this.name = CameraName.From(name);
+        this.name = name;
         return this;
     }
 
-    public CameraBuilder WithUrl(string url)
+    public CameraBuilder WithUrl(string url) => WithUrl(RtspUrl.From(url));
+
+    public CameraBuilder WithUrl(RtspUrl url)
     {
-        this.url = RtspUrl.From(url);
+        this.url = url;
         return this;
     }
 
@@ -40,9 +44,11 @@ public sealed class CameraBuilder
         return this;
     }
 
-    public CameraBuilder WithFab(string fab)
+    public CameraBuilder WithFab(string fab) => WithFab(FabIdentifier.From(fab));
+
+    public CameraBuilder WithFab(FabIdentifier fab)
     {
-        this.fab = FabIdentifier.From(fab);
+        this.fab = fab;
         return this;
     }
 

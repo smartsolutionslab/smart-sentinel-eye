@@ -4,6 +4,7 @@ using SmartSentinelEye.CameraCatalog.Application.Queries;
 using SmartSentinelEye.CameraCatalog.Application.Queries.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Queries;
@@ -219,12 +220,13 @@ public class ListCamerasQueryHandlerTests
         };
 
     private static Camera RegisterInFabAt(string fab, string registeredAtIso, string name) =>
-        Camera.Register(
-            FabIdentifier.From(fab),
-            CameraName.From(name),
-            RtspUrl.From("rtsp://10.0.5.10/h264"),
-            AnAdmin,
-            new FixedClock(DateTimeOffset.Parse(registeredAtIso, CultureInfo.InvariantCulture)));
+        new CameraBuilder()
+            .WithFab(fab)
+            .WithName(name)
+            .WithUrl("rtsp://10.0.5.10/h264")
+            .RegisteredBy(AnAdmin)
+            .At(DateTimeOffset.Parse(registeredAtIso, CultureInfo.InvariantCulture))
+            .Build();
 
     private static ListCamerasQuery DefaultQuery() =>
         new(
@@ -244,11 +246,13 @@ public class ListCamerasQueryHandlerTests
     private static Camera RegisterCameraAt(string registeredAtIso, string name, string rtspUrl)
     {
         var moment = DateTimeOffset.Parse(registeredAtIso, CultureInfo.InvariantCulture);
-        return Camera.Register(FabIdentifier.From("munich"),
-            CameraName.From(name),
-            RtspUrl.From(rtspUrl),
-            AnAdmin,
-            new FixedClock(moment));
+        return new CameraBuilder()
+            .WithFab("munich")
+            .WithName(name)
+            .WithUrl(rtspUrl)
+            .RegisteredBy(AnAdmin)
+            .At(moment)
+            .Build();
     }
 
     // ---- spec 015 T020: the listing is fab-scoped and says which fab ----
@@ -256,12 +260,12 @@ public class ListCamerasQueryHandlerTests
     [Fact]
     public async Task The_summary_carries_the_fab()
     {
-        var camera = Camera.Register(
-            FabIdentifier.From("dresden"),
-            CameraName.From("Line-1-North"),
-            RtspUrl.From("rtsp://10.0.5.12/h264"),
-            OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FixedClock(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture)));
+        var camera = new CameraBuilder()
+            .WithFab("dresden")
+            .WithName("Line-1-North")
+            .WithUrl("rtsp://10.0.5.12/h264")
+            .At(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture))
+            .Build();
 
         var handler = NewHandler(camera);
 
@@ -276,14 +280,18 @@ public class ListCamerasQueryHandlerTests
     [Fact]
     public async Task The_listing_omits_cameras_in_fabs_the_caller_does_not_hold()
     {
-        var own = Camera.Register(
-            FabIdentifier.From("munich"), CameraName.From("Cam-Own"),
-            RtspUrl.From("rtsp://10.0.5.12/h264"),
-            OperatorIdentifier.From(Guid.CreateVersion7()), new FixedClock(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture)));
-        var foreign = Camera.Register(
-            FabIdentifier.From("dresden"), CameraName.From("Cam-Foreign"),
-            RtspUrl.From("rtsp://10.0.5.13/h264"),
-            OperatorIdentifier.From(Guid.CreateVersion7()), new FixedClock(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture)));
+        var own = new CameraBuilder()
+            .WithFab("munich")
+            .WithName("Cam-Own")
+            .WithUrl("rtsp://10.0.5.12/h264")
+            .At(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture))
+            .Build();
+        var foreign = new CameraBuilder()
+            .WithFab("dresden")
+            .WithName("Cam-Foreign")
+            .WithUrl("rtsp://10.0.5.13/h264")
+            .At(DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture))
+            .Build();
 
         var handler = NewHandler(own, foreign);
 

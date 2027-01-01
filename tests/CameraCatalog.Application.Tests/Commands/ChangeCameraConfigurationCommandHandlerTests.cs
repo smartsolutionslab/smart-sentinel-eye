@@ -5,6 +5,7 @@ using SmartSentinelEye.CameraCatalog.Application.Commands.Handlers;
 using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
 using SmartSentinelEye.CameraCatalog.Domain.Camera.Events;
+using SmartSentinelEye.CameraCatalog.Domain.Tests.Camera.Builders;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.CameraCatalog.Application.Tests.Commands;
@@ -143,12 +144,13 @@ public class ChangeCameraConfigurationCommandHandlerTests
 
     private Camera Seed(string fab, string name)
     {
-        var camera = Camera.Register(
-            FabIdentifier.From(fab),
-            CameraName.From(name),
-            RtspUrl.From("rtsp://10.0.7.12/h264"),
-            AnAdmin,
-            new FixedClock(FixedMoment));
+        var camera = new CameraBuilder()
+            .WithFab(fab)
+            .WithName(name)
+            .WithUrl("rtsp://10.0.7.12/h264")
+            .RegisteredBy(AnAdmin)
+            .At(FixedMoment)
+            .Build();
 
         cameras.Add(camera);
         cameras.SaveAsync(CancellationToken.None).GetAwaiter().GetResult();
