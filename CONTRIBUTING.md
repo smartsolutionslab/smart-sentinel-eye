@@ -274,11 +274,10 @@ re-checks everything.
 
 ### IDE code cleanup — don't bulk-run it
 
-The C# house style is **`var` allowed anywhere, braces required on all
-control flow**: `.editorconfig`'s `csharp_style_var_*` keys are all
-`true:silent` — both spellings are legal, pick whichever reads better at the
-call site (see `CLAUDE.md`'s house rules) — while `csharp_prefer_braces =
-true:warning` is enforced as an error in `Release`, via the Roslyn analyzers
+The C# house style is **`var` wherever it compiles, braces required on all
+control flow**: `.editorconfig`'s `csharp_style_var_*` and
+`csharp_prefer_braces` keys are all `true:warning`, which `Release` turns into
+errors (see `.claude/rules/csharp.md`), via the Roslyn analyzers
 and the committed `SmartSentinelEye.slnx.DotSettings` (pins ReSharper to the
 same).
 
@@ -291,11 +290,8 @@ line-collapsing, brace churn — that:
 - violate the smallest-change rule (ADR-0036) and bury the real change
   in noise,
 - collide with everyone else's in-flight work on rebase, and
-- for brace churn specifically, fight the one thing the enforcement
-  above actually requires (braces are a build error in `Release`) —
-  var-ification isn't itself a style violation (`var` is legal
-  anywhere), but it is still exactly the unrelated diff noise the first
-  bullet already rules out.
+- remove braces or write out types that `Release` requires the other way
+  round.
 
 The committed `.DotSettings` already pins ReSharper to the house style,
 so editor-default behaviour conforms — **keep it; don't override it
@@ -315,7 +311,7 @@ before continuing.
 |---|---|---|---|---|
 | 1 | **Specify** | `/speckit-specify` (+ `/speckit-clarify`) | `specs/NNN-x/spec.md` | Spec reviewed; no `[NEEDS CLARIFICATION]` left. |
 | 2 | **Plan** | `/speckit-plan` | `specs/NNN-x/plan.md` | Plan aligns with constitution + ADRs. |
-| 3 | **Tasks** | `/speckit-tasks` + `/speckit-taskstoissues` | `tasks.md` + GitHub issues on Project #13 | Tasks atomic and independently testable. |
+| 3 | **Tasks** | `/speckit-tasks` | `tasks.md`; the feature's issue on Project #13 | Tasks atomic and independently testable. |
 | 4 | **Implement** | `/speckit-implement` (Karpathy-guided) | Code + tests; format clean; analyzers clean | Tests green; commits follow ADR-0030. |
 | 5 | **Verify** | `/verify` (or explicit run/test) | Verification note on the PR | Behaviour observed end-to-end. UI changes: run the app, click through golden + edge paths. Backend: Aspire AppHost integration green. Latency-sensitive: measured value per leg vs budget. |
 | 6 | **QA / Review** | `/code-review`; `/security-review` if security-sensitive | Findings list, each resolved or noted | All findings resolved or carry written rationale in the PR. |
@@ -337,11 +333,10 @@ from there — no rework.
 
 ```
 /speckit-constitution   amend principles (rare; requires ADR)
-/speckit-specify        phase 1; creates NNN-feature branch off develop
+/speckit-specify        phase 1; cut the branch off develop yourself first
 /speckit-clarify        de-risk ambiguities before planning (optional)
 /speckit-plan           phase 2
 /speckit-tasks          phase 3
-/speckit-taskstoissues  push tasks into Project #13
 /speckit-implement      phase 4
 /speckit-checklist      (optional) completeness checklist
 /speckit-analyze        (optional) cross-artifact consistency
@@ -386,7 +381,8 @@ Driven by ADRs 0016, 0038–0045, 0066, 0069.
 - **Value objects are maximalist** (ADR-0038). Wrap every primitive
   at a domain boundary — IDs, semantic primitives (`Url`, `Percentage`,
   `Duration`), free-text fields (`CameraName`, `Description`).
-  Framework-typed values (`DateTimeOffset`) may stay unwrapped.
+  Constitution §II defines the banned set, which includes
+  `DateTimeOffset` (ADR-0140).
 - **Value objects are hand-written** sealed `record`s with private
   constructors, `.From(...)` factories, and `Ensure.That(...)`
   validation chains (ADR-0046, ADR-0059). They implement
@@ -473,12 +469,12 @@ Driven by ADRs 0042, 0047–0051, 0057, 0070, 0071, 0072.
   HttpStatusCode Status)` (ADR-0089) so endpoints emit RFC 7807
   Problem Details without per-case mapping. Exceptions are reserved
   for bugs and infra; never swallowed.
-- **Use `Option<T>`** from `Shared.Kernel` for absences. NRT is
-  **disabled** at the solution level (ADR-0048).
+- **Use `Option<T>`** from `Shared.Kernel` for absences in Domain and
+  Application. NRT is **enabled** everywhere (ADR-0141).
 - **Every public async method takes `CancellationToken ct` as the
   last parameter** (ADR-0049). No `ConfigureAwait`. No
   sync-over-async.
-- **Inject `ILogger<T>`**; Serilog provides the implementation;
+- **Inject `ILogger<T>`**, exported through OpenTelemetry, no Serilog;
   structured fields only (`{CameraId}` placeholders, not string
   interpolation) (ADR-0050).
 - **DI registration** lives in per-context `Add<Context>{Infrastructure,Api}`
@@ -487,16 +483,16 @@ Driven by ADRs 0042, 0047–0051, 0057, 0070, 0071, 0072.
 - **API style: Minimal APIs only** (ADR-0070). Endpoints registered
   via `Map<Context>Endpoints` static methods; handlers are static
   local functions inside the registration method.
-- **CQRS read models** use Marten inline projections in Postgres
-  (ADR-0071) for event-sourced contexts (Overlays, Automation).
-  Reads bypass the event stream.
+- **CQRS read models** would use Marten inline projections (ADR-0071) if a
+  context adopted event sourcing. None has (ADR-0130).
 - **Multi-step sequences** use **Wolverine sagas** with explicit
   state machines and compensating actions (ADR-0072). Single-step
   rules do not use sagas.
 - **Wolverine defaults** (ADR-0088): per-module queue isolation
   (`{moduleQueuePrefix}.{eventType.FullName}`) prevents competing-
   consumer races; eager transaction mode wraps every handler in an
-  EF / Marten transaction; Postgres-backed outbox per context.
+  EF transaction; Postgres-backed outbox per context, durable only for
+  message types the context declares (ADR-0185).
 - **Database migrations** run via the dedicated
   `SmartSentinelEye.MigrationRunner` worker, ordered before any Api
   starts (ADR-0067). Api services never run migrations themselves.
