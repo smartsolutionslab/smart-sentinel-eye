@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 using SmartSentinelEye.EventIngestion.Infrastructure.Retention;
 using SmartSentinelEye.Integration.Tests.Fixtures;
@@ -22,7 +23,7 @@ internal sealed class EventMonthRetentionPause : IAsyncDisposable
     public static async Task<EventMonthRetentionPause> StartAsync(AspireFixture aspire)
     {
         var context = await aspire.CreateEventIngestionDbContextAsync();
-        PostgresEventRetentionLock retentionLock = new(context);
+        PostgresEventRetentionLock retentionLock = new(context, NullLogger<PostgresEventRetentionLock>.Instance);
         var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
         while (DateTimeOffset.UtcNow < deadline)
         {

@@ -114,7 +114,9 @@ public sealed class AuditRetentionHostedService(
         }
     }
 
-    /// <summary>One run over every chunk past its retention. False when another process is at it.</summary>
+    /// <summary>
+    /// One run over every chunk past its retention. False when another process is at it or a chunk has failed.
+    /// </summary>
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
@@ -126,11 +128,10 @@ public sealed class AuditRetentionHostedService(
         }
 
         await using var held = taken.Value;
-        await ProcessChunksAsync(cancellationToken);
-        return true;
+        return await ProcessChunksAsync(cancellationToken);
     }
 
-    private async Task ProcessChunksAsync(CancellationToken cancellationToken)
+    private async Task<bool> ProcessChunksAsync(CancellationToken cancellationToken)
     {
         var opts = options.Value;
         var boundary = clock.UtcNow.Subtract(opts.RetentionWindow);
@@ -150,11 +151,12 @@ public sealed class AuditRetentionHostedService(
         if (chunks.Count == 0)
         {
             logger.RetentionSweepNoChunks(boundary);
-            return;
+            return true;
         }
 
         logger.RetentionSweepChunksToArchive(boundary, chunks.Count);
 
+        var finished = true;
         foreach (var chunk in chunks)
         {
             // A scope per chunk, not one for the sweep (#1801). ArchiveAndDropAsync
@@ -174,11 +176,14 @@ public sealed class AuditRetentionHostedService(
                 perChunk.ServiceProvider.GetRequiredService<IEventBus>(),
                 perChunk.ServiceProvider.GetRequiredService<ITransactionalCommit>());
 
-            await ArchiveAndDropAsync(deps, chunk, cancellationToken);
+            finished &= await ArchiveAndDropAsync(deps, chunk, cancellationToken);
         }
+
+        return finished;
     }
 
-    private async Task ArchiveAndDropAsync(
+    // False only after a failure: a chunk that is kept waits for a person or for the next daily run.
+    private async Task<bool> ArchiveAndDropAsync(
         RetentionDependencies deps, AuditChunk chunk, CancellationToken cancellationToken)
     {
         // Spec 027. This sweep publishes from a background loop, where nothing
@@ -202,7 +207,7 @@ public sealed class AuditRetentionHostedService(
             var archived = await deps.Archiver.ArchiveChunkAsync(chunk, cancellationToken);
             if (!archived.HasValue)
             {
-                return;
+                return true;
             }
 
             var result = archived.Value;
@@ -216,12 +221,13 @@ public sealed class AuditRetentionHostedService(
 
             if (!await deps.Inventory.DropChunkAsync(chunk, result.RowCount, cancellationToken))
             {
-                return;
+                return true;
             }
 
             announcedChunks.Remove(chunk.ChunkIdentifier);
 
             logger.ArchivedChunk(chunk.ChunkIdentifier, result.RowCount, result.AlreadyArchived, result.ArchiveObjectKey);
+            return true;
         }
         catch (OperationCanceledException cancelled) when (cancellationToken.IsCancellationRequested)
         {
@@ -238,10 +244,9 @@ public sealed class AuditRetentionHostedService(
         }
         catch (Exception ex)
         {
-            // Leave the chunk in place; next sweep retries. NFR-004
-            // accepts up to a 5-minute audit lag during outages.
             journey.Failed(ex);
             logger.ArchiveChunkFailed(ex, chunk.ChunkIdentifier);
+            return false;
         }
     }
 
