@@ -66,15 +66,9 @@ import { ONE_ORIGIN, WALL_PATH } from './support/origins';
  * </p>
  *
  * <p>
- * <b>CI-only guarantee: `playwright.config.ts`'s `workers: isCI ? 1 : undefined`.</b>
- * `fullyParallel: false` serialises tests *within* a file, but files still run
- * across workers, and five other wall-*.spec.ts files sign in as
- * `wall-munich` too. CI always runs with one worker, so the lock window here
- * never overlaps a sibling's interactive sign-in. Running this file locally
- * alongside another `wall-*` spec (`--workers` above 1, or the default
- * multi-core value) can transiently fail that sibling's sign-in for a reason
- * that has nothing to do with it — pass `--workers=1` for a local run that
- * includes this file.
+ * <b>Needs `workers: 1`, as `playwright.config.ts` sets it.</b>
+ * Five other wall-*.spec.ts files sign in as `wall-munich` too. With
+ * `--workers` above 1, the lock window here can fail a sibling's sign-in.
  * </p>
  */
 
