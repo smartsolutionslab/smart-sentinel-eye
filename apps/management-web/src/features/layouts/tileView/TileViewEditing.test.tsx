@@ -330,6 +330,14 @@ describe('TileView — editing the overlay on its tile', () => {
     expect(screen.getByText(/changing it changes all of them/i)).toBeInTheDocument();
   });
 
+  it('does not warn about a change the session cannot make', () => {
+    usedOnTiles = 2;
+    renderView(false);
+
+    expect(screen.getByText(/used on at least 3 tiles/i)).toBeInTheDocument();
+    expect(screen.queryByText(/changing it changes all of them/i)).not.toBeInTheDocument();
+  });
+
   it('does not call an overlay on a single tile shared', () => {
     usedOnTiles = 0;
     renderView();

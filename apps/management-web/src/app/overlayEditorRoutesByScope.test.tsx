@@ -25,11 +25,13 @@ const FORMS = [
 
 function renderAt(path: string) {
   window.history.pushState({}, '', path);
+  const router = createAppRouter();
   render(
     <Provider store={store}>
-      <RouterProvider router={createAppRouter()} />
+      <RouterProvider router={router} />
     </Provider>,
   );
+  return router;
 }
 
 describe('The overlay editor addresses follow the scopes of the session', () => {
@@ -64,5 +66,17 @@ describe('The overlay editor addresses follow the scopes of the session', () => 
     });
 
     expect(screen.getByRole('heading', { name: form })).toBeInTheDocument();
+  });
+
+  it('does not carry an open form over to the other address', async () => {
+    session.scope = 'sse.overlays.read sse.overlays.write';
+    const router = renderAt('/overlays/new');
+
+    act(() => {
+      session.scope = allScopesExcept('sse.overlays.write');
+    });
+    await act(() => router.navigate(FORMS[1][0]));
+
+    expect(screen.getByRole('heading', { name: 'Not available to your account' })).toBeInTheDocument();
   });
 });
