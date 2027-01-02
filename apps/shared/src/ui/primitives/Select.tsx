@@ -76,10 +76,9 @@ export function Select({
         )}
       >
         <RadixSelect.Value placeholder={placeholder} />
-        {/* Plain ASCII, not a triangle glyph (▾ U+25BE): outside IBM Plex
-            Sans's covered range (spec 261's font-coverage guard) — #2336
-            owns visual polish for every primitive here, this one included. */}
-        <span aria-hidden="true">v</span>
+        <svg viewBox="0 0 16 16" width="16" height="16" className="shrink-0" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
         <RadixSelect.Content
