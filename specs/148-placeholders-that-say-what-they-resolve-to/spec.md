@@ -590,8 +590,10 @@ rate:
   (`apps/shared/src/hooks/useDebouncedValue.ts`). The input is driven from raw state and the
   *query* from the settled value, per that hook's own warning.
 - **Skipped entirely unless the settled text contains `{{`** (US1 scenario 14).
-- **No `pollingInterval`, ever.** The systemVariables slice has none today and must not gain
-  one. An authoring dialog has no reason to watch for value changes.
+- **No `pollingInterval` in the preview.** An authoring dialog has no reason to watch for value
+  changes. *(Amended 2027-01-02, owner decision: this said that no query of the systemVariables
+  slice may poll. The System variables page now reads its list every 3 s while it has focus,
+  because a write names the version on screen and a rule changes that version all the time.)*
 - RTK Query caches on `(text, fabId)`, so backspacing to a string already asked about is a
   cache hit.
 

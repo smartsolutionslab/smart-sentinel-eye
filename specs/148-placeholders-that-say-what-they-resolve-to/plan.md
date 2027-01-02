@@ -239,7 +239,8 @@ Three constraints, each with its reason:
 - **`skip` on `!shouldResolve`** — the same `includes('{{')` guard the kiosk already applies at
   `CellPage.tsx:449`. A label with no placeholder issues no request, ever.
 - **No `pollingInterval`.** The slice has none today (`CameraViewer`'s 5000 ms is the only one
-  in the app and it is stream health) and must not gain one.
+  in the app and it is stream health) and the preview adds none. *(Amended 2027-01-02: the System
+  variables page itself polls now; see spec.md.)*
 
 **US3's one expression.** The canvas span becomes the resolved text with the raw text as
 fallback, mirroring the kiosk's own `snapshot?.resolvedText ?? publishedOverlay?.text`
