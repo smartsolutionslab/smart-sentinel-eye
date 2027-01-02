@@ -61,7 +61,7 @@
   (Munich and Dresden). `SeededCredentials.cs`.
 - [x] **T020 (refactor, green before and after)** FR-014: the 13 files of `CameraCatalog/` do an admin's work as an
   admin of the same fab. Reads stay with the operator.
-- [ ] **T021 (refactor, green before and after)** FR-014: the 13 files of `EventIngestion/` and their two API helpers.
+- [x] **T021 (refactor, green before and after)** FR-014: the 13 files of `EventIngestion/` and their two API helpers.
   The probes that plant a client without a scope sign in an admin, so that the client stays the only reason for the 403.
   The one in `CameraAddressRead` belongs to T020.
 - [ ] **T022 (refactor, green before and after)** FR-014: the other 17 files, and `Fixtures/LayoutRequests.cs`.

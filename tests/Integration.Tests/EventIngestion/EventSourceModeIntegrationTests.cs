@@ -36,7 +36,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     // A declared source holds or refuses unregistered kinds, which later tests file in hamburg.
     public async ValueTask DisposeAsync()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         foreach (var source in new[] { "plc", "inference", "manual", "webhook" })
         {
             await UndeclareAsync(hamburg, source);
@@ -46,7 +46,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task A_declared_mode_is_listed_back()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "plc", "strict");
 
         var rows = await ListRowsAsync(hamburg, "listing after declaring hamburg/plc");
@@ -60,7 +60,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Declaring_the_same_pair_twice_is_refused_with_409()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "webhook", "discovery");
 
         var refused = await DeclareAsync(hamburg, "webhook", "strict");
@@ -72,7 +72,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task An_unknown_source_or_mode_is_refused_with_400()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
 
         var badSource = await DeclareAsync(hamburg, "mqtt", "strict");
         badSource.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await Diagnose(badSource));
@@ -90,7 +90,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task A_multi_fab_caller_that_names_no_fab_is_refused_with_400()
     {
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
 
         var refused = await DeclareAsync(multi, "plc", "strict");
 
@@ -105,11 +105,11 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Naming_a_fab_the_caller_does_not_hold_declares_nothing()
     {
-        using var munich = await ClientFor(MunichOperator);
+        using var munich = await ClientFor(MunichAdmin);
         var before = await ListRowsAsync(munich, "munich's list before the refused cross-fab attempt");
         var countBefore = before.EnumerateArray().Count();
 
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         var refused = await DeclareAsync(dresden, "plc", "strict", fabId: "munich");
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await Diagnose(refused));
         (await TitleOfAsync(refused)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
@@ -131,7 +131,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Changing_without_If_Match_is_refused_with_428()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "manual", "discovery");
 
         var refused = await ChangeAsync(hamburg, "manual", "strict", expectedVersion: null);
@@ -142,7 +142,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Changing_with_a_stale_If_Match_is_refused_with_409()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "inference", "discovery");
         var rows = await ListRowsAsync(hamburg, "reading hamburg/inference's current version");
         var currentVersion = (RowFor(rows, "inference")
@@ -159,7 +159,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Changing_an_undeclared_pair_is_404()
     {
-        using var munich = await ClientFor(MunichOperator);
+        using var munich = await ClientFor(MunichAdmin);
 
         var refused = await ChangeAsync(munich, "webhook", "strict", expectedVersion: 0);
 
@@ -170,7 +170,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Listing_never_shows_another_fabs_modes()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "plc", "discovery"); // ensure at least one row exists to check
 
         var rows = await ListRowsAsync(hamburg, "hamburg's own listing");
@@ -191,7 +191,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     public async Task A_repeated_declare_with_the_same_idempotency_key_replays_the_same_201()
     {
         var key = $"key-{Guid.CreateVersion7():N}";
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         try
         {
@@ -217,7 +217,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Undeclaring_a_declared_pair_returns_it_to_open_with_204()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "plc", "discovery");
         var rows = await ListRowsAsync(hamburg, "reading hamburg/plc's current version");
         var version = (RowFor(rows, "plc")
@@ -234,7 +234,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Undeclaring_without_If_Match_is_refused_with_428()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "manual", "discovery");
 
         var refused = await DeleteAsync(hamburg, "manual", expectedVersion: null);
@@ -245,7 +245,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Undeclaring_with_a_stale_If_Match_is_refused_with_409()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "inference", "discovery");
         var rows = await ListRowsAsync(hamburg, "reading hamburg/inference's current version");
         var currentVersion = (RowFor(rows, "inference")
@@ -261,7 +261,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task A_version_from_before_an_undeclare_is_stale_for_the_next_declaration()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
         await SetAsync(hamburg, "plc", "discovery");
         var old = (RowFor(await ListRowsAsync(hamburg, "the first declaration"), "plc")
             ?? throw new InvalidOperationException("hamburg/plc must exist after SetAsync"))
@@ -280,7 +280,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Undeclaring_an_undeclared_pair_is_404()
     {
-        using var munich = await ClientFor(MunichOperator);
+        using var munich = await ClientFor(MunichAdmin);
 
         var refused = await DeleteAsync(munich, "inference", expectedVersion: 0);
 
@@ -291,7 +291,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
     [Fact]
     public async Task Undeclaring_an_invalid_source_is_refused_with_400()
     {
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
 
         var refused = await DeleteAsync(hamburg, "not-a-source", expectedVersion: 0);
 

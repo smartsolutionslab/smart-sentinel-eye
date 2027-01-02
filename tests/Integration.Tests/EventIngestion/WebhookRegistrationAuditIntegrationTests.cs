@@ -20,18 +20,18 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
 {
     private const string EventKind = "WebhookIntegrationRegisteredV1";
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
 
     [Fact]
     public async Task A_registration_is_audited_once_naming_the_operator_the_fab_and_never_the_credential()
     {
         var name = UniqueName("audited");
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
 
         var created = await munich.PostAsJsonAsync(
             "/webhook-integrations",
@@ -46,7 +46,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         (await CountAsync(name)).ShouldBe(1);
         row.ResourceKind.ShouldBe("webhook-integration");
         row.Fab.ShouldBe("munich");
-        row.Actor.ShouldBe(await SubjectOfAsync(MunichOperator, MunichOperatorPassword));
+        row.Actor.ShouldBe(await SubjectOfAsync(MunichAdmin, MunichAdminPassword));
         using var payload = JsonDocument.Parse(row.Payload);
         payload.RootElement.GetProperty("Integration").GetGuid().ShouldBe(identifier);
         payload.RootElement.GetProperty("IntegrationName").GetString().ShouldBe(name);
@@ -63,14 +63,14 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
     public async Task A_revocation_is_audited_naming_the_operator_who_revoked_it()
     {
         var name = UniqueName("revoked");
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         (await munich.PostAsJsonAsync(
             "/webhook-integrations",
             new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         // Somebody else than the one who registered it, so the two cannot be mistaken for each other.
-        using var multi = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var multi = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         using HttpRequestMessage revoke = new(HttpMethod.Delete, $"/webhook-integrations/{name}");
         revoke.Headers.TryAddWithoutValidation("If-Match", "\"0\"");
         var revoked = await multi.SendAsync(revoke);
@@ -79,14 +79,14 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         var row = await PollForRowAsync(name, "WebhookIntegrationRevokedV1");
 
         row.Fab.ShouldBe("munich");
-        row.Actor.ShouldBe(await SubjectOfAsync(MultiFabOperator, MultiFabOperatorPassword));
+        row.Actor.ShouldBe(await SubjectOfAsync(MultiFabAdmin, MultiFabAdminPassword));
     }
 
     [Fact]
     public async Task A_taken_name_is_refused_and_leaves_the_count_at_one()
     {
         var name = UniqueName("conflict");
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         (await munich.PostAsJsonAsync("/webhook-integrations",
             new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -107,7 +107,7 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         var forbiddenName = UniqueName("forbidden");
         var ambiguousName = UniqueName("ambiguous");
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
         var refused = await dresden.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
             new RegisterWebhookIntegrationBodyBuilder().WithName(forbiddenName).WithDefaultKind("WebhookAlarm").Build());
@@ -115,13 +115,13 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
         problem.GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
-        using var multi = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var multi = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         (await multi.PostAsJsonAsync(
             "/webhook-integrations",
             new RegisterWebhookIntegrationBodyBuilder().WithName(ambiguousName).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         await AwaitPositiveControlAsync(munich);
 
         (await CountAsync(forbiddenName)).ShouldBe(0);

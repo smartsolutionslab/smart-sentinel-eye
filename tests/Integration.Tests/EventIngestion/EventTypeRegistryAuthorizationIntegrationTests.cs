@@ -59,7 +59,7 @@ public class EventTypeRegistryAuthorizationIntegrationTests(AspireFixture aspire
     public async Task Listing_does_not_span_fabs_the_caller_does_not_hold()
     {
         var kind = UniqueKind();
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         (await RegisterAsync(multi, kind, fabId: "munich")).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         using var dresden = await ClientFor(DresdenOperator);
@@ -99,7 +99,7 @@ public class EventTypeRegistryAuthorizationIntegrationTests(AspireFixture aspire
     public async Task A_multi_fab_caller_naming_a_fabId_retires_only_that_fabs_row()
     {
         var kind = UniqueKind();
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         (await RegisterAsync(multi, kind, fabId: "dresden")).StatusCode.ShouldBe(HttpStatusCode.Created);
         (await RegisterAsync(multi, kind, fabId: "munich")).StatusCode.ShouldBe(HttpStatusCode.Created);
 
@@ -134,10 +134,10 @@ public class EventTypeRegistryAuthorizationIntegrationTests(AspireFixture aspire
         var mine = UniqueKind();
         var theirs = UniqueKind();
         var nobodys = UniqueKind();
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         (await RegisterAsync(multi, theirs, fabId: "munich")).StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, mine)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var onMine = await RetireAsync(dresden, mine, expectedVersion: null);
@@ -350,7 +350,7 @@ public class EventTypeRegistryAuthorizationIntegrationTests(AspireFixture aspire
     }
 
     private Task<string> EventSourceToken(string clientId) =>
-        aspire.GetAccessTokenForClientAsync(clientId, DresdenOperator, DresdenOperatorPassword, "openid");
+        aspire.GetAccessTokenForClientAsync(clientId, DresdenAdmin, DresdenAdminPassword, "openid");
 
     /// <summary>
     /// The <c>scope</c> claim of a JWT, read without validating it — this asks

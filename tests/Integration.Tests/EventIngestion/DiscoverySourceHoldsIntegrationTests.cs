@@ -283,7 +283,7 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
     }
 
     private Task<HttpClient> BerlinClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync(ResourceName, BerlinOperator, BerlinOperatorPassword);
+        aspire.CreateAuthenticatedClientAsync(ResourceName, BerlinAdmin, BerlinAdminPassword);
 
     private static string UniqueKind() => $"DiscoveryHold{Guid.NewGuid():N}"[..24];
 

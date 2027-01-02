@@ -13,7 +13,7 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// <see cref="SmartSentinelEye.Identity.Application.Commands.Handlers.RotateWebhookClientCommandHandler"/>'s
 /// US1 fix (deliberately) cannot close on its own. Identity holds no record
 /// of who owns a webhook integration name until the first rotation creates
-/// one, so a munich-only operator's <b>first</b> rotation naming an unrotated
+/// one, so a munich-only admin's <b>first</b> rotation naming an unrotated
 /// dresden integration is legitimately accepted on the Identity side — see
 /// spec.md §1.2 "Attack B". <c>WebhookIntegrationRotatedV1Handler</c> then
 /// resolves the target by name alone, with no fab check at all, and flips
@@ -38,8 +38,8 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 [Collection(AspireCollection.Name)]
 public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
 {
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string OperatorPassword = SeededCredentials.OpDresden;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string AdminPassword = SeededCredentials.AdminDresden;
     private static readonly JsonElement Payload = JsonElement.Parse("""{"severity":"high"}""");
 
     /// <summary>
@@ -51,7 +51,7 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
     public async Task A_munich_first_rotation_naming_an_unrotated_dresden_integration_leaves_it_on_static_hash()
     {
         using var dresdenEvents = await aspire.CreateAuthenticatedClientAsync(
-            "event-ingestion", DresdenOperator, OperatorPassword);
+            "event-ingestion", DresdenAdmin, AdminPassword);
         var name = UniqueName("dresden-first");
         var originalToken = await RegisterStaticHashIntegrationAsync(dresdenEvents, name);
 
@@ -105,24 +105,24 @@ public class CrossFabWebhookRotationEffectIntegrationTests(AspireFixture aspire)
     /// every legitimate same-fab rotation would silently stop flipping
     /// integrations to JWT, and the cross-fab test alone would never notice —
     /// it only ever asserts "stayed StaticHash". A same-fab first rotation,
-    /// performed by the fab's own operator, must still reach
+    /// performed by the fab's own admin, must still reach
     /// <see cref="BearerValidationMode.Jwt"/>.
     /// </summary>
     [Fact]
     public async Task A_dresden_first_rotation_naming_its_own_integration_flips_it_to_JWT_validation()
     {
         using var dresdenEvents = await aspire.CreateAuthenticatedClientAsync(
-            "event-ingestion", DresdenOperator, OperatorPassword);
+            "event-ingestion", DresdenAdmin, AdminPassword);
         var name = UniqueName("dresden-own");
         await RegisterStaticHashIntegrationAsync(dresdenEvents, name);
 
         using var dresdenIdentity = await aspire.CreateAuthenticatedClientAsync(
-            "identity", DresdenOperator, OperatorPassword);
+            "identity", DresdenAdmin, AdminPassword);
         var rotation = await dresdenIdentity.SendAsync(CreateConditional(name, "dresden"));
 
         rotation.StatusCode.ShouldBe(
             HttpStatusCode.OK,
-            $"a dresden operator rotating its own integration must succeed; got "
+            $"a dresden admin rotating its own integration must succeed; got "
             + $"{(int)rotation.StatusCode} {await rotation.Content.ReadAsStringAsync()}");
 
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);

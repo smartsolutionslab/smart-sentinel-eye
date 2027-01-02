@@ -19,25 +19,25 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 [Collection(AspireCollection.Name)]
 public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
 {
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
 
     [Fact]
-    public async Task An_integration_is_registered_into_the_registering_operators_fab()
+    public async Task An_integration_is_registered_into_the_registering_admins_fab()
     {
         var name = UniqueName("dresden-owned");
 
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         var created = await dresden.PostAsJsonAsync(
             "/webhook-integrations",
             new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
-        // Read back through the multi-fab operator, who can see both plants and
+        // Read back through the multi-fab admin, who can see both plants and
         // so can tell dresden from the munich default everything else falls to.
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         var listed = await ListAsync(multi);
 
         listed.EnumerateArray()
@@ -47,9 +47,9 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task A_multi_fab_operator_naming_no_fab_is_refused()
+    public async Task A_multi_fab_admin_naming_no_fab_is_refused()
     {
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
 
         var refused = await multi.PostAsJsonAsync(
             "/webhook-integrations",
@@ -63,7 +63,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task Registering_into_a_fab_the_caller_does_not_hold_is_refused()
     {
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var refused = await dresden.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
@@ -75,17 +75,17 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task A_dresden_operator_does_not_see_a_munich_integration()
+    public async Task A_dresden_admin_does_not_see_a_munich_integration()
     {
         var name = UniqueName("munich-owned");
 
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         (await multi.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
             new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         var listed = await ListAsync(dresden);
 
         listed.EnumerateArray()
@@ -103,7 +103,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
     {
         var name = UniqueName("munich-revoke");
 
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         (await multi.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
             new RegisterWebhookIntegrationBodyBuilder().WithName(name).WithDefaultKind("WebhookAlarm").Build()))
@@ -114,7 +114,7 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
             .Single(row => row.GetProperty("name").GetString() == name)
             .GetProperty("version").GetInt32();
 
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         var hidden = await RevokeAsync(dresden, name, version);
         var absent = await RevokeAsync(dresden, UniqueName("never"), version);
 
@@ -148,8 +148,8 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
 
     private static string PasswordFor(string username) => username switch
     {
-        DresdenOperator => DresdenOperatorPassword,
-        MultiFabOperator => MultiFabOperatorPassword,
+        DresdenAdmin => DresdenAdminPassword,
+        MultiFabAdmin => MultiFabAdminPassword,
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };
 

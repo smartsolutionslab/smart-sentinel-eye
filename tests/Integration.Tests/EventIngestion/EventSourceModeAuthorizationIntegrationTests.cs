@@ -115,7 +115,7 @@ public class EventSourceModeAuthorizationIntegrationTests(AspireFixture aspire)
 
     private async Task<HttpClient> EventSourceClientAsync(string clientId)
     {
-        var jwt = await aspire.GetAccessTokenForClientAsync(clientId, DresdenOperator, DresdenOperatorPassword, "openid");
+        var jwt = await aspire.GetAccessTokenForClientAsync(clientId, DresdenAdmin, DresdenAdminPassword, "openid");
 
         var client = aspire.CreateServiceClient(ResourceName);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);

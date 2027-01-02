@@ -49,8 +49,8 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
         var shared = $"shared-{Guid.NewGuid():N}";
         var dresdenKind = UniqueKind();
         var multiKind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
-        using var multi = await ClientFor(MultiFabOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
+        using var multi = await ClientFor(MultiFabAdmin);
 
         var first = await RegisterWithKeyAsync(dresden, dresdenKind, shared);
         first.StatusCode.ShouldBe(HttpStatusCode.Created, await Diagnose(first));
@@ -93,7 +93,7 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
         var key = $"reused-{Guid.NewGuid():N}";
         var firstKind = UniqueKind();
         var secondKind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var first = await RegisterWithKeyAsync(dresden, firstKind, key);
         first.StatusCode.ShouldBe(HttpStatusCode.Created, await Diagnose(first));
@@ -122,7 +122,7 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
     {
         var key = $"resolved-fab-{Guid.NewGuid():N}";
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var first = await RegisterWithKeyAsync(dresden, kind, key);
         first.StatusCode.ShouldBe(HttpStatusCode.Created, await Diagnose(first));
@@ -149,7 +149,7 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
     public async Task A_malformed_key_is_refused_rather_than_ignored()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var refused = await RegisterWithKeyAsync(dresden, kind, "has a space");
 
@@ -174,7 +174,7 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_key_one_character_past_the_length_boundary_is_refused()
     {
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var refused = await RegisterWithKeyAsync(dresden, UniqueKind(), new string('k', 129));
 
@@ -190,7 +190,7 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_key_of_exactly_the_maximum_length_is_accepted()
     {
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var accepted = await RegisterWithKeyAsync(
             dresden, UniqueKind(), $"{Guid.NewGuid():N}".PadRight(128, 'k'));
@@ -212,7 +212,7 @@ public class EventTypeRegistryIdempotencyIntegrationTests(AspireFixture aspire)
         var key = $"released-{Guid.NewGuid():N}";
         var taken = UniqueKind();
         var fresh = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, taken)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var duplicate = await RegisterWithKeyAsync(dresden, taken, key);

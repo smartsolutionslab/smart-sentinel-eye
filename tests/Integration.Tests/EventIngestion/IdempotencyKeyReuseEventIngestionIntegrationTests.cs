@@ -45,7 +45,7 @@ public class IdempotencyKeyReuseEventIngestionIntegrationTests(AspireFixture asp
     public async Task A_key_reused_to_declare_a_different_source_is_refused()
     {
         var key = $"key-{Guid.CreateVersion7():N}";
-        using var berlin = await ClientFor(BerlinOperator);
+        using var berlin = await ClientFor(BerlinAdmin);
 
         try
         {
