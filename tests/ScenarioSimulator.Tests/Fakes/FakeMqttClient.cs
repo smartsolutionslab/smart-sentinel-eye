@@ -121,6 +121,9 @@ internal sealed class FakeMqttClient : IMqttClient
     /// </summary>
     public bool DropEveryConnectionImmediately { get; set; }
 
+    /// <summary>What <see cref="HoldEveryConnectionFor"/> is measured on.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// Makes every connection last <paramref name="duration"/> and then drop —
     /// a peer that keeps taking the session back at roughly its own reconnect
@@ -362,7 +365,7 @@ internal sealed class FakeMqttClient : IMqttClient
 
     private async Task HoldThenDropAsync(TimeSpan hold)
     {
-        await Task.Delay(hold);
+        await Task.Delay(hold, Time);
         await DropAsync();
     }
 }

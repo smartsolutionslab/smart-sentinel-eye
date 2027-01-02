@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -51,6 +50,10 @@ public class MqttPublisherBackoffTests
 
     private static readonly TimeSpan FlapWindow = TimeSpan.FromSeconds(3);
 
+    private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(10);
+
+    private readonly ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+
     /// <summary>
     /// A hold that clears <see cref="PublisherUnderTest.Patient"/>'s 100 ms
     /// floor and nothing more — the margin is the whole point. Anywhere above
@@ -71,31 +74,22 @@ public class MqttPublisherBackoffTests
     /// </summary>
     private static readonly TimeSpan HeldConnectionDuration = TimeSpan.FromMilliseconds(900);
 
-    /// <summary>
-    /// How long to wait for the reconnect that follows a held connection. Above
-    /// it sits nothing the correct loop produces; below it sits nothing the
-    /// broken loop produces — with the backoff inherited, the next attempt is
-    /// <c>Patient()</c>'s <c>100 x 2^2</c> capped at 400 ms, jittered
-    /// [0.8, 1.2] = 320-480 ms. 150 ms sits clear of both.
-    /// </summary>
-    private static readonly TimeSpan PromptReconnectWindow = TimeSpan.FromMilliseconds(150);
-
     [Fact]
     public async Task A_connection_that_dies_on_arrival_is_retried_with_a_delay_rather_than_a_spin()
     {
-        await using var publisher = PublisherUnderTest.Create(PublisherUnderTest.Patient());
+        await using var publisher = PublisherUnderTest.Create(PublisherUnderTest.Patient(), time);
         publisher.Client.DropEveryConnectionImmediately = true;
 
         await publisher.Publisher.StartAsync(CancellationToken.None);
 
-        var spun = await PublisherUnderTest.WaitUntilAsync(
-            () => publisher.Client.ConnectAttempts >= SpinCeiling, SpinWindow);
+        await time.AdvanceInStepsAsync(SpinWindow, Step, () => publisher.Client.ConnectAttempts >= SpinCeiling);
 
         Console.WriteLine(
             $"[dies-on-arrival] {publisher.Client.ConnectAttempts} attempts inside a "
             + $"{SpinWindow.TotalSeconds:F0}s window");
 
-        spun.ShouldBeFalse(
+        publisher.Client.ConnectAttempts.ShouldBeLessThan(
+            SpinCeiling,
             $"the loop reached {publisher.Client.ConnectAttempts} attempts inside a "
             + $"{SpinWindow.TotalSeconds:F0}s window against a 100 ms backoff, which allows about five. "
             + "Resetting the backoff on a connection that has not lasted a single instant means a "
@@ -118,19 +112,19 @@ public class MqttPublisherBackoffTests
     /// (only ~3 connects in 3 s, well under the 16 ceiling). The direct detector
     /// for a bypass of the injected parameter is
     /// <see cref="A_reconnect_after_a_held_connection_does_not_inherit_the_previous_backoff"/>
-    /// (CF5): under default backoff the yardstick balloons to 3.2-4.8 s, so the
-    /// 150 ms reconnect window fails.
+    /// (CF5): under default backoff the refusals alone outlast the time that test
+    /// lets pass, so it never connects.
     /// </para>
     /// </summary>
     [Fact]
     public async Task A_connection_held_just_past_the_floor_still_backs_off()
     {
-        await using var publisher = PublisherUnderTest.Create(PublisherUnderTest.Patient());
+        await using var publisher = PublisherUnderTest.Create(PublisherUnderTest.Patient(), time);
         publisher.Client.HoldEveryConnectionFor(JustPastTheFloor);
 
         await publisher.Publisher.StartAsync(CancellationToken.None);
 
-        await Task.Delay(FlapWindow);
+        await time.AdvanceInStepsAsync(FlapWindow, Step, () => publisher.Client.ConnectAttempts >= FlapCeiling);
 
         Console.WriteLine(
             $"[held-just-past-the-floor] {publisher.Client.ConnectAttempts} attempts inside a "
@@ -149,35 +143,29 @@ public class MqttPublisherBackoffTests
     [Fact]
     public async Task A_reconnect_after_a_held_connection_does_not_inherit_the_previous_backoff()
     {
-        await using var publisher = PublisherUnderTest.Create(PublisherUnderTest.Patient());
+        await using var publisher = PublisherUnderTest.Create(PublisherUnderTest.Patient(), time);
         publisher.Client.RefuseNextConnects(2);
 
         await publisher.Publisher.StartAsync(CancellationToken.None);
 
-        (await PublisherUnderTest.WaitUntilAsync(() => publisher.Client.IsConnected)).ShouldBeTrue(
-            "the loop never connected");
+        await time.AdvanceInStepsAsync(SpinWindow, Step, () => publisher.HasConnected);
+        publisher.HasConnected.ShouldBeTrue("the loop never connected");
 
         var before = publisher.Client.ConnectAttempts;
 
         // Hold the connection well past ResetIfHeld's own yardstick (twice the
         // 160-240 ms this attempt served, so at most 480 ms) before dropping it
         // — a connection that held, not merely arrived.
-        await Task.Delay(HeldConnectionDuration);
+        time.Advance(HeldConnectionDuration);
         await publisher.Client.DropAsync();
 
-        var stopwatch = Stopwatch.StartNew();
-        var reconnected = await PublisherUnderTest.WaitUntilAsync(
-            () => publisher.Client.ConnectAttempts > before, PromptReconnectWindow);
-        var elapsedMs = stopwatch.ElapsedMilliseconds;
+        // Time stands still from here, so only a loop that waits for nothing can reconnect.
+        await PublisherUnderTest.WaitUntilAsync(
+            () => publisher.Client.ConnectAttempts > before || time.PendingTimerCount > 0);
 
-        Console.WriteLine(
-            $"[reconnect-after-held] reconnect observed at {elapsedMs} ms against a "
-            + $"{PromptReconnectWindow.TotalMilliseconds:F0} ms window, after a "
-            + $"{HeldConnectionDuration.TotalMilliseconds:F0} ms hold");
-
-        reconnected.ShouldBeTrue(
-            $"the reconnect took {elapsedMs} ms against a {PromptReconnectWindow.TotalMilliseconds:F0} ms "
-            + "window — still waiting out the backoff the outage had grown. A delay is for repeated "
+        publisher.Client.ConnectAttempts.ShouldBeGreaterThan(
+            before,
+            "the loop is waiting out the backoff the outage had grown. A delay is for repeated "
             + "failures, not for the first attempt after a connection that held.");
     }
 
@@ -205,7 +193,8 @@ public class MqttPublisherBackoffTests
                 tokens,
                 logger,
                 client,
-                backoff);
+                backoff,
+                client.Time);
         }
 
         public FakeMqttClient Client { get; }
@@ -213,6 +202,10 @@ public class MqttPublisherBackoffTests
         public RecordingLogger<MqttPublisher> Logger { get; }
 
         public MqttPublisher Publisher { get; }
+
+        /// <summary>Logged once the loop has noted when the connection began, so holding it is measured from there.</summary>
+        public bool HasConnected =>
+            Logger.Entries.Any(entry => entry.Message.Contains("publisher connected", StringComparison.Ordinal));
 
         /// <summary>
         /// Slow enough that a delay is distinguishable from none, and small
@@ -223,9 +216,9 @@ public class MqttPublisherBackoffTests
         public static MqttBackoff Patient() =>
             new(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(400));
 
-        public static PublisherUnderTest Create(MqttBackoff backoff)
+        public static PublisherUnderTest Create(MqttBackoff backoff, TimeProvider timeProvider)
         {
-            FakeMqttClient client = new();
+            FakeMqttClient client = new() { Time = timeProvider };
             KeycloakTokenProvider tokens = new(
                 new FakeHttpClientFactory(new HttpClient(new StubKeycloak())),
                 Options.Create(new SimulatorOptions { KeycloakUrl = "https://keycloak.test" }),
@@ -241,9 +234,9 @@ public class MqttPublisherBackoffTests
             tokens.Dispose();
         }
 
-        public static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan? within = null)
+        public static async Task<bool> WaitUntilAsync(Func<bool> condition)
         {
-            var deadline = DateTimeOffset.UtcNow + (within ?? TimeSpan.FromSeconds(10));
+            var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(10);
             while (DateTimeOffset.UtcNow < deadline)
             {
                 if (condition())

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -48,11 +47,19 @@ public class MqttConnectionLoopTests
 
     /// <summary>
     /// Long enough for a failed-connect cycle to repeat several times against a
-    /// 100 ms/400 ms backoff, and short enough to keep the suite quick.
+    /// 100 ms/400 ms backoff.
     /// </summary>
     private static readonly TimeSpan StaleWindow = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// How long a loop that took a stale disconnect for a drop gets to show it, in
+    /// real time. A correct loop does nothing here, so this cannot fail it.
+    /// </summary>
+    private static readonly TimeSpan WakeWindow = TimeSpan.FromMilliseconds(200);
+
     private static readonly TimeSpan FlapWindow = TimeSpan.FromSeconds(3);
+
+    private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(10);
 
     /// <summary>
     /// A hold that clears <see cref="LoopUnderTest.Patient"/>'s 100 ms floor and
@@ -77,19 +84,6 @@ public class MqttConnectionLoopTests
     /// failure mode this file's remarks name throughout.
     /// </summary>
     private static readonly TimeSpan HeldConnectionDuration = TimeSpan.FromMilliseconds(900);
-
-    /// <summary>
-    /// How long to wait for the reconnect that follows a held connection.
-    /// Above it sits nothing the correct loop produces — the reset path is
-    /// bounded by a <c>TaskCompletionSource</c> continuation and this fake's own
-    /// 5 ms poll grain. Below it sits nothing the broken loop produces — with
-    /// the backoff inherited, the next attempt is <c>Patient()</c>'s
-    /// <c>100 x 2^2</c> capped at 400 ms, jittered [0.8, 1.2] = 320-480 ms. 150
-    /// ms sits roughly 3x above the poll grain and 2.1x below the inherited
-    /// floor: clear of both populations, which is the property this file's
-    /// windows are built to have.
-    /// </summary>
-    private static readonly TimeSpan PromptReconnectWindow = TimeSpan.FromMilliseconds(150);
 
     [Fact]
     public async Task The_loop_reconnects_after_the_connection_drops()
@@ -220,40 +214,33 @@ public class MqttConnectionLoopTests
     /// window whether or not the reset ran. Nothing the loop could do failed
     /// that assertion. Here the connection is held for
     /// <see cref="HeldConnectionDuration"/> — well past <c>ResetIfHeld</c>'s own
-    /// yardstick — so a reset is the behaviour actually under test, checked
-    /// against a window narrow enough that only the reset path can meet it.
+    /// yardstick — so a reset is the behaviour actually under test, and time then
+    /// stands still, so only a loop that waits for nothing can reconnect.
     /// </para>
     /// </summary>
     [Fact]
     public async Task A_reconnect_after_a_success_does_not_inherit_the_previous_backoff()
     {
-        using var loop = LoopUnderTest.Start(
-            client => client.RefuseNextConnects(2), LoopUnderTest.Patient());
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using var loop = LoopUnderTest.StartOn(time, client => client.RefuseNextConnects(2));
 
-        (await LoopUnderTest.WaitUntilAsync(() => loop.Client.IsConnected)).ShouldBeTrue(
-            "the loop never connected");
+        await time.AdvanceInStepsAsync(SpinWindow, Step, () => loop.IsListening);
+        loop.IsListening.ShouldBeTrue("the loop never connected");
 
         var before = loop.Client.ConnectAttempts;
 
         // Hold the connection well past ResetIfHeld's own yardstick (twice the
         // 160-240 ms this attempt served, so at most 480 ms) before dropping
         // it — a connection that held, not merely arrived.
-        await Task.Delay(HeldConnectionDuration);
+        time.Advance(HeldConnectionDuration);
         await loop.Client.DropAsync();
 
-        var stopwatch = Stopwatch.StartNew();
-        var reconnected = await LoopUnderTest.WaitUntilAsync(
-            () => loop.Client.ConnectAttempts > before, PromptReconnectWindow);
-        var elapsedMs = stopwatch.ElapsedMilliseconds;
+        await LoopUnderTest.WaitUntilAsync(
+            () => loop.Client.ConnectAttempts > before || time.PendingTimerCount > 0);
 
-        Console.WriteLine(
-            $"[row 4] reconnect observed at {elapsedMs} ms against a "
-            + $"{PromptReconnectWindow.TotalMilliseconds:F0} ms window, after a "
-            + $"{HeldConnectionDuration.TotalMilliseconds:F0} ms hold");
-
-        reconnected.ShouldBeTrue(
-            $"the reconnect took {elapsedMs} ms against a {PromptReconnectWindow.TotalMilliseconds:F0} ms "
-            + "window — still waiting out the backoff the outage had grown. A delay is for repeated "
+        loop.Client.ConnectAttempts.ShouldBeGreaterThan(
+            before,
+            "the loop is waiting out the backoff the outage had grown. A delay is for repeated "
             + "failures, not for the first attempt after a connection that held.");
     }
 
@@ -302,13 +289,13 @@ public class MqttConnectionLoopTests
     [Fact]
     public async Task A_broker_that_refuses_every_connect_is_retried_with_a_delay_rather_than_a_spin()
     {
-        using var loop = LoopUnderTest.Start(
-            client => client.RefuseEveryConnect(), LoopUnderTest.Patient());
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using var loop = LoopUnderTest.StartOn(time, client => client.RefuseEveryConnect());
 
-        var spun = await LoopUnderTest.WaitUntilAsync(
-            () => loop.Client.ConnectAttempts >= SpinCeiling, SpinWindow);
+        await time.AdvanceInStepsAsync(SpinWindow, Step, () => loop.Client.ConnectAttempts >= SpinCeiling);
 
-        spun.ShouldBeFalse(
+        loop.Client.ConnectAttempts.ShouldBeLessThan(
+            SpinCeiling,
             $"the loop reached {loop.Client.ConnectAttempts} attempts inside a {SpinWindow.TotalSeconds:F0}s window "
             + "against a 100 ms backoff, which allows about five. A refusal that resets the backoff "
             + "leaves nothing to wait for, so a permanent refusal becomes a hot loop against the "
@@ -335,13 +322,13 @@ public class MqttConnectionLoopTests
     [Fact]
     public async Task A_connection_that_dies_on_arrival_is_retried_with_a_delay_rather_than_a_spin()
     {
-        using var loop = LoopUnderTest.Start(
-            client => client.DropEveryConnectionImmediately = true, LoopUnderTest.Patient());
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using var loop = LoopUnderTest.StartOn(time, client => client.DropEveryConnectionImmediately = true);
 
-        var spun = await LoopUnderTest.WaitUntilAsync(
-            () => loop.Client.ConnectAttempts >= SpinCeiling, SpinWindow);
+        await time.AdvanceInStepsAsync(SpinWindow, Step, () => loop.Client.ConnectAttempts >= SpinCeiling);
 
-        spun.ShouldBeFalse(
+        loop.Client.ConnectAttempts.ShouldBeLessThan(
+            SpinCeiling,
             $"the loop reached {loop.Client.ConnectAttempts} attempts inside a {SpinWindow.TotalSeconds:F0}s window "
             + "against a 100 ms backoff, which allows about five. Resetting the backoff on a "
             + "connection that has not lasted a single instant means a takeover loop reconnects "
@@ -380,7 +367,8 @@ public class MqttConnectionLoopTests
     [Fact]
     public async Task A_stale_disconnect_does_not_start_a_failed_connect_cycle_against_a_live_connection()
     {
-        using var loop = LoopUnderTest.Start(_ => { }, LoopUnderTest.Patient());
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using var loop = LoopUnderTest.StartOn(time, _ => { });
 
         (await LoopUnderTest.WaitUntilAsync(
             () => loop.Client.IsConnected && loop.Client.SubscribedTopics.Count == 1)).ShouldBeTrue(
@@ -391,7 +379,8 @@ public class MqttConnectionLoopTests
         // The whole window is observed rather than exited at the threshold: what
         // is in doubt is the rate, and a count that stopped at the bound it was
         // compared against would report the bound rather than the cycle.
-        await Task.Delay(StaleWindow);
+        await LoopUnderTest.WaitUntilAsync(() => loop.Listening.Contains(false), WakeWindow);
+        await time.AdvanceInStepsAsync(StaleWindow, Step, () => loop.IsListening);
 
         loop.FailedConnects.ShouldBeLessThanOrEqualTo(
             1,
@@ -434,8 +423,8 @@ public class MqttConnectionLoopTests
     [Fact]
     public async Task A_stale_disconnect_landing_mid_connect_does_not_end_the_connection_it_landed_in()
     {
-        using var loop = LoopUnderTest.Start(
-            client => client.RaiseStaleDisconnectDuringNextConnect(), LoopUnderTest.Patient());
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using var loop = LoopUnderTest.StartOn(time, client => client.RaiseStaleDisconnectDuringNextConnect());
 
         (await LoopUnderTest.WaitUntilAsync(
             () => loop.Client.IsConnected && loop.Client.SubscribedTopics.Count == 1)).ShouldBeTrue(
@@ -443,7 +432,8 @@ public class MqttConnectionLoopTests
 
         // The whole window is observed rather than exited at the threshold, for
         // the reason the case above gives: what is in doubt is the rate.
-        await Task.Delay(StaleWindow);
+        await LoopUnderTest.WaitUntilAsync(() => loop.Listening.Contains(false), WakeWindow);
+        await time.AdvanceInStepsAsync(StaleWindow, Step, () => loop.IsListening);
 
         loop.FailedConnects.ShouldBe(
             0,
@@ -490,10 +480,10 @@ public class MqttConnectionLoopTests
     [Fact]
     public async Task A_connection_held_just_past_the_floor_still_backs_off()
     {
-        using var loop = LoopUnderTest.Start(
-            client => client.HoldEveryConnectionFor(JustPastTheFloor), LoopUnderTest.Patient());
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using var loop = LoopUnderTest.StartOn(time, client => client.HoldEveryConnectionFor(JustPastTheFloor));
 
-        await Task.Delay(FlapWindow);
+        await time.AdvanceInStepsAsync(FlapWindow, Step, () => loop.Client.ConnectAttempts >= FlapCeiling);
 
         loop.Client.ConnectAttempts.ShouldBeLessThan(
             FlapCeiling,
@@ -517,7 +507,7 @@ public class MqttConnectionLoopTests
             this.tokens = tokens;
 
             running = new MqttConnectionLoop(
-                    connection, backoff, TimeProvider.System, OptionsValue(), Listening.Enqueue, Logger)
+                    connection, backoff, client.Time, OptionsValue(), Listening.Enqueue, Logger)
                 .RunAsync(cancellation.Token);
         }
 
@@ -526,6 +516,8 @@ public class MqttConnectionLoopTests
         public RecordingLogger Logger { get; } = new();
 
         public ConcurrentQueue<bool> Listening { get; } = [];
+
+        public bool IsListening => Listening.LastOrDefault();
 
         /// <summary>
         /// How many times the loop has said it could not connect. Counted from
@@ -556,9 +548,17 @@ public class MqttConnectionLoopTests
         public static LoopUnderTest Start(int refuseFirstConnects = 0) =>
             Start(client => client.RefuseNextConnects(refuseFirstConnects));
 
-        public static LoopUnderTest Start(Action<FakeMqttClient> arrange, MqttBackoff? backoff = null)
+        public static LoopUnderTest Start(Action<FakeMqttClient> arrange) =>
+            Start(arrange, Brisk(), TimeProvider.System);
+
+        /// <summary>A patient loop whose waits and holds pass only as the test advances <paramref name="time"/>.</summary>
+        public static LoopUnderTest StartOn(ManualTimeProvider time, Action<FakeMqttClient> arrange) =>
+            Start(arrange, Patient(), time);
+
+        private static LoopUnderTest Start(
+            Action<FakeMqttClient> arrange, MqttBackoff backoff, TimeProvider timeProvider)
         {
-            FakeMqttClient client = new();
+            FakeMqttClient client = new() { Time = timeProvider };
             arrange(client);
 
             var options = Options.Create(OptionsValue());
@@ -576,7 +576,7 @@ public class MqttConnectionLoopTests
                 .Build();
 
             return new LoopUnderTest(
-                client, tokens, new MqttConnection(client, clientOptions, token, tokens), backoff ?? Brisk());
+                client, tokens, new MqttConnection(client, clientOptions, token, tokens), backoff);
         }
 
         public static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan? within = null)

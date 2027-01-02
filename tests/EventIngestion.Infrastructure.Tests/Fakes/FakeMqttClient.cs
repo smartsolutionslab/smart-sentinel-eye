@@ -68,6 +68,9 @@ internal sealed class FakeMqttClient : IMqttClient
     /// </summary>
     public bool DropEveryConnectionImmediately { get; set; }
 
+    /// <summary>What <see cref="HoldEveryConnectionFor"/> is measured on.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// CONNECTs the broker answered, refusals included. Its own counter rather
     /// than <c>PresentedCredentials.Count</c>: incremented after the credential
@@ -332,7 +335,7 @@ internal sealed class FakeMqttClient : IMqttClient
 
     private async Task HoldThenDropAsync(TimeSpan hold)
     {
-        await Task.Delay(hold);
+        await Task.Delay(hold, Time);
         await DropAsync();
     }
 }
