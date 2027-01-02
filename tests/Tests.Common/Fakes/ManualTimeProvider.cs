@@ -6,6 +6,8 @@ namespace SmartSentinelEye.Tests.Common.Fakes;
 /// </summary>
 public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
 {
+    private static readonly TimeSpan StepDeadline = TimeSpan.FromSeconds(10);
+
     private readonly Lock gate = new();
     private readonly List<ScheduledTimer> timers = [];
     private DateTimeOffset now = start;
@@ -20,6 +22,11 @@ public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
             return now;
         }
     }
+
+    // Elapsed times move with the clock, not with the machine's stopwatch.
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp() => GetUtcNow().UtcTicks;
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
@@ -121,6 +128,34 @@ public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
             }
 
             due.InvokeCallback();
+        }
+    }
+
+    /// <summary>
+    /// Advances in steps, each one only once the code under test waits on a timer again, so that what it does in
+    /// between takes no time. Ends early when <paramref name="done"/> holds.
+    /// </summary>
+    public async Task AdvanceInStepsAsync(TimeSpan total, TimeSpan step, Func<bool> done)
+    {
+        for (var passed = TimeSpan.Zero; passed < total; passed += step)
+        {
+            var deadline = DateTimeOffset.UtcNow + StepDeadline;
+            while (!done() && PendingTimerCount == 0)
+            {
+                if (DateTimeOffset.UtcNow >= deadline)
+                {
+                    throw new TimeoutException("Nothing waits on a timer, so there is no time to advance.");
+                }
+
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+
+            if (done())
+            {
+                return;
+            }
+
+            Advance(step);
         }
     }
 

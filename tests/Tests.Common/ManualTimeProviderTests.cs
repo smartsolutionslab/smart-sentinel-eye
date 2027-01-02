@@ -85,6 +85,50 @@ public class ManualTimeProviderTests
         (await time.WaitForPendingTimersAsync(1, TimeSpan.FromMilliseconds(20))).ShouldBeFalse();
     }
 
+    [Fact]
+    public void Elapsed_time_is_the_time_that_was_advanced()
+    {
+        var started = time.GetTimestamp();
+
+        time.Advance(TimeSpan.FromMilliseconds(1500));
+
+        time.GetElapsedTime(started).ShouldBe(TimeSpan.FromMilliseconds(1500));
+    }
+
+    [Fact]
+    public async Task Advancing_in_steps_lets_a_loop_take_every_one_of_its_waits()
+    {
+        using CancellationTokenSource stop = new();
+        List<DateTimeOffset> woke = [];
+        var loop = WakeEverySecondAsync(woke, stop.Token);
+
+        await time.AdvanceInStepsAsync(TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(500), () => false);
+        (await time.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(10))).ShouldBeTrue();
+        await stop.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => loop);
+
+        woke.ShouldBe([Start.AddSeconds(1), Start.AddSeconds(2), Start.AddSeconds(3)]);
+    }
+
+    [Fact]
+    public async Task Advancing_in_steps_ends_as_soon_as_it_is_done()
+    {
+        using var timer = Register("tick", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+        await time.AdvanceInStepsAsync(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(1), () => fired.Count == 2);
+
+        time.GetUtcNow().ShouldBe(Start.AddSeconds(2));
+    }
+
+    private async Task WakeEverySecondAsync(List<DateTimeOffset> woke, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), time, cancellationToken);
+            woke.Add(time.GetUtcNow());
+        }
+    }
+
     private ITimer Register(string name, TimeSpan dueTime, TimeSpan period) =>
         time.CreateTimer(_ => fired.Add(name), null, dueTime, period);
 }
