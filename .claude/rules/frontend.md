@@ -18,6 +18,11 @@ paths:
 - **A composite in `apps/shared` does not assume a Redux store** (ADR-0169).
 - **UI**: Radix primitives, Tailwind with design tokens, React Hook Form + Zod (ADR-0077,
   ADR-0078, ADR-0079). Async outcomes stay inline, no toasts (ADR-0166).
+- **An `if` reads like a sentence**: at most one `&&` or `||`, or one call or `const` with a
+  telling name: `if (isInsideGrid(tile))`. A function in the module when several places ask, a
+  local one when one does. The name states the fact (`isStale`, `canPublish`), not the check, and is
+  not negated. *Advisory*; lines that broke it on 2027-01-02: 39, without conditions that wrap:
+  `grep -rnE '\bif \(.*(&&|\|\|).*(&&|\|\|)' --include=*.ts --include=*.tsx apps | grep -vE 'node_modules|/dist/' | wc -l`
 - **Relative imports carry no extension; exports are named** (ADR-0193).
 - **Tests wait for a condition, never for a count** (ADR-0150). Find elements by role. e2e reuses
   the helpers in `e2e/support`, which are plain functions per surface (ADR-0162).

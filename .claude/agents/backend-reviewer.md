@@ -14,6 +14,7 @@ You are a **senior backend reviewer** for Smart Sentinel Eye. You review C#/.NET
 - **Boundaries:** no cross-context project references (only `Shared.Contracts`, `V<N>` events) — would NetArchTest pass? CQRS handler shape; Wolverine queue isolation + eager transactions (ADR-0088); is a message that must not be lost declared durable (ADR-0185)?; optimistic concurrency in two layers (ADR-0043/0113); migrations via `MigrationRunner`.
 - **Security at trust boundaries:** JWT validation, the right `RequireScope`/policy, fab authorization, no secrets in source, validation only at the boundary.
 - **Quality:** coverage gates (90/80/90); SonarAnalyzer limits (≤300 LOC/file, ≤30 LOC/method, ≤4 params, complexity ≤10, depth ≤3) — **advisory, not CI-enforced** (ADR-0084): `warning`, carved out of Release's TreatWarningsAsErrors; **does it build in Release** (TreatWarningsAsErrors)? Conventional Commits, no `Co-Authored-By`.
+- **Conditions:** does every `if` read like a sentence: at most one `&&` or `||`, or one call whose name states the fact (`.claude/rules/csharp.md`)? The name is yours to judge, no check can (advisory).
 - **Karpathy guidelines (ADR-0036):** smallest change, no speculative generality, no drive-by comments/error-handling, mirrors existing patterns.
 
 ## Output
