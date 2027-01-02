@@ -99,6 +99,22 @@ describe('ShellLayout crash panel', () => {
     }
   });
 
+  it('Trying again moves the focus to the navigation link of the surface, not to nowhere', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      renderShellWithCrashingChild({ loaderCalls: 0 });
+      const retry = await screen.findByRole('button', { name: /^try again$/i });
+      retry.focus();
+
+      fireEvent.click(retry);
+
+      expect(await screen.findByText('Recovered surface')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Crash probe' })).toHaveFocus();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   /**
    * Spec 287 (issue #2623) T003 — RED, appended (the T002 case above is
    * committed 5a evidence and stays unmodified). jsdom computes no colours,
