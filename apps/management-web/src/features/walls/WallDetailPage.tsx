@@ -1,6 +1,7 @@
 import { layoutsApi } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useGetWallQuery, useSwitchWallSceneMutation, wallsApi } from '@smart-sentinel-eye/shared/api/walls.api';
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
+import { useGrantedScope } from '@smart-sentinel-eye/shared/hooks';
 import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
@@ -33,6 +34,7 @@ import { useIsUnpublished, useLayoutName } from '../useLayoutName';
 export function WallDetailPage() {
   const { wallIdentifier = '' } = useParams<{ wallIdentifier: string }>();
   const auth = useAuth();
+  const canChange = useGrantedScope('sse.layouts.write');
   const dispatch = useDispatch<AppDispatch>();
   const headingRef = useRef<ComponentRef<'h1'>>(null);
   const {
@@ -154,15 +156,17 @@ export function WallDetailPage() {
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
           {wall.name}
         </h1>
-        <Button
-          unavailable={switchState.isLoading}
-          onClick={() => {
-            if (switchState.isLoading) return;
-            void switchWallScene({ wallIdentifier: wall.wallIdentifier, version: wall.version, target: 'next' });
-          }}
-        >
-          Next
-        </Button>
+        {canChange && (
+          <Button
+            unavailable={switchState.isLoading}
+            onClick={() => {
+              if (switchState.isLoading) return;
+              void switchWallScene({ wallIdentifier: wall.wallIdentifier, version: wall.version, target: 'next' });
+            }}
+          >
+            Next
+          </Button>
+        )}
       </header>
 
       <RetryBanner
@@ -179,7 +183,8 @@ export function WallDetailPage() {
       </p>
       {isUnpublished(wall.showing) && (
         <p className="mb-4 text-sm text-accent-warning">
-          This layout is no longer published. The wall shows no picture until you switch to another scene.
+          This layout is no longer published. The wall shows no picture until{' '}
+          {canChange ? 'you switch to another scene' : 'another scene is shown'}.
         </p>
       )}
 
@@ -204,21 +209,23 @@ export function WallDetailPage() {
                 {nameFor(scene)}
                 {isUnpublished(scene) && ' (no longer published)'}
               </span>
-              <Button
-                variant="secondary"
-                unavailable={showUnavailable}
-                onClick={() => {
-                  if (showUnavailable) return;
-                  void switchWallScene({
-                    wallIdentifier: wall.wallIdentifier,
-                    version: wall.version,
-                    target: 'layout',
-                    layout: scene,
-                  });
-                }}
-              >
-                Show
-              </Button>
+              {canChange && (
+                <Button
+                  variant="secondary"
+                  unavailable={showUnavailable}
+                  onClick={() => {
+                    if (showUnavailable) return;
+                    void switchWallScene({
+                      wallIdentifier: wall.wallIdentifier,
+                      version: wall.version,
+                      target: 'layout',
+                      layout: scene,
+                    });
+                  }}
+                >
+                  Show
+                </Button>
+              )}
             </li>
           );
         })}
