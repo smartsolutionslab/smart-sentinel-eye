@@ -1,6 +1,6 @@
 # Plan 543: A role decides what an account may do
 
-**Spec**: [spec.md](spec.md) · **Issue**: #2487 · **ADR**: 0217, 0134, 0168, 0181 · **Phase**: 2 · **Status**: draft
+**Spec**: [spec.md](spec.md) · **Issue**: #2487 · **ADR**: 0217, 0134, 0168, 0181 · **Phase**: 2 · **Status**: approved by the owner on 2027-01-02
 
 ## 1. Approach
 
@@ -91,6 +91,7 @@ but is treated the same: no other open PR may touch it during slices 2 and 3.
 |---|---|---|
 | 1 | **red** | Per page: with the read scope only, no action is there and the content is. With the write scope, the actions are there. The two overlay addresses answer "Not available". The hook: no session, no scope, scope granted, scope gone after a renewal |
 | 2 | **green** | The moved tests pass before and after the change. The seven stricter fab checks are seen green with the current accounts first |
+| 2 | **red** | Architecture: the realm has 16 human accounts, and each has the roles of FR-007 |
 | 3 | **red** | Architecture: the realm binds every scope or names it as an exception. Integration: the table of the spec, one request per row for `admin`, `operator` and a wall account, with the refusal's code. A device, a kiosk and a webhook client enrolled at run time hold their old scopes, and a webhook delivery is accepted. A new account reads only. A removed role is gone after a renewal |
 | 3 | **red** | Browser: the three accounts see the pages and actions of US4. The wall's session opens the console without a new sign-in and gets no write scope except `sse.events.write` |
 
