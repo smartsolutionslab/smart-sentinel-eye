@@ -1,16 +1,13 @@
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from 'react-oidc-context';
 import { useListHeldEventTypesQuery, HELD_EVENT_TYPES_LIMIT } from '@smart-sentinel-eye/shared/api/eventIngestion.api';
 import { usePromoteEventTypeMutation } from '@smart-sentinel-eye/shared/api/eventTypes.api';
 import { isConflict, problemCode, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
-import { grantedScopes } from '@smart-sentinel-eye/shared/navigation/grantedScopes';
+import { useGrantedScope } from '@smart-sentinel-eye/shared/hooks';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { FaultNotice } from '@smart-sentinel-eye/shared/ui/composites/FaultNotice';
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { groupHeldEventTypes, type HeldEventTypeGroup } from './groupHeldEventTypes';
-
-const TYPES_WRITE_SCOPE = 'sse.events.types.write';
 
 function groupRowKey(group: HeldEventTypeGroup): string {
   return `${group.fab ?? ''}/${group.kind ?? ''}`;
@@ -37,7 +34,6 @@ export function HeldEventTypesPage() {
     // Devices add to this list, so an answer kept from the last visit is not good enough.
     refetchOnMountOrArgChange: true,
   });
-  const { user } = useAuth();
   const [promoteEventType, { error: promoteError }] = usePromoteEventTypeMutation();
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
 
@@ -54,9 +50,7 @@ export function HeldEventTypesPage() {
       ? problemDetail(promoteError, 'Could not promote this event type.')
       : null;
 
-  const scope = user?.scope;
-  const scopes = useMemo(() => grantedScopes({ scope }), [scope]);
-  const canPromote = scopes.has(TYPES_WRITE_SCOPE);
+  const canPromote = useGrantedScope('sse.events.types.write');
 
   const groups = useMemo(() => groupHeldEventTypes(data ?? []), [data]);
 
