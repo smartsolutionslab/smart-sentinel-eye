@@ -57,6 +57,8 @@ function toInstant(wallClock: string): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
+const SYSTEM_NAME = 'system';
+const SYSTEM_IDENTIFIER = '00000000-0000-0000-0000-000000000000';
 const IDENTIFIER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** A search by username that has no identifier to search the trail with, yet or at all. */
@@ -93,7 +95,7 @@ function isUnnamed(row: AuditRow): boolean {
 }
 
 function actorLabel(row: AuditRow, usernames: Record<string, string>): string {
-  if (row.actorIsSystem) return 'system';
+  if (row.actorIsSystem) return SYSTEM_NAME;
   return row.actorUsername ?? usernames[row.actorIdentifier] ?? row.actorIdentifier;
 }
 
@@ -175,10 +177,12 @@ export function AuditPage() {
 
   const searchFor = async (filters: FilterDraft) => {
     const turn = ++latestSearchRef.current;
-    const actor = filters.actor.trim();
+    const typed = filters.actor.trim();
+    // The name its rows show, which no account lookup knows.
+    const actor = typed.toLowerCase() === SYSTEM_NAME ? SYSTEM_IDENTIFIER : typed;
     if (actor === '' || IDENTIFIER.test(actor)) {
       setUsernameSearch(null);
-      search(toQuery(filters));
+      search(toQuery({ ...filters, actor }));
       return;
     }
 

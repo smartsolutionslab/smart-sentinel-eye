@@ -20,6 +20,15 @@ public class ActorIdentifierTests
     }
 
     [Fact]
+    public void A_filter_names_a_person_by_identifier_and_the_system_by_the_empty_one()
+    {
+        var person = Guid.CreateVersion7();
+
+        ActorIdentifier.FromFilter(person).ShouldBe(ActorIdentifier.From(person));
+        ActorIdentifier.FromFilter(Guid.Empty).ShouldBe(ActorIdentifier.System);
+    }
+
+    [Fact]
     public void System_singleton_wraps_Guid_Empty_and_reports_IsSystem()
     {
         ActorIdentifier.System.Value.ShouldBe(Guid.Empty);

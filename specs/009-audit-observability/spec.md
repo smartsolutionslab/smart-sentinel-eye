@@ -257,7 +257,9 @@ bus.
   field — opaque base64-encoded `(occurred_at, audit_id)` tuple
   so pagination is stable under concurrent inserts.
   `actorUsername` compares with the stored column, so it matches
-  nothing (FR-007a); search by `actor`.
+  nothing (FR-007a); search by `actor`. The empty identifier
+  (`NULL_GUID`) finds the rows without an actor, which the console
+  shows and searches as `system`.
 - **FR-009** `GET /audit/{resourceKind}/{resourceIdentifier}?fabId=…&since=…&until=…&pageSize=…&cursor=…`
   is the per-resource timeline. Same pagination shape.
   `resourceKind` matches the v1 vocabulary

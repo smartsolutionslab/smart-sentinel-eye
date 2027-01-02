@@ -327,7 +327,6 @@ public class AuditReadEndpointAdversarialTests
     }
 
     [Theory]
-    [InlineData("?actor=00000000-0000-0000-0000-000000000000")]
     [InlineData("?eventKind=not%20a%20kind")]
     [InlineData("?eventKind=")]
     [InlineData("?resourceIdentifier=%20")]

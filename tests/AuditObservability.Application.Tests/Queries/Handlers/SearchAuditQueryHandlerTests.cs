@@ -258,6 +258,20 @@ public class SearchAuditQueryHandlerTests
     }
 
     [Fact]
+    public async Task The_empty_actor_finds_what_nobody_did_themselves()
+    {
+        var byAPerson = new AuditEventBuilder().WithActor(Guid.CreateVersion7()).Build();
+        var bySystem = new AuditEventBuilder().WithActor(Guid.Empty, username: null).Build();
+        SearchAuditQueryHandler handler = new(new TestAuditEventQuerySource([byAPerson, bySystem]));
+
+        var result = await handler.HandleAsync(DefaultQuery() with { Actor = Guid.Empty }, default);
+
+        var row = result.Value.Rows.ShouldHaveSingleItem();
+        row.AuditIdentifier.ShouldBe(bySystem.Id.Value);
+        row.ActorIsSystem.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Filter_by_actor_username_narrows_the_result()
     {
         var admin = new AuditEventBuilder()

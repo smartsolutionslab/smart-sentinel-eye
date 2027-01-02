@@ -131,6 +131,24 @@ public class NeutralFabRetentionRowIntegrationTests(AspireFixture aspire, ITestO
             "SC-12: #2506 working as intended on the class it was written for");
     }
 
+    [Fact]
+    public async Task A_search_for_the_empty_actor_finds_the_announcement_and_nothing_a_person_did()
+    {
+        var arranged = await ArrangedAsync();
+
+        using var munich = await aspire.CreateAuthenticatedClientAsync(
+            "audit-observability", MunichAdminUsername, MunichAdminPassword);
+
+        var response = await munich.GetAsync($"/audit?actor={Guid.Empty}&pageSize=200");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+
+        var page = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var rows = page.GetProperty("rows").EnumerateArray().ToList();
+        rows.ShouldAllBe(row => row.GetProperty("actorIsSystem").GetBoolean());
+        rows.Select(row => row.GetProperty("auditIdentifier").GetGuid())
+            .ShouldContain(arranged.Announcement.GetProperty("auditIdentifier").GetGuid());
+    }
+
     /// <summary>
     /// Spec 422 (#3035) item 3. The fab-neutral disjunct of every audit read has a partial
     /// index on the hypertable. Unmeasured by owner decision: this proves the migration

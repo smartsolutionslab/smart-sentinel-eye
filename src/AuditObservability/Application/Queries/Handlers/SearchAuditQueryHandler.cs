@@ -79,7 +79,7 @@ public sealed class SearchAuditQueryHandler(IAuditEventQuerySource events)
         filtered = source;
         if (actor is { } actorValue)
         {
-            var actorId = ActorIdentifier.From(actorValue);
+            var actorId = ActorIdentifier.FromFilter(actorValue);
             filtered = filtered.Where(auditEvent => auditEvent.Actor == actorId);
         }
         if (actorUsername is not null)

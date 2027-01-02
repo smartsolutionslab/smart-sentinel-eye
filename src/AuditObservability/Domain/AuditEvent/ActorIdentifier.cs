@@ -29,5 +29,8 @@ public sealed record ActorIdentifier : IValueObject<Guid>
         return new ActorIdentifier(value);
     }
 
+    /// <summary>A search may name the system by the empty identifier its rows carry.</summary>
+    public static ActorIdentifier FromFilter(Guid value) => value == Guid.Empty ? System : From(value);
+
     public sealed override string ToString() => Value.ToString();
 }
