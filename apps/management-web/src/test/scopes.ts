@@ -22,3 +22,9 @@ export const ALL_21_SCOPES = [
   'sse.events.types.write',
   'sse.layouts.read',
 ].join(' ');
+
+/** A session that may do everything but this. */
+export const allScopesExcept = (scope: string) =>
+  ALL_21_SCOPES.split(' ')
+    .filter((held) => held !== scope)
+    .join(' ');

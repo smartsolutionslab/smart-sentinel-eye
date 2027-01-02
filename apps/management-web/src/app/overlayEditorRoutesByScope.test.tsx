@@ -1,5 +1,5 @@
 import { session } from '../test/consoleSession';
-import { ALL_21_SCOPES } from '../test/scopes';
+import { allScopesExcept } from '../test/scopes';
 import { act, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { RouterProvider } from 'react-router-dom';
@@ -34,7 +34,7 @@ function renderAt(path: string) {
 
 describe('The overlay editor addresses follow the scopes of the session', () => {
   beforeEach(() => {
-    session.scope = 'openid sse.overlays.read';
+    session.scope = allScopesExcept('sse.overlays.write');
   });
 
   afterEach(() => {
@@ -49,18 +49,18 @@ describe('The overlay editor addresses follow the scopes of the session', () => 
   });
 
   it.each(FORMS)('%s opens with the write scope', (path, form) => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.overlays.read sse.overlays.write';
     renderAt(path);
 
     expect(screen.getByRole('heading', { name: form })).toBeInTheDocument();
   });
 
   it.each(FORMS)('%s keeps an open form when a renewal takes the scope away', (path, form) => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.overlays.read sse.overlays.write';
     renderAt(path);
 
     act(() => {
-      session.scope = 'openid sse.overlays.read';
+      session.scope = allScopesExcept('sse.overlays.write');
     });
 
     expect(screen.getByRole('heading', { name: form })).toBeInTheDocument();

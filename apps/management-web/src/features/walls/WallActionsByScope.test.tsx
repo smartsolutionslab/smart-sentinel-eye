@@ -1,5 +1,5 @@
 import { session } from '../../test/consoleSession';
-import { ALL_21_SCOPES } from '../../test/scopes';
+import { allScopesExcept } from '../../test/scopes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -65,7 +65,7 @@ function renderAt(path: string) {
 
 describe('Wall actions follow the scopes of the session', () => {
   beforeEach(() => {
-    session.scope = 'openid sse.layouts.read';
+    session.scope = allScopesExcept('sse.layouts.write');
   });
 
   it('lists the walls without offering a new one', () => {
@@ -86,7 +86,7 @@ describe('Wall actions follow the scopes of the session', () => {
   });
 
   it('offers them with the write scope', () => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.layouts.read sse.layouts.write';
     renderAt('/walls');
     expect(screen.getByRole('button', { name: 'New wall' })).toBeInTheDocument();
 

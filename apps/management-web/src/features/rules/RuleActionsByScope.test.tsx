@@ -1,5 +1,5 @@
 import { session } from '../../test/consoleSession';
-import { ALL_21_SCOPES } from '../../test/scopes';
+import { allScopesExcept } from '../../test/scopes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -65,7 +65,7 @@ const renderPage = () =>
 
 describe('Rule actions follow the scopes of the session', () => {
   beforeEach(() => {
-    session.scope = 'openid sse.rules.read sse.layouts.read';
+    session.scope = allScopesExcept('sse.rules.write');
     rules.current = [draftRule];
   });
 
@@ -88,7 +88,7 @@ describe('Rule actions follow the scopes of the session', () => {
   });
 
   it('offers every action with the write scope', () => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.rules.read sse.rules.write';
     renderPage();
 
     for (const name of ['New rule', 'Publish', 'Archive', 'Dry run']) {

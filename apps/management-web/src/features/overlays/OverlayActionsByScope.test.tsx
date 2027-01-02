@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import type { Overlay } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { session } from '../../test/consoleSession';
-import { ALL_21_SCOPES } from '../../test/scopes';
+import { allScopesExcept } from '../../test/scopes';
 
 const ACTIONS = ['New overlay', 'Publish', 'Discard draft', 'Edit draft', 'Edit (new draft)', 'Revert', 'Archive'];
 
@@ -20,7 +20,7 @@ function busyChain(): Overlay {
 
 describe('Overlay actions follow the scopes of the session', () => {
   beforeEach(() => {
-    session.scope = 'openid sse.overlays.read sse.cameras.read sse.variables.read';
+    session.scope = allScopesExcept('sse.overlays.write');
     listOverlaysMock.mockReturnValue({
       data: response([busyChain()]),
       isLoading: false,
@@ -41,7 +41,7 @@ describe('Overlay actions follow the scopes of the session', () => {
   });
 
   it('offers every action with the write scope', () => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.overlays.read sse.overlays.write';
     renderPage();
 
     for (const name of ACTIONS) expect(screen.getByRole('button', { name })).toBeInTheDocument();

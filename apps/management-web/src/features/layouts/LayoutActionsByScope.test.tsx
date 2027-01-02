@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import type { Layout } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { session } from '../../test/consoleSession';
-import { ALL_21_SCOPES } from '../../test/scopes';
+import { allScopesExcept } from '../../test/scopes';
 
 const ROW_ACTIONS = ['Publish', 'Edit draft', 'Edit (new draft)', /^More actions for/];
 
@@ -20,7 +20,7 @@ function busyChain(): Layout {
 
 describe('Layout actions follow the scopes of the session', () => {
   beforeEach(() => {
-    session.scope = 'openid sse.layouts.read sse.overlays.read sse.cameras.read';
+    session.scope = allScopesExcept('sse.layouts.write');
     listLayoutsMock.mockReturnValue({
       data: response([busyChain()]),
       isLoading: false,
@@ -49,7 +49,7 @@ describe('Layout actions follow the scopes of the session', () => {
   });
 
   it('offers every action with the write scope', () => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.layouts.read sse.layouts.write';
     renderPage();
 
     for (const name of ['New layout', ...ROW_ACTIONS]) {
