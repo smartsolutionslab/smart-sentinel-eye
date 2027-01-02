@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from 'react';
-import { useFabChoice, useLatestAccessToken, useRereadOnOpen } from '@smart-sentinel-eye/shared/hooks';
+import { useFabChoice, useGrantedScope, useLatestAccessToken, useRereadOnOpen } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateLayoutDraftMutation, useEditDraftRevisionMutation } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { CONFLICT_FALLBACK, isStaleConflict, problemCode } from '@smart-sentinel-eye/shared/api/problemDetail';
@@ -16,7 +16,6 @@ import { GridDesigner } from './GridDesigner';
 import { NotADraftNotice } from '../NotADraftNotice';
 import { isSameTiling, resetCameraDependents } from './gridDesignerModel';
 import { TileView } from './tileView/TileView';
-import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
 import { describeSaveRefusal } from './layoutEditor/describeSaveRefusal';
 import type { LayoutEditTarget } from './layoutEditor/layoutEditTarget';
@@ -136,7 +135,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   };
 
   const { tileViewIndex, setTileViewIndex, watchedGrid, watchedCells, assignOverlay } = useTileView(form, open);
-  const canEditOverlays = useCanEditOverlays();
+  const canEditOverlays = useGrantedScope('sse.overlays.write');
   // `auth?.`: tests mount the dialog with no `<AuthProvider>`, where `useAuth()` returns undefined.
   const auth = useAuth();
   const getToken = useLatestAccessToken(auth?.user?.access_token);

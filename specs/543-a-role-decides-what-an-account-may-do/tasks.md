@@ -21,7 +21,7 @@
 - [x] **T002 (tests, red)** FR-009, FR-011: `apps/shared/src/hooks/useGrantedScope.test.tsx`. No provider, no session
   and a missing scope answer no; a granted scope answers yes; a scope that is gone after a renewal answers no. A role
   name in the profile changes nothing.
-- [ ] **T003 (feat)** `useGrantedScope.ts` and its export. `HeldEventTypesPage` and the tile view use it. The cases of
+- [x] **T003 (feat)** `useGrantedScope.ts` and its export. `HeldEventTypesPage` and the tile view use it. The cases of
   `useCanEditOverlays.test.tsx` move to the new test, and the old hook goes.
 - [ ] **T004 (tests, red)** FR-009, FR-010, cameras: with `sse.cameras.read` only, the list and the camera's page show
   their content and none of register, rename, correct the address, retire. With `sse.cameras.write` all are there.
