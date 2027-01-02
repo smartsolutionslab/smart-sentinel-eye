@@ -29,7 +29,9 @@ public sealed class BrokerDropCountHostedService(
         using var client = connection.Client;
         client.ApplicationMessageReceivedAsync += OnMessageReceived;
 
-        await new MqttConnectionLoop(connection, new MqttBackoff(), broker, listeningChanged: _ => { }, logger).RunAsync(stoppingToken);
+        await new MqttConnectionLoop(
+                connection, new MqttBackoff(), TimeProvider.System, broker, listeningChanged: _ => { }, logger)
+            .RunAsync(stoppingToken);
 
         await client.TryDisconnectAsync(MqttClientDisconnectOptionsReason.NormalDisconnection, "shutting down");
     }

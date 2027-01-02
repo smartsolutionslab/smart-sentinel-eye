@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MQTTnet.Protocol;
@@ -34,6 +33,7 @@ internal sealed class MqttConnectionLoop
 {
     private readonly MqttConnection connection;
     private readonly MqttBackoff backoff;
+    private readonly TimeProvider timeProvider;
     private readonly MosquittoOptions options;
     private readonly Action<bool> listeningChanged;
     private readonly ILogger logger;
@@ -41,18 +41,21 @@ internal sealed class MqttConnectionLoop
     public MqttConnectionLoop(
         MqttConnection connection,
         MqttBackoff backoff,
+        TimeProvider timeProvider,
         MosquittoOptions options,
         Action<bool> listeningChanged,
         ILogger logger)
     {
         Ensure.That(connection).IsNotNull();
         Ensure.That(backoff).IsNotNull();
+        Ensure.That(timeProvider).IsNotNull();
         Ensure.That(options).IsNotNull();
         Ensure.That(listeningChanged).IsNotNull();
         Ensure.That(logger).IsNotNull();
 
         this.connection = connection;
         this.backoff = backoff;
+        this.timeProvider = timeProvider;
         this.options = options;
         this.listeningChanged = listeningChanged;
         this.logger = logger;
@@ -103,7 +106,7 @@ internal sealed class MqttConnectionLoop
         if (delay > TimeSpan.Zero)
         {
             logger.MqttSubscriberRetryScheduled(delay.TotalSeconds, backoff.Attempt);
-            await Task.Delay(delay, cancellationToken);
+            await Task.Delay(delay, timeProvider, cancellationToken);
         }
 
         DropSignal drop = new(logger);
@@ -127,7 +130,7 @@ internal sealed class MqttConnectionLoop
             return;
         }
 
-        var connectedAt = Stopwatch.GetTimestamp();
+        var connectedAt = timeProvider.GetTimestamp();
         logger.MqttSubscriberConnected(Broker(), options.Username);
 
         if (!await SubscribeAsync(client, cancellationToken))
@@ -150,7 +153,7 @@ internal sealed class MqttConnectionLoop
         // so a second pod, or a restart before the broker reaps the old session,
         // is exactly that — and a reset on arrival clears a backoff that never
         // gets to apply, so the takeover becomes a hot reconnect loop.
-        backoff.ResetIfHeld(Stopwatch.GetElapsedTime(connectedAt));
+        backoff.ResetIfHeld(timeProvider.GetElapsedTime(connectedAt));
     }
 
     /// <summary>

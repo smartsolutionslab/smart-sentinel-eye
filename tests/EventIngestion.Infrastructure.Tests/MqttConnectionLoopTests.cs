@@ -516,7 +516,8 @@ public class MqttConnectionLoopTests
             Client = client;
             this.tokens = tokens;
 
-            running = new MqttConnectionLoop(connection, backoff, OptionsValue(), Listening.Enqueue, Logger)
+            running = new MqttConnectionLoop(
+                    connection, backoff, TimeProvider.System, OptionsValue(), Listening.Enqueue, Logger)
                 .RunAsync(cancellation.Token);
         }
 
