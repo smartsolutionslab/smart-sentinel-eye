@@ -66,6 +66,7 @@ export function WallsPage() {
       <Dialog
         open={creating}
         onOpenChange={setCreating}
+        focusFallback={() => headingRef.current?.focus()}
         title="New wall"
         description="Name the wall and pick an ordered set of Published layouts as its scenes."
       >

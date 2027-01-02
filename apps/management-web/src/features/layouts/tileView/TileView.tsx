@@ -224,7 +224,9 @@ function TileViewBody({
           {usage.count !== null && (
             <p>{`Used on at least ${usage.count} tile${usage.count === 1 ? '' : 's'} in layouts you can see.`}</p>
           )}
-          {usage.count !== null && usage.count > 1 && <p>This overlay is shared: changing it changes all of them.</p>}
+          {canEditOverlays && usage.count !== null && usage.count > 1 && (
+            <p>This overlay is shared: changing it changes all of them.</p>
+          )}
           {canEditOverlays && (
             <a
               className="border-b border-current font-medium text-accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"

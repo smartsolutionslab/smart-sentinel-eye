@@ -13,9 +13,10 @@ import { useForm } from 'react-hook-form';
 export interface RegisterCameraDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  focusFallback?: () => void;
 }
 
-export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialogProps) {
+export function RegisterCameraDialog({ open, onOpenChange, focusFallback }: RegisterCameraDialogProps) {
   const [registerCamera, { isLoading, error, reset: resetMutationState }] = useRegisterCameraMutation();
 
   // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
@@ -60,6 +61,7 @@ export function RegisterCameraDialog({ open, onOpenChange }: RegisterCameraDialo
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      focusFallback={focusFallback}
       title="Register a camera"
       description="Provide a unique name and the camera's RTSP URL."
     >

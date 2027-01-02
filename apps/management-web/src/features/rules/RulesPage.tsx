@@ -256,6 +256,7 @@ export function RulesPage() {
         subject={archiveFor.target === null ? null : `rule ${archiveFor.target.name}`}
         onCancel={archiveFor.cancel}
         pending={archiving}
+        focusFallback={focusHeading}
         onConfirm={archiveFor.confirm((target) => {
           track(
             target.ruleIdentifier,
@@ -271,7 +272,7 @@ export function RulesPage() {
         </p>
       </RevisionActionConfirmation>
 
-      <RuleDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <RuleDialog open={dialogOpen} onOpenChange={setDialogOpen} focusFallback={focusHeading} />
     </section>
   );
 }

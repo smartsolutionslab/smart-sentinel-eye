@@ -15,6 +15,7 @@ import { useForm } from 'react-hook-form';
 export interface SystemVariableDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  focusFallback?: () => void;
 }
 
 const DEFAULT_INPUT: DefineVariableInput = {
@@ -22,7 +23,7 @@ const DEFAULT_INPUT: DefineVariableInput = {
   type: 'String',
 };
 
-export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialogProps) {
+export function SystemVariableDialog({ open, onOpenChange, focusFallback }: SystemVariableDialogProps) {
   const [defineVariable, { isLoading, error, reset: resetMutationState }] = useDefineVariableMutation();
 
   // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
@@ -90,6 +91,7 @@ export function SystemVariableDialog({ open, onOpenChange }: SystemVariableDialo
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      focusFallback={focusFallback}
       title="New variable"
       description="Pick a name, type, and (optionally) an initial value."
     >
