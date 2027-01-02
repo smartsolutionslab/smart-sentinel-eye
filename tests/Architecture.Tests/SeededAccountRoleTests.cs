@@ -33,8 +33,13 @@ public class SeededAccountRoleTests
         ["admin-multi@smart-sentinel-eye.test"] = Admin,
         ["service-account-integration-test-admin"] = Admin,
         ["service-account-scenario-simulator"] = Admin,
-        ["service-account-migration-runner"] = NothingAssigned,
-        ["service-account-identity-admin"] = NothingAssigned,
+        ["service-account-migration-runner"] =
+            ["realm-management/manage-realm", "realm-management/query-groups", "realm-management/view-users", "user"],
+        ["service-account-identity-admin"] =
+        [
+            "realm-management/manage-users", "realm-management/query-clients", "realm-management/query-groups",
+            "realm-management/query-users", "realm-management/view-users", "user",
+        ],
         ["service-account-event-ingestion"] = NothingAssigned,
         ["service-account-revocation-list-reader"] = NothingAssigned,
     };
@@ -48,7 +53,7 @@ public class SeededAccountRoleTests
     [Fact]
     public void An_account_created_without_naming_a_role_has_the_user_role_only()
     {
-        RealmGrantGraph.RealmRolesOfANewAccount(RealmGrantGraph.ReadRealm()).ShouldBe(["user"]);
+        RealmGrantGraph.RolesOfANewAccount(RealmGrantGraph.ReadRealm()).ShouldBe(["user"]);
     }
 
     [Fact]
@@ -78,7 +83,7 @@ public class SeededAccountRoleTests
         user["composites"] = new JsonObject { ["realm"] = new JsonArray("operator") };
 
         Deviations(realm).ShouldContain("wall-munich has offline_access, operator, user");
-        RealmGrantGraph.RealmRolesOfANewAccount(realm).ShouldContain("operator");
+        RealmGrantGraph.RolesOfANewAccount(realm).ShouldContain("operator");
     }
 
     [Fact]
@@ -88,7 +93,28 @@ public class SeededAccountRoleTests
         realm["defaultRoles"]!.AsArray().Add("operator");
 
         Deviations(realm).ShouldContain("wall-munich has offline_access, operator, user");
-        RealmGrantGraph.RealmRolesOfANewAccount(realm).ShouldContain("operator");
+        RealmGrantGraph.RolesOfANewAccount(realm).ShouldContain("operator");
+    }
+
+    [Fact]
+    public void A_role_on_a_default_group_is_reported_for_a_new_account()
+    {
+        var realm = RealmGrantGraph.ReadRealm();
+        realm["groups"]!.AsArray().Add(new JsonObject { ["name"] = "operators", ["realmRoles"] = new JsonArray("operator") });
+        realm["defaultGroups"] = new JsonArray("/operators");
+
+        RealmGrantGraph.RolesOfANewAccount(realm).ShouldContain("operator");
+    }
+
+    /// <summary>Whoever may manage users can give itself the role <c>admin</c>.</summary>
+    [Fact]
+    public void A_right_to_manage_users_inside_the_operator_role_is_reported()
+    {
+        var realm = RealmGrantGraph.ReadRealm();
+        var role = realm["roles"]!["realm"]!.AsArray().Single(role => role!["name"]!.GetValue<string>() == "operator")!;
+        role["composites"] = new JsonObject { ["client"] = new JsonObject { ["realm-management"] = new JsonArray("manage-users") } };
+
+        Deviations(realm).ShouldContain("operator has operator, realm-management/manage-users, user");
     }
 
     [Fact]
@@ -103,7 +129,7 @@ public class SeededAccountRoleTests
 
     private static List<string> Deviations(JsonNode realm)
     {
-        var held = RealmGrantGraph.RealmRolesByAccount(realm);
+        var held = RealmGrantGraph.RolesByAccount(realm);
 
         return
         [
