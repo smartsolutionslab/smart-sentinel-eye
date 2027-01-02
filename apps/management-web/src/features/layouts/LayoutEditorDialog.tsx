@@ -154,6 +154,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
 
   return (
     <Dialog
+      size="wide"
       open={open}
       focusFallback={focusFallback}
       onOpenChange={(next) => {
@@ -163,7 +164,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
       description={
         isEdit
           ? 'Adjust the grid and tiles, then save the draft.'
-          : 'Name the wall, pick a grid size, and assign a camera to each tile. It starts as a draft.'
+          : 'Name the layout, pick a grid size, and assign a camera to each tile. It starts as a draft.'
       }
     >
       <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
