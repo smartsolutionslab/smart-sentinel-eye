@@ -312,6 +312,15 @@ describe('TileView — editing the overlay on its tile', () => {
     expect(within(screen.getByRole('status')).getByText(/not allowed to change overlays/i)).toBeInTheDocument();
   });
 
+  it('leads to the overlay editor only with the overlay write right', () => {
+    renderView(false);
+    expect(screen.queryByRole('link', { name: 'Open in the overlay editor' })).not.toBeInTheDocument();
+    cleanup();
+
+    renderView();
+    expect(screen.getByRole('link', { name: 'Open in the overlay editor' })).toBeInTheDocument();
+  });
+
   it('says an overlay used on several tiles is shared, counting the open layout’s unsaved cell', () => {
     usedOnTiles = 2;
     renderView();

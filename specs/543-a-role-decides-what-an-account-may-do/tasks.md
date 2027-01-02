@@ -30,7 +30,7 @@
   - With `sse.layouts.read` only, no row has an action or an empty gap, and "New layout" and "New wall" are absent.
   - A wall's page shows its scenes without *Next* and *Show*, and its text does not ask to switch the scene.
 - [x] **T007 (feat)** `LayoutsPage.tsx`, `WallsPage.tsx`, `WallDetailPage.tsx`, `ChainRow.tsx`.
-- [ ] **T008 (tests, red)** FR-009, overlays: with `sse.overlays.read` only, no row has an action, the tile view has no
+- [x] **T008 (tests, red)** FR-009, overlays: with `sse.overlays.read` only, no row has an action, the tile view has no
   link to the editor, and `/overlays/new` and an overlay's edit address answer "Not available to your account".
 - [ ] **T009 (feat)** `OverlaysPage.tsx`, `TileView.tsx`, `router.tsx`.
 - [ ] **T010 (tests, red)** FR-009, FR-010, rules and system variables:
