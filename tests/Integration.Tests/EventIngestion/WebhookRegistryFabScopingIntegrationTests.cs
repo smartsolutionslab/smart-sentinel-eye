@@ -70,6 +70,8 @@ public class WebhookRegistryFabScopingIntegrationTests(AspireFixture aspire)
             new RegisterWebhookIntegrationBodyBuilder().WithName(UniqueName("cross-fab")).WithDefaultKind("WebhookAlarm").Build());
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
 
     [Fact]

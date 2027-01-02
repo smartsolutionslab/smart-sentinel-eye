@@ -126,6 +126,8 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
 
         var refused = await RegisterAsync(dresden, kind, fabId: "munich");
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await BodyAsync(refused));
+        (await refused.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
         using var multi = await ClientFor(MultiFabOperator);
         var listed = await ListAsync(multi);

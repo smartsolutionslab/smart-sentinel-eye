@@ -86,6 +86,8 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
             CancellationToken.None);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await BodyAsync(refused));
+        (await refused.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
 
     [Fact]

@@ -112,6 +112,7 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
         using var dresden = await ClientFor(DresdenOperator);
         var refused = await DeclareAsync(dresden, "plc", "strict", fabId: "munich");
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await Diagnose(refused));
+        (await TitleOfAsync(refused)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
         var after = await ListRowsAsync(munich, "munich's list after the refused cross-fab attempt");
         after.EnumerateArray().Count().ShouldBe(countBefore, "a 403 must not have declared a munich row");

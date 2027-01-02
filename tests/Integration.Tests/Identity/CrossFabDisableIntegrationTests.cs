@@ -149,7 +149,8 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
         var clientId = await EnrollKioskAsync(munich);
 
         using var dresden = await DresdenClientAsync();
-        await dresden.DeleteAsync($"/kiosks/{clientId}?fabId=munich");
+        var attack = await dresden.DeleteAsync($"/kiosks/{clientId}?fabId=munich");
+        (await ProblemTitleAsync(attack)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
         var enabled = await IsEnabledInKeycloakAsync(clientId);
 

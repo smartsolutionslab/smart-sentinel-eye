@@ -46,7 +46,7 @@
 
 ## Slice 2: roles and accounts exist, and the tests use them (after slice 1)
 
-- [ ] **T017 (refactor, green before and after)** FR-014: seven fab refusals also require `RESOURCE_FAB_NOT_AUTHORIZED`:
+- [x] **T017 (refactor, green before and after)** FR-014: seven fab refusals also require `RESOURCE_FAB_NOT_AUTHORIZED`:
   `CameraFabResolution`, `EventSourceMode`, `EventTypeRegistry`, `WebhookRegistryFabScoping`, `CrossFabDisable` (which
   today ignores the answer), `IdempotencyKeyFabBinding`, `WebhookRegistrationAudit`. Green with today's accounts.
 - [ ] **T018 (tests, red)** FR-002, FR-007:

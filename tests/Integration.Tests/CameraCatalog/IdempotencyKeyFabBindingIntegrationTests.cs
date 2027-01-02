@@ -104,6 +104,7 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
             HttpStatusCode.Forbidden,
             "a caller with no access to munich must be told so, not given a 422 that would confirm the key "
             + "mechanism even looked at the request: " + await BodyAsync(refused));
+        (await TitleOfAsync(refused)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
 
     /// <summary>

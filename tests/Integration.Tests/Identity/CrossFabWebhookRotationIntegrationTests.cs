@@ -64,7 +64,8 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
         (var name, var version, var originalSecret) = await RegisterAndRotateAsync(dresden);
 
         using var munich = await aspire.CreateAdminClientAsync("identity");
-        await munich.SendAsync(Conditional(name, version, "munich"));
+        var attack = await munich.SendAsync(Conditional(name, version, "munich"));
+        (await ProblemTitleAsync(attack)).ShouldBe("WEBHOOK_CLIENT_NOT_FOUND");
 
         var currentSecret = await ReadKeycloakSecretAsync($"webhook-{name}");
 

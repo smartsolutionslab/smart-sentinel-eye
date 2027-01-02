@@ -108,10 +108,12 @@ public class WebhookRegistrationAuditIntegrationTests(AspireFixture aspire)
         var ambiguousName = UniqueName("ambiguous");
 
         using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
-        (await dresden.PostAsJsonAsync(
+        var refused = await dresden.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",
-            new RegisterWebhookIntegrationBodyBuilder().WithName(forbiddenName).WithDefaultKind("WebhookAlarm").Build()))
-            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            new RegisterWebhookIntegrationBodyBuilder().WithName(forbiddenName).WithDefaultKind("WebhookAlarm").Build());
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
         using var multi = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
         (await multi.PostAsJsonAsync(
