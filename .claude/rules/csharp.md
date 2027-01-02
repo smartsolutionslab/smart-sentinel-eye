@@ -68,6 +68,23 @@ paths:
   Constructor arguments go in `with(...)`:
   `HashSet<string> seen = [with(StringComparer.Ordinal)];`. End a query in `.ToList()` or
   `.ToArray()`, not in a spread.
+- **An `if` reads like a sentence**: at most one `&&` or `||`, or one call with a telling name.
+
+  ```csharp
+  // not: if (camera.RetiredAt is null && camera.LastSeenAt < limit && !camera.IsMuted)
+  if (camera.NeedsAttention(limit))
+  {
+      Alert(camera);
+  }
+  ```
+
+  Put it on the object when it needs only that object's data, in an extension method when the
+  type is not ours or the question is not the domain's, in a local function, private method or
+  `bool` local when one place needs it. The name states the fact (`IsRetired`,
+  `CanBePublished`), not the check (`CheckStatus`, `IsNotNullAndActive`), and is not negated.
+  An extracted null check carries `[NotNullWhen]`, never a `!` at the call. *Advisory*; lines
+  that broke it on 2027-01-02: 29, without conditions that wrap:
+  `grep -rnE '\bif \(.*(&&|\|\|).*(&&|\|\|)' --include=*.cs src | grep -vE '/obj/|/bin/' | wc -l`
 - **Private fields have no underscore**; assign with `this.gate = gate;`. *Advisory* (IDE1006).
 - **Chain calls on one receiver** (`services.AddScoped<A>().AddScoped<B>();`). When a signature
   or call wraps, every parameter gets its own line. Hoist a multi-line `new Command(...)` into
