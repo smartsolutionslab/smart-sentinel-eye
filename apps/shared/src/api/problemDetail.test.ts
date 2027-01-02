@@ -220,6 +220,14 @@ describe('problemDetail and problemCode', () => {
     expect(problemDetail(refusal(404, 'CAMERA_NOT_FOUND', 'No such camera.'), 'fallback')).toBe('No such camera.');
   });
 
+  it('Leaves out the parameter name that the server code adds to a refused value', () => {
+    const detail = "value must start with 'rtsp://'. (Parameter 'value')";
+
+    expect(problemDetail(refusal(400, 'CAMERA_INVALID_REQUEST', detail), 'fallback')).toBe(
+      "value must start with 'rtsp://'.",
+    );
+  });
+
   it('falls back when the refusal carries no detail', () => {
     expect(problemDetail(refusal(500, 'SERVER_ERROR'), 'fallback')).toBe('fallback');
   });
