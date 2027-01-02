@@ -17,6 +17,7 @@ using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Idempotency;
 using SmartSentinelEye.ServiceDefaults.Persistence;
 using SmartSentinelEye.Shared.Contracts.LayoutComposition;
+using SmartSentinelEye.Shared.Contracts.OverlayDesigner;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -66,7 +67,12 @@ public static class LayoutCompositionInfrastructureModule
                 typeof(LayoutRevisionArchivedV1),
                 typeof(WallConfiguredV1),
             ],
-            configureMore: opts => opts.Policies.Add<WallSceneSwitchFailurePolicy>());
+            configureMore: opts =>
+            {
+                opts.Policies.Add<WallSceneSwitchFailurePolicy>();
+                // A wall reads the overlay again on every frame, so a late or repeated one is harmless.
+                opts.Policies.Add(new DatabaseOutagePolicy(typeof(OverlayRevisionPublishedV3), typeof(OverlayRevisionArchivedV1)));
+            });
 
         return builder;
     }
