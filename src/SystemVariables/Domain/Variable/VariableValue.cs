@@ -46,7 +46,7 @@ public closed record VariableValue : IValueObject
                 || !double.IsFinite(parsed))
             {
                 throw new ArgumentException(
-                    $"'{raw}' is not a valid invariant-culture decimal for a Number variable.",
+                    $"'{raw}' is not a number. Write decimals with a dot, for example 1.5.",
                     nameof(raw));
             }
             return new NumberValue(parsed);

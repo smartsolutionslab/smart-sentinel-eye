@@ -102,7 +102,7 @@ public class SystemVariableDefineEndpointCharacterisationTests
             host, Json(ValidString() with { Type = "Number", InitialValue = "abc" }), Caller("dresden"));
 
         response.Status.ShouldBe(400);
-        response.Body.ShouldBe(InvalidInput("'abc' is not a valid invariant-culture decimal for a Number variable. (Parameter 'raw')"));
+        response.Body.ShouldBe(InvalidInput("'abc' is not a number. Write decimals with a dot, for example 1.5. (Parameter 'raw')"));
         host.Variables.VerifyNoOtherCalls();
     }
 
