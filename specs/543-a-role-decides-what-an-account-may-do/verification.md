@@ -118,8 +118,10 @@ there. 1780 of 1791 tests pass. Ten of the other eleven fail in this local envir
 broker, stricter service checks in development mode). The eleventh is `ConsoleScopeGrantIntegrationTests`, which states
 what an operator holds and changes in slice 3 (T028).
 
-An earlier run also had `DeadLetterDepthReadinessTests` red. A scene switch had lost a race for its wall and was on the
-dead letter queue, where the code puts it on purpose. No role is involved, and the last run was green.
+An earlier run also had `DeadLetterDepthReadinessTests` red: a `WallSceneSwitchRequestedV1` was on the dead letter queue.
+The last run, with the same bindings, was green. The likely cause is `RuleSwitchesAWallIntegrationTests`, which lets a
+manual switch and a rule's switch race for one wall: the code puts a request that loses that race on this queue on
+purpose. The exception itself was not seen, because the service logs of that run were not kept.
 
 **CI on the accounts as they are:** all four integration shards and all four browser shards are green on the first
 head of #3881. The browser tests were not run locally.
