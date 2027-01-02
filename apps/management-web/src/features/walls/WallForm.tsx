@@ -27,10 +27,8 @@ const EMPTY: CreateWallInput = { name: '', scenes: [] };
  * Published layouts (PD-5: 2..8, no duplicates — `createWallSchema` enforces
  * both). Create-only for v1's UI; PD-3 resolves each scene to its chain's
  * current Published revision at display time, so nothing here pins a
- * revision. Gated server-side by `sse.layouts.write` (PD-4) — this app's
- * write mutations are not additionally gated on the frontend, matching
- * `features/layouts`, since `sse.layouts.write` is a default client scope
- * every signed-in operator already holds (spec 200).
+ * revision. The server asks for `sse.layouts.write`; the page that opens this
+ * form offers it only to a session that holds the scope.
  */
 export function WallForm({ onSaved, onCancel }: WallFormProps) {
   const [createWall, { isLoading, error }] = useCreateWallMutation();

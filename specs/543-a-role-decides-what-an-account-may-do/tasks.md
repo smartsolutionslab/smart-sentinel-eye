@@ -37,7 +37,7 @@
   - With `sse.rules.read` only, *Dry run* stays, all else is absent, and the empty text does not say "Create one".
   - With `sse.variables.read` only, the values show without the input, *Set value*, *Archive* and "New variable".
 - [x] **T011 (feat)** `RulesPage.tsx`, `SystemVariablesPage.tsx`.
-- [ ] **T012 (docs)** `.claude/rules/frontend.md`: an action that changes something asks for its scope. The comment in
+- [x] **T012 (docs)** `.claude/rules/frontend.md`: an action that changes something asks for its scope. The comment in
   `WallForm.tsx` that says every operator holds the scope.
 - [ ] **T013** Typecheck, lint, format, all frontend tests, guards, `Architecture.Tests`, `playwright test --list`.
 - [ ] **T014 (phase 5)** The real console with a token whose scopes are cut down. `verification.md`, section slice 1.
