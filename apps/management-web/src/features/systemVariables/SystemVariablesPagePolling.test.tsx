@@ -28,13 +28,13 @@ const variable = (version: number) => ({
 });
 
 describe('SystemVariablesPage - a variable that a rule keeps changing', () => {
-  let server: { version: number; failing: boolean };
+  let server: { version: number; failing: boolean; refusing: boolean };
   let reads: number;
   let writes: Request[];
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    server = { version: 1, failing: false };
+    server = { version: 1, failing: false, refusing: false };
     reads = 0;
     writes = [];
     vi.stubGlobal(
@@ -42,7 +42,7 @@ describe('SystemVariablesPage - a variable that a rule keeps changing', () => {
       vi.fn(async (request: Request) => {
         if (request.method !== 'GET') {
           writes.push(request);
-          return jsonResponse('id-1');
+          return server.refusing ? problemResponse(409) : jsonResponse('id-1');
         }
         reads += 1;
         return server.failing ? problemResponse(400) : jsonResponse([variable(server.version)]);
@@ -89,5 +89,34 @@ describe('SystemVariablesPage - a variable that a rule keeps changing', () => {
     server.version = 3;
     await act(() => vi.advanceTimersByTimeAsync(3_500));
     expect(await screen.findByText('30')).toBeInTheDocument();
+  });
+
+  it('Reload after a conflict removes the notice, keeps the typing and moves the focus to the heading', async () => {
+    await screen.findByText('10');
+    fireEvent.change(screen.getByLabelText('New value for line_speed'), { target: { value: '99' } });
+    server.refusing = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Set value' }));
+    const reload = await screen.findByRole('button', { name: 'Reload' });
+    reload.focus();
+
+    fireEvent.click(reload);
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'System variables' })).toHaveFocus();
+    expect(screen.getByLabelText('New value for line_speed')).toHaveValue('99');
+  });
+
+  it('A Reload that fails keeps the conflict notice', async () => {
+    await screen.findByText('10');
+    fireEvent.change(screen.getByLabelText('New value for line_speed'), { target: { value: '99' } });
+    server.refusing = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Set value' }));
+    const reload = await screen.findByRole('button', { name: 'Reload' });
+    server.failing = true;
+
+    fireEvent.click(reload);
+
+    await screen.findByText('Could not load variables.');
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
 });

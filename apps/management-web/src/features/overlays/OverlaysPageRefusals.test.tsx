@@ -78,7 +78,7 @@ describe('OverlaysPage — a refused mutation is surfaced', () => {
    * intent over whoever wrote in between (ADR-0113).
    */
   it('Tells a stale operator to reload rather than to try again', async () => {
-    const refetch = vi.fn();
+    const refetch = vi.fn().mockResolvedValue({ isError: false });
     listOverlaysMock.mockReturnValue({
       data: response([chain()]),
       isLoading: false,

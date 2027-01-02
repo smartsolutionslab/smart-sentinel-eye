@@ -161,7 +161,7 @@ export function SystemVariablesPage() {
         onRetry={() => refetch()}
       />
 
-      <RefusalNotice error={mutationError} onReload={() => void refetch()} />
+      <RefusalNotice error={mutationError} onReload={refetch} focusHeading={focusHeading} />
 
       {isFetching && (refused || currentData === undefined) && <p className="text-sm text-fg-muted">Loading…</p>}
 

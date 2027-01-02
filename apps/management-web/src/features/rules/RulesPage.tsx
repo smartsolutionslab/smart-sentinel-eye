@@ -208,7 +208,7 @@ export function RulesPage() {
 
       <StateFilter options={STATE_FILTERS} value={stateFilter} onChange={setStateFilter} />
 
-      <RefusalNotice error={mutationError} onReload={() => void refetch()} />
+      <RefusalNotice error={mutationError} onReload={refetch} focusHeading={focusHeading} />
 
       <RetryBanner
         failed={error !== undefined}
