@@ -42,7 +42,7 @@
 - [x] **T013** Typecheck, lint, format, all frontend tests, guards, `Architecture.Tests`, `playwright test --list`.
 - [x] **T014 (phase 5)** The real console with a token whose scopes are cut down. `verification.md`, section slice 1.
 - [x] **T015 (phase 6)** Code review. Every finding is fixed or refused in writing.
-- [ ] **T016 (phase 7)** PR to `develop` with the output of the test tasks.
+- [x] **T016 (phase 7)** PR to `develop` with the output of the test tasks.
 
 ## Slice 2: roles and accounts exist, and the tests use them (after slice 1)
 
@@ -69,10 +69,10 @@
 - [x] **T023 (refactor, green before and after)** FR-014: `signInAsAdmin` in `e2e/support/sign-in.ts`, used by the 14
   specs, three setups and the camera clean-up that the plan counts. In a spec with both kinds of test, only those that
   do an admin's work change. The clean-up fails loudly when the action is missing.
-- [ ] **T024** Release build, format, `Architecture.Tests`, guards, frontend lint, `playwright test --list`.
+- [x] **T024** Release build, format, `Architecture.Tests`, guards, frontend lint, `playwright test --list`.
 - [ ] **T025 (phase 5)** The realm is imported into the real Keycloak: 16 accounts sign in, and every token holds the
   same scopes as before. The CI runs of both suites. `verification.md`, section slice 2.
-- [ ] **T026 (phase 6)** Code review, with one question for every changed file: does a refusal name its reason? Security
+- [x] **T026 (phase 6)** Code review, with one question for every changed file: does a refusal name its reason? Security
   review of the realm file.
 - [ ] **T027 (phase 7)** PR to `develop` with the test counts before and after.
 
@@ -86,7 +86,8 @@
     exceptions.
   - FR-005, FR-013: each service account has the role for every scope its client lists, optional ones included. The check goes
     through the clients, not the accounts: two clients have a service account that the realm file does not list. Such an
-    account has no role.
+    account has no role. Only the roles the file names for the account count: `RealmGrantGraph` also adds the default
+    role, which Keycloak does not give to an account of the realm file.
   - SC-005: each check is also run on a realm that is wrong on purpose, and reports it. These cases are green at once.
   - SC-001, SC-002, FR-008: new `RoleScopeIntegrationTests`, entered in one `ci-shards/*.filter`. The scopes in the
     tokens of the three levels. One request per row and level, and a refusal names `SCOPE_NOT_GRANTED`. Asking for a
@@ -95,7 +96,9 @@
     The scenario simulator's account is covered by `FabGroupClaimIntegrationTests`.
   - `ConsoleScopeGrantIntegrationTests` and `EventTypeRegistryAuthorizationIntegrationTests` say what an operator holds.
   - SC-003: new `e2e/console-roles.spec.ts`. `admin`, `operator` and `wall-munich` see the pages and actions of US4. The
-    wall's session opens the console without a new sign-in and holds no write scope except `sse.events.write`.
+    wall's session opens the console without a new sign-in and holds no write scope except `sse.events.write`. `operator`
+    creates a wall and a rule that switches it. Since slice 2 the browser tests for that sign in as an admin, because
+    they also register cameras.
 - [ ] **T029 (feat)** The realm file: `scopeMappings`, 7 scopes for `operator` and `admin`, 8 for `admin` only. The
   comment in `Scope.cs`: a new scope also needs a role.
 - [ ] **T030 (docs)** ADR-0217 and row 023 of ADR-0000 lose "not built yet". `security-reviewer.md` and
