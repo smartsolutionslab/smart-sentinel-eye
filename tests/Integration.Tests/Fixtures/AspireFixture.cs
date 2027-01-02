@@ -361,6 +361,7 @@ public sealed partial class AspireFixture : IAsyncLifetime, IDisposable
                 .ConfigureAwait(false);
 
         builder.Services.ConfigureHttpClientDefaults(FixtureHttpClients.Configure);
+        FixtureTelemetry.LeaveOff(builder);
 
         app = await builder.BuildAsync(cts.Token).ConfigureAwait(false);
 
