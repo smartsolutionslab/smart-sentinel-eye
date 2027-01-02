@@ -24,7 +24,7 @@ export function gridPlacementStyle(row: number, col: number, rowSpan: number, co
 /** The persistent title bar; `onBack` renders the "Back" button (CellPage only — a wall page offers no way to leave, PD-6). */
 export function WallHeader({ title, onBack }: { title: string; onBack?: () => void }) {
   return (
-    <header className="absolute left-0 right-0 top-0 z-10 flex items-center justify-between bg-black/50 px-6 py-3 text-fg-primary">
+    <header className="flex shrink-0 items-center justify-between bg-black/50 px-6 py-1 text-fg-primary">
       <h1 className="text-lg font-medium">{title}</h1>
       {onBack !== undefined && (
         <Button variant="ghost" size="touch" onClick={onBack}>

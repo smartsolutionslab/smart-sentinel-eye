@@ -144,14 +144,14 @@ export function LayoutGrid({ layoutIdentifier, onUnavailable, headerTitle, highl
   }
 
   return (
-    <main className="relative min-h-screen bg-black">
+    <main className="flex h-screen flex-col bg-black">
       <WallHeader
         title={headerTitle ?? data.name}
         onBack={headerTitle === undefined ? () => navigate('/') : undefined}
       />
       <div
         data-testid="layout-grid"
-        className="grid h-screen gap-1 p-1"
+        className="grid min-h-0 flex-1 gap-1 p-1"
         style={{
           gridTemplateColumns: `repeat(${published.gridCols}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${published.gridRows}, minmax(0, 1fr))`,
