@@ -26,9 +26,10 @@ public sealed class DisableDeviceCommandHandler(
             return Failure(DisableDeviceFailures.DeviceNotFound(clientId.Value));
         }
 
+        // Not the request token from here on: Keycloak and our record must not end up disagreeing when the caller leaves.
         try
         {
-            await keycloak.DisableClientAsync(clientId.Value, cancellationToken);
+            await keycloak.DisableClientAsync(clientId.Value, CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -38,7 +39,7 @@ public sealed class DisableDeviceCommandHandler(
 
         var client = found.Value;
         client.Disable(clock);
-        await clients.SaveAsync(cancellationToken);
+        await clients.SaveAsync(CancellationToken.None);
 
         logger.DisabledDevice(client.Id, clientId);
 

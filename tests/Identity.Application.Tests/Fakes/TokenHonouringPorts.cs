@@ -112,6 +112,8 @@ public sealed class TokenHonouringKeycloakAdminClient(IKeycloakAdminClient inner
 {
     public bool DisableNeverAnswers { get; set; }
 
+    public Action AfterDisable { get; init; } = static () => { };
+
     public Task<KeycloakClientCredentials> CreateClientAsync(
         KeycloakClientRepresentation representation, string fabGroupPath, CancellationToken cancellationToken)
     {
@@ -147,6 +149,7 @@ public sealed class TokenHonouringKeycloakAdminClient(IKeycloakAdminClient inner
         }
 
         await inner.DisableClientAsync(clientId, cancellationToken);
+        AfterDisable();
     }
 
     public async Task DisableWebhookClientAsync(
