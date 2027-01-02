@@ -25,7 +25,7 @@ public class MediaMtxMissingPathReaddRaceTests
     private readonly PathReaddGateway gateway = new();
     private readonly SourceRepairSnapshot snapshot = new();
     private readonly CapturingLogger<MediaMtxSourceRepairSweep> logger = new();
-    private readonly ManualTimeProvider time = new(DateTimeOffset.Parse("2026-12-10T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+    private readonly SteppableTimeProvider time = new(DateTimeOffset.Parse("2026-12-10T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
     private readonly MediaMtxMissingPathReadd readd;
 
     public MediaMtxMissingPathReaddRaceTests()

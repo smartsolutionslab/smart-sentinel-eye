@@ -171,7 +171,7 @@ public class StreamHealthWatcherSweepFailureThrottleTests
             StreamHealthWatcher watcher,
             MediaMtxRtspGateway gateway,
             Recorder recorder,
-            ManualTimeProvider time,
+            SteppableTimeProvider time,
             CapturingLogger<StreamHealthWatcher> log)
         {
             this.provider = provider;
@@ -182,7 +182,7 @@ public class StreamHealthWatcherSweepFailureThrottleTests
             Log = log;
         }
 
-        public ManualTimeProvider Time { get; }
+        public SteppableTimeProvider Time { get; }
 
         public CapturingLogger<StreamHealthWatcher> Log { get; }
 
@@ -200,7 +200,7 @@ public class StreamHealthWatcherSweepFailureThrottleTests
         public static Harness Create(params Reply[] script)
         {
             Recorder recorder = new();
-            ManualTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
+            SteppableTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
             CapturingLogger<StreamHealthWatcher> log = new();
 
             ServiceCollection services = new();

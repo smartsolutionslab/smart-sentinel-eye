@@ -20,7 +20,7 @@ public class MediaMtxMissingPathReaddAlreadyRegisteredTests
     {
         readd = new MediaMtxMissingPathReadd(
             logger,
-            new ManualTimeProvider(DateTimeOffset.Parse("2026-12-26T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
+            new SteppableTimeProvider(DateTimeOffset.Parse("2026-12-26T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
         snapshot.Commit(Path, Source);
         gateway.AfterListCaptured = captured => captured.MarkPresent(Path, "rtsp://10.0.8.7/provisioned");
     }

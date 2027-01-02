@@ -4,9 +4,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 /// A hand-written virtual clock that can drive timers (ADR-0052/0054:
 /// <c>FakeTimeProvider</c> is deliberately not referenced anywhere in this
 /// repository). Minimal copy of the timer support in
-/// <c>tests/Identity.Infrastructure.Tests/Fakes/ManualTimeProvider.cs</c>: test
+/// <c>tests/Identity.Infrastructure.Tests/Fakes/SteppableTimeProvider.cs</c>: test
 /// projects do not reference one another. The existing
-/// <c>Fakes/ManualTimeProvider.cs</c> of this project deliberately has no timers
+/// <c>Fakes/SteppableTimeProvider.cs</c> of this project deliberately has no timers
 /// and other tests rely on that, so this is a separate type.
 ///
 /// <para>
