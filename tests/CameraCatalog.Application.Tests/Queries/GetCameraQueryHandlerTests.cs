@@ -50,7 +50,7 @@ public class GetCameraQueryHandlerTests
     public async Task A_retired_camera_is_returned_with_its_status()
     {
         var camera = RegisterIn("munich", "Line-Gone");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var handler = NewHandler(camera);
 

@@ -179,5 +179,5 @@ public class RetireStreamCommandHandlerTests
     private static RetireStreamCommandHandler NewHandler(
         InMemoryStreamRepository streams,
         FakeRtspGateway gateway) =>
-        new(streams, gateway, new FixedClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
+        new(streams, gateway, new FakeClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
 }

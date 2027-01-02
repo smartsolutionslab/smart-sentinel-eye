@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
-using SmartSentinelEye.AuditObservability.Domain.Tests.Fakes;
 using SmartSentinelEye.Shared.Kernel;
 using AuditEventEntity = SmartSentinelEye.AuditObservability.Domain.AuditEvent.AuditEvent;
 

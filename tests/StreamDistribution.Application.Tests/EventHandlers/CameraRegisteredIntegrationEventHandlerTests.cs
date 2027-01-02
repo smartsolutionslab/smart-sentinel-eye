@@ -173,6 +173,6 @@ public class CameraRegisteredIntegrationEventHandlerTests
         new(
             streams,
             gateway,
-            new FixedClock(FixedMoment),
+            new FakeClock(FixedMoment),
             NullLogger<ProvisionStreamCommandHandler>.Instance);
 }

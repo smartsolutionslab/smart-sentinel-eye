@@ -103,7 +103,7 @@ public class CameraAddressChangedVersionOrderingAdversarialTests
             var commandHandler = new RepointStreamCommandHandler(
                 Repository,
                 Gateway,
-                new FixedClock(Moment),
+                new FakeClock(Moment),
                 Logger);
             Handler = new CameraAddressChangedIntegrationEventHandler(
                 commandHandler,
@@ -307,7 +307,7 @@ public class CameraAddressChangedVersionOrderingAdversarialTests
     {
         var harness = new Harness();
         await harness.SeedAsync();
-        harness.Stream.Retire(new FixedClock(Moment));
+        harness.Stream.Retire(new FakeClock(Moment));
         var savesBefore = harness.Store.SaveCallCount;
 
         await harness.HandleAsync("rtsp://camera-sim:8554/after-retire", Moment, previousVersion: 3);

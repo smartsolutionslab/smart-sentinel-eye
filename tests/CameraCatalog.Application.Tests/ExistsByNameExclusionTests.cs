@@ -116,7 +116,7 @@ public class ExistsByNameExclusionTests
         InMemoryCameraRepository cameras = new();
         var renaming = Seed(cameras, "munich", "line-3-inlet");
         var gone = Seed(cameras, "munich", "line-4-inlet");
-        gone.Retire(AnAdmin, new FixedClock(FixedMoment));
+        gone.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var taken = await cameras.ExistsByNameAsync(
             FabIdentifier.From("munich"),

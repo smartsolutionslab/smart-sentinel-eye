@@ -36,7 +36,7 @@ public class ProvisionStreamGatewayFailureMessageTests
         ProvisionStreamCommandHandler handler = new(
             new InMemoryStreamRepository(),
             gateway,
-            new FixedClock(FixedMoment),
+            new FakeClock(FixedMoment),
             logger);
         ProvisionStreamCommand command = new(
             FabIdentifier.From("munich"),

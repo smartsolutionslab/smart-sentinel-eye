@@ -56,7 +56,7 @@ public class LegacyMisreadSourceReplayTests
     public async Task A_registration_carrying_a_misread_address_fails_and_provisions_nothing()
     {
         var handler = new CameraRegisteredIntegrationEventHandler(
-            new ProvisionStreamCommandHandler(repository, gateway, new FixedClock(Moment), provisionLogger),
+            new ProvisionStreamCommandHandler(repository, gateway, new FakeClock(Moment), provisionLogger),
             registeredLogger);
 
         await Should.ThrowAsync<InvalidOperationException>(() => handler.Handle(
@@ -86,7 +86,7 @@ public class LegacyMisreadSourceReplayTests
             new RepointStreamCommandHandler(
                 repository,
                 gateway,
-                new FixedClock(Moment.AddHours(1)),
+                new FakeClock(Moment.AddHours(1)),
                 repointLogger),
             changedLogger);
 

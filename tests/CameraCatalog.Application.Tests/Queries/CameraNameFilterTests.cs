@@ -210,7 +210,7 @@ public class CameraNameFilterTests
     {
         var staying = CameraNamed("Line 2 Furnace");
         var going = CameraNamed("Old Furnace");
-        going.Retire(AnAdmin, new FixedClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
+        going.Retire(AnAdmin, new FakeClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
 
         var handler = NewHandler(staying, going);
 

@@ -55,7 +55,7 @@ public class LegacyAuthorityHostReplayAdversarialFindingTests
             new ProvisionStreamCommandHandler(
                 repository,
                 gateway,
-                new FixedClock(Moment),
+                new FakeClock(Moment),
                 new CapturingLogger<ProvisionStreamCommandHandler>()),
             new CapturingLogger<CameraRegisteredIntegrationEventHandler>());
 
@@ -84,7 +84,7 @@ public class LegacyAuthorityHostReplayAdversarialFindingTests
             new RepointStreamCommandHandler(
                 repository,
                 gateway,
-                new FixedClock(Moment.AddHours(1)),
+                new FakeClock(Moment.AddHours(1)),
                 new CapturingLogger<RepointStreamCommandHandler>()),
             new CapturingLogger<CameraAddressChangedIntegrationEventHandler>());
 

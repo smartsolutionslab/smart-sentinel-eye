@@ -98,7 +98,7 @@ public class RetireCameraCommandHandlerTests
     }
 
     private static RetireCameraCommandHandler Handler(InMemoryCameraRepository cameras) =>
-        new(cameras, new FixedClock(Now), NullLogger<RetireCameraCommandHandler>.Instance);
+        new(cameras, new FakeClock(Now), NullLogger<RetireCameraCommandHandler>.Instance);
 
     private static RetireCameraCommand Command(string fab, CameraIdentifier camera) =>
         new(FabIdentifier.From(fab), camera, Operator);
@@ -111,7 +111,7 @@ public class RetireCameraCommandHandlerTests
             CameraName.From(name),
             RtspUrl.From("rtsp://10.0.0.1:554/h264"),
             Operator,
-            new FixedClock(Now));
+            new FakeClock(Now));
 
         cameras.Add(camera);
         await cameras.SaveAsync(CancellationToken.None);

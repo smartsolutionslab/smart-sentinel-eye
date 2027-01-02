@@ -436,17 +436,17 @@ public class AuthorizeWhepRefusalOrderCharacterisationTests
     private static Domain.Stream.Stream AnOfflineStream(string fab)
     {
         var stream = AStream(fab);
-        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(Moment));
-        stream.ReportDegraded(StreamError.From("degraded-7"), new FixedClock(Moment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("offline-7"), new FixedClock(Moment.AddMinutes(5)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(Moment));
+        stream.ReportDegraded(StreamError.From("degraded-7"), new FakeClock(Moment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("offline-7"), new FakeClock(Moment.AddMinutes(5)));
         return stream;
     }
 
     private static Domain.Stream.Stream ARetiredStream(string fab)
     {
         var stream = AStream(fab);
-        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(Moment));
-        stream.Retire(new FixedClock(Moment.AddSeconds(15)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(Moment));
+        stream.Retire(new FakeClock(Moment.AddSeconds(15)));
         return stream;
     }
 }

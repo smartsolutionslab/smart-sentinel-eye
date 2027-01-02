@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.Automation.Domain.Rule;
-using SmartSentinelEye.Automation.Domain.Tests.Rule.Fakes;
 using SmartSentinelEye.Shared.Kernel;
 using RuleAggregate = SmartSentinelEye.Automation.Domain.Rule.Rule;
 

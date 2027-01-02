@@ -1,7 +1,6 @@
 using System.Globalization;
 using SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 using SmartSentinelEye.EventIngestion.Domain.Event;
-using SmartSentinelEye.EventIngestion.Domain.Tests.Event.Fakes;
 
 namespace SmartSentinelEye.EventIngestion.Domain.Tests.DeadLetter;
 

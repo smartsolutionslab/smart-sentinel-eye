@@ -167,7 +167,7 @@ public class RenameCameraCommandHandlerTests
         InMemoryCameraRepository cameras = new();
         var camera = Seed(cameras, "munich", OriginalName);
         var gone = Seed(cameras, "munich", CorrectedName);
-        gone.Retire(AnAdmin, new FixedClock(FixedMoment));
+        gone.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result =
             await NewHandler(cameras).HandleAsync(CommandFor(camera, "munich"), CancellationToken.None);
@@ -233,7 +233,7 @@ public class RenameCameraCommandHandlerTests
     {
         InMemoryCameraRepository cameras = new();
         var camera = Seed(cameras, "munich", OriginalName);
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result =
             await NewHandler(cameras).HandleAsync(
@@ -348,5 +348,5 @@ public class RenameCameraCommandHandlerTests
     }
 
     private static RenameCameraCommandHandler NewHandler(InMemoryCameraRepository cameras) =>
-        new(cameras, new FixedClock(FixedMoment), NullLogger<RenameCameraCommandHandler>.Instance);
+        new(cameras, new FakeClock(FixedMoment), NullLogger<RenameCameraCommandHandler>.Instance);
 }

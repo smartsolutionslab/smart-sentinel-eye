@@ -88,7 +88,7 @@ public class LegacyZoneDelimiterReplayTests
             new RepointStreamCommandHandler(
                 repository,
                 gateway,
-                new FixedClock(Moment.AddHours(1)),
+                new FakeClock(Moment.AddHours(1)),
                 repointLogger),
             changedLogger);
 
@@ -126,7 +126,7 @@ public class LegacyZoneDelimiterReplayTests
         || text.Contains("x?y", StringComparison.Ordinal);
 
     private CameraRegisteredIntegrationEventHandler RegisteredHandler() => new(
-        new ProvisionStreamCommandHandler(repository, gateway, new FixedClock(Moment), provisionLogger),
+        new ProvisionStreamCommandHandler(repository, gateway, new FakeClock(Moment), provisionLogger),
         registeredLogger);
 
     private IEnumerable<string> EveryLoggedText() =>

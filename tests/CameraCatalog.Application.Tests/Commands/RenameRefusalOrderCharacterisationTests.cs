@@ -93,7 +93,7 @@ public class RenameRefusalOrderCharacterisationTests
     public async Task A_stale_version_and_a_retired_camera_answers_stale()
     {
         var camera = Seed("munich", "Line-3-Inlet");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result = await Rename(camera.Id.Value, "munich", TargetName, StaleExpectedVersion);
 
@@ -107,7 +107,7 @@ public class RenameRefusalOrderCharacterisationTests
     {
         var camera = Seed("munich", "Line-3-Inlet");
         Seed("munich", "Line-4-Inlet");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result = await Rename(camera.Id.Value, "munich", TargetName, StaleExpectedVersion);
 
@@ -149,7 +149,7 @@ public class RenameRefusalOrderCharacterisationTests
     {
         var camera = Seed("munich", "Line-3-Inlet");
         Seed("munich", "Line-4-Inlet");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result = await Rename(camera.Id.Value, "munich", TargetName, 0);
 
@@ -163,7 +163,7 @@ public class RenameRefusalOrderCharacterisationTests
     public async Task A_retired_camera_with_a_free_name_answers_retired_after_the_name_lookup_logs_nothing_and_does_not_save()
     {
         var camera = Seed("munich", "Line-3-Inlet");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result = await Rename(camera.Id.Value, "munich", TargetName, 0);
 
@@ -276,7 +276,7 @@ public class RenameRefusalOrderCharacterisationTests
         string name,
         int expectedVersion)
     {
-        RenameCameraCommandHandler handler = new(repository, new FixedClock(FixedMoment), logger);
+        RenameCameraCommandHandler handler = new(repository, new FakeClock(FixedMoment), logger);
 
         return await handler.HandleAsync(
             new RenameCameraCommand(

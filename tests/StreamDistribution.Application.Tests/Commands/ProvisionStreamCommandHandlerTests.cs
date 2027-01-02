@@ -214,7 +214,7 @@ public class ProvisionStreamCommandHandlerTests
         var firstResult =
             await handler.HandleAsync(first, CancellationToken.None);
 
-        streams.Streams.Single().Retire(new FixedClock(FixedMoment));
+        streams.Streams.Single().Retire(new FakeClock(FixedMoment));
 
         ProvisionStreamCommand redelivery = new(Munich, camera, "rtsp://10.0.5.1/h264", AnAdmin);
         var secondResult =
@@ -245,12 +245,12 @@ public class ProvisionStreamCommandHandlerTests
         await handler.HandleAsync(first, CancellationToken.None);
 
         var stream = streams.Streams.Single();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         await streams.SaveAsync(CancellationToken.None);
         stream.ClearPendingEvents();
 
         RetireStreamCommandHandler retireHandler = new(
-            streams, gateway, new FixedClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
+            streams, gateway, new FakeClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
 
         // The race window by construction: a retire commits and removes the
         // path from inside the provision's own AddPathAsync call (spec 318
@@ -288,7 +288,7 @@ public class ProvisionStreamCommandHandlerTests
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
 
         RetireStreamCommandHandler retireHandler = new(
-            streams, gateway, new FixedClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
+            streams, gateway, new FakeClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
 
         gateway.OnAddPath = (_, _) =>
             retireHandler.HandleAsync(new RetireStreamCommand(
@@ -333,12 +333,12 @@ public class ProvisionStreamCommandHandlerTests
         await handler.HandleAsync(first, CancellationToken.None);
 
         var stream = streams.Streams.Single();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         await streams.SaveAsync(CancellationToken.None);
         stream.ClearPendingEvents();
 
         ReportStreamHealthCommandHandler healthHandler = new(
-            streams, new FixedClock(FixedMoment), NullLogger<ReportStreamHealthCommandHandler>.Instance);
+            streams, new FakeClock(FixedMoment), NullLogger<ReportStreamHealthCommandHandler>.Instance);
         RtspPathHealth observation = new(
             IsReady: true, LastError: null, LastFrameAt: null, DetectedMode: TranscodeMode.Passthrough);
 
@@ -376,7 +376,7 @@ public class ProvisionStreamCommandHandlerTests
         await handler.HandleAsync(first, CancellationToken.None);
 
         RetireStreamCommandHandler retireHandler = new(
-            streams, gateway, new FixedClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
+            streams, gateway, new FakeClock(FixedMoment), NullLogger<RetireStreamCommandHandler>.Instance);
 
         var removeCallCount = 0;
         gateway.OnRemovePath = _ =>
@@ -444,7 +444,7 @@ public class ProvisionStreamCommandHandlerTests
         await handler.HandleAsync(first, CancellationToken.None);
 
         var stream = streams.Streams.Single();
-        stream.Retire(new FixedClock(FixedMoment));
+        stream.Retire(new FakeClock(FixedMoment));
         stream.ClearPendingEvents();
 
         // A leftover path MediaMTX still holds for the now-retired stream —
@@ -479,7 +479,7 @@ public class ProvisionStreamCommandHandlerTests
         await handler.HandleAsync(first, CancellationToken.None);
 
         var stream = streams.Streams.Single();
-        stream.Retire(new FixedClock(FixedMoment));
+        stream.Retire(new FakeClock(FixedMoment));
         stream.ClearPendingEvents();
 
         gateway.OnRemovePath = _ => throw new HttpRequestException("MediaMTX unreachable");
@@ -517,6 +517,6 @@ public class ProvisionStreamCommandHandlerTests
         new(
             streams,
             gateway,
-            new FixedClock(FixedMoment),
+            new FakeClock(FixedMoment),
             NullLogger<ProvisionStreamCommandHandler>.Instance);
 }

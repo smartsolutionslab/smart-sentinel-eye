@@ -27,8 +27,8 @@ public class StreamHealthDtoMappingCharacterisationTests
             .ProvisionedBy(OperatorIdentifier.From(Guid.CreateVersion7()))
             .At(Healthy.AddHours(-1))
             .Build();
-        stream.ReportHealthy(TranscodeMode.Software, new FixedClock(Healthy));
-        stream.ReportDegraded(StreamError.From("keyframes stopped"), new FixedClock(Healthy.AddSeconds(45)));
+        stream.ReportHealthy(TranscodeMode.Software, new FakeClock(Healthy));
+        stream.ReportDegraded(StreamError.From("keyframes stopped"), new FakeClock(Healthy.AddSeconds(45)));
         InMemoryStreamRepository streams = new();
         streams.Add(stream);
         await streams.SaveAsync(CancellationToken.None);

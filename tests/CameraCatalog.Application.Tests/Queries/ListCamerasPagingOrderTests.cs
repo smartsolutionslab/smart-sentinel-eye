@@ -45,7 +45,7 @@ public class ListCamerasPagingOrderTests
         // ties on (Name, Fab) — the pair the sort used to stop at.
         var other = RegisterCameraAt("2026-05-20T10:00:00Z", "Cam-A");
         var retired = RegisterCameraAt("2026-05-21T10:00:00Z", "Shared-Name");
-        retired.Retire(AnAdmin, new FixedClock(DateTimeOffset.Parse("2026-05-22T10:00:00Z", CultureInfo.InvariantCulture)));
+        retired.Retire(AnAdmin, new FakeClock(DateTimeOffset.Parse("2026-05-22T10:00:00Z", CultureInfo.InvariantCulture)));
         var replacement = RegisterCameraAt("2026-05-23T10:00:00Z", "Shared-Name");
 
         var paged = await PageThroughAsync(

@@ -127,7 +127,7 @@ public class ChangeCameraAddressCommandHandlerTests
     {
         InMemoryCameraRepository cameras = new();
         var camera = await SeedAsync(cameras, "munich");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result =
             await NewHandler(cameras).HandleAsync(
@@ -191,5 +191,5 @@ public class ChangeCameraAddressCommandHandlerTests
     }
 
     private static ChangeCameraAddressCommandHandler NewHandler(InMemoryCameraRepository cameras) =>
-        new(cameras, new FixedClock(FixedMoment), NullLogger<ChangeCameraAddressCommandHandler>.Instance);
+        new(cameras, new FakeClock(FixedMoment), NullLogger<ChangeCameraAddressCommandHandler>.Instance);
 }

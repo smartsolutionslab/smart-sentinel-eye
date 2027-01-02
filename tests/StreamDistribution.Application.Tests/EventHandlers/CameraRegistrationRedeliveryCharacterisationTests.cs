@@ -92,7 +92,7 @@ public class CameraRegistrationRedeliveryCharacterisationTests
 
         public Harness()
         {
-            FixedClock clock = new(Moment);
+            FakeClock clock = new(Moment);
 
             Registration = new CameraRegisteredIntegrationEventHandler(
                 new ProvisionStreamCommandHandler(

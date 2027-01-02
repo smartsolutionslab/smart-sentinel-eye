@@ -88,7 +88,7 @@ public class RuleFabLifetimeTests
     [Fact]
     public void The_fab_survives_publish_and_archive()
     {
-        Fakes.FakeClock clock = new(DateTimeOffset.UnixEpoch);
+        FakeClock clock = new(DateTimeOffset.UnixEpoch);
         var rule =
             new RuleBuilder().WithFab("dresden").Build();
 
