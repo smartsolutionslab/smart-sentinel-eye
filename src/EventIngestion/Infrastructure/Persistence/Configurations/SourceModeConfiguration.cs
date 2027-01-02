@@ -10,9 +10,8 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Configurati
 /// <summary>
 /// EF Core mapping for the <see cref="SourceMode"/> aggregate (spec 269
 /// plan.md §4). The natural key <c>(fab, source)</c> is enforced twice
-/// (spec 086): the application-level lookup, and the total unique index
-/// below — no lifecycle state, so unlike
-/// <c>ux_registered_event_types_fab_kind</c> this index has no filter.
+/// (spec 086): the application-level lookup, and the unique index
+/// below over the live declarations.
 /// </summary>
 public sealed class SourceModeConfiguration : IEntityTypeConfiguration<SourceMode>
 {
@@ -52,6 +51,10 @@ public sealed class SourceModeConfiguration : IEntityTypeConfiguration<SourceMod
             .HasMaxLength(16)
             .HasConversion(mode => mode.Value, value => EventTypeMode.From(value))
             .IsRequired();
+
+        builder.Property(sourceMode => sourceMode.UndeclaredAt)
+            .HasColumnName("undeclared_at")
+            .HasConversion(at => at!.Value, value => UndeclaredAt.From(value));
     }
 
     private static void ConfigureDeclaration(EntityTypeBuilder<SourceMode> builder)
@@ -82,11 +85,11 @@ public sealed class SourceModeConfiguration : IEntityTypeConfiguration<SourceMod
             .IsConcurrencyToken()
             .IsRequired();
 
-        // Total: no lifecycle state to filter on (plan.md §4). Leads with
-        // fab, so it also serves the ingest lookup's fab IN (…) — no second
-        // index on fab is added.
+        // One live declaration per pair. Leads with fab, so it also serves
+        // the ingest lookup's fab IN (…) — no second index on fab is added.
         builder.HasIndex(sourceMode => new { sourceMode.Fab, sourceMode.Source })
             .HasDatabaseName("ux_source_modes_fab_source")
+            .HasFilter("undeclared_at IS NULL")
             .IsUnique();
 
         builder.Ignore(sourceMode => sourceMode.PendingEvents);

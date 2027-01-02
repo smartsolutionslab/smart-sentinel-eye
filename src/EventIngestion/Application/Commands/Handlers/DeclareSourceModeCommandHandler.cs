@@ -25,6 +25,12 @@ public sealed class DeclareSourceModeCommandHandler(
         }
 
         var sourceMode = SourceMode.Declare(fab, source, mode, declaredBy, clock);
+        var released = await sourceModes.FindReleasedVersionAsync(fab, source, cancellationToken);
+        if (released.HasValue)
+        {
+            sourceMode.ContinueAfter(released.Value);
+        }
+
         sourceModes.Add(sourceMode);
         await sourceModes.SaveAsync(cancellationToken);
 

@@ -39,7 +39,6 @@ public sealed class UndeclareSourceModeCommandHandler(
         }
 
         sourceMode.Undeclare(undeclaredBy, clock);
-        sourceModes.Remove(sourceMode);
         await sourceModes.SaveAsync(cancellationToken);
 
         logger.SourceModeUndeclared(fab, source, sourceMode.Id);

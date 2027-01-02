@@ -56,12 +56,12 @@ stateDiagram-v2
 ### `SourceMode`
 
 - Identifier: `SourceModeIdentifier` (`src/EventIngestion/Domain/SourceMode/SourceModeIdentifier.cs:14`).
-- Lifecycle: a declaration of an `EventTypeMode` (strict or discovery) for a (fab, source) pair. `Declare` creates it (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:40`), `Change` swaps the mode (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:71`), and `Undeclare` only raises an event and leaves the row to be removed through `ISourceModeRepository.Remove` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:87`, `src/EventIngestion/Domain/SourceMode/ISourceModeRepository.cs:23`).
+- Lifecycle: a declaration of an `EventTypeMode` (strict or discovery) for a (fab, source) pair. `Declare` creates it (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:42`), `Change` swaps the mode (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:73`), and `Undeclare` marks it with `UndeclaredAt` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:89`). The next `Declare` of the pair is a new row that continues the old one's versions.
 - Invariants:
-  - Fab, source, mode and clock must be non-null in `Declare` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:33`).
-  - `Change` is idempotent: setting the current mode returns without an event (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:64`).
-  - `Change` replaces the `Declaration` (time and operator) as well as the mode (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:72`).
-- Raises: `SourceModeDeclaredDomainEvent` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:49`), `SourceModeChangedDomainEvent` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:74`), `SourceModeUndeclaredDomainEvent` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:87`).
+  - Fab, source, mode and clock must be non-null in `Declare` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:35`).
+  - `Change` is idempotent: setting the current mode returns without an event (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:66`).
+  - `Change` replaces the `Declaration` (time and operator) as well as the mode (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:74`).
+- Raises: `SourceModeDeclaredDomainEvent` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:51`), `SourceModeChangedDomainEvent` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:76`), `SourceModeUndeclaredDomainEvent` (`src/EventIngestion/Domain/SourceMode/SourceMode.cs:90`).
 
 ### `WebhookIntegration`
 
@@ -136,9 +136,9 @@ In-process only (ADR-0040). All implement `IDomainEvent`.
 | `EventIngestedDomainEvent` | `Event` | `Event.Ingest` succeeds | `src/EventIngestion/Domain/Event/Event.cs:89` |
 | `EventTypeRegisteredDomainEvent` | `RegisteredEventType` | `Register` | `src/EventIngestion/Domain/RegisteredEventType/RegisteredEventType.cs:48` |
 | `EventTypeRetiredDomainEvent` | `RegisteredEventType` | `Retire` on a type not yet retired | `src/EventIngestion/Domain/RegisteredEventType/RegisteredEventType.cs:67` |
-| `SourceModeDeclaredDomainEvent` | `SourceMode` | `Declare` | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:49` |
-| `SourceModeChangedDomainEvent` | `SourceMode` | `Change` to a different mode (carries previous and new mode) | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:74` |
-| `SourceModeUndeclaredDomainEvent` | `SourceMode` | `Undeclare` | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:87` |
+| `SourceModeDeclaredDomainEvent` | `SourceMode` | `Declare` | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:51` |
+| `SourceModeChangedDomainEvent` | `SourceMode` | `Change` to a different mode (carries previous and new mode) | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:76` |
+| `SourceModeUndeclaredDomainEvent` | `SourceMode` | `Undeclare` | `src/EventIngestion/Domain/SourceMode/SourceMode.cs:90` |
 | `WebhookIntegrationRegisteredDomainEvent` | `WebhookIntegration` | `Register` | `src/EventIngestion/Domain/WebhookIntegration/WebhookIntegration.cs:91` |
 | `WebhookIntegrationRevokedDomainEvent` | `WebhookIntegration` | `Revoke` on a not yet revoked integration | `src/EventIngestion/Domain/WebhookIntegration/WebhookIntegration.cs:107` |
 | `WebhookIntegrationRotatedDomainEvent` | `WebhookIntegration` | `MarkAsRotated` that changes state | `src/EventIngestion/Domain/WebhookIntegration/WebhookIntegration.cs:131` |

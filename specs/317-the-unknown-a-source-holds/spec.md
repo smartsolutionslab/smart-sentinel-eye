@@ -603,6 +603,9 @@ row is **deleted** — undeclared means no row (spec 269 FR-003) — after
 its siblings are; ADR-0040). Scope `sse.events.types.write` (spec 269 FR-013).
 `DELETE` is idempotent in RFC 9110's sense, so ADR-0143's default retries it; a
 retried delete answers 404, which is truthful.
+[amended 2027-01-02, owner decision] The row is no longer deleted but marked with
+`undeclared_at`, and no lookup, listing or ingest reads it. The pair's next declaration
+continues its versions, so an `If-Match` from before the undeclare answers `409`.
 
 **FR-014 — The migration returns every `discovery` declaration to undeclared.**
 `DELETE FROM source_modes WHERE mode = 'discovery'` (§0.3 item 1). Before this

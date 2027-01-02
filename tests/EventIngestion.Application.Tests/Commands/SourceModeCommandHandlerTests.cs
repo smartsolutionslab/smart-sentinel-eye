@@ -265,6 +265,31 @@ public class SourceModeCommandHandlerTests
         repo.SourceModes.ShouldHaveSingleItem("a refused undeclare removed it anyway");
     }
 
+    [Fact]
+    public async Task A_version_from_before_the_pair_was_undeclared_is_stale_for_its_next_declaration()
+    {
+        InMemorySourceModeRepository repo = new();
+        var by = OperatorIdentifier.From(Guid.CreateVersion7());
+        FakeClock clock = new(Now);
+        DeclareSourceModeCommandHandler declare = new(repo, clock, NullLogger<DeclareSourceModeCommandHandler>.Instance);
+        UndeclareSourceModeCommandHandler undeclare = new(
+            repo, clock, NullLogger<UndeclareSourceModeCommandHandler>.Instance);
+        ChangeSourceModeCommandHandler change = new(repo, clock, NullLogger<ChangeSourceModeCommandHandler>.Instance);
+        await declare.HandleAsync(new(Dresden, Source.Plc, EventTypeMode.Discovery, by), CancellationToken.None);
+        var old = repo.SourceModes.ShouldHaveSingleItem().Version.Value;
+        await undeclare.HandleAsync(new(Dresden, Source.Plc, old, by), CancellationToken.None);
+        await declare.HandleAsync(new(Dresden, Source.Plc, EventTypeMode.Strict, by), CancellationToken.None);
+
+        var changed = await change.HandleAsync(
+            new(Dresden, Source.Plc, EventTypeMode.Discovery, old, by), CancellationToken.None);
+        var undeclared = await undeclare.HandleAsync(new(Dresden, Source.Plc, old, by), CancellationToken.None);
+
+        changed.IsFailure.ShouldBeTrue("the change was decided on the declaration that is gone");
+        changed.Error.ShouldBeOfType<ChangeSourceModeError.SourceModeStale>();
+        undeclared.Error.ShouldBeOfType<UndeclareSourceModeError.SourceModeStale>();
+        repo.SourceModes.ShouldHaveSingleItem().Mode.ShouldBe(EventTypeMode.Strict);
+    }
+
     /// <summary>plan.md §6.4-shaped ordering, mirrored for Undeclare: the lookup runs before the version gate.</summary>
     [Fact]
     public async Task Undeclaring_the_version_gate_runs_after_the_lookup()

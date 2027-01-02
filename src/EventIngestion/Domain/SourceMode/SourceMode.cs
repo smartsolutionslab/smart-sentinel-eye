@@ -22,6 +22,8 @@ public sealed class SourceMode : AggregateRoot<SourceModeIdentifier>
 
     public Declaration Declaration { get; private set; } = null!;
 
+    public UndeclaredAt? UndeclaredAt { get; private set; }
+
     private SourceMode() { }
 
     /// <summary>
@@ -77,13 +79,14 @@ public sealed class SourceMode : AggregateRoot<SourceModeIdentifier>
     /// <summary>
     /// Returns this pair to undeclared (spec 317, #2325, FR-013, US4). Raises
     /// <see cref="SourceModeUndeclaredDomainEvent"/> naming the mode it was
-    /// declared at; changes no state itself — the handler removes the row.
+    /// declared at. The row stays, so the pair's next declaration can continue its versions.
     /// </summary>
     public void Undeclare(OperatorIdentifier undeclaredBy, IClock clock)
     {
         Ensure.That(clock).IsNotNull();
 
         var now = clock.UtcNow;
+        UndeclaredAt = UndeclaredAt.From(now);
         Raise(new SourceModeUndeclaredDomainEvent(Id, Fab, Source, Mode, now, undeclaredBy));
     }
 }

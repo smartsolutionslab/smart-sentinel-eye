@@ -257,6 +257,24 @@ public sealed class EventSourceModeIntegrationTests(AspireFixture aspire) : IAsy
         (await TitleOfAsync(refused)).ShouldBe("SOURCE_MODE_STALE");
     }
 
+    [Fact]
+    public async Task A_version_from_before_an_undeclare_is_stale_for_the_next_declaration()
+    {
+        using var hamburg = await ClientFor(HamburgOperator);
+        await SetAsync(hamburg, "plc", "discovery");
+        var old = (RowFor(await ListRowsAsync(hamburg, "the first declaration"), "plc")
+            ?? throw new InvalidOperationException("hamburg/plc must exist after SetAsync"))
+            .GetProperty("version").GetInt32();
+        await UndeclareAsync(hamburg, "plc");
+        var declared = await DeclareAsync(hamburg, "plc", "strict");
+        declared.StatusCode.ShouldBe(HttpStatusCode.Created, await Diagnose(declared));
+
+        var refused = await DeleteAsync(hamburg, "plc", old);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await Diagnose(refused));
+        (await TitleOfAsync(refused)).ShouldBe("SOURCE_MODE_STALE");
+    }
+
     /// <summary>Reserved pair: never declared by any test in this file.</summary>
     [Fact]
     public async Task Undeclaring_an_undeclared_pair_is_404()
