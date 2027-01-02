@@ -21,16 +21,16 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 [Collection(AspireCollection.Name)]
 public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
 {
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
 
     [Fact]
     public async Task A_registered_event_type_is_listed_back()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var created = await RegisterAsync(dresden, kind);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(created));
@@ -46,7 +46,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task A_kind_with_an_umlaut_is_registered_and_answered()
     {
         var kind = $"TürOffen{Guid.NewGuid():N}";
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var created = await RegisterAsync(dresden, kind);
 
@@ -58,7 +58,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task The_same_kind_twice_in_one_fab_is_refused_with_409()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, kind)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var refused = await RegisterAsync(dresden, kind);
@@ -75,7 +75,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task The_same_kind_in_two_fabs_is_two_entries()
     {
         var kind = UniqueKind();
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
 
         (await RegisterAsync(multi, kind, fabId: "dresden")).StatusCode.ShouldBe(HttpStatusCode.Created);
         (await RegisterAsync(multi, kind, fabId: "munich")).StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -87,7 +87,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_malformed_kind_is_refused_with_400()
     {
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var badBody = await dresden.PostAsJsonAsync(
             "/event-types",
@@ -105,7 +105,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_multi_fab_caller_that_names_no_fab_is_refused_with_400()
     {
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
 
         var refused = await RegisterAsync(multi, UniqueKind());
 
@@ -122,12 +122,14 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task Naming_a_fab_the_caller_does_not_hold_registers_nothing()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var refused = await RegisterAsync(dresden, kind, fabId: "munich");
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await BodyAsync(refused));
+        (await refused.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         var listed = await ListAsync(multi);
         listed.EnumerateArray().Count(r => r.GetProperty("kind").GetString() == kind).ShouldBe(0);
     }
@@ -161,7 +163,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task Retiring_without_If_Match_is_refused_with_428()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, kind)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var refused = await dresden.DeleteAsync($"/event-types/{kind}");
@@ -177,7 +179,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task Retiring_with_a_stale_If_Match_is_refused_with_409()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, kind)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var refused = await SendDeleteAsync(dresden, kind, expectedVersion: 99);
@@ -194,10 +196,10 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task Retiring_a_type_of_another_fab_is_reported_as_404()
     {
         var kind = UniqueKind();
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
         (await RegisterAsync(multi, kind, fabId: "munich")).StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         var refused = await SendDeleteAsync(dresden, kind, expectedVersion: 0);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.NotFound, await BodyAsync(refused));
@@ -211,7 +213,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task A_retired_kind_can_be_registered_again()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, kind)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         (await SendDeleteAsync(dresden, kind, expectedVersion: 0))
@@ -231,7 +233,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     {
         var kind = UniqueKind();
         var key = $"key-{Guid.CreateVersion7():N}";
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var first = await RegisterWithKeyAsync(dresden, kind, key);
         var second = await RegisterWithKeyAsync(dresden, kind, key);
@@ -249,7 +251,7 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
     public async Task An_unknown_kind_is_still_ingested()
     {
         var kind = $"NothingDeclared{Guid.NewGuid():N}"[..32];
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var created = await dresden.PostAsJsonAsync(
             "/events/manual",
@@ -318,8 +320,8 @@ public class EventTypeRegistryIntegrationTests(AspireFixture aspire)
 
     private static string PasswordFor(string username) => username switch
     {
-        DresdenOperator => DresdenOperatorPassword,
-        MultiFabOperator => MultiFabOperatorPassword,
+        DresdenAdmin => DresdenAdminPassword,
+        MultiFabAdmin => MultiFabAdminPassword,
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };
 

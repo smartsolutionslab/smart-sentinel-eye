@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin } from './support/sign-in';
 import { signInToKiosk } from './support/kiosk-session';
 import { openSection } from './support/management-navigation';
 import { createPublishedLayout } from './support/management-layouts';
@@ -78,7 +78,7 @@ test('an admin switches a wall by hand and the kiosk follows within about a seco
   const cameraAName = `E2E Wall Cam A ${stamp}`;
   const cameraBName = `E2E Wall Cam B ${stamp}`;
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   await openSection(page, 'Cameras');
   const cameraAIdentifier = await createPublishedLayout(page, layoutAName, cameraAName);
   await openSection(page, 'Cameras');
@@ -128,7 +128,7 @@ test('a kiosk that missed a switch while its hub connection was down reconciles 
   const cameraAName = `E2E Reconcile Cam A ${stamp}`;
   const cameraBName = `E2E Reconcile Cam B ${stamp}`;
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   await openSection(page, 'Cameras');
   const cameraAIdentifier = await createPublishedLayout(page, layoutAName, cameraAName);
   await openSection(page, 'Cameras');

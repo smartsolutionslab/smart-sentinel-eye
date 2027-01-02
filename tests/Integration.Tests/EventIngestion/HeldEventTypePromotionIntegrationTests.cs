@@ -33,8 +33,8 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
     public async Task Registering_a_held_kind_promotes_only_that_fabs_rows_and_admits_the_next_event()
     {
         var kind = EventTypeRegistryApi.UniqueKind();
-        using var berlin = await ClientFor(BerlinOperator);
-        using var munich = await ClientFor(MunichOperator);
+        using var berlin = await ClientFor(BerlinAdmin);
+        using var munich = await ClientFor(MunichAdmin);
 
         try
         {
@@ -85,7 +85,7 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
     public async Task A_refused_row_for_the_same_fab_and_kind_is_not_promoted()
     {
         var kind = EventTypeRegistryApi.UniqueKind();
-        using var berlin = await ClientFor(BerlinOperator);
+        using var berlin = await ClientFor(BerlinAdmin);
 
         try
         {
@@ -126,7 +126,7 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
     public async Task A_lingering_held_row_for_an_already_registered_kind_is_promoted_by_a_409_registration()
     {
         var kind = EventTypeRegistryApi.UniqueKind();
-        using var berlin = await ClientFor(BerlinOperator);
+        using var berlin = await ClientFor(BerlinAdmin);
 
         var registered = await EventTypeRegistryApi.RegisterAsync(berlin, kind);
         registered.StatusCode.ShouldBe(HttpStatusCode.Created, await Diagnose(registered));
@@ -164,7 +164,7 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
     public async Task A_caller_holding_only_events_write_cannot_promote_a_held_kind()
     {
         var kind = EventTypeRegistryApi.UniqueKind();
-        using var berlin = await ClientFor(BerlinOperator);
+        using var berlin = await ClientFor(BerlinAdmin);
 
         try
         {
@@ -363,7 +363,7 @@ public class HeldEventTypePromotionIntegrationTests(AspireFixture aspire)
 
     private async Task<HttpClient> EventSourceClientAsync(string clientId)
     {
-        var jwt = await aspire.GetAccessTokenForClientAsync(clientId, DresdenOperator, DresdenOperatorPassword, "openid");
+        var jwt = await aspire.GetAccessTokenForClientAsync(clientId, DresdenAdmin, DresdenAdminPassword, "openid");
 
         var client = aspire.CreateServiceClient(ResourceName);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);

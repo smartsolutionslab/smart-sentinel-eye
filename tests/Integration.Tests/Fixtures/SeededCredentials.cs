@@ -9,7 +9,7 @@ namespace SmartSentinelEye.Integration.Tests.Fixtures;
 /// remains the source of truth; this class mirrors it for test call sites.
 ///
 /// <para>
-/// D1 (plan.md §2's gate question, taken): twelve distinct values, none
+/// D1 (plan.md §2's gate question, taken): distinct values, none
 /// shared across accounts and none derivable from a username, fab or role —
 /// so, unlike the retired single-value-shared-by-six-accounts shape it
 /// replaces, no two members of this class are equal and a file that used to
@@ -31,4 +31,8 @@ public static class SeededCredentials
     public const string OpMulti = "Juniper-Anchor-Mosaic-15";
     public const string OpBerlin = "Marble-Cinder-Lagoon-43";
     public const string OpHamburg = "Amber-Trellis-Nimbus-68";
+    public const string AdminDresden = "Cedar-Mirage-Falls-52";
+    public const string AdminMulti = "Slate-Orchard-Flint-79";
+    public const string AdminBerlin = "Onyx-Prairie-Comet-87";
+    public const string AdminHamburg = "Birch-Voyage-Opal-34";
 }

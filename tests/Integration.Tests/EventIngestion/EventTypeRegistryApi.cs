@@ -20,22 +20,25 @@ namespace SmartSentinelEye.Integration.Tests.EventIngestion;
 /// </summary>
 internal static class EventTypeRegistryApi
 {
+    internal const string DresdenAdmin = "admin@dresden.test";
+    internal const string DresdenAdminPassword = SeededCredentials.AdminDresden;
     internal const string DresdenOperator = "op-dresden@dresden.test";
     internal const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    internal const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    internal const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
+    internal const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    internal const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
     internal const string ResourceName = "event-ingestion";
 
     /// <summary>
-    /// Resolves the seeded password for one of this class's own operator
+    /// Resolves the seeded password for one of this class's own
     /// usernames, so a helper that is handed a username variable (rather
     /// than one of the named constants directly) can still authenticate as
     /// that account (spec 325, #2510).
     /// </summary>
     internal static string PasswordFor(string username) => username switch
     {
+        DresdenAdmin => DresdenAdminPassword,
         DresdenOperator => DresdenOperatorPassword,
-        MultiFabOperator => MultiFabOperatorPassword,
+        MultiFabAdmin => MultiFabAdminPassword,
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };
 

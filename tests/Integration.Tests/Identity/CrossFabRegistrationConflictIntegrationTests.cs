@@ -116,7 +116,7 @@ public class CrossFabRegistrationConflictIntegrationTests(AspireFixture aspire)
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);
 
     private Task<HttpClient> DresdenClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync("identity", "op-dresden@dresden.test", SeededCredentials.OpDresden);
+        aspire.CreateAuthenticatedClientAsync("identity", "admin@dresden.test", SeededCredentials.AdminDresden);
 
     private static string NewDeviceIdentifier() => $"t304-{Guid.CreateVersion7():N}";
 

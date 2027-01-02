@@ -1,5 +1,5 @@
 import { test as setup, expect } from '@playwright/test';
-import { signInAsOperator } from './sign-in';
+import { signInAsAdmin } from './sign-in';
 import { clickSidebarLink, openSection } from './management-navigation';
 import { registerCameraViaList } from './management-cameras';
 import { newBoundOverlayWall, writeBoundOverlayWall } from './bound-overlay-wall';
@@ -31,7 +31,7 @@ setup('a published wall exists whose tile binds an overlay bound to a variable',
   const wall = newBoundOverlayWall();
   writeBoundOverlayWall(wall);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
 
   // 1. The variable the overlay label will resolve from.
   await openSection(page, 'System variables');

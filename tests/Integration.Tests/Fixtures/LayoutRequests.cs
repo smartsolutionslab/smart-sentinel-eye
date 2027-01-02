@@ -43,7 +43,7 @@ internal static class LayoutRequests
         using var cameras = fab == "munich"
             ? await aspire.CreateAdminClientAsync("camera-catalog")
             : await aspire.CreateAuthenticatedClientAsync(
-                "camera-catalog", "op-multi@smart-sentinel-eye.test", SeededCredentials.OpMulti);
+                "camera-catalog", "admin-multi@smart-sentinel-eye.test", SeededCredentials.AdminMulti);
 
         var body = new RegisterCameraBodyBuilder()
             .WithName($"Cam-{Guid.NewGuid():N}"[..12])

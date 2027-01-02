@@ -89,7 +89,7 @@ public class EventTypeRegistryConcurrencyIntegrationTests(AspireFixture aspire)
     public async Task Simultaneous_registrations_of_one_kind_leave_exactly_one_entry()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
 
         var answers = await Task.WhenAll(
             Enumerable.Range(0, Racers).Select(_ => RegisterAsync(dresden, kind)));
@@ -116,7 +116,7 @@ public class EventTypeRegistryConcurrencyIntegrationTests(AspireFixture aspire)
     public async Task Simultaneous_registrations_of_one_kind_in_two_fabs_both_succeed()
     {
         var kind = UniqueKind();
-        using var multi = await ClientFor(MultiFabOperator);
+        using var multi = await ClientFor(MultiFabAdmin);
 
         var answers = await Task.WhenAll(
             RegisterAsync(multi, kind, fabId: "dresden"),
@@ -141,7 +141,7 @@ public class EventTypeRegistryConcurrencyIntegrationTests(AspireFixture aspire)
     public async Task Simultaneous_retires_of_one_entry_leave_one_winner()
     {
         var kind = UniqueKind();
-        using var dresden = await ClientFor(DresdenOperator);
+        using var dresden = await ClientFor(DresdenAdmin);
         (await RegisterAsync(dresden, kind)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var answers = await Task.WhenAll(

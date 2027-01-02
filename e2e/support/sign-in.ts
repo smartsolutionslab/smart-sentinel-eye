@@ -1,26 +1,32 @@
 import { expect, type Page } from '@playwright/test';
 
-// ADR-0108 — shared e2e sign-in. Drives the real Keycloak login as the seeded
-// `operator` and lands on the management shell (which opens on Cameras). The
-// operator's token is minted for `management-web` (spec 200, issue #2279) and
-// names its granular `sse.*` write scopes explicitly — there is no bundle
-// grandfathering them anymore (ServiceDefaults RequireScopeExtensions).
+// Constants of this shape are what the artifact scrubber finds in a report's source excerpt.
+const OPERATOR_PASSWORD = 'Cobalt-Meadow-Ripple-24';
+const ADMIN_PASSWORD = 'Saffron-Glacier-Tundra-71';
+
+/** Signs in as the seeded `operator` (ADR-0108), who decides what the walls show. The console opens on Cameras. */
 export async function signInAsOperator(page: Page): Promise<void> {
   await signInAsOperatorFrom(page, '/');
+  await expect(page.getByRole('heading', { name: 'Cameras', exact: true })).toBeVisible();
+}
 
-  // Back in the app, authenticated — the shell renders (opens on Cameras).
+/** Signs in as `admin@munich.test`, the admin of the same fab, for a test that registers, changes or retires a camera (ADR-0217). */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  await signInFrom(page, '/', { user: 'admin@munich.test', password: ADMIN_PASSWORD });
   await expect(page.getByRole('heading', { name: 'Cameras', exact: true })).toBeVisible();
 }
 
 /** Opens `path` signed out and signs in from there, without waiting for a particular page. */
 export async function signInAsOperatorFrom(page: Page, path: string): Promise<void> {
-  await page.goto(path);
+  await signInFrom(page, path, { user: 'operator', password: OPERATOR_PASSWORD });
+}
 
-  // Unauthenticated: the management shell shows the sign-in screen.
+async function signInFrom(page: Page, path: string, account: { user: string; password: string }): Promise<void> {
+  await page.goto(path);
   await page.getByRole('button', { name: /sign in/i }).click();
 
-  // Real Keycloak login form (standard login-theme element ids).
-  await page.locator('#username').fill('operator');
-  await page.locator('#password').fill('Cobalt-Meadow-Ripple-24');
+  // Keycloak's own login form.
+  await page.locator('#username').fill(account.user);
+  await page.locator('#password').fill(account.password);
   await page.locator('#kc-login').click();
 }

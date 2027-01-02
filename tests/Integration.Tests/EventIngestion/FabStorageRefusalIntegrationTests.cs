@@ -22,6 +22,8 @@ public sealed class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IA
 {
     private const string HamburgOperator = "op-hamburg@hamburg.test";
     private const string HamburgOperatorPassword = SeededCredentials.OpHamburg;
+    private const string HamburgAdmin = "admin@hamburg.test";
+    private const string HamburgAdminPassword = SeededCredentials.AdminHamburg;
     private const string MunichOperator = "op-3@munich.test";
     private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
 
@@ -92,7 +94,7 @@ public sealed class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IA
         await DropHamburgStorageAsync();
 
         var name = $"refusal-{Guid.NewGuid():N}"[..20];
-        using var hamburg = await ClientFor(HamburgOperator);
+        using var hamburg = await ClientFor(HamburgAdmin);
 
         var created = await hamburg.PostAsJsonAsync(
             "/webhook-integrations",
@@ -227,6 +229,7 @@ public sealed class FabStorageRefusalIntegrationTests(AspireFixture aspire) : IA
     private static string PasswordFor(string username) => username switch
     {
         HamburgOperator => HamburgOperatorPassword,
+        HamburgAdmin => HamburgAdminPassword,
         MunichOperator => MunichOperatorPassword,
         _ => throw new ArgumentOutOfRangeException(nameof(username), username, "no seeded password for this username"),
     };

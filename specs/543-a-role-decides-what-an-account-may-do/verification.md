@@ -81,3 +81,69 @@ event without touching the webhook and kiosk clients. It changes ADR-0217 and is
 ### Not covered
 
 The real services. No endpoint changed, and the browser suite of CI runs the console against them with full scopes.
+
+## Slice 2: roles and accounts exist, and the tests use them
+
+**Phase**: 5 and 6 · **Tasks**: T025, T026 · **Date**: 2027-01-02
+
+### What was observed
+
+The realm file of `develop` and the one of this slice were each imported into a real Keycloak 26.6.4. All 16 accounts
+signed in to both, as far as they exist there, and the scopes in their tokens were compared:
+
+```
+wall-munich                            21 sse scopes  munich          roles user, offline_access  same as before
+admin                                  21 sse scopes  munich          roles user, admin           same as before
+operator                               21 sse scopes  munich          roles user, operator        same as before
+op-multi@smart-sentinel-eye.test       21 sse scopes  dresden,munich  roles user, operator        same as before
+admin@dresden.test                     21 sse scopes  dresden         roles user, admin           new account
+admin-multi@smart-sentinel-eye.test    21 sse scopes  dresden,munich  roles user, admin           new account
+admin@berlin.test                      21 sse scopes  berlin          roles user, admin           new account
+admin@hamburg.test                     21 sse scopes  hamburg         roles user, admin           new account
+signed in 16 of 16 | unchanged 12
+```
+
+(The other eight are the remaining wall, operator and admin accounts, all "same as before".) The service accounts of
+six clients, among them the two that now have `admin`, hold the same scopes as before too. Two clients take no secret
+and were not asked; their entries in the file have not changed.
+
+**Latency:** N/A, sign-in is off every leg.
+
+**The integration tests on today's accounts.** With the new tests and the old realm file, 92 of the 93 tests of the eight
+classes that now require a reason for a refusal, or look at the roles, are green. The one that is red asks for the new
+role.
+
+**The whole suite with the bindings of slice 3 on top.** This is not what CI runs. It shows today which test would break
+there. 1780 of 1791 tests pass. Ten of the other eleven fail in this local environment on `develop` too (a stand-in MQTT
+broker, stricter service checks in development mode). The eleventh is `ConsoleScopeGrantIntegrationTests`, which states
+what an operator holds and changes in slice 3 (T028).
+
+An earlier run also had `DeadLetterDepthReadinessTests` red: a `WallSceneSwitchRequestedV1` was on the dead letter queue.
+The last run, with the same bindings, was green. The likely cause is `RuleSwitchesAWallIntegrationTests`, which lets a
+manual switch and a rule's switch race for one wall: the code puts a request that loses that race on this queue on
+purpose. The exception itself was not seen, because the service logs of that run were not kept.
+
+**CI on the accounts as they are:** all four integration shards and all four browser shards are green on the first
+head of #3881. The browser tests were not run locally.
+
+### Reviews
+
+The code review asked of every changed file whether a refusal names its reason. All points are fixed unless stated:
+
+- One test still registered a webhook integration as an operator. The suite run with the bindings of slice 3 found the
+  same test on its own.
+- One test sent a rotation for another fab and did not look at the answer. It now requires `WEBHOOK_CLIENT_NOT_FOUND`.
+- Three tests that only read, and the listing over two fabs, are an operator's again.
+- No browser test had an operator publish a layout any more. The tests in `layouts.spec.ts` and the click-to-first-frame
+  measurement now let an admin register the camera in a browser session of its own, and the operator does the rest.
+- **Not changed here:** the browser tests that create a wall or a rule that switches it stay with the admin. An operator
+  doing both is part of `console-roles.spec.ts` in slice 3 (T028). Over HTTP the integration tests cover it today.
+
+The security review found that nobody gets more than before. Its two points on the new guard are fixed, each with a
+realm that is wrong on purpose:
+
+- A role that new accounts get through a default group was not seen.
+- The right to manage users was not seen. Whoever has it can give itself the role `admin`.
+
+One older point stays open for #2878: `aspire publish` mounts the development realm, with its accounts and the fixed
+secrets of three test clients.

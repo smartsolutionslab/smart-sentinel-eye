@@ -6,7 +6,7 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 
 /// <summary>
 /// Spec 302 (#2492) — the fab dimension. <c>IdempotencyScope</c> carries no fab,
-/// so <c>op-multi</c> — who holds both <c>munich</c> and <c>dresden</c> — can
+/// so <c>admin-multi</c> — who holds both <c>munich</c> and <c>dresden</c> — can
 /// reuse one key across the two plants and get the first plant's camera
 /// identifier handed back under the second plant's name, with nothing actually
 /// created there.
@@ -28,10 +28,10 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
 {
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
 
     /// <summary>
     /// The #2492 headline scenario: one key, one body, two fabs. Today: 201
@@ -40,7 +40,7 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_key_reused_for_the_same_camera_in_another_fab_is_refused_and_creates_nothing()
     {
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var name = UniqueName();
         var key = $"key-{Guid.CreateVersion7():N}";
 
@@ -65,7 +65,7 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task A_key_reused_for_a_different_camera_in_the_same_fab_is_refused()
     {
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var first = UniqueName();
         var second = UniqueName();
         var key = $"key-{Guid.CreateVersion7():N}";
@@ -91,7 +91,7 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
     [Fact]
     public async Task The_fab_guard_refuses_before_a_reused_key_is_examined()
     {
-        using var cameras = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var cameras = await ClientFor(DresdenAdmin, DresdenAdminPassword);
         var name = UniqueName();
         var key = $"key-{Guid.CreateVersion7():N}";
 
@@ -104,6 +104,7 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
             HttpStatusCode.Forbidden,
             "a caller with no access to munich must be told so, not given a 422 that would confirm the key "
             + "mechanism even looked at the request: " + await BodyAsync(refused));
+        (await TitleOfAsync(refused)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
 
     /// <summary>
@@ -115,8 +116,8 @@ public class IdempotencyKeyFabBindingIntegrationTests(AspireFixture aspire)
     public async Task A_key_reused_by_another_caller_is_a_fresh_request()
     {
         var sharedKey = $"key-{Guid.CreateVersion7():N}";
-        using var dresdenOnly = await ClientFor(DresdenOperator, DresdenOperatorPassword);
-        using var multi = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var dresdenOnly = await ClientFor(DresdenAdmin, DresdenAdminPassword);
+        using var multi = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
 
         var first = await SendAsync(dresdenOnly, "dresden", UniqueName(), sharedKey);
         first.StatusCode.ShouldBe(HttpStatusCode.Created, await BodyAsync(first));

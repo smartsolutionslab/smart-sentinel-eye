@@ -22,7 +22,8 @@
   "roles": {
     "realm": [
       { "name": "user", "description": "Standard user role" },
-      { "name": "admin", "description": "Administrator role" }
+      { "name": "admin", "description": "Administrator role" },
+      { "name": "operator", "description": "Decides what the walls show" }
     ]
   },
   "defaultRoles": ["user"],
@@ -125,7 +126,7 @@
   "clients": [
     {
       "clientId": "management-web",
-      "name": "Smart Sentinel Eye â€” Management Web (spec 008 v2)",
+      "name": "Smart Sentinel Eye — Management Web (spec 008 v2)",
       "description": "Replaces smart-sentinel-eye-web in spec 009.",
       "enabled": true,
       "publicClient": true,
@@ -171,7 +172,7 @@
     },
     {
       "clientId": "kiosk-web",
-      "name": "Smart Sentinel Eye â€” Kiosk Web (spec 008 v2)",
+      "name": "Smart Sentinel Eye — Kiosk Web (spec 008 v2)",
       "description": "The kiosk app signs in here (spec 041). Scopes are exactly KeycloakScopeBundles.Kiosk. sub comes from sse-identity like every other client (spec 042).",
       "enabled": true,
       "publicClient": true,
@@ -234,7 +235,7 @@
     },
     {
       "clientId": "identity-admin",
-      "name": "Smart Sentinel Eye â€” Identity Admin (service account)",
+      "name": "Smart Sentinel Eye — Identity Admin (service account)",
       "description": "Used by the Identity API to create/rotate Keycloak clients via the Admin REST API.",
       "enabled": true,
       "publicClient": false,
@@ -328,7 +329,7 @@
     {
       "id": "6f1c1a52-6b7a-4c0e-9b52-0d6f1b5a8e11",
       "clientId": "migration-runner",
-      "name": "Smart Sentinel Eye â€” Migration Runner (service account)",
+      "name": "Smart Sentinel Eye — Migration Runner (service account)",
       "description": "Reads /fabs so event partitions are provisioned per fab (spec 019). Holds manage-realm, solely to remove offline_access from the realm's default roles on every boot (ADR-0181). Authenticates by signed JWT; it has no secret (ADR-0186).",
       "enabled": true,
       "publicClient": false,
@@ -367,7 +368,7 @@
     },
     {
       "clientId": "scenario-simulator",
-      "name": "Smart Sentinel Eye â€” Scenario Simulator (dev-only service account)",
+      "name": "Smart Sentinel Eye — Scenario Simulator (dev-only service account)",
       "description": "Dev-only (ADR-0111). Service account the Scenario Simulator worker uses to seed the camera catalog via client_credentials. Never deployed.",
       "enabled": true,
       "publicClient": false,
@@ -395,7 +396,7 @@
     },
     {
       "clientId": "event-ingestion",
-      "name": "Smart Sentinel Eye â€” Event Ingestion MQTT subscriber (service account)",
+      "name": "Smart Sentinel Eye — Event Ingestion MQTT subscriber (service account)",
       "description": "Service account the EventIngestion MQTT subscriber presents as its broker password (ADR-0100). The go-auth plugin enforces azp == MQTT username, so this clientId must match the 'event-ingestion' row in mosquitto/acl.txt that grants 'topic read fab/+/+/+'.",
       "enabled": true,
       "publicClient": false,
@@ -874,7 +875,7 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/munich"]
     },
     {
@@ -900,7 +901,7 @@
       "credentials": [
         { "type": "password", "value": "Hazel-Compass-Thistle-36", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/munich"]
     },
     {
@@ -913,7 +914,7 @@
       "credentials": [
         { "type": "password", "value": "Indigo-Falcon-Pebble-90", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/dresden"]
     },
     {
@@ -926,7 +927,7 @@
       "credentials": [
         { "type": "password", "value": "Juniper-Anchor-Mosaic-15", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/munich", "/fabs/dresden"]
     },
     {
@@ -939,7 +940,7 @@
       "credentials": [
         { "type": "password", "value": "Marble-Cinder-Lagoon-43", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/berlin"]
     },
     {
@@ -952,7 +953,59 @@
       "credentials": [
         { "type": "password", "value": "Amber-Trellis-Nimbus-68", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
+      "groups": ["/fabs/hamburg"]
+    },
+    {
+      "username": "admin@dresden.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@dresden.test",
+      "firstName": "Dresden",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Cedar-Mirage-Falls-52", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
+      "groups": ["/fabs/dresden"]
+    },
+    {
+      "username": "admin-multi@smart-sentinel-eye.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin-multi@smart-sentinel-eye.test",
+      "firstName": "Multi-fab",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Slate-Orchard-Flint-79", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
+      "groups": ["/fabs/munich", "/fabs/dresden"]
+    },
+    {
+      "username": "admin@berlin.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@berlin.test",
+      "firstName": "Berlin",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Onyx-Prairie-Comet-87", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
+      "groups": ["/fabs/berlin"]
+    },
+    {
+      "username": "admin@hamburg.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@hamburg.test",
+      "firstName": "Hamburg",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Birch-Voyage-Opal-34", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
       "groups": ["/fabs/hamburg"]
     },
     {
@@ -985,12 +1038,14 @@
       "username": "service-account-integration-test-admin",
       "enabled": true,
       "serviceAccountClientId": "integration-test-admin",
+      "realmRoles": ["admin"],
       "groups": ["/fabs/munich"]
     },
     {
       "username": "service-account-scenario-simulator",
       "enabled": true,
       "serviceAccountClientId": "scenario-simulator",
+      "realmRoles": ["admin"],
       "groups": ["/fabs/munich", "/fabs/dresden", "/fabs/berlin", "/fabs/hamburg"]
     },
     {

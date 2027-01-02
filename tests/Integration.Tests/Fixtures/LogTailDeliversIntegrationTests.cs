@@ -58,8 +58,8 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
 {
     private const string CameraCatalogResource = "camera-catalog";
     private const string EventIngestionResource = "event-ingestion";
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string OperatorPassword = SeededCredentials.OpMulti;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string AdminPassword = SeededCredentials.AdminMulti;
 
     // Matched by prefix where the placeholder interpolates a resource name or a
     // failure reason, so the assertion does not depend on that variable half.
@@ -84,7 +84,7 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
         var token = InventedToken("logtail-camera");
 
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            CameraCatalogResource, MultiFabOperator, OperatorPassword);
+            CameraCatalogResource, MultiFabAdmin, AdminPassword);
 
         var body = new RegisterCameraBodyBuilder().WithName(token).WithRtspUrl("rtsp://10.0.5.42/h264").Build();
         var created = await CameraRequests.RegisterAsync(cameras, body, "/cameras?fabId=munich", CancellationToken.None);
@@ -134,7 +134,7 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
         var token = InventedToken("logtail-capture");
 
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            CameraCatalogResource, MultiFabOperator, OperatorPassword);
+            CameraCatalogResource, MultiFabAdmin, AdminPassword);
 
         var body = new RegisterCameraBodyBuilder().WithName(token).WithRtspUrl("rtsp://10.0.5.43/h264").Build();
         var created = await CameraRequests.RegisterAsync(cameras, body, "/cameras?fabId=munich", CancellationToken.None);
@@ -262,7 +262,7 @@ public class LogTailDeliversIntegrationTests(AspireFixture aspire, ITestOutputHe
         var token = InventedToken("logtail-webhook");
 
         using var events = await aspire.CreateAuthenticatedClientAsync(
-            EventIngestionResource, MultiFabOperator, OperatorPassword);
+            EventIngestionResource, MultiFabAdmin, AdminPassword);
 
         var created = await events.PostAsJsonAsync(
             "/webhook-integrations?fabId=munich",

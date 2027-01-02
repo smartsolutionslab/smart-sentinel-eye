@@ -15,8 +15,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class StoredCredentialCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
     private const string Marker = "USERPWMARK";
     private const string Origin = "rtsp://10.0.5.98";
     private const string StoredAddress = "rtsp://u:" + Marker + "@10.0.5.98/x";
@@ -123,7 +123,7 @@ public sealed class StoredCredentialCameraAddressIntegrationTests(AspireFixture 
     }
 
     private async Task<HttpClient> ClientAsync() =>
-        await aspire.CreateAuthenticatedClientAsync("camera-catalog", MunichOperator, MunichOperatorPassword);
+        await aspire.CreateAuthenticatedClientAsync("camera-catalog", MunichAdmin, MunichAdminPassword);
 
     private async Task<string> StoredAddressAsync(Guid camera)
     {

@@ -129,11 +129,11 @@ public class KioskInheritedPrivilegeIntegrationTests(AspireFixture aspire)
     /// receive exactly the roles they name.
     /// </summary>
     [Fact]
-    public async Task An_operator_holds_exactly_the_user_role()
+    public async Task An_operator_holds_exactly_the_operator_and_the_user_role()
     {
         var held = await realm.EffectiveRealmRolesOfUserAsync("operator", CancellationToken.None);
 
-        held.ShouldBe(["user"]);
+        held.ShouldBe(["operator", "user"], ignoreOrder: true);
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin } from './support/sign-in';
 import { signInToKiosk } from './support/kiosk-session';
 import { openSection } from './support/management-navigation';
 import { createPublishedLayout } from './support/management-layouts';
@@ -65,7 +65,7 @@ test('authoring a SwitchWallScene rule through the dialog switches the wall, and
   const cameraAName = `E2E Rule Cam A ${stamp}`;
   const cameraBName = `E2E Rule Cam B ${stamp}`;
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   await openSection(page, 'Cameras');
   const cameraAIdentifier = await createPublishedLayout(page, layoutAName, cameraAName);
   await openSection(page, 'Cameras');

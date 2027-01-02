@@ -20,8 +20,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class CameraReadsServeOriginIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
     private const string ReadOnlyUser = "operator";
     private const string ReadOnlyPassword = SeededCredentials.Operator;
     private const string Origin = "rtsp://10.0.5.98:8554";
@@ -119,7 +119,7 @@ public sealed class CameraReadsServeOriginIntegrationTests(AspireFixture aspire)
     }
 
     private async Task<HttpClient> ClientFor() =>
-        await aspire.CreateAuthenticatedClientAsync("camera-catalog", MunichOperator, MunichOperatorPassword);
+        await aspire.CreateAuthenticatedClientAsync("camera-catalog", MunichAdmin, MunichAdminPassword);
 
     private static string Marker() => $"PWMARK-{Guid.CreateVersion7():N}";
 

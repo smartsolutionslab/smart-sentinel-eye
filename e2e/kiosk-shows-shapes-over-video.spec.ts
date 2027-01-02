@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin } from './support/sign-in';
 import { signInToKiosk } from './support/kiosk-session';
 import { clickSidebarLink, openSection } from './support/management-navigation';
 import { registerCameraViaList } from './support/management-cameras';
@@ -50,7 +50,7 @@ test('a tile renders a mixed Box/Text/Ellipse element set, each kind correctly, 
   const operatorPage = await operatorContext.newPage();
 
   try {
-    await signInAsOperator(operatorPage);
+    await signInAsAdmin(operatorPage);
 
     const overlaysRequest = operatorPage.waitForRequest((request) => /\/overlay-designer\//.test(request.url()));
     await openSection(operatorPage, 'Overlays');

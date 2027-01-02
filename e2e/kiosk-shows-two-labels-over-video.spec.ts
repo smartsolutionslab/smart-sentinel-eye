@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin } from './support/sign-in';
 import { signInToKiosk } from './support/kiosk-session';
 import { clickSidebarLink, openSection } from './support/management-navigation';
 import { registerCameraViaList } from './support/management-cameras';
@@ -54,7 +54,7 @@ test('a tile renders two overlay labels in ordinal order, the second resolved fr
   const operatorPage = await operatorContext.newPage();
 
   try {
-    await signInAsOperator(operatorPage);
+    await signInAsAdmin(operatorPage);
 
     // 1. The variable the second label resolves from, defined before the
     //    overlay that references it — same ordering

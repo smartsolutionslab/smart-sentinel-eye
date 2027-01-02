@@ -11,11 +11,11 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// and its device sibling looked the client up by clientId alone
 /// (<c>GetByClientIdAsync</c>, unscoped across every fab) and checked only its
 /// <see cref="SmartSentinelEye.Identity.Domain.RegisteredClient.ClientKind"/>.
-/// Any seeded operator could disable another fab's kiosk or device — the
-/// operator's <c>management-web</c> token names
+/// Any seeded admin could disable another fab's kiosk or device — the
+/// admin's <c>management-web</c> token names
 /// <c>sse.identity.devices.write</c> and <c>sse.identity.kiosks.write</c>
 /// explicitly (spec 200, issue #2279), so the attacker principal below is an
-/// ordinary seeded operator, not one invented for this test. These tests
+/// ordinary seeded admin, not one invented for this test. These tests
 /// guard against a regression back to that shape.
 ///
 /// <para>
@@ -56,7 +56,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
 
     /// <summary>I1 — the attacker names the victim's own fab (AS-2).</summary>
     [Fact]
-    public async Task A_dresden_operator_naming_munichs_fab_cannot_disable_a_munich_kiosk()
+    public async Task A_dresden_admin_naming_munichs_fab_cannot_disable_a_munich_kiosk()
     {
         using var munich = await MunichClientAsync();
         var clientId = await EnrollKioskAsync(munich);
@@ -66,7 +66,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
 
         attack.StatusCode.ShouldBe(
             HttpStatusCode.Forbidden,
-            $"a dresden-only operator naming munich must be refused by the fab guard before any lookup runs; "
+            $"a dresden-only admin naming munich must be refused by the fab guard before any lookup runs; "
             + $"got {(int)attack.StatusCode} {await attack.Content.ReadAsStringAsync()}");
         (await ProblemTitleAsync(attack)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
@@ -76,7 +76,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
     /// A guard alone would pass this honestly; only a fab-scoped lookup refuses.
     /// </summary>
     [Fact]
-    public async Task A_dresden_operator_naming_their_own_fab_cannot_disable_a_munich_kiosk()
+    public async Task A_dresden_admin_naming_their_own_fab_cannot_disable_a_munich_kiosk()
     {
         using var munich = await MunichClientAsync();
         var clientId = await EnrollKioskAsync(munich);
@@ -94,7 +94,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
 
     /// <summary>I3 — the same pair of attacks (I1/I2 shape), against <c>/devices</c>.</summary>
     [Fact]
-    public async Task A_dresden_operator_cannot_disable_a_munich_device_naming_either_fab()
+    public async Task A_dresden_admin_cannot_disable_a_munich_device_naming_either_fab()
     {
         using var munich = await MunichClientAsync();
         var clientId = await RegisterDeviceAsync(munich);
@@ -122,7 +122,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
     /// now for the right reason (the fab-scoped lookup matches).
     /// </summary>
     [Fact]
-    public async Task A_munich_operator_disables_its_own_fabs_kiosk()
+    public async Task A_munich_admin_disables_its_own_fabs_kiosk()
     {
         using var munich = await MunichClientAsync();
         var clientId = await EnrollKioskAsync(munich);
@@ -149,7 +149,8 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
         var clientId = await EnrollKioskAsync(munich);
 
         using var dresden = await DresdenClientAsync();
-        await dresden.DeleteAsync($"/kiosks/{clientId}?fabId=munich");
+        var attack = await dresden.DeleteAsync($"/kiosks/{clientId}?fabId=munich");
+        (await ProblemTitleAsync(attack)).ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
 
         var enabled = await IsEnabledInKeycloakAsync(clientId);
 
@@ -163,7 +164,7 @@ public class CrossFabDisableIntegrationTests(AspireFixture aspire)
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);
 
     private Task<HttpClient> DresdenClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync("identity", "op-dresden@dresden.test", SeededCredentials.OpDresden);
+        aspire.CreateAuthenticatedClientAsync("identity", "admin@dresden.test", SeededCredentials.AdminDresden);
 
     private static async Task<string> EnrollKioskAsync(HttpClient munich)
     {

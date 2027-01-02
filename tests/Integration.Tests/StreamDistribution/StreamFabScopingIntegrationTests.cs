@@ -18,6 +18,7 @@ namespace SmartSentinelEye.Integration.Tests.StreamDistribution;
 public sealed class StreamFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
@@ -131,7 +132,7 @@ public sealed class StreamFabScopingIntegrationTests(AspireFixture aspire) : IAs
     private async Task<(Guid InMunich, Guid InDresden)> ProvisionOnePerFabAsync()
     {
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", MultiFabOperator, MultiFabOperatorPassword);
+            "camera-catalog", MultiFabAdmin, SeededCredentials.AdminMulti);
 
         var inMunich = await RegisterAsync(cameras, "munich");
         var inDresden = await RegisterAsync(cameras, "dresden");

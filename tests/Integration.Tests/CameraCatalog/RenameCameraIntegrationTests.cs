@@ -22,10 +22,10 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
     private const string OriginalUrl = "rtsp://10.0.7.12:8554/h264";
 
     public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
@@ -39,7 +39,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Renaming_keeps_the_camera_and_its_registration_record()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, Unique("line-3"));
 
         var before = await ReadAsync(cameras, camera);
@@ -65,7 +65,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Renaming_onto_an_active_cameras_name_in_the_same_fab_is_refused()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var taken = Unique("line-4");
         await RegisterAsync(cameras, taken);
 
@@ -86,7 +86,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Renaming_onto_a_name_differing_only_in_case_is_refused()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var taken = Unique("line-4");
         await RegisterAsync(cameras, taken);
 
@@ -111,7 +111,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task The_name_a_rename_frees_can_be_registered_again()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var original = Unique("line-3");
         var camera = await RegisterAsync(cameras, original);
         var version = await VersionOfAsync(cameras, camera);
@@ -137,7 +137,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_retired_camera_cannot_be_renamed()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, Unique("line-3"));
 
         (await cameras.PostAsync($"/cameras/{camera}/retire", null))
@@ -160,7 +160,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_taken_name_and_a_stale_version_arrive_as_different_refusals()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var taken = Unique("line-4");
         await RegisterAsync(cameras, taken);
 
@@ -205,11 +205,11 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Another_fabs_camera_is_refused_exactly_as_one_that_does_not_exist()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var real = await RegisterAsync(munich, Unique("line-3"));
         var imaginary = Guid.CreateVersion7();
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         // With a precondition: both must reach the camera lookup and both must
         // be refused identically.
@@ -240,7 +240,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Renaming_to_the_same_name_succeeds_and_a_case_only_change_is_stored()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var original = Unique("Line-3");
         var camera = await RegisterAsync(cameras, original);
 
@@ -264,7 +264,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_patch_carrying_both_a_name_and_an_address_applies_both_under_one_version()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, Unique("line-3"));
         var version = await VersionOfAsync(cameras, camera);
         var name = Unique("line-4");
@@ -282,7 +282,7 @@ public sealed class RenameCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_patch_whose_name_is_taken_leaves_the_address_as_it_was()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var taken = Unique("line-9");
         await RegisterAsync(cameras, taken);
         var camera = await RegisterAsync(cameras, Unique("line-3"));

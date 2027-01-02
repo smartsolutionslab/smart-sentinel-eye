@@ -29,21 +29,25 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
+    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
+    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
 
     public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
-    public async Task A_multi_fab_operator_registering_without_naming_a_fab_is_refused()
+    public async Task A_multi_fab_admin_registering_without_naming_a_fab_is_refused()
     {
         // Not inferred, and not tie-broken: either would file the camera under
         // a fab the operator never chose (ADR-0114).
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
 
         var refused = await CameraRequests.RegisterAsync(
             cameras,
@@ -57,9 +61,9 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
     }
 
     [Fact]
-    public async Task A_multi_fab_operator_naming_one_of_their_fabs_is_accepted()
+    public async Task A_multi_fab_admin_naming_one_of_their_fabs_is_accepted()
     {
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var name = UniqueName();
 
         var created = await CameraRequests.RegisterAsync(
@@ -75,9 +79,9 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task Naming_a_fab_the_caller_does_not_hold_is_refused()
     {
-        // The dresden-only operator against munich: 403, not 404. Nothing is
+        // The dresden-only admin against munich: 403, not 404. Nothing is
         // hidden — the caller named a fab, and the answer is about the fab.
-        using var cameras = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var cameras = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         var refused = await CameraRequests.RegisterAsync(
             cameras,
@@ -86,12 +90,14 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
             CancellationToken.None);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await BodyAsync(refused));
+        (await refused.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("title").GetString().ShouldBe("RESOURCE_FAB_NOT_AUTHORIZED");
     }
 
     [Fact]
-    public async Task A_single_fab_operator_has_dresden_inferred_not_the_default()
+    public async Task A_single_fab_admin_has_dresden_inferred_not_the_default()
     {
-        using var cameras = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var cameras = await ClientFor(DresdenAdmin, DresdenAdminPassword);
         var name = UniqueName();
 
         var created = await CameraRequests.RegisterAsync(
@@ -103,7 +109,7 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
 
         // dresden, not munich. Everything else in the system defaults to
         // munich, so a broken inference that fell back to the default would
-        // pass against a munich operator and only fail here.
+        // pass against a munich admin and only fail here.
         (await FabOfAsync(cameras, name)).ShouldBe("dresden");
     }
 
@@ -112,7 +118,7 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
     {
         // FR-005, and the asymmetry with the write path: a read does not have
         // to choose.
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var inMunich = UniqueName();
         var inDresden = UniqueName();
 
@@ -121,7 +127,8 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
         (await cameras.PostAsJsonAsync("/cameras?fabId=dresden", Body(inDresden)))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        var names = await NamesAsync(cameras);
+        using var reader = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        var names = await NamesAsync(reader);
 
         names.ShouldContain(inMunich);
         names.ShouldContain(inDresden);
@@ -130,7 +137,7 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task The_listing_omits_a_fab_the_caller_does_not_hold()
     {
-        using var owner = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var owner = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var inMunich = UniqueName();
         (await owner.PostAsJsonAsync("/cameras?fabId=munich", Body(inMunich)))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -141,9 +148,9 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
     }
 
     [Fact]
-    public async Task A_multi_fab_operator_naming_the_cameras_fab_renames_corrects_and_retires_it()
+    public async Task A_multi_fab_admin_naming_the_cameras_fab_renames_corrects_and_retires_it()
     {
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var camera = await RegisterInAsync(cameras, "dresden", UniqueName());
         var renamed = UniqueName();
         const string corrected = "rtsp://10.0.5.44:8554/h264";
@@ -165,9 +172,9 @@ public sealed class CameraFabResolutionIntegrationTests(AspireFixture aspire) : 
     }
 
     [Fact]
-    public async Task A_multi_fab_operator_naming_no_fab_cannot_rename_correct_or_retire_a_camera()
+    public async Task A_multi_fab_admin_naming_no_fab_cannot_rename_correct_or_retire_a_camera()
     {
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var camera = await RegisterInAsync(cameras, "dresden", UniqueName());
 
         var renameBody = new PatchCameraBodyBuilder().WithName(UniqueName()).Build();

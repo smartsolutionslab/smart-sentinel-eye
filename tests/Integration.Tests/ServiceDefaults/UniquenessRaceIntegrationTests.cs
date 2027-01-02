@@ -30,8 +30,8 @@ namespace SmartSentinelEye.Integration.Tests.ServiceDefaults;
 [Collection(AspireCollection.Name)]
 public sealed class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string OperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string AdminPassword = SeededCredentials.AdminMunich;
 
     /// <summary>
     /// Enough writers that the race is likely without being so many that the
@@ -46,7 +46,7 @@ public sealed class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyn
     [Fact]
     public async Task Concurrent_writers_for_one_name_yield_one_success_and_never_a_fault()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
 
         var contested = $"race-{Guid.CreateVersion7():N}"[..20];
 
@@ -89,5 +89,5 @@ public sealed class UniquenessRaceIntegrationTests(AspireFixture aspire) : IAsyn
     }
 
     private async Task<HttpClient> ClientFor(string username) =>
-        await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, OperatorPassword);
+        await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, AdminPassword);
 }
