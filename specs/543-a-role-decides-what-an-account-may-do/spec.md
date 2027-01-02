@@ -17,7 +17,8 @@ ADR-0217 decided who may do what. Nothing of it is built.
 
 ## What is already there
 
-- Every endpoint checks a scope, and every list checks the fab. Neither changes.
+- Every endpoint a signed-in person uses checks a scope, and what belongs to a fab is checked against the account's fabs.
+  Neither changes.
 - Keycloak can bind a scope to roles. It then leaves the scope out of the token of an account without such a role. ADR-0217
   lists what was measured.
 - The console hides a page whose read scope is missing and answers its address with "Not available to your account".
@@ -185,6 +186,7 @@ Scenario: A service account lacks the role for a scope its client lists
 - Roles are assigned in Keycloak's own administration. The product gets no page for it.
 - Both seeded admins belong to Munich. Tests that do an admin's work in another fab need further seeded admins. They follow
   the same password rules as the twelve accounts of today.
+- `sse.audit.read` also allows looking up one account by its exact name, in any fab. An operator keeps that.
 - Nothing has to be migrated. There is no production realm, and a persistent development stack drops its Keycloak volume. One
   that keeps it behaves as before this change, which the developer documentation has to say.
 

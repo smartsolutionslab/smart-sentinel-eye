@@ -96,7 +96,8 @@ but is treated the same: no other open PR may touch it during slices 2 and 3.
 | 3 | **red** | Browser: the three accounts see the pages and actions of US4. The wall's session opens the console without a new sign-in and gets no write scope except `sse.events.write` |
 
 The architecture tests work on a realm passed in, like `RealmGrantGraph`. Each gets a deliberately wrong one: a scope
-without a role, a role that does not exist, a service account without its role (SC-005).
+without a role, a role that does not exist, a service account without its role, and an account that gets a role through
+a group, a composite or the default role (SC-005).
 
 Two existing assertions change because the behaviour they pin changes: `operator` no longer holds `sse.cameras.write`,
 and its roles are `operator` and `user` instead of `user` alone. The second belongs to slice 2. Both are named in their
@@ -113,8 +114,8 @@ CI picks the jobs by the changed files. A change of the realm file runs every in
 - **Slice 3:** on a fresh stack, `admin`, `operator` and `wall-munich` in the real console. The scope counts of SC-001
   are read from the tokens. A wall runs as before. A role is removed while the console is open.
 
-The whole stack does not start in the cloud session that builds this, because the Mosquitto image cannot be built there.
-Keycloak and the console do. What needs the whole stack is observed in the browser and integration runs of CI.
+The whole stack runs on the development machine in a throwaway worktree, with a stock MQTT broker in place of our own
+image, which cannot be built there. Three MQTT access tests need our image, so only CI covers them.
 
 Latency: N/A, no leg is touched.
 
