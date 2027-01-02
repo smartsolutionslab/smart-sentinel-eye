@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Moq;
 using SmartSentinelEye.EventIngestion.Api.Requests;
+using SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
 using SmartSentinelEye.EventIngestion.Domain.WebhookIntegration;
@@ -321,20 +322,7 @@ public class EventIngestEndpointCharacterisationTests
     public async Task An_unregistered_kind_from_a_declared_discovery_source_is_held_and_answers_202_without_storing()
     {
         await using var host = new EventIngestionEndpointHost();
-        host.AdmissionSource
-            .Setup(source => source.DeclaredSourceModesAsync(
-                It.IsAny<IReadOnlyCollection<FabIdentifier>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<(FabIdentifier Fab, Source Source), EventTypeMode>
-            {
-                [(FabIdentifier.From("dresden"), Source.Manual)] = EventTypeMode.Discovery,
-            });
-        host.AdmissionSource
-            .Setup(source => source.RegisteredKindsAsync(
-                FabIdentifier.From("dresden"),
-                It.IsAny<IReadOnlyCollection<Kind>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new HashSet<Kind>());
+        HoldEveryKind(host);
 
         var response = await host.SendAsync("POST", Manual, Caller("dresden"), bodyJson: ValidBody);
 
@@ -342,6 +330,43 @@ public class EventIngestEndpointCharacterisationTests
         response.Body.ShouldBeEmpty();
         host.Events.Verify(events => events.Add(It.IsAny<EventAggregate>()), Times.Never);
         host.DeadLetters.Verify(deadLetters => deadLetters.SaveAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_held_event_spends_its_key_under_its_own_identifier()
+    {
+        await using var host = new EventIngestionEndpointHost();
+        HoldEveryKind(host);
+
+        var response = await host.SendAsync(
+            "POST", Manual, Caller("dresden"), bodyJson: ValidBody, headers: Header("Idempotency-Key", "key-1"));
+
+        response.Status.ShouldBe(202);
+        var held = host.DeadLetters.Invocations.SelectMany(invocation => invocation.Arguments.OfType<DeadLetter>()).ShouldHaveSingleItem();
+        host.IdempotencyStore.Verify(
+            store => store.CompleteAsync(It.IsAny<IdempotencyClaim>(), held.Event!.Value, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task A_replayed_key_of_a_held_event_answers_202_and_holds_nothing_more()
+    {
+        await using var host = new EventIngestionEndpointHost();
+        var first = Guid.CreateVersion7();
+        host.IdempotencyStore
+            .Setup(store => store.BeginAsync(It.IsAny<IdempotencyScope>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(IdempotencyReservation.CompletedWith(first));
+        var recorded = (FabIdentifier.From("dresden"), EventIdentifier.From(first));
+        host.DeadLetters
+            .Setup(deadLetters => deadLetters.ExistingAsync(new[] { recorded }, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<(FabIdentifier, EventIdentifier)> { recorded });
+
+        var response = await host.SendAsync(
+            "POST", Manual, Caller("dresden"), bodyJson: ValidBody, headers: Header("Idempotency-Key", "key-1"));
+
+        response.Status.ShouldBe(202);
+        response.Body.ShouldBeEmpty();
+        host.DeadLetters.Verify(deadLetters => deadLetters.Add(It.IsAny<DeadLetter>()), Times.Never);
     }
 
     [Fact]
@@ -496,6 +521,24 @@ public class EventIngestEndpointCharacterisationTests
             "Cursor 'not-a-cursor' is not a valid pagination cursor.",
             BadRequestType));
         host.EventQuery.VerifyNoOtherCalls();
+    }
+
+    private static void HoldEveryKind(EventIngestionEndpointHost host)
+    {
+        host.AdmissionSource
+            .Setup(source => source.DeclaredSourceModesAsync(
+                It.IsAny<IReadOnlyCollection<FabIdentifier>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<(FabIdentifier Fab, Source Source), EventTypeMode>
+            {
+                [(FabIdentifier.From("dresden"), Source.Manual)] = EventTypeMode.Discovery,
+            });
+        host.AdmissionSource
+            .Setup(source => source.RegisteredKindsAsync(
+                FabIdentifier.From("dresden"),
+                It.IsAny<IReadOnlyCollection<Kind>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Kind>());
     }
 
     private static EventAggregate Stored(EventIngestionEndpointHost host)

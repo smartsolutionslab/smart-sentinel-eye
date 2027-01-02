@@ -142,6 +142,31 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
         }
     }
 
+    [Fact]
+    public async Task A_held_event_repeated_under_its_key_is_held_once_and_answered_alike()
+    {
+        using var berlin = await BerlinClientAsync();
+        try
+        {
+            await SetAsync(berlin, "manual", "discovery");
+            var body = ManualBody(UniqueKind());
+            var key = $"key-{Guid.CreateVersion7():N}";
+
+            var first = await EventRequests.IngestManualAsync(berlin, body, null, key, CancellationToken.None);
+            var second = await EventRequests.IngestManualAsync(berlin, body, null, key, CancellationToken.None);
+
+            first.StatusCode.ShouldBe(HttpStatusCode.Accepted, await Diagnose(first));
+            second.StatusCode.ShouldBe(HttpStatusCode.Accepted, await Diagnose(second));
+            var listed = await berlin.GetFromJsonAsync<JsonElement>(
+                "/events/dead-letters?reason=UnknownEventType&limit=1000");
+            listed.EnumerateArray().Count(row => row.GetProperty("kind").GetString() == body.Kind).ShouldBe(1);
+        }
+        finally
+        {
+            await UndeclareAsync(berlin, "manual");
+        }
+    }
+
     /// <summary>Q1, option A (spec.md §4's default scenario) — asserted here too, alongside the hold cases.</summary>
     [Fact]
     public async Task An_undeclared_source_still_admits_an_unknown_kind_with_201()
@@ -156,17 +181,15 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
     }
 
     private static Task<HttpResponseMessage> IngestManualAsync(HttpClient client, string kind) =>
-        EventRequests.IngestManualAsync(
-            client,
-            new IngestManualEventBodyBuilder()
-                .WithDeviceId("discovery-hold-probe")
-                .WithKind(kind)
-                .WithOccurredAt(DateTimeOffset.UtcNow)
-                .WithNote($"spec 317 discovery-hold probe {kind}")
-                .Build(),
-            null,
-            null,
-            CancellationToken.None);
+        EventRequests.IngestManualAsync(client, ManualBody(kind), null, null, CancellationToken.None);
+
+    private static IngestManualEventBody ManualBody(string kind) =>
+        new IngestManualEventBodyBuilder()
+            .WithDeviceId("discovery-hold-probe")
+            .WithKind(kind)
+            .WithOccurredAt(DateTimeOffset.UtcNow)
+            .WithNote($"spec 317 discovery-hold probe {kind}")
+            .Build();
 
     private async Task<int> CountStoredAsync(HttpClient client, string kind)
     {

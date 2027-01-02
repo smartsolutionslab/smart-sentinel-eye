@@ -1,7 +1,10 @@
 using SmartSentinelEye.EventIngestion.Application.Commands;
 using SmartSentinelEye.EventIngestion.Application.Commands.Handlers;
 using SmartSentinelEye.EventIngestion.Application.Ingress;
+using SmartSentinelEye.EventIngestion.Domain.DeadLetter;
+using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.ServiceDefaults;
+using SmartSentinelEye.ServiceDefaults.Idempotency;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Api;
@@ -29,15 +32,10 @@ internal static class EventIngestStore
     /// </para>
     /// </summary>
     /// <summary>
-    /// Yields the stored event's identifier, or the problem to answer with.
-    ///
-    /// <para>
-    /// Returns the identifier rather than a finished <c>IResult</c> so both HTTP
-    /// paths can hand it to <c>IdempotentRequest.ExecuteCreateAsync</c>, which
-    /// needs to record what was created (ADR-0142).
-    /// </para>
+    /// Yields the answer and, for a stored or a held event, the identifier a
+    /// repeat under the same key is answered from (ADR-0142).
     /// </summary>
-    internal static async Task<Result<Guid, IResult>> StoreOrRefuseAsync(
+    internal static async Task<IdempotentOutcome> StoreOrRefuseAsync(
         IngestWriteLimiter limiter,
         IServiceScopeFactory scopeFactory,
         EventEnvelope envelope,
@@ -46,7 +44,7 @@ internal static class EventIngestStore
         using var lease = limiter.TryAcquire();
         if (!lease.Acquired)
         {
-            return Result<Guid, IResult>.Failure(Results.Problem(
+            return IdempotentOutcome.NothingCreated(Results.Problem(
                 title: "EVENT_INGEST_BACKPRESSURE",
                 detail: "Too many events are being stored at once; please retry.",
                 statusCode: StatusCodes.Status429TooManyRequests));
@@ -61,14 +59,12 @@ internal static class EventIngestStore
             var result =
                 await handler.HandleAsync(new IngestEventCommand(envelope), cancellationToken);
 
-            // Spec 317 (#2325), A2: a held event is a 2xx — accepted, not an
-            // error — so it takes the same "answered without a Location"
-            // branch as a problem rather than ToProblem()'s ProblemDetails
-            // body, which exists for actual failures.
+            // A held event is on the record as a dead letter, so its key is spent like a stored one's.
             return result.Match(
-                onSuccess: identifier => Result<Guid, IResult>.Success(identifier.Value),
-                onFailure: error => Result<Guid, IResult>.Failure(
-                    error is IngestEventError.EventTypeHeld ? Results.Accepted() : error.ToProblem()));
+                onSuccess: identifier => IdempotentOutcome.Created(identifier.Value, Stored(identifier.Value)),
+                onFailure: error => error is IngestEventError.EventTypeHeld
+                    ? IdempotentOutcome.Created(envelope.Identifier.Value, Results.Accepted())
+                    : IdempotentOutcome.NothingCreated(error.ToProblem()));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -79,10 +75,23 @@ internal static class EventIngestStore
             scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
                 .CreateLogger(typeof(EventIngestStore))
                 .EventNotStored(envelope.Identifier, envelope.Fab, ex);
-            return Result<Guid, IResult>.Failure(Results.Problem(
+            return IdempotentOutcome.NothingCreated(Results.Problem(
                 title: "EVENT_NOT_STORED",
                 detail: "The event could not be stored and has not been accepted. Retry.",
                 statusCode: StatusCodes.Status503ServiceUnavailable));
         }
     }
+
+    /// <summary>Answers a repeat as the first request was: a held event is a dead letter, and its row is kept.</summary>
+    internal static async Task<IResult> ReplayAsync(
+        IServiceScopeFactory scopeFactory, FabIdentifier fab, Guid identifier, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var held = await scope.ServiceProvider.GetRequiredService<IDeadLetterRepository>()
+            .ExistingAsync([(fab, EventIdentifier.From(identifier))], cancellationToken);
+
+        return held.Count > 0 ? Results.Accepted() : Stored(identifier);
+    }
+
+    private static IResult Stored(Guid identifier) => Results.Created($"/events/{identifier}", identifier);
 }
