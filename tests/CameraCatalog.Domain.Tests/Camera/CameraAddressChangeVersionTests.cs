@@ -31,7 +31,7 @@ public class CameraAddressChangeVersionTests
         SetVersion(camera, 5);
         camera.ClearPendingEvents();
 
-        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FakeClock(ChangedAt));
 
         var changed = camera.PendingEvents.OfType<CameraAddressChangedDomainEvent>().ShouldHaveSingleItem();
         changed.PreviousVersion.ShouldBe(AggregateVersion.From(5));
@@ -43,7 +43,7 @@ public class CameraAddressChangeVersionTests
         var camera = new CameraBuilder().WithUrl(OriginalUrl).Build();
         camera.ClearPendingEvents();
 
-        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FakeClock(ChangedAt));
 
         var changed = camera.PendingEvents.OfType<CameraAddressChangedDomainEvent>().ShouldHaveSingleItem();
         changed.PreviousVersion.ShouldBe(AggregateVersion.From(0));
@@ -56,7 +56,7 @@ public class CameraAddressChangeVersionTests
         SetVersion(camera, 5);
         camera.ClearPendingEvents();
 
-        camera.ChangeAddress(RtspUrl.From(OriginalUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(OriginalUrl), Operator, new FakeClock(ChangedAt));
 
         camera.PendingEvents.OfType<CameraAddressChangedDomainEvent>().ShouldBeEmpty();
     }
@@ -68,10 +68,5 @@ public class CameraAddressChangeVersionTests
             .GetSetMethod(nonPublic: true)!;
 
         setter.Invoke(camera, [AggregateVersion.From(version)]);
-    }
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
     }
 }

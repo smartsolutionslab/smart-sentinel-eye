@@ -110,10 +110,5 @@ public class StreamRepointOrderingTests
 
     private static SourceChangedAt At(int minutes) => SourceChangedAt.From(Moment.AddMinutes(minutes));
 
-    private static FixedClock Clock() => new(Moment);
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
+    private static FakeClock Clock() => new(Moment);
 }

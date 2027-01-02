@@ -14,7 +14,7 @@ public class VariableStateMachineTests
     private static readonly DateTimeOffset FixedMoment =
         DateTimeOffset.Parse("2026-05-27T10:00:00Z", CultureInfo.InvariantCulture);
 
-    private static IClock Clock => new VariableBuilder.TestClock(FixedMoment);
+    private static IClock Clock => new FakeClock(FixedMoment);
 
     private static OperatorIdentifier By => OperatorIdentifier.From(Guid.CreateVersion7());
 

@@ -1,5 +1,4 @@
 using System.Globalization;
-using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using SmartSentinelEye.StreamDistribution.Domain.Tests.Stream.Builders;
 using StreamAggregate = SmartSentinelEye.StreamDistribution.Domain.Stream.Stream;
@@ -103,10 +102,5 @@ public class StreamDegradedSinceTests
         return stream;
     }
 
-    private static FixedClock Clock(DateTimeOffset moment) => new(moment);
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow => moment;
-    }
+    private static FakeClock Clock(DateTimeOffset moment) => new(moment);
 }

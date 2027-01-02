@@ -37,7 +37,7 @@ public class LayoutChainArchivalTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
         layout.ArchiveRevision(
-            LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(Later));
+            LayoutRevisionNumber.One, by, new FakeClock(Later));
 
         layout.ArchivedAt.ShouldNotBeNull().Value.ShouldBe(Later);
     }
@@ -53,7 +53,7 @@ public class LayoutChainArchivalTests
     {
         var layout = new LayoutBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(Minted);
+        IClock clock = new FakeClock(Minted);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         var second = layout.BranchDraft(by, clock);
 
@@ -68,13 +68,13 @@ public class LayoutChainArchivalTests
     {
         var layout = new LayoutBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(Minted);
+        IClock clock = new FakeClock(Minted);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         var second = layout.BranchDraft(by, clock);
         layout.Publish(second.Number, by, clock);
 
         layout.ArchivedAt.ShouldBeNull();
-        layout.ArchiveRevision(second.Number, by, new LayoutBuilder.TestClock(Later));
+        layout.ArchiveRevision(second.Number, by, new FakeClock(Later));
 
         layout.Revisions.ShouldAllBe(revision => revision.State == LayoutRevisionState.Archived);
         layout.ArchivedAt.ShouldNotBeNull().Value.ShouldBe(Later);
@@ -91,10 +91,10 @@ public class LayoutChainArchivalTests
         var layout = new LayoutBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         layout.ArchiveRevision(
-            LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(Later));
+            LayoutRevisionNumber.One, by, new FakeClock(Later));
         layout.ArchivedAt.ShouldNotBeNull();
 
-        layout.BranchDraft(by, new LayoutBuilder.TestClock(Later));
+        layout.BranchDraft(by, new FakeClock(Later));
 
         layout.ArchivedAt.ShouldBeNull();
     }
@@ -108,10 +108,10 @@ public class LayoutChainArchivalTests
     {
         var layout = new LayoutBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(Minted);
+        IClock clock = new FakeClock(Minted);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
-        layout.Revert(LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(Later));
+        layout.Revert(LayoutRevisionNumber.One, by, new FakeClock(Later));
 
         layout.ArchivedAt.ShouldBeNull();
     }
@@ -126,7 +126,7 @@ public class LayoutChainArchivalTests
     {
         var layout = new LayoutBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(Later);
+        IClock clock = new FakeClock(Later);
         Tile[] edited = [new Tile(
             CameraIdentifier.From(Guid.CreateVersion7()),
             Option<OverlayIdentifier>.None,

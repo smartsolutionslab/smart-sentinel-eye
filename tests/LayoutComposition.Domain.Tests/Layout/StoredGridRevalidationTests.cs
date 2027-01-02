@@ -19,7 +19,7 @@ public class StoredGridRevalidationTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
         Should.Throw<InvalidOperationException>(
-            () => layout.Publish(LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(FixedMoment)));
+            () => layout.Publish(LayoutRevisionNumber.One, by, new FakeClock(FixedMoment)));
 
         draft.State.ShouldBe(LayoutRevisionState.Draft);
         layout.PendingEvents.ShouldBeEmpty();
@@ -30,7 +30,7 @@ public class StoredGridRevalidationTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        var clock = new LayoutBuilder.TestClock(FixedMoment);
+        var clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         StoreGridAsPersistenceWould(layout.Revisions.Single(), new GridDimensions(2, int.MaxValue));
 
@@ -44,7 +44,7 @@ public class StoredGridRevalidationTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        var clock = new LayoutBuilder.TestClock(FixedMoment);
+        var clock = new FakeClock(FixedMoment);
         layout.ArchiveRevision(LayoutRevisionNumber.One, by, clock);
         StoreGridAsPersistenceWould(layout.Revisions.Single(), new GridDimensions(65536, 65536));
 
@@ -58,7 +58,7 @@ public class StoredGridRevalidationTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        layout.Publish(LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(FixedMoment));
+        layout.Publish(LayoutRevisionNumber.One, by, new FakeClock(FixedMoment));
 
         layout.BranchBaseGridViolation().HasValue.ShouldBeFalse();
 

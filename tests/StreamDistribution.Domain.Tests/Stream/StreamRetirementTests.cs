@@ -1,5 +1,4 @@
 using System.Globalization;
-using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using SmartSentinelEye.StreamDistribution.Domain.Stream.Events;
 using SmartSentinelEye.StreamDistribution.Domain.Tests.Stream.Builders;
@@ -96,7 +95,7 @@ public class StreamRetirementTests
         stream.State.ShouldBe(StreamState.Retired);
     }
 
-    private static FixedClock Clock() => new(RetiredAt);
+    private static FakeClock Clock() => new(RetiredAt);
 
     /// <summary>
     /// Drives the aggregate through its real transitions rather than reaching
@@ -130,10 +129,5 @@ public class StreamRetirementTests
         stream.State.Value.ShouldBe(state);
 
         return stream;
-    }
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
     }
 }

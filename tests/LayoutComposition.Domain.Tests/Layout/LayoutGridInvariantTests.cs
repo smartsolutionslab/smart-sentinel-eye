@@ -40,7 +40,7 @@ public class LayoutGridInvariantTests
             GridDimensions.Cell,
             Array.Empty<Tile>(),
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
 
         exception.Message.ShouldContain(nameof(GridViolation.Empty));
     }
@@ -56,7 +56,7 @@ public class LayoutGridInvariantTests
             GridDimensions.Default,
             tiles,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
 
         exception.Message.ShouldContain(nameof(GridViolation.Overlap));
     }
@@ -72,7 +72,7 @@ public class LayoutGridInvariantTests
             GridDimensions.Cell,
             tiles,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
 
         exception.Message.ShouldContain(nameof(GridViolation.OutOfBounds));
     }
@@ -92,7 +92,7 @@ public class LayoutGridInvariantTests
             new GridDimensions(4, 3),
             tiles,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
 
         exception.Message.ShouldContain(nameof(GridViolation.TooLarge));
     }
@@ -125,7 +125,7 @@ public class LayoutGridInvariantTests
             GridDimensions.From(3, 3),
             tiles,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
 
         exception.Message.ShouldContain(nameof(GridViolation.TooLarge));
     }
@@ -156,7 +156,7 @@ public class LayoutGridInvariantTests
             GridDimensions.From(3, 3),
             tiles,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
 
         exception.Message.ShouldContain(nameof(GridViolation.OutOfBounds));
     }
@@ -175,7 +175,7 @@ public class LayoutGridInvariantTests
             GridDimensions.Default,
             tiles,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment));
+            new FakeClock(FixedMoment));
 
         layout.Revisions.Single().Tiles.Count.ShouldBe(4);
     }
@@ -187,7 +187,7 @@ public class LayoutGridInvariantTests
     {
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().ForCamera(camera).Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         var exception = Should.Throw<InvalidOperationException>(() => layout.EditDraft(
             LayoutRevisionNumber.One, GridDimensions.Cell, Array.Empty<Tile>(), clock));
@@ -203,7 +203,7 @@ public class LayoutGridInvariantTests
     {
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().ForCamera(camera).Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         IReadOnlyList<Tile> tiles = [TileAt(0, 0), TileAt(0, 0)];
 
         var exception = Should.Throw<InvalidOperationException>(() => layout.EditDraft(
@@ -220,7 +220,7 @@ public class LayoutGridInvariantTests
     {
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().ForCamera(camera).Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         IReadOnlyList<Tile> tiles = [TileAt(0, 1)];
 
         var exception = Should.Throw<InvalidOperationException>(() => layout.EditDraft(
@@ -237,7 +237,7 @@ public class LayoutGridInvariantTests
     {
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().ForCamera(camera).Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         IReadOnlyList<Tile> tiles = [TileAt(0, 0)];
 
         var exception = Should.Throw<InvalidOperationException>(() => layout.EditDraft(
@@ -255,7 +255,7 @@ public class LayoutGridInvariantTests
     public void EditDraft_still_accepts_two_in_bounds_tiles()
     {
         var layout = new LayoutBuilder().Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         IReadOnlyList<Tile> tiles = [TileAt(0, 0), TileAt(1, 1)];
 
         layout.EditDraft(LayoutRevisionNumber.One, GridDimensions.Default, tiles, clock);
@@ -279,7 +279,7 @@ public class LayoutGridInvariantTests
             GridDimensions.Cell,
             Array.Empty<Tile>(),
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
     }
 
     // ---- Ordering: the grid check precedes RequireRevision / ReplaceTiles ----
@@ -288,7 +288,7 @@ public class LayoutGridInvariantTests
     public void EditDraft_refuses_an_invalid_grid_before_reporting_a_missing_revision_number()
     {
         var layout = new LayoutBuilder().Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         // Revision 99 does not exist AND the tile set is empty. Today,
         // RequireRevision runs first and throws "has no revision 99" — the
@@ -308,7 +308,7 @@ public class LayoutGridInvariantTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
         // Today: RequireRevision finds revision 1, ReplaceTiles' Draft-state

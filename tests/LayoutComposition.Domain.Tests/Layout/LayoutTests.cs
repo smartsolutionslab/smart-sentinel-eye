@@ -78,7 +78,7 @@ public class LayoutTests
     {
         var layout = new LayoutBuilder().Named("Line-1").Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
@@ -100,7 +100,7 @@ public class LayoutTests
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().ForCamera(camera).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         layout.ClearPendingEvents();
 
@@ -118,7 +118,7 @@ public class LayoutTests
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
-        Action act = () => layout.BranchDraft(by, new LayoutBuilder.TestClock(FixedMoment));
+        Action act = () => layout.BranchDraft(by, new FakeClock(FixedMoment));
         act.ShouldThrow<InvalidOperationException>();
     }
 
@@ -127,7 +127,7 @@ public class LayoutTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         var draftTwo = layout.BranchDraft(by, clock);
         layout.ClearPendingEvents();
@@ -153,7 +153,7 @@ public class LayoutTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         var two = layout.BranchDraft(by, clock);
@@ -170,7 +170,7 @@ public class LayoutTests
     public void EditDraft_in_place_replaces_the_tile_set_without_spawning_a_new_revision()
     {
         var layout = new LayoutBuilder().Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         var cameraA = CameraIdentifier.From(Guid.CreateVersion7());
         var cameraB = CameraIdentifier.From(Guid.CreateVersion7());
         IReadOnlyList<Tile> tiles = [TileAt(cameraA, 0, 0), TileAt(cameraB, 1, 1)];
@@ -189,7 +189,7 @@ public class LayoutTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         layout.ClearPendingEvents();
 
@@ -207,7 +207,7 @@ public class LayoutTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
         Action act = () => layout.Publish(
-            LayoutRevisionNumber.From(99), by, new LayoutBuilder.TestClock(FixedMoment));
+            LayoutRevisionNumber.From(99), by, new FakeClock(FixedMoment));
         act.ShouldThrow<InvalidOperationException>();
     }
 
@@ -228,7 +228,7 @@ public class LayoutTests
         var overlay = OverlayIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().WithOverlay(overlay).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
         var draft = layout.BranchDraft(by, clock);
@@ -241,7 +241,7 @@ public class LayoutTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         IReadOnlyList<Tile> tiles = [TileAt(CameraIdentifier.From(Guid.CreateVersion7()), 0, 0)];
 
@@ -425,7 +425,7 @@ public class LayoutTests
             GridDimensions.Cell,
             [TileAt(CameraIdentifier.From(Guid.CreateVersion7()), 0, 0)],
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
     }
 
     /// <summary>
@@ -441,7 +441,7 @@ public class LayoutTests
     {
         var dresden = FabIdentifier.From("dresden");
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        LayoutBuilder.TestClock clock = new(FixedMoment);
+        FakeClock clock = new(FixedMoment);
         var layout = new LayoutBuilder().WithFab(dresden).Build();
 
         layout.Publish(LayoutRevisionNumber.One, by, clock);
@@ -491,7 +491,7 @@ public class LayoutTests
             .WithTiles([bound, TileAt(right, 0, 1)])
             .Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         layout.ArchiveRevision(LayoutRevisionNumber.One, by, clock);
@@ -520,7 +520,7 @@ public class LayoutTests
         var replacement = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         layout.ArchiveRevision(LayoutRevisionNumber.One, by, clock);
 
@@ -546,7 +546,7 @@ public class LayoutTests
         var abandoned = CameraIdentifier.From(Guid.CreateVersion7());
         var layout = new LayoutBuilder().ForCamera(live).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
         var draftTwo = layout.BranchDraft(by, clock);

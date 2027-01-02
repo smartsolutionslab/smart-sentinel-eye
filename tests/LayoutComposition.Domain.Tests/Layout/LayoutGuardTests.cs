@@ -28,7 +28,7 @@ public class LayoutGuardTests
             GridDimensions.Cell,
             OneTile(),
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment));
+            new FakeClock(FixedMoment));
         act.ShouldThrow<ArgumentNullException>();
     }
 
@@ -41,7 +41,7 @@ public class LayoutGuardTests
             grid: null!,
             OneTile(),
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment));
+            new FakeClock(FixedMoment));
         var exception = act.ShouldThrow<ArgumentNullException>();
         exception.ParamName.ShouldBe("grid");
     }
@@ -73,7 +73,7 @@ public class LayoutGuardTests
     public void EditDraft_rejects_a_null_grid_even_with_an_empty_tile_set()
     {
         var layout = new LayoutBuilder().Build();
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         Action act = () => layout.EditDraft(
             LayoutRevisionNumber.One,
             grid: null!,
@@ -143,7 +143,7 @@ public class LayoutGuardTests
         Action act = () => layout.Revert(
             LayoutRevisionNumber.One,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(FixedMoment));
+            new FakeClock(FixedMoment));
         act.ShouldThrow<InvalidOperationException>();
     }
 }

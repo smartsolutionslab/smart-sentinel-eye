@@ -48,7 +48,7 @@ public class OverlayChainArchivalTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
         overlay.ArchiveRevision(
-            OverlayRevisionNumber.One, by, new OverlayBuilder.TestClock(Later));
+            OverlayRevisionNumber.One, by, new FakeClock(Later));
 
         overlay.ArchivedAt.ShouldNotBeNull().Value.ShouldBe(Later);
     }
@@ -64,7 +64,7 @@ public class OverlayChainArchivalTests
     {
         var overlay = new OverlayBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(Minted);
+        IClock clock = new FakeClock(Minted);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         var second = overlay.BranchDraft(by, clock);
 
@@ -79,13 +79,13 @@ public class OverlayChainArchivalTests
     {
         var overlay = new OverlayBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(Minted);
+        IClock clock = new FakeClock(Minted);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         var second = overlay.BranchDraft(by, clock);
         overlay.Publish(second.Number, by, clock);
 
         overlay.ArchivedAt.ShouldBeNull();
-        overlay.ArchiveRevision(second.Number, by, new OverlayBuilder.TestClock(Later));
+        overlay.ArchiveRevision(second.Number, by, new FakeClock(Later));
 
         overlay.Revisions.ShouldAllBe(revision => revision.State == OverlayRevisionState.Archived);
         overlay.ArchivedAt.ShouldNotBeNull().Value.ShouldBe(Later);
@@ -102,10 +102,10 @@ public class OverlayChainArchivalTests
         var overlay = new OverlayBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         overlay.ArchiveRevision(
-            OverlayRevisionNumber.One, by, new OverlayBuilder.TestClock(Later));
+            OverlayRevisionNumber.One, by, new FakeClock(Later));
         overlay.ArchivedAt.ShouldNotBeNull();
 
-        overlay.BranchDraft(by, new OverlayBuilder.TestClock(Later));
+        overlay.BranchDraft(by, new FakeClock(Later));
 
         overlay.ArchivedAt.ShouldBeNull();
     }
@@ -119,10 +119,10 @@ public class OverlayChainArchivalTests
     {
         var overlay = new OverlayBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(Minted);
+        IClock clock = new FakeClock(Minted);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
 
-        overlay.Revert(OverlayRevisionNumber.One, by, new OverlayBuilder.TestClock(Later));
+        overlay.Revert(OverlayRevisionNumber.One, by, new FakeClock(Later));
 
         overlay.ArchivedAt.ShouldBeNull();
     }
@@ -137,7 +137,7 @@ public class OverlayChainArchivalTests
     {
         var overlay = new OverlayBuilder().At(Minted).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(Later);
+        IClock clock = new FakeClock(Later);
         var edited = OverlayElement.TextElement("Rolling Mill B", 32, NormalizedPosition.From(0.1m, 0.1m), NormalizedSize.From(0.2m, 0.05m), OverlayColor.Default);
 
         ShouldAgree(overlay);

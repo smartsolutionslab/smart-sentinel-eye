@@ -32,7 +32,7 @@ public class CameraAddressChangeTests
     {
         var camera = new CameraBuilder().WithUrl(OriginalUrl).Build();
 
-        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FakeClock(ChangedAt));
 
         camera.Url.Value.ShouldBe(CorrectedUrl);
     }
@@ -43,7 +43,7 @@ public class CameraAddressChangeTests
         var camera = new CameraBuilder().WithFab("munich").WithUrl(OriginalUrl).Build();
         camera.ClearPendingEvents();
 
-        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FakeClock(ChangedAt));
 
         var changed = camera.PendingEvents
             .OfType<CameraAddressChangedDomainEvent>()
@@ -74,7 +74,7 @@ public class CameraAddressChangeTests
         var camera = new CameraBuilder().WithUrl(OriginalUrl).Build();
         camera.ClearPendingEvents();
 
-        camera.ChangeAddress(RtspUrl.From(OriginalUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(OriginalUrl), Operator, new FakeClock(ChangedAt));
 
         camera.PendingEvents.ShouldBeEmpty();
         camera.Url.Value.ShouldBe(OriginalUrl);
@@ -90,11 +90,11 @@ public class CameraAddressChangeTests
     public void A_retired_cameras_address_cannot_be_changed()
     {
         var camera = new CameraBuilder().WithUrl(OriginalUrl).Build();
-        camera.Retire(Operator, new FixedClock(ChangedAt));
+        camera.Retire(Operator, new FakeClock(ChangedAt));
         camera.ClearPendingEvents();
 
         Should.Throw<InvalidOperationException>(() =>
-            camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FixedClock(ChangedAt)));
+            camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FakeClock(ChangedAt)));
 
         // Refused means unchanged — not merely "an exception was thrown".
         camera.Url.Value.ShouldBe(OriginalUrl);
@@ -114,7 +114,7 @@ public class CameraAddressChangeTests
         DateTimeOffset registeredAt = camera.Registration.At;
         var registeredBy = camera.Registration.By;
 
-        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FixedClock(ChangedAt));
+        camera.ChangeAddress(RtspUrl.From(CorrectedUrl), Operator, new FakeClock(ChangedAt));
 
         // FR-008 and FR-009. The guarantee is that the aggregate exposes no way
         // to change these, so this test is really asserting that correcting the
@@ -125,10 +125,5 @@ public class CameraAddressChangeTests
         camera.Registration.At.Value.ShouldBe(registeredAt);
         camera.Registration.By.ShouldBe(registeredBy);
         camera.Status.ShouldBe(CameraStatus.Registered);
-    }
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
     }
 }

@@ -136,10 +136,5 @@ public class CameraAddressChangeVersionAdversarialTests
         setter.Invoke(camera, [AggregateVersion.From(version)]);
     }
 
-    private static FixedClock Clock() => new(ChangedAt);
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
+    private static FakeClock Clock() => new(ChangedAt);
 }

@@ -303,16 +303,11 @@ public class StreamRepointVersionOrderingAdversarialTests
             change.Version is { } version
                 ? Option<SourceCameraVersion>.Some(SourceCameraVersion.From(version))
                 : Option<SourceCameraVersion>.None,
-            new FixedClock(Moment));
+            new FakeClock(Moment));
 
     private static string Describe(IEnumerable<Change> arrivals) =>
         string.Join(" ; ", arrivals.Select(change => $"v{change.Version}@{change.ChangedAt:O}"));
 
     private static Domain.Stream.Stream NewStream() =>
         new StreamBuilder().WithSourceUrl(StreamSourceUrl.From(OriginalUrl)).Build();
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
 }

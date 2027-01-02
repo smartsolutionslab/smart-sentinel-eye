@@ -67,7 +67,7 @@ public class StreamTests
             CameraIdentifier.From(Guid.CreateVersion7()),
             null!,
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FixedClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class StreamTests
             CameraIdentifier.From(Guid.CreateVersion7()),
             StreamSourceUrl.From("rtsp://camera-sim:8554/station-4"),
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FixedClock(FixedMoment)));
+            new FakeClock(FixedMoment)));
     }
 
     [Fact]
@@ -91,18 +91,13 @@ public class StreamTests
         stream.Fab.ShouldBe(FabIdentifier.From("dresden"));
     }
 
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
-
     [Fact]
     public void Report_healthy_from_provisioning_transitions_and_raises_HealthChanged()
     {
         var stream = new StreamBuilder().Build();
         stream.ClearPendingEvents();
 
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
 
         stream.State.ShouldBe(StreamState.Healthy);
         stream.TranscodeMode.ShouldBe(TranscodeMode.Passthrough);
@@ -120,10 +115,10 @@ public class StreamTests
     public void Report_healthy_when_already_healthy_does_not_raise_a_second_event()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         stream.ClearPendingEvents();
 
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment.AddSeconds(5)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment.AddSeconds(5)));
 
         stream.State.ShouldBe(StreamState.Healthy);
         stream.PendingEvents.ShouldBeEmpty();
@@ -133,10 +128,10 @@ public class StreamTests
     public void Report_degraded_from_healthy_raises_HealthChanged_with_the_error()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         stream.ClearPendingEvents();
 
-        stream.ReportDegraded(StreamError.From("source unreachable"), new TestClock(FixedMoment.AddSeconds(15)));
+        stream.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
 
         stream.State.ShouldBe(StreamState.Degraded);
         stream.LastError!.Value.ShouldBe("source unreachable");
@@ -152,11 +147,11 @@ public class StreamTests
     public void Report_degraded_when_already_degraded_updates_LastError_but_does_not_raise_an_event()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("first failure"), new TestClock(FixedMoment.AddSeconds(15)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("first failure"), new FakeClock(FixedMoment.AddSeconds(15)));
         stream.ClearPendingEvents();
 
-        stream.ReportDegraded(StreamError.From("retry failed"), new TestClock(FixedMoment.AddSeconds(20)));
+        stream.ReportDegraded(StreamError.From("retry failed"), new FakeClock(FixedMoment.AddSeconds(20)));
 
         stream.LastError!.Value.ShouldBe("retry failed");
         stream.PendingEvents.ShouldBeEmpty();
@@ -177,12 +172,12 @@ public class StreamTests
     public void Report_offline_when_already_offline_updates_LastError_but_does_not_raise_an_event()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("source unreachable"), new TestClock(FixedMoment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("still unreachable"), new TestClock(FixedMoment.AddSeconds(30)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("still unreachable"), new FakeClock(FixedMoment.AddSeconds(30)));
         stream.ClearPendingEvents();
 
-        stream.ReportOffline(StreamError.From("still unreachable after retry"), new TestClock(FixedMoment.AddSeconds(45)));
+        stream.ReportOffline(StreamError.From("still unreachable after retry"), new FakeClock(FixedMoment.AddSeconds(45)));
 
         stream.State.ShouldBe(StreamState.Offline);
         stream.LastError!.Value.ShouldBe("still unreachable after retry");
@@ -193,11 +188,11 @@ public class StreamTests
     public void Report_offline_from_degraded_raises_HealthChanged()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("first failure"), new TestClock(FixedMoment.AddSeconds(15)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("first failure"), new FakeClock(FixedMoment.AddSeconds(15)));
         stream.ClearPendingEvents();
 
-        stream.ReportOffline(StreamError.From("retry exhausted"), new TestClock(FixedMoment.AddMinutes(5)));
+        stream.ReportOffline(StreamError.From("retry exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
 
         stream.State.ShouldBe(StreamState.Offline);
         var transition =
@@ -210,9 +205,9 @@ public class StreamTests
     public void Report_offline_directly_from_healthy_throws()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
 
-        Action act = () => stream.ReportOffline(StreamError.From("can't happen"), new TestClock(FixedMoment.AddSeconds(10)));
+        Action act = () => stream.ReportOffline(StreamError.From("can't happen"), new FakeClock(FixedMoment.AddSeconds(10)));
 
         act.ShouldThrow<InvalidOperationException>();
     }
@@ -221,11 +216,11 @@ public class StreamTests
     public void Report_healthy_from_degraded_transitions_back()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("first failure"), new TestClock(FixedMoment.AddSeconds(15)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("first failure"), new FakeClock(FixedMoment.AddSeconds(15)));
         stream.ClearPendingEvents();
 
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment.AddMinutes(1)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment.AddMinutes(1)));
 
         stream.State.ShouldBe(StreamState.Healthy);
         stream.LastError.ShouldBeNull();
@@ -239,11 +234,11 @@ public class StreamTests
     public void Report_degraded_on_an_offline_stream_changes_nothing()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportDegraded(StreamError.From("failure"), new TestClock(FixedMoment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("exhausted"), new TestClock(FixedMoment.AddMinutes(5)));
+        stream.ReportDegraded(StreamError.From("failure"), new FakeClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
         stream.ClearPendingEvents();
 
-        stream.ReportDegraded(StreamError.From("still failing"), new TestClock(FixedMoment.AddMinutes(6)));
+        stream.ReportDegraded(StreamError.From("still failing"), new FakeClock(FixedMoment.AddMinutes(6)));
 
         stream.State.ShouldBe(StreamState.Offline);
         stream.LastError!.Value.ShouldBe("exhausted");
@@ -255,12 +250,12 @@ public class StreamTests
     public void Report_healthy_from_offline_transitions_back()
     {
         var stream = new StreamBuilder().Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("failure"), new TestClock(FixedMoment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("exhausted"), new TestClock(FixedMoment.AddMinutes(5)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("failure"), new FakeClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
         stream.ClearPendingEvents();
 
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment.AddMinutes(10)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment.AddMinutes(10)));
 
         stream.State.ShouldBe(StreamState.Healthy);
         var transition =
@@ -282,16 +277,16 @@ public class StreamTests
         var dresden = FabIdentifier.From("dresden");
         var stream = new StreamBuilder().WithFab(dresden).Build();
 
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         stream.Fab.ShouldBe(dresden);
 
-        stream.ReportDegraded(StreamError.From("source unreachable"), new TestClock(FixedMoment.AddSeconds(15)));
+        stream.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
         stream.Fab.ShouldBe(dresden);
 
-        stream.ReportOffline(StreamError.From("retry exhausted"), new TestClock(FixedMoment.AddMinutes(5)));
+        stream.ReportOffline(StreamError.From("retry exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
         stream.Fab.ShouldBe(dresden);
 
-        stream.ReportHealthy(TranscodeMode.Software, new TestClock(FixedMoment.AddMinutes(10)));
+        stream.ReportHealthy(TranscodeMode.Software, new FakeClock(FixedMoment.AddMinutes(10)));
         stream.Fab.ShouldBe(dresden);
     }
 
@@ -319,10 +314,10 @@ public class StreamTests
         var dresden = FabIdentifier.From("dresden");
         var stream = new StreamBuilder().WithFab(dresden).Build();
 
-        stream.ReportHealthy(TranscodeMode.Passthrough, new TestClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("source unreachable"), new TestClock(FixedMoment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("retry exhausted"), new TestClock(FixedMoment.AddMinutes(5)));
-        stream.Retire(new TestClock(FixedMoment.AddMinutes(10)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("retry exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
+        stream.Retire(new FakeClock(FixedMoment.AddMinutes(10)));
 
         var raised = stream.PendingEvents
             .OfType<StreamHealthChangedDomainEvent>()
@@ -388,10 +383,5 @@ public class StreamTests
             .ToArray();
 
         methodsTakingAFab.ShouldBeEmpty();
-    }
-
-    private sealed class TestClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
     }
 }
