@@ -23,7 +23,7 @@
   name in the profile changes nothing.
 - [x] **T003 (feat)** `useGrantedScope.ts` and its export. `HeldEventTypesPage` and the tile view use it. The cases of
   `useCanEditOverlays.test.tsx` move to the new test, and the old hook goes.
-- [ ] **T004 (tests, red)** FR-009, FR-010, cameras: with `sse.cameras.read` only, the list and the camera's page show
+- [x] **T004 (tests, red)** FR-009, FR-010, cameras: with `sse.cameras.read` only, the list and the camera's page show
   their content and none of register, rename, correct the address, retire. With `sse.cameras.write` all are there.
 - [ ] **T005 (feat)** `CamerasPage.tsx`, `CameraDetailPage.tsx`.
 - [ ] **T006 (tests, red)** FR-009, FR-010, layouts and walls:
