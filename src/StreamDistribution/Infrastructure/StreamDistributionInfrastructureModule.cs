@@ -7,6 +7,7 @@ using Polly.Telemetry;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Persistence;
 using SmartSentinelEye.ServiceDefaults.Resilience;
+using SmartSentinelEye.Shared.Contracts.CameraCatalog;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.StreamDistribution.Application.Auth;
@@ -65,6 +66,8 @@ public static class StreamDistributionInfrastructureModule
                 opts.Policies.Add<ProvisionStreamFailurePolicy>();
                 opts.Policies.Add<RetireStreamFailurePolicy>();
                 opts.Policies.Add<RepointStreamFailurePolicy>();
+                // Each of these finds the row it saved the first time.
+                opts.Policies.Add(new DatabaseOutagePolicy(typeof(CameraRegisteredV1), typeof(CameraAddressChangedV1), typeof(CameraRetiredV1)));
             });
 
         return builder;

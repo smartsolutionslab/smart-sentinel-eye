@@ -1,8 +1,10 @@
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;
 using SmartSentinelEye.StreamDistribution.Application.EventHandlers;
@@ -25,8 +27,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests;
 /// the two chains combined with the graph's rules send an <see cref="InvalidOperationException"/> to the error queue
 /// on every attempt, with no retry (the plan's "three attempts" is not what the default does), with the
 /// <see cref="RetireStreamFailurePolicy"/> of ADR-0182, the <see cref="RepointStreamFailurePolicy"/> of ADR-0196 and the
-/// <see cref="ProvisionStreamFailurePolicy"/> of ADR-0208 applied. (2) No StreamDistribution source other than those
-/// three policy files and their registration calls, and, apart from the shared transaction policy, not
+/// <see cref="ProvisionStreamFailurePolicy"/> of ADR-0208 applied, next to the shared
+/// <see cref="DatabaseOutagePolicy"/>. (2) No StreamDistribution source other than those
+/// three policy files and the registration calls, and, apart from the shared transaction policy, not
 /// the shared <c>AddWolverineForContext</c>, mentions a
 /// handler policy, an exception rule or an attempt count.
 /// </para>
@@ -54,6 +57,7 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             opts.Policies.Add<ProvisionStreamFailurePolicy>();
             opts.Policies.Add<RetireStreamFailurePolicy>();
             opts.Policies.Add<RepointStreamFailurePolicy>();
+            opts.Policies.Add(new DatabaseOutagePolicy(typeof(CameraRegisteredV1), typeof(CameraAddressChangedV1), typeof(CameraRetiredV1)));
         });
 
         using var host = builder.Build();
@@ -94,7 +98,9 @@ public partial class CameraEventFailurePolicyCharacterisationTests
             .Where(file => !Policies.Any(policy => IsPolicy(root, file, policy)))
             .Where(file => ForbiddenRegistration().IsMatch(
                 Policies.Aggregate(
-                    File.ReadAllText(file).Replace(TransactionRegistration, string.Empty),
+                    File.ReadAllText(file)
+                        .Replace(TransactionRegistration, string.Empty)
+                        .Replace(OutageRegistration, string.Empty),
                     (source, policy) => source.Replace(Registration(policy), string.Empty))))
             .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
             .ToList();
@@ -134,15 +140,17 @@ public partial class CameraEventFailurePolicyCharacterisationTests
     [Theory]
     [InlineData(typeof(CameraRegisteredV1))]
     [InlineData(typeof(CameraAddressChangedV1))]
-    public async Task A_database_outage_is_moved_to_the_error_queue_without_a_retry(Type messageType)
+    public async Task A_database_outage_is_retried_five_times_and_then_moved_to_the_error_queue(Type messageType)
     {
         var graph = await DiscoverAsync();
         var chain = graph.ChainFor(messageType).ShouldNotBeNull();
         var rules = Combine(chain.Failures, graph.Failures);
+        NpgsqlException outage = new("connection refused", new SocketException());
 
-        var continuation = Determine(rules, new NpgsqlException("connection refused"), new Envelope { Attempts = 1 });
+        var continuations = Enumerable.Range(1, 6)
+            .Select(attempt => Determine(rules, outage, new Envelope { Attempts = attempt }).GetType().Name);
 
-        continuation.GetType().Name.ShouldBe("MoveToErrorQueue");
+        continuations.ShouldBe([.. Enumerable.Repeat("RetryInlineContinuation", 5), "MoveToErrorQueue"]);
     }
 
     [Theory]
@@ -178,6 +186,9 @@ public partial class CameraEventFailurePolicyCharacterisationTests
 
     private const string TransactionRegistration =
         "opts.Policies.Add(new AutoTransactionsExceptFor(nonTransactionalMessageTypes))";
+
+    private const string OutageRegistration =
+        "opts.Policies.Add(new DatabaseOutagePolicy(typeof(CameraRegisteredV1), typeof(CameraAddressChangedV1), typeof(CameraRetiredV1)))";
 
     private const string ProvisionPolicy = nameof(ProvisionStreamFailurePolicy);
     private const string RetirePolicy = nameof(RetireStreamFailurePolicy);
