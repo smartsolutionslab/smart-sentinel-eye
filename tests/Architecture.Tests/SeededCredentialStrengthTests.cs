@@ -11,8 +11,8 @@ namespace SmartSentinelEye.Architecture.Tests;
 /// username alone implies. This file now asserts the <b>remedy</b> (plan.md
 /// §2-§3): a policy raised to <c>length(15) and upperCase(1) and
 /// lowerCase(1) and digits(1) and specialChars(1) and notContainsUsername
-/// and notEmail</c>, and twelve seeded accounts with twelve distinct,
-/// non-derived passwords.
+/// and notEmail</c>, and seeded accounts with distinct, non-derived
+/// passwords.
 ///
 /// <para>
 /// <b>Colour (tasks.md phase 4a):</b> every fact below except
@@ -92,26 +92,26 @@ public class SeededCredentialStrengthTests
 
     /// <summary>
     /// The drift guard every other number in this file rests on. Excludes
-    /// <c>service-account-*</c> entries (five of them), which carry no
+    /// <c>service-account-*</c> entries, which carry no
     /// <c>credentials</c> block; including them would make this census wrong
     /// in a way nobody would notice.
     /// </summary>
     [Fact]
-    public void The_realm_seeds_twelve_human_credential_blocks_with_twelve_distinct_passwords()
+    public void The_realm_seeds_sixteen_human_credential_blocks_with_sixteen_distinct_passwords()
     {
         var accounts = HumanAccounts();
         string[] distinctPasswords = [.. accounts.Select(account => account.Password).Distinct(StringComparer.Ordinal)];
 
         accounts.Length.ShouldBe(
-            12,
-            customMessage: $"expected 12 seeded human credential blocks; found {accounts.Length}. Every "
+            16,
+            customMessage: $"expected 16 seeded human credential blocks; found {accounts.Length}. Every "
             + "other number in this file rests on this census — a seeded account was added or removed "
             + "without updating it.");
 
         distinctPasswords.Length.ShouldBe(
-            12,
-            customMessage: $"expected 12 distinct seeded passwords (plan.md §3 — twelve accounts, "
-            + $"twelve distinct secrets, D1); found {distinctPasswords.Length}: "
+            16,
+            customMessage: "expected 16 distinct seeded passwords, one per account; "
+            + $"found {distinctPasswords.Length}: "
             + $"{string.Join(", ", distinctPasswords)}");
     }
 
@@ -182,10 +182,10 @@ public class SeededCredentialStrengthTests
     /// <summary>
     /// SC-2, inverted — spec 219's finding was that seven of twelve were
     /// username-derived; spec 325's remedy is that none are (plan.md §3:
-    /// twelve values, none derived from any username, fab or role).
+    /// no value is derived from a username, fab or role).
     /// </summary>
     [Fact]
-    public void None_of_the_twelve_seeded_accounts_have_a_username_derived_password()
+    public void None_of_the_seeded_accounts_have_a_username_derived_password()
     {
         var accounts = HumanAccounts();
         SeededAccount[] derived = [.. accounts.Where(IsUsernameDerived)];

@@ -45,6 +45,19 @@ internal static class RealmGrantGraph
         Users(realm).Any(user => user["username"]!.GetValue<string>() == username
             && Holds(realm, user, RealmManagement, role));
 
+    /// <summary>Every account of the realm file, with the realm roles it reaches by any route.</summary>
+    public static IReadOnlyDictionary<string, string[]> RealmRolesByAccount(JsonNode realm) =>
+        Users(realm).ToDictionary(user => user["username"]!.GetValue<string>(), user => RealmRolesOf(realm, user));
+
+    /// <summary>The realm roles of an account somebody creates and gives nothing.</summary>
+    public static string[] RealmRolesOfANewAccount(JsonNode realm) => RealmRolesOf(realm, new JsonObject());
+
+    private static string[] RealmRolesOf(JsonNode realm, JsonNode user) =>
+        [.. Closure(realm, DirectRoles(realm, user))
+            .Where(held => held.Client.Length == 0 && !held.Role.StartsWith("default-roles-", StringComparison.Ordinal))
+            .Select(held => held.Role)
+            .Order(StringComparer.Ordinal)];
+
     private static bool Holds(JsonNode realm, JsonNode user, string client, string role)
     {
         var held = Closure(realm, DirectRoles(realm, user));

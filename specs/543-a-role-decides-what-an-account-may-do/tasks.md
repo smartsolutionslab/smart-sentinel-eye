@@ -49,7 +49,7 @@
 - [x] **T017 (refactor, green before and after)** FR-014: seven fab refusals also require `RESOURCE_FAB_NOT_AUTHORIZED`:
   `CameraFabResolution`, `EventSourceMode`, `EventTypeRegistry`, `WebhookRegistryFabScoping`, `CrossFabDisable` (which
   today ignores the answer), `IdempotencyKeyFabBinding`, `WebhookRegistrationAudit`. Green with today's accounts.
-- [ ] **T018 (tests, red)** FR-002, FR-007:
+- [x] **T018 (tests, red)** FR-002, FR-007:
   - `SeededCredentialStrengthTests` counts 16 human accounts with 16 different passwords.
   - New `SeededAccountRoleTests` in `Architecture.Tests`: the role of every seeded account, and that a new account gets
     `user` only. The two service accounts have `admin`. Effective roles count: also those that come from a group, a
