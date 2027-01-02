@@ -15,7 +15,8 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   fullyParallel: false,
   retries: isCI ? 2 : 0,
-  workers: isCI ? 1 : undefined,
+  // The specs share the seeded accounts, and Keycloak refuses a sign-in while another for the same account is running.
+  workers: 1,
   // #2077: json report feeds scripts/summarise-e2e-retries.mjs, CI-only.
   reporter: isCI
     ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/e2e-report.json' }]]
@@ -111,15 +112,6 @@ export default defineConfig({
       name: 'cleanup',
       use: { ...devices['Desktop Chrome'], baseURL: ONE_ORIGIN },
       testMatch: /.*.teardown.ts/,
-      // Pinned regardless of CI: the three teardown files all call
-      // signInAsOperator against the shared test realm, and on separate local
-      // workers (the top-level `workers` is unset there) they can submit
-      // concurrent Keycloak logins — the actual cause of #2796's local-only
-      // flake. CI already serialises every project via the top-level
-      // `workers: 1`, which is why this never showed up there; this override
-      // makes local runs match that, rather than widening a timeout to
-      // tolerate the concurrency.
-      workers: 1,
     },
   ],
 });
