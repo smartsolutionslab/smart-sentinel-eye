@@ -1,6 +1,6 @@
 # Spec 543: A role decides what an account may do
 
-**Status**: draft
+**Status**: approved by the owner on 2027-01-02
 **Issue**: [#2487](https://github.com/smartsolutionslab/smart-sentinel-eye/issues/2487)
 **Lane**: supervised. **Phase 4a colour**: red (new behaviour).
 **Governing decisions**: ADR-0217; constitution §VIII; ADR-0134, 0168, 0179, 0181
