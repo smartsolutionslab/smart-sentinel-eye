@@ -143,6 +143,7 @@ export function RulesPage() {
     {
       id: 'actions',
       header: 'Actions',
+      className: 'whitespace-nowrap',
       cell: (rule) => (
         <div className="flex gap-1">
           {/*
@@ -198,7 +199,7 @@ export function RulesPage() {
   ];
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4 p-6">
       <header className="flex items-center justify-between">
         <PageHeading ref={headingRef}>Rules</PageHeading>
         <Button type="button" onClick={() => setDialogOpen(true)}>
