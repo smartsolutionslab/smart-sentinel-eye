@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
+import { registerCameraAsAdmin } from './support/management-cameras';
 import { FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 import { FIXTURE_VIDEO_RTSP_URL } from './support/live-video-wall';
 
@@ -409,7 +410,10 @@ async function measureOneOpen(
   return elapsed;
 }
 
-test('an operator clicking a camera sees a decoded frame inside the click-to-first-frame budget', async ({ page }) => {
+test('an operator clicking a camera sees a decoded frame inside the click-to-first-frame budget', async ({
+  page,
+  browser,
+}) => {
   // Sized here, with the arithmetic, as `cold-stack.ts` requires. A ceiling
   // costs a passing run nothing: sign-in (~15 s) + the camera registration,
   // which is the run's first write of its kind (FIRST_WRITE_TIMEOUT_MS, 90 s)
@@ -423,17 +427,12 @@ test('an operator clicking a camera sees a decoded frame inside the click-to-fir
   // shared and long-lived.
   const cameraName = `E2E ClickToFrame ${Date.now()}`;
 
+  // Registered through the dialog, by an admin. **No `fetch` appears in this file** — the suite's own rule, and
+  // load-bearing here rather than merely hygienic: the quantity being measured includes the MediaMTX external-auth hook
+  // against the operator's bearer token, so a harness that minted its own token would time a different journey than
+  // FR-013 budgets.
+  await registerCameraAsAdmin(browser, { name: cameraName, url: CAMERA_RTSP_URL });
   await signInAsOperator(page);
-
-  // Registered through the dialog, exactly as an operator would. **No `fetch`
-  // appears in this file** — the suite's own rule, and load-bearing here rather
-  // than merely hygienic: the quantity being measured includes the MediaMTX
-  // external-auth hook against this operator's bearer token, so a harness that
-  // minted its own token would time a different journey than FR-013 budgets.
-  await page.getByRole('button', { name: /register camera/i }).click();
-  await page.locator('#register-camera-name').fill(cameraName);
-  await page.locator('#register-camera-url').fill(CAMERA_RTSP_URL);
-  await page.getByRole('button', { name: /^register$/i }).click();
 
   const cameraLink = page.getByRole('link', { name: cameraName, exact: true });
   await expect(cameraLink).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin, signInAsOperator } from './support/sign-in';
 import { registerCamera } from './support/management-cameras';
 import { clickSidebarLink, openSection } from './support/management-navigation';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
@@ -173,7 +173,7 @@ test.describe('Button interaction states (US1)', () => {
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
     const primaryCameraName = await registerLabelledCamera(page, 'E2E States Primary');
 
     // primary: "Register camera" on the Cameras list.
@@ -243,7 +243,7 @@ test.describe('Button interaction states (US1)', () => {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     try {
       const page = await context.newPage();
-      await signInAsOperator(page);
+      await signInAsAdmin(page);
 
       const primary = page.getByRole('button', { name: /register camera/i });
       const restColor = await backgroundColorOf(primary);
@@ -259,7 +259,7 @@ test.describe('Button interaction states (US1)', () => {
   });
 
   test('focus-visible draws a stated, offset outline and survives forced-colors mode', async ({ page }) => {
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const primary = page.getByRole('button', { name: /register camera/i });
     // `.focus()` moves focus the way keyboard navigation would (Chromium
@@ -283,7 +283,7 @@ test.describe('Button interaction states (US1)', () => {
   test('disabled reads as unavailable: no fill, a subtle border, a legible label, unresponsive to hover', async ({
     page,
   }) => {
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const primary = page.getByRole('button', { name: /register camera/i });
     await primary.evaluate((el) => el.setAttribute('disabled', ''));
@@ -374,7 +374,7 @@ test.describe('One focus indicator (US3)', () => {
   test('an Input, a DataTable sort header and a GridDesigner preset chip all draw focus in --color-focus-ring', async ({
     page,
   }) => {
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
     const focusRingProbe = await probeToken(page, '--color-focus-ring', 'outlineColor');
 
     // An Input: the Register dialog's name field.
@@ -414,7 +414,7 @@ test.describe('One focus indicator (US3)', () => {
   });
 
   test('a disabled Input is legible: fg-disabled text, no opacity applied', async ({ page }) => {
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
     await page.getByRole('button', { name: /register camera/i }).click();
 
     const input = page.locator('#register-camera-name');
@@ -434,7 +434,7 @@ test.describe('Button busy state (US2)', () => {
    */
   test('busy announces and keeps the rest fill while a rename is in flight', async ({ page }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
     const original = await registerLabelledCamera(page, 'E2E States Busy');
 
     await page.getByRole('link', { name: original }).click();

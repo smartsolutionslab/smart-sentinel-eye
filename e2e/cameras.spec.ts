@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin, signInAsOperator } from './support/sign-in';
 import { expectListLoads } from './support/management-navigation';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
-// ADR-0108 — cameras vertical slice against the live Aspire stack. An operator
+// ADR-0108 — cameras vertical slice against the live Aspire stack. A person
 // signs in through the real Keycloak login, then the management Cameras page
 // talks to the camera-catalog service *through the API gateway* (ADR-0106).
 // Any auth / route / CORS / scope failure surfaces an error, so these prove the
@@ -16,10 +16,10 @@ test('operator signs in and the cameras list loads through the gateway', async (
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('operator registers a camera and it appears in the list', async ({ page }) => {
+test('admin registers a camera and it appears in the list', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
 
   // POST /camera-catalog/cameras (Bearer; management-web's token names
   // sse.cameras.write explicitly), then the list invalidates and refetches.
@@ -36,21 +36,21 @@ test('operator registers a camera and it appears in the list', async ({ page }) 
 
 // Spec 015 T029 — the fab half of the cameras surface.
 //
-// The seeded `operator` belongs to /fabs/munich only, so this covers the
+// The seeded admin belongs to /fabs/munich only, so this covers the
 // single-fab half of ADR-0114: the fab is inferred, never asked for, and shown
-// on the row. The multi-fab half needs op-multi@smart-sentinel-eye.test and is
+// on the row. The multi-fab half needs admin-multi@smart-sentinel-eye.test and is
 // covered over HTTP by CameraFabResolutionIntegrationTests — driving a second
 // account through the browser would be testing Keycloak's login form, not fab
 // resolution.
 test.describe('cameras — fab scoping', () => {
-  test('operator registers a camera and it lands in their own fab without naming it', async ({ page }) => {
+  test('admin registers a camera and it lands in their own fab without naming it', async ({ page }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
 
-    // A single-fab operator is never asked which fab: it is inferred from the
+    // A single-fab admin is never asked which fab: it is inferred from the
     // one they hold, which is the whole point of ADR-0114.
     await expect(page.locator('#camera-fab-id')).toHaveCount(0);
 

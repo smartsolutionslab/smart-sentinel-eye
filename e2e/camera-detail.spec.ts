@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin, signInAsOperator } from './support/sign-in';
 import { registerCamera } from './support/management-cameras';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
@@ -20,10 +20,10 @@ async function registerDetailCamera(
   return name;
 }
 
-test('operator opens one camera from the list, and its location can be reloaded', async ({ page }) => {
+test('admin opens one camera from the list, and its location can be reloaded', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   // Spec 438 US2 (#3016): a secret-bearing address, so the page can be shown to serve only its origin.
   const name = await registerDetailCamera(page, SECRET_BEARING_ADDRESS);
 
@@ -47,10 +47,10 @@ test('operator opens one camera from the list, and its location can be reloaded'
   await expect(page.getByRole('heading', { name: 'Cameras', exact: true })).toBeVisible();
 });
 
-test('operator corrects a camera address and sees the stored origin', async ({ page }) => {
+test('admin corrects a camera address and sees the stored origin', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   const name = await registerDetailCamera(page);
 
   await page.getByRole('link', { name }).click();
@@ -93,10 +93,10 @@ test('operator corrects a camera address and sees the stored origin', async ({ p
  * Three things in one run, because they are one claim: the camera is retired,
  * it leaves the default listing, and its record survives at its own address.
  */
-test('operator retires a camera, and it leaves the listing but keeps its record', async ({ page }) => {
+test('admin retires a camera, and it leaves the listing but keeps its record', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   const name = await registerDetailCamera(page);
 
   await page.getByRole('link', { name }).click();
@@ -159,10 +159,10 @@ test('operator retires a camera, and it leaves the listing but keeps its record'
  * test exercising the API while claiming to exercise the application. Spec 032's
  * retire test above was written after that lesson, and this follows it.
  */
-test('operator renames a camera and the new name follows it into the listing', async ({ page }) => {
+test('admin renames a camera and the new name follows it into the listing', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   const original = await registerDetailCamera(page);
 
   await page.getByRole('link', { name: original }).click();
@@ -219,7 +219,7 @@ test('operator renames a camera and the new name follows it into the listing', a
 test('a failed refresh after a rename keeps the camera on screen, and Retry recovers it', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   const original = await registerDetailCamera(page);
 
   let detailGets = 0;
@@ -305,7 +305,7 @@ test('a camera the operator may not see reads exactly as one that does not exist
 test('an opened camera has a viewer, and a retired one explains why it does not', async ({ page }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   const name = await registerDetailCamera(page);
 
   await page.getByRole('link', { name }).click();

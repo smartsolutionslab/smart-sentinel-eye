@@ -66,7 +66,7 @@
   The one in `CameraAddressRead` belongs to T020.
 - [x] **T022 (refactor, green before and after)** FR-014: the other 17 files, and `Fixtures/LayoutRequests.cs`.
   One of them is `FabGroupClaimIntegrationTests`, which registers its camera as an operator.
-- [ ] **T023 (refactor, green before and after)** FR-014: `signInAsAdmin` in `e2e/support/sign-in.ts`, used by the 14
+- [x] **T023 (refactor, green before and after)** FR-014: `signInAsAdmin` in `e2e/support/sign-in.ts`, used by the 14
   specs, three setups and the camera clean-up that the plan counts. In a spec with both kinds of test, only those that
   do an admin's work change. The clean-up fails loudly when the action is missing.
 - [ ] **T024** Release build, format, `Architecture.Tests`, guards, frontend lint, `playwright test --list`.

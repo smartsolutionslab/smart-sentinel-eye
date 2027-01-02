@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin } from './support/sign-in';
 import { signInToKiosk } from './support/kiosk-session';
 import { registerCameraViaList } from './support/management-cameras';
 import { openSection } from './support/management-navigation';
@@ -67,7 +67,7 @@ test('a hero-and-thumbnails wall is authored, published and drawn at its real si
   const cameraNames = Array.from({ length: 6 }, (_, index) => `E2E Span Cam ${index + 1} ${stamp}`);
   const layoutName = `E2E Layout Span ${stamp}`;
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
 
   // (1) Six cameras — unserved addresses (see file doc above). Only the first
   // registration is this test's cold `FIRST_WRITE_TIMEOUT_MS` site for this

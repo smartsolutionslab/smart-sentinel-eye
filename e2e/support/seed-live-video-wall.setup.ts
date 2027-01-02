@@ -1,5 +1,5 @@
 import { test as setup, expect } from '@playwright/test';
-import { signInAsOperator } from './sign-in';
+import { signInAsAdmin } from './sign-in';
 import { clickSidebarLink, openSection } from './management-navigation';
 import { registerCameraViaList } from './management-cameras';
 import { newLiveVideoWall, writeLiveVideoWall } from './live-video-wall';
@@ -59,7 +59,7 @@ setup('a published wall exists whose tiles have both video and a bound overlay',
   const wall = newLiveVideoWall();
   writeLiveVideoWall(wall);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
 
   // 1. The variable the label resolves from, and which the span measurement
   //    later changes.

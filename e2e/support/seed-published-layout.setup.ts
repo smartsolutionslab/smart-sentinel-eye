@@ -1,5 +1,5 @@
 import { test as setup } from '@playwright/test';
-import { signInAsOperator } from './sign-in';
+import { signInAsAdmin } from './sign-in';
 import { createPublishedLayout } from './management-layouts';
 import { FIRST_WRITE_TEST_TIMEOUT_MS } from './cold-stack';
 
@@ -23,7 +23,7 @@ import { FIRST_WRITE_TEST_TIMEOUT_MS } from './cold-stack';
 setup('a published layout exists for the kiosk to open', async ({ page }) => {
   setup.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
 
   // Names are unique per fab, so a fixed name would collide on a second local
   // run against a surviving database. The kiosk opens whichever layout is

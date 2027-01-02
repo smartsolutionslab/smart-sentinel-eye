@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin, signInAsOperator } from './support/sign-in';
 import { openSection } from './support/management-navigation';
 import { registerCameraViaList } from './support/management-cameras';
 import { fillRuleForm } from './support/management-rules';
@@ -51,7 +51,7 @@ test.describe('US1 — a keyboard operator submitting a dialog form keeps their 
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
     const name = `E2E Focus Register ${Date.now()}`;
@@ -94,7 +94,7 @@ test.describe('US1 — a keyboard operator submitting a dialog form keeps their 
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
     const name = `E2E Focus Address ${Date.now()}`;
@@ -139,7 +139,7 @@ test.describe('US1 — a keyboard operator submitting a dialog form keeps their 
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
     const original = `E2E Focus Rename ${Date.now()}`;
@@ -307,7 +307,7 @@ test.describe('US3 — a keyboard operator confirming a destructive action keeps
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
     const name = `E2E Focus Retire Confirm ${Date.now()}`;
@@ -353,7 +353,7 @@ test.describe('US3 — a keyboard operator confirming a destructive action keeps
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
     const name = `E2E Focus Retire Cancel ${Date.now()}`;
@@ -510,7 +510,7 @@ test.describe('US1 — an operator archiving a system variable keeps their place
 test.describe('US2 — an operator publishing a layout keeps their place (spec 273 L1)', () => {
   test('Layouts: Publish keeps focus through the in-flight window', async ({ page }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const cameraName = `E2E Focus Publish Cam ${Date.now()}`;
     await registerCameraViaList(
@@ -563,7 +563,7 @@ test.describe('US2 — an operator publishing a layout keeps their place (spec 2
 test.describe('US2 — an operator reverting a layout through More actions keeps their place (spec 273 L3)', () => {
   test('Layouts: More actions -> Revert keeps focus on the trigger through the in-flight window', async ({ page }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const cameraName = `E2E Focus Revert Cam ${Date.now()}`;
     await registerCameraViaList(
@@ -859,7 +859,7 @@ test.describe('US5 — an operator paging through audit keeps their place (spec 
 test.describe('US6 — an operator switching a wall scene keeps their place (spec 273 W2)', () => {
   test('Walls: Show keeps focus through the in-flight window', async ({ page }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const stamp = Date.now();
     const cameraAName = `E2E Focus Wall Cam A ${stamp}`;
@@ -916,7 +916,7 @@ test.describe('US7 — an operator creating a wall keeps their place (spec 273 W
     page,
   }) => {
     test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const stamp = Date.now();
     const cameraAName = `E2E Focus NewWall Cam A ${stamp}`;

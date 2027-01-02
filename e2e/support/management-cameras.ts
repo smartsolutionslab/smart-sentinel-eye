@@ -1,5 +1,6 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { FIRST_WRITE_TIMEOUT_MS } from './cold-stack';
+import { signInAsAdmin } from './sign-in';
 
 /**
  * Spec 288 US3 (ADR-0162 §3) — register-a-camera, the two arrival shapes the
@@ -51,5 +52,17 @@ export async function registerCameraViaList(
     await expect(locator).toBeVisible();
   } else {
     await expect(locator).toBeVisible({ timeout: options.timeout });
+  }
+}
+
+/** Registers a camera as an admin in a browser context of its own, so that the test's page stays an operator's (ADR-0217). */
+export async function registerCameraAsAdmin(browser: Browser, camera: { name: string; url: string }): Promise<void> {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await signInAsAdmin(page);
+    await registerCameraViaList(page, camera, { timeout: FIRST_WRITE_TIMEOUT_MS });
+  } finally {
+    await context.close();
   }
 }

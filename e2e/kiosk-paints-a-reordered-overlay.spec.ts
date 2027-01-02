@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin } from './support/sign-in';
 import { signInToKiosk } from './support/kiosk-session';
 import { clickSidebarLink, openSection } from './support/management-navigation';
 import { registerCameraViaList } from './support/management-cameras';
@@ -63,7 +63,7 @@ test('a tile paints a reordered overlay in its new order, overlap and all', asyn
   const operatorPage = await operatorContext.newPage();
 
   try {
-    await signInAsOperator(operatorPage);
+    await signInAsAdmin(operatorPage);
 
     const overlaysRequest = operatorPage.waitForRequest((request) => /\/overlay-designer\//.test(request.url()));
     await openSection(operatorPage, 'Overlays');

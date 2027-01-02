@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin, signInAsOperator } from './support/sign-in';
 import { openSection } from './support/management-navigation';
 import { createPublishedLayout } from './support/management-layouts';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
@@ -20,7 +20,7 @@ test('a wall page open in the console follows a scene switch made by another ope
   const layoutBName = `E2E Layout Console Live B ${stamp}`;
   const wallName = `E2E Console Live Wall ${stamp}`;
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
   await openSection(page, 'Cameras');
   await createPublishedLayout(page, layoutAName, `E2E Console Live Cam A ${stamp}`);
   await openSection(page, 'Cameras');

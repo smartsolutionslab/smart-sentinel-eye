@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signInAsOperator } from './support/sign-in';
+import { signInAsAdmin, signInAsOperator } from './support/sign-in';
 import { clickSidebarLink } from './support/management-navigation';
 
 // Spec 292 (issue #2334), tasks.md T002/T005, plan.md §7 — motion roles read from a
@@ -165,7 +165,7 @@ async function waitForRecordedAnimationOnPseudoElement(page: Page, pseudoElement
 test.describe('A dialog enters and leaves (US2)', () => {
   test('enters with travel: opacity and transform only, 200ms, ease-out', async ({ page }) => {
     await installMotionRecorder(page);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
 
@@ -180,7 +180,7 @@ test.describe('A dialog enters and leaves (US2)', () => {
 
   test('leaves: 160ms, ease-in, then is removed from the DOM', async ({ page }) => {
     await installMotionRecorder(page);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
     await waitForRecordedAnimation(page, 'sse-surface-enter');
@@ -199,7 +199,7 @@ test.describe('A dialog enters and leaves (US2)', () => {
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installMotionRecorder(page);
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     await page.getByRole('button', { name: /register camera/i }).click();
 
@@ -256,7 +256,7 @@ test.describe('A route change cross-fades (US3)', () => {
  */
 test.describe('Button changes state instantly (spec 425)', () => {
   test('computed transition-duration is 0s', async ({ page }) => {
-    await signInAsOperator(page);
+    await signInAsAdmin(page);
 
     const registerButton = page.getByRole('button', { name: /register camera/i });
     await expect(registerButton).toHaveCSS('transition-duration', '0s');

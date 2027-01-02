@@ -1,6 +1,6 @@
 import { test, expect, type Request } from '@playwright/test';
 import { signInAsOperator } from './support/sign-in';
-import { registerCameraViaList } from './support/management-cameras';
+import { registerCameraAsAdmin } from './support/management-cameras';
 import { clickSidebarLink, expectListLoads, openSection } from './support/management-navigation';
 import { FIRST_WRITE_TEST_TIMEOUT_MS, FIRST_WRITE_TIMEOUT_MS } from './support/cold-stack';
 
@@ -28,10 +28,11 @@ test('operator opens layouts and the list loads through the gateway', async ({ p
 // authenticated POST /layout-composition/layouts path end to end (Bearer;
 // management-web's token names sse.layouts.write explicitly), plus the
 // cross-context reads the dialog depends on.
-test('operator authors a 2×2 wall referencing a camera and overlay and it appears in the list', async ({ page }) => {
+test('operator authors a 2×2 wall referencing a camera and overlay and it appears in the list', async ({
+  page,
+  browser,
+}) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-
-  await signInAsOperator(page);
 
   const stamp = Date.now();
   const cameraName = `E2E Cam ${stamp}`;
@@ -40,11 +41,8 @@ test('operator authors a 2×2 wall referencing a camera and overlay and it appea
 
   // (1) Register a camera so the layout dialog's camera picker is non-empty
   // (the submit button stays disabled while no camera exists).
-  await registerCameraViaList(
-    page,
-    { name: cameraName, url: 'rtsp://10.0.5.50/stream' },
-    { timeout: FIRST_WRITE_TIMEOUT_MS },
-  );
+  await registerCameraAsAdmin(browser, { name: cameraName, url: 'rtsp://10.0.5.50/stream' });
+  await signInAsOperator(page);
 
   // (2) Create an overlay draft, then publish it: the layout dialog only lists
   // *published* overlays (useListOverlaysQuery('Published')).
@@ -103,16 +101,11 @@ test('a second operator publishing the same revision is refused, not silently ap
   const second = await browser.newContext();
 
   try {
+    await registerCameraAsAdmin(browser, { name: cameraName, url: 'rtsp://10.0.5.60/stream' });
     const pageOne = await first.newPage();
     await signInAsOperator(pageOne);
 
-    // Seed a camera and a draft layout from the first context.
-    await registerCameraViaList(
-      pageOne,
-      { name: cameraName, url: 'rtsp://10.0.5.60/stream' },
-      { timeout: FIRST_WRITE_TIMEOUT_MS },
-    );
-
+    // Seed a draft layout from the first context.
     await clickSidebarLink(pageOne, 'Layouts');
     await pageOne.getByRole('button', { name: /new layout/i }).click();
     await pageOne.locator('#layout-name').fill(layoutName);
@@ -149,20 +142,15 @@ test('a second operator publishing the same revision is refused, not silently ap
   }
 });
 
-test('operator edits a saved layout draft in place, onto the same revision', async ({ page }) => {
+test('operator edits a saved layout draft in place, onto the same revision', async ({ page, browser }) => {
   test.setTimeout(FIRST_WRITE_TEST_TIMEOUT_MS);
-
-  await signInAsOperator(page);
 
   const stamp = Date.now();
   const cameraName = `E2E Edit Cam ${stamp}`;
   const layoutName = `E2E Layout Edit ${stamp}`;
 
-  await registerCameraViaList(
-    page,
-    { name: cameraName, url: 'rtsp://10.0.5.93/stream' },
-    { timeout: FIRST_WRITE_TIMEOUT_MS },
-  );
+  await registerCameraAsAdmin(browser, { name: cameraName, url: 'rtsp://10.0.5.93/stream' });
+  await signInAsOperator(page);
 
   await openSection(page, 'Layouts');
   await page.getByRole('button', { name: /new layout/i }).click();

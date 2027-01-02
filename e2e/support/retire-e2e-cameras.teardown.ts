@@ -1,5 +1,5 @@
 import { test as cleanup, expect, type Page } from '@playwright/test';
-import { signInAsOperator } from './sign-in';
+import { signInAsAdmin } from './sign-in';
 import { recoverAndRetry } from './sweep-recovery';
 
 /**
@@ -29,7 +29,9 @@ import { recoverAndRetry } from './sweep-recovery';
  * **Best-effort, and says so.** A camera it cannot retire is counted and named
  * at the end rather than failing the suite — a teardown that reddens a green run
  * over one uncooperative row would get deleted, and then nothing cleans up. What
- * it must not do is skip silently, so both totals are always logged.
+ * it must not do is skip silently, so both totals are logged. The one exception
+ * is an account that may not retire at all: that fails, or nothing would ever be
+ * cleaned up.
  */
 const DISPOSABLE = /^(E2E |Kiosk Seed Cam |Push Probe Cam |T012 Verification )/;
 
@@ -67,7 +69,7 @@ cleanup('retire the cameras this run registered', async ({ page }) => {
   cleanup.setTimeout(720_000);
   const deadline = Date.now() + DEADLINE_MS;
 
-  await signInAsOperator(page);
+  await signInAsAdmin(page);
 
   // Retiring removes a camera from the default listing, so page one refills from
   // behind and this converges without paging. `attempted` is what makes it
@@ -117,7 +119,7 @@ cleanup('retire the cameras this run registered', async ({ page }) => {
         Date.now(),
         deadline,
         RE_SIGN_IN_TIMEOUT_MS,
-        () => signInAsOperator(page),
+        () => signInAsAdmin(page),
         () => retireAt(page, href),
       );
       if (!recovery.attempted) {
@@ -180,7 +182,14 @@ async function retireAt(page: Page, href: string): Promise<boolean> {
   if ((await page.getByRole('heading', { name: /no such camera/i }).count()) > 0) return false;
 
   const retire = page.getByRole('button', { name: /retire camera/i });
-  if ((await retire.count()) === 0) return false;
+  if ((await retire.count()) === 0) {
+    // A live camera without the action means this account may not retire: every camera would be skipped and the run stay green.
+    await expect(
+      page.getByText(/this camera is retired/i),
+      `${href} is live, but offers no "Retire camera"`,
+    ).toBeVisible();
+    return false;
+  }
 
   await retire.click();
   await page
