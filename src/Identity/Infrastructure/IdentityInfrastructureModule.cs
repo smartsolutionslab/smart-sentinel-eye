@@ -263,6 +263,8 @@ public static class IdentityInfrastructureModule
         Ensure.That(options).IsNotNull();
 
         options.Policies.Add<WebhookIntegrationRevokedFailurePolicy>();
+        // Disabling a client twice changes nothing.
+        options.Policies.Add(new DatabaseOutagePolicy(typeof(WebhookIntegrationRevokedV1), typeof(WebhookClientRaceDisableFailed)));
     }
 
     /// <summary>
