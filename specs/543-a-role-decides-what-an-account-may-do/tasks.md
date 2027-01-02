@@ -7,8 +7,8 @@
 - The test task comes first, and its output is kept verbatim: failing for new behaviour, passing for a refactor
   (ADR-0139, ADR-0144). The task that follows may not edit those tests.
 - One commit per task, and each commit builds on its own.
-- Unit and architecture tests are seen red or green locally. Integration and browser tests need the whole stack, which
-  starts only in CI. For a red one, the test commit is pushed alone first and its CI run is the evidence.
+- Every test is seen red or green locally, the integration and browser tests against the whole stack in a throwaway
+  worktree (plan, section 5). Three MQTT access tests run only in CI.
 - No test is deleted, skipped or loosened (FR-014). The number of tests is noted before and after each slice (SC-004).
 - Each slice is one PR, and it is merged before the next slice starts.
 - Not touched: endpoints, databases, messages, client scopes, the kiosk app.
@@ -39,9 +39,9 @@
 - [x] **T011 (feat)** `RulesPage.tsx`, `SystemVariablesPage.tsx`.
 - [x] **T012 (docs)** `.claude/rules/frontend.md`: an action that changes something asks for its scope. The comment in
   `WallForm.tsx` that says every operator holds the scope.
-- [ ] **T013** Typecheck, lint, format, all frontend tests, guards, `Architecture.Tests`, `playwright test --list`.
-- [ ] **T014 (phase 5)** The real console with a token whose scopes are cut down. `verification.md`, section slice 1.
-- [ ] **T015 (phase 6)** Code review. Every finding is fixed or refused in writing.
+- [x] **T013** Typecheck, lint, format, all frontend tests, guards, `Architecture.Tests`, `playwright test --list`.
+- [x] **T014 (phase 5)** The real console with a token whose scopes are cut down. `verification.md`, section slice 1.
+- [x] **T015 (phase 6)** Code review. Every finding is fixed or refused in writing.
 - [ ] **T016 (phase 7)** PR to `develop` with the output of the test tasks.
 
 ## Slice 2: roles and accounts exist, and the tests use them (after slice 1)
@@ -52,7 +52,9 @@
 - [ ] **T018 (tests, red)** FR-002, FR-007:
   - `SeededCredentialStrengthTests` counts 16 human accounts with 16 different passwords.
   - New `SeededAccountRoleTests` in `Architecture.Tests`: the role of every seeded account, and that a new account gets
-    `user` only. The two service accounts have `admin`.
+    `user` only. The two service accounts have `admin`. Effective roles count: also those that come from a group, a
+    parent group, a composite or the default role, as `RealmGrantGraph` follows them. A realm with `operator` on a fab
+    group, as a composite of `user` and as a default role is reported each time, because a wall account would get it.
   - `KioskInheritedPrivilegeIntegrationTests`: `operator` holds `operator` and `user`.
 - [ ] **T019 (feat)** The realm file: role `operator`, its assignments, `admin` for the two service accounts, and the
   admins `admin@dresden.test`, `admin@berlin.test`, `admin@hamburg.test` and `admin-multi@smart-sentinel-eye.test`
@@ -63,6 +65,7 @@
   The probes that plant a client without a scope sign in an admin, so that the client stays the only reason for the 403.
   The one in `CameraAddressRead` belongs to T020.
 - [ ] **T022 (refactor, green before and after)** FR-014: the other 17 files, and `Fixtures/LayoutRequests.cs`.
+  One of them is `FabGroupClaimIntegrationTests`, which registers its camera as an operator.
 - [ ] **T023 (refactor, green before and after)** FR-014: `signInAsAdmin` in `e2e/support/sign-in.ts`, used by the 14
   specs, three setups and the camera clean-up that the plan counts. In a spec with both kinds of test, only those that
   do an admin's work change. The clean-up fails loudly when the action is missing.
@@ -81,13 +84,15 @@
     exist.
   - FR-004, FR-006: every scope of `kiosk-web`, `kiosk-wall` and the clients enrolled at run time is one of the
     exceptions.
-  - FR-005, FR-013: each service account has the role for every scope its client lists.
+  - FR-005, FR-013: each service account has the role for every scope its client lists, optional ones included. The check goes
+    through the clients, not the accounts: two clients have a service account that the realm file does not list. Such an
+    account has no role.
   - SC-005: each check is also run on a realm that is wrong on purpose, and reports it. These cases are green at once.
   - SC-001, SC-002, FR-008: new `RoleScopeIntegrationTests`, entered in one `ci-shards/*.filter`. The scopes in the
     tokens of the three levels. One request per row and level, and a refusal names `SCOPE_NOT_GRANTED`. Asking for a
     scope by name does not grant it. A new account only reads. A role that is removed is gone after the renewal.
   - FR-004: a device, a kiosk and a webhook client enrolled in the test keep their scopes, and a delivery is accepted.
-    The scenario simulator's account is covered by `FabGroupClaimIntegrationTests`, which stays as it is.
+    The scenario simulator's account is covered by `FabGroupClaimIntegrationTests`.
   - `ConsoleScopeGrantIntegrationTests` and `EventTypeRegistryAuthorizationIntegrationTests` say what an operator holds.
   - SC-003: new `e2e/console-roles.spec.ts`. `admin`, `operator` and `wall-munich` see the pages and actions of US4. The
     wall's session opens the console without a new sign-in and holds no write scope except `sse.events.write`.
