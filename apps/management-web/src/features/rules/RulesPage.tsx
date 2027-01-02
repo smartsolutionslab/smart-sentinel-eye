@@ -11,6 +11,7 @@ import {
 } from '@smart-sentinel-eye/shared/api/rules.api';
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
+import { useGrantedScope } from '@smart-sentinel-eye/shared/hooks';
 import { Badge, type BadgeTone } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { DataTable, type DataTableColumn } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
@@ -36,6 +37,7 @@ const STATE_FILTERS: ReadonlyArray<{ label: string; value: RuleState | undefined
 
 export function RulesPage() {
   const { headingRef, focusHeading } = useHeadingFocus();
+  const canChange = useGrantedScope('sse.rules.write');
   const [stateFilter, setStateFilter] = useState<RuleState | undefined>(undefined);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dryRunFor, setDryRunFor] = useState<Rule | null>(null);
@@ -150,7 +152,7 @@ export function RulesPage() {
             front of us, so there is nothing to choose and nothing to infer —
             and a multi-fab operator would otherwise be refused outright.
           */}
-          {rule.state === 'Draft' && (
+          {canChange && rule.state === 'Draft' && (
             <Button
               type="button"
               variant="secondary"
@@ -167,7 +169,7 @@ export function RulesPage() {
               Publish
             </Button>
           )}
-          {rule.state !== 'Archived' && (
+          {canChange && rule.state !== 'Archived' && (
             <Button
               type="button"
               variant="ghost"
@@ -201,9 +203,11 @@ export function RulesPage() {
     <section className="space-y-4 p-6">
       <header className="flex items-center justify-between">
         <PageHeading ref={headingRef}>Rules</PageHeading>
-        <Button type="button" onClick={() => setDialogOpen(true)}>
-          New rule
-        </Button>
+        {canChange && (
+          <Button type="button" onClick={() => setDialogOpen(true)}>
+            New rule
+          </Button>
+        )}
       </header>
 
       <StateFilter options={STATE_FILTERS} value={stateFilter} onChange={setStateFilter} />
@@ -226,7 +230,7 @@ export function RulesPage() {
           caption="Automation rules"
           emptyMessage={
             stateFilter === undefined
-              ? 'No rules yet. Create one to start reacting to fab events.'
+              ? `No rules yet.${canChange ? ' Create one to start reacting to fab events.' : ''}`
               : `No ${stateFilter.toLowerCase()} rules.`
           }
         />

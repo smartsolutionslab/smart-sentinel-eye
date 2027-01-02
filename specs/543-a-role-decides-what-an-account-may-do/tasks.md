@@ -36,7 +36,7 @@
 - [x] **T010 (tests, red)** FR-009, FR-010, rules and system variables:
   - With `sse.rules.read` only, *Dry run* stays, all else is absent, and the empty text does not say "Create one".
   - With `sse.variables.read` only, the values show without the input, *Set value*, *Archive* and "New variable".
-- [ ] **T011 (feat)** `RulesPage.tsx`, `SystemVariablesPage.tsx`.
+- [x] **T011 (feat)** `RulesPage.tsx`, `SystemVariablesPage.tsx`.
 - [ ] **T012 (docs)** `.claude/rules/frontend.md`: an action that changes something asks for its scope. The comment in
   `WallForm.tsx` that says every operator holds the scope.
 - [ ] **T013** Typecheck, lint, format, all frontend tests, guards, `Architecture.Tests`, `playwright test --list`.

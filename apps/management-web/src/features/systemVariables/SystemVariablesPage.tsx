@@ -8,7 +8,7 @@ import {
 } from '@smart-sentinel-eye/shared/api/systemVariables.api';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
-import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
+import { useGrantedScope, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { awaitsReread } from '../awaitsReread';
 import { latestRefusal } from '../latestRefusal';
@@ -28,6 +28,7 @@ const VARIABLES_POLL_MS = 3000;
 
 export function SystemVariablesPage() {
   const { headingRef, focusHeading } = useHeadingFocus();
+  const canChange = useGrantedScope('sse.variables.write');
   const [dialogOpen, setDialogOpen] = useState(false);
   // Defaults to Defined, matching what the server now returns without asking
   // (#2015). 'All' was the default when archiving hid nothing, so the tab and
@@ -148,7 +149,7 @@ export function SystemVariablesPage() {
     <section className="p-6">
       <header className="flex items-center justify-between mb-6">
         <PageHeading ref={headingRef}>System variables</PageHeading>
-        <Button onClick={() => setDialogOpen(true)}>New variable</Button>
+        {canChange && <Button onClick={() => setDialogOpen(true)}>New variable</Button>}
       </header>
 
       <StateFilter options={STATE_FILTERS} value={filter} onChange={setFilter} className="mb-4 flex gap-2" />
@@ -194,7 +195,7 @@ export function SystemVariablesPage() {
               <p className="mt-1 text-sm text-fg-muted">
                 Current: <span className="font-mono">{variable.value ?? '(unset)'}</span>
               </p>
-              {variable.state === 'Defined' && (
+              {canChange && variable.state === 'Defined' && (
                 <div className="mt-3 flex gap-2">
                   <input
                     type="text"
