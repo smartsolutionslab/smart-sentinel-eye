@@ -52,7 +52,6 @@ export function RulesPage() {
 
   const {
     data: rules,
-    isLoading,
     currentData: rulesOfThisFilter,
     isFetching,
     error,
@@ -223,7 +222,7 @@ export function RulesPage() {
           columns={columns}
           rows={rules ?? []}
           getRowKey={(rule) => rule.ruleIdentifier}
-          isLoading={isLoading}
+          isLoading={isFetching && rulesOfThisFilter === undefined}
           caption="Automation rules"
           emptyMessage={
             stateFilter === undefined
