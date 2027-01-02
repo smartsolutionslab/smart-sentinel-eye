@@ -247,6 +247,25 @@ public sealed class ListCamerasByNameIntegrationTests(AspireFixture aspire) : IA
         second.GetProperty("items")[0].GetProperty("name").GetString().ShouldBe("Furnace C");
     }
 
+    /// <summary>The deployed Postgres sorts by character code, which puts every capital before every small letter.</summary>
+    [Theory]
+    [InlineData("asc", "alpha", "halle 1", "Halle 2", "Zufahrt")]
+    [InlineData("desc", "Zufahrt", "Halle 2", "halle 1", "alpha")]
+    public async Task Sorting_by_name_ignores_case(string order, params string[] expected)
+    {
+        using var client = await aspire.CreateAdminClientAsync("camera-catalog");
+        await RegisterAsync(client, "Zufahrt", "rtsp://10.0.5.1/h264");
+        await RegisterAsync(client, "alpha", "rtsp://10.0.5.2/h264");
+        await RegisterAsync(client, "Halle 2", "rtsp://10.0.5.3/h264");
+        await RegisterAsync(client, "halle 1", "rtsp://10.0.5.4/h264");
+
+        var page = await ListAsync(client, $"?sort=name&order={order}");
+
+        page.GetProperty("items").EnumerateArray()
+            .Select(camera => camera.GetProperty("name").GetString())
+            .ShouldBe(expected);
+    }
+
     private static async Task<JsonElement> ListAsync(HttpClient client, string query)
     {
         var response = await client.GetAsync($"/cameras{query}");

@@ -80,7 +80,7 @@ public class ListCamerasProjectionSqlCharacterisationTests(ITestOutputHelper out
             "SELECT c.camera_id, c.version::int, c.fab, c.name, c.rtsp_url, c.registered_at::timestamptz, c.status\n"
             + "FROM cameras AS c\n"
             + "WHERE c.fab = ANY (@fabs) AND c.status <> @Decommissioned\n"
-            + "ORDER BY c.name, c.fab, c.camera_id\n"
+            + "ORDER BY c.name_normalized, c.fab, c.camera_id\n"
             + "LIMIT @p3 OFFSET @p");
     }
 }

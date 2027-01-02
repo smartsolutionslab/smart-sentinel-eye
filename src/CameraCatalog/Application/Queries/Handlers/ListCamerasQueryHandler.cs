@@ -132,11 +132,7 @@ public sealed class ListCamerasQueryHandler(ICameraQuerySource cameras)
         return visible;
     }
 
-    // EF Core's converter exposes Name as a plain string column at query time, so
-    // `OrderBy(c => c.Name)` translates to `ORDER BY name` in Postgres. For the
-    // in-memory tests CameraName.IComparable orders by NormalizedValue, keeping
-    // the unit and integration tests on the same lambda.
-    private static IQueryable<Camera> SortBy(IQueryable<Camera> source, string field, bool descending) =>
+    private IQueryable<Camera> SortBy(IQueryable<Camera> source, string field, bool descending) =>
         (field, descending) switch
         {
             // Fab reads well for a multi-fab listing, but it does not make the
@@ -151,8 +147,7 @@ public sealed class ListCamerasQueryHandler(ICameraQuerySource cameras)
             // the order is total and Skip/Take has a position to resume from.
             // Without it a page boundary inside a tie shows one row twice and
             // the other never.
-            ("name", false) => source.OrderBy(camera => camera.Name).ThenBy(camera => camera.Fab).ThenBy(camera => camera.Id),
-            ("name", true) => source.OrderByDescending(camera => camera.Name).ThenBy(camera => camera.Fab).ThenBy(camera => camera.Id),
+            ("name", _) => cameras.OrderByName(source, descending).ThenBy(camera => camera.Fab).ThenBy(camera => camera.Id),
             // Registration instants tie among live rows too, and no index has
             // ever claimed otherwise.
             ("registeredAt", false) => source.OrderBy(camera => camera.Registration.At).ThenBy(camera => camera.Fab).ThenBy(camera => camera.Id),
