@@ -429,6 +429,8 @@ test.describe('US1 — an operator setting a system variable value keeps their p
 
     const row = page.locator('li').filter({ hasText: name });
     await expect(row).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
+    // The closing dialog hands the focus back to its opener; until then it would take it from Set value.
+    await expect(page.getByRole('button', { name: /new variable/i })).toBeFocused();
     await row.getByPlaceholder('New value').fill('E2E focus value');
 
     const { count, release } = await holdWrites(
