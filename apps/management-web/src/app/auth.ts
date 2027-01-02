@@ -35,7 +35,7 @@ const settings: UserManagerSettings = {
   scope: 'openid',
   // Bounds discovery and the sign-in code exchange, and is the default for the bound on a whole renewal.
   requestTimeoutInSeconds: 10,
-  // AuthGate retries a failed renewal once; the library's own retry would repeat a timeout every five seconds.
+  // AuthGate retries a failed renewal until the token expires; the library's own retry would never stop.
   maxSilentRenewTimeoutRetries: 0,
 };
 

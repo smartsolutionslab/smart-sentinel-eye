@@ -37,6 +37,8 @@ const DEFAULT_EXPIRING_NOTIFICATION_SECONDS = 60;
 
 const RETRY_DELAY_MS = 1000;
 
+const NEXT_RETRY_DELAY_MS = 5000;
+
 const DEFAULT_RETRY_TIMEOUT_SECONDS = 10;
 
 // Only an answer from the token endpoint is a refusal; a request that never completed says nothing about the session.
@@ -57,14 +59,19 @@ function AuthGate() {
   const [retryFailed, setRetryFailed] = useState(false);
   // Counts grants, so a retry can tell that the token it was for has since been replaced.
   const grants = useRef(0);
+  const expiredNow = useRef(false);
 
   // An established stream is never re-authorised and the server accepts an expired token for minutes,
   // so a token that expired after its automatic renewal was refused must take the pages down itself.
   const { events } = auth;
   useEffect(() => {
-    const expired = () => setTokenExpired(true);
+    const expired = () => {
+      expiredNow.current = true;
+      setTokenExpired(true);
+    };
     const loaded = () => {
       grants.current += 1;
+      expiredNow.current = false;
       setTokenExpired(false);
       setRetryFailed(false);
     };
@@ -89,7 +96,7 @@ function AuthGate() {
     }
   }
 
-  // The provider never refused: a network drop gets one bounded retry before the console gives up on the token.
+  // The provider never refused: after a network failure the console keeps trying for as long as its token lasts.
   const signinSilent = useRef(auth.signinSilent);
   const silentTimeout = auth.settings.silentRequestTimeoutInSeconds;
   useEffect(() => {
@@ -98,17 +105,28 @@ function AuthGate() {
   useEffect(() => {
     if (transientError === undefined) return undefined;
     const grantsAtSchedule = grants.current;
-    const timer = setTimeout(() => {
-      if (grants.current !== grantsAtSchedule) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const isOver = () => stopped || grants.current !== grantsAtSchedule;
+    const attempt = () => {
+      if (isOver()) return;
       const retry = signinSilent
         .current({ silentRequestTimeoutInSeconds: silentTimeout })
         .then((user) => user?.access_token)
         .catch(() => undefined);
       void withTimeout(retry, (silentTimeout ?? DEFAULT_RETRY_TIMEOUT_SECONDS) * 1000).then((token) => {
-        if (token === undefined && grants.current === grantsAtSchedule) setRetryFailed(true);
+        if (token !== undefined || isOver()) return;
+        setRetryFailed(true);
+        timer = setTimeout(() => {
+          if (!expiredNow.current) attempt();
+        }, NEXT_RETRY_DELAY_MS);
       });
-    }, RETRY_DELAY_MS);
-    return () => clearTimeout(timer);
+    };
+    timer = setTimeout(attempt, RETRY_DELAY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [transientError, silentTimeout]);
 
   // Register the bearer getter synchronously, before any child query dispatches,

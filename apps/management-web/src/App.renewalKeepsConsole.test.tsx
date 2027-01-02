@@ -597,9 +597,10 @@ describe('A failed renewal keeps the console', () => {
 
         expect(await screen.findByRole('heading', { name: /session expired/i })).toBeInTheDocument();
         await waitFor(() => expect(streamStandIn.unmounted).toBe(1));
+        const requestsWhenItEnded = provider.count();
+        expect(requestsWhenItEnded).toBeGreaterThan(2);
         await wait(60);
-        // The automatic renewal and the console's one retry.
-        expect(provider.count()).toBe(2);
+        expect(provider.count()).toBe(requestsWhenItEnded);
         fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
         expect(signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/cameras' } });
       } finally {
@@ -640,6 +641,24 @@ describe('A failed renewal keeps the console', () => {
       provider.rejectAll();
       await act(async () => undefined);
     }
+  }, 240_000);
+
+  it('A provider that is away for half a minute keeps the console past its first token', async () => {
+    await startManager({ automaticSilentRenew: true, expiresInSeconds: 90, asConfiguredForProduction: true });
+    let firstFailure: number | undefined;
+    answers.token = () => {
+      firstFailure ??= Date.now();
+      return Date.now() - firstFailure < 30_000
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(grantedRenewal());
+    };
+    renderApp();
+    const link = await layoutsLink();
+
+    await wait(120);
+
+    expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
   }, 240_000);
 
   it('A provider that answers again after one stalled renewal keeps the console past its first token', async () => {
