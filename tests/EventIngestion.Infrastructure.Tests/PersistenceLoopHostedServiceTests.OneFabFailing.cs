@@ -28,7 +28,7 @@ public partial class PersistenceLoopHostedServiceTests
             FabScopedTimeout,
             onStarted: async () =>
             {
-                await Task.Delay(100, CancellationToken.None);
+                await ReachedAsync(() => harness.Attempts >= 2);
                 await channel.WriteAsync(
                     FabDelivery(MunichFab, EventIdentifier.New(), healthy), CancellationToken.None);
             });

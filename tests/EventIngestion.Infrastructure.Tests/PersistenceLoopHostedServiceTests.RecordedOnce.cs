@@ -19,10 +19,7 @@ public partial class PersistenceLoopHostedServiceTests
             TimeSpan.FromSeconds(10),
             async () =>
             {
-                while (original.Abandoned == 0)
-                {
-                    await Task.Delay(10, CancellationToken.None);
-                }
+                await ReachedAsync(() => original.Abandoned == 1);
 
                 await channel.WriteAsync(new IngestDelivery(first.Envelope, redelivered), CancellationToken.None);
             });

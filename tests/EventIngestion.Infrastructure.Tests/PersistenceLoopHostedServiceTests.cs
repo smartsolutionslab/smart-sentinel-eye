@@ -164,7 +164,7 @@ public partial class PersistenceLoopHostedServiceTests
             onStarted: async () =>
             {
                 // Arrives while the poisoned delivery is still being retried.
-                await Task.Delay(100, CancellationToken.None);
+                await ReachedAsync(() => harness.Attempts >= 2);
                 await channel.WriteAsync(Delivery("healthy", later, "station-5"), CancellationToken.None);
             });
 
@@ -431,7 +431,7 @@ public partial class PersistenceLoopHostedServiceTests
             {
                 // Waits for "dup" to have landed via the batch path, so the
                 // redelivery below finds it already in the repository.
-                await Task.Delay(200, CancellationToken.None);
+                await ReachedAsync(() => original.Stored == 1);
                 await channel.WriteAsync(Delivery("poison", poison, "station-5"), CancellationToken.None);
                 await channel.WriteAsync(
                     new IngestDelivery(first.Envelope, redelivered), CancellationToken.None);
@@ -476,10 +476,7 @@ public partial class PersistenceLoopHostedServiceTests
             async () =>
             {
                 await channel.WriteAsync(first, CancellationToken.None);
-                while (unreleased.Abandoned == 0)
-                {
-                    await Task.Delay(10, CancellationToken.None);
-                }
+                await ReachedAsync(() => unreleased.Abandoned == 1);
 
                 attemptsBeforeRedelivery = harness.Attempts;
                 await channel.WriteAsync(new IngestDelivery(first.Envelope, redelivered), CancellationToken.None);
@@ -557,6 +554,18 @@ public partial class PersistenceLoopHostedServiceTests
                 OccurredAt.From(Now),
                 Payload.From("{\"marker\":\"" + marker + "\"}")),
             completion);
+
+    /// <summary>Waits until the loop got that far, and fails rather than hang when it never does.</summary>
+    private static async Task ReachedAsync(Func<bool> condition)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (!condition())
+        {
+            System.Diagnostics.Stopwatch.GetElapsedTime(started).ShouldBeLessThan(
+                TimeSpan.FromSeconds(10), "the loop never reached the state this test starts from");
+            await Task.Delay(10, CancellationToken.None);
+        }
+    }
 
     /// <summary>
     /// Runs the real loop over a channel that serves one batch, against a
