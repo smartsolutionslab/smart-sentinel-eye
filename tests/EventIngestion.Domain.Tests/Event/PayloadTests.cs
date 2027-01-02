@@ -64,6 +64,14 @@ public class PayloadTests
     }
 
     [Fact]
+    public void From_element_rejects_text_that_is_not_UTF8()
+    {
+        using var document = JsonDocument.Parse(Encoding.Latin1.GetBytes("{\"name\":\"Tür\"}"));
+
+        Should.Throw<ArgumentException>(() => Payload.From(document.RootElement));
+    }
+
+    [Fact]
     public void From_element_accepts_a_json_null_element()
     {
         using var doc = JsonDocument.Parse("null");

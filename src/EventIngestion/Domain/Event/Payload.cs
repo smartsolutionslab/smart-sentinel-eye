@@ -75,7 +75,17 @@ public sealed record Payload : IValueObject<string>
                 "Payload is missing: the \"payload\" property was not present.",
                 nameof(element));
         }
-        return From(element.GetRawText());
+        string rawJson;
+        try
+        {
+            rawJson = element.GetRawText();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Parsing accepts such bytes; only reading them as text fails.
+            throw new ArgumentException("Payload is not valid UTF-8.", nameof(element), ex);
+        }
+        return From(rawJson);
     }
 
     /// <summary>Parses raw JSON text into a Payload (rejects malformed JSON).</summary>

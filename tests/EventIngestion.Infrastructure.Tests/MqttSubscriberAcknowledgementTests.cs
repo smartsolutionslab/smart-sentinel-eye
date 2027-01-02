@@ -126,6 +126,21 @@ public class MqttSubscriberAcknowledgementTests
     }
 
     [Fact]
+    public async Task A_payload_that_is_not_UTF8_is_dead_lettered_and_acknowledged()
+    {
+        await using var harness = new Harness(_ => Task.CompletedTask);
+        await harness.Subscriber.StartAsync(CancellationToken.None);
+        var connection = await harness.Broker.AcceptAsync(sessionPresent: false).WaitAsync(Deadline);
+        await connection.Subscribed.WaitAsync(Deadline);
+
+        await connection.PublishAsync(7, "fab/hamburg/plc/dev-1", Latin1Event());
+
+        await WaitForAsync(() => connection.Packets(Puback).Count > 0, Deadline);
+        connection.Packets(Puback).Select(packet => packet.Identifier).ShouldBe([(ushort?)7]);
+        harness.Ledger.Attempts.ShouldBe(1, "the delivery is recorded as a dead letter");
+    }
+
+    [Fact]
     public async Task A_delivery_that_arrives_while_stopping_is_left_with_the_broker()
     {
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -190,6 +205,9 @@ public class MqttSubscriberAcknowledgementTests
 
     private static byte[] WellFormedEvent() => Encoding.UTF8.GetBytes(
         $$$"""{"eventId":"{{{Guid.CreateVersion7()}}}","kind":"DoorOpened","occurredAt":"2026-12-01T10:00:00Z","payload":{"a":1}}""");
+
+    private static byte[] Latin1Event() => Encoding.Latin1.GetBytes(
+        $$$"""{"eventId":"{{{Guid.CreateVersion7()}}}","kind":"DoorOpened","occurredAt":"2026-12-01T10:00:00Z","payload":{"name":"Tür"}}""");
 
     private static string Describe(BrokerConnection connection)
     {
