@@ -3,6 +3,7 @@ using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 
@@ -19,9 +20,27 @@ public sealed class SourceModeRepository(
 
         var found = await dbContext.SourceModes
             .Where(sourceMode => sourceMode.Fab == fab && sourceMode.Source == source)
+            .Where(sourceMode => sourceMode.UndeclaredAt == null)
             .FirstOrDefaultAsync(cancellationToken);
 
         return found is null ? Option<SourceMode>.None : Option<SourceMode>.Some(found);
+    }
+
+    public async Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, Source source, CancellationToken cancellationToken)
+    {
+        Ensure.That(fab).IsNotNull();
+        Ensure.That(source).IsNotNull();
+
+        var versions = await dbContext.SourceModes
+            .Where(sourceMode => sourceMode.Fab == fab && sourceMode.Source == source)
+            .Where(sourceMode => sourceMode.UndeclaredAt != null)
+            .Select(sourceMode => sourceMode.Version)
+            .ToListAsync(cancellationToken);
+
+        return versions.Count == 0
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(versions.MaxBy(version => version.Value)!);
     }
 
     public void Add(SourceMode sourceMode)
@@ -30,20 +49,8 @@ public sealed class SourceModeRepository(
         dbContext.SourceModes.Add(sourceMode);
     }
 
-    /// <summary>Spec 317, #2325, FR-013: undeclared means no row.</summary>
-    public void Remove(SourceMode sourceMode)
-    {
-        Ensure.That(sourceMode).IsNotNull();
-        dbContext.SourceModes.Remove(sourceMode);
-    }
-
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
-        // Entries<SourceMode>() over the change tracker, not a list collected
-        // before the removal above: a removed entity is still tracked (state
-        // Deleted) and still carries PendingEvents, so its
-        // SourceModeUndeclaredDomainEvent is dispatched the same way a
-        // Declare's or Change's is.
         var tracked = dbContext.ChangeTracker
             .Entries<SourceMode>()
             .Where(entry => entry.Entity.PendingEvents.Count > 0)

@@ -6,5 +6,6 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
 
 public sealed class SourceModeQuerySource(EventIngestionDbContext dbContext) : ISourceModeQuerySource
 {
-    public IQueryable<SourceMode> SourceModes => dbContext.SourceModes.AsNoTracking();
+    public IQueryable<SourceMode> SourceModes =>
+        dbContext.SourceModes.AsNoTracking().Where(sourceMode => sourceMode.UndeclaredAt == null);
 }

@@ -18,7 +18,7 @@ public sealed class EventTypeAdmissionSource(EventIngestionDbContext dbContext) 
     {
         var declared = await dbContext.SourceModes
             .AsNoTracking()
-            .Where(sourceMode => fabs.Contains(sourceMode.Fab))
+            .Where(sourceMode => fabs.Contains(sourceMode.Fab) && sourceMode.UndeclaredAt == null)
             .Select(sourceMode => new { sourceMode.Fab, sourceMode.Source, sourceMode.Mode })
             .ToListAsync(cancellationToken);
 

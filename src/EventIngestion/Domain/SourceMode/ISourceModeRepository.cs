@@ -1,5 +1,6 @@
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 
 namespace SmartSentinelEye.EventIngestion.Domain.SourceMode;
 
@@ -11,16 +12,14 @@ namespace SmartSentinelEye.EventIngestion.Domain.SourceMode;
 /// </summary>
 public interface ISourceModeRepository
 {
+    /// <summary>The pair's live declaration; an undeclared one is not found.</summary>
     Task<Option<SourceMode>> GetAsync(FabIdentifier fab, Source source, CancellationToken cancellationToken);
 
-    void Add(SourceMode sourceMode);
+    /// <summary>The highest version any undeclared declaration of this pair reached, for the one that comes next.</summary>
+    Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, Source source, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Deletes the row (spec 317, #2325, FR-013). Undeclared means no row
-    /// (spec 269 FR-003), so unlike every other aggregate in this solution
-    /// there is no soft-delete state to flip.
-    /// </summary>
-    void Remove(SourceMode sourceMode);
+    void Add(SourceMode sourceMode);
 
     Task SaveAsync(CancellationToken cancellationToken);
 }

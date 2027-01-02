@@ -217,6 +217,10 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("source");
 
+                    b.Property<DateTimeOffset?>("UndeclaredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undeclared_at");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -226,7 +230,8 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Fab", "Source")
                         .IsUnique()
-                        .HasDatabaseName("ux_source_modes_fab_source");
+                        .HasDatabaseName("ux_source_modes_fab_source")
+                        .HasFilter("undeclared_at IS NULL");
 
                     b.ToTable("source_modes", (string)null);
                 });

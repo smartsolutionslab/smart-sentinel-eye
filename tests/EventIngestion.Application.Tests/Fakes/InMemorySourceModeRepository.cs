@@ -1,6 +1,7 @@
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Domain.SourceMode;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Shared.Kernel.Primitives;
 using SmartSentinelEye.Shared.Kernel.Tests;
 
 namespace SmartSentinelEye.EventIngestion.Application.Tests.Fakes;
@@ -16,7 +17,7 @@ public sealed class InMemorySourceModeRepository : ISourceModeRepository
     private readonly List<SourceMode> sourceModes = [];
     private readonly HashSet<Guid> persisted = [];
 
-    public IReadOnlyList<SourceMode> SourceModes => sourceModes;
+    public IReadOnlyList<SourceMode> SourceModes => [.. sourceModes.Where(sourceMode => sourceMode.UndeclaredAt is null)];
 
     /// <summary>
     /// Places a mode that already exists in the database, at
@@ -36,7 +37,7 @@ public sealed class InMemorySourceModeRepository : ISourceModeRepository
 
     public Task<Option<SourceMode>> GetAsync(FabIdentifier fab, Source source, CancellationToken cancellationToken)
     {
-        var found = sourceModes.SingleOrDefault(
+        var found = SourceModes.SingleOrDefault(
             sourceMode => sourceMode.Fab == fab && sourceMode.Source == source);
 
         return Task.FromResult(found is null
@@ -44,18 +45,23 @@ public sealed class InMemorySourceModeRepository : ISourceModeRepository
             : Option<SourceMode>.Some(found));
     }
 
+    public Task<Option<AggregateVersion>> FindReleasedVersionAsync(
+        FabIdentifier fab, Source source, CancellationToken cancellationToken)
+    {
+        var released = sourceModes
+            .Where(sourceMode => sourceMode.Fab == fab && sourceMode.Source == source)
+            .Where(sourceMode => sourceMode.UndeclaredAt is not null)
+            .MaxBy(sourceMode => sourceMode.Version.Value);
+
+        return Task.FromResult(released is null
+            ? Option<AggregateVersion>.None
+            : Option<AggregateVersion>.Some(released.Version));
+    }
+
     public void Add(SourceMode sourceMode)
     {
         Ensure.That(sourceMode).IsNotNull();
         sourceModes.Add(sourceMode);
-    }
-
-    /// <summary>T016 (spec 317, #2325) — FR-013: undeclared means no row (spec 269 FR-003).</summary>
-    public void Remove(SourceMode sourceMode)
-    {
-        Ensure.That(sourceMode).IsNotNull();
-        sourceModes.Remove(sourceMode);
-        persisted.Remove(sourceMode.Id.Value);
     }
 
     public int SaveCallCount { get; private set; }
