@@ -61,6 +61,16 @@ test.describe('rules — fab scoping', () => {
       await expect(fabs.nth(index)).toHaveText('munich');
     }
   });
+
+  test('the page keeps the margin its neighbours keep', async ({ page }) => {
+    await openRules(page);
+    const rules = await page.getByRole('heading', { name: 'Rules', exact: true }).boundingBox();
+
+    await openSection(page, 'Overlays');
+    const overlays = await page.getByRole('heading', { name: 'Overlays', exact: true }).boundingBox();
+
+    expect({ x: rules?.x, y: rules?.y }).toEqual({ x: overlays?.x, y: overlays?.y });
+  });
 });
 
 async function openRules(page: Page) {
