@@ -22,7 +22,8 @@
   "roles": {
     "realm": [
       { "name": "user", "description": "Standard user role" },
-      { "name": "admin", "description": "Administrator role" }
+      { "name": "admin", "description": "Administrator role" },
+      { "name": "operator", "description": "Decides what the walls show" }
     ]
   },
   "defaultRoles": ["user"],
@@ -874,7 +875,7 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/munich"]
     },
     {
@@ -900,7 +901,7 @@
       "credentials": [
         { "type": "password", "value": "Hazel-Compass-Thistle-36", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/munich"]
     },
     {
@@ -913,7 +914,7 @@
       "credentials": [
         { "type": "password", "value": "Indigo-Falcon-Pebble-90", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/dresden"]
     },
     {
@@ -926,7 +927,7 @@
       "credentials": [
         { "type": "password", "value": "Juniper-Anchor-Mosaic-15", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/munich", "/fabs/dresden"]
     },
     {
@@ -939,7 +940,7 @@
       "credentials": [
         { "type": "password", "value": "Marble-Cinder-Lagoon-43", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
       "groups": ["/fabs/berlin"]
     },
     {
@@ -952,7 +953,59 @@
       "credentials": [
         { "type": "password", "value": "Amber-Trellis-Nimbus-68", "temporary": false }
       ],
-      "realmRoles": ["user"],
+      "realmRoles": ["user", "operator"],
+      "groups": ["/fabs/hamburg"]
+    },
+    {
+      "username": "admin@dresden.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@dresden.test",
+      "firstName": "Dresden",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Cedar-Mirage-Falls-52", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
+      "groups": ["/fabs/dresden"]
+    },
+    {
+      "username": "admin-multi@smart-sentinel-eye.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin-multi@smart-sentinel-eye.test",
+      "firstName": "Multi-fab",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Slate-Orchard-Flint-79", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
+      "groups": ["/fabs/munich", "/fabs/dresden"]
+    },
+    {
+      "username": "admin@berlin.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@berlin.test",
+      "firstName": "Berlin",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Onyx-Prairie-Comet-87", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
+      "groups": ["/fabs/berlin"]
+    },
+    {
+      "username": "admin@hamburg.test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@hamburg.test",
+      "firstName": "Hamburg",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "Birch-Voyage-Opal-34", "temporary": false }
+      ],
+      "realmRoles": ["user", "admin"],
       "groups": ["/fabs/hamburg"]
     },
     {
@@ -985,12 +1038,14 @@
       "username": "service-account-integration-test-admin",
       "enabled": true,
       "serviceAccountClientId": "integration-test-admin",
+      "realmRoles": ["admin"],
       "groups": ["/fabs/munich"]
     },
     {
       "username": "service-account-scenario-simulator",
       "enabled": true,
       "serviceAccountClientId": "scenario-simulator",
+      "realmRoles": ["admin"],
       "groups": ["/fabs/munich", "/fabs/dresden", "/fabs/berlin", "/fabs/hamburg"]
     },
     {

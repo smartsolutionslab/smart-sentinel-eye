@@ -56,7 +56,7 @@
     parent group, a composite or the default role, as `RealmGrantGraph` follows them. A realm with `operator` on a fab
     group, as a composite of `user` and as a default role is reported each time, because a wall account would get it.
   - `KioskInheritedPrivilegeIntegrationTests`: `operator` holds `operator` and `user`.
-- [ ] **T019 (feat)** The realm file: role `operator`, its assignments, `admin` for the two service accounts, and the
+- [x] **T019 (feat)** The realm file: role `operator`, its assignments, `admin` for the two service accounts, and the
   admins `admin@dresden.test`, `admin@berlin.test`, `admin@hamburg.test` and `admin-multi@smart-sentinel-eye.test`
   (Munich and Dresden). `SeededCredentials.cs`.
 - [ ] **T020 (refactor, green before and after)** FR-014: the 13 files of `CameraCatalog/` do an admin's work as an
