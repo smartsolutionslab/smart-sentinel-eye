@@ -350,7 +350,7 @@ describe('useWhepSession reconnect ladder', () => {
     const hook = start();
     await flush();
 
-    expect(hook.state).toEqual(['reconnecting', 'WHEP POST failed: Error: boom']);
+    expect(hook.state).toEqual(['reconnecting', 'No connection to the stream server. Reconnecting…']);
     await advance(1_000);
     expect(hook.state).toEqual(['connecting', null]);
   });
@@ -365,7 +365,7 @@ describe('useWhepSession reconnect ladder', () => {
     expect(hook.state).toEqual(['connecting', null]);
     await advance(1);
 
-    expect(hook.state).toEqual(['reconnecting', 'The stream server did not answer within 10 seconds.']);
+    expect(hook.state).toEqual(['reconnecting', 'No connection to the stream server. Reconnecting…']);
   });
 });
 

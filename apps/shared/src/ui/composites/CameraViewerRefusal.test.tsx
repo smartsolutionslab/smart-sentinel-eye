@@ -344,6 +344,27 @@ describe('CameraViewer WHEP refusal (spec 233, issue #2355)', () => {
       expect(resilienceLines('whep-refused')).toHaveLength(0);
     });
 
+    it.each([
+      [
+        404,
+        '{"status":"error","error":"no stream is available"}',
+        'The camera is not sending a picture. Reconnecting…',
+      ],
+      [500, '{"status":"error"}', 'The picture could not be started. Reconnecting…'],
+      [403, 'stream unavailable', 'The picture could not be started. Reconnecting…'],
+    ])('Says what a %i means and logs the answer instead of showing it', async (status, body, hint) => {
+      fetchMock.mockResolvedValue(errorResponse(status, body));
+      setHealth('cam-42', 'Healthy');
+      renderViewer();
+      await flushMicrotasks();
+
+      expect(screen.getByText(hint)).toBeVisible();
+      expect(screen.queryByText(body, { exact: false })).not.toBeInTheDocument();
+      expect(resilienceLines('whep-failed')).toEqual([
+        ['[resilience]', expect.objectContaining({ cameraIdentifier: 'cam-42', error: expect.stringContaining(body) })],
+      ]);
+    });
+
     it('Stays on Reconnecting… when the WHEP fetch rejects and logs no whep-refused line', async () => {
       fetchMock.mockRejectedValue(new Error('network down'));
       setHealth('cam-42', 'Healthy');
