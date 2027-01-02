@@ -1,6 +1,7 @@
 import { listOverlaysMock, chain, response, renderPage } from '../../test/overlaysPageHarness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Overlay } from '@smart-sentinel-eye/shared/api/overlays.api';
 import { session } from '../../test/consoleSession';
 import { allScopesExcept } from '../../test/scopes';
@@ -45,5 +46,19 @@ describe('Overlay actions follow the scopes of the session', () => {
     renderPage();
 
     for (const name of ACTIONS) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('leaves focus on the heading when a question closes after its button went with the scope', async () => {
+    const user = userEvent.setup();
+    session.scope = 'sse.overlays.read sse.overlays.write';
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+
+    act(() => {
+      session.scope = allScopesExcept('sse.overlays.write');
+    });
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });

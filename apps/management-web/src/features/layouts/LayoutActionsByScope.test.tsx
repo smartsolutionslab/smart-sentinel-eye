@@ -1,6 +1,7 @@
 import { listLayoutsMock, chain, response, renderPage } from '../../test/layoutsPageHarness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Layout } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { session } from '../../test/consoleSession';
 import { allScopesExcept } from '../../test/scopes';
@@ -55,5 +56,20 @@ describe('Layout actions follow the scopes of the session', () => {
     for (const name of ['New layout', ...ROW_ACTIONS]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
+  });
+
+  it('leaves focus on the heading when a question closes after its button went with the scope', async () => {
+    const user = userEvent.setup();
+    session.scope = 'sse.layouts.read sse.layouts.write';
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /^More actions for/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Discard draft' }));
+
+    act(() => {
+      session.scope = allScopesExcept('sse.layouts.write');
+    });
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });

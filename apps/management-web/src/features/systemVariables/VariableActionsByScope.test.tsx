@@ -1,7 +1,8 @@
 import { session } from '../../test/consoleSession';
 import { allScopesExcept } from '../../test/scopes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
 
@@ -67,5 +68,38 @@ describe('System variable actions follow the scopes of the session', () => {
     for (const name of ['New variable', 'Set value', 'Archive']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
+  });
+
+  it.each(['New variable', 'Archive'])(
+    'leaves focus on the heading when %s closes after its button went with the scope',
+    async (name) => {
+      const user = userEvent.setup();
+      session.scope = 'sse.variables.read sse.variables.write';
+      renderPage();
+      await user.click(screen.getByRole('button', { name }));
+
+      act(() => {
+        session.scope = allScopesExcept('sse.variables.write');
+      });
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    },
+  );
+
+  it('keeps a value being typed when a renewal takes the scope away, so that the refusal is seen', async () => {
+    const user = userEvent.setup();
+    session.scope = 'sse.variables.read sse.variables.write';
+    renderPage();
+    await user.type(screen.getByRole('textbox'), '91');
+
+    act(() => {
+      session.scope = allScopesExcept('sse.variables.write');
+    });
+
+    expect(screen.getByRole('textbox')).toHaveValue('91');
+    expect(screen.getByRole('textbox')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Set value' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
   });
 });

@@ -110,4 +110,20 @@ describe('Camera actions follow the scopes of the session', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(button('Retire camera')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['/cameras', 'Register camera'],
+    [`/cameras/${camera.cameraIdentifier}`, 'Retire camera'],
+  ])('on %s leaves focus on the heading when "%s" closes after its button went with the scope', async (path, name) => {
+    const user = userEvent.setup();
+    session.scope = CHANGES;
+    const { rerender } = render(pages(path));
+    await user.click(screen.getByRole('button', { name }));
+
+    session.scope = READS;
+    rerender(pages(path));
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
 });

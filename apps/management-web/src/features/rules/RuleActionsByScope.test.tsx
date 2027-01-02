@@ -1,7 +1,8 @@
 import { session } from '../../test/consoleSession';
 import { allScopesExcept } from '../../test/scopes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { store } from '../../app/store';
 
@@ -95,4 +96,21 @@ describe('Rule actions follow the scopes of the session', () => {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
   });
+
+  it.each(['New rule', 'Archive'])(
+    'leaves focus on the heading when %s closes after its button went with the scope',
+    async (name) => {
+      const user = userEvent.setup();
+      session.scope = 'sse.rules.read sse.rules.write';
+      renderPage();
+      await user.click(screen.getByRole('button', { name }));
+
+      act(() => {
+        session.scope = allScopesExcept('sse.rules.write');
+      });
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    },
+  );
 });

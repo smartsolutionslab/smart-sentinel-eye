@@ -1,7 +1,8 @@
 import { session } from '../../test/consoleSession';
 import { allScopesExcept } from '../../test/scopes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { store } from '../../app/store';
@@ -94,5 +95,19 @@ describe('Wall actions follow the scopes of the session', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Show' })).toHaveLength(2);
     expect(screen.getByText(/until you switch/i)).toBeInTheDocument();
+  });
+
+  it('leaves focus on the heading when the form closes after its button went with the scope', async () => {
+    const user = userEvent.setup();
+    session.scope = 'sse.layouts.read sse.layouts.write';
+    renderAt('/walls');
+    await user.click(screen.getByRole('button', { name: 'New wall' }));
+
+    act(() => {
+      session.scope = allScopesExcept('sse.layouts.write');
+    });
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });
