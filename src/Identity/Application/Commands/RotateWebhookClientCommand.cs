@@ -106,7 +106,7 @@ public abstract record RotateWebhookClientError(string Code, string Message, Htt
         : RotateWebhookClientError(
             "WEBHOOK_INTEGRATION_REVOKED",
             $"Webhook integration '{IntegrationName}' has been revoked and cannot be rotated. "
-            + "Register a new integration under a different name.",
+            + "Register the integration again to get a new credential.",
             HttpStatusCode.Conflict);
 
     /// <summary>
