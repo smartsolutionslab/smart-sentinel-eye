@@ -102,6 +102,25 @@ describe('AuditPage - usernames', () => {
     expect(screen.queryByText(/could not/i)).not.toBeInTheDocument();
   });
 
+  it('Asks for the names again with the next search after they could not be loaded', async () => {
+    const user = userEvent.setup();
+    cleanup();
+    resetApiCaches(store.dispatch);
+    answerNames = () => problemResponse(502);
+    render(
+      <Provider store={store}>
+        <AuditPage />
+      </Provider>,
+    );
+    await screen.findByText(ANNA);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled());
+    answerNames = () => jsonResponse(PEOPLE);
+
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(await screen.findByText('anna@munich.test')).toBeInTheDocument();
+  });
+
   it('Finds what somebody did by their username', async () => {
     const user = userEvent.setup();
     await screen.findByText('RulePublishedV1');
