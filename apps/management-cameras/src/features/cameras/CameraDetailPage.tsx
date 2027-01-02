@@ -1,7 +1,12 @@
 import { camerasApi, useGetCameraQuery } from '@smart-sentinel-eye/shared/api/cameras.api';
 import { Badge } from '@smart-sentinel-eye/shared/ui/composites/Badge';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
-import { useAssignedFabs, useLatestAccessToken, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
+import {
+  useAssignedFabs,
+  useGrantedScope,
+  useLatestAccessToken,
+  useRevocationFallback,
+} from '@smart-sentinel-eye/shared/hooks';
 import { type ComponentRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SerializedError } from '@reduxjs/toolkit';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
@@ -26,6 +31,7 @@ export function CameraDetailPage() {
   const { cameraIdentifier = '' } = useParams();
   const auth = useAuth();
   const fabs = useAssignedFabs();
+  const canChange = useGrantedScope('sse.cameras.write');
   // `CameraViewer` puts this into the dependency array of its decode sampler, so
   // the identity matters here (issue 1889); the hook says why. `useWhepSession`
   // guards its own use of the prop behind a ref, so the peer connection survives
@@ -160,7 +166,7 @@ export function CameraDetailPage() {
         <div className="flex items-center gap-4">
           {/* Absent for a retired camera, not present-and-failing: the refusal has to be visible before the attempt.
               The destructive control stays last; a fourth one wants a menu rather than a fourth button. */}
-          {retired ? null : (
+          {retired || !canChange ? null : (
             <>
               <Button variant="secondary" onClick={() => setDialog('rename')}>
                 Rename
