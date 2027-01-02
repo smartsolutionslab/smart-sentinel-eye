@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
+
+const ANNOUNCE_DELAY_MS = 100;
 
 /**
  * What a wall shows while its identity service is away (spec 051 US1).
@@ -12,15 +15,20 @@ import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
  * </p>
  */
 export function ReconnectingScreen({ attempt, onRetryNow }: { attempt: number; onRetryNow: () => void }) {
+  // A live region that appears together with its text is not reliably read out, so the text follows.
+  const [announced, setAnnounced] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setAnnounced(true), ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <main
       className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-base text-fg-primary"
-      // The whole screen changes at once and a person may be walking up to it
-      // mid-outage, so the state is announced rather than silently repainted.
-      role="status"
-      aria-live="polite"
       data-testid="identity-reconnecting"
     >
+      <p role="status" className="sr-only">
+        {announced ? 'Reconnecting. No action is needed.' : ''}
+      </p>
       <h1 className="text-3xl font-semibold">Reconnecting</h1>
       <p className="text-fg-muted">
         The sign-in service cannot be reached. This screen is retrying and will come back on its own.
