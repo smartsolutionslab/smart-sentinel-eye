@@ -68,7 +68,7 @@ export const createRuleSchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['variableName'],
-            message: 'Variable name is required for SetVariableValue',
+            message: 'Variable name is required',
           });
         } else if (!VARIABLE_NAME.test(value.variableName)) {
           ctx.addIssue({
@@ -82,7 +82,7 @@ export const createRuleSchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['valueExpression'],
-            message: 'Value expression is required for SetVariableValue',
+            message: 'Value expression is required',
           });
         }
         break;
@@ -92,14 +92,14 @@ export const createRuleSchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['overlayIdentifier'],
-            message: 'Overlay is required for HighlightOverlay',
+            message: 'Overlay is required',
           });
         }
         if (value.durationMs === undefined) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['durationMs'],
-            message: 'Duration is required for HighlightOverlay',
+            message: 'Duration is required',
           });
         }
         break;
@@ -109,14 +109,14 @@ export const createRuleSchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['wallIdentifier'],
-            message: 'Wall is required for SwitchWallScene',
+            message: 'Wall is required',
           });
         }
         if (!value.sceneTarget) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['sceneTarget'],
-            message: 'Target is required for SwitchWallScene',
+            message: 'Target is required',
           });
         }
         if (value.sceneTarget === 'Layout' && !value.targetLayoutIdentifier) {
