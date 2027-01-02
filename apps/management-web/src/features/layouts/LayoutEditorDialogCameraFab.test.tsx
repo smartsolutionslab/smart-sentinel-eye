@@ -7,6 +7,7 @@ import type { LayoutEditTarget } from './LayoutEditorDialog';
 
 const groups = vi.hoisted(() => ({ current: [] as string[] }));
 const cameraQueryArgs = vi.hoisted(() => [] as unknown[]);
+const editState = vi.hoisted(() => ({ current: {} as { error?: unknown; originalArgs?: unknown } }));
 
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({ user: { profile: { groups: groups.current } } }),
@@ -29,7 +30,7 @@ vi.mock('@smart-sentinel-eye/shared/api/layouts.api', async (importOriginal) => 
   return {
     ...actual,
     useCreateLayoutDraftMutation: () => [vi.fn(), { isLoading: false, reset: vi.fn() }],
-    useEditDraftRevisionMutation: () => [vi.fn(), { isLoading: false, reset: vi.fn() }],
+    useEditDraftRevisionMutation: () => [vi.fn(), { isLoading: false, reset: vi.fn(), ...editState.current }],
     useGetLayoutQuery: () => ({
       data: chain,
       currentData: chain,
@@ -89,6 +90,7 @@ describe('LayoutEditorDialog cameras of the layout fab', () => {
   beforeEach(() => {
     groups.current = ['/fabs/munich', '/fabs/dresden'];
     cameraQueryArgs.length = 0;
+    editState.current = {};
   });
 
   it('A new layout is offered only the cameras of the chosen fab', async () => {
@@ -145,5 +147,28 @@ describe('LayoutEditorDialog cameras of the layout fab', () => {
 
     expect(cameraQueryArgs.at(-1)).toMatchObject({ fabId: 'dresden' });
     expect(offeredCameras()).toEqual([DRESDEN_CAMERA]);
+  });
+
+  it('A save refused for a retired camera names its tile', () => {
+    const retired = '33333333-3333-3333-3333-333333333333';
+    editState.current = {
+      error: {
+        status: 400,
+        data: {
+          title: 'LAYOUT_TILE_CAMERA_OUTSIDE_FAB',
+          detail: `These cameras are not available in fab 'dresden': ${retired}.`,
+        },
+      },
+      originalArgs: { tiles: [{ row: 0, col: 0, cameraIdentifier: retired }] },
+    };
+    renderDialog({
+      layoutIdentifier: LAYOUT,
+      revisionNumber: 2,
+      name: 'Rolling Mill',
+      grid: { rows: 1, cols: 1 },
+      tiles: [],
+    });
+
+    expect(screen.getByText(/camera on tile 1,1 is retired/)).toBeInTheDocument();
   });
 });

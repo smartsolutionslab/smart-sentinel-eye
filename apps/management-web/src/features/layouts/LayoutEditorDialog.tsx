@@ -2,12 +2,7 @@ import { useRef, type ComponentRef } from 'react';
 import { useFabChoice, useLatestAccessToken, useRereadOnOpen } from '@smart-sentinel-eye/shared/hooks';
 import { useCreateLayoutDraftMutation, useEditDraftRevisionMutation } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useListOverlaysQuery } from '@smart-sentinel-eye/shared/api/overlays.api';
-import {
-  CONFLICT_FALLBACK,
-  isStaleConflict,
-  problemCode,
-  problemDetail,
-} from '@smart-sentinel-eye/shared/api/problemDetail';
+import { CONFLICT_FALLBACK, isStaleConflict, problemCode } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
 import { Input } from '@smart-sentinel-eye/shared/ui/primitives/Input';
@@ -23,6 +18,7 @@ import { isSameTiling, resetCameraDependents } from './gridDesignerModel';
 import { TileView } from './tileView/TileView';
 import { useCanEditOverlays } from './tileView/useCanEditOverlays';
 import { CameraFilterField } from './layoutEditor/CameraFilterField';
+import { describeSaveRefusal } from './layoutEditor/describeSaveRefusal';
 import type { LayoutEditTarget } from './layoutEditor/layoutEditTarget';
 import { useDraftSeed } from './layoutEditor/useDraftSeed';
 import { useLayoutChain } from './layoutEditor/useLayoutChain';
@@ -66,7 +62,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
     readFailed: chainFailed,
     isSame: isSameTiling,
   });
-  const { isLoading, error } = isEdit ? editState : createState;
+  const { isLoading, error, originalArgs } = isEdit ? editState : createState;
   const notDraftNoticeRef = useRef<ComponentRef<'p'>>(null);
   const awaitingSeed = isEdit && seed === undefined;
 
@@ -115,7 +111,7 @@ export function LayoutEditorDialog({ open, onOpenChange, editTarget, focusFallba
   let fallback = 'Could not save the layout. Try again.';
   if (staleConflict) fallback = CONFLICT_FALLBACK;
   else if (notDraftRefusal) fallback = 'This revision is no longer a draft. Reload to see its current state.';
-  const backendError = problemDetail(error, fallback);
+  const backendError = describeSaveRefusal(error, fallback, originalArgs?.tiles);
 
   const { saveRef, saveBlocked, handleFormSubmit } = useSaveGate({
     isLoading,
