@@ -14,7 +14,7 @@ public class WarningRepeatGateTests
         "2026-10-18T09:00:00Z",
         System.Globalization.CultureInfo.InvariantCulture);
 
-    private readonly ManualTimeProvider time = new(Start);
+    private readonly SteppableTimeProvider time = new(Start);
 
     [Fact]
     public void The_first_outcome_warns()

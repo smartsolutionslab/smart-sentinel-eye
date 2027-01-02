@@ -14,7 +14,7 @@ public class MediaMtxRtspGatewayWarningRepeatIntervalTests
     [Fact]
     public async Task The_unreadable_page_count_warning_repeats_after_ten_minutes()
     {
-        ManualTimeProvider time = new(DateTimeOffset.Parse("2026-10-18T09:00:00Z", CultureInfo.InvariantCulture));
+        SteppableTimeProvider time = new(DateTimeOffset.Parse("2026-10-18T09:00:00Z", CultureInfo.InvariantCulture));
         MediaMtxRtspGateway gateway = new(
             new HttpClient(new FixedBodyHandler()) { BaseAddress = new Uri("http://mediamtx.test") },
             logger,

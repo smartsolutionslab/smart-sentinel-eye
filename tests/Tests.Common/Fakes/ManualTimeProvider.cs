@@ -1,17 +1,16 @@
-namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
+namespace SmartSentinelEye.Tests.Common.Fakes;
 
 /// <summary>
-/// A hand-written virtual clock; copied rather than shared because test projects do not reference each other.
+/// A clock a test drives, timers included. Code that waits on a <see cref="TimeProvider"/> can then be tested
+/// without waiting: see that it has registered its timer, then move the time.
 /// </summary>
-internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
+public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
 {
     private readonly Lock gate = new();
     private readonly List<ScheduledTimer> timers = [];
     private DateTimeOffset now = start;
 
-    // Completed and replaced on every CreateTimer call, so a waiter blocked on
-    // its .Task wakes as soon as one more timer registers — event-driven, not
-    // polled. See WaitForPendingTimersAsync.
+    // Replaced on every CreateTimer call, so a waiter wakes as soon as one more timer is registered.
     private TaskCompletionSource timerRegistered = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public override DateTimeOffset GetUtcNow()
@@ -52,15 +51,8 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     }
 
     /// <summary>
-    /// Waits until at least <paramref name="count"/> timers are simultaneously
-    /// pending, or <paramref name="timeout"/> (real wall-clock time — this
-    /// provider's own virtual clock never advances on its own) elapses.
-    ///
-    /// <para>
-    /// The deterministic alternative to sleeping a fixed real-time interval
-    /// and hoping the hosted service's <c>StartAsync</c> has reached its
-    /// bound's <see cref="CreateTimer"/> call by then.
-    /// </para>
+    /// Waits until that many timers are pending at once. <c>false</c> when <paramref name="timeout"/>, in real
+    /// time, runs out first.
     /// </summary>
     public async Task<bool> WaitForPendingTimersAsync(int count, TimeSpan timeout)
     {
@@ -91,13 +83,8 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     }
 
     /// <summary>
-    /// Moves the clock forward by <paramref name="delta"/> and fires every
-    /// timer now due, earliest first — repeatedly, so a jump of more than one
-    /// <c>period</c> fires a recurring timer more than once, the same as a
-    /// real clock running that long would. Firing runs the callback
-    /// synchronously on the calling (test) thread. A one-shot timer
-    /// (<c>period</c> is <see cref="Timeout.InfiniteTimeSpan"/>) is marked
-    /// fired and never fires again; a recurring timer re-arms itself instead.
+    /// Moves the clock forward and fires every timer now due, earliest first, on the calling thread. A recurring
+    /// timer fires once per period that has passed.
     /// </summary>
     public void Advance(TimeSpan delta)
     {

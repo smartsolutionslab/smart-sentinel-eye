@@ -50,7 +50,7 @@ public class MediaMtxRtspGatewayItemsUnreadableWarningTests
     [Fact]
     public async Task The_source_repair_warning_repeats_at_most_every_ten_minutes()
     {
-        ManualTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
+        SteppableTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
         var gateway = Gateway(new PagesHandler(_ => "{\"pageCount\":5}"), new MediaMtxConfiguredSourcesReadWarnings(time));
 
         await gateway.ListConfiguredPathSourcesAsync(CancellationToken.None);
@@ -66,7 +66,7 @@ public class MediaMtxRtspGatewayItemsUnreadableWarningTests
     [Fact]
     public async Task A_complete_read_rearms_the_warning()
     {
-        ManualTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
+        SteppableTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
         var body = "{\"pageCount\":5}";
         var gateway = Gateway(new PagesHandler(_ => body), new MediaMtxConfiguredSourcesReadWarnings(time));
 
@@ -85,7 +85,7 @@ public class MediaMtxRtspGatewayItemsUnreadableWarningTests
     [Fact]
     public async Task Changing_from_the_page_cap_to_unreadable_items_warns_at_once()
     {
-        ManualTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
+        SteppableTimeProvider time = new(DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture));
         var body = Page(int.MaxValue, Item(PathName));
         var gateway = Gateway(new PagesHandler(_ => body), new MediaMtxConfiguredSourcesReadWarnings(time));
 

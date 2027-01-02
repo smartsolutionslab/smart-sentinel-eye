@@ -4,7 +4,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.EventIngestion.Infrastructure.Ingress;
-using SmartSentinelEye.EventIngestion.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 
