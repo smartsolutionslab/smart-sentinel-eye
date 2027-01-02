@@ -26,7 +26,7 @@ function rule(name: string, fab = 'munich', state = 'Active') {
 const rules = vi.hoisted(() => ({ current: [] as unknown[] }));
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.rules.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/walls.api', async (importOriginal) => ({

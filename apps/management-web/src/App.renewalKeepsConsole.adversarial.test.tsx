@@ -1,4 +1,5 @@
-import { ALL_21_SCOPES } from './test/appShellHarness';
+import './test/appShellHarness';
+import { ALL_21_SCOPES } from './test/scopes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { virtualTimePerTest } from '@smart-sentinel-eye/shared/test/virtualTime';
 import { useEffect } from 'react';

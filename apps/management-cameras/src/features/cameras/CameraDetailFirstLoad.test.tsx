@@ -24,7 +24,7 @@ vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => 
 });
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: 'token' } }),
+  useAuth: () => ({ user: { access_token: 'token', scope: 'sse.cameras.write' } }),
 }));
 
 const { CameraDetailPage } = await import('./CameraDetailPage');

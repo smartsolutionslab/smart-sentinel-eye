@@ -50,7 +50,7 @@ vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => 
 });
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: 'operator-access-token' } }),
+  useAuth: () => ({ user: { access_token: 'operator-access-token', scope: 'sse.cameras.write' } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/ui/composites/CameraViewer', () => ({

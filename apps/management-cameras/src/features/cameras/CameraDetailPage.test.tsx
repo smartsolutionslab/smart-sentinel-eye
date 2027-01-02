@@ -55,7 +55,7 @@ const RENEWED_TOKEN = 'operator-access-token-after-silent-renew';
 const currentToken = { value: ACCESS_TOKEN };
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: currentToken.value } }),
+  useAuth: () => ({ user: { access_token: currentToken.value, scope: 'sse.cameras.write' } }),
 }));
 
 // Every render of the viewer, in order, with the props it was handed. An array

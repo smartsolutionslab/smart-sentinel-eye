@@ -16,7 +16,7 @@ const publishMock = vi.hoisted(() => vi.fn());
 const archiveMock = vi.hoisted(() => vi.fn());
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.rules.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/walls.api', async (importOriginal) => {

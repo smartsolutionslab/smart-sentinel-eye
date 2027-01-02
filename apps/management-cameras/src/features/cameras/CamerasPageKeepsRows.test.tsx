@@ -10,7 +10,7 @@ import { createApiStore } from '@smart-sentinel-eye/shared/store';
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.cameras.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 const { camerasApi } = await import('@smart-sentinel-eye/shared/api/cameras.api');

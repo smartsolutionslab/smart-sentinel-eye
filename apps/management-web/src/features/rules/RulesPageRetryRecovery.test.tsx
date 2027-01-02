@@ -10,7 +10,7 @@ vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 
 // RulesPage renders RuleDialog, which reads the operator's fabs from the OIDC claims.
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.rules.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 const { store, resetApiCaches } = await import('../../app/store');

@@ -17,7 +17,7 @@ vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 // via useAssignedFabs -> useAuth, the same stub SystemVariablesPage.test.tsx
 // uses.
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.variables.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 const { systemVariablesApi } = await import('@smart-sentinel-eye/shared/api/systemVariables.api');

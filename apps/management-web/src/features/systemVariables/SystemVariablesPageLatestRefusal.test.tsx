@@ -18,7 +18,7 @@ function refusal(status: number, title: string, detail?: string) {
 const stale = (detail: string) => refusal(409, 'VARIABLE_VERSION_STALE', detail);
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.variables.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOriginal) => {

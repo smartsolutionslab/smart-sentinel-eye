@@ -15,7 +15,7 @@ const listed = vi.hoisted(() => ({
 const archiveMock = vi.hoisted(() => vi.fn());
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.variables.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOriginal) => {

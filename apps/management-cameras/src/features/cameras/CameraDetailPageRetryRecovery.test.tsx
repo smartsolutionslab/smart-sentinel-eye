@@ -16,7 +16,7 @@ import { createApiStore } from '@smart-sentinel-eye/shared/store';
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: 'operator-access-token' } }),
+  useAuth: () => ({ user: { access_token: 'operator-access-token', scope: 'sse.cameras.write' } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/streams.api', async (importOriginal) => {

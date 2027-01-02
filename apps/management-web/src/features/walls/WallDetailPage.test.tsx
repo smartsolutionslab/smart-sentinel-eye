@@ -52,7 +52,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 });
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ isAuthenticated: true, user: { access_token: 'token' } }),
+  useAuth: () => ({ isAuthenticated: true, user: { access_token: 'token', scope: 'sse.layouts.write' } }),
 }));
 
 let hubCallbacks: LayoutHubCallbacks | undefined;

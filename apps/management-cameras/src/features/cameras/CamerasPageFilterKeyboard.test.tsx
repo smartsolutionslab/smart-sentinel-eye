@@ -13,7 +13,7 @@ const store = createApiStore([camerasApi, streamsApi]);
 const assignedGroups = { current: ['/fabs/munich'] as string[] };
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: assignedGroups.current } } }),
+  useAuth: () => ({ user: { scope: 'sse.cameras.write', profile: { groups: assignedGroups.current } } }),
 }));
 
 const listCamerasMock = vi.fn();

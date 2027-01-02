@@ -8,7 +8,7 @@ import { createApiStore } from '@smart-sentinel-eye/shared/store';
 // The gateway origin is read when the module loads.
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.rules.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 const { rulesApi } = await import('@smart-sentinel-eye/shared/api/rules.api');

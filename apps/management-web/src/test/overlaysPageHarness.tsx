@@ -1,3 +1,4 @@
+import './consoleSession';
 import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
