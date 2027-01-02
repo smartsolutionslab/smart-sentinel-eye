@@ -75,7 +75,7 @@ public sealed class CameraRepository(
         return await candidates
             .AnyAsync(
                 candidate => EF.Property<string>(candidate, CameraConfiguration.NormalizedNameProperty)
-                    == name.NormalizedValue,
+                    == CameraCatalogDbContext.Upper(name.Value),
                 cancellationToken);
     }
 

@@ -123,6 +123,26 @@ public sealed class ListCamerasByNameIntegrationTests(AspireFixture aspire) : IA
         problem.GetProperty("title").GetString().ShouldBe("CAMERA_NAME_TAKEN");
     }
 
+    /// <summary>.NET keeps a ß when it upper-cases; the deployed Postgres turns it into an ẞ.</summary>
+    [Theory]
+    [InlineData("Straße 3")]
+    [InlineData("straße")]
+    [InlineData("STRAẞE")]
+    public async Task A_name_with_a_sharp_s_is_found_by_itself_and_taken_for_a_second_camera(string fragment)
+    {
+        using var client = await aspire.CreateAdminClientAsync("camera-catalog");
+        await RegisterAsync(client, "Straße 3", "rtsp://10.0.5.1/h264");
+
+        var page = await ListAsync(client, $"?name={Uri.EscapeDataString(fragment)}");
+        var body = new RegisterCameraBodyBuilder().WithName("Straße 3").WithRtspUrl("rtsp://10.0.5.2/h264").Build();
+        var second = await CameraRequests.RegisterAsync(client, body, "/cameras", CancellationToken.None);
+
+        page.GetProperty("count").GetInt32().ShouldBe(1);
+        second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var problem = await second.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("title").GetString().ShouldBe("CAMERA_NAME_TAKEN");
+    }
+
     /// <summary>
     /// **The one the fake cannot answer.** Whether the fragment is text or a
     /// pattern is decided by how the query reaches the database, so a per-cent
