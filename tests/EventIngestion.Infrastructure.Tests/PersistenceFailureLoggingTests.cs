@@ -9,13 +9,14 @@ using Microsoft.Extensions.Logging;
 using SmartSentinelEye.EventIngestion.Domain.DeadLetter;
 using SmartSentinelEye.EventIngestion.Domain.Event;
 using SmartSentinelEye.EventIngestion.Infrastructure.Persistence;
-using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 
 /// <summary>Every caller reports a failed write or read itself, so EF Core must not add its own error to each retry.</summary>
 public class PersistenceFailureLoggingTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 5, 29, 2, 0, 0, TimeSpan.Zero);
+
     // Nothing listens on port 1, so every open is refused at once.
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=events;Username=u;Password=p;Timeout=2";
     private const string Delete = "DELETE FROM dead_letters";
@@ -65,7 +66,7 @@ public class PersistenceFailureLoggingTests
             RejectionReason.From("unreadable"),
             DeadLetterReason.Refused,
             kind: null,
-            new FixedClock());
+            new FakeClock(Now));
 
     private static IHost BuildHost(out CapturingProvider logs)
     {
@@ -89,11 +90,6 @@ public class PersistenceFailureLoggingTests
             .AddInterceptors(interceptors)
             .Options;
         return new EventIngestionDbContext(options);
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => new(2026, 5, 29, 2, 0, 0, TimeSpan.Zero);
     }
 
     private sealed class RefusedException : DbException

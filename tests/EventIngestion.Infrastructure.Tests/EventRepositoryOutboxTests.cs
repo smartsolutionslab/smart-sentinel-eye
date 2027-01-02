@@ -90,7 +90,7 @@ public class EventRepositoryOutboxTests
         Kind.From("PlcCycleStart"),
         OccurredAt.From(Now),
         Payload.From("{\"cycleId\":\"abc\"}"),
-        new FixedClock());
+        new FakeClock(Now));
 
     private sealed class RecordingDispatcher(List<string> order) : IDomainEventDispatcher
     {
@@ -119,10 +119,5 @@ public class EventRepositoryOutboxTests
             order.Add("commit");
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
     }
 }

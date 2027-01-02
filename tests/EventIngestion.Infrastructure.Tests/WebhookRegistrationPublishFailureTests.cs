@@ -40,7 +40,7 @@ public class WebhookRegistrationPublishFailureTests
                 NullLogger<WebhookIntegrationRegisteredDomainEventHandler>.Instance)));
         RegisterWebhookIntegrationCommandHandler handler = new(
             new UnclaimedNameRepository(repository),
-            new FixedClock(),
+            new FakeClock(Now),
             NullLogger<RegisterWebhookIntegrationCommandHandler>.Instance);
         RegisterWebhookIntegrationCommand command = new(
             WebhookIntegrationName.From("qa"),
@@ -104,10 +104,5 @@ public class WebhookRegistrationPublishFailureTests
         public void Add(WebhookIntegration integration) => inner.Add(integration);
 
         public Task SaveAsync(CancellationToken cancellationToken) => inner.SaveAsync(cancellationToken);
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
     }
 }

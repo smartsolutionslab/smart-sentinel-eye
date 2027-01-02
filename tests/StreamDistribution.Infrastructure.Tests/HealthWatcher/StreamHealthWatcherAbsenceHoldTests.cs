@@ -27,6 +27,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.HealthWatcher
 /// </summary>
 public class StreamHealthWatcherAbsenceHoldTests
 {
+    private static readonly DateTimeOffset Now =
+        DateTimeOffset.Parse("2026-08-23T09:00:00Z", CultureInfo.InvariantCulture);
+
     private const string PathNotRegistered = "path not registered";
 
     private static readonly Guid CameraA = Guid.Parse("01a02481-3b04-757e-97f3-c3e7d22a6201");
@@ -189,7 +192,7 @@ public class StreamHealthWatcherAbsenceHoldTests
 
             watcher = new StreamHealthWatcher(
                 provider.GetRequiredService<IServiceScopeFactory>(),
-                new FixedClock(),
+                new FakeClock(Now),
                 WatcherLog);
             this.gateway = gateway;
             streams =
@@ -246,12 +249,6 @@ public class StreamHealthWatcherAbsenceHoldTests
 
             return Task.FromResult(Result<StreamState, ReportStreamHealthError>.Success(StreamState.Degraded));
         }
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } =
-            DateTimeOffset.Parse("2026-08-23T09:00:00Z", CultureInfo.InvariantCulture);
     }
 
     /// <summary>

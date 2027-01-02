@@ -15,6 +15,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
+    <Using Include="SmartSentinelEye.Tests.Common.Fakes" />
   </ItemGroup>
 
   <!-- Spec 296 T114: proves the Wolverine failure rule for
@@ -28,6 +29,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\LayoutComposition\Infrastructure\SmartSentinelEye.LayoutComposition.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Shared.Contracts\SmartSentinelEye.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\tests\Tests.Common\SmartSentinelEye.Tests.Common.csproj" />
   </ItemGroup>
 
 </Project>

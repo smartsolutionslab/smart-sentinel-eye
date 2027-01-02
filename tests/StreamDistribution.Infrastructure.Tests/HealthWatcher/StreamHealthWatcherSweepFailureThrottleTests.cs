@@ -27,6 +27,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.HealthWatcher
 /// </summary>
 public class StreamHealthWatcherSweepFailureThrottleTests
 {
+    private static readonly DateTimeOffset Now =
+        DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture);
+
     private const string WarningMessage = "MediaMTX health sweep failed; skipping this tick for every stream.";
     private const string RepeatNotice = "repeats at most every 10 minutes";
 
@@ -205,7 +208,7 @@ public class StreamHealthWatcherSweepFailureThrottleTests
 
             ServiceCollection services = new();
             services.AddSingleton(recorder);
-            services.AddSingleton<IClock>(new FixedClock());
+            services.AddSingleton<IClock>(new FakeClock(Now));
             services.AddSingleton<ILogger<StreamHealthWatcher>>(log);
             services.AddSingleton<TimeProvider>(time);
             services.AddScoped<HealthCommandHandler, RecordingHandler>();
@@ -277,11 +280,5 @@ public class StreamHealthWatcherSweepFailureThrottleTests
 
             return Task.FromResult(Result<StreamState, ReportStreamHealthError>.Success(StreamState.Degraded));
         }
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } =
-            DateTimeOffset.Parse("2026-10-19T09:00:00Z", CultureInfo.InvariantCulture);
     }
 }

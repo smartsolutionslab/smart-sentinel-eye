@@ -40,7 +40,7 @@ public class VariableValueChangedPreCommitTests
         FakeEventBus bus = new();
         InMemoryReverseIndex index = new();
         InMemoryVariableRepository repository = new();
-        FixedClock clock = new();
+        FakeClock clock = new(FixedMoment);
 
         // Committed state: 40.0. The write in flight changes it to 82.5 and has
         // not been committed, so this is what a query would return right now.
@@ -93,7 +93,7 @@ public class VariableValueChangedPreCommitTests
         FakeEventBus bus = new();
         InMemoryReverseIndex index = new();
         InMemoryVariableRepository repository = new();
-        FixedClock clock = new();
+        FakeClock clock = new(FixedMoment);
 
         repository.Add(Variable.Define(
             FabIdentifier.From("munich"),
@@ -128,10 +128,5 @@ public class VariableValueChangedPreCommitTests
             bus.Published.OfType<ResolvedOverlayTextChangedV3>().ShouldHaveSingleItem();
 
         push.Texts.Single().Resolved.ShouldBe("Nights — OEE 82.5%");
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => FixedMoment;
     }
 }

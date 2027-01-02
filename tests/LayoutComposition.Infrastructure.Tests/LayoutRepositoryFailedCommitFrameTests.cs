@@ -173,7 +173,7 @@ public class LayoutRepositoryFailedCommitFrameTests
 
     private static (Layout Layout, OperatorIdentifier By, IClock Clock) ALayoutWithRevisionOnePublished()
     {
-        FixedClock clock = new();
+        FakeClock clock = new(Now);
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
         IReadOnlyList<Tile> tiles =
         [
@@ -252,10 +252,5 @@ public class LayoutRepositoryFailedCommitFrameTests
             onCommit();
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
     }
 }
