@@ -10,6 +10,7 @@ using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.Tests.Common.EntityFramework;
+using SmartSentinelEye.Tests.Common.Fakes;
 using AuditEventEntity = SmartSentinelEye.AuditObservability.Domain.AuditEvent.AuditEvent;
 
 namespace SmartSentinelEye.Architecture.Tests;
@@ -41,11 +42,6 @@ public class AuditReadEndpointAdversarialTests
     private static readonly PropertyInfo IdentifierProperty =
         typeof(AuditEventEntity).GetProperty(nameof(AuditEventEntity.Id))!;
 
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Start.AddHours(1);
-    }
-
     private sealed class RowsSource(IEnumerable<AuditEventEntity> rows) : IAuditEventQuerySource
     {
         public IQueryable<AuditEventEntity> AuditEvents { get; } = AsyncQuery.Over(rows);
@@ -65,7 +61,7 @@ public class AuditReadEndpointAdversarialTests
         V1Mapping mapping = new(
             Option<ResourceKind>.Some(ResourceKind.Stream),
             Option<ResourceIdentifier>.Some(ResourceIdentifier.From(Camera)));
-        var row = AuditEventEntity.From(envelope, mapping, new FixedClock());
+        var row = AuditEventEntity.From(envelope, mapping, new FakeClock(Start.AddHours(1)));
         IdentifierProperty.SetValue(row, AuditEventIdentifier.From(identifier));
         return row;
     }

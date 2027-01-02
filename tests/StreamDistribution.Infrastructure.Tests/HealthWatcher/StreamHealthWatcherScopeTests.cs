@@ -36,6 +36,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.HealthWatcher
 /// </summary>
 public class StreamHealthWatcherScopeTests
 {
+    private static readonly DateTimeOffset Now =
+        DateTimeOffset.Parse("2026-08-23T09:00:00Z", CultureInfo.InvariantCulture);
+
     private static readonly RtspPathHealth Unready =
         new(IsReady: false, LastError: "no frames", LastFrameAt: null, DetectedMode: TranscodeMode.Unknown);
 
@@ -211,7 +214,7 @@ public class StreamHealthWatcherScopeTests
         await using var provider = services.BuildServiceProvider();
 
         CountingScopeFactory scopes = new(provider.GetRequiredService<IServiceScopeFactory>());
-        StreamHealthWatcher watcher = new(scopes, new FixedClock(), NullLogger<StreamHealthWatcher>.Instance);
+        StreamHealthWatcher watcher = new(scopes, new FakeClock(Now), NullLogger<StreamHealthWatcher>.Instance);
 
         var excluded = excludeFromBatch?.ToHashSet() ?? [];
         MediaMtxPath[] reported = [.. streams.Select(stream => stream.Path).Where(path => !excluded.Contains(path))];
@@ -358,11 +361,5 @@ public class StreamHealthWatcherScopeTests
 
         public Task<IReadOnlyDictionary<MediaMtxPath, string>> ListConfiguredPathSourcesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<MediaMtxPath, string>>(new Dictionary<MediaMtxPath, string>());
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } =
-            DateTimeOffset.Parse("2026-08-23T09:00:00Z", CultureInfo.InvariantCulture);
     }
 }

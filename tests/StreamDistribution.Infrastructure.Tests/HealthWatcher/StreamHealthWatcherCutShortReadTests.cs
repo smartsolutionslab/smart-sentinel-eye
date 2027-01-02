@@ -26,6 +26,9 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.HealthWatcher
 /// </summary>
 public class StreamHealthWatcherCutShortReadTests
 {
+    private static readonly DateTimeOffset Now =
+        DateTimeOffset.Parse("2026-08-23T09:00:00Z", CultureInfo.InvariantCulture);
+
     private const string HugePageCount = "2147483647";
 
     private static readonly Guid CameraA = Guid.Parse("01a02481-3b04-757e-97f3-c3e7d22a6101");
@@ -159,7 +162,7 @@ public class StreamHealthWatcherCutShortReadTests
 
         CountingScopeFactory scopes = new(provider.GetRequiredService<IServiceScopeFactory>());
         CapturingLogger<StreamHealthWatcher> watcherLog = new();
-        StreamHealthWatcher watcher = new(scopes, new FixedClock(), watcherLog);
+        StreamHealthWatcher watcher = new(scopes, new FakeClock(Now), watcherLog);
 
         MediaMtxRtspGateway gateway = new(
             new HttpClient(mediaMtx) { BaseAddress = new Uri("http://mediamtx.test") },
@@ -216,12 +219,6 @@ public class StreamHealthWatcherCutShortReadTests
 
             return inner.CreateScope();
         }
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } =
-            DateTimeOffset.Parse("2026-08-23T09:00:00Z", CultureInfo.InvariantCulture);
     }
 
     private sealed class FixedContentHandler(HttpContent content) : HttpMessageHandler

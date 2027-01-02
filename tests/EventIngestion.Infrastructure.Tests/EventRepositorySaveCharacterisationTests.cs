@@ -177,7 +177,7 @@ public class EventRepositorySaveCharacterisationTests
         Kind.From("PlcCycleStart"),
         OccurredAt.From(Now),
         Payload.From("{\"cycleId\":\"abc\"}"),
-        new FixedClock());
+        new FakeClock(Now));
 
     private sealed class ScriptedDispatcher(
         List<string> order,
@@ -207,10 +207,5 @@ public class EventRepositorySaveCharacterisationTests
             order.Add("commit");
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
     }
 }

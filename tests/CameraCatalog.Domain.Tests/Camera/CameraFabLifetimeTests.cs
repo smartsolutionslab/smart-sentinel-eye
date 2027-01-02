@@ -23,6 +23,9 @@ namespace SmartSentinelEye.CameraCatalog.Domain.Tests.Camera;
 /// </summary>
 public class CameraFabLifetimeTests
 {
+    private static readonly DateTimeOffset Now =
+        DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture);
+
     [Fact]
     public void A_camera_carries_the_fab_it_was_registered_in()
     {
@@ -56,7 +59,7 @@ public class CameraFabLifetimeTests
     {
         var camera = new CameraBuilder().WithFab("dresden").Build();
 
-        camera.Retire(OperatorIdentifier.From(Guid.CreateVersion7()), new FixedClock());
+        camera.Retire(OperatorIdentifier.From(Guid.CreateVersion7()), new FakeClock(Now));
 
         camera.Status.ShouldBe(CameraStatus.Decommissioned);
         camera.Fab.Value.ShouldBe("dresden");
@@ -73,7 +76,7 @@ public class CameraFabLifetimeTests
             CameraName.From("Line-1-North"),
             RtspUrl.From("rtsp://10.0.5.12/h264"),
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new FixedClock()));
+            new FakeClock(Now)));
     }
 
     [Fact]
@@ -89,11 +92,5 @@ public class CameraFabLifetimeTests
 
         fab.ShouldNotBeNull();
         fab.SetMethod?.IsPublic.ShouldNotBe(true);
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; } =
-            DateTimeOffset.Parse("2026-05-25T10:00:00Z", CultureInfo.InvariantCulture);
     }
 }

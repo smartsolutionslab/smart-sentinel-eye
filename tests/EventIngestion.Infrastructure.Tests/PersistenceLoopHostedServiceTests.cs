@@ -672,7 +672,7 @@ public partial class PersistenceLoopHostedServiceTests
             ServiceCollection services = new();
             services.AddSingleton<IEventRepository>(repository);
             services.AddSingleton<IDeadLetterRepository>(deadLetters);
-            services.AddSingleton<IClock>(new FixedClock());
+            services.AddSingleton<IClock>(new FakeClock(Now));
             services.AddLogging();
             if (DeclareDiscoveryForMunichPlc)
             {
@@ -989,10 +989,5 @@ public partial class PersistenceLoopHostedServiceTests
             System.Diagnostics.Stopwatch.StartNew();
 
         public DateTimeOffset UtcNow => Now + elapsed.Elapsed;
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => Now;
     }
 }

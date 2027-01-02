@@ -199,7 +199,7 @@ public class OverlayElementConstructionCharacterisationTests
     {
         var sources = Sources();
 
-        var overlay = DomainOverlay.CreateDraft(OverlayName.From("Line-1"), sources, Editor, new FixedClock());
+        var overlay = DomainOverlay.CreateDraft(OverlayName.From("Line-1"), sources, Editor, new FakeClock(FixedMoment));
 
         var stored = overlay.Revisions.Single().Elements;
         AssertDeepCopiesWithDenseOrdinals(stored, sources);
@@ -209,11 +209,11 @@ public class OverlayElementConstructionCharacterisationTests
     public void A_branched_drafts_elements_are_deep_copies_of_the_published_revisions()
     {
         var sources = Sources();
-        var overlay = DomainOverlay.CreateDraft(OverlayName.From("Line-2"), sources, Editor, new FixedClock());
-        overlay.Publish(OverlayRevisionNumber.One, Editor, new FixedClock());
+        var overlay = DomainOverlay.CreateDraft(OverlayName.From("Line-2"), sources, Editor, new FakeClock(FixedMoment));
+        overlay.Publish(OverlayRevisionNumber.One, Editor, new FakeClock(FixedMoment));
         var published = overlay.Revisions.Single().Elements;
 
-        overlay.BranchDraft(Editor, new FixedClock());
+        overlay.BranchDraft(Editor, new FakeClock(FixedMoment));
 
         var branched = overlay.Revisions.Single(revision => revision.Number == OverlayRevisionNumber.From(2)).Elements;
         AssertDeepCopiesWithDenseOrdinals(branched, published);
@@ -223,10 +223,10 @@ public class OverlayElementConstructionCharacterisationTests
     [Fact]
     public void An_edited_drafts_elements_are_deep_copies_of_the_replacements_with_dense_ordinals()
     {
-        var overlay = DomainOverlay.CreateDraft(OverlayName.From("Line-3"), Sources(), Editor, new FixedClock());
+        var overlay = DomainOverlay.CreateDraft(OverlayName.From("Line-3"), Sources(), Editor, new FakeClock(FixedMoment));
         var replacements = Sources();
 
-        overlay.EditDraft(OverlayRevisionNumber.One, replacements, new FixedClock());
+        overlay.EditDraft(OverlayRevisionNumber.One, replacements, new FakeClock(FixedMoment));
 
         AssertDeepCopiesWithDenseOrdinals(overlay.Revisions.Single().Elements, replacements);
     }
@@ -287,10 +287,5 @@ public class OverlayElementConstructionCharacterisationTests
         }
 
         copies[0].Text.ShouldNotBeSameAs(sources[0].Text);
-    }
-
-    private sealed class FixedClock : IClock
-    {
-        public DateTimeOffset UtcNow => FixedMoment;
     }
 }
