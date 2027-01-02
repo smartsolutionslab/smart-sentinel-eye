@@ -8,7 +8,6 @@ using SmartSentinelEye.StreamDistribution.Application.Commands;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using SmartSentinelEye.StreamDistribution.Infrastructure.Gateways;
 using SmartSentinelEye.StreamDistribution.Infrastructure.HealthWatcher;
-using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 using HealthCommandHandler = SmartSentinelEye.Shared.CQRS.ICommandHandler<
     SmartSentinelEye.StreamDistribution.Application.Commands.ReportStreamHealthCommand,
     SmartSentinelEye.Shared.Kernel.Result<

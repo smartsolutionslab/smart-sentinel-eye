@@ -153,7 +153,7 @@ public class CameraAddressChangedAdversarialOrderingTests
                     Metadata: Metadata),
                 CancellationToken.None);
 
-        public async Task<List<(LogLevel Level, string Message, Exception? Exception)>> LoggedWhileAsync(
+        public async Task<List<LoggedEntry>> LoggedWhileAsync(
             Func<Task> action)
         {
             var before = Logger.Entries.Count;

@@ -241,7 +241,7 @@ public class MediaMtxSourceRepairLogVolumeTests
         gateway.Configure(path, "rtsp://10.0.8.2/h264");
     }
 
-    private List<(LogLevel Level, string Message, Exception? Exception)> WarningsFor(MediaMtxPath path) =>
+    private List<LoggedEntry> WarningsFor(MediaMtxPath path) =>
         [.. logger.Entries.Where(entry => entry.Level == LogLevel.Warning
             && entry.Message.Contains(path.ToString(), StringComparison.Ordinal))];
 

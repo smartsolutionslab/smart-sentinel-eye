@@ -85,7 +85,7 @@ public class MediaMtxSourceRepairRelogIntervalTests
     private static HttpRequestException Refusal() =>
         new("Response status code does not indicate success: 400 (Bad Request).", null, HttpStatusCode.BadRequest);
 
-    private List<(LogLevel Level, string Message, Exception? Exception)> Warnings() =>
+    private List<LoggedEntry> Warnings() =>
         [.. logger.Entries.Where(entry => entry.Level == LogLevel.Warning)];
 
     private Task<int> Pass() => repair.RepairAsync(gateway, snapshot, CancellationToken.None);

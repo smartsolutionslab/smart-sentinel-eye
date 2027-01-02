@@ -6,8 +6,7 @@ namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 /// <summary>
 /// Records the level, the <see cref="EventId.Name"/> and the rendered message of
 /// everything logged, for tests that must tell two Warnings of one gateway apart
-/// by the event they were logged under. <see cref="CapturingLogger{T}"/> does not
-/// keep the event.
+/// by the event they were logged under.
 /// </summary>
 internal sealed class EventNamedLogger<T> : ILogger<T>
 {
@@ -15,8 +14,7 @@ internal sealed class EventNamedLogger<T> : ILogger<T>
 
     public IReadOnlyList<(LogLevel Level, string? EventName, string Message)> Entries => entries;
 
-    public IDisposable BeginScope<TState>(TState state)
-        where TState : notnull => NullScope.Instance;
+    IDisposable? ILogger.BeginScope<TState>(TState state) => null;
 
     public bool IsEnabled(LogLevel logLevel) => true;
 

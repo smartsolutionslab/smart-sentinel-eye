@@ -64,34 +64,11 @@ public class VariableValueRequestDedupSweepFailureTests
         sweep.ExecuteTask!.IsCompletedSuccessfully.ShouldBeTrue();
     }
 
-    private static int WarningCount(CapturingLogger<VariableValueRequestDedupSweepHostedService> logger)
-    {
-        var count = 0;
-        for (var index = 0; index < logger.Entries.Count; index++)
-        {
-            if (logger.Entries[index].Level == LogLevel.Warning)
-            {
-                count++;
-            }
-        }
+    private static int WarningCount(CapturingLogger<VariableValueRequestDedupSweepHostedService> logger) =>
+        logger.Entries.Count(entry => entry.Level == LogLevel.Warning);
 
-        return count;
-    }
-
-    // Indexed, not enumerated, because the sweep's thread appends meanwhile: a read can miss an entry, and the next poll sees it.
-    private static bool HasWarningWithException(CapturingLogger<VariableValueRequestDedupSweepHostedService> logger)
-    {
-        for (var index = 0; index < logger.Entries.Count; index++)
-        {
-            var (level, _, exception) = logger.Entries[index];
-            if (level == LogLevel.Warning && exception is not null)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool HasWarningWithException(CapturingLogger<VariableValueRequestDedupSweepHostedService> logger) =>
+        logger.Entries.Any(entry => entry.Level == LogLevel.Warning && entry.Exception is not null);
 
     private static async Task<bool> WaitForAsync(Func<bool> condition)
     {

@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using SmartSentinelEye.StreamDistribution.Domain.Stream;
 using SmartSentinelEye.StreamDistribution.Infrastructure.Gateways;
-using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Gateways;
 

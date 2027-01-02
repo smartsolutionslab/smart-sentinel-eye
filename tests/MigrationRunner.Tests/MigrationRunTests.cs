@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using SmartSentinelEye.MigrationRunner.Tests.Fakes;
 using SmartSentinelEye.ServiceDefaults;
 
 namespace SmartSentinelEye.MigrationRunner.Tests;

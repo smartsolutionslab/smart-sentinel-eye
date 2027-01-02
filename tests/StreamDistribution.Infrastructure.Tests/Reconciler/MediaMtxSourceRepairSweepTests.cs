@@ -4,7 +4,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSentinelEye.StreamDistribution.Infrastructure.Reconciler;
-using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Reconciler;
 

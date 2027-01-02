@@ -10,7 +10,6 @@ using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using RabbitMQ.Client.Exceptions;
-using SmartSentinelEye.ServiceDefaults.Tests.Fakes;
 using Wolverine.Runtime;
 
 namespace SmartSentinelEye.ServiceDefaults.Tests;

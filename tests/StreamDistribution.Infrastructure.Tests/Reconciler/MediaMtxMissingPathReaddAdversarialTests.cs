@@ -244,7 +244,7 @@ public class MediaMtxMissingPathReaddAdversarialTests
 
     private Task<int> Pass() => readd.ReaddAsync(gateway, snapshot, CancellationToken.None);
 
-    private List<(LogLevel Level, string Message, Exception? Exception)> Warnings() =>
+    private List<LoggedEntry> Warnings() =>
         [.. logger.Entries.Where(entry => entry.Level == LogLevel.Warning)];
 
     private int Attempts() => calls.Count(call => call.StartsWith("add ", StringComparison.Ordinal));
