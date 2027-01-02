@@ -245,11 +245,11 @@ public class ParseFailureRecorderAdversarialTests
         var stuck = Delivery("dev-stuck");
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         harness.Ledger.OnSave = Outcome;
-        await harness.Recorder.RecordAsync(stuck, new RecordingCompletion()).WaitAsync(TimeSpan.FromSeconds(1));
+        await harness.Recorder.RecordAsync(stuck, new RecordingCompletion()).WaitAsync(Deadline);
         await entered.Task.WaitAsync(Deadline);
         RecordingCompletion next = new();
 
-        await harness.Recorder.RecordAsync(Delivery("dev-next"), next).WaitAsync(TimeSpan.FromSeconds(1));
+        await harness.Recorder.RecordAsync(Delivery("dev-next"), next).WaitAsync(Deadline);
 
         next.Abandoned.ShouldBe(1);
 

@@ -188,7 +188,7 @@ public class ParseFailureRecorderReleaseTests
 
         var recording = Task.Run(() => harness.Recorder.RecordAsync(Delivery(), new RecordingCompletion()));
 
-        (await Task.WhenAny(recording, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken))).ShouldBe(
+        (await Task.WhenAny(recording, Task.Delay(Deadline, TestContext.Current.CancellationToken))).ShouldBe(
             recording,
             "recording did not return: the retry ran on the caller's thread, which is MQTTnet's dispatch task");
         await WaitForAsync(() => harness.Ledger.Attempts >= 3);
