@@ -83,6 +83,8 @@ paths:
 
 - xUnit, Shouldly, Moq, hand-written fakes and builders; no AutoFixture. Names are sentences
   with underscores (ADR-0052, ADR-0053, ADR-0054).
+- Shared fakes live in `tests/Tests.Common/Fakes`: `FakeClock`, `ManualTimeProvider` (timers included),
+  `CapturingLogger`. Write a private one only when these do not fit. *Advisory*.
 - Integration tests run on the real stack through `AspireFixture`, no Testcontainers (ADR-0103).
 - Wait for a condition, never for a count or a fixed delay (ADR-0150).
 - Coverage gates: Domain 90 %, Application 80 %, Shared 90 % (ADR-0065).
