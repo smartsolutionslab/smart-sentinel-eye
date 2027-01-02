@@ -85,6 +85,30 @@ describe('AuditPage refetches on window focus (spec 317, #2751)', () => {
     expect(callCount).toBe(2);
   });
 
+  it('Asks again for names that could not be loaded', async () => {
+    let namesAnswer = () => problemResponse(502);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((request: Request) =>
+        Promise.resolve(
+          request.url.includes('/identity/users/names')
+            ? namesAnswer()
+            : jsonResponse({ rows: [{ ...auditRow(), actorUsername: null }], nextCursor: null }),
+        ),
+      ),
+    );
+    const store = createStore();
+    installFocusListeners(store);
+    renderPage(store);
+    await screen.findByText(auditRow().actorIdentifier);
+    await settleRunningQueries(store, usersApi);
+    namesAnswer = () => jsonResponse([{ identifier: auditRow().actorIdentifier, username: 'anna@munich.test' }]);
+
+    fireWindowFocus();
+
+    expect(await screen.findByText('anna@munich.test')).toBeInTheDocument();
+  });
+
   it('Keeps the focused row button while the same search is read again', async () => {
     let answerRefresh: () => void = () => {};
     const refreshed = new Promise<void>((resolve) => {

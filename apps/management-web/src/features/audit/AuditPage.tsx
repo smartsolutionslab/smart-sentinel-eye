@@ -160,7 +160,11 @@ export function AuditPage() {
   const rows = useMemo(() => data?.rows ?? [], [data?.rows]);
   // Sorted, so the same people are the same cache entry whatever order their rows come in.
   const unnamed = useMemo(() => [...new Set(rows.filter(isUnnamed).map((row) => row.actorIdentifier))].sort(), [rows]);
-  const { data: usernames = NO_USERNAMES } = useGetUsernamesQuery(unnamed.length === 0 ? skipToken : unnamed);
+  const {
+    data: usernames = NO_USERNAMES,
+    isError: namesFailed,
+    refetch: refetchNames,
+  } = useGetUsernamesQuery(unnamed.length === 0 ? skipToken : unnamed, { refetchOnFocus: true });
   // ADR-0151: hoisted once so the click guard reads the same value — activating
   // Next on the terminal page would otherwise set cursor: undefined, the FIRST
   // page, not a no-op.
@@ -171,6 +175,7 @@ export function AuditPage() {
 
   // The same query again is the same cache entry, which on its own would send nothing.
   const search = (query: SearchAuditInput) => {
+    if (namesFailed) void refetchNames();
     if (JSON.stringify(query) === JSON.stringify(applied)) void refetch();
     else setApplied(query);
   };
