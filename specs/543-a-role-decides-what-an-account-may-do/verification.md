@@ -111,7 +111,18 @@ and were not asked; their entries in the file have not changed.
 
 **The integration tests on today's accounts.** With the new tests and the old realm file, 92 of the 93 tests of the eight
 classes that now require a reason for a refusal, or look at the roles, are green. The one that is red asks for the new
-role. The run of the whole suite with the bindings of slice 3 on top is still going; its result follows here.
+role.
+
+**The whole suite with the bindings of slice 3 on top.** This is not what CI runs. It shows today which test would break
+there. 1780 of 1791 tests pass. Ten of the other eleven fail in this local environment on `develop` too (a stand-in MQTT
+broker, stricter service checks in development mode). The eleventh is `ConsoleScopeGrantIntegrationTests`, which states
+what an operator holds and changes in slice 3 (T028).
+
+An earlier run also had `DeadLetterDepthReadinessTests` red. A scene switch had lost a race for its wall and was on the
+dead letter queue, where the code puts it on purpose. No role is involved, and the last run was green.
+
+**CI on the accounts as they are:** all four integration shards and all four browser shards are green on the first
+head of #3881. The browser tests were not run locally.
 
 ### Reviews
 

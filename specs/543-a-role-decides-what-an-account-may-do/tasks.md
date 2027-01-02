@@ -70,11 +70,11 @@
   specs, three setups and the camera clean-up that the plan counts. In a spec with both kinds of test, only those that
   do an admin's work change. The clean-up fails loudly when the action is missing.
 - [x] **T024** Release build, format, `Architecture.Tests`, guards, frontend lint, `playwright test --list`.
-- [ ] **T025 (phase 5)** The realm is imported into the real Keycloak: 16 accounts sign in, and every token holds the
+- [x] **T025 (phase 5)** The realm is imported into the real Keycloak: 16 accounts sign in, and every token holds the
   same scopes as before. The CI runs of both suites. `verification.md`, section slice 2.
 - [x] **T026 (phase 6)** Code review, with one question for every changed file: does a refusal name its reason? Security
   review of the realm file.
-- [ ] **T027 (phase 7)** PR to `develop` with the test counts before and after.
+- [x] **T027 (phase 7)** PR to `develop` with the test counts before and after.
 
 ## Slice 3: the scopes are bound to the roles (US1, US2, US3, US5; needs slices 1 and 2)
 
