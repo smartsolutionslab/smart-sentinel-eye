@@ -93,6 +93,7 @@ public static class AuditObservabilityInfrastructureModule
             durableOutboxMessageTypes: [typeof(AuditChunkArchivedV1)],
             configureMore: options =>
             {
+                options.Policies.Add<AuditDatabaseOutagePolicy>();
                 if (measurement.Get<AuditMeasurementOptions>()?.RecordIngestBreakdown == true)
                 {
                     options.Policies.AddMiddleware(typeof(DeliveryReceiptMiddleware));

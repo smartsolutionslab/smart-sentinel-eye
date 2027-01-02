@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SmartSentinelEye.Architecture.Tests.Persistence;
 using Wolverine;
+using Wolverine.ErrorHandling;
 using Wolverine.RabbitMQ.Internal;
 using Wolverine.Runtime;
 using Wolverine.Runtime.Handlers;
@@ -62,6 +63,10 @@ internal sealed class DurableOutboxComposition : IAsyncDisposable
     /// <summary>Whether handling a <typeparamref name="TMessage"/> runs in a transaction that records the message.</summary>
     public bool IsTransactional<TMessage>() =>
         provider.GetRequiredService<HandlerGraph>().ChainFor<TMessage>().ShouldNotBeNull().IsTransactional;
+
+    /// <summary>The failure rules the module gives the handling of <paramref name="messageType"/>.</summary>
+    public FailureRuleCollection FailuresOf(Type messageType) =>
+        provider.GetRequiredService<HandlerGraph>().ChainFor(messageType).ShouldNotBeNull().Failures;
 
     /// <summary>The queues the module itself binds to the exchange of <paramref name="messageType"/>.</summary>
     public IReadOnlyList<string> QueuesBoundTo(Type messageType) =>
