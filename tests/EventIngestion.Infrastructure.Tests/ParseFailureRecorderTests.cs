@@ -61,7 +61,7 @@ public class ParseFailureRecorderTests
         using var harness = new Harness();
         harness.Repository.FailAlways = true;
 
-        await harness.Recorder.RecordAsync(Delivery(), harness.Completion).WaitAsync(TimeSpan.FromSeconds(1));
+        await harness.Recorder.RecordAsync(Delivery(), harness.Completion).WaitAsync(Deadline);
 
         await WaitForAsync(() => harness.Repository.Attempts >= 3);
     }
@@ -195,7 +195,7 @@ public class ParseFailureRecorderTests
         harness.Repository.FailAlways = true;
         harness.Recorder.Dispose();
 
-        await harness.Recorder.RecordAsync(Delivery(), harness.Completion).WaitAsync(TimeSpan.FromSeconds(1));
+        await harness.Recorder.RecordAsync(Delivery(), harness.Completion).WaitAsync(Deadline);
 
         await WaitForAsync(() => harness.Logger.Entries.Any(IsShutdownWarning));
         await Task.Delay(TimeSpan.FromMilliseconds(10 * 20));

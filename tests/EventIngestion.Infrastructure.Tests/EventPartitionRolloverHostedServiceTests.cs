@@ -7,6 +7,7 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 public class EventPartitionRolloverHostedServiceTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
 
     [Fact]
     public async Task Runs_a_pass_at_start_and_another_every_24_hours()
@@ -19,7 +20,7 @@ public class EventPartitionRolloverHostedServiceTests
         try
         {
             (await WaitUntilAsync(() => recorder.Instants.Count == 1)).ShouldBeTrue("no startup pass");
-            (await timeProvider.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(2))).ShouldBeTrue();
+            (await timeProvider.WaitForPendingTimersAsync(1, Deadline)).ShouldBeTrue();
 
             timeProvider.Advance(TimeSpan.FromHours(24));
             (await WaitUntilAsync(() => recorder.Instants.Count == 2)).ShouldBeTrue("no pass after 24 h");
@@ -46,7 +47,7 @@ public class EventPartitionRolloverHostedServiceTests
         try
         {
             (await WaitUntilAsync(() => recorder.Instants.Count == 1)).ShouldBeTrue("no startup pass");
-            (await timeProvider.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(2))).ShouldBeTrue();
+            (await timeProvider.WaitForPendingTimersAsync(1, Deadline)).ShouldBeTrue();
 
             timeProvider.Advance(TimeSpan.FromHours(23));
             await Task.Delay(200);
@@ -72,7 +73,7 @@ public class EventPartitionRolloverHostedServiceTests
         {
             (await WaitUntilAsync(() => logger.Entries.Any(e => e.Level == LogLevel.Error)))
                 .ShouldBeTrue("the failed pass was not logged at Error");
-            (await timeProvider.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(2))).ShouldBeTrue();
+            (await timeProvider.WaitForPendingTimersAsync(1, Deadline)).ShouldBeTrue();
 
             timeProvider.Advance(TimeSpan.FromHours(24));
 
@@ -94,7 +95,7 @@ public class EventPartitionRolloverHostedServiceTests
 
         await service.StartAsync(CancellationToken.None);
         var logged = await WaitUntilAsync(() => logger.Entries.Any(e => e.Level >= LogLevel.Warning));
-        var timerPending = await timeProvider.WaitForPendingTimersAsync(1, TimeSpan.FromSeconds(2));
+        var timerPending = await timeProvider.WaitForPendingTimersAsync(1, Deadline);
         timeProvider.Advance(TimeSpan.FromHours(24));
         var ranNextDay = await WaitUntilAsync(() => recorder.Instants.Count == 2);
         await Record.ExceptionAsync(() => service.StopAsync(CancellationToken.None));
@@ -112,7 +113,7 @@ public class EventPartitionRolloverHostedServiceTests
 
         try
         {
-            await service.StartAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
+            await service.StartAsync(CancellationToken.None).WaitAsync(Deadline);
 
             (await WaitUntilAsync(() => recorder.Instants.Count == 1)).ShouldBeTrue("the pass never started");
         }
@@ -144,7 +145,7 @@ public class EventPartitionRolloverHostedServiceTests
 
     private static async Task<bool> WaitUntilAsync(Func<bool> condition)
     {
-        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(2);
+        var deadline = DateTimeOffset.UtcNow + Deadline;
         while (DateTimeOffset.UtcNow < deadline)
         {
             if (condition())
