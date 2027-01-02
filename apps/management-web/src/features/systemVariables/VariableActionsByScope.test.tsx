@@ -1,5 +1,5 @@
 import { session } from '../../test/consoleSession';
-import { ALL_21_SCOPES } from '../../test/scopes';
+import { allScopesExcept } from '../../test/scopes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -45,7 +45,7 @@ const renderPage = () =>
 
 describe('System variable actions follow the scopes of the session', () => {
   beforeEach(() => {
-    session.scope = 'openid sse.variables.read';
+    session.scope = allScopesExcept('sse.variables.write');
   });
 
   it('shows the values and nothing that changes them', () => {
@@ -60,7 +60,7 @@ describe('System variable actions follow the scopes of the session', () => {
   });
 
   it('offers every action with the write scope', () => {
-    session.scope = ALL_21_SCOPES;
+    session.scope = 'sse.variables.read sse.variables.write';
     renderPage();
 
     expect(screen.getByRole('textbox', { name: 'New value for oeeLine1' })).toBeInTheDocument();
