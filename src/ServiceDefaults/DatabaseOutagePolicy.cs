@@ -1,22 +1,22 @@
 using JasperFx;
 using JasperFx.CodeGeneration;
 using Npgsql;
-using SmartSentinelEye.Shared.Contracts;
 using Wolverine.Configuration;
 using Wolverine.ErrorHandling;
 using Wolverine.Runtime.Handlers;
 
-namespace SmartSentinelEye.AuditObservability.Infrastructure;
+namespace SmartSentinelEye.ServiceDefaults;
 
 /// <summary>
-/// A brief loss of the database must not cost audit rows: Wolverine dead-letters a message on its first failure.
-/// Safe to repeat, because the insert ignores a row it already has. The delays cover about 51 seconds.
+/// A brief loss of the database must not cost a message: Wolverine dead-letters it on its first failure.
+/// Only for messages whose handling may run twice. The delays cover about 51 seconds.
 /// </summary>
-public sealed class AuditDatabaseOutagePolicy : IHandlerPolicy
+/// <param name="messageTypes">The messages to try again, by their own type or by one they implement.</param>
+public sealed class DatabaseOutagePolicy(params Type[] messageTypes) : IHandlerPolicy
 {
     public void Apply(IReadOnlyList<HandlerChain> chains, GenerationRules rules, IServiceContainer container)
     {
-        foreach (var chain in chains.Where(chain => chain.MessageType.IsAssignableTo(typeof(IIntegrationEvent))))
+        foreach (var chain in chains.Where(chain => messageTypes.Any(type => chain.MessageType.IsAssignableTo(type))))
         {
             chain.OnException(IsOutage, "the database is briefly unavailable")
                 .RetryWithCooldown(
