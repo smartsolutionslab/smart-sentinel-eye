@@ -458,7 +458,7 @@ describe('RulesPage — a refused mutation is surfaced', () => {
    * intent over whoever wrote in between (ADR-0113).
    */
   it('Tells a stale operator to reload rather than to try again', async () => {
-    const refetch = vi.fn();
+    const refetch = vi.fn().mockResolvedValue({ isError: false });
     listMock.mockReturnValue({ data: [rule()], isLoading: false, isError: false, refetch });
     publishState = { isLoading: false, error: refusal(409, 'RULE_STALE') };
 
