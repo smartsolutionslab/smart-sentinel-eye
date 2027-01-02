@@ -708,6 +708,8 @@ closed state VOs); `Result<T, Error>` + `ApiError`; minimal APIs; EF migration v
   sender does not retry it (correct: retrying an unknown type changes nothing),
   and it is not `201`, because no resource was created at `/events/{id}`. No
   `Location`. The ingest mappings gain `.Produces(202)`.
+  *Amended 2027-01-02:* a retry with the same `Idempotency-Key` gets the 202 again and
+  holds nothing new, also when the kind has been registered since (ADR-0142).
 - **A3 — Promotion does not replay held events.** Decision 018: *"quarantined
   events are audit-only"*. Releasing them late into rules would fire automations
   on stale events. A replay, if ever wanted, is a separate feature.

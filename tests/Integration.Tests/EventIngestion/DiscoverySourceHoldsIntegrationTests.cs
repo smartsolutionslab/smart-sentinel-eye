@@ -56,6 +56,30 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task A_held_event_sent_again_with_its_key_has_one_dead_letter()
+    {
+        using var berlin = await BerlinClientAsync();
+        try
+        {
+            await SetAsync(berlin, "manual", "discovery");
+            var kind = UniqueKind();
+            var body = ManualBody(kind);
+            var key = Guid.NewGuid().ToString();
+
+            var first = await EventRequests.IngestManualAsync(berlin, body, null, key, CancellationToken.None);
+            var second = await EventRequests.IngestManualAsync(berlin, body, null, key, CancellationToken.None);
+
+            first.StatusCode.ShouldBe(HttpStatusCode.Accepted, await Diagnose(first));
+            second.StatusCode.ShouldBe(HttpStatusCode.Accepted, await Diagnose(second));
+            (await CountHeldAsync(berlin, kind)).ShouldBe(1);
+        }
+        finally
+        {
+            await UndeclareAsync(berlin, "manual");
+        }
+    }
+
+    [Fact]
     public async Task A_discovery_manual_source_admits_a_registered_kind_with_201()
     {
         using var berlin = await BerlinClientAsync();
@@ -132,9 +156,7 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
             await PublishAsync(topic, laterKind);
             await WaitForHeldRowAsync(berlin, laterKind, TimeSpan.FromMinutes(2));
 
-            var listed = await berlin.GetFromJsonAsync<JsonElement>(
-                "/events/dead-letters?reason=UnknownEventType&limit=1000");
-            listed.EnumerateArray().Count(row => row.GetProperty("kind").GetString() == kind).ShouldBe(1);
+            (await CountHeldAsync(berlin, kind)).ShouldBe(1);
         }
         finally
         {
@@ -156,17 +178,22 @@ public class DiscoverySourceHoldsIntegrationTests(AspireFixture aspire)
     }
 
     private static Task<HttpResponseMessage> IngestManualAsync(HttpClient client, string kind) =>
-        EventRequests.IngestManualAsync(
-            client,
-            new IngestManualEventBodyBuilder()
-                .WithDeviceId("discovery-hold-probe")
-                .WithKind(kind)
-                .WithOccurredAt(DateTimeOffset.UtcNow)
-                .WithNote($"spec 317 discovery-hold probe {kind}")
-                .Build(),
-            null,
-            null,
-            CancellationToken.None);
+        EventRequests.IngestManualAsync(client, ManualBody(kind), null, null, CancellationToken.None);
+
+    private static IngestManualEventBody ManualBody(string kind) =>
+        new IngestManualEventBodyBuilder()
+            .WithDeviceId("discovery-hold-probe")
+            .WithKind(kind)
+            .WithOccurredAt(DateTimeOffset.UtcNow)
+            .WithNote($"spec 317 discovery-hold probe {kind}")
+            .Build();
+
+    private static async Task<int> CountHeldAsync(HttpClient client, string kind)
+    {
+        var listed = await client.GetFromJsonAsync<JsonElement>(
+            "/events/dead-letters?reason=UnknownEventType&limit=1000");
+        return listed.EnumerateArray().Count(row => row.GetProperty("kind").GetString() == kind);
+    }
 
     private async Task<int> CountStoredAsync(HttpClient client, string kind)
     {
