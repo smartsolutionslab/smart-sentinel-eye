@@ -666,6 +666,7 @@ public class RotateWebhookClientCommandHandlerTests
         error.Code.ShouldBe("WEBHOOK_INTEGRATION_REVOKED");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
         error.Message.ShouldContain("qa");
+        error.Message.ShouldNotContain("different name", customMessage: "a revoked name can be registered again");
     }
 
     [Fact]
