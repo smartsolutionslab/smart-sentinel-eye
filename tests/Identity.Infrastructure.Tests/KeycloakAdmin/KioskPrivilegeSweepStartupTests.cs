@@ -41,7 +41,8 @@ public class KioskPrivilegeSweepStartupTests
     public async Task A_provider_it_cannot_reach_does_not_stop_the_host_from_starting()
     {
         UnreachableKeycloakAdminClient keycloak = new();
-        using var provider = Compose(keycloak, out var startupServices);
+        // Asynchronously: the orphan sweep starts in the background and may have built Wolverine by the end.
+        await using var provider = Compose(keycloak, out var startupServices);
 
         // ShouldContain, not ShouldNotBeEmpty: the message names
         // KioskPrivilegeSweep's pass, and a count-only assertion stays green
