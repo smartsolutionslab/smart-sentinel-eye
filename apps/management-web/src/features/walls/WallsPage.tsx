@@ -68,6 +68,7 @@ export function WallsPage() {
         description="Name the wall and pick an ordered set of Published layouts as its scenes."
       >
         <WallForm
+          onCancel={() => setCreating(false)}
           onSaved={(wallIdentifier) => {
             setCreating(false);
             navigate(`/walls/${wallIdentifier}`);
