@@ -225,18 +225,20 @@ function TileViewBody({
             <p>{`Used on at least ${usage.count} tile${usage.count === 1 ? '' : 's'} in layouts you can see.`}</p>
           )}
           {usage.count !== null && usage.count > 1 && <p>This overlay is shared: changing it changes all of them.</p>}
-          <a
-            className="border-b border-current font-medium text-accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            href={
-              draft === undefined
-                ? '/overlays'
-                : `/overlays/${overlayIdentifier}/revisions/${draft.revisionNumber}/edit`
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open in the overlay editor
-          </a>
+          {canEditOverlays && (
+            <a
+              className="border-b border-current font-medium text-accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              href={
+                draft === undefined
+                  ? '/overlays'
+                  : `/overlays/${overlayIdentifier}/revisions/${draft.revisionNumber}/edit`
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in the overlay editor
+            </a>
+          )}
           {canEditOverlays && (session.kind === 'viewing' || session.kind === 'branching') && overlay !== undefined && (
             <div>
               <Button

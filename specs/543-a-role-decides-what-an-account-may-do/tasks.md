@@ -32,7 +32,7 @@
 - [x] **T007 (feat)** `LayoutsPage.tsx`, `WallsPage.tsx`, `WallDetailPage.tsx`, `ChainRow.tsx`.
 - [x] **T008 (tests, red)** FR-009, overlays: with `sse.overlays.read` only, no row has an action, the tile view has no
   link to the editor, and `/overlays/new` and an overlay's edit address answer "Not available to your account".
-- [ ] **T009 (feat)** `OverlaysPage.tsx`, `TileView.tsx`, `router.tsx`.
+- [x] **T009 (feat)** `OverlaysPage.tsx`, `TileView.tsx`, `router.tsx`.
 - [ ] **T010 (tests, red)** FR-009, FR-010, rules and system variables:
   - With `sse.rules.read` only, *Dry run* stays, all else is absent, and the empty text does not say "Create one".
   - With `sse.variables.read` only, the values show without the input, *Set value*, *Archive* and "New variable".

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useGrantedScope } from '@smart-sentinel-eye/shared/hooks';
+import { useState, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { AuditPage } from '../features/audit/AuditPage';
 import { LayoutsPage } from '../features/layouts/LayoutsPage';
@@ -51,6 +52,16 @@ function Gated({ path, remote, children }: { path: string; remote?: string; chil
   }
 
   return <NotAvailable />;
+}
+
+/** Opens a form only to a session that may save it. */
+function WriteGated({ scope, children }: { scope: string; children: ReactNode }) {
+  const granted = useGrantedScope(scope);
+  // Once open it stays: a renewal that drops the scope must not take away what was typed. The server refuses the save.
+  const [opened, setOpened] = useState(granted);
+  if (granted && !opened) setOpened(true);
+
+  return opened ? <>{children}</> : <NotAvailable />;
 }
 
 /**
@@ -222,7 +233,9 @@ export const createAppRouter = () =>
           path: 'overlays/new',
           element: (
             <Gated path="/overlays">
-              <OverlayCreatePage />
+              <WriteGated scope="sse.overlays.write">
+                <OverlayCreatePage />
+              </WriteGated>
             </Gated>
           ),
           errorElement: <SurfaceCrash />,
@@ -231,7 +244,9 @@ export const createAppRouter = () =>
           path: 'overlays/:overlayIdentifier/revisions/:revisionNumber/edit',
           element: (
             <Gated path="/overlays">
-              <OverlayEditPage />
+              <WriteGated scope="sse.overlays.write">
+                <OverlayEditPage />
+              </WriteGated>
             </Gated>
           ),
           errorElement: <SurfaceCrash />,
