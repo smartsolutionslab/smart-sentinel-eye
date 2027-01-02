@@ -430,6 +430,8 @@ Revision 3 adds three runs.
   retry it, so FR-006 ends the console at T although a later attempt might have succeeded. This is not a regression: develop ended
   the console at T − 60 s on the same error. The options are to tell a refusal (`invalid_grant`) from a transport failure, or to make
   one bounded retry at T. Neither is chosen here.
+  *Amended 2027-01-02 (owner)*: a renewal that fails without an answer from the provider is retried until the token expires: after
+  1 s, then 5 s after each failed attempt. The console still ends at T. An answer that refuses the automatic renewal starts no retry.
 - **N5 (revision 3)**: accessibility. "Session expired" now also appears on a timer, with no action by the operator. Focus does not
   move to the heading and nothing is announced (no live region), so a screen-reader user is not told that the console ended. The
   gateway's path has the same gap, but there an action of the operator's comes first.

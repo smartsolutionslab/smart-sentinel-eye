@@ -747,7 +747,7 @@ describe('A failed renewal keeps the console, adversarially', () => {
     expect(screen.queryByRole('heading', { name: /session expired/i })).not.toBeInTheDocument();
   });
 
-  it('A network failure on the automatic renewal is retried once, and a grant keeps the console past its first token', async () => {
+  it('A network failure on the automatic renewal is retried, and a grant keeps the console past its first token', async () => {
     window.history.pushState({}, '', '/cameras');
     await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
     const outage = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -768,7 +768,7 @@ describe('A failed renewal keeps the console, adversarially', () => {
     expect(screen.getByRole('link', { name: /^layouts$/i })).toBe(link);
   });
 
-  it("A network failure that the one retry does not recover from ends the console at the token's expiry", async () => {
+  it("A network failure that no retry recovers from ends the console at the token's expiry", async () => {
     window.history.pushState({}, '', '/cameras');
     await startManager({ automaticSilentRenew: true, expiresInSeconds: 3 });
     answers.token = () => Promise.reject(new TypeError('Failed to fetch'));
