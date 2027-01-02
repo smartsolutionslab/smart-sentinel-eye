@@ -7,7 +7,8 @@ interface ChainRowProps {
   summary: string;
   /** The line describing the revision the row summarises, if any. */
   detail?: ReactNode;
-  children: ReactNode;
+  /** The actions, if the session has any here. */
+  children?: ReactNode;
 }
 
 export function ChainRow({ identifier, name, nameRef, summary, detail, children }: ChainRowProps) {
@@ -21,7 +22,7 @@ export function ChainRow({ identifier, name, nameRef, summary, detail, children 
       </header>
       <p className="mt-1 text-xs text-fg-muted font-mono">{identifier}</p>
       {detail}
-      <div className="mt-3 flex gap-2">{children}</div>
+      {Boolean(children) && <div className="mt-3 flex gap-2">{children}</div>}
     </li>
   );
 }

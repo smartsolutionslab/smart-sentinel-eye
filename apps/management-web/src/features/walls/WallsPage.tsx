@@ -1,5 +1,6 @@
 import { useListWallsQuery } from '@smart-sentinel-eye/shared/api/walls.api';
 import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fabLabel';
+import { useGrantedScope } from '@smart-sentinel-eye/shared/hooks';
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { Dialog } from '@smart-sentinel-eye/shared/ui/primitives/Dialog';
@@ -17,6 +18,7 @@ import { useLayoutName } from '../useLayoutName';
  */
 export function WallsPage() {
   const headingRef = useRef<ComponentRef<'h1'>>(null);
+  const canChange = useGrantedScope('sse.layouts.write');
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
   const { data, isLoading, isFetching, error, refetch } = useListWallsQuery();
@@ -32,7 +34,7 @@ export function WallsPage() {
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
           Walls
         </h1>
-        <Button onClick={() => setCreating(true)}>New wall</Button>
+        {canChange && <Button onClick={() => setCreating(true)}>New wall</Button>}
       </header>
 
       <RetryBanner

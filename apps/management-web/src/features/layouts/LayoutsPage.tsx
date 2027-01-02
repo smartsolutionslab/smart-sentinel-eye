@@ -14,7 +14,7 @@ import { ambiguousNamesOf, fabLabel } from '@smart-sentinel-eye/shared/format/fa
 import { RetryBanner } from '@smart-sentinel-eye/shared/ui/composites/RetryBanner';
 import { Button } from '@smart-sentinel-eye/shared/ui/primitives/Button';
 import { DropdownMenu, type MenuEntry } from '@smart-sentinel-eye/shared/ui/primitives/DropdownMenu';
-import { useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
+import { useGrantedScope, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { useState } from 'react';
 import { ChainRow } from '../ChainRow';
 import { RefusalNotice } from '../RefusalNotice';
@@ -31,6 +31,7 @@ const STATE_FILTERS = labelled<LayoutRevisionState | 'All'>(['All', 'Draft', 'Pu
 
 export function LayoutsPage() {
   const { headingRef, focusHeading } = useHeadingFocus();
+  const canChange = useGrantedScope('sse.layouts.write');
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<LayoutEditTarget>();
   const [filter, setFilter] = useState<LayoutRevisionState | 'All'>('All');
@@ -120,7 +121,7 @@ export function LayoutsPage() {
     <section className="p-6">
       <header className="flex items-center justify-between mb-6">
         <PageHeading ref={headingRef}>Layouts</PageHeading>
-        <Button onClick={() => setCreateOpen(true)}>New layout</Button>
+        {canChange && <Button onClick={() => setCreateOpen(true)}>New layout</Button>}
       </header>
 
       <StateFilter options={STATE_FILTERS} value={filter} onChange={setFilter} className="mb-4 flex gap-2" />
@@ -211,62 +212,66 @@ export function LayoutsPage() {
                 summarised !== undefined && <p className="mt-1 text-xs text-fg-muted">{tileSummary(summarised)}</p>
               }
             >
-              {draft !== undefined && (
-                <Button
-                  variant="secondary"
-                  unavailable={disabled}
-                  onClick={() => {
-                    if (disabled) return;
-                    track(
-                      chain.layoutIdentifier,
-                      'draft',
-                      publishRevision({
-                        layoutIdentifier: chain.layoutIdentifier,
-                        revisionNumber: draft.revisionNumber,
-                        version: chain.version,
-                      }),
-                    );
-                  }}
-                >
-                  Publish
-                </Button>
-              )}
-              {draft !== undefined && (
-                // Native: it sends nothing, so it is never the control in flight (ADR-0151).
-                <Button variant="secondary" disabled={disabled} onClick={() => onEditDraft(chain, draft)}>
-                  Edit draft
-                </Button>
-              )}
-              {/*
+              {canChange && (
+                <>
+                  {draft !== undefined && (
+                    <Button
+                      variant="secondary"
+                      unavailable={disabled}
+                      onClick={() => {
+                        if (disabled) return;
+                        track(
+                          chain.layoutIdentifier,
+                          'draft',
+                          publishRevision({
+                            layoutIdentifier: chain.layoutIdentifier,
+                            revisionNumber: draft.revisionNumber,
+                            version: chain.version,
+                          }),
+                        );
+                      }}
+                    >
+                      Publish
+                    </Button>
+                  )}
+                  {draft !== undefined && (
+                    // Native: it sends nothing, so it is never the control in flight (ADR-0151).
+                    <Button variant="secondary" disabled={disabled} onClick={() => onEditDraft(chain, draft)}>
+                      Edit draft
+                    </Button>
+                  )}
+                  {/*
                   Offered while a draft is open as well (spec 038 FR-003). That
                   is also the app's route to a chain with two open drafts —
                   recorded as observed rather than fixed, because suppressing it
                   reverses a stated requirement.
                 */}
-              {(live !== undefined || fullyArchived) && (
-                <Button
-                  variant="secondary"
-                  unavailable={disabled}
-                  onClick={() => {
-                    if (disabled) return;
-                    const baseline = live ?? newest;
-                    if (baseline !== undefined) {
-                      void onEdit(chain, baseline);
-                    }
-                  }}
-                >
-                  Edit (new draft)
-                </Button>
-              )}
-              {moreActions.length > 0 && (
-                <DropdownMenu
-                  trigger={
-                    <Button variant="ghost" unavailable={disabled} aria-label={`More actions for ${name}`}>
-                      More actions
+                  {(live !== undefined || fullyArchived) && (
+                    <Button
+                      variant="secondary"
+                      unavailable={disabled}
+                      onClick={() => {
+                        if (disabled) return;
+                        const baseline = live ?? newest;
+                        if (baseline !== undefined) {
+                          void onEdit(chain, baseline);
+                        }
+                      }}
+                    >
+                      Edit (new draft)
                     </Button>
-                  }
-                  entries={moreActions}
-                />
+                  )}
+                  {moreActions.length > 0 && (
+                    <DropdownMenu
+                      trigger={
+                        <Button variant="ghost" unavailable={disabled} aria-label={`More actions for ${name}`}>
+                          More actions
+                        </Button>
+                      }
+                      entries={moreActions}
+                    />
+                  )}
+                </>
               )}
             </ChainRow>
           );
