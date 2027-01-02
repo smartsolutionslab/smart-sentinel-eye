@@ -52,7 +52,7 @@ public class StreamHealthChangedJourneyOriginTests
     public async Task Each_camera_that_changed_begins_its_own_journey()
     {
         RecordingJourneyOrigin journeys = new();
-        var handler = HandlerFor(new FakeBus(), journeys);
+        var handler = HandlerFor(new FakeEventBus(), journeys);
 
         await handler.Handle(DomainEvent(), CancellationToken.None);
         await handler.Handle(DomainEvent(), CancellationToken.None);
@@ -71,7 +71,7 @@ public class StreamHealthChangedJourneyOriginTests
     {
         RecordingJourneyOrigin journeys = new();
 
-        await HandlerFor(new FakeBus(), journeys).Handle(DomainEvent(), CancellationToken.None);
+        await HandlerFor(new FakeEventBus(), journeys).Handle(DomainEvent(), CancellationToken.None);
 
         journeys.Open.ShouldBe(0);
     }
@@ -103,7 +103,7 @@ public class StreamHealthChangedJourneyOriginTests
     {
         RecordingJourneyOrigin journeys = new();
 
-        await HandlerFor(new FakeBus(), journeys).Handle(DomainEvent(), CancellationToken.None);
+        await HandlerFor(new FakeEventBus(), journeys).Handle(DomainEvent(), CancellationToken.None);
 
         journeys.Failure.ShouldBeNull();
     }
@@ -120,7 +120,7 @@ public class StreamHealthChangedJourneyOriginTests
     [Fact]
     public async Task The_announcement_carries_the_camera_that_changed_and_every_other_field()
     {
-        FakeBus bus = new();
+        FakeEventBus bus = new();
         var domainEvent = DomainEvent();
 
         await HandlerFor(bus, new RecordingJourneyOrigin()).Handle(domainEvent, CancellationToken.None);
@@ -149,7 +149,7 @@ public class StreamHealthChangedJourneyOriginTests
     [Fact]
     public async Task The_published_announcement_carries_the_fab()
     {
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         await HandlerFor(bus, new RecordingJourneyOrigin()).Handle(DomainEvent(), CancellationToken.None);
 

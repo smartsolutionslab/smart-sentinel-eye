@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.CameraCatalog.Application.EventHandlers;
-using SmartSentinelEye.CameraCatalog.Application.Tests.Fakes;
 using SmartSentinelEye.CameraCatalog.Domain.Camera;
 using SmartSentinelEye.CameraCatalog.Domain.Camera.Events;
 using SmartSentinelEye.Shared.Contracts.CameraCatalog;

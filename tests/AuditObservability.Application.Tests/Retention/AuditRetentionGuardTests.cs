@@ -25,7 +25,7 @@ public class AuditRetentionGuardTests
         FakeAuditChunkArchiver archiver = new();
         archiver.HoldsMore.Add(fuller.ChunkIdentifier);
         FakeAuditChunkInventory inventory = new([fuller, next]);
-        FakeBus bus = new();
+        FakeEventBus bus = new();
         using var worker = BuildWorker(Services(inventory, archiver, bus));
 
         var finished = await worker.RunOnceAsync(CancellationToken.None);

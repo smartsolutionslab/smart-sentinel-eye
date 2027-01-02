@@ -62,7 +62,7 @@ public class AuditRetentionHostedServiceTests
         var fresh = RetentionChunks.Fresh();
         FakeAuditChunkInventory inventory = new([stale1, stale2, fresh]);
         FakeAuditChunkArchiver archiver = new();
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         var worker = Build(
             chunks: [], archiver: archiver, bus: bus, inventory: inventory);
@@ -82,7 +82,7 @@ public class AuditRetentionHostedServiceTests
         var stale = RetentionChunks.Stale();
         FakeAuditChunkInventory inventory = new([stale]);
         FakeAuditChunkArchiver archiver = new();
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         var worker = Build(
             chunks: [], archiver: archiver, bus: bus, inventory: inventory);
@@ -106,7 +106,7 @@ public class AuditRetentionHostedServiceTests
         {
             FailNextCall = new InvalidOperationException("blob storage down"),
         };
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         var worker = Build(
             chunks: [], archiver: archiver, bus: bus, inventory: inventory);
@@ -170,7 +170,7 @@ public class AuditRetentionHostedServiceTests
     {
         RecordingJourneyOrigin journeys = new();
         FakeAuditChunkArchiver archiver = new();
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         var worker = Build(
             chunks: [RetentionChunks.Stale(), RetentionChunks.Stale(), RetentionChunks.Stale()],
@@ -204,7 +204,7 @@ public class AuditRetentionHostedServiceTests
     public async Task Each_chunk_publishes_through_a_scope_of_its_own()
     {
         FakeAuditChunkArchiver archiver = new();
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         var worker = Build(
             chunks: [RetentionChunks.Stale(), RetentionChunks.Stale(), RetentionChunks.Stale()],
@@ -228,7 +228,7 @@ public class AuditRetentionHostedServiceTests
     public async Task A_run_with_nothing_to_archive_begins_no_journey()
     {
         RecordingJourneyOrigin journeys = new();
-        FakeBus bus = new();
+        FakeEventBus bus = new();
 
         var worker = Build(
             chunks: [RetentionChunks.Fresh(daysOld: 1)],
@@ -257,7 +257,7 @@ public class AuditRetentionHostedServiceTests
         var worker = Build(
             chunks: [RetentionChunks.Stale()],
             archiver: archiver,
-            bus: new FakeBus(),
+            bus: new FakeEventBus(),
             journeys: journeys);
 
         await worker.RunOnceAsync(default);
@@ -277,7 +277,7 @@ public class AuditRetentionHostedServiceTests
         var worker = Build(
             chunks: [RetentionChunks.Stale()],
             archiver: new FakeAuditChunkArchiver(),
-            bus: new FakeBus(),
+            bus: new FakeEventBus(),
             journeys: journeys);
 
         await worker.RunOnceAsync(default);
@@ -308,7 +308,7 @@ public class AuditRetentionHostedServiceTests
     /// </summary>
     /// <summary>
     /// One per scope, delegating to the shared recorder so existing assertions
-    /// on <see cref="FakeBus.Published"/> keep working. Its identity is the
+    /// on <see cref="FakeEventBus.Published"/> keep working. Its identity is the
     /// evidence: in production this is the scoped bus that owns the outbox.
     /// </summary>
     private sealed class ScopedBus(IEventBus inner, List<IEventBus> publishers) : IEventBus
