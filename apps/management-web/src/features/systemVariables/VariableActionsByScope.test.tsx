@@ -1,0 +1,71 @@
+import { session } from '../../test/consoleSession';
+import { ALL_21_SCOPES } from '../../test/scopes';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { store } from '../../app/store';
+
+const variable = vi.hoisted(() => ({
+  variableIdentifier: '11111111-1111-1111-1111-111111111111',
+  version: 0,
+  fab: 'munich',
+  name: 'oeeLine1',
+  type: 'Number',
+  state: 'Defined',
+  value: '87',
+  truthyLabel: null,
+  falsyLabel: null,
+  createdAt: '2026-05-27T10:00:00Z',
+  createdBy: '22222222-2222-2222-2222-222222222222',
+}));
+
+vi.mock('@smart-sentinel-eye/shared/api/systemVariables.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/systemVariables.api')>();
+  const data = [variable];
+  return {
+    ...actual,
+    useListVariablesQuery: () => ({
+      data,
+      currentData: data,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
+    }),
+  };
+});
+
+const { SystemVariablesPage } = await import('./SystemVariablesPage');
+
+const renderPage = () =>
+  render(
+    <Provider store={store}>
+      <SystemVariablesPage />
+    </Provider>,
+  );
+
+describe('System variable actions follow the scopes of the session', () => {
+  beforeEach(() => {
+    session.scope = 'openid sse.variables.read';
+  });
+
+  it('shows the values and nothing that changes them', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'oeeLine1' })).toBeInTheDocument();
+    expect(screen.getByText('87')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    for (const name of ['New variable', 'Set value', 'Archive']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it('offers every action with the write scope', () => {
+    session.scope = ALL_21_SCOPES;
+    renderPage();
+
+    expect(screen.getByRole('textbox', { name: 'New value for oeeLine1' })).toBeInTheDocument();
+    for (const name of ['New variable', 'Set value', 'Archive']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+});
