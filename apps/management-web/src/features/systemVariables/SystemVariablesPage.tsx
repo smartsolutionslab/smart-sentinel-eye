@@ -23,6 +23,9 @@ import { SystemVariableDialog } from './SystemVariableDialog';
 
 const STATE_FILTERS = labelled<VariableState | 'All'>(['All', 'Defined', 'Archived']);
 
+// A write names the version on screen, so on a variable that a rule keeps changing an old list refuses nearly every one.
+const VARIABLES_POLL_MS = 3000;
+
 export function SystemVariablesPage() {
   const { headingRef, focusHeading } = useHeadingFocus();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -50,6 +53,7 @@ export function SystemVariablesPage() {
   // pulling every row to the browser to do it, which against 1618 of them is
   // its own problem.
   const variablesArgs = filter === 'All' ? { includeArchived: true } : { state: filter };
+  const [readFailed, setReadFailed] = useState(false);
   // Spec 317 (#2751): strikes need a refresh, and a passive tab otherwise
   // never refetches on its own.
   const {
@@ -59,7 +63,13 @@ export function SystemVariablesPage() {
     error,
     refetch,
     requestId,
-  } = useListVariablesQuery(variablesArgs, { refetchOnFocus: true });
+  } = useListVariablesQuery(variablesArgs, {
+    refetchOnFocus: true,
+    // After a failure the banner offers the retry; polling on would make it flicker.
+    pollingInterval: readFailed ? 0 : VARIABLES_POLL_MS,
+    skipPollingIfUnfocused: true,
+  });
+  if (!isFetching && readFailed !== (error !== undefined)) setReadFailed(error !== undefined);
 
   // Spec 310 (#2725). Three consecutive 403 refreshes of this argument set
   // take the stale rows off screen, leaving only the existing failure banner.
