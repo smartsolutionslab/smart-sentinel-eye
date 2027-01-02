@@ -101,7 +101,7 @@ public static class AuditEndpoints
         }
 
         // Behind the guard, as in GetTimeline: a caller refused a fab must not learn whether its filters were well-formed.
-        if (TryRefuseFilters(actor, eventKind, resourceIdentifier, out var filterProblem))
+        if (TryRefuseFilters(eventKind, resourceIdentifier, out var filterProblem))
         {
             return filterProblem;
         }
@@ -126,12 +126,10 @@ public static class AuditEndpoints
     }
 
     private static bool TryRefuseFilters(
-        Guid? actor,
         string? eventKind,
         string? resourceIdentifier,
         [NotNullWhen(true)] out IResult? problem) =>
-        IsRefused(actor, value => ActorIdentifier.From(value!.Value), out problem)
-        || IsRefused(eventKind, value => EventKind.From(value!), out problem)
+        IsRefused(eventKind, value => EventKind.From(value!), out problem)
         || IsRefused(resourceIdentifier, value => ResourceIdentifier.From(value!), out problem);
 
     private static bool IsRefused<TRaw, TValue>(

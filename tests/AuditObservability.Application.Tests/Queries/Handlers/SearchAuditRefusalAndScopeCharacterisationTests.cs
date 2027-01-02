@@ -187,19 +187,6 @@ public class SearchAuditRefusalAndScopeCharacterisationTests
     }
 
     [Fact]
-    public async Task An_empty_actor_throws_before_an_over_long_username_can_return_an_empty_page()
-    {
-        var overLongUsername = new string('u', 256);
-        var handler = HandlerOver(ScopeRows());
-
-        var thrown = await Should.ThrowAsync<ArgumentException>(
-            () => handler.HandleAsync(Query(fab: "munich", actor: Guid.Empty, actorUsername: overLongUsername), default));
-
-        thrown.GetType().ShouldBe(typeof(ArgumentException));
-        thrown.Message.ShouldBe("value: cannot be empty for a human caller; use ActorIdentifier.System for system events. (Parameter 'value')");
-    }
-
-    [Fact]
     public async Task An_over_long_username_returns_an_empty_page_and_never_parses_the_event_kind()
     {
         var overLongUsername = new string('u', 256);

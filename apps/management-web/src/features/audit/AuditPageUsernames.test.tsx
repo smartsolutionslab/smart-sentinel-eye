@@ -113,6 +113,17 @@ describe('AuditPage - usernames', () => {
     expect(audits().at(-1)?.searchParams.get('actor')).toBe(ANNA);
   });
 
+  it.each(['system', ' System '])('Finds what the system did under the name its rows show, as %j', async (typed) => {
+    const user = userEvent.setup();
+    await screen.findByText('RulePublishedV1');
+
+    await searchFor(user, typed);
+
+    await waitFor(() => expect(screen.queryByText('RulePublishedV1')).not.toBeInTheDocument());
+    expect(await screen.findByText('RuleArchivedV1')).toBeInTheDocument();
+    expect(audits().at(-1)?.searchParams.get('actor')).toBe(SYSTEM);
+  });
+
   it('Says that nobody has the username instead of showing an empty or an older trail', async () => {
     const user = userEvent.setup();
     await screen.findByText('RulePublishedV1');
