@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
+import { layoutsApi } from '@smart-sentinel-eye/shared/api/layouts.api';
+import { jsonResponse } from '@smart-sentinel-eye/shared/test/responses';
 import { store } from '../../app/store';
 import type { LayoutHubCallbacks } from '@smart-sentinel-eye/shared/realtime/layoutHub';
 import { CONFLICT_FALLBACK } from '@smart-sentinel-eye/shared/api/problemDetail';
@@ -17,6 +19,9 @@ import { CONFLICT_FALLBACK } from '@smart-sentinel-eye/shared/api/problemDetail'
  * convention (`refusal(status, title, detail?)`, `role="alert"`, and the
  * shared `CONFLICT_FALLBACK` string).
  */
+
+// gateway.ts reads the API origin when the module loads.
+vi.hoisted(() => vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test'));
 
 const getWallMock = vi.fn();
 const switchMock = vi.fn(async () => ({ data: {} }));
@@ -313,5 +318,49 @@ describe('WallDetailPage — what a scene switch sends', () => {
       target: 'layout',
       layout: 'b',
     });
+  });
+});
+
+describe('WallDetailPage — a scene whose layout is no longer published', () => {
+  const layouts = (stateOfA: string) => ({
+    chains: [
+      { layoutIdentifier: 'a', name: 'Furnace', fab: 'munich', revisions: [{ revisionNumber: 1, state: stateOfA }] },
+      { layoutIdentifier: 'b', name: 'Coiler', fab: 'munich', revisions: [{ revisionNumber: 1, state: 'Published' }] },
+    ],
+    published: [],
+  });
+  let stateOfA = 'Archived';
+
+  beforeEach(() => {
+    switchState = { isLoading: false };
+    stateOfA = 'Archived';
+    store.dispatch(layoutsApi.util.resetApiState());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(layouts(stateOfA))),
+    );
+    getWallMock.mockReturnValue({ data: wall(), isLoading: false, error: undefined, refetch: refetchMock });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Says that the wall shows no picture, and marks the scene in the list', async () => {
+    renderPage();
+
+    expect(await screen.findByText(/shows no picture until you switch to another scene/)).toBeInTheDocument();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Furnace (no longer published)');
+    expect(rows[1]).not.toHaveTextContent('no longer published');
+  });
+
+  it('Says nothing while the scene is published, and follows when it is archived elsewhere', async () => {
+    stateOfA = 'Published';
+    renderPage();
+    await screen.findByText('Showing: Furnace');
+    expect(screen.queryByText(/no longer published/)).not.toBeInTheDocument();
+
+    stateOfA = 'Archived';
+    act(() => hubCallbacks?.onArchived?.({} as never));
+
+    expect(await screen.findByText(/shows no picture until you switch to another scene/)).toBeInTheDocument();
   });
 });

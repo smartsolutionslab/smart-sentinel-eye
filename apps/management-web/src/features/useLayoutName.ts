@@ -15,3 +15,13 @@ export function useLayoutName(): (layoutIdentifier: string) => string {
     return layout === undefined ? layoutIdentifier : fabLabel(layout, ambiguousNames);
   };
 }
+
+/** Tells a layout the list holds without a published revision. One the list does not hold counts as published. */
+export function useIsUnpublished(): (layoutIdentifier: string) => boolean {
+  const { data } = useListLayoutsQuery(undefined, { refetchOnMountOrArgChange: true });
+
+  return (layoutIdentifier) => {
+    const layout = data?.chains.find((candidate) => candidate.layoutIdentifier === layoutIdentifier);
+    return layout !== undefined && !layout.revisions.some((revision) => revision.state === 'Published');
+  };
+}

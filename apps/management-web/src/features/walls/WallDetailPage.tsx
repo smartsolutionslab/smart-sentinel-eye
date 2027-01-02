@@ -1,3 +1,4 @@
+import { layoutsApi } from '@smart-sentinel-eye/shared/api/layouts.api';
 import { useGetWallQuery, useSwitchWallSceneMutation, wallsApi } from '@smart-sentinel-eye/shared/api/walls.api';
 import { CONFLICT_FALLBACK, isStaleConflict, problemDetail } from '@smart-sentinel-eye/shared/api/problemDetail';
 import { createLayoutHubClient } from '@smart-sentinel-eye/shared/realtime/layoutHub';
@@ -9,7 +10,7 @@ import { useAuth } from 'react-oidc-context';
 import { useDispatch } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import type { AppDispatch } from '../../app/store';
-import { useLayoutName } from '../useLayoutName';
+import { useIsUnpublished, useLayoutName } from '../useLayoutName';
 
 /**
  * Spec 258 US1: an admin's Next/Show controls for one wall, and the
@@ -69,6 +70,8 @@ export function WallDetailPage() {
         ]),
       );
 
+    const readLayoutsAgain = () => dispatch(layoutsApi.util.invalidateTags([{ type: 'LayoutList', id: 'ALL' }]));
+
     const hub = createLayoutHubClient(
       { accessTokenFactory: () => accessTokenRef.current ?? '' },
       {
@@ -76,6 +79,8 @@ export function WallDetailPage() {
           if (message.wall !== wallIdentifier) return;
           readAgain();
         },
+        onPublished: readLayoutsAgain,
+        onArchived: readLayoutsAgain,
         onReconnected: () => {
           readAgain();
         },
@@ -124,6 +129,7 @@ export function WallDetailPage() {
   }, [staleConflict, refetch]);
 
   const nameFor = useLayoutName();
+  const isUnpublished = useIsUnpublished();
 
   if (isLoading) {
     return <p className="p-6 text-sm text-fg-muted">Loading…</p>;
@@ -171,6 +177,11 @@ export function WallDetailPage() {
       <p data-testid="wall-showing" className="mb-4 text-sm text-fg-muted">
         Showing: {nameFor(wall.showing)}
       </p>
+      {isUnpublished(wall.showing) && (
+        <p className="mb-4 text-sm text-accent-warning">
+          This layout is no longer published. The wall shows no picture until you switch to another scene.
+        </p>
+      )}
 
       {/* Mounted before its text: a live region inserted together with its text is not reliably announced. */}
       <p role="status" className={liveUpdatesDown ? 'mb-4 text-sm text-fg-muted' : 'sr-only'}>
@@ -189,7 +200,10 @@ export function WallDetailPage() {
               key={scene}
               className="flex items-center justify-between rounded-md border border-fg-muted/30 bg-bg-elevated px-4 py-3"
             >
-              <span>{nameFor(scene)}</span>
+              <span>
+                {nameFor(scene)}
+                {isUnpublished(scene) && ' (no longer published)'}
+              </span>
               <Button
                 variant="secondary"
                 unavailable={showUnavailable}
