@@ -35,3 +35,21 @@ for (const { shape, viewport } of [
     });
   });
 }
+
+test('the title bar covers no part of a tile', async ({ page }) => {
+  const wall = readLiveVideoWall();
+  await signInToKiosk(page);
+  await page.getByRole('listitem').filter({ hasText: wall.layoutName }).getByRole('button').click();
+  const grid = page.getByTestId('layout-grid');
+  await expect(grid).toBeVisible();
+
+  const { barBottom, gridTop, gridBottom, screenHeight } = await grid.evaluate((element) => ({
+    barBottom: document.querySelector('header')!.getBoundingClientRect().bottom,
+    gridTop: element.getBoundingClientRect().top,
+    gridBottom: element.getBoundingClientRect().bottom,
+    screenHeight: window.innerHeight,
+  }));
+
+  expect(gridTop).toBeGreaterThanOrEqual(barBottom);
+  expect(gridBottom, 'the wall still fits the screen without scrolling').toBeLessThanOrEqual(screenHeight);
+});
