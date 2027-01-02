@@ -13,7 +13,7 @@ vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 vi.mock('react-oidc-context', () => ({
   useAuth: () => ({
     isAuthenticated: true,
-    user: { access_token: 'token', profile: { groups: ['/fabs/munich'] } },
+    user: { access_token: 'token', scope: 'sse.layouts.write', profile: { groups: ['/fabs/munich'] } },
   }),
 }));
 

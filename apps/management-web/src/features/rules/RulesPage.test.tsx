@@ -70,7 +70,7 @@ function rule(overrides: Record<string, unknown> = {}) {
 // The page renders RuleDialog, which reads the operator's fabs from the OIDC
 // claims. One fab: the fab is inferred and no selector appears (ADR-0114).
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.rules.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/rules.api', async (importOriginal) => {

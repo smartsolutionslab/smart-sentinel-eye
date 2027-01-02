@@ -13,7 +13,7 @@ vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 // RegisterCameraDialog (always mounted, closed) reads the operator's fabs
 // via useAssignedFabs -> useAuth, the same stub CamerasPage.test.tsx uses.
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: ['/fabs/munich'] } } }),
+  useAuth: () => ({ user: { scope: 'sse.cameras.write', profile: { groups: ['/fabs/munich'] } } }),
 }));
 
 const { camerasApi } = await import('@smart-sentinel-eye/shared/api/cameras.api');

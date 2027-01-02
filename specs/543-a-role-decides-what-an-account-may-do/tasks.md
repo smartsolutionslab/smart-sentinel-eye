@@ -1,7 +1,7 @@
 # Tasks 543: A role decides what an account may do
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Issue**: #2487 (feature-level, no per-task issues) ·
-**Status**: draft
+**Status**: approved by the owner on 2027-01-02
 
 **Rules for every task**
 - The test task comes first, and its output is kept verbatim: failing for new behaviour, passing for a refactor
@@ -15,7 +15,7 @@
 
 ## Slice 1: the console shows only what the session may do (US4)
 
-- [ ] **T001 (refactor, green before and after)** FR-014: every page test of the console mounts its page with a session
+- [x] **T001 (refactor, green before and after)** FR-014: every page test of the console mounts its page with a session
   that holds the scopes. One helper for it in `apps/management-web/src/test/`, used by both page harnesses; the remotes
   add `scope` to their existing mocks. No assertion changes.
 - [ ] **T002 (tests, red)** FR-009, FR-011: `apps/shared/src/hooks/useGrantedScope.test.tsx`. No provider, no session

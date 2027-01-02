@@ -24,7 +24,9 @@ const renameCamera = vi.hoisted(() => vi.fn());
 const retireCamera = vi.hoisted(() => vi.fn());
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: 'operator-access-token', profile: { groups: groups.current } } }),
+  useAuth: () => ({
+    user: { access_token: 'operator-access-token', scope: 'sse.cameras.write', profile: { groups: groups.current } },
+  }),
 }));
 
 vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => {

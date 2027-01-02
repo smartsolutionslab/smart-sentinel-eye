@@ -21,7 +21,7 @@ const assignedGroups = { current: ['/fabs/munich'] as string[] };
 const archiveMock = vi.hoisted(() => vi.fn(async () => ({ data: 'noop' })));
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { profile: { groups: assignedGroups.current } } }),
+  useAuth: () => ({ user: { scope: 'sse.variables.write', profile: { groups: assignedGroups.current } } }),
 }));
 
 const listMock = vi.fn();

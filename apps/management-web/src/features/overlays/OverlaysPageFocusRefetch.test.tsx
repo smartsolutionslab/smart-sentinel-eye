@@ -1,3 +1,4 @@
+import '../../test/consoleSession';
 import { render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';

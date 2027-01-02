@@ -34,7 +34,7 @@ vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
  * reason — same-instance reuse is exactly the condition issue #2522 needs.
  */
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: 'operator-access-token' } }),
+  useAuth: () => ({ user: { access_token: 'operator-access-token', scope: 'sse.cameras.write' } }),
 }));
 
 // CameraViewer mounts a WhepClient that talks to RTCPeerConnection, and jsdom

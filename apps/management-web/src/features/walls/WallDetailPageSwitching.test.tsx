@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { createApiStore } from '@smart-sentinel-eye/shared/store';
 import { jsonResponse } from '@smart-sentinel-eye/shared/test/responses';
 
-vi.mock('react-oidc-context', () => ({ useAuth: () => undefined }));
+vi.mock('react-oidc-context', () => ({ useAuth: () => ({ user: { scope: 'sse.layouts.write' } }) }));
 
 // The API origin is read when the module loads.
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');

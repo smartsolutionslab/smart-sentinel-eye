@@ -15,7 +15,9 @@ import { createApiStore } from '@smart-sentinel-eye/shared/store';
 const token = vi.hoisted(() => ({ value: undefined as string | undefined }));
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: token.value === undefined ? undefined : { access_token: token.value } }),
+  useAuth: () => ({
+    user: token.value === undefined ? undefined : { access_token: token.value, scope: 'sse.cameras.write' },
+  }),
 }));
 
 const viewerRenders = vi.hoisted(() => [] as { getToken: () => Promise<string | null> }[]);

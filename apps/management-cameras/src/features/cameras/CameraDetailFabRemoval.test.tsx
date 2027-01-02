@@ -11,7 +11,7 @@ import { jsonResponse } from '@smart-sentinel-eye/shared/test/responses';
 vi.stubEnv('VITE_API_GATEWAY_URL', 'http://gateway.test');
 
 vi.mock('react-oidc-context', () => ({
-  useAuth: () => ({ user: { access_token: 'operator-access-token' } }),
+  useAuth: () => ({ user: { access_token: 'operator-access-token', scope: 'sse.cameras.write' } }),
 }));
 
 // CameraDetailViewer (the hook/composite seam, #2846/ADR-0169) makes this

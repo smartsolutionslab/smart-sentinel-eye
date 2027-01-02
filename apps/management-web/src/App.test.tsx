@@ -1,4 +1,5 @@
-import { ALL_21_SCOPES } from './test/appShellHarness';
+import './test/appShellHarness';
+import { ALL_21_SCOPES } from './test/scopes';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';

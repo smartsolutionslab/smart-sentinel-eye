@@ -1,31 +1,6 @@
 import { vi } from 'vitest';
 
 // Import this module FIRST in a test file: its `vi.mock` calls only reach modules loaded after it.
-// Every console scope, so that no surface is gated away.
-export const ALL_21_SCOPES = [
-  'sse.variables.write',
-  'sse.identity.kiosks.read',
-  'sse.identity.devices.read',
-  'sse.audit.read',
-  'sse.cameras.read',
-  'sse.overlays.read',
-  'sse.identity.devices.write',
-  'sse.rules.read',
-  'sse.overlays.write',
-  'sse.events.read',
-  'sse.streams.write',
-  'sse.layouts.write',
-  'sse.variables.read',
-  'sse.events.write',
-  'sse.identity.kiosks.write',
-  'sse.rules.write',
-  'sse.webhooks.write',
-  'sse.cameras.write',
-  'sse.streams.read',
-  'sse.events.types.write',
-  'sse.layouts.read',
-].join(' ');
-
 vi.mock('@smart-sentinel-eye/shared/api/cameras.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@smart-sentinel-eye/shared/api/cameras.api')>();
   return {
