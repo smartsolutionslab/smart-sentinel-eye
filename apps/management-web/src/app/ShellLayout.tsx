@@ -143,7 +143,11 @@ export function SurfaceCrash() {
   // Re-navigating to the same path gives the router a fresh location, which
   // resets its error boundary and re-renders the surface. The old shell
   // called the boundary's own reset; a data router has no equivalent.
-  const retry = () => navigate(location.pathname, { replace: true });
+  const retry = () => {
+    // The button goes with the panel. Same target as "Go to…", which also opens a surface.
+    document.querySelector<ComponentRef<'a'>>('nav a[aria-current="page"]')?.focus();
+    void navigate(location.pathname, { replace: true });
+  };
 
   // FR-007/FR-008 (spec 316): a federated remote that failed to load is
   // contained the same way a crashed surface is, but with its own wording —
