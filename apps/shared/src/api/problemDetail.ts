@@ -17,7 +17,8 @@ export function problemDetail(error: unknown, fallback: string): string | null {
     if (typeof data === 'object' && data !== null && 'detail' in data) {
       const detail = (data as { detail: unknown }).detail;
       if (typeof detail === 'string') {
-        return detail;
+        // .NET ends the message of a refused argument with its name in the code.
+        return detail.replace(/ \(Parameter '[^']*'\)$/, '');
       }
     }
   }
