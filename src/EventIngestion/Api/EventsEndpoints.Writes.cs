@@ -64,13 +64,13 @@ public static partial class EventsEndpoints
         // a key would file a second event under a second identifier — no conflict
         // to notice, just a duplicate. With a key the caller gets the first
         // event's identifier back instead.
-        return await IdempotentRequest.ExecuteCreateAsync(
+        return await IdempotentRequest.ExecuteAsync(
             new IdempotentExecution(
                 ManualScope(key, user, admission.Value, body),
                 services.Idempotency,
                 services.Clock),
-            identifier => $"/events/{identifier}",
             token => EventIngestStore.StoreOrRefuseAsync(services.Limiter, services.ScopeFactory, envelope, token),
+            (identifier, token) => EventIngestStore.ReplayAsync(services.ScopeFactory, envelope.Fab, identifier, token),
             cancellationToken);
     }
 
@@ -238,10 +238,10 @@ public static partial class EventsEndpoints
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
-        return await IdempotentRequest.ExecuteCreateAsync(
+        return await IdempotentRequest.ExecuteAsync(
             new IdempotentExecution(WebhookScope(key, integration, body), idempotency, timeProvider),
-            identifier => $"/events/{identifier}",
             token => EventIngestStore.StoreOrRefuseAsync(limiter, scopeFactory, envelope, token),
+            (identifier, token) => EventIngestStore.ReplayAsync(scopeFactory, envelope.Fab, identifier, token),
             cancellationToken);
     }
 

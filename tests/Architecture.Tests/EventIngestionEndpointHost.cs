@@ -102,6 +102,7 @@ internal sealed class EventIngestionEndpointHost : IAsyncDisposable
             .AddSingleton(Storage.Object)
             .AddSingleton(IdempotencyStore.Object)
             .AddSingleton(Integrations.Object)
+            .AddSingleton(DeadLetters.Object)
             .AddSingleton(Authentication.Object)
             .AddSingleton(Clock.Object)
             .AddSingleton(Limiter)

@@ -288,7 +288,7 @@ public class ConcurrencyConflictDeclarationTests
     /// <c>Id</c> is a fresh Guid v7 and <c>StoreOrRefuseAsync</c> answers 503 to
     /// every non-cancel exception anyway, so no database exception on that route
     /// survives to be rendered as a 409. It is wired to
-    /// <c>IdempotentRequest.ExecuteCreateAsync</c> against a registered
+    /// <c>IdempotentRequest.ExecuteAsync</c> against a registered
     /// <c>IdempotencyStore&lt;EventIngestionDbContext&gt;</c>, and that 409 is
     /// <em>returned</em> rather than thrown — outside the catch — so two
     /// concurrent calls sharing a key and a caller make the second answer
@@ -328,7 +328,7 @@ public class ConcurrencyConflictDeclarationTests
             + "composite key (Fab, Id, IngestedAt) at EventConfiguration.cs:30, but it is unreachable "
             + "(Id is a fresh Guid v7) and moot either way: StoreOrRefuseAsync catches every non-cancel "
             + "exception and answers 503, so no database exception on this path ever reaches the "
-            + "handlers that render 409. The 409 is IdempotentRequest.ExecuteCreateAsync answering "
+            + "handlers that render 409. The 409 is IdempotentRequest.ExecuteAsync answering "
             + "IDEMPOTENT_REQUEST_IN_PROGRESS, which is returned rather than thrown and so is outside "
             + "that catch"),
         new(
