@@ -19,8 +19,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string OperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string AdminPassword = SeededCredentials.AdminMunich;
     private const string CorrectedUrl = "rtsp://10.0.5.44/h264";
 
     /// <summary>
@@ -53,7 +53,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task Correcting_the_address_stores_it_and_advances_the_version()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
         var version = await VersionOfAsync(cameras, camera);
 
@@ -72,7 +72,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task A_stale_version_is_refused_and_the_address_is_untouched()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
         var version = await VersionOfAsync(cameras, camera);
 
@@ -116,7 +116,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task A_change_without_an_If_Match_is_refused()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
 
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")
@@ -138,7 +138,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task A_retired_cameras_address_cannot_be_changed()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
 
         (await cameras.PostAsync($"/cameras/{camera}/retire", null))
@@ -153,7 +153,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
     [Fact]
     public async Task An_unusable_address_is_refused_and_the_stored_one_is_unchanged()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
         var version = await VersionOfAsync(cameras, camera);
         var original = await StoredAddressAsync(camera);
@@ -181,7 +181,7 @@ public sealed class ChangeCameraAddressIntegrationTests(AspireFixture aspire) : 
     }
 
     private async Task<HttpClient> ClientFor(string username) =>
-        await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, OperatorPassword);
+        await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, AdminPassword);
 
     private static JsonContent Body(string rtspUrl) =>
         JsonContent.Create(new PatchCameraBodyBuilder().WithRtspUrl(rtspUrl).Build());

@@ -59,7 +59,7 @@
 - [x] **T019 (feat)** The realm file: role `operator`, its assignments, `admin` for the two service accounts, and the
   admins `admin@dresden.test`, `admin@berlin.test`, `admin@hamburg.test` and `admin-multi@smart-sentinel-eye.test`
   (Munich and Dresden). `SeededCredentials.cs`.
-- [ ] **T020 (refactor, green before and after)** FR-014: the 13 files of `CameraCatalog/` do an admin's work as an
+- [x] **T020 (refactor, green before and after)** FR-014: the 13 files of `CameraCatalog/` do an admin's work as an
   admin of the same fab. Reads stay with the operator.
 - [ ] **T021 (refactor, green before and after)** FR-014: the 13 files of `EventIngestion/` and their two API helpers.
   The probes that plant a client without a scope sign in an admin, so that the client stays the only reason for the 403.

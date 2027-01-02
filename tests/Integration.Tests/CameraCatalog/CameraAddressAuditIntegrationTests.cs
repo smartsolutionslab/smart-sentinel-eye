@@ -19,8 +19,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class CameraAddressAuditIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string OperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string AdminPassword = SeededCredentials.AdminMunich;
     private const string CorrectedUrl = "rtsp://10.0.5.44/h264";
 
     public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
@@ -28,9 +28,9 @@ public sealed class CameraAddressAuditIntegrationTests(AspireFixture aspire) : I
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
-    public async Task A_correction_is_audited_once_and_names_the_operator()
+    public async Task A_correction_is_audited_once_and_names_the_admin()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
 
         await CorrectAsync(cameras, camera, CorrectedUrl);
@@ -54,7 +54,7 @@ public sealed class CameraAddressAuditIntegrationTests(AspireFixture aspire) : I
     [Fact]
     public async Task Re_submitting_the_same_address_adds_no_second_audit_row()
     {
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras);
 
         await CorrectAsync(cameras, camera, CorrectedUrl);
@@ -82,7 +82,7 @@ public sealed class CameraAddressAuditIntegrationTests(AspireFixture aspire) : I
     {
         var marker = $"SECRET-{Guid.CreateVersion7():N}";
         var changedMarker = $"SECRET2-{Guid.CreateVersion7():N}";
-        using var cameras = await ClientFor(MunichOperator);
+        using var cameras = await ClientFor(MunichAdmin);
         var camera = await RegisterAsync(cameras, $"rtsp://10.0.5.12/h264?token={marker}");
 
         await CorrectAsync(cameras, camera, $"rtsp://10.0.5.12/h264?token={changedMarker}");
@@ -133,7 +133,7 @@ public sealed class CameraAddressAuditIntegrationTests(AspireFixture aspire) : I
     }
 
     private async Task<HttpClient> ClientFor(string username) =>
-        await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, OperatorPassword);
+        await aspire.CreateAuthenticatedClientAsync("camera-catalog", username, AdminPassword);
 
     private static async Task CorrectAsync(HttpClient cameras, Guid camera, string rtspUrl)
     {

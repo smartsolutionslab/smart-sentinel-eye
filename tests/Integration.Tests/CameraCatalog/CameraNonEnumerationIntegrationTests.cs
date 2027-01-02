@@ -28,12 +28,14 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class CameraNonEnumerationIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
 
     public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
@@ -43,7 +45,7 @@ public sealed class CameraNonEnumerationIntegrationTests(AspireFixture aspire) :
     [Fact]
     public async Task Reading_another_fabs_camera_is_byte_identical_to_reading_one_that_never_existed()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich);
 
         using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
@@ -62,10 +64,10 @@ public sealed class CameraNonEnumerationIntegrationTests(AspireFixture aspire) :
     [Fact]
     public async Task Correcting_another_fabs_camera_is_byte_identical_to_correcting_one_that_never_existed()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich);
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         var crossFab = await PatchAsync(dresden, inMunich, expectedVersion: 0);
         var neverExisted = await PatchAsync(dresden, Guid.CreateVersion7(), expectedVersion: 0);
@@ -98,10 +100,10 @@ public sealed class CameraNonEnumerationIntegrationTests(AspireFixture aspire) :
     [Fact]
     public async Task A_correction_with_no_If_Match_is_refused_identically_whichever_camera_it_names()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich);
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         HttpRequestMessage crossFab = new(HttpMethod.Patch, $"/cameras/{inMunich}") { Content = Body() };
         HttpRequestMessage neverExisted =
@@ -124,10 +126,10 @@ public sealed class CameraNonEnumerationIntegrationTests(AspireFixture aspire) :
     [Fact]
     public async Task A_correction_with_a_valid_If_Match_is_refused_identically_whichever_camera_it_names()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich);
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         var crossFab = await PatchAsync(dresden, inMunich, expectedVersion: 1);
         var neverExisted = await PatchAsync(dresden, Guid.CreateVersion7(), expectedVersion: 1);
@@ -143,12 +145,12 @@ public sealed class CameraNonEnumerationIntegrationTests(AspireFixture aspire) :
     /// than fab scoping, and every other test in this file would still pass.
     /// </summary>
     [Fact]
-    public async Task An_operator_holding_both_fabs_can_read_and_correct_the_camera()
+    public async Task An_admin_holding_both_fabs_can_read_and_correct_the_camera()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich);
 
-        using var multiFab = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var multiFab = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
 
         var read = await multiFab.GetAsync($"/cameras/{inMunich}?fabId=munich");
         read.StatusCode.ShouldBe(HttpStatusCode.OK);

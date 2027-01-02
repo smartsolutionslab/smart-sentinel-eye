@@ -17,8 +17,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
 
@@ -29,7 +29,7 @@ public sealed class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLife
     [Fact]
     public async Task Reading_one_camera_returns_it_with_a_version_on_both_the_ETag_and_the_body()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, UniqueName());
 
         var response = await cameras.GetAsync($"/cameras/{camera}");
@@ -57,7 +57,7 @@ public sealed class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLife
     [Fact]
     public async Task A_retired_camera_is_still_readable_and_says_so()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, UniqueName());
 
         (await cameras.PostAsync($"/cameras/{camera}/retire", null))
@@ -78,7 +78,7 @@ public sealed class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLife
     [Fact]
     public async Task Another_fabs_camera_is_refused_exactly_as_an_unknown_one_is()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich, UniqueName());
 
         using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
@@ -99,7 +99,7 @@ public sealed class GetCameraIntegrationTests(AspireFixture aspire) : IAsyncLife
     [Fact]
     public async Task Every_row_of_the_listing_carries_a_version()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         await RegisterAsync(cameras, UniqueName());
 
         var listed = await cameras.GetAsync("/cameras?limit=200");

@@ -18,10 +18,10 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
 
     // Fixed rather than unique: every test resets the catalogue, and the
     // reuse stories read better naming the same camera the spec names.
@@ -34,7 +34,7 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Retiring_a_camera_succeeds_and_retiring_it_again_announces_nothing_further()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, UniqueName());
 
         (await cameras.PostAsync($"/cameras/{camera}/retire", null))
@@ -71,10 +71,10 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Another_fabs_camera_is_refused_exactly_as_an_unknown_one_is()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich, UniqueName());
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         var crossFab = await dresden.PostAsync($"/cameras/{inMunich}/retire", null);
         var neverExisted = await dresden.PostAsync($"/cameras/{Guid.CreateVersion7()}/retire", null);
@@ -91,7 +91,7 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
             .ShouldBe(unknownProblem.GetProperty("title").GetString());
 
         // And the camera is untouched — a refused retire must not half-happen.
-        using var owner = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var owner = await ClientFor(MunichAdmin, MunichAdminPassword);
         (await NamesAsync(owner)).Length.ShouldBeGreaterThan(0);
     }
 
@@ -108,7 +108,7 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_retired_cameras_name_is_free_again_in_its_own_fab()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var original = await RegisterAsync(cameras, ReusedName);
 
         (await cameras.PostAsync($"/cameras/{original}/retire", null))
@@ -134,7 +134,7 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task An_active_cameras_name_is_still_refused()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         await RegisterAsync(cameras, ReusedName);
 
         var duplicate = await AttemptRegisterAsync(cameras, ReusedName);
@@ -154,8 +154,8 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_retirement_in_one_fab_changes_nothing_in_another()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         var inMunich = await RegisterAsync(munich, ReusedName);
 
@@ -186,7 +186,7 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task Case_insensitivity_survives_reuse()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var original = await RegisterAsync(cameras, "Line-3-Inlet");
 
         // #1434: while it is active, a differently-cased name is the same name.
@@ -212,7 +212,7 @@ public sealed class RetireCameraIntegrationTests(AspireFixture aspire) : IAsyncL
     [Fact]
     public async Task A_retired_camera_leaves_the_default_listing_and_comes_back_when_asked_for()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         await RegisterAsync(cameras, "cam-staying");
         var going = await RegisterAsync(cameras, "cam-going");
 

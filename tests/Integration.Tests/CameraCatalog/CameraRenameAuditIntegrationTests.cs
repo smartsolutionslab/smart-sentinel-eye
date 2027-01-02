@@ -9,8 +9,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string OperatorPassword = SeededCredentials.Op3Munich;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string AdminPassword = SeededCredentials.AdminMunich;
 
     public async ValueTask InitializeAsync() => await aspire.ResetCameraCatalogAsync();
 
@@ -21,8 +21,8 @@ public sealed class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IA
     {
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
             "camera-catalog",
-            MunichOperator,
-            OperatorPassword);
+            MunichAdmin,
+            AdminPassword);
         var oldName = $"audit-{Guid.CreateVersion7():N}"[..24];
         var newName = $"renamed-{Guid.CreateVersion7():N}"[..24];
         var camera = await RegisterAsync(cameras, oldName);
@@ -43,8 +43,8 @@ public sealed class CameraRenameAuditIntegrationTests(AspireFixture aspire) : IA
     {
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
             "camera-catalog",
-            MunichOperator,
-            OperatorPassword);
+            MunichAdmin,
+            AdminPassword);
         var camera = await RegisterAsync(cameras, $"audit-{Guid.CreateVersion7():N}"[..24]);
         var newName = $"renamed-{Guid.CreateVersion7():N}"[..24];
         HttpRequestMessage request = new(HttpMethod.Patch, $"/cameras/{camera}")

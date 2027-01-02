@@ -26,14 +26,12 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 [Collection(AspireCollection.Name)]
 public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
-    private const string MunichOperator = "op-3@munich.test";
-    private const string MunichOperatorPassword = SeededCredentials.Op3Munich;
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
-    private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
-    private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
-    private const string ReadOnlyUser = "operator";
-    private const string ReadOnlyPassword = SeededCredentials.Operator;
+    private const string MunichAdmin = "admin@munich.test";
+    private const string MunichAdminPassword = SeededCredentials.AdminMunich;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string DresdenAdminPassword = SeededCredentials.AdminDresden;
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdminPassword = SeededCredentials.AdminMulti;
     private const string Host = "10.0.5.98";
 
     private static readonly string[] ReadOnlyScopes =
@@ -49,7 +47,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
     public async Task A_writer_reads_the_full_address_with_the_version_an_ETag_and_no_store()
     {
         var marker = Marker();
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, StoredAddress(marker));
         var versionBefore = await VersionOfAsync(cameras, camera);
 
@@ -71,7 +69,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
     public async Task A_caller_holding_only_the_read_scope_is_refused_with_403_and_no_address()
     {
         var marker = Marker();
-        using var writer = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var writer = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(writer, StoredAddress(marker));
         var control = await writer.GetAsync($"/cameras/{camera}/address");
         control.StatusCode.ShouldBe(
@@ -87,7 +85,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
             using var readOnly = aspire.CreateServiceClient("camera-catalog");
             readOnly.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
                 "Bearer",
-                await aspire.GetAccessTokenForClientAsync(clientId, ReadOnlyUser, ReadOnlyPassword, "openid"));
+                await aspire.GetAccessTokenForClientAsync(clientId, MunichAdmin, MunichAdminPassword, "openid"));
             refused = await readOnly.GetAsync($"/cameras/{camera}/address");
         }
         finally
@@ -112,7 +110,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
     [Fact]
     public async Task Another_fabs_camera_and_an_unknown_one_are_refused_alike_beside_a_200_for_the_cameras_own_fab()
     {
-        using var munich = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var munich = await ClientFor(MunichAdmin, MunichAdminPassword);
         var inMunich = await RegisterAsync(munich, StoredAddress(Marker()));
 
         // Positive control: the route exists and answers 200 for the camera's own fab, so the 404s below
@@ -120,7 +118,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
         var own = await munich.GetAsync($"/cameras/{inMunich}/address");
         own.StatusCode.ShouldBe(HttpStatusCode.OK, await BodyAsync(own));
 
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
 
         var crossFab = await dresden.GetAsync($"/cameras/{inMunich}/address");
         var neverExisted = await dresden.GetAsync($"/cameras/{Guid.CreateVersion7()}/address");
@@ -144,7 +142,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
     [Fact]
     public async Task A_retired_camera_is_refused_with_404_as_an_unknown_one_is_and_leaves_no_further_audit_row()
     {
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, StoredAddress(Marker()));
 
         // Positive control: the live camera reads 200 (and leaves its one row), so the 404 below comes
@@ -178,7 +176,7 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
     [Fact]
     public async Task A_two_fab_caller_not_naming_a_fab_is_refused_with_400_and_leaves_no_further_audit_row()
     {
-        using var cameras = await ClientFor(MultiFabOperator, MultiFabOperatorPassword);
+        using var cameras = await ClientFor(MultiFabAdmin, MultiFabAdminPassword);
         var registration = new RegisterCameraBodyBuilder()
             .WithName($"read-{Guid.CreateVersion7():N}"[..24])
             .WithRtspUrl(StoredAddress(Marker()))
@@ -213,13 +211,13 @@ public sealed class CameraAddressReadIntegrationTests(AspireFixture aspire) : IA
     public async Task Only_the_successful_read_is_audited_once_without_the_address()
     {
         var marker = Marker();
-        using var cameras = await ClientFor(MunichOperator, MunichOperatorPassword);
+        using var cameras = await ClientFor(MunichAdmin, MunichAdminPassword);
         var camera = await RegisterAsync(cameras, StoredAddress(marker));
 
         var rowsBefore = await CountAllAsync();
 
         // Refusals first: none of them may leave a row, counted over every camera so a random id is covered.
-        using var dresden = await ClientFor(DresdenOperator, DresdenOperatorPassword);
+        using var dresden = await ClientFor(DresdenAdmin, DresdenAdminPassword);
         (await dresden.GetAsync($"/cameras/{camera}/address")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await cameras.GetAsync($"/cameras/{Guid.CreateVersion7()}/address")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 

@@ -35,8 +35,8 @@ namespace SmartSentinelEye.Integration.Tests.CameraCatalog;
 public class StaleIdempotencyReservationIntegrationTests(AspireFixture aspire)
 {
     private const string Fab = "munich";
-    private const string DresdenOperator = "op-dresden@dresden.test";
-    private const string OperatorPassword = SeededCredentials.OpDresden;
+    private const string DresdenAdmin = "admin@dresden.test";
+    private const string AdminPassword = SeededCredentials.AdminDresden;
     private const string CameraRtspUrl = "rtsp://camera.test/stream";
 
     /// <summary>
@@ -279,7 +279,7 @@ public class StaleIdempotencyReservationIntegrationTests(AspireFixture aspire)
     {
         using var admin = await aspire.CreateAdminClientAsync("camera-catalog");
         using var dresden = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", DresdenOperator, OperatorPassword);
+            "camera-catalog", DresdenAdmin, AdminPassword);
         var key = NewKey();
         var firstName = NewName();
         var secondName = NewName();
