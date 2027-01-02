@@ -192,15 +192,7 @@ export function OverlaysPage() {
                       Discard draft
                     </Button>
                   )}
-                  {/*
-                  Spec 152 US1, spec 305 (#2350) FR-002. Edits the draft that
-                  already exists — the action neither this row nor
-                  LayoutsPage's offered before, and the one the issue's own
-                  scenario needed: a freshly created overlay is `{D}`, where
-                  `Edit (new draft)`'s gate below is false. Sends nothing on
-                  click — a direct navigation to the draft's own edit URL,
-                  and only Save writes.
-                */}
+                  {/* Sends nothing: it opens the draft's own address, and only Save writes. */}
                   {draft !== undefined && (
                     <Button
                       variant="secondary"
@@ -212,12 +204,7 @@ export function OverlaysPage() {
                       Edit draft
                     </Button>
                   )}
-                  {/*
-                  Offered while a draft is open as well (spec 038 FR-003). That
-                  is also the app's route to a chain with two open drafts —
-                  recorded as observed rather than fixed, because suppressing it
-                  reverses a stated requirement.
-                */}
+                  {/* Offered beside an open draft too, so a chain can end up with two drafts. */}
                   {(live !== undefined || fullyArchived) && (
                     <Button
                       variant="secondary"
@@ -253,12 +240,7 @@ export function OverlaysPage() {
                       Revert
                     </Button>
                   )}
-                  {/*
-                  Archive targets the LIVE revision. It used to target `newest`,
-                  so on a chain with an open draft it archived the draft while
-                  the confirmation said the overlay was going out of service.
-                  Both requests succeed, which is why that went unnoticed.
-                */}
+                  {/* The live revision, not the newest: that one may be a draft, which would be archived instead. */}
                   {live !== undefined && (
                     <Button
                       variant="secondary"
@@ -292,6 +274,7 @@ export function OverlaysPage() {
         kioskConsequence="Kiosks using this overlay will stop showing it."
         archiving={archiving}
         reverting={reverting}
+        focusFallback={focusHeading}
         onArchive={(target) => track(target.chain, 'live', archiveRevision(revisionOf(target)))}
         onDiscard={(target) => track(target.chain, 'draft', archiveRevision(revisionOf(target)))}
         onRevert={(target) => track(target.chain, 'live', revertRevision(revisionOf(target)))}

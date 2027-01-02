@@ -233,7 +233,7 @@ export const createAppRouter = () =>
           path: 'overlays/new',
           element: (
             <Gated path="/overlays">
-              <WriteGated scope="sse.overlays.write">
+              <WriteGated key="new" scope="sse.overlays.write">
                 <OverlayCreatePage />
               </WriteGated>
             </Gated>
@@ -244,7 +244,7 @@ export const createAppRouter = () =>
           path: 'overlays/:overlayIdentifier/revisions/:revisionNumber/edit',
           element: (
             <Gated path="/overlays">
-              <WriteGated scope="sse.overlays.write">
+              <WriteGated key="edit" scope="sse.overlays.write">
                 <OverlayEditPage />
               </WriteGated>
             </Gated>

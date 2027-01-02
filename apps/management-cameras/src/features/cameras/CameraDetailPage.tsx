@@ -233,6 +233,7 @@ export function CameraDetailPage() {
         onRetired={() => {
           owed.current = true;
         }}
+        focusFallback={() => headingRef.current?.focus()}
       />
 
       {/* FR-007. A retired camera opens and says so — the record outlives the

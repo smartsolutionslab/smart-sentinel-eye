@@ -26,6 +26,7 @@ import { useLayoutName } from '../useLayoutName';
 export interface RuleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  focusFallback?: () => void;
 }
 
 type ActionType = CreateRuleInput['actionType'];
@@ -57,7 +58,7 @@ const TARGET_NEXT = 'next';
 
 const NEXT_TARGET_OPTION: SelectOption = { value: TARGET_NEXT, label: 'Next scene' };
 
-export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
+export function RuleDialog({ open, onOpenChange, focusFallback }: RuleDialogProps) {
   const [createRule, { isLoading, error, reset: resetMutationState }] = useCreateRuleMutation();
 
   // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
@@ -200,6 +201,7 @@ export function RuleDialog({ open, onOpenChange }: RuleDialogProps) {
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      focusFallback={focusFallback}
       title="New rule"
       description="Rules are created as drafts. Publish when you are ready for them to fire."
     >

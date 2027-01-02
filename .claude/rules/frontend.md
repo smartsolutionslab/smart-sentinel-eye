@@ -14,7 +14,7 @@ paths:
 - **OIDC clients request `openid` alone**; only `kiosk-wall` adds `offline_access` (ADR-0181). The `sse.*` scopes are default client scopes, and
   asking for one the client does not hold fails the whole sign-in.
 - **An action that changes something asks for its scope** with `useGrantedScope`, and is absent without it, never
-  greyed out. The page or the route asks, not the dialog or the form (ADR-0217).
+  greyed out. Whoever offers the action asks; an open dialog or form does not ask again (ADR-0217).
 - **A composite in `apps/shared` does not assume a Redux store** (ADR-0169).
 - **UI**: Radix primitives, Tailwind with design tokens, React Hook Form + Zod (ADR-0077,
   ADR-0078, ADR-0079). Async outcomes stay inline, no toasts (ADR-0166).

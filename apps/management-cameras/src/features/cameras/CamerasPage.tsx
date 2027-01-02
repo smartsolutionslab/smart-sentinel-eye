@@ -250,7 +250,11 @@ export function CamerasPage() {
         </div>
       </footer>
 
-      <RegisterCameraDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <RegisterCameraDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        focusFallback={() => headingRef.current?.focus()}
+      />
     </section>
   );
 }

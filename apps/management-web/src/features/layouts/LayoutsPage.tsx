@@ -240,12 +240,7 @@ export function LayoutsPage() {
                       Edit draft
                     </Button>
                   )}
-                  {/*
-                  Offered while a draft is open as well (spec 038 FR-003). That
-                  is also the app's route to a chain with two open drafts —
-                  recorded as observed rather than fixed, because suppressing it
-                  reverses a stated requirement.
-                */}
+                  {/* Offered beside an open draft too, so a chain can end up with two drafts. */}
                   {(live !== undefined || fullyArchived) && (
                     <Button
                       variant="secondary"
@@ -285,6 +280,7 @@ export function LayoutsPage() {
         kioskConsequence="Kiosks showing this layout will be sent away from it immediately."
         archiving={archiving}
         reverting={reverting}
+        focusFallback={focusHeading}
         onArchive={(target) => track(target.chain, 'live', archiveRevision(revisionOf(target)))}
         onDiscard={(target) => track(target.chain, 'draft', archiveRevision(revisionOf(target)))}
         onRevert={(target) => track(target.chain, 'live', revertRevision(revisionOf(target)))}

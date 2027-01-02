@@ -31,6 +31,7 @@ interface RevisionConfirmationsProps {
   kioskConsequence: string;
   archiving: boolean;
   reverting: boolean;
+  focusFallback: () => void;
   onArchive: (target: RevisionTarget) => void;
   onDiscard: (target: DiscardTarget) => void;
   onRevert: (target: RevisionTarget) => void;
@@ -47,6 +48,7 @@ export function RevisionConfirmations({
   kioskConsequence,
   archiving,
   reverting,
+  focusFallback,
   onArchive,
   onDiscard,
   onRevert,
@@ -58,6 +60,7 @@ export function RevisionConfirmations({
         subject={subjectOf('revision', archive.target)}
         onCancel={archive.cancel}
         pending={archiving}
+        focusFallback={focusFallback}
         onConfirm={archive.confirm(onArchive)}
       >
         <p>
@@ -71,6 +74,7 @@ export function RevisionConfirmations({
         subject={subjectOf('draft revision', discard.target)}
         onCancel={discard.cancel}
         pending={archiving}
+        focusFallback={focusFallback}
         onConfirm={discard.confirm(onDiscard)}
       >
         <p>
@@ -90,6 +94,7 @@ export function RevisionConfirmations({
         subject={subjectOf('revision', revert.target)}
         onCancel={revert.cancel}
         pending={reverting}
+        focusFallback={focusFallback}
         onConfirm={revert.confirm(onRevert)}
       >
         <p>

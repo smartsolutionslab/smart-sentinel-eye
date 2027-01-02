@@ -20,6 +20,7 @@ export interface RevisionActionConfirmationProps {
    * discarding a draft.
    */
   verb?: string;
+  focusFallback?: () => void;
   onConfirm: () => void;
 }
 
@@ -30,6 +31,7 @@ export function RevisionActionConfirmation({
   children,
   pending = false,
   verb = 'Archive',
+  focusFallback,
   onConfirm,
 }: RevisionActionConfirmationProps) {
   return (
@@ -50,6 +52,7 @@ export function RevisionActionConfirmation({
       // primitive already refuses the second click, and re-implementing that
       // here would give four callers a second guard to get wrong.
       pending={pending}
+      focusFallback={focusFallback}
       onConfirm={onConfirm}
     >
       {children}

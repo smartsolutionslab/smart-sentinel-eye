@@ -11,6 +11,7 @@ export interface RetireCameraDialogProps {
   /** Named only when the server cannot infer the fab. */
   fabId?: string;
   onRetired?: () => void;
+  focusFallback?: () => void;
 }
 
 /**
@@ -38,6 +39,7 @@ export function RetireCameraDialog({
   name,
   fabId,
   onRetired,
+  focusFallback,
 }: RetireCameraDialogProps) {
   const [retireCamera, { isLoading, error, reset }] = useRetireCameraMutation();
 
@@ -67,6 +69,7 @@ export function RetireCameraDialog({
       title={`Retire ${name}?`}
       confirmLabel="Retire camera"
       pending={isLoading}
+      focusFallback={focusFallback}
       onConfirm={confirm}
     >
       <p>

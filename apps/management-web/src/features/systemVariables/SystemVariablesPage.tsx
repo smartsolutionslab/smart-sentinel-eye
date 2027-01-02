@@ -195,7 +195,8 @@ export function SystemVariablesPage() {
               <p className="mt-1 text-sm text-fg-muted">
                 Current: <span className="font-mono">{variable.value ?? '(unset)'}</span>
               </p>
-              {canChange && variable.state === 'Defined' && (
+              {/* A value being typed stays when the scope goes: the refused save says why, a vanished input would not. */}
+              {(canChange || editValue !== undefined) && variable.state === 'Defined' && (
                 <div className="mt-3 flex gap-2">
                   <input
                     type="text"
@@ -224,27 +225,29 @@ export function SystemVariablesPage() {
                   >
                     Set value
                   </Button>
-                  <Button
-                    variant="secondary"
-                    aria-describedby={rowDescriptionId}
-                    unavailable={inProgress}
-                    onClick={() => {
-                      // ADR-0151: focus-return (ConfirmDialog reopens on this
-                      // button once archiving natively disabled it before);
-                      // refuse a second confirmation while one archive is
-                      // already in flight.
-                      if (inProgress) return;
-                      archiveFor.ask({
-                        variableIdentifier: variable.variableIdentifier,
-                        state: variable.state,
-                        name: variable.name,
-                        version: variable.version,
-                        fab: variable.fab,
-                      });
-                    }}
-                  >
-                    Archive
-                  </Button>
+                  {canChange && (
+                    <Button
+                      variant="secondary"
+                      aria-describedby={rowDescriptionId}
+                      unavailable={inProgress}
+                      onClick={() => {
+                        // ADR-0151: focus-return (ConfirmDialog reopens on this
+                        // button once archiving natively disabled it before);
+                        // refuse a second confirmation while one archive is
+                        // already in flight.
+                        if (inProgress) return;
+                        archiveFor.ask({
+                          variableIdentifier: variable.variableIdentifier,
+                          state: variable.state,
+                          name: variable.name,
+                          version: variable.version,
+                          fab: variable.fab,
+                        });
+                      }}
+                    >
+                      Archive
+                    </Button>
+                  )}
                 </div>
               )}
             </li>
@@ -261,6 +264,7 @@ export function SystemVariablesPage() {
         subject={archiveFor.target === null ? null : `variable ${archiveFor.target.name}`}
         onCancel={archiveFor.cancel}
         pending={archiving}
+        focusFallback={focusHeading}
         onConfirm={archiveFor.confirm((target) => {
           track(
             target.variableIdentifier,
@@ -283,7 +287,7 @@ export function SystemVariablesPage() {
         </p>
       </RevisionActionConfirmation>
 
-      <SystemVariableDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <SystemVariableDialog open={dialogOpen} onOpenChange={setDialogOpen} focusFallback={focusHeading} />
     </section>
   );
 }

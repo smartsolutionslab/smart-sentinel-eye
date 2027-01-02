@@ -12,6 +12,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   /** True while the confirmed action is in flight. Blocks a second submit. */
   pending?: boolean;
+  /** As in Dialog: receives focus on close when the opener has left the page. */
+  focusFallback?: () => void;
   onConfirm: () => void;
 }
 
@@ -44,6 +46,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   pending = false,
+  focusFallback,
   onConfirm,
 }: ConfirmDialogProps) {
   // This component has no `RadixAlertDialog.Trigger` (it is driven entirely
@@ -86,7 +89,10 @@ export function ConfirmDialog({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            previouslyFocusedRef.current?.focus();
+            const opener = previouslyFocusedRef.current;
+            if (opener?.isConnected) opener.focus();
+            // The confirmed action may already have moved focus on, e.g. to the row's name.
+            else if (document.activeElement === document.body) focusFallback?.();
           }}
         >
           <RadixAlertDialog.Title className="text-lg font-semibold">{title}</RadixAlertDialog.Title>
