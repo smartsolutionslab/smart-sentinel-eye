@@ -2,7 +2,6 @@ using System.Globalization;
 using SmartSentinelEye.Shared.Contracts.SystemVariables;
 using SmartSentinelEye.Shared.Kernel;
 using SmartSentinelEye.SystemVariables.Application.EventHandlers;
-using SmartSentinelEye.SystemVariables.Application.Tests.Fakes;
 using SmartSentinelEye.SystemVariables.Domain.Variable;
 using SmartSentinelEye.SystemVariables.Domain.Variable.Events;
 

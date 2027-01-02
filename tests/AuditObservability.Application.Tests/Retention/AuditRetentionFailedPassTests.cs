@@ -14,7 +14,7 @@ namespace SmartSentinelEye.AuditObservability.Application.Tests.Retention;
 public class AuditRetentionFailedPassTests
 {
     private readonly FakeAuditChunkArchiver archiver = new();
-    private readonly FakeBus bus = new();
+    private readonly FakeEventBus bus = new();
     private readonly RecordingJourneyOrigin journeys = new();
     private readonly CapturingLogger<AuditRetentionHostedService> logger = new();
 

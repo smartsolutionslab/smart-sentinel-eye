@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.OverlayDesigner.Application.EventHandlers;
-using SmartSentinelEye.OverlayDesigner.Application.Tests.Fakes;
 using SmartSentinelEye.OverlayDesigner.Domain.Overlay;
 using SmartSentinelEye.OverlayDesigner.Domain.Overlay.Events;
 using SmartSentinelEye.Shared.Contracts.OverlayDesigner;
