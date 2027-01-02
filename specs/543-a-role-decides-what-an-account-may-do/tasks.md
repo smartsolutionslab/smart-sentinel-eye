@@ -18,7 +18,7 @@
 - [x] **T001 (refactor, green before and after)** FR-014: every page test of the console mounts its page with a session
   that holds the scopes. One helper for it in `apps/management-web/src/test/`, used by both page harnesses; the remotes
   add `scope` to their existing mocks. No assertion changes.
-- [ ] **T002 (tests, red)** FR-009, FR-011: `apps/shared/src/hooks/useGrantedScope.test.tsx`. No provider, no session
+- [x] **T002 (tests, red)** FR-009, FR-011: `apps/shared/src/hooks/useGrantedScope.test.tsx`. No provider, no session
   and a missing scope answer no; a granted scope answers yes; a scope that is gone after a renewal answers no. A role
   name in the profile changes nothing.
 - [ ] **T003 (feat)** `useGrantedScope.ts` and its export. `HeldEventTypesPage` and the tile view use it. The cases of
