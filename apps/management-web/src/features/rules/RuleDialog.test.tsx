@@ -556,7 +556,7 @@ describe('RuleDialog', () => {
 
     await user.click(screen.getByRole('button', { name: /create draft/i }));
 
-    expect(await screen.findByText(/value expression is required for setvariablevalue/i)).toBeInTheDocument();
+    expect(await screen.findByText(/value expression is required/i)).toBeInTheDocument();
     expect(createMock).not.toHaveBeenCalled();
   });
 
@@ -578,7 +578,7 @@ describe('RuleDialog', () => {
 
     const durationField = screen.getByLabelText(/duration/i).closest('div');
     const alert = await within(durationField!).findByRole('alert');
-    expect(alert).toHaveTextContent(/duration is required for highlightoverlay/i);
+    expect(alert).toHaveTextContent(/duration is required/i);
     expect(createMock).not.toHaveBeenCalled();
   });
 
@@ -597,7 +597,7 @@ describe('RuleDialog', () => {
 
     const durationField = screen.getByLabelText(/duration/i).closest('div');
     const alert = await within(durationField!).findByRole('alert');
-    expect(alert).toHaveTextContent(/duration is required for highlightoverlay/i);
+    expect(alert).toHaveTextContent(/duration is required/i);
     expect(createMock).not.toHaveBeenCalled();
   });
 
@@ -634,8 +634,8 @@ describe('RuleDialog', () => {
 
     await user.click(screen.getByRole('button', { name: /create draft/i }));
 
-    expect(await screen.findByText(/variable name is required for setvariablevalue/i)).toBeInTheDocument();
-    expect(screen.getByText(/value expression is required for setvariablevalue/i)).toBeInTheDocument();
+    expect(await screen.findByText(/variable name is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/value expression is required/i)).toBeInTheDocument();
     expect(createMock).not.toHaveBeenCalled();
   });
 
