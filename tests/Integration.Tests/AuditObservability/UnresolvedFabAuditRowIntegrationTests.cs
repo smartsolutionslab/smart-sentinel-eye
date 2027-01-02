@@ -56,6 +56,8 @@ public sealed class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, 
     private const string MunichAdminPassword = SeededCredentials.AdminMunich;
     private const string BerlinOperatorUsername = "op-berlin@berlin.test";
     private const string BerlinOperatorPassword = SeededCredentials.OpBerlin;
+    private const string BerlinAdminUsername = "admin@berlin.test";
+    private const string BerlinAdminPassword = SeededCredentials.AdminBerlin;
     private const string HealthTransitionEventKind = "StreamHealthChangedV1";
 
     /// <summary>Matches <c>StreamHealthTransitionTests.SettleTimeout</c>.</summary>
@@ -350,7 +352,7 @@ public sealed class UnresolvedFabAuditRowIntegrationTests(AspireFixture aspire, 
             $"the row stored for the delivered event is not a Degraded health transition: {nullFabRow}");
 
         using var berlinCameras = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", BerlinOperatorUsername, BerlinOperatorPassword);
+            "camera-catalog", BerlinAdminUsername, BerlinAdminPassword);
         var berlinCamera = await RegisterCameraAsync(
             berlinCameras, $"Cam-BerlinControl-{Guid.NewGuid():N}",
             $"rtsp://10.0.5.{Random.Shared.Next(2, 250)}/h264");

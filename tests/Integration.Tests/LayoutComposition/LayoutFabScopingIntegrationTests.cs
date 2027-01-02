@@ -22,6 +22,7 @@ namespace SmartSentinelEye.Integration.Tests.LayoutComposition;
 public sealed class LayoutFabScopingIntegrationTests(AspireFixture aspire) : IAsyncLifetime
 {
     private const string MultiFabOperator = "op-multi@smart-sentinel-eye.test";
+    private const string MultiFabAdmin = "admin-multi@smart-sentinel-eye.test";
     private const string DresdenOperator = "op-dresden@dresden.test";
     private const string MultiFabOperatorPassword = SeededCredentials.OpMulti;
     private const string DresdenOperatorPassword = SeededCredentials.OpDresden;
@@ -236,7 +237,7 @@ public sealed class LayoutFabScopingIntegrationTests(AspireFixture aspire) : IAs
     private async Task<Guid> RegisterCameraAsync(string fab)
     {
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", MultiFabOperator, MultiFabOperatorPassword);
+            "camera-catalog", MultiFabAdmin, SeededCredentials.AdminMulti);
 
         var body = new RegisterCameraBodyBuilder()
             .WithName($"Cam-{Guid.NewGuid():N}"[..12])

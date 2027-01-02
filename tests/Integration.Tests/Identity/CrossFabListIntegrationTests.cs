@@ -11,10 +11,10 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// Today an omitted <c>fabId</c> becomes <c>Option&lt;FabIdentifier&gt;.None</c>,
 /// which <see cref="SmartSentinelEye.Identity.Application.Queries.Handlers.RegisteredClientProjection"/>
 /// reads as "no filter" rather than "every fab the caller holds", so every
-/// seeded operator can already list every fab's clients — the operator's
+/// seeded admin can already list every fab's clients — the admin's
 /// <c>management-web</c> token names <c>sse.identity.devices.read</c> and
 /// <c>sse.identity.kiosks.read</c> explicitly (spec 200, issue #2279), so the
-/// listing principals below are ordinary seeded operators, not ones invented
+/// listing principals below are ordinary seeded admins, not ones invented
 /// for this test.
 ///
 /// <para>
@@ -30,10 +30,10 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 ///
 /// <para>
 /// <b>I4 is the over-narrowing guard, and it must be written even though it
-/// passes today.</b> The seeded <c>op-multi@smart-sentinel-eye.test</c> holds
+/// passes today.</b> The seeded <c>admin-multi@smart-sentinel-eye.test</c> holds
 /// both munich and dresden. A fix that resolved a single fab (e.g. "use the
 /// first fab in the token") would close the disclosure and still break this
-/// operator — and would ship green without this test existing. Written once
+/// caller — and would ship green without this test existing. Written once
 /// per endpoint, because the narrowing bug could hide in any one of the three
 /// call sites independently.
 /// </para>
@@ -62,7 +62,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 {
     /// <summary>I1 — the red for <c>/kiosks</c>.</summary>
     [Fact]
-    public async Task A_munich_operator_listing_kiosks_without_a_fabId_does_not_see_a_dresden_kiosk()
+    public async Task A_munich_admin_listing_kiosks_without_a_fabId_does_not_see_a_dresden_kiosk()
     {
         using var dresden = await DresdenClientAsync();
         var dresdenClientId = await EnrollKioskAsync(dresden, "dresden");
@@ -91,7 +91,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 
     /// <summary>I2 — the same shape for <c>/devices</c>.</summary>
     [Fact]
-    public async Task A_munich_operator_listing_devices_without_a_fabId_does_not_see_a_dresden_device()
+    public async Task A_munich_admin_listing_devices_without_a_fabId_does_not_see_a_dresden_device()
     {
         using var dresden = await DresdenClientAsync();
         var dresdenClientId = await RegisterDeviceAsync(dresden, "dresden");
@@ -119,7 +119,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 
     /// <summary>I3 — the same shape for <c>/webhook-integrations</c>.</summary>
     [Fact]
-    public async Task A_munich_operator_listing_webhook_integrations_without_a_fabId_does_not_see_a_dresden_integration()
+    public async Task A_munich_admin_listing_webhook_integrations_without_a_fabId_does_not_see_a_dresden_integration()
     {
         using var dresden = await DresdenClientAsync();
         var dresdenClientId = await CreateWebhookIntegrationAsync(dresden, "dresden");
@@ -152,7 +152,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
     /// inferred fab.
     /// </summary>
     [Fact]
-    public async Task A_multi_fab_operator_listing_kiosks_without_a_fabId_sees_both_their_fabs_and_no_others()
+    public async Task A_multi_fab_admin_listing_kiosks_without_a_fabId_sees_both_their_fabs_and_no_others()
     {
         using var munich = await MunichClientAsync();
         var munichClientId = await EnrollKioskAsync(munich, "munich");
@@ -179,7 +179,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 
     /// <summary>I4 for <c>/devices</c>.</summary>
     [Fact]
-    public async Task A_multi_fab_operator_listing_devices_without_a_fabId_sees_both_their_fabs_and_no_others()
+    public async Task A_multi_fab_admin_listing_devices_without_a_fabId_sees_both_their_fabs_and_no_others()
     {
         using var munich = await MunichClientAsync();
         var munichClientId = await RegisterDeviceAsync(munich, "munich");
@@ -206,7 +206,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 
     /// <summary>I4 for <c>/webhook-integrations</c>.</summary>
     [Fact]
-    public async Task A_multi_fab_operator_listing_webhook_integrations_without_a_fabId_sees_both_their_fabs_and_no_others()
+    public async Task A_multi_fab_admin_listing_webhook_integrations_without_a_fabId_sees_both_their_fabs_and_no_others()
     {
         using var munich = await MunichClientAsync();
         var munichClientId = await CreateWebhookIntegrationAsync(munich, "munich");
@@ -236,7 +236,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
     /// unchanged behaviour (spec AS-4).
     /// </summary>
     [Fact]
-    public async Task A_munich_operator_naming_dresden_is_still_refused()
+    public async Task A_munich_admin_naming_dresden_is_still_refused()
     {
         using var munich = await MunichClientAsync();
 
@@ -254,7 +254,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
     /// only that fab's rows (spec AS-4).
     /// </summary>
     [Fact]
-    public async Task A_munich_operator_naming_munich_still_sees_only_munich_rows()
+    public async Task A_munich_admin_naming_munich_still_sees_only_munich_rows()
     {
         using var munich = await MunichClientAsync();
         var munichClientId = await EnrollKioskAsync(munich, "munich");
@@ -273,7 +273,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 
     /// <summary>I5 for <c>/devices</c> (spec 386).</summary>
     [Fact]
-    public async Task A_munich_operator_naming_dresden_on_devices_is_still_refused()
+    public async Task A_munich_admin_naming_dresden_on_devices_is_still_refused()
     {
         using var munich = await MunichClientAsync();
 
@@ -288,7 +288,7 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
 
     /// <summary>I5 for <c>/webhook-integrations</c> (spec 386).</summary>
     [Fact]
-    public async Task A_munich_operator_naming_dresden_on_webhook_integrations_is_still_refused()
+    public async Task A_munich_admin_naming_dresden_on_webhook_integrations_is_still_refused()
     {
         using var munich = await MunichClientAsync();
 
@@ -351,13 +351,13 @@ public class CrossFabListIntegrationTests(AspireFixture aspire)
         aspire.CreateAuthenticatedClientAsync("identity", "admin@munich.test", SeededCredentials.AdminMunich);
 
     private Task<HttpClient> DresdenClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync("identity", "op-dresden@dresden.test", SeededCredentials.OpDresden);
+        aspire.CreateAuthenticatedClientAsync("identity", "admin@dresden.test", SeededCredentials.AdminDresden);
 
     private Task<HttpClient> BerlinClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync("identity", "op-berlin@berlin.test", SeededCredentials.OpBerlin);
+        aspire.CreateAuthenticatedClientAsync("identity", "admin@berlin.test", SeededCredentials.AdminBerlin);
 
     private Task<HttpClient> MultiClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync("identity", "op-multi@smart-sentinel-eye.test", SeededCredentials.OpMulti);
+        aspire.CreateAuthenticatedClientAsync("identity", "admin-multi@smart-sentinel-eye.test", SeededCredentials.AdminMulti);
 
     private static async Task<string> EnrollKioskAsync(HttpClient client, string fab)
     {

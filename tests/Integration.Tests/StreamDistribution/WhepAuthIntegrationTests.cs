@@ -271,7 +271,7 @@ public sealed class WhepAuthIntegrationTests(AspireFixture aspire) : IAsyncLifet
     private async Task<Guid> RegisterCameraInMunichAsync()
     {
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", MunichOperator, OperatorPassword);
+            "camera-catalog", "admin@munich.test", SeededCredentials.AdminMunich);
 
         var created = await cameras.PostAsJsonAsync(
             "/cameras?fabId=munich",

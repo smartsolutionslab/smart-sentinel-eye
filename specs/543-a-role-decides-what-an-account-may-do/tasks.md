@@ -64,7 +64,7 @@
 - [x] **T021 (refactor, green before and after)** FR-014: the 13 files of `EventIngestion/` and their two API helpers.
   The probes that plant a client without a scope sign in an admin, so that the client stays the only reason for the 403.
   The one in `CameraAddressRead` belongs to T020.
-- [ ] **T022 (refactor, green before and after)** FR-014: the other 17 files, and `Fixtures/LayoutRequests.cs`.
+- [x] **T022 (refactor, green before and after)** FR-014: the other 17 files, and `Fixtures/LayoutRequests.cs`.
   One of them is `FabGroupClaimIntegrationTests`, which registers its camera as an operator.
 - [ ] **T023 (refactor, green before and after)** FR-014: `signInAsAdmin` in `e2e/support/sign-in.ts`, used by the 14
   specs, three setups and the camera clean-up that the plan counts. In a spec with both kinds of test, only those that

@@ -345,7 +345,7 @@ public sealed class ProvisionRetireRaceIntegrationTests(AspireFixture aspire) : 
     {
         const string changedSource = "rtsp://10.0.5.2/h264";
         using var cameras = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", "op-3@munich.test", SeededCredentials.Op3Munich);
+            "camera-catalog", "admin@munich.test", SeededCredentials.AdminMunich);
         using var broker = await AuditQueueProbe.ClientAsync(aspire, CancellationToken.None);
 
         await using var overtaking = await VersionedContextAsync();

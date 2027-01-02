@@ -61,7 +61,7 @@ public class FabGroupClaimIntegrationTests(AspireFixture aspire)
     public async Task The_scenario_simulator_service_account_can_read_a_camera_address_in_another_fab()
     {
         using var dresden = await aspire.CreateAuthenticatedClientAsync(
-            "camera-catalog", "op-dresden@dresden.test", SeededCredentials.OpDresden);
+            "camera-catalog", "admin@dresden.test", SeededCredentials.AdminDresden);
         var address = $"rtsp://camera-sim:8554/{UniqueName()}";
         var registered = await dresden.PostAsJsonAsync(
             "/cameras", new RegisterCameraBodyBuilder().WithName(UniqueName()).WithRtspUrl(address).Build());

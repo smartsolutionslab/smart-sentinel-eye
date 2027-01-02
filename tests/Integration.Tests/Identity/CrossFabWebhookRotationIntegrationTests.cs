@@ -8,7 +8,7 @@ namespace SmartSentinelEye.Integration.Tests.Identity;
 /// Spec 182 US1 (#2280), AS-1/AS-3/AS-4.
 /// <see cref="SmartSentinelEye.Identity.Application.Commands.Handlers.RotateWebhookClientCommandHandler"/>
 /// resolved the rotation target with <c>GetByClientIdAsync</c>, unscoped
-/// across every fab — so a munich-only operator naming <b>their own</b> fab
+/// across every fab — so a munich-only admin naming <b>their own</b> fab
 /// (not Dresden's) could roll, and read back, another fab's webhook client
 /// secret. Modelled directly on spec 180's
 /// <see cref="CrossFabDisableIntegrationTests"/>: I1 is the sharper attack
@@ -31,7 +31,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
 
     /// <summary>I1 (AS-4) — the defect: the attacker names their own fab.</summary>
     [Fact]
-    public async Task A_munich_operator_naming_its_own_fab_cannot_rotate_a_dresden_webhook_client()
+    public async Task A_munich_admin_naming_its_own_fab_cannot_rotate_a_dresden_webhook_client()
     {
         using var dresden = await DresdenClientAsync();
         (var name, var version, _) = await RegisterAndRotateAsync(dresden);
@@ -42,7 +42,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
         var body = await attack.Content.ReadAsStringAsync();
         attack.StatusCode.ShouldBe(
             HttpStatusCode.PreconditionFailed,
-            $"a munich-only operator naming its own fab must find no client to rotate; got "
+            $"a munich-only admin naming its own fab must find no client to rotate; got "
             + $"{(int)attack.StatusCode} {body}");
         (await ProblemTitleAsync(attack)).ShouldBe("WEBHOOK_CLIENT_NOT_FOUND");
         body.ShouldNotContain(
@@ -78,7 +78,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
 
     /// <summary>I3 (AS-3 regression) — naming the victim's own fab; already refused today.</summary>
     [Fact]
-    public async Task A_munich_operator_naming_dresdens_fab_cannot_rotate_a_dresden_webhook_client()
+    public async Task A_munich_admin_naming_dresdens_fab_cannot_rotate_a_dresden_webhook_client()
     {
         using var dresden = await DresdenClientAsync();
         (var name, var version, _) = await RegisterAndRotateAsync(dresden);
@@ -95,7 +95,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
 
     /// <summary>I4 — the legitimate path, which the fix must not break.</summary>
     [Fact]
-    public async Task A_dresden_operator_rotates_its_own_webhook_client()
+    public async Task A_dresden_admin_rotates_its_own_webhook_client()
     {
         using var dresden = await DresdenClientAsync();
         (var name, var version, var originalSecret) = await RegisterAndRotateAsync(dresden);
@@ -112,7 +112,7 @@ public class CrossFabWebhookRotationIntegrationTests(AspireFixture aspire)
     }
 
     private Task<HttpClient> DresdenClientAsync() =>
-        aspire.CreateAuthenticatedClientAsync("identity", "op-dresden@dresden.test", SeededCredentials.OpDresden);
+        aspire.CreateAuthenticatedClientAsync("identity", "admin@dresden.test", SeededCredentials.AdminDresden);
 
     /// <summary>
     /// Creates a fresh dresden webhook integration and performs its first
