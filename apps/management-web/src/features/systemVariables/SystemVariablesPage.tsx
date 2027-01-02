@@ -266,7 +266,10 @@ export function SystemVariablesPage() {
             target.state,
             archiveVariable({
               name: target.name,
-              version: target.version,
+              // The list reads itself again while the question is open, and a rule may have set the value since.
+              version:
+                variables.find((variable) => variable.variableIdentifier === target.variableIdentifier)?.version ??
+                target.version,
               fabId: target.fab,
             }),
           );

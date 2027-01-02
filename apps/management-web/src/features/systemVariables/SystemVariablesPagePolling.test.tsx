@@ -91,6 +91,20 @@ describe('SystemVariablesPage - a variable that a rule keeps changing', () => {
     expect(await screen.findByText('30')).toBeInTheDocument();
   });
 
+  it('Archives against the version on screen, not the one shown when the question was opened', async () => {
+    await screen.findByText('10');
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const confirm = await screen.findByRole('button', { name: /^archive/i });
+    server.version = 2;
+    await act(() => vi.advanceTimersByTimeAsync(3_500));
+    await screen.findByText('20');
+
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.headers.get('If-Match')).toBe('"2"');
+  });
+
   it('Reload after a conflict removes the notice, keeps the typing and moves the focus to the heading', async () => {
     await screen.findByText('10');
     fireEvent.change(screen.getByLabelText('New value for line_speed'), { target: { value: '99' } });
