@@ -8,6 +8,7 @@ using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
 using SmartSentinelEye.AuditObservability.Infrastructure.Persistence;
 using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Persistence;
+using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.AuditObservability;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -93,7 +94,8 @@ public static class AuditObservabilityInfrastructureModule
             durableOutboxMessageTypes: [typeof(AuditChunkArchivedV1)],
             configureMore: options =>
             {
-                options.Policies.Add<AuditDatabaseOutagePolicy>();
+                // The insert ignores a row it already has.
+                options.Policies.Add(new DatabaseOutagePolicy(typeof(IIntegrationEvent)));
                 if (measurement.Get<AuditMeasurementOptions>()?.RecordIngestBreakdown == true)
                 {
                     options.Policies.AddMiddleware(typeof(DeliveryReceiptMiddleware));
