@@ -14,9 +14,17 @@ public sealed class CameraCatalogDbContext(DbContextOptions<CameraCatalogDbConte
 {
     public DbSet<Camera> Cameras => Set<Camera>();
 
+    /// <summary>
+    /// Postgres' own <c>upper()</c>, which also computes the normalised name column. A name compared
+    /// with that column goes through it too: .NET folds some letters, such as ß, differently.
+    /// </summary>
+    public static string Upper(string value) =>
+        throw new InvalidOperationException("Upper is only translated to SQL.");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         Ensure.That(modelBuilder).IsNotNull();
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CameraCatalogDbContext).Assembly);
+        modelBuilder.HasDbFunction(() => Upper(default!)).HasName("upper").IsBuiltIn();
     }
 }

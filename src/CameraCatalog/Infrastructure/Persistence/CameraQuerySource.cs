@@ -27,13 +27,13 @@ public sealed class CameraQuerySource(CameraCatalogDbContext dbContext) : ICamer
     /// </para>
     ///
     /// <para>
-    /// <c>string.Contains</c> translates to a parameterised <c>LIKE</c> with the
-    /// wildcards escaped, so the fragment stays text — a camera called
+    /// <c>string.Contains</c> translates to <c>strpos</c>, which knows no
+    /// wildcards, so the fragment stays text — a camera called
     /// <c>50% Load</c> is found by typing <c>%</c>, and a fragment of <c>%</c>
     /// does not match everything.
     /// </para>
     /// </summary>
     public Expression<Func<Camera, bool>> NameContains(string normalizedFragment) =>
         camera => EF.Property<string>(camera, CameraConfiguration.NormalizedNameProperty)
-            .Contains(normalizedFragment);
+            .Contains(CameraCatalogDbContext.Upper(normalizedFragment));
 }
