@@ -14,6 +14,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
+    <Using Include="SmartSentinelEye.Tests.Common.Fakes" />
   </ItemGroup>
 
   <!-- No reference to SystemVariables.Domain.Tests. T002 anticipated needing
@@ -21,6 +22,7 @@
        adding the reference now would be a dependency with no user. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\SystemVariables\Infrastructure\SmartSentinelEye.SystemVariables.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\tests\Tests.Common\SmartSentinelEye.Tests.Common.csproj" />
   </ItemGroup>
 
 </Project>

@@ -14,6 +14,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
+    <Using Include="SmartSentinelEye.Tests.Common.Fakes" />
   </ItemGroup>
 
   <!-- The Domain.Tests reference buys StreamBuilder: the attribution pass is
@@ -22,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\StreamDistribution\Infrastructure\SmartSentinelEye.StreamDistribution.Infrastructure.csproj" />
     <ProjectReference Include="..\StreamDistribution.Domain.Tests\SmartSentinelEye.StreamDistribution.Domain.Tests.csproj" />
+    <ProjectReference Include="..\..\tests\Tests.Common\SmartSentinelEye.Tests.Common.csproj" />
   </ItemGroup>
 
 </Project>

@@ -5,7 +5,6 @@ using SmartSentinelEye.Shared.Contracts;
 using SmartSentinelEye.Shared.Contracts.OverlayDesigner;
 using SmartSentinelEye.SystemVariables.Application.EventHandlers;
 using SmartSentinelEye.SystemVariables.Infrastructure.Resolution;
-using SmartSentinelEye.SystemVariables.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.SystemVariables.Infrastructure.Tests.Resolution;
 
@@ -166,7 +165,7 @@ public class OverlayRevisionEventOrderTests
         await capturingHandler.Handle(new OverlayRevisionPublishedV3(
             overlay, 1, "Line", [], DateTimeOffset.UtcNow, Guid.CreateVersion7(), TestMetadata, Publication: 1));
 
-        logger.Structured.ShouldHaveSingleItem().EventId.Name.ShouldBe("ReverseIndexIgnoredPublish");
+        logger.Entries.ShouldHaveSingleItem().EventId.Name.ShouldBe("ReverseIndexIgnoredPublish");
     }
 
     [Fact]
@@ -187,14 +186,10 @@ public class OverlayRevisionEventOrderTests
             Publication: 1);
         await capturingHandler.Handle(archive);
 
-        var information = logger.Entries
-            .Select((entry, position) => (entry.Level, Event: logger.Structured[position]))
-            .Where(entry => entry.Level == LogLevel.Information)
-            .ToList();
-        var kept = information.ShouldHaveSingleItem().Event;
+        var kept = logger.Entries.Where(entry => entry.Level == LogLevel.Information).ShouldHaveSingleItem();
         kept.EventId.Name.ShouldBe("ReverseIndexKeptOverlay");
-        kept.State["Overlay"].ShouldBe(overlay);
-        kept.State["Revision"].ShouldBe(1);
-        logger.Structured.ShouldNotContain(entry => entry.EventId.Name == "ReverseIndexDroppedOverlay");
+        kept.Fields["Overlay"].ShouldBe(overlay);
+        kept.Fields["Revision"].ShouldBe(1);
+        logger.Entries.ShouldNotContain(entry => entry.EventId.Name == "ReverseIndexDroppedOverlay");
     }
 }

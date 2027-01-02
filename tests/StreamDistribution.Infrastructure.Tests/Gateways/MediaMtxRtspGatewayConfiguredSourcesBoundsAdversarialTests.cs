@@ -355,17 +355,17 @@ public class MediaMtxRtspGatewayConfiguredSourcesBoundsAdversarialTests
 
         repairLogger.Entries.Count.ShouldBe(3);
         string[] secrets = ["SECRET", "hunter2", "admin", "OBSERVED"];
-        foreach (var (_, message, exception) in repairLogger.Entries.Concat(logger.Entries))
+        foreach (var entry in repairLogger.Entries.Concat(logger.Entries))
         {
-            var rendered = $"{message}\n{exception}";
+            var rendered = $"{entry.Message}\n{entry.Exception}";
             secrets.ShouldAllBe(secret => !rendered.Contains(secret, StringComparison.Ordinal));
         }
     }
 
-    private List<(LogLevel Level, string Message, Exception? Exception)> Warnings() =>
+    private List<LoggedEntry> Warnings() =>
         [.. logger.Entries.Where(entry => entry.Level == LogLevel.Warning)];
 
-    private List<(LogLevel Level, string Message, Exception? Exception)> RepeatDebugLines() =>
+    private List<LoggedEntry> RepeatDebugLines() =>
         [.. logger.Entries.Where(entry => entry.Level == LogLevel.Debug
             && entry.Message.Contains("repeats at most every 10 minutes", StringComparison.Ordinal))];
 

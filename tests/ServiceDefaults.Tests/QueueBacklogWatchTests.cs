@@ -1,6 +1,5 @@
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Logging;
-using SmartSentinelEye.ServiceDefaults.Tests.Fakes;
 
 namespace SmartSentinelEye.ServiceDefaults.Tests;
 

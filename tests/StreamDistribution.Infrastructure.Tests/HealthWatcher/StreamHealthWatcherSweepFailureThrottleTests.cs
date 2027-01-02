@@ -188,13 +188,13 @@ public class StreamHealthWatcherSweepFailureThrottleTests
 
         public IReadOnlyList<ReportStreamHealthCommand> Handled => recorder.Handled;
 
-        public List<(LogLevel Level, string Message, Exception? Exception)> Warnings =>
+        public List<LoggedEntry> Warnings =>
             [.. Log.Entries.Where(entry => entry.Level == LogLevel.Warning)];
 
-        public List<(LogLevel Level, string Message, Exception? Exception)> Repeats =>
+        public List<LoggedEntry> Repeats =>
             [.. Log.Entries.Where(IsRepeat)];
 
-        public static bool IsRepeat((LogLevel Level, string Message, Exception? Exception) entry) =>
+        public static bool IsRepeat(LoggedEntry entry) =>
             entry.Level == LogLevel.Debug && entry.Message.Contains(RepeatNotice, StringComparison.Ordinal);
 
         public static Harness Create(params Reply[] script)

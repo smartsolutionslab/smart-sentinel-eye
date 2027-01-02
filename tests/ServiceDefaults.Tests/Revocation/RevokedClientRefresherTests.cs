@@ -2,7 +2,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSentinelEye.ServiceDefaults.Revocation;
-using SmartSentinelEye.ServiceDefaults.Tests.Fakes;
 using SmartSentinelEye.Shared.Contracts.Identity;
 
 namespace SmartSentinelEye.ServiceDefaults.Tests.Revocation;

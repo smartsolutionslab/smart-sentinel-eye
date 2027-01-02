@@ -9,7 +9,6 @@ using SmartSentinelEye.ServiceDefaults;
 using SmartSentinelEye.ServiceDefaults.Revocation;
 using SmartSentinelEye.StreamDistribution.Application.Auth;
 using SmartSentinelEye.StreamDistribution.Infrastructure.Auth;
-using SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Fakes;
 
 namespace SmartSentinelEye.StreamDistribution.Infrastructure.Tests.Auth;
 

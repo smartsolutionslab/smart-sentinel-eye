@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
-using SmartSentinelEye.ServiceDefaults.Tests.Fakes;
 
 namespace SmartSentinelEye.ServiceDefaults.Tests;
 
@@ -86,7 +85,7 @@ public class OutboxBacklogAssessmentCharacterisationTests
     private sealed record Run(
         HealthCheckResult Result,
         IReadOnlyList<string> Commands,
-        IReadOnlyList<(LogLevel Level, string Message, Exception? Exception)> Log);
+        IReadOnlyList<LoggedEntry> Log);
 
     private static DataTable Scalar<T>(T value)
     {
