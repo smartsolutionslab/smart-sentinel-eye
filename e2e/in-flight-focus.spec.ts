@@ -528,6 +528,9 @@ test.describe('US2 — an operator publishing a layout keeps their place (spec 2
     await page.getByRole('button', { name: /save as draft/i }).click();
     await expect(page.getByRole('heading', { name: layoutName })).toBeVisible({ timeout: FIRST_WRITE_TIMEOUT_MS });
 
+    // The closing dialog hands the focus back to its opener; until then it would take it from Publish.
+    await expect(page.getByRole('button', { name: /new layout/i })).toBeFocused();
+
     const row = page.getByRole('listitem').filter({ hasText: layoutName });
 
     const { count, release } = await holdWrites(
