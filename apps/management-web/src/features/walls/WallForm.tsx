@@ -15,6 +15,7 @@ import { useLayoutName } from '../useLayoutName';
 export interface WallFormProps {
   /** Called with the new wall's identifier once creation succeeds. */
   onSaved?: (wallIdentifier: string) => void;
+  onCancel?: () => void;
 }
 
 const SCENE_LEFT = new Set(['WALL_SCENE_NOT_FOUND', 'WALL_SCENE_NOT_PUBLISHED']);
@@ -31,7 +32,7 @@ const EMPTY: CreateWallInput = { name: '', scenes: [] };
  * `features/layouts`, since `sse.layouts.write` is a default client scope
  * every signed-in operator already holds (spec 200).
  */
-export function WallForm({ onSaved }: WallFormProps) {
+export function WallForm({ onSaved, onCancel }: WallFormProps) {
   const [createWall, { isLoading, error }] = useCreateWallMutation();
 
   // Not a form field: the fab travels as a query parameter, and the schema mirrors the body.
@@ -209,6 +210,11 @@ export function WallForm({ onSaved }: WallFormProps) {
       )}
 
       <div className="flex justify-end gap-2">
+        {onCancel !== undefined && (
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
         <Button type="submit" unavailable={isLoading} busy={isLoading}>
           {isLoading ? 'Saving…' : 'Save'}
         </Button>

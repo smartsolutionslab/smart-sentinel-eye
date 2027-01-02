@@ -69,6 +69,18 @@ describe('WallsPage - the layouts offered for a new wall', () => {
     expect(await screen.findByRole('checkbox', { name: 'C' })).toBeInTheDocument();
   });
 
+  it('Closes without creating anything when the operator cancels', async () => {
+    const user = userEvent.setup();
+    openWallsPage('A', 'B');
+    await user.click(await screen.findByRole('button', { name: 'New wall' }));
+    await user.type(await screen.findByLabelText('Name'), 'hall');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(vi.mocked(fetch).mock.calls.every(([request]) => (request as Request).method === 'GET')).toBe(true);
+  });
+
   it('Names a layout published while the page was already open in the scene order', async () => {
     const user = userEvent.setup();
     const server = openWallsPage('A', 'B');
