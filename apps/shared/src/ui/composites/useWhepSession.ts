@@ -71,6 +71,9 @@ const REFUSED_MESSAGE = 'The stream server refused this viewer. This tile will n
 const READ_REFUSED_MESSAGE =
   'The streaming service no longer serves this camera to this viewer. The tile reconnects if that changes.';
 const UNAUTHORIZED_MESSAGE = 'The stream server did not admit this viewer. Reconnecting…';
+const NO_STREAM_MESSAGE = 'The camera is not sending a picture. Reconnecting…';
+const NO_CONNECTION_MESSAGE = 'No connection to the stream server. Reconnecting…';
+const FAILED_MESSAGE = 'The picture could not be started. Reconnecting…';
 // Chromium reports nothing at all for an answer without a usable ICE candidate: the connection stays `new`.
 // Longer than the browser needs to report `failed` by itself when the candidates cannot be reached.
 const CONNECT_GIVE_UP_MS = 30_000;
@@ -83,6 +86,12 @@ const MEDIA_GIVE_UP_MS = 15_000;
 // 1/12 of the window. A timer rather than requestAnimationFrame, which stops in
 // a background tab and would let the watchdog demote a healthy backgrounded tile.
 const MEDIA_POLL_MS = 250;
+
+function retryMessage(cause: unknown): string {
+  const kind = cause instanceof WhepError ? cause.kind : undefined;
+  if (kind === 'no-stream') return NO_STREAM_MESSAGE;
+  return kind === 'network' ? NO_CONNECTION_MESSAGE : FAILED_MESSAGE;
+}
 
 /**
  * Whether a `connect()` rejection is a terminal refusal: a 403. A 401 is not
@@ -445,10 +454,7 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
     });
     clientRef.current = client;
     transitionTo('connecting');
-    connectTimer = setTimeout(
-      () => scheduleRetry('No connection to the stream server. Reconnecting…'),
-      CONNECT_GIVE_UP_MS,
-    );
+    connectTimer = setTimeout(() => scheduleRetry(NO_CONNECTION_MESSAGE), CONNECT_GIVE_UP_MS);
     client.connect(videoEl, controller.signal).catch((cause: unknown) => {
       if (disposed || controller.signal.aborted) return;
       if (cause instanceof WhepError && cause.kind === 'unauthorized') {
@@ -474,7 +480,11 @@ export function useWhepSession(options: WhepSessionOptions): WhepSessionResult {
         onRefusedRef.current?.(cause.kind);
         return;
       }
-      scheduleRetry(cause instanceof Error ? cause.message : String(cause));
+      logResilienceEvent('stream', 'whep-failed', {
+        cameraIdentifier,
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
+      scheduleRetry(retryMessage(cause));
     });
 
     return () => {

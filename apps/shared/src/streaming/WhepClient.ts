@@ -1,6 +1,7 @@
 import { logResilienceEvent } from '../observability/resilienceLog';
 
-export type WhepErrorKind = 'unauthorized' | 'forbidden' | 'stream-unavailable' | 'network' | 'sdp';
+export type WhepErrorKind =
+  'unauthorized' | 'forbidden' | 'stream-unavailable' | 'no-stream' | 'server-error' | 'network' | 'sdp';
 
 /**
  * What `setPlayoutTarget` found, in place of the single `boolean` it used to
@@ -301,7 +302,10 @@ async function errorForResponse(response: Response): Promise<WhepError> {
     const kind: WhepErrorKind = detail.toLowerCase().includes('unavailable') ? 'stream-unavailable' : 'forbidden';
     return new WhepError(kind, detail || 'forbidden');
   }
-  return new WhepError('network', `WHEP returned ${response.status}: ${detail}`);
+  return new WhepError(
+    response.status === 404 ? 'no-stream' : 'server-error',
+    `WHEP returned ${response.status}: ${detail}`,
+  );
 }
 
 function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
