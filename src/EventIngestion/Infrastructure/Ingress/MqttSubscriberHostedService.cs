@@ -78,7 +78,7 @@ public sealed class MqttSubscriberHostedService(
 
         loopCancellation = new CancellationTokenSource();
         loop = new MqttConnectionLoop(
-                connection, new MqttBackoff(), options.Value, progress.ListeningChanged, logger)
+                connection, new MqttBackoff(), TimeProvider.System, options.Value, progress.ListeningChanged, logger)
             .RunAsync(loopCancellation.Token);
 
         logger.MqttSubscriberStarted(options.Value.SubscribeTopic);

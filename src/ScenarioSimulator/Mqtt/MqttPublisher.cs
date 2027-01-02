@@ -64,6 +64,7 @@ public sealed class MqttPublisher : IAsyncDisposable
     private readonly IMqttClient client;
     private readonly TokenHolder token = new();
     private readonly MqttBackoff backoff;
+    private readonly TimeProvider timeProvider;
 
     private readonly Lock startGate = new();
 
@@ -92,18 +93,22 @@ public sealed class MqttPublisher : IAsyncDisposable
     /// defaulted so every existing caller — the public constructor included —
     /// keeps today's exact backoff unchanged.
     /// </para>
+    ///
+    /// <para>The time provider is there so a test can drive those waits itself.</para>
     /// </summary>
     internal MqttPublisher(
         IOptions<SimulatorOptions> options,
         KeycloakTokenProvider tokens,
         ILogger<MqttPublisher> logger,
         IMqttClient client,
-        MqttBackoff? backoff = null)
+        MqttBackoff? backoff = null,
+        TimeProvider? timeProvider = null)
     {
         this.tokens = tokens;
         this.logger = logger;
         this.client = client;
         this.backoff = backoff ?? new MqttBackoff();
+        this.timeProvider = timeProvider ?? TimeProvider.System;
         (host, port) = ParseHost(options.Value.MqttHost);
     }
 
@@ -255,7 +260,7 @@ public sealed class MqttPublisher : IAsyncDisposable
         if (delay > TimeSpan.Zero)
         {
             logger.MqttPublisherRetryScheduled(delay.TotalSeconds, backoff.Attempt);
-            await Task.Delay(delay, cancellationToken);
+            await Task.Delay(delay, timeProvider, cancellationToken);
         }
 
         DropSignal drop = new(logger, $"{host}:{port}");
@@ -279,7 +284,7 @@ public sealed class MqttPublisher : IAsyncDisposable
             return;
         }
 
-        var connectedAt = Stopwatch.GetTimestamp();
+        var connectedAt = timeProvider.GetTimestamp();
         logger.MqttPublisherConnected($"{host}:{port}", Username);
         ReportDrops();
 
@@ -288,7 +293,7 @@ public sealed class MqttPublisher : IAsyncDisposable
         // Cleared here rather than on the CONNACK, for the reason the
         // subscriber's copy gives: a session takeover answers CONNACK and then
         // closes, and this client's id is fixed too.
-        backoff.ResetIfHeld(Stopwatch.GetElapsedTime(connectedAt));
+        backoff.ResetIfHeld(timeProvider.GetElapsedTime(connectedAt));
     }
 
     /// <summary>
