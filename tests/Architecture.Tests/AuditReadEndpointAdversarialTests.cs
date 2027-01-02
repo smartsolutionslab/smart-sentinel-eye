@@ -9,6 +9,7 @@ using SmartSentinelEye.AuditObservability.Application.Queries.Handlers;
 using SmartSentinelEye.AuditObservability.Domain.AuditEvent;
 using SmartSentinelEye.ServiceDefaults.Authorization;
 using SmartSentinelEye.Shared.Kernel;
+using SmartSentinelEye.Tests.Common.EntityFramework;
 using AuditEventEntity = SmartSentinelEye.AuditObservability.Domain.AuditEvent.AuditEvent;
 
 namespace SmartSentinelEye.Architecture.Tests;
@@ -47,7 +48,7 @@ public class AuditReadEndpointAdversarialTests
 
     private sealed class RowsSource(IEnumerable<AuditEventEntity> rows) : IAuditEventQuerySource
     {
-        public IQueryable<AuditEventEntity> AuditEvents { get; } = new TestAsyncEnumerable<AuditEventEntity>(rows);
+        public IQueryable<AuditEventEntity> AuditEvents { get; } = AsyncQuery.Over(rows);
     }
 
     private static AuditEventEntity Row(Guid identifier, string? fab, FabScope scope, int minute)

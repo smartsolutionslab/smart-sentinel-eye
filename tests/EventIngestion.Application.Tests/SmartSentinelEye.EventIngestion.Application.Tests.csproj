@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\tests\EventIngestion.Domain.Tests\SmartSentinelEye.EventIngestion.Domain.Tests.csproj" />
     <ProjectReference Include="..\..\tests\Shared.Kernel.Tests\SmartSentinelEye.Shared.Kernel.Tests.csproj" />
     <ProjectReference Include="..\..\tests\Tests.Common\SmartSentinelEye.Tests.Common.csproj" />
+    <ProjectReference Include="..\..\tests\Tests.Common.EntityFramework\SmartSentinelEye.Tests.Common.EntityFramework.csproj" />
   </ItemGroup>
 
 </Project>

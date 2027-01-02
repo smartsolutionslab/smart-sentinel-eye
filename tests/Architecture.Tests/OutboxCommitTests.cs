@@ -64,6 +64,9 @@ public class OutboxCommitTests
         "SmartSentinelEye.AuditObservability.Application",
         "SmartSentinelEye.ServiceDefaults",
         "SmartSentinelEye.MigrationRunner",
+
+        // Test support, but it references EF Core and lands in this output.
+        "SmartSentinelEye.Tests.Common.EntityFramework",
     ];
 
     /// <summary>
