@@ -16,7 +16,7 @@ public sealed class VariableBuilder
     private VariableValue? initialValue;
     private BooleanLabels? booleanLabels;
     private OperatorIdentifier definedBy = OperatorIdentifier.From(Guid.CreateVersion7());
-    private IClock clock = new TestClock(
+    private IClock clock = new FakeClock(
         DateTimeOffset.Parse("2026-05-27T10:00:00Z", CultureInfo.InvariantCulture));
 
     public VariableBuilder WithFab(string fab)
@@ -57,7 +57,7 @@ public sealed class VariableBuilder
 
     public VariableBuilder At(DateTimeOffset moment)
     {
-        clock = new TestClock(moment);
+        clock = new FakeClock(moment);
         return this;
     }
 
@@ -68,9 +68,4 @@ public sealed class VariableBuilder
     public IClock Clock => clock;
 
     public OperatorIdentifier Operator => definedBy;
-
-    public sealed class TestClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
 }

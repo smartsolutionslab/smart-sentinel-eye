@@ -78,8 +78,8 @@ public class ListLayoutsOrderingCharacterisationTests
             .At(CreatedMoment);
         var layout = builder.Build();
         layout.Publish(LayoutRevisionNumber.One, builder.Operator, builder.Clock);
-        var branched = layout.BranchDraft(builder.Operator, new LayoutBuilder.TestClock(PublishedMoment));
-        layout.Publish(branched.Number, builder.Operator, new LayoutBuilder.TestClock(PublishedMoment));
+        var branched = layout.BranchDraft(builder.Operator, new FakeClock(PublishedMoment));
+        layout.Publish(branched.Number, builder.Operator, new FakeClock(PublishedMoment));
         InMemoryLayoutRepository repository = new();
         repository.Add(layout);
 
@@ -119,7 +119,7 @@ public class ListLayoutsOrderingCharacterisationTests
         var chain = PublishedChain("Line-1");
         var branched = chain.BranchDraft(
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(PublishedMoment));
+            new FakeClock(PublishedMoment));
         InMemoryLayoutRepository repository = new();
         repository.Add(chain);
 

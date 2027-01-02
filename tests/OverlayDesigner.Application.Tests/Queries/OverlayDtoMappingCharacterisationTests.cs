@@ -43,10 +43,10 @@ public class OverlayDtoMappingCharacterisationTests
             .CreatedBy(Author)
             .At(T0)
             .Build();
-        overlay.Publish(OverlayRevisionNumber.One, Publisher, new OverlayBuilder.TestClock(T1));
-        var second = overlay.BranchDraft(Brancher, new OverlayBuilder.TestClock(T2));
-        overlay.Publish(second.Number, Publisher, new OverlayBuilder.TestClock(T3));
-        overlay.BranchDraft(Brancher, new OverlayBuilder.TestClock(T4));
+        overlay.Publish(OverlayRevisionNumber.One, Publisher, new FakeClock(T1));
+        var second = overlay.BranchDraft(Brancher, new FakeClock(T2));
+        overlay.Publish(second.Number, Publisher, new FakeClock(T3));
+        overlay.BranchDraft(Brancher, new FakeClock(T4));
 
         InMemoryOverlayRepository repository = new();
         repository.Add(overlay);
@@ -133,9 +133,9 @@ public class OverlayDtoMappingCharacterisationTests
     {
         var (overlay, _) = Chain();
         var later = new OverlayBuilder().Named("Bravo").WithLabels(Elements()).CreatedBy(Author).At(T0).Build();
-        later.Publish(OverlayRevisionNumber.One, Publisher, new OverlayBuilder.TestClock(T4));
+        later.Publish(OverlayRevisionNumber.One, Publisher, new FakeClock(T4));
         var earlier = new OverlayBuilder().Named("alpha").WithLabels(Elements()).CreatedBy(Author).At(T0).Build();
-        earlier.Publish(OverlayRevisionNumber.One, Publisher, new OverlayBuilder.TestClock(T1));
+        earlier.Publish(OverlayRevisionNumber.One, Publisher, new FakeClock(T1));
         InMemoryOverlayRepository repository = new();
         repository.Add(later);
         repository.Add(earlier);
@@ -206,8 +206,8 @@ public class OverlayDtoMappingCharacterisationTests
     public async Task List_default_keeps_the_elements_of_the_newest_revision_when_the_whole_chain_is_archived()
     {
         var (overlay, source) = Chain();
-        overlay.ArchiveRevision(OverlayRevisionNumber.From(2), Publisher, new OverlayBuilder.TestClock(T4));
-        overlay.ArchiveRevision(OverlayRevisionNumber.From(3), Publisher, new OverlayBuilder.TestClock(T4));
+        overlay.ArchiveRevision(OverlayRevisionNumber.From(2), Publisher, new FakeClock(T4));
+        overlay.ArchiveRevision(OverlayRevisionNumber.From(3), Publisher, new FakeClock(T4));
 
         var listed = await new ListOverlaysQueryHandler(source)
             .HandleAsync(new ListOverlaysQuery(null), CancellationToken.None);

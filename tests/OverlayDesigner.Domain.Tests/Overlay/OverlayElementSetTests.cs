@@ -96,7 +96,7 @@ public class OverlayElementSetTests
     public void CreateDraft_with_an_empty_label_set_throws_the_backstop()
     {
         var createdBy = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         Action act = () => Domain.Overlay.Overlay.CreateDraft(
             OverlayName.From("Empty"), [], createdBy, clock);
@@ -108,7 +108,7 @@ public class OverlayElementSetTests
     public void CreateDraft_with_too_many_labels_throws_the_backstop()
     {
         var createdBy = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         var tooMany = Enumerable.Range(0, OverlayElement.MaxElements + 1)
             .Select(i => MakeLabel($"Label {i}"))
             .ToList();
@@ -123,7 +123,7 @@ public class OverlayElementSetTests
     public void EditDraft_with_an_empty_label_set_throws_the_backstop()
     {
         var overlay = new OverlayBuilder().Build();
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         Action act = () => overlay.EditDraft(OverlayRevisionNumber.One, [], clock);
 
@@ -139,7 +139,7 @@ public class OverlayElementSetTests
         var second = MakeLabel("Second", 0.2m);
         var third = MakeLabel("Third", 0.3m);
         var createdBy = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         var overlay = Domain.Overlay.Overlay.CreateDraft(
             OverlayName.From("Three Labels"), [first, second, third], createdBy, clock);
@@ -162,7 +162,7 @@ public class OverlayElementSetTests
         var third = MakeLabel("Third", 0.3m);
         var overlay = new OverlayBuilder().WithLabels([first, second, third]).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
 
@@ -180,7 +180,7 @@ public class OverlayElementSetTests
         var first = MakeLabel("First", 0.1m);
         var second = MakeLabel("Second", 0.2m);
         var overlay = new OverlayBuilder().WithLabels([first, second]).Build();
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         var replacement = MakeLabel("Replacement", 0.5m);
 
         overlay.EditDraft(OverlayRevisionNumber.One, [replacement], clock);
@@ -200,7 +200,7 @@ public class OverlayElementSetTests
         var third = MakeLabel("Third", 0.3m);
         var overlay = new OverlayBuilder().WithLabels([first, second, third]).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         var published = overlay.Revisions.Single(r => r.Number == OverlayRevisionNumber.One);
 

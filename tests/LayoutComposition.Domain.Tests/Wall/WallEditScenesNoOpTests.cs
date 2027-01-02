@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
-using SmartSentinelEye.LayoutComposition.Domain.Tests.Layout.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Tests.Wall.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Wall.Events;
 using SmartSentinelEye.Shared.Kernel;
@@ -35,7 +34,7 @@ public class WallEditScenesNoOpTests
         wall.ClearPendingEvents();
         var versionBefore = wall.SceneVersion;
 
-        wall.EditScenes([a, b], NewOperator(), new LayoutBuilder.TestClock(FixedMoment));
+        wall.EditScenes([a, b], NewOperator(), new FakeClock(FixedMoment));
 
         wall.PendingEvents.ShouldBeEmpty();
         wall.Scenes.ShouldBe([a, b]);

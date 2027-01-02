@@ -30,7 +30,7 @@ public class LayoutBranchSpanTests
             .WithTiles([heroTile, filler])
             .Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
         var draft = layout.BranchDraft(by, clock);

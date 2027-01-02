@@ -23,7 +23,7 @@ public class CameraRetirementTests
     {
         var camera = new CameraBuilder().Build();
 
-        camera.Retire(Operator, new FixedClock(RetiredAt));
+        camera.Retire(Operator, new FakeClock(RetiredAt));
 
         camera.Status.ShouldBe(CameraStatus.Decommissioned);
     }
@@ -34,7 +34,7 @@ public class CameraRetirementTests
         var camera = new CameraBuilder().WithFab("dresden").WithName("line-3-inlet").Build();
         camera.ClearPendingEvents();
 
-        camera.Retire(Operator, new FixedClock(RetiredAt));
+        camera.Retire(Operator, new FakeClock(RetiredAt));
 
         var retired = camera.PendingEvents
             .OfType<CameraRetiredDomainEvent>()
@@ -51,10 +51,10 @@ public class CameraRetirementTests
     public void The_retirement_carries_the_address_the_camera_had_when_it_was_retired()
     {
         var camera = new CameraBuilder().WithUrl("rtsp://10.0.0.9:554/h264").Build();
-        camera.ChangeAddress(RtspUrl.From("rtsp://10.0.0.10:554/h264"), Operator, new FixedClock(RetiredAt));
+        camera.ChangeAddress(RtspUrl.From("rtsp://10.0.0.10:554/h264"), Operator, new FakeClock(RetiredAt));
         camera.ClearPendingEvents();
 
-        camera.Retire(Operator, new FixedClock(RetiredAt));
+        camera.Retire(Operator, new FakeClock(RetiredAt));
 
         camera.PendingEvents
             .OfType<CameraRetiredDomainEvent>()
@@ -73,10 +73,10 @@ public class CameraRetirementTests
     public void Retiring_an_already_retired_camera_raises_nothing_further()
     {
         var camera = new CameraBuilder().Build();
-        camera.Retire(Operator, new FixedClock(RetiredAt));
+        camera.Retire(Operator, new FakeClock(RetiredAt));
         camera.ClearPendingEvents();
 
-        camera.Retire(Operator, new FixedClock(RetiredAt.AddMinutes(5)));
+        camera.Retire(Operator, new FakeClock(RetiredAt.AddMinutes(5)));
 
         camera.PendingEvents.ShouldBeEmpty();
         camera.Status.ShouldBe(CameraStatus.Decommissioned);
@@ -97,7 +97,7 @@ public class CameraRetirementTests
             .WithUrl("rtsp://10.0.0.9:554/h264")
             .Build();
 
-        camera.Retire(Operator, new FixedClock(RetiredAt));
+        camera.Retire(Operator, new FakeClock(RetiredAt));
 
         camera.Fab.Value.ShouldBe("dresden");
         camera.Name.Value.ShouldBe("line-3-inlet");
@@ -121,17 +121,12 @@ public class CameraRetirementTests
     public void Registering_a_replacement_leaves_the_retired_camera_retired()
     {
         var retired = new CameraBuilder().WithName("line-3-inlet").Build();
-        retired.Retire(Operator, new FixedClock(RetiredAt));
+        retired.Retire(Operator, new FakeClock(RetiredAt));
 
         var replacement = new CameraBuilder().WithName("line-3-inlet").Build();
 
         replacement.Id.ShouldNotBe(retired.Id);
         replacement.Status.ShouldBe(CameraStatus.Registered);
         retired.Status.ShouldBe(CameraStatus.Decommissioned);
-    }
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
     }
 }

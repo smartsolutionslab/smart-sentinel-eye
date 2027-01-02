@@ -55,7 +55,7 @@ public class OverlayTests
         var label = OverlayElement.TextElement("Hello", 32, NormalizedPosition.From(0.2m, 0.3m), NormalizedSize.From(0.4m, 0.5m), OverlayColor.Default);
         var overlay = new OverlayBuilder().WithLabel(label).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
 
@@ -76,7 +76,7 @@ public class OverlayTests
         var label = OverlayElement.TextElement("Production Line 1", 48, NormalizedPosition.From(0.5m, 0.05m), NormalizedSize.From(0.3m, 0.08m), OverlayColor.Default);
         var overlay = new OverlayBuilder().WithLabel(label).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         overlay.ClearPendingEvents();
 
@@ -98,7 +98,7 @@ public class OverlayTests
         var label = OverlayElement.TextElement("Production Line 1", 48, NormalizedPosition.From(0.5m, 0.05m), NormalizedSize.From(0.3m, 0.08m), OverlayColor.Default);
         var overlay = new OverlayBuilder().WithLabel(label).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         var published = overlay.Revisions.Single(r => r.Number == OverlayRevisionNumber.One);
 
@@ -114,7 +114,7 @@ public class OverlayTests
         var overlay = new OverlayBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
-        Action act = () => overlay.BranchDraft(by, new OverlayBuilder.TestClock(FixedMoment));
+        Action act = () => overlay.BranchDraft(by, new FakeClock(FixedMoment));
         act.ShouldThrow<InvalidOperationException>();
     }
 
@@ -123,7 +123,7 @@ public class OverlayTests
     {
         var overlay = new OverlayBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         var draftTwo = overlay.BranchDraft(by, clock);
         overlay.ClearPendingEvents();
@@ -149,7 +149,7 @@ public class OverlayTests
     {
         var overlay = new OverlayBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         var two = overlay.BranchDraft(by, clock);
@@ -166,7 +166,7 @@ public class OverlayTests
     public void EditDraft_in_place_does_not_spawn_a_new_revision()
     {
         var overlay = new OverlayBuilder().Build();
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         var newLabel = OverlayElement.TextElement("Updated", 20, NormalizedPosition.From(0.1m, 0.2m), NormalizedSize.From(0.3m, 0.4m), OverlayColor.Default);
 
         overlay.EditDraft(OverlayRevisionNumber.One, [newLabel], clock);
@@ -181,7 +181,7 @@ public class OverlayTests
     {
         var overlay = new OverlayBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         overlay.ClearPendingEvents();
 
@@ -199,7 +199,7 @@ public class OverlayTests
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
         Action act = () => overlay.Publish(
-            OverlayRevisionNumber.From(99), by, new OverlayBuilder.TestClock(FixedMoment));
+            OverlayRevisionNumber.From(99), by, new FakeClock(FixedMoment));
         act.ShouldThrow<InvalidOperationException>();
     }
 
@@ -222,7 +222,7 @@ public class OverlayTests
         var label = OverlayElement.TextElement("Rolling Mill A", 64, NormalizedPosition.From(0.25m, 0.8m), NormalizedSize.From(0.4m, 0.1m), OverlayColor.Default);
         var overlay = new OverlayBuilder().WithLabel(label).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
 
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         overlay.ArchiveRevision(OverlayRevisionNumber.One, by, clock);
@@ -252,7 +252,7 @@ public class OverlayTests
         var replacement = OverlayElement.TextElement("Rolling Mill B", 48, NormalizedPosition.From(0.5m, 0.05m), NormalizedSize.From(0.3m, 0.08m), OverlayColor.Default);
         var overlay = new OverlayBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
         overlay.ArchiveRevision(OverlayRevisionNumber.One, by, clock);
 
@@ -278,7 +278,7 @@ public class OverlayTests
         var abandoned = OverlayElement.TextElement("Abandoned", 32, NormalizedPosition.From(0.1m, 0.1m), NormalizedSize.From(0.2m, 0.05m), OverlayColor.Default);
         var overlay = new OverlayBuilder().WithLabel(live).Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new OverlayBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         overlay.Publish(OverlayRevisionNumber.One, by, clock);
 
         var draftTwo = overlay.BranchDraft(by, clock);

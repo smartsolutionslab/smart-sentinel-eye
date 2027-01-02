@@ -19,7 +19,7 @@ public sealed class LayoutBuilder
     private Option<OverlayIdentifier> overlay = Option<OverlayIdentifier>.None;
     private GridDimensions grid = GridDimensions.Cell;
     private IReadOnlyList<Tile> tiles = null!;
-    private IClock clock = new TestClock(
+    private IClock clock = new FakeClock(
         DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture));
 
     public LayoutBuilder WithFab(FabIdentifier fab)
@@ -66,7 +66,7 @@ public sealed class LayoutBuilder
 
     public LayoutBuilder At(DateTimeOffset moment)
     {
-        clock = new TestClock(moment);
+        clock = new FakeClock(moment);
         return this;
     }
 
@@ -80,9 +80,4 @@ public sealed class LayoutBuilder
     public IClock Clock => clock;
 
     public OperatorIdentifier Operator => createdBy;
-
-    public sealed class TestClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
 }

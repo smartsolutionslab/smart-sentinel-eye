@@ -17,7 +17,7 @@ public class LayoutRevisionStateMachineTests
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
-        layout.Publish(LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(FixedMoment));
+        layout.Publish(LayoutRevisionNumber.One, by, new FakeClock(FixedMoment));
 
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Published);
         layout.PendingEvents.OfType<LayoutRevisionPublishedDomainEvent>().ShouldHaveSingleItem();
@@ -29,7 +29,7 @@ public class LayoutRevisionStateMachineTests
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
 
-        layout.ArchiveRevision(LayoutRevisionNumber.One, by, new LayoutBuilder.TestClock(FixedMoment));
+        layout.ArchiveRevision(LayoutRevisionNumber.One, by, new FakeClock(FixedMoment));
 
         layout.Revisions.Single().State.ShouldBe(LayoutRevisionState.Archived);
         // Drafts aren't kiosk-observable, so archiving one doesn't push to kiosks.
@@ -41,7 +41,7 @@ public class LayoutRevisionStateMachineTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         layout.ClearPendingEvents();
 
@@ -56,7 +56,7 @@ public class LayoutRevisionStateMachineTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
         layout.ClearPendingEvents();
 
@@ -73,7 +73,7 @@ public class LayoutRevisionStateMachineTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.ArchiveRevision(LayoutRevisionNumber.One, by, clock);
 
         Action publish = () => layout.Publish(LayoutRevisionNumber.One, by, clock);
@@ -85,7 +85,7 @@ public class LayoutRevisionStateMachineTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.ArchiveRevision(LayoutRevisionNumber.One, by, clock);
         layout.ClearPendingEvents();
 
@@ -100,7 +100,7 @@ public class LayoutRevisionStateMachineTests
     {
         var layout = new LayoutBuilder().Build();
         var by = OperatorIdentifier.From(Guid.CreateVersion7());
-        IClock clock = new LayoutBuilder.TestClock(FixedMoment);
+        IClock clock = new FakeClock(FixedMoment);
         layout.Publish(LayoutRevisionNumber.One, by, clock);
 
         IReadOnlyList<Tile> tiles =

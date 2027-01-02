@@ -2,7 +2,6 @@ using System.Globalization;
 using SmartSentinelEye.LayoutComposition.Application.Queries;
 using SmartSentinelEye.LayoutComposition.Application.Queries.Handlers;
 using SmartSentinelEye.LayoutComposition.Application.Tests.Fakes;
-using SmartSentinelEye.LayoutComposition.Domain.Tests.Layout.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Tests.Wall.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
 
@@ -32,7 +31,7 @@ public class WallDtoMappingCharacterisationTests
             new SceneTarget.Layout(third),
             new HashSet<LayoutIdentifier> { first, second, third },
             new SceneSwitchCause.Operator(OperatorIdentifier.From(Guid.CreateVersion7())),
-            new LayoutBuilder.TestClock(switched));
+            new FakeClock(switched));
         InMemoryWallRepository walls = new();
         walls.Add(wall);
 

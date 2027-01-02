@@ -43,9 +43,9 @@ public class RevisionCreationCharacterisationTests
         var author = layout.Revisions[0].Creation.By;
         var brancher = OperatorIdentifier.From(Guid.CreateVersion7());
         brancher.ShouldNotBe(author);
-        layout.Publish(LayoutRevisionNumber.One, author, new LayoutBuilder.TestClock(CreatedMoment));
+        layout.Publish(LayoutRevisionNumber.One, author, new FakeClock(CreatedMoment));
 
-        var branched = layout.BranchDraft(brancher, new LayoutBuilder.TestClock(BranchedMoment));
+        var branched = layout.BranchDraft(brancher, new FakeClock(BranchedMoment));
 
         branched.Creation.At.Value.ShouldBe(BranchedMoment);
         branched.Creation.By.ShouldBe(brancher);
@@ -56,10 +56,10 @@ public class RevisionCreationCharacterisationTests
     {
         var layout = new LayoutBuilder().At(CreatedMoment).Build();
         var author = layout.Revisions[0].Creation.By;
-        layout.Publish(LayoutRevisionNumber.One, author, new LayoutBuilder.TestClock(CreatedMoment));
+        layout.Publish(LayoutRevisionNumber.One, author, new FakeClock(CreatedMoment));
         var baseRevision = layout.Revisions[0];
 
-        var branched = layout.BranchDraft(author, new LayoutBuilder.TestClock(BranchedMoment));
+        var branched = layout.BranchDraft(author, new FakeClock(BranchedMoment));
 
         branched.Creation.ShouldNotBeSameAs(baseRevision.Creation);
         branched.Creation.ShouldNotBeSameAs(layout.Creation);
@@ -70,11 +70,11 @@ public class RevisionCreationCharacterisationTests
     {
         var layout = new LayoutBuilder().At(CreatedMoment).Build();
         var author = layout.Revisions[0].Creation.By;
-        layout.Publish(LayoutRevisionNumber.One, author, new LayoutBuilder.TestClock(CreatedMoment));
+        layout.Publish(LayoutRevisionNumber.One, author, new FakeClock(CreatedMoment));
 
         layout.BranchDraft(
             OperatorIdentifier.From(Guid.CreateVersion7()),
-            new LayoutBuilder.TestClock(BranchedMoment));
+            new FakeClock(BranchedMoment));
 
         layout.Revisions[0].Creation.At.Value.ShouldBe(CreatedMoment);
         layout.Revisions[0].Creation.By.ShouldBe(author);

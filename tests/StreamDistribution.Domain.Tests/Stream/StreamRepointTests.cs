@@ -75,7 +75,7 @@ public class StreamRepointTests
         stream.SourceUrl.Value.ShouldBe(OriginalUrl);
     }
 
-    private static FixedClock Clock() => new(ChangedAt);
+    private static FakeClock Clock() => new(ChangedAt);
 
     private static Domain.Stream.Stream InState(string state)
     {
@@ -106,10 +106,5 @@ public class StreamRepointTests
         stream.State.Value.ShouldBe(state);
 
         return stream;
-    }
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
     }
 }

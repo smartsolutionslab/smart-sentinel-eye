@@ -55,10 +55,10 @@ public class LayoutDtoMappingCharacterisationTests
             .CreatedBy(Author)
             .At(T0)
             .Build();
-        layout.Publish(LayoutRevisionNumber.One, Publisher, new LayoutBuilder.TestClock(T1));
-        var second = layout.BranchDraft(Brancher, new LayoutBuilder.TestClock(T2));
-        layout.Publish(second.Number, Publisher, new LayoutBuilder.TestClock(T3));
-        layout.BranchDraft(Brancher, new LayoutBuilder.TestClock(T4));
+        layout.Publish(LayoutRevisionNumber.One, Publisher, new FakeClock(T1));
+        var second = layout.BranchDraft(Brancher, new FakeClock(T2));
+        layout.Publish(second.Number, Publisher, new FakeClock(T3));
+        layout.BranchDraft(Brancher, new FakeClock(T4));
 
         InMemoryLayoutRepository repository = new();
         repository.Add(layout);
@@ -191,8 +191,8 @@ public class LayoutDtoMappingCharacterisationTests
     public async Task List_default_keeps_the_tiles_of_the_newest_revision_when_the_whole_chain_is_archived()
     {
         var (layout, repository) = Chain();
-        layout.ArchiveRevision(LayoutRevisionNumber.From(2), Publisher, new LayoutBuilder.TestClock(T4));
-        layout.ArchiveRevision(LayoutRevisionNumber.From(3), Publisher, new LayoutBuilder.TestClock(T4));
+        layout.ArchiveRevision(LayoutRevisionNumber.From(2), Publisher, new FakeClock(T4));
+        layout.ArchiveRevision(LayoutRevisionNumber.From(3), Publisher, new FakeClock(T4));
 
         var listed = await new ListLayoutsQueryHandler(new InMemoryLayoutQuerySource(repository))
             .HandleAsync(new ListLayoutsQuery([Hamburg], null), CancellationToken.None);

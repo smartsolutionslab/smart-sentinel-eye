@@ -149,10 +149,5 @@ public class StreamRepointAdversarialTests
 
     private static StreamSourceUrl Url(string value) => StreamSourceUrl.From(value);
 
-    private static FixedClock Clock() => new(Moment);
-
-    private sealed class FixedClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
+    private static FakeClock Clock() => new(Moment);
 }

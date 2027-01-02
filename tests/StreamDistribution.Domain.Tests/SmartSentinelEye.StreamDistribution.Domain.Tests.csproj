@@ -14,6 +14,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
+    <Using Include="SmartSentinelEye.Tests.Common.Fakes" />
     <!-- System.IO.Stream collides with our Stream aggregate; remove. -->
     <Using Remove="System.IO" />
   </ItemGroup>
@@ -21,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\StreamDistribution\Domain\SmartSentinelEye.StreamDistribution.Domain.csproj" />
     <ProjectReference Include="..\..\src\Shared.Kernel\SmartSentinelEye.Shared.Kernel.csproj" />
+    <ProjectReference Include="..\..\tests\Tests.Common\SmartSentinelEye.Tests.Common.csproj" />
   </ItemGroup>
 
 </Project>

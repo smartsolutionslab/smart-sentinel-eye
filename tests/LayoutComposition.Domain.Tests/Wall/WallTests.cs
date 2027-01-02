@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.LayoutComposition.Domain.Layout;
-using SmartSentinelEye.LayoutComposition.Domain.Tests.Layout.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Tests.Wall.Builders;
 using SmartSentinelEye.LayoutComposition.Domain.Wall;
 using SmartSentinelEye.LayoutComposition.Domain.Wall.Events;
@@ -46,7 +45,7 @@ public class WallTests
         var b = NewScene();
 
         var wall = Domain.Wall.Wall.Create(
-            Munich, WallName.From("Line 3 rotation"), [a, b], NewOperator(), new LayoutBuilder.TestClock(FixedMoment));
+            Munich, WallName.From("Line 3 rotation"), [a, b], NewOperator(), new FakeClock(FixedMoment));
 
         wall.Showing.ShouldBe(a);
         wall.SceneVersion.ShouldBe(SceneVersion.Initial);
@@ -61,7 +60,7 @@ public class WallTests
         var by = NewOperator();
 
         var wall = Domain.Wall.Wall.Create(
-            Munich, WallName.From("Line 3 rotation"), [a, b], by, new LayoutBuilder.TestClock(FixedMoment));
+            Munich, WallName.From("Line 3 rotation"), [a, b], by, new FakeClock(FixedMoment));
 
         var raised = wall.PendingEvents.OfType<WallConfiguredDomainEvent>().Single();
         raised.Wall.ShouldBe(wall.Id);
@@ -119,11 +118,11 @@ public class WallTests
         var c = NewScene();
         var wall = new WallBuilder().WithScenes([a, b, c]).At(FixedMoment).Build();
         wall.ClearPendingEvents();
-        wall.SwitchTo(new SceneTarget.Layout(c), AllPublishable([a, b, c]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+        wall.SwitchTo(new SceneTarget.Layout(c), AllPublishable([a, b, c]), OperatorCause(), new FakeClock(FixedMoment));
         wall.ClearPendingEvents();
 
         var result = wall.SwitchTo(
-            new SceneTarget.Next(), AllPublishable([a, b, c]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Next(), AllPublishable([a, b, c]), OperatorCause(), new FakeClock(FixedMoment));
 
         result.HasValue.ShouldBeTrue();
         wall.Showing.ShouldBe(a);
@@ -141,7 +140,7 @@ public class WallTests
         // b has since lost its Published revision (PD-6): Next must skip it and land on c.
         IReadOnlySet<LayoutIdentifier> publishable = new HashSet<LayoutIdentifier> { a, c };
         var result = wall.SwitchTo(
-            new SceneTarget.Next(), publishable, OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Next(), publishable, OperatorCause(), new FakeClock(FixedMoment));
 
         result.HasValue.ShouldBeTrue();
         wall.Showing.ShouldBe(c);
@@ -157,7 +156,7 @@ public class WallTests
 
         IReadOnlySet<LayoutIdentifier> publishable = new HashSet<LayoutIdentifier> { a };
         var result = wall.SwitchTo(
-            new SceneTarget.Next(), publishable, OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Next(), publishable, OperatorCause(), new FakeClock(FixedMoment));
 
         result.HasValue.ShouldBeFalse();
         wall.Showing.ShouldBe(a);
@@ -174,7 +173,7 @@ public class WallTests
         wall.ClearPendingEvents();
 
         var result = wall.SwitchTo(
-            new SceneTarget.Layout(a), AllPublishable([a, b]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Layout(a), AllPublishable([a, b]), OperatorCause(), new FakeClock(FixedMoment));
 
         result.HasValue.ShouldBeFalse();
         wall.Showing.ShouldBe(a);
@@ -191,7 +190,7 @@ public class WallTests
         var wall = new WallBuilder().WithScenes([a, b]).At(FixedMoment).Build();
 
         Action act = () => wall.SwitchTo(
-            new SceneTarget.Layout(outside), AllPublishable([a, b]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Layout(outside), AllPublishable([a, b]), OperatorCause(), new FakeClock(FixedMoment));
 
         act.ShouldThrow<InvalidOperationException>();
     }
@@ -205,7 +204,7 @@ public class WallTests
 
         IReadOnlySet<LayoutIdentifier> publishable = new HashSet<LayoutIdentifier> { a };
         Action act = () => wall.SwitchTo(
-            new SceneTarget.Layout(b), publishable, OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Layout(b), publishable, OperatorCause(), new FakeClock(FixedMoment));
 
         act.ShouldThrow<InvalidOperationException>();
     }
@@ -218,10 +217,10 @@ public class WallTests
         var wall = new WallBuilder().WithScenes([a, b]).At(FixedMoment).Build();
         wall.ClearPendingEvents();
 
-        wall.SwitchTo(new SceneTarget.Layout(a), AllPublishable([a, b]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+        wall.SwitchTo(new SceneTarget.Layout(a), AllPublishable([a, b]), OperatorCause(), new FakeClock(FixedMoment));
         wall.SceneVersion.ShouldBe(SceneVersion.Initial);
 
-        wall.SwitchTo(new SceneTarget.Layout(b), AllPublishable([a, b]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+        wall.SwitchTo(new SceneTarget.Layout(b), AllPublishable([a, b]), OperatorCause(), new FakeClock(FixedMoment));
         wall.SceneVersion.ShouldBe(SceneVersion.Initial.Next());
     }
 
@@ -235,7 +234,7 @@ public class WallTests
         var cause = OperatorCause();
 
         var result = wall.SwitchTo(
-            new SceneTarget.Layout(b), AllPublishable([a, b]), cause, new LayoutBuilder.TestClock(FixedMoment));
+            new SceneTarget.Layout(b), AllPublishable([a, b]), cause, new FakeClock(FixedMoment));
 
         result.HasValue.ShouldBeTrue();
         var raised = wall.PendingEvents.OfType<WallSceneSwitchedDomainEvent>().Single();
@@ -255,11 +254,11 @@ public class WallTests
         var c = NewScene();
         var wall = new WallBuilder().WithScenes([a, b, c]).At(FixedMoment).Build();
         // Move Showing to b so the edit below genuinely drops the current pointer.
-        wall.SwitchTo(new SceneTarget.Layout(b), AllPublishable([a, b, c]), OperatorCause(), new LayoutBuilder.TestClock(FixedMoment));
+        wall.SwitchTo(new SceneTarget.Layout(b), AllPublishable([a, b, c]), OperatorCause(), new FakeClock(FixedMoment));
         wall.ClearPendingEvents();
         var editor = NewOperator();
 
-        wall.EditScenes([a, c], editor, new LayoutBuilder.TestClock(FixedMoment));
+        wall.EditScenes([a, c], editor, new FakeClock(FixedMoment));
 
         wall.Showing.ShouldBe(a);
         var switched = wall.PendingEvents.OfType<WallSceneSwitchedDomainEvent>().Single();
@@ -279,7 +278,7 @@ public class WallTests
         var wall = new WallBuilder().WithScenes([a, b]).At(FixedMoment).Build();
         wall.ClearPendingEvents();
 
-        wall.EditScenes([a, c], NewOperator(), new LayoutBuilder.TestClock(FixedMoment));
+        wall.EditScenes([a, c], NewOperator(), new FakeClock(FixedMoment));
 
         wall.Showing.ShouldBe(a);
         wall.PendingEvents.OfType<WallSceneSwitchedDomainEvent>().ShouldBeEmpty();
@@ -290,7 +289,7 @@ public class WallTests
     public void Create_rejects_a_null_name()
     {
         Action act = () => Domain.Wall.Wall.Create(
-            Munich, name: null!, [NewScene(), NewScene()], NewOperator(), new LayoutBuilder.TestClock(FixedMoment));
+            Munich, name: null!, [NewScene(), NewScene()], NewOperator(), new FakeClock(FixedMoment));
         act.ShouldThrow<ArgumentNullException>();
     }
 

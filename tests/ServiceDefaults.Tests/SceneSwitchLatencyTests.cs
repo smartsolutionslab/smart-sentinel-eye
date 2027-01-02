@@ -1,6 +1,5 @@
 using System.Diagnostics.Metrics;
 using System.Globalization;
-using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.ServiceDefaults.Tests;
 
@@ -53,15 +52,10 @@ public class SceneSwitchLatencyTests
         });
         listener.Start();
 
-        new SceneSwitchLatency(new FixedClock(Now)).RecordEventToSceneSwitch(rootIngestedAt);
+        new SceneSwitchLatency(new FakeClock(Now)).RecordEventToSceneSwitch(rootIngestedAt);
 
         return measurements;
     }
 
     private sealed record Measurement(string Instrument, double Milliseconds, IReadOnlyList<string> Tags);
-
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = now;
-    }
 }

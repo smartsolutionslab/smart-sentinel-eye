@@ -1,5 +1,4 @@
 using System.Diagnostics.Metrics;
-using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.ServiceDefaults.Tests;
 
@@ -22,7 +21,7 @@ public class EventToOverlayLatencyTests
     public void A_negative_duration_is_not_recorded()
     {
         var recorded = Listen();
-        EventToOverlayLatency latency = new(new FixedClock(Now));
+        EventToOverlayLatency latency = new(new FakeClock(Now));
 
         latency.RecordEventToOverlayState(Now.AddSeconds(5));
 
@@ -34,7 +33,7 @@ public class EventToOverlayLatencyTests
     public void An_absent_moment_is_not_recorded()
     {
         var recorded = Listen();
-        EventToOverlayLatency latency = new(new FixedClock(Now));
+        EventToOverlayLatency latency = new(new FakeClock(Now));
 
         latency.RecordEventToOverlayState(null);
 
@@ -46,7 +45,7 @@ public class EventToOverlayLatencyTests
     public void A_real_duration_is_recorded_against_the_whole_leg()
     {
         var recorded = Listen();
-        EventToOverlayLatency latency = new(new FixedClock(Now));
+        EventToOverlayLatency latency = new(new FakeClock(Now));
 
         latency.RecordEventToOverlayState(Now.AddMilliseconds(-180));
 
@@ -98,10 +97,5 @@ public class EventToOverlayLatencyTests
         listener.Start();
 
         return values;
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = now;
     }
 }

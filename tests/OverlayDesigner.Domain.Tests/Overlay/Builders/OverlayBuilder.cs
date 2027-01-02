@@ -14,7 +14,7 @@ public sealed class OverlayBuilder
     private OverlayName name = OverlayName.From("Line-1 Title");
     private IReadOnlyList<OverlayElement> elements = [OverlayElement.TextElement("Production Line 1", 48, NormalizedPosition.From(0.5m, 0.05m), NormalizedSize.From(0.3m, 0.08m), OverlayColor.Default)];
     private OperatorIdentifier createdBy = OperatorIdentifier.From(Guid.CreateVersion7());
-    private IClock clock = new TestClock(
+    private IClock clock = new FakeClock(
         DateTimeOffset.Parse("2026-05-27T10:00:00Z", CultureInfo.InvariantCulture));
 
     public OverlayBuilder Named(string name)
@@ -43,7 +43,7 @@ public sealed class OverlayBuilder
 
     public OverlayBuilder At(DateTimeOffset moment)
     {
-        clock = new TestClock(moment);
+        clock = new FakeClock(moment);
         return this;
     }
 
@@ -53,9 +53,4 @@ public sealed class OverlayBuilder
     public IClock Clock => clock;
 
     public OperatorIdentifier Operator => createdBy;
-
-    public sealed class TestClock(DateTimeOffset moment) : IClock
-    {
-        public DateTimeOffset UtcNow { get; } = moment;
-    }
 }
