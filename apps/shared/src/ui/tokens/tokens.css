@@ -95,6 +95,8 @@
 }
 
 :root {
+  color-scheme: dark;
+
   /* Semantic colour roles (dark, the default theme — plan.md §2.2). */
   --color-bg-base: var(--gray-950);
   --color-bg-elevated: var(--gray-900);
@@ -315,6 +317,8 @@
    --color-accent-hover citing --color-accent) already picks up the remapped
    value through the cascade once --color-accent itself is redeclared here. */
 [data-theme='light'] {
+  color-scheme: light;
+
   --color-bg-base: var(--gray-50);
   --color-bg-elevated: var(--white);
   --color-bg-raised: var(--white);
@@ -374,7 +378,7 @@
 }
 
 /* Tabular figures from the type tokens, not per call site (ADR-0147). The
-   only rule in this file that is not a custom property declaration. */
+   only rule here; color-scheme is the only other ordinary property. */
 html {
   font-variant-numeric: var(--font-numeric);
 }

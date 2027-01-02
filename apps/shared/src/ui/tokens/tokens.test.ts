@@ -152,3 +152,20 @@ describe('tokens.css (spec 300 §"Ink tokens")', () => {
     expect(contrast).toBeCloseTo(12.7, 1);
   });
 });
+
+describe('tokens.css colour scheme', () => {
+  // The browser draws what it owns, a date picker's icon or a scrollbar, for this scheme and not for our tokens.
+  it.each([
+    [':root', 'dark'],
+    ["[data-theme='light']", 'light'],
+  ])('declares %s as %s', (selector, scheme) => {
+    const css = stripComments(readFileSync(tokensCssPath, 'utf8'));
+    const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((block) => block[1]!.trim() === selector);
+
+    const schemes = blocks.flatMap((block) =>
+      [...block[2]!.matchAll(/color-scheme:\s*(\w+);/g)].map((found) => found[1]),
+    );
+
+    expect(schemes).toEqual([scheme]);
+  });
+});
