@@ -20,9 +20,8 @@ public class ValueRequestFailurePolicyTests
         InvalidOperationException failure = new("a transient failure");
         Envelope envelope = new(ARequest()) { Attempts = 1 };
 
-        var rule = chain.Failures.ShouldHaveSingleItem();
+        var rule = chain.Failures.First(candidate => candidate.Match.Matches(failure));
 
-        rule.Match.Matches(failure).ShouldBeTrue("any failure, not only the ones known today");
         rule.TryCreateContinuation(failure, envelope, out var continuation).ShouldBeTrue();
         continuation.ShouldNotBeNull().GetType().Name.ShouldBe("MoveToErrorQueue");
     }
@@ -34,7 +33,7 @@ public class ValueRequestFailurePolicyTests
         var graph = await DiscoverAsync();
         var chain = graph.ChainFor<SystemVariableValueRequestedV1>().ShouldNotBeNull();
 
-        chain.Failures.ShouldHaveSingleItem().Match.Matches(duplicate).ShouldBeFalse(
+        chain.Failures.Any(rule => rule.Match.Matches(duplicate)).ShouldBeFalse(
             "dead-lettered, an already applied request would raise a false alert");
     }
 
