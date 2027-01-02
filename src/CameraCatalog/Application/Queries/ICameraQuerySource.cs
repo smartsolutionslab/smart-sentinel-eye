@@ -35,4 +35,10 @@ public interface ICameraQuerySource
     /// </para>
     /// </summary>
     Expression<Func<Camera, bool>> NameContains(string normalizedFragment);
+
+    /// <summary>
+    /// Sorts by the normalised name, so case does not separate names. It comes from the seam for the
+    /// reason <see cref="NameContains"/> does.
+    /// </summary>
+    IOrderedQueryable<Camera> OrderByName(IQueryable<Camera> source, bool descending);
 }

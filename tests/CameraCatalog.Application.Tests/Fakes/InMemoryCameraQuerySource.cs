@@ -37,4 +37,9 @@ public sealed class InMemoryCameraQuerySource(List<Domain.Camera.Camera> cameras
     /// </summary>
     public Expression<Func<Domain.Camera.Camera, bool>> NameContains(string normalizedFragment) =>
         camera => camera.Name.NormalizedValue.Contains(normalizedFragment, StringComparison.Ordinal);
+
+    public IOrderedQueryable<Domain.Camera.Camera> OrderByName(
+        IQueryable<Domain.Camera.Camera> source,
+        bool descending) =>
+        descending ? source.OrderByDescending(camera => camera.Name) : source.OrderBy(camera => camera.Name);
 }

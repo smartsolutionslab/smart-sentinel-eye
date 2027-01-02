@@ -36,4 +36,10 @@ public sealed class CameraQuerySource(CameraCatalogDbContext dbContext) : ICamer
     public Expression<Func<Camera, bool>> NameContains(string normalizedFragment) =>
         camera => EF.Property<string>(camera, CameraConfiguration.NormalizedNameProperty)
             .Contains(CameraCatalogDbContext.Upper(normalizedFragment));
+
+    // The plain name column sorts by character code in the deployed image: every capital before every small letter.
+    public IOrderedQueryable<Camera> OrderByName(IQueryable<Camera> source, bool descending) =>
+        descending
+            ? source.OrderByDescending(camera => EF.Property<string>(camera, CameraConfiguration.NormalizedNameProperty))
+            : source.OrderBy(camera => EF.Property<string>(camera, CameraConfiguration.NormalizedNameProperty));
 }
