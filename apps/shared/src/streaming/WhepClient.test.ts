@@ -455,6 +455,17 @@ describe('WhepClient', () => {
       expect(FakePeerConnection.lastInstance().closed, 'the report must not have displaced local teardown').toBe(true);
     });
 
+    it('Takes a 404 for a session that is already released, and reports nothing', async () => {
+      const { client, info } = await connectedSessionWithCapturedUrl(async () => 'token');
+      fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }));
+
+      client.close();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(resilienceLines(info.mock.calls, 'session-release-failed')).toEqual([]);
+      expect(FakePeerConnection.lastInstance().closed).toBe(true);
+    });
+
     it('Reports session-release-failed with the status when the DELETE resolves 500', async () => {
       const { client, info } = await connectedSessionWithCapturedUrl(async () => 'token');
       fetchMock.mockResolvedValueOnce(new Response('', { status: 500 }));

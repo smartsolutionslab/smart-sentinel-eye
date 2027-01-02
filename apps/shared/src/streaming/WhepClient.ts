@@ -276,7 +276,8 @@ export class WhepClient {
         return fetch(sessionUrl, { method: 'DELETE', headers, keepalive: true });
       })
       .then((response) => {
-        if (!response.ok) {
+        // Closing the peer connection usually ends the session before this request arrives.
+        if (!response.ok && response.status !== 404) {
           logResilienceEvent('stream', 'session-release-failed', { status: response.status });
         }
       })
