@@ -1,4 +1,5 @@
 using SmartSentinelEye.Identity.Application.Queries;
+using SmartSentinelEye.Tests.Common.EntityFramework;
 using RegisteredClientAggregate = SmartSentinelEye.Identity.Domain.RegisteredClient.RegisteredClient;
 
 namespace SmartSentinelEye.Architecture.Tests;
@@ -18,7 +19,7 @@ internal sealed class CountingRegisteredClientQuerySource : IRegisteredClientQue
         get
         {
             Reads++;
-            return new TestAsyncEnumerable<RegisteredClientAggregate>(clients);
+            return AsyncQuery.Over(clients);
         }
     }
 

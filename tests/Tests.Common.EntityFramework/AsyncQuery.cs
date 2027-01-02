@@ -1,24 +1,28 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Query;
 
-namespace SmartSentinelEye.Identity.Application.Tests.Fakes;
+namespace SmartSentinelEye.Tests.Common.EntityFramework;
 
 /// <summary>
-/// Lets in-memory IQueryable sources satisfy EF Core's async extension
-/// methods (CountAsync, ToListAsync, etc.) in tests. Standard pattern from
-/// the EF Core testing docs — wraps a LINQ-to-Objects queryable with an
-/// IAsyncQueryProvider so handlers that depend on EF async operators can
-/// be exercised without spinning up a database. ADR-0052.
+/// Makes EF Core's async operators (<c>ToListAsync</c>, <c>CountAsync</c>) work on a collection in memory, so a
+/// query handler runs without a <c>DbContext</c>. LINQ to Objects answers the query: whether EF can translate it
+/// to SQL stays unproven.
 /// </summary>
-internal sealed class TestAsyncEnumerable<T>(IEnumerable<T> source)
-    : EnumerableQuery<T>(source), IAsyncEnumerable<T>, IQueryable<T>
+public static class AsyncQuery
 {
-    public TestAsyncEnumerable(Expression expression)
-        : this(new EnumerableQuery<T>(expression).AsEnumerable())
-    {
-    }
+    public static IQueryable<T> Over<T>(IEnumerable<T> items) => new TestAsyncEnumerable<T>(items);
+}
 
-    public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+internal sealed class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
+{
+    public TestAsyncEnumerable(IEnumerable<T> items)
+        : base(items) { }
+
+    // Not evaluated here: an ordered result then stays ordered, and a ThenBy can follow an OrderBy.
+    public TestAsyncEnumerable(Expression expression)
+        : base(expression) { }
+
+    IAsyncEnumerator<T> IAsyncEnumerable<T>.GetAsyncEnumerator(CancellationToken cancellationToken) =>
         new TestAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
 
     IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<T>(this);
@@ -34,7 +38,7 @@ internal sealed class TestAsyncEnumerator<T>(IEnumerator<T> inner) : IAsyncEnume
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask<bool> MoveNextAsync() => ValueTask.FromResult(inner.MoveNext());
+    public ValueTask<bool> MoveNextAsync() => new(inner.MoveNext());
 }
 
 internal sealed class TestAsyncQueryProvider<TEntity>(IQueryProvider inner) : IAsyncQueryProvider
@@ -49,17 +53,14 @@ internal sealed class TestAsyncQueryProvider<TEntity>(IQueryProvider inner) : IA
 
     public TResult Execute<TResult>(Expression expression) => inner.Execute<TResult>(expression);
 
+    // EF asks for a Task<TSource>; LINQ to Objects has the plain result.
     public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken = default)
     {
-        var expectedResultType = typeof(TResult).GetGenericArguments()[0];
-        var executionResult = typeof(IQueryProvider)
-            .GetMethod(name: nameof(IQueryProvider.Execute), genericParameterCount: 1, types: [typeof(Expression)])!
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(inner, [expression])!;
+        var result = inner.Execute(expression);
 
         return (TResult)typeof(Task)
             .GetMethod(nameof(Task.FromResult))!
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(null, [executionResult])!;
+            .MakeGenericMethod(typeof(TResult).GetGenericArguments()[0])
+            .Invoke(null, [result])!;
     }
 }

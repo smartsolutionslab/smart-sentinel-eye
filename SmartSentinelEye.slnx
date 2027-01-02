@@ -166,6 +166,9 @@
   <Folder Name="/tests/Shared.Kernel.Tests/">
     <Project Path="tests/Shared.Kernel.Tests/SmartSentinelEye.Shared.Kernel.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/Tests.Common.EntityFramework/">
+    <Project Path="tests/Tests.Common.EntityFramework/SmartSentinelEye.Tests.Common.EntityFramework.csproj" />
+  </Folder>
   <Folder Name="/tests/Tests.Common/">
     <Project Path="tests/Tests.Common/SmartSentinelEye.Tests.Common.csproj" />
   </Folder>
