@@ -5,10 +5,9 @@ namespace SmartSentinelEye.EventIngestion.Infrastructure.Tests;
 /// anything else in this assembly is running. xUnit parallelises test classes
 /// by default, and each of that class's two facts spins a synchronous reader
 /// flat-out for its whole run (up to <c>OverallBound</c>, 30s) while a writer
-/// does 20,000 iterations alongside it. <c>MqttConnectionLoopTests</c>, run
-/// concurrently by default, asserts wall-clock windows as tight as 110-150ms;
-/// under that CPU pressure on a loaded or narrow-core runner those assertions
-/// can miss for reasons that have nothing to do with the backoff logic they
+/// does 20,000 iterations alongside it. Other classes here wait for a loop on
+/// the thread pool; under that CPU pressure on a narrow-core runner they can
+/// miss their deadlines for reasons that have nothing to do with what they
 /// cover.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
