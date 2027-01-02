@@ -41,7 +41,7 @@ public class RetireStreamOrderCharacterisationTests
         RetireStreamCommandHandler handler = new(
             streams,
             gateway,
-            new FixedClock(Moment),
+            new FakeClock(Moment),
             NullLogger<RetireStreamCommandHandler>.Instance);
 
         var result = await handler.HandleAsync(new RetireStreamCommand(

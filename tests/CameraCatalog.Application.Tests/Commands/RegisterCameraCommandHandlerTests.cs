@@ -126,7 +126,7 @@ public class RegisterCameraCommandHandlerTests
     }
 
     private static RegisterCameraCommandHandler NewHandler(InMemoryCameraRepository cameras) =>
-        new(cameras, new FixedClock(FixedMoment), NullLogger<RegisterCameraCommandHandler>.Instance);
+        new(cameras, new FakeClock(FixedMoment), NullLogger<RegisterCameraCommandHandler>.Instance);
 
     // ---- spec 015 T013: the name is unique per fab, not globally ----
 
@@ -215,7 +215,7 @@ public class RegisterCameraCommandHandlerTests
 
         cameras.Cameras
             .Single(camera => camera.Id.Equals(registered.Value))
-            .Retire(AnAdmin, new FixedClock(FixedMoment));
+            .Retire(AnAdmin, new FakeClock(FixedMoment));
 
         // Differently cased on purpose: the name is released as normalised, so
         // reuse must not depend on matching the retired camera's spelling.

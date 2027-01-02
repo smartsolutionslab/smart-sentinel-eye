@@ -224,9 +224,9 @@ public class AuthorizeWhepCommandHandlerTests
             .ProvisionedBy(AnAdmin)
             .At(FixedMoment)
             .Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("source unreachable"), new FixedClock(FixedMoment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("retry exhausted"), new FixedClock(FixedMoment.AddMinutes(5)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("retry exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
         streams.Add(stream);
         await streams.SaveAsync(CancellationToken.None);
 
@@ -661,9 +661,9 @@ public class AuthorizeWhepCommandHandlerTests
             .ProvisionedBy(AnAdmin)
             .At(FixedMoment)
             .Build();
-        stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
-        stream.ReportDegraded(StreamError.From("source unreachable"), new FixedClock(FixedMoment.AddSeconds(15)));
-        stream.ReportOffline(StreamError.From("retry exhausted"), new FixedClock(FixedMoment.AddMinutes(5)));
+        stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+        stream.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
+        stream.ReportOffline(StreamError.From("retry exhausted"), new FakeClock(FixedMoment.AddMinutes(5)));
         streams.Add(stream);
         await streams.SaveAsync(CancellationToken.None);
 

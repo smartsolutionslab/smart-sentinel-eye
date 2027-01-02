@@ -97,7 +97,7 @@ public class ChangeCameraConfigurationCommandHandlerTests
     public async Task A_retired_camera_takes_neither_field()
     {
         var camera = Seed("munich", "line-3-inlet");
-        camera.Retire(AnAdmin, new FixedClock(FixedMoment));
+        camera.Retire(AnAdmin, new FakeClock(FixedMoment));
 
         var result = await HandleAsync(CommandFor(camera));
 
@@ -130,7 +130,7 @@ public class ChangeCameraConfigurationCommandHandlerTests
 
     private Task<Result<CameraIdentifier, ChangeCameraConfigurationError>> HandleAsync(
         ChangeCameraConfigurationCommand command) =>
-        new ChangeCameraConfigurationCommandHandler(cameras, new FixedClock(FixedMoment), logger)
+        new ChangeCameraConfigurationCommandHandler(cameras, new FakeClock(FixedMoment), logger)
             .HandleAsync(command, CancellationToken.None);
 
     private static ChangeCameraConfigurationCommand CommandFor(Camera camera) =>

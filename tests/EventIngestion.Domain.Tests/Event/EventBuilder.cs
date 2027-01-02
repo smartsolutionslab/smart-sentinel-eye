@@ -1,6 +1,5 @@
 using System.Globalization;
 using SmartSentinelEye.EventIngestion.Domain.Event;
-using SmartSentinelEye.EventIngestion.Domain.Tests.Event.Fakes;
 using EventAggregate = SmartSentinelEye.EventIngestion.Domain.Event.Event;
 
 namespace SmartSentinelEye.EventIngestion.Domain.Tests.Event;

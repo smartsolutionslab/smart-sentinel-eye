@@ -1,7 +1,6 @@
 using System.Globalization;
 using SmartSentinelEye.Identity.Domain.RegisteredClient;
 using SmartSentinelEye.Identity.Domain.RegisteredClient.Events;
-using SmartSentinelEye.Identity.Domain.Tests.RegisteredClient.Fakes;
 using SmartSentinelEye.Shared.Kernel;
 
 namespace SmartSentinelEye.Identity.Domain.Tests.RegisteredClient;

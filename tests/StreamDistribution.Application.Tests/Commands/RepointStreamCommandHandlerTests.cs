@@ -237,7 +237,7 @@ public class RepointStreamCommandHandlerTests
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         InMemoryStreamRepository streams = new();
         var existing = await SeedAsync(streams, camera);
-        existing.Retire(new FixedClock(FixedMoment));
+        existing.Retire(new FakeClock(FixedMoment));
 
         FakeRtspGateway gateway = new();
 
@@ -301,5 +301,5 @@ public class RepointStreamCommandHandlerTests
     private static RepointStreamCommandHandler NewHandler(
         InMemoryStreamRepository streams,
         FakeRtspGateway gateway) =>
-        new(streams, gateway, new FixedClock(FixedMoment), NullLogger<RepointStreamCommandHandler>.Instance);
+        new(streams, gateway, new FakeClock(FixedMoment), NullLogger<RepointStreamCommandHandler>.Instance);
 }

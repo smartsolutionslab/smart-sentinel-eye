@@ -25,7 +25,7 @@ public class GetStreamQueryHandlerTests
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var streams = SeededWith(Munich, camera, state =>
         {
-            state.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+            state.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         });
         var handler = NewHandler(streams);
 
@@ -95,8 +95,8 @@ public class GetStreamQueryHandlerTests
         var camera = CameraIdentifier.From(Guid.CreateVersion7());
         var streams = SeededWith(Munich, camera, state =>
         {
-            state.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
-            state.ReportDegraded(StreamError.From("source unreachable"), new FixedClock(FixedMoment.AddSeconds(15)));
+            state.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
+            state.ReportDegraded(StreamError.From("source unreachable"), new FakeClock(FixedMoment.AddSeconds(15)));
         });
         var handler = NewHandler(streams);
 

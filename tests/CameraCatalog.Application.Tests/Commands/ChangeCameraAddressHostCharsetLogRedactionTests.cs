@@ -78,6 +78,6 @@ public class ChangeCameraAddressHostCharsetLogRedactionTests
         InMemoryCameraRepository cameras = new();
         CapturingLogger<ChangeCameraAddressCommandHandler> logger = new();
 
-        return (new ChangeCameraAddressCommandHandler(cameras, new FixedClock(FixedMoment), logger), cameras, logger);
+        return (new ChangeCameraAddressCommandHandler(cameras, new FakeClock(FixedMoment), logger), cameras, logger);
     }
 }

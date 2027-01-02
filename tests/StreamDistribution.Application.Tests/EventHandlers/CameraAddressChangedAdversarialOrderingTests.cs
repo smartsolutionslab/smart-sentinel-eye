@@ -80,7 +80,7 @@ public class CameraAddressChangedAdversarialOrderingTests
             // An hour after every stamp these tests send: each change is in the
             // receiver's past, so nothing here depends on how a stamp ahead of
             // the receiving clock is treated.
-            var clock = new FixedClock(Moment.AddHours(1));
+            var clock = new FakeClock(Moment.AddHours(1));
             var commandHandler = new RepointStreamCommandHandler(
                 Repository,
                 Gateway,
@@ -372,7 +372,7 @@ public class CameraAddressChangedAdversarialOrderingTests
         var harness = new Harness();
         await harness.SeedAsync();
         await harness.HandleAsync(AddressA, Moment.AddSeconds(2));
-        harness.Stream.Retire(new FixedClock(Moment));
+        harness.Stream.Retire(new FakeClock(Moment));
         await harness.Repository.SaveAsync(CancellationToken.None);
         var savesBefore = harness.Repository.SaveCallCount;
         var entriesBefore = harness.Logger.Entries.Count;
@@ -398,7 +398,7 @@ public class CameraAddressChangedAdversarialOrderingTests
     {
         var harness = new Harness();
         await harness.SeedAsync();
-        var clock = new FixedClock(Moment);
+        var clock = new FakeClock(Moment);
         var error = StreamError.From("no frames");
         switch (state)
         {

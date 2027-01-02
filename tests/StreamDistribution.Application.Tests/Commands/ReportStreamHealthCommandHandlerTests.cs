@@ -54,7 +54,7 @@ public class ReportStreamHealthCommandHandlerTests
             .ProvisionedBy(AnAdmin)
             .At(FixedMoment)
             .Build();
-        existing.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+        existing.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         streams.Add(existing);
         await streams.SaveAsync(CancellationToken.None);
         existing.ClearPendingEvents();
@@ -84,7 +84,7 @@ public class ReportStreamHealthCommandHandlerTests
             .ProvisionedBy(AnAdmin)
             .At(FixedMoment)
             .Build();
-        existing.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+        existing.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         streams.Add(existing);
         await streams.SaveAsync(CancellationToken.None);
 
@@ -110,7 +110,7 @@ public class ReportStreamHealthCommandHandlerTests
             .ProvisionedBy(AnAdmin)
             .At(FixedMoment)
             .Build();
-        existing.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+        existing.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
         streams.Add(existing);
         await streams.SaveAsync(CancellationToken.None);
         existing.ClearPendingEvents();
@@ -147,7 +147,7 @@ public class ReportStreamHealthCommandHandlerTests
     private static ReportStreamHealthCommandHandler NewHandler(InMemoryStreamRepository streams) =>
         new(
             streams,
-            new FixedClock(FixedMoment),
+            new FakeClock(FixedMoment),
             NullLogger<ReportStreamHealthCommandHandler>.Instance);
 
     private static RtspPathHealth Healthy(TranscodeMode mode) =>

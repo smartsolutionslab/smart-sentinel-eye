@@ -186,5 +186,5 @@ public class ChangeCameraAddressVersionAdversarialTests
     }
 
     private static ChangeCameraAddressCommandHandler NewHandler(CommittingCameraRepository cameras) =>
-        new(cameras, new FixedClock(Moment), NullLogger<ChangeCameraAddressCommandHandler>.Instance);
+        new(cameras, new FakeClock(Moment), NullLogger<ChangeCameraAddressCommandHandler>.Instance);
 }

@@ -55,7 +55,7 @@ public class ReportStreamHealthPrecedenceCharacterisationTests
         {
             Handler = new ReportStreamHealthCommandHandler(
                 Repository,
-                new FixedClock(Moment.AddMinutes(10)),
+                new FakeClock(Moment.AddMinutes(10)),
                 Logger);
         }
 
@@ -73,7 +73,7 @@ public class ReportStreamHealthPrecedenceCharacterisationTests
                 .At(Moment)
                 .Build();
 
-            FixedClock clock = new(Moment);
+            FakeClock clock = new(Moment);
 
             if (state == StreamState.Healthy || state == StreamState.Degraded)
             {

@@ -231,7 +231,7 @@ public class ListCamerasRefusalOrderCharacterisationTests
         var retired = Register("munich", "Line-0-Inlet", "2026-05-20T10:00:00Z");
         retired.Retire(
             AnAdmin,
-            new FixedClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
+            new FakeClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
 
         return
         [

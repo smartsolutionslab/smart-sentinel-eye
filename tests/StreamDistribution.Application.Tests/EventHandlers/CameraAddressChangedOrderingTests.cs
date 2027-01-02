@@ -63,7 +63,7 @@ public class CameraAddressChangedOrderingTests
             var commandHandler = new RepointStreamCommandHandler(
                 Repository,
                 Gateway,
-                new FixedClock(Moment),
+                new FakeClock(Moment),
                 Logger);
             Handler = new CameraAddressChangedIntegrationEventHandler(
                 commandHandler,

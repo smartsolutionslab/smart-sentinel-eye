@@ -85,7 +85,7 @@ public class LegacyZoneDelimiterReplayAdversarialTests
             StreamSourceUrl.From("rtsp://camera-sim:8554/c"),
             SourceChangedAt.From(Moment.AddHours(2)),
             Option<SourceCameraVersion>.None,
-            new FixedClock(Moment.AddHours(2)));
+            new FakeClock(Moment.AddHours(2)));
         var savesBefore = repository.SaveCallCount;
         var handler = ChangedHandler();
 
@@ -155,14 +155,14 @@ public class LegacyZoneDelimiterReplayAdversarialTests
     }
 
     private CameraRegisteredIntegrationEventHandler RegisteredHandler() => new(
-        new ProvisionStreamCommandHandler(repository, gateway, new FixedClock(Moment), provisionLogger),
+        new ProvisionStreamCommandHandler(repository, gateway, new FakeClock(Moment), provisionLogger),
         registeredLogger);
 
     private CameraAddressChangedIntegrationEventHandler ChangedHandler() => new(
         new RepointStreamCommandHandler(
             repository,
             gateway,
-            new FixedClock(Moment.AddHours(3)),
+            new FakeClock(Moment.AddHours(3)),
             repointLogger),
         changedLogger);
 

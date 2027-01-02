@@ -124,7 +124,7 @@ public class ListStreamsQueryHandlerTests
                 .ProvisionedBy(AnAdmin)
                 .At(FixedMoment)
                 .Build();
-            stream.ReportHealthy(TranscodeMode.Passthrough, new FixedClock(FixedMoment));
+            stream.ReportHealthy(TranscodeMode.Passthrough, new FakeClock(FixedMoment));
             streams.Add(stream);
         }
         streams.SaveAsync(CancellationToken.None).GetAwaiter().GetResult();

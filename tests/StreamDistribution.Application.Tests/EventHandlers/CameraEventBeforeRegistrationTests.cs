@@ -159,7 +159,7 @@ public class CameraEventBeforeRegistrationTests
 
         public Harness()
         {
-            FixedClock clock = new(Moment);
+            FakeClock clock = new(Moment);
 
             registration = new(
                 new ProvisionStreamCommandHandler(

@@ -68,7 +68,7 @@ public class LegacyAuthorityHostReplayAdversarialTests
         string address)
     {
         var handler = new CameraRegisteredIntegrationEventHandler(
-            new ProvisionStreamCommandHandler(repository, gateway, new FixedClock(Moment), provisionLogger),
+            new ProvisionStreamCommandHandler(repository, gateway, new FakeClock(Moment), provisionLogger),
             registeredLogger);
 
         await Should.ThrowAsync<InvalidOperationException>(() => handler.Handle(
@@ -109,7 +109,7 @@ public class LegacyAuthorityHostReplayAdversarialTests
     public async Task A_replayed_registration_at_a_plain_address_still_provisions(string address)
     {
         var handler = new CameraRegisteredIntegrationEventHandler(
-            new ProvisionStreamCommandHandler(repository, gateway, new FixedClock(Moment), provisionLogger),
+            new ProvisionStreamCommandHandler(repository, gateway, new FakeClock(Moment), provisionLogger),
             registeredLogger);
 
         await handler.Handle(
@@ -136,7 +136,7 @@ public class LegacyAuthorityHostReplayAdversarialTests
             new RepointStreamCommandHandler(
                 repository,
                 gateway,
-                new FixedClock(Moment.AddHours(1)),
+                new FakeClock(Moment.AddHours(1)),
                 repointLogger),
             changedLogger);
 

@@ -170,14 +170,14 @@ public class LegacyMisreadSourceRedeliveryAdversarialTests
     }
 
     private CameraRegisteredIntegrationEventHandler RegisteredHandler() =>
-        new(new ProvisionStreamCommandHandler(repository, gateway, new FixedClock(Moment), provisionLogger), registeredLogger);
+        new(new ProvisionStreamCommandHandler(repository, gateway, new FakeClock(Moment), provisionLogger), registeredLogger);
 
     private CameraAddressChangedIntegrationEventHandler ChangedHandler() =>
         new(
             new RepointStreamCommandHandler(
                 repository,
                 gateway,
-                new FixedClock(Moment.AddHours(1)),
+                new FakeClock(Moment.AddHours(1)),
                 repointLogger),
             changedLogger);
 

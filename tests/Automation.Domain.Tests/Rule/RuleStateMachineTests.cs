@@ -1,7 +1,6 @@
 using System.Globalization;
 using SmartSentinelEye.Automation.Domain.Rule;
 using SmartSentinelEye.Automation.Domain.Rule.Events;
-using SmartSentinelEye.Automation.Domain.Tests.Rule.Fakes;
 
 namespace SmartSentinelEye.Automation.Domain.Tests.Rule;
 

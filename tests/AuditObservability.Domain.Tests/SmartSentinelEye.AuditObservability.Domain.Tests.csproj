@@ -14,11 +14,13 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
+    <Using Include="SmartSentinelEye.Tests.Common.Fakes" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AuditObservability\Domain\SmartSentinelEye.AuditObservability.Domain.csproj" />
     <ProjectReference Include="..\..\src\Shared.Kernel\SmartSentinelEye.Shared.Kernel.csproj" />
+    <ProjectReference Include="..\..\tests\Tests.Common\SmartSentinelEye.Tests.Common.csproj" />
   </ItemGroup>
 
 </Project>

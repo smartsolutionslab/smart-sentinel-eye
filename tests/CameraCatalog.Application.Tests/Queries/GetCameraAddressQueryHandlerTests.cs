@@ -111,7 +111,7 @@ public class GetCameraAddressQueryHandlerTests
     public async Task A_retired_camera_is_refused_exactly_as_an_unknown_one_is_and_nothing_is_published()
     {
         var retired = RegisterIn("munich");
-        retired.Retire(AnOperator, new FixedClock(FixedMoment));
+        retired.Retire(AnOperator, new FakeClock(FixedMoment));
         var (handler, log) = NewHandler(false, retired);
 
         var result = await handler.HandleAsync(QueryFor(retired, "munich"), CancellationToken.None);
@@ -167,7 +167,7 @@ public class GetCameraAddressQueryHandlerTests
             new InMemoryCameraQuerySource([.. cameras]),
             new OrderingEventBus(log),
             new OrderingCommit(log, commitFails),
-            new FixedClock(FixedMoment));
+            new FakeClock(FixedMoment));
 
         return (handler, log);
     }

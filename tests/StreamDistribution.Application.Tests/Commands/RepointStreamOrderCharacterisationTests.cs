@@ -59,7 +59,7 @@ public class RepointStreamOrderCharacterisationTests
             Handler = new RepointStreamCommandHandler(
                 new RecordingStreamRepository(Repository, Calls),
                 new RecordingRtspGateway(Gateway, Calls),
-                new FixedClock(Moment),
+                new FakeClock(Moment),
                 Logger);
         }
 
@@ -84,7 +84,7 @@ public class RepointStreamOrderCharacterisationTests
 
             if (retired)
             {
-                stream.Retire(new FixedClock(Moment));
+                stream.Retire(new FakeClock(Moment));
             }
 
             Repository.Add(stream);

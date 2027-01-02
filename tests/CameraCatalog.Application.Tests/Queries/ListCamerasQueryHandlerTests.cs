@@ -312,7 +312,7 @@ public class ListCamerasQueryHandlerTests
     {
         var staying = RegisterCameraAt("2026-05-24T10:00:00Z", "Cam-Staying");
         var going = RegisterCameraAt("2026-05-23T10:00:00Z", "Cam-Going");
-        going.Retire(AnAdmin, new FixedClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
+        going.Retire(AnAdmin, new FakeClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
 
         var handler = NewHandler(staying, going);
 
@@ -333,7 +333,7 @@ public class ListCamerasQueryHandlerTests
     {
         var staying = RegisterCameraAt("2026-05-24T10:00:00Z", "Cam-Staying");
         var going = RegisterCameraAt("2026-05-23T10:00:00Z", "Cam-Going");
-        going.Retire(AnAdmin, new FixedClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
+        going.Retire(AnAdmin, new FakeClock(DateTimeOffset.Parse("2026-05-26T10:00:00Z", CultureInfo.InvariantCulture)));
 
         var handler = NewHandler(staying, going);
 
