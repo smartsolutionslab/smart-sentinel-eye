@@ -23,6 +23,7 @@ using SmartSentinelEye.ServiceDefaults.Idempotency;
 using SmartSentinelEye.ServiceDefaults.Persistence;
 using SmartSentinelEye.ServiceDefaults.Resilience;
 using SmartSentinelEye.Shared.Contracts.EventIngestion;
+using SmartSentinelEye.Shared.Contracts.Identity;
 using SmartSentinelEye.Shared.CQRS;
 using SmartSentinelEye.Shared.Kernel;
 
@@ -67,7 +68,12 @@ public static class EventIngestionInfrastructureModule
                 typeof(WebhookIntegrationRegisteredV1),
                 typeof(EventMonthArchivedV1),
             ],
-            configureMore: EventRetentionModule.KeepRemovedMonthsForAudit);
+            configureMore: options =>
+            {
+                EventRetentionModule.KeepRemovedMonthsForAudit(options);
+                // A repeated rotation finds the integration already rotated.
+                options.Policies.Add(new DatabaseOutagePolicy(typeof(WebhookIntegrationRotatedV1)));
+            });
 
         // After Wolverine: hosted services start in this order, and its first run may already publish.
         builder.AddEventRetention();
