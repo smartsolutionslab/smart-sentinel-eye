@@ -25,7 +25,7 @@
   `useCanEditOverlays.test.tsx` move to the new test, and the old hook goes.
 - [x] **T004 (tests, red)** FR-009, FR-010, cameras: with `sse.cameras.read` only, the list and the camera's page show
   their content and none of register, rename, correct the address, retire. With `sse.cameras.write` all are there.
-- [ ] **T005 (feat)** `CamerasPage.tsx`, `CameraDetailPage.tsx`.
+- [x] **T005 (feat)** `CamerasPage.tsx`, `CameraDetailPage.tsx`.
 - [ ] **T006 (tests, red)** FR-009, FR-010, layouts and walls:
   - With `sse.layouts.read` only, no row has an action or an empty gap, and "New layout" and "New wall" are absent.
   - A wall's page shows its scenes without *Next* and *Show*, and its text does not ask to switch the scene.

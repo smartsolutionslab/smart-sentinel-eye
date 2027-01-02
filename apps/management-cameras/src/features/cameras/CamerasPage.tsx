@@ -15,7 +15,7 @@ import {
   type DataTableSort,
 } from '@smart-sentinel-eye/shared/ui/composites/DataTable';
 import { type ComponentRef, useMemo, useState, useRef } from 'react';
-import { useDebouncedValue, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
+import { useDebouncedValue, useGrantedScope, useRevocationFallback } from '@smart-sentinel-eye/shared/hooks';
 import { Link } from 'react-router-dom';
 import { RegisterCameraDialog } from './RegisterCameraDialog';
 import { StreamHealthBadge } from './StreamHealthBadge';
@@ -25,6 +25,7 @@ const STREAM_POLL_MS = 5000;
 
 export function CamerasPage() {
   const headingRef = useRef<ComponentRef<'h1'>>(null);
+  const canChange = useGrantedScope('sse.cameras.write');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sort, setSort] = useState<DataTableSort<CameraSortField>>({
     field: 'registeredAt',
@@ -183,7 +184,7 @@ export function CamerasPage() {
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
           Cameras
         </h1>
-        <Button onClick={() => setDialogOpen(true)}>Register camera</Button>
+        {canChange && <Button onClick={() => setDialogOpen(true)}>Register camera</Button>}
       </header>
 
       <RetryBanner
