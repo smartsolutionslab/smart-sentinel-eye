@@ -5,10 +5,7 @@ argument-hint: "[max-issues]  (default: until the board is empty)"
 
 # Deliver the board
 
-Repeat `/next-issue` until no eligible issue remains. `$ARGUMENTS`, if
-given, caps how many issues to deliver this run.
-
-## The loop
+Repeat `/next-issue` until no eligible issue remains. `$ARGUMENTS`, if given, caps the number of issues.
 
 ```
 while an eligible issue exists (and the cap is not reached):
@@ -19,102 +16,43 @@ while an eligible issue exists (and the cap is not reached):
     forget everything else about that issue
 ```
 
-Eligibility, claiming, the phases, the merge and the blocked exit all
-live in `/next-issue`. Do not restate or reinterpret them here.
+Eligibility, the phases, settling a parked PR (§7 there) and the blocked exit live in `/next-issue`. Do not restate or
+reinterpret them.
 
-## Parked PRs — the loop does not wait for CI
+## Parked PRs
 
-`/next-issue` opens its PR, starts a background watcher and returns. CI
-here is the full check set (Docker integration tests and a full-stack
-Playwright e2e, summed up by the `verdict` check) — so waiting costs tens of minutes per issue during which
-nothing is being delivered.
+- **You hold the parked list**: PR, issue, branch, worktree. With the tally it is all you carry between issues. No spec
+  text, diffs, test output or file contents.
+- **At most three parked at once.** At three, take no new issue and settle one first, so that a conflicting branch is
+  found within hours.
+- **When a watcher reports**, settle a green PR at once, even in the middle of an issue. For a red one, finish the issue
+  in hand first. An issue labelled `merge:request-log` also needs a clean request-log comparison (§7 there, ADR-0195).
+- **After every merge, rebase every branch still parked.** One that conflicts irreconcilably is a blocked issue, not a
+  reason to stop the run.
+- **While `develop` is red, merge nothing.** If it is still red when nothing else is left to do, stop and report that.
 
-**You hold the parked list**, and it is the one thing besides the tally
-you carry between issues: PR number, issue number, branch, worktree. Two
-lines each, no more.
-
-**At most three parked at once.** At three, take no new issue — settle
-one first. The cap is not throughput management; it is how a conflicting
-branch gets found in hours rather than at the end of a run.
-
-**When a watcher reports, act on it immediately — mid-issue is fine for
-a merge.** Green → merge, close, card to Done, **`agent:ready` off the
-issue**, remove the worktree and `git branch -D` the local branch. An
-issue labelled `merge:request-log` also needs a clean request-log
-comparison first (`/next-issue` §7, ADR-0195 §7). Red →
-**finish the issue in hand first**, then retry once with the CI log, then
-block. Never abandon a phase mid-flight to chase a red build.
-
-**Not while `develop` is red.** Every merge first needs
-`node scripts/ci-develop-status.mjs --json` to say `green`; otherwise the
-PR stays parked (`/next-issue` §7). While it says `red`, merge nothing, a
-fix included, and at three parked PRs take no new issue. If it is still
-red when nothing else is left to do, stop and report that.
-
-**After every merge, rebase every branch still parked**, in its own
-worktree:
-
-```sh
-git fetch origin && git rebase origin/develop && git push --force-with-lease
-```
-
-Not once at the end. Rebase-merge renames the SHAs, so a parked branch
-carries the *old copies* of whatever just landed and they replay as
-conflicts against themselves. A branch that conflicts irreconcilably is
-a blocked issue, handled the normal way — it is not a reason to stop the
-run.
-
-**Ending with PRs still parked is a normal outcome.** Do not hold the
-loop open to watch them. Say which are outstanding, with their numbers,
-and stop.
-
-## What you must not accumulate
-
-You are the outermost loop, so you are the context that grows. Between
-issues, carry **one line per issue** — number, outcome, link — and
-nothing else. No spec text, no diffs, no test output, no file contents.
-If you find yourself recalling issue N while working issue N+2, you have
-already failed the thing this command exists to do.
-
-The board is the memory. Todo is available, In Progress is claimed, Done
-is merged. That is enough to resume this loop from a cold start, so it
-is enough to run it.
-
-**The parked list is the one thing the board does not hold** — a card
-sits in In Progress whether its PR is unopened, parked, or merged a
-second ago. So if this run is interrupted, recover it from GitHub rather
-than from memory:
+The board does not show whether a card in In Progress is unopened, parked or merged. After an interruption, recover the
+list from GitHub and settle those PRs, by the rules of §7, before taking a new issue:
 
 ```sh
 gh pr list --state open --json number,headRefName,statusCheckRollup
 ```
 
-An open PR whose checks have concluded green is a merge nobody made,
-unless its issue is labelled `merge:request-log` and its comparison has
-not run clean (`/next-issue` §7). Settle those before taking a new issue.
-
 ## Stopping
 
 Stop, and say which of these happened:
 
-- **No eligible issue.** The expected ending. Report the tally — and
-  settle any PR still parked before you call the run finished, since
-  those are the last issues' outcomes.
+- **No eligible issue.** The expected ending. Settle the parked PRs that have concluded. Do not hold the loop open for
+  the others.
 - **The cap was reached.**
-- **Three consecutive issues blocked.** Something is wrong with the
-  environment, not with three unrelated issues — a broken `develop`, a
-  down stack, expired credentials, an exhausted rate limit. Stop and say
-  what the three failures had in common.
-- **Projects v2 rate limit exhausted.** It has its own budget, separate
-  from core. Report where the loop got to; do not poll it.
+- **Three consecutive issues blocked.** Something is wrong with the environment, not with three unrelated issues. Say
+  what the failures had in common.
+- **The Projects v2 rate limit is exhausted.** Report where the loop got to; do not poll it.
 
-Never widen eligibility to keep going. An empty lane is the correct
-result of an empty lane, and `agent:ready` is the only thing that puts
-work into it.
+Never widen eligibility to keep going.
 
 ## Report
 
-A table — issue, title, outcome, PR — then the tally: delivered,
-blocked, skipped, **still parked**. A parked row names its PR number and
-says its checks were still running; never report one as delivered. Then
-a single line naming what a human should look at first.
+A table (issue, title, outcome, PR), then the tally: delivered, blocked, skipped, **still parked**. A parked row names
+its PR and says its checks were still running; never report it as delivered. End with one line naming what a human should
+look at first.
